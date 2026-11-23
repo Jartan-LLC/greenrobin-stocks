@@ -188,8 +188,8 @@ approval screen. A step line reads `<step>: <outcome>`.
 - refresh after a real 401 — one `load_user_profile` read sent with the access token replaced,
   in memory only, by a made-up one, so Robinhood answers it 401.
   - Purpose: the library renews the session after a real 401, its refresh grant carrying the
-    `Authorization` of the token Robinhood just refused (lane 06); the live suite's refresh
-    check renews a token Robinhood hasn't refused.
+    `Authorization` of the token Robinhood just refused, which the 4.0.0 login change left
+    unproven live; the live suite's refresh check renews a token Robinhood hasn't refused.
   - Safeguard: its own approval screen, which names the call, since the gate shows no
     request for a read; while it runs the gate refuses every request but a GET and the
     session's refresh. The token's issue time is set to now in memory, so no renewal by age
@@ -215,7 +215,7 @@ approval screen. A step line reads `<step>: <outcome>`.
 - limit buy with trailing zeros — the limit buy once more, its price sent as a `str` with two
   zero places past its band (`0.213400` for `0.2134`, `10.0500` for `10.05`).
   - Purpose: whether Robinhood takes a price written with more places than its band, which the
-    library sends as written: no recorded live order has (lane 10).
+    library sends as written: no recorded live order has.
   - Safeguard: as the limit buy's: the price is the limit buy's, at most half the bid; settled
     cash covers it; cancelled at once.
   - Session: none.
@@ -377,7 +377,7 @@ approval screen. A step line reads `<step>: <outcome>`.
   `final gate check 20261123T150000Z` (the run's UTC start time), which no list of the owner's
   has.
   - Purpose: a watchlist write with the `user/` profile's id as its owner, and whether
-    Robinhood's reply to the create can be empty (lane 14).
+    Robinhood's reply to the create can be empty.
   - Safeguard: its approval screen shows the POST and its body, the owner's id included; from
     the approval on, the list counts as made, and the step stays listed still open until the
     delete answers.
@@ -386,11 +386,11 @@ approval screen. A step line reads `<step>: <outcome>`.
     matches profile: yes`, the list's `owner` compared with the `user/` profile's id, read
     once after the create (`no` when it differs or is absent; neither id is printed). An empty
     reply makes the library raise after the list was made: `watchlist create: sent, may have
-    been made, UnreadableFieldError, no status`, which answers lane 14's question; the rename
+    been made, UnreadableFieldError, no status`, which answers that question; the rename
     and the delete still run. A refusal prints its reason line and skips the rest with
     `skipped, no list created`.
 - watchlist duplicate create — `create_watchlist` once more with the same name.
-  - Purpose: whether Robinhood refuses a second list with a name already used (lane 14).
+  - Purpose: whether Robinhood refuses a second list with a name already used.
   - Safeguard: its approval screen; skipped without a list made.
   - Session: none.
   - Expected answer: `watchlist duplicate create: rejected, RequestRefusedError, status <n>`
@@ -502,7 +502,7 @@ approval screen. A step line reads `<step>: <outcome>`.
     record, `skipped, XSP option's contract incomplete`.
 - XSP buy limit with quantity 1.0 — the buy limit by contract once more, its quantity the
   string `"1.0"`, which the library sends as written.
-  - Purpose: whether Robinhood takes a whole quantity written with a decimal point (lane 13).
+  - Purpose: whether Robinhood takes a whole quantity written with a decimal point.
   - Safeguard: as the buy limit by contract's, at the same price.
   - Session: regular hours.
   - Expected answer: `XSP buy limit with quantity 1.0: rested, cancel confirmed`, Robinhood
@@ -533,7 +533,7 @@ approval screen. A step line reads `<step>: <outcome>`.
   screen's `XSP off-tick spread bought leg` and `sold leg`), at a net price in whole cents but
   off the tick the legs' `min_ticks` give at that price.
   - Purpose: whether Robinhood holds a spread's net price to the legs' tick; the library holds
-    it to whole cents only (lane 13).
+    it to whole cents only.
   - Safeguard: the net price is half its own spread's bid floored to the cent, when that is
     off both legs' ticks, or else one cent less, read again just before the order; settled
     cash covers it times the multiplier; cancelled at once; placed only when no order is open

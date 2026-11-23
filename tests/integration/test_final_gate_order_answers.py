@@ -1,4 +1,4 @@
-"""The final gate's order checks whose answer is Robinhood's, offline: R-152's orders.
+"""The final gate's checks of order forms no live order has tried, offline.
 
 A stock limit buy whose price is written with trailing zeros past its band, an XSP buy limit
 whose quantity is the string ``"1.0"`` and an XSP debit spread at a whole-cent net price off
