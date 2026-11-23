@@ -171,7 +171,8 @@ def _read_exact(value: Decimal | str, name: str) -> Decimal:
 def exceeds_size(number: Decimal) -> bool:
     """Tell whether ``number`` has more than 100 digits before or after the decimal point.
 
-    The one size bound, for the numbers a caller sends and those read from a response.
+    The size bound on a number a caller sends. A number read from a response has its own
+    bound, on its exponent, in :mod:`greenrobin_stocks._models.number_fields`.
 
     Args:
         number: A finite ``Decimal``.

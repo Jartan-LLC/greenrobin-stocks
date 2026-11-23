@@ -13,10 +13,16 @@ import re
 from decimal import Context, Decimal, InvalidOperation, localcontext
 
 from greenrobin_stocks._models.model import FieldKind, kind_field
-from greenrobin_stocks._models.numeric_input import exceeds_size
 
 # ASCII digits only: Decimal alone also reads "1_000", " 5 " and non-ASCII digits.
 _NUMBER_PATTERN = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+# The response bound, against an exponent that would build millions of digits: int() of
+# "1E+999999" takes about 15 s, and writing or rounding it builds every digit too. At the
+# bound, int() and quantize take under 0.1 ms. It doesn't limit how many digits a value
+# has: those are already in the response, so working with them costs no more than reading
+# it. A caller's numbers have their own, tighter bound, in numeric_input.
+_MAX_EXPONENT = 1000
 
 # Decimal() reads a string exactly under any context, but an exponent past the largest
 # Decimal signals InvalidOperation, which would set the flag in the caller's context.
@@ -43,14 +49,15 @@ def _read_number(value: object) -> Decimal:
     # NaN and infinities as sent: a float, or a Decimal kept as is.
     if not number.is_finite():
         raise ValueError
-    # The bound a caller's numbers have; no real value comes near it. Past it, int() or
-    # rounding to a price tick would build every digit of a number like "1E+999999".
-    if exceeds_size(number):
+    # adjusted() is the power of ten of the first digit, so a zero such as "0E-999999"
+    # is bounded too.
+    if abs(number.adjusted()) > _MAX_EXPONENT:
         raise ValueError
     return number
 
 
 def _read_count(value: object) -> int:
+    # _read_number's exponent bound keeps int() fast: at most 1001 digits before the point.
     number = _read_number(value)
     # int() and == are exact; % and quantize would raise under a small precision.
     count = int(number)
@@ -68,10 +75,11 @@ def number_field() -> Decimal | None:
 
     Reads a decimal string (``"123.4500"``, ``"-0.38"``, ``"1E-7"``), an ``int``, a finite
     ``float`` through its written decimal form (``0.1`` reads ``Decimal("0.1")``, never the
-    float's binary value) or a finite ``Decimal``, kept as is, each with at most 100 digits
-    before and after the decimal point. Anything else can't be read (``expected a decimal
-    number``): a malformed string (``"1,000"``, ``" 5 "``), ``NaN`` or an infinity, a number
-    with more digits on a side (``"1E+100"``, ``"1E-101"``), a boolean, an object or a list.
+    float's binary value) or a finite ``Decimal``, kept as is, each with its exponent in
+    scientific notation from -1000 to 1000 (``"9.9E+1000"``, ``"1E-1000"``), however many
+    digits it has. Anything else can't be read (``expected a decimal number``): a malformed
+    string (``"1,000"``, ``" 5 "``), ``NaN`` or an infinity, a number with an exponent past
+    that (``"1E+1001"``, ``"1E-1001"``), a boolean, an object or a list.
 
     Returns:
         The field's declaration, for a class attribute annotated ``Decimal | None``.
@@ -96,8 +104,8 @@ def count_field() -> int | None:
 
     Reads what ``number_field`` reads, when its value is integral: ``"1234.000000"``,
     ``1234.0`` and ``Decimal("1234.00")`` all read ``1234``. A fractional part
-    (``"1234.5"``), a count of more than 100 digits, or any value ``number_field`` refuses
-    can't be read (``expected a whole number``).
+    (``"1234.5"``), or any value ``number_field`` refuses, such as ``"1E+1001"``, can't be
+    read (``expected a whole number``).
 
     Returns:
         The field's declaration, for a class attribute annotated ``int | None``.

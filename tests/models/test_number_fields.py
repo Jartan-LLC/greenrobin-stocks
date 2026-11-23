@@ -191,37 +191,67 @@ def test_an_exponent_past_decimals_range_raises_and_leaves_the_callers_flags_cle
     assert not any(caller.flags.values()), caller.flags
 
 
+# Unbounded, int() of "1E+999999" takes seconds, so the time limit fails a number refused
+# only after its digits are built.
 @pytest.mark.parametrize(
     "sent",
     [
         "1E+999999",
         "-1E+999999",
         "1E-999999",
+        "0E-999999",
         Decimal("1E+999999999"),
         Decimal("1E-999999999"),
-        "1E+100",
-        "0." + "0" * 100 + "1",
+        "1E+1001",
+        "-9.9E+1001",
+        "1E-1001",
     ],
     ids=[
         "str-huge",
         "str-minus-huge",
         "str-tiny",
+        "str-zero-tiny",
         "dec-huge",
         "dec-tiny",
-        "str-101-digits",
-        "str-101-places",
+        "str-past-edge-up",
+        "str-minus-past-edge-up",
+        "str-past-edge-down",
     ],
 )
-def test_a_number_of_more_than_100_digits_on_a_side_raises(sent: object):
+def test_a_number_whose_exponent_is_past_1000_raises_at_once(sent: object):
+    start = time.perf_counter()
     with pytest.raises(UnreadableFieldError, match=expected_message("price", "a decimal number")):
         build(SampleNumbers, {"price": sent})
 
+    assert time.perf_counter() - start < 1
+
 
 @pytest.mark.parametrize(
-    "written", ["9" * 100, "-" + "9" * 100, "0." + "0" * 99 + "1", "9" * 100 + "." + "9" * 100]
+    "written",
+    [
+        "1E+1000",
+        "-9.9E+1000",
+        "1E-1000",
+        "9" * 101,
+        "0." + "0" * 100 + "1",
+        "0.01" + "0" * 120,
+        "9" * 1000 + "." + "9" * 1000,
+    ],
+    ids=[
+        "edge-up",
+        "minus-edge-up",
+        "edge-down",
+        "101-digits",
+        "101-places",
+        "trailing-zeros",
+        "1000-digits-each-side",
+    ],
 )
-def test_a_number_of_100_digits_on_each_side_reads(written: str):
-    assert build(SampleNumbers, {"price": written}).price == Decimal(written)
+def test_a_long_number_whose_exponent_is_within_1000_reads(written: str):
+    price = build(SampleNumbers, {"price": written}).price
+
+    assert price == Decimal(written)
+    assert str(price) == str(Decimal(written))
 
 
 @pytest.mark.parametrize(("field", "description"), FIELDS)
@@ -243,10 +273,10 @@ def test_a_count_with_a_fractional_part_raises_naming_the_field(sent: object):
 # only after it is built; a larger exponent would hang the test instead.
 @pytest.mark.parametrize(
     "sent",
-    ["1E+999999", Decimal("1E+999999"), "-1E+100", 10**100],
-    ids=["str-huge-exponent", "decimal-huge-exponent", "str-101-digits", "int-101-digits"],
+    ["1E+999999", Decimal("1E+999999"), "-1E+1001", 10**1001],
+    ids=["str-huge-exponent", "decimal-huge-exponent", "str-past-edge", "int-past-edge"],
 )
-def test_a_count_of_more_than_100_digits_raises_without_building_it(sent: object):
+def test_a_count_whose_exponent_is_past_1000_raises_without_building_it(sent: object):
     start = time.perf_counter()
     with pytest.raises(UnreadableFieldError, match=expected_message("volume", "a whole number")):
         build(SampleNumbers, {"volume": sent})
@@ -254,8 +284,13 @@ def test_a_count_of_more_than_100_digits_raises_without_building_it(sent: object
     assert time.perf_counter() - start < 1
 
 
-def test_a_count_of_100_digits_reads():
-    assert build(SampleNumbers, {"volume": "9" * 100}).volume == 10**100 - 1
+@pytest.mark.parametrize(
+    ("sent", "expected"),
+    [("1E+1000", 10**1000), ("-1E+1000", -(10**1000)), ("9" * 101, 10**101 - 1)],
+    ids=["edge", "minus-edge", "101-digits"],
+)
+def test_a_long_count_whose_exponent_is_within_1000_reads(sent: str, expected: int):
+    assert build(SampleNumbers, {"volume": sent}).volume == expected
 
 
 # Missing, null and "" read None
