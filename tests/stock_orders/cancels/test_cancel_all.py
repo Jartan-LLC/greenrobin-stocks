@@ -16,15 +16,19 @@ from greenrobin_stocks import (
     RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
+    RetryLaterError,
     StockOrder,
     UnexpectedResponseError,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import install_session_hook
+from greenrobin_stocks._sessions.state import SessionState
 from greenrobin_stocks._stock_orders._cancels import routines
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
+from tests.sessions import support as sessions
+from tests.sessions.renewal_support import refresh_posts
 from tests.stock_orders.cancels.support import (
     ACCOUNT,
     FULL_QUERY,
@@ -391,6 +395,46 @@ def test_a_cancel_answered_401_twice_is_named_failed_after_two_posts(
         cancel(first["id"]),
         cancel(first["id"]),
         cancel(second["id"]),
+    ]
+
+
+# A refresh answered 429 holds the session's renewals off: the later cancels' 401s send no
+# refresh, and every cancel fails
+
+
+def test_a_refresh_answered_429_is_sent_once_and_every_cancel_fails(
+    harness_run: HarnessRun, logged_out_client: Client, http: HttpMock
+):
+    # GIVEN a client logged in from a stored session, its token inside its lifetime
+    settings = harness_run.client._state.get(SessionState).settings
+    record = sessions.saved_record(issued_at=harness_run.clock.now(), expires_in=3600)
+    sessions.write_session_file(settings.session_file, record)
+    sessions.accept_check(http)
+    logged_out_client.login()
+    http.reset()
+    # AND three open orders whose cancels are answered 401, and a refresh answered 429
+    first, second, third = open_orders(3)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
+    for order in (first, second, third):
+        http.post(cancel_url(order["id"]), status=401, json={"detail": "synthetic"})
+    http.post(
+        sessions.TOKEN_URL, status=429, headers={"Retry-After": "30"}, json={"detail": "later"}
+    )
+
+    # WHEN every open order is cancelled
+    with pytest.raises(CancelAllError) as raised:
+        logged_out_client.cancel_all_stock_orders()
+
+    # THEN the first cancel's renewal sent the one refresh, and each later one was held off
+    assert len(refresh_posts(http.calls)) == 1
+    error = raised.value
+    assert (error.cancelled_ids, error.failed_ids) == ((), (first["id"], second["id"], third["id"]))
+    assert type(error.__cause__) is RetryLaterError
+    assert [request for request in requests(http) if request[1] != sessions.TOKEN_URL] == [
+        full_read(),
+        cancel(first["id"]),
+        cancel(second["id"]),
+        cancel(third["id"]),
     ]
 
 
