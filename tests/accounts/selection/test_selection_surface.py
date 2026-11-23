@@ -2,7 +2,6 @@
 
 import importlib.util
 import inspect
-import re
 
 import pytest
 
@@ -15,13 +14,13 @@ from greenrobin_stocks import (
     LoginRequiredError,
 )
 from greenrobin_stocks._accounts import _selection
+from tests.accounts.reference_support import method_text
 from tests.client.test_reference_page import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 
 pytestmark = pytest.mark.unit
 
-METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 METHODS = ("get_all_accounts", "load_account_profile", "load_portfolio_profile")
 EXPORTS = [
     "Account",
@@ -120,14 +119,6 @@ def test_a_logged_out_client_raises_and_sends_nothing(
 
 
 # The reference page
-
-
-def method_text(section: str, name: str) -> str:
-    """The part of a client's section documenting ``name``, up to the next method."""
-    starts = {match.group(1): match.start() for match in METHOD.finditer(section)}
-    begin = starts[name]
-    end = min((start for start in starts.values() if start > begin), default=len(section))
-    return words(section[begin:end])
 
 
 SPHINX = pytest.mark.skipif(

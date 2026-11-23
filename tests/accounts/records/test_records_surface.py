@@ -5,7 +5,6 @@ Each test asserts this sub-package's own names only: other sub-packages add thei
 
 import importlib.util
 import inspect
-import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._core import seam as core_seam
+from tests.accounts.reference_support import method_text
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.client.test_seam import is_slot_import_forbidden
@@ -40,7 +40,6 @@ FORBIDDEN_PACKAGES = (
     "greenrobin_stocks._market_data",
 )
 LOOKUP_READERS = {"day_trades.py", "margin_calls.py", "tax_lots.py"}
-METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 EXPORTS = [
     "UserProfile",
     "UserProfileOrigin",
@@ -256,14 +255,6 @@ def test_the_rule_sentences_are_the_docstrings():
         doc = words(inspect.getdoc(getattr(Client, name)) or "").lower()
         for sentence in sentences:
             assert words(sentence).lower() in doc, (name, sentence)
-
-
-def method_text(section: str, name: str) -> str:
-    """The part of a client's section documenting ``name``, up to the next method."""
-    starts = {match.group(1): match.start() for match in METHOD.finditer(section)}
-    begin = starts[name]
-    end = min((start for start in starts.values() if start > begin), default=len(section))
-    return words(section[begin:end])
 
 
 SPHINX = pytest.mark.skipif(

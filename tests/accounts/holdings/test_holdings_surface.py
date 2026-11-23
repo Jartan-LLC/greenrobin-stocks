@@ -5,7 +5,6 @@ Each test asserts this sub-package's own names only: other sub-packages add thei
 
 import importlib.util
 import inspect
-import re
 import sys
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BA
 from greenrobin_stocks._market_data._lookups.instruments import INSTRUMENTS_BATCH
 from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from greenrobin_stocks._models.base import Model
+from tests.accounts.reference_support import method_text
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.conftest import HttpMock
@@ -43,7 +43,6 @@ ALLOWED = frozenset(
     }
 )
 METHODS = ("build_holdings", "build_all_holdings")
-METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
 INACTIVE_RULE = (
     "An inactive holding has no price, equity, equity_change, percent_change, "
@@ -262,14 +261,6 @@ METHOD_BATCHES = {
 )
 def test_the_batch_sizes_stated_are_the_market_data_lookups_own(doc: str | None, phrase: str):
     assert phrase in words(doc or "")
-
-
-def method_text(section: str, name: str) -> str:
-    """The part of a client's section documenting ``name``, up to the next method."""
-    starts = {match.group(1): match.start() for match in METHOD.finditer(section)}
-    begin = starts[name]
-    end = min((start for start in starts.values() if start > begin), default=len(section))
-    return words(section[begin:end])
 
 
 SPHINX = pytest.mark.skipif(

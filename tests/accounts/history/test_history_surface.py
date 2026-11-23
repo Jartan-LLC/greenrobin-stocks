@@ -20,6 +20,7 @@ from greenrobin_stocks._accounts import AsyncMethods as SlotAsyncMethods
 from greenrobin_stocks._accounts import SyncMethods as SlotSyncMethods
 from greenrobin_stocks._accounts import _history
 from greenrobin_stocks._core import AsyncCore, SyncCore
+from tests.accounts.reference_support import method_text
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.convention import assert_follows_convention
@@ -56,7 +57,6 @@ DEFAULT_RULE = (
     "the default, wherever it is listed, and raises DefaultAccountError when none or several "
     "are marked. With one, it returns that account's history, with no listing read."
 )
-METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
 
 # The sub-package root
@@ -173,14 +173,6 @@ SPHINX = pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
 )
-
-
-def method_text(section: str, name: str) -> str:
-    """The part of a client's section documenting ``name``, up to the next method."""
-    starts = {match.group(1): match.start() for match in METHOD.finditer(section)}
-    begin = starts[name]
-    end = min((start for start in starts.values() if start > begin), default=len(section))
-    return words(section[begin:end])
 
 
 @SPHINX

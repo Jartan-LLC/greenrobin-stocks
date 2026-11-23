@@ -22,7 +22,8 @@ from greenrobin_stocks import (
     TaxLot,
 )
 from greenrobin_stocks._accounts import _records
-from tests.accounts.records.test_records_surface import SPHINX, in_order, method_text
+from tests.accounts.records.test_records_surface import SPHINX, in_order
+from tests.accounts.reference_support import method_text
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.client.test_seam import is_slot_import_forbidden

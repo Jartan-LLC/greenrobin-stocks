@@ -13,6 +13,7 @@ only when it names the holding's own instrument.
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from enum import Enum, auto
 
 from greenrobin_stocks._accounts._holdings import figures
 from greenrobin_stocks._accounts._holdings.models import Holding
@@ -148,11 +149,30 @@ def asked_symbols(held_positions: Iterable[HeldPosition]) -> list[str]:
     return list(symbols)
 
 
-def _quoted_id(quote: StockQuote | UnknownSymbol | None) -> str | None:
-    """The instrument id a quote names, lower-cased; ``None`` with no quote or no id."""
+class _QuoteMatch(Enum):
+    """Whose instrument a holding's quote names, which decides the values the holding takes."""
+
+    OWN = auto()
+    """The holding's own instrument: the holding takes its price and its ``pe_ratio``."""
+
+    NONE = auto()
+    """No instrument: no quote, an unknown symbol, or a quote without an id.
+
+    The quote cannot be tied to the holding's instrument, so it gives no price. Fundamentals
+    are matched by instrument id, so the holding keeps its ``pe_ratio``.
+    """
+
+    OTHER = auto()
+    """Another instrument, as when another stock takes a delisted stock's ticker: the holding
+    takes neither."""
+
+
+def _quote_match(quote: StockQuote | UnknownSymbol | None, held: HeldPosition) -> _QuoteMatch:
     if not isinstance(quote, StockQuote) or quote.instrument_id is None:
-        return None
-    return quote.instrument_id.lower()
+        return _QuoteMatch.NONE
+    if quote.instrument_id.lower() == held.instrument_id:
+        return _QuoteMatch.OWN
+    return _QuoteMatch.OTHER
 
 
 def fundamentals_refs(
@@ -176,8 +196,7 @@ def fundamentals_refs(
         symbol = _asked_symbol(held)
         if symbol is None or symbol in chosen or held.instrument_id in instruments:
             continue
-        quoted = _quoted_id(quotes.get(symbol))
-        if quoted is None or quoted == held.instrument_id:
+        if _quote_match(quotes.get(symbol), held) is not _QuoteMatch.OTHER:
             chosen[symbol] = held
             instruments.add(held.instrument_id)
     return [_ref(symbol, held) for symbol, held in chosen.items()]
@@ -194,8 +213,8 @@ def _ref(symbol: str, held: HeldPosition) -> InstrumentRef:
     return InstrumentRef(symbol=symbol, id=held.instrument_id, url=_instrument_url(held) or "")
 
 
-def _price(quote: StockQuote | UnknownSymbol | None, held: HeldPosition) -> Decimal | None:
-    if not isinstance(quote, StockQuote) or _quoted_id(quote) != held.instrument_id:
+def _price(quote: StockQuote | UnknownSymbol | None) -> Decimal | None:
+    if not isinstance(quote, StockQuote):
         return None
     try:
         return select_price(quote)
@@ -203,6 +222,24 @@ def _price(quote: StockQuote | UnknownSymbol | None, held: HeldPosition) -> Deci
         # The quote has no trade price, the one failure of select_price, which sends nothing:
         # the holding is kept without its market values.
         return None
+
+
+def _quote_values(
+    held: HeldPosition,
+    quotes: Mapping[str, StockQuote | UnknownSymbol],
+    fundamentals: Mapping[str, Fundamentals | UnknownSymbol],
+) -> tuple[Decimal | None, Decimal | None]:
+    """The holding's price and ``pe_ratio``, each ``None`` when the holding lacks it."""
+    asked = _asked_symbol(held)
+    if asked is None:
+        return None, None
+    quote = quotes.get(asked)
+    match = _quote_match(quote, held)
+    if match is _QuoteMatch.OTHER:
+        return None, None
+    answer = fundamentals.get(held.instrument_id)
+    pe_ratio = answer.pe_ratio if isinstance(answer, Fundamentals) else None
+    return (_price(quote) if match is _QuoteMatch.OWN else None), pe_ratio
 
 
 def build_holding(
@@ -225,14 +262,10 @@ def build_holding(
     Returns:
         The holding, whose ``.raw`` is the composed mapping.
     """
-    asked = _asked_symbol(held)
-    quote = None if asked is None else quotes.get(asked)
-    names_other = _quoted_id(quote) not in (None, held.instrument_id)
-    answer = None if asked is None or names_other else fundamentals.get(held.instrument_id)
+    price, pe_ratio = _quote_values(held, quotes, fundamentals)
     account_dividends = None if dividends is None else dividends[held.records.number]
     position, account, portfolio = held.position, held.records.account, held.records.portfolio
     record = _record(held)
-    price = _price(quote, held)
     quantity = position.quantity
     total = figures.total_equity(portfolio.equity, portfolio.extended_hours_equity)
     cash = figures.account_cash(account.cash, account.uncleared_deposits)
@@ -255,7 +288,7 @@ def build_holding(
             price, position.intraday_average_buy_price
         ),
         "percentage": figures.percentage(quantity, price, total, cash),
-        "pe_ratio": answer.pe_ratio if isinstance(answer, Fundamentals) else None,
+        "pe_ratio": pe_ratio,
         **_dividend_figures(held, account_dividends),
     }
     mapping: dict[str, str] = {name: value for name, value in text.items() if value is not None}
