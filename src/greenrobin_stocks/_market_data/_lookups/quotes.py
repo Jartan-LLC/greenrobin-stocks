@@ -75,9 +75,10 @@ def _non_regular_trade_is_later(quote: StockQuote) -> bool:
 def _picked_price(
     quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
 ) -> Decimal | PriceField:
-    # The price the rule picks, or the field it read when that field has no value. The two
-    # non-regular branches are taken only when their price is present (hence the cast), so a
-    # missing price is always the asked field or the last trade.
+    # The price the rule picks, or the field it read when that field has no value. Each
+    # non-regular branch is taken only when its price is present: the first because
+    # _non_regular_trade_is_later checks it (hence the cast), the second by its own check. So
+    # a missing price is always the asked field or the last trade.
     if asked is not None:
         price = quote.ask_price if asked == "ask_price" else quote.bid_price
         return asked if price is None else price
