@@ -14,7 +14,6 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
-    FuturesContract,
     FuturesQuote,
     RequestRefusedError,
     UnexpectedResponseError,
@@ -22,8 +21,6 @@ from greenrobin_stocks import (
     UnknownContractError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._futures._reads.futures_routines import read_futures_quote
-from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.futures.fixtures.futures_payloads import (
     CONTRACT_BY_SYMBOL_URL,
@@ -32,7 +29,6 @@ from tests.futures.fixtures.futures_payloads import (
     QUOTES_URL,
     SECOND_ID,
     THIRD_ID,
-    contract,
     item,
     lookup_answer,
     quote,
@@ -117,25 +113,6 @@ def test_a_quote_by_symbol_looks_the_contract_up_then_reads_by_its_id(
     assert found.instrument_id == CONTRACT_ID
     assert sent_requests(http) == [("GET", CONTRACT_BY_SYMBOL_URL), ("GET", QUOTES_URL)]
     assert sent_header(http, HEADER[0]) == [HEADER[1], HEADER[1]]
-
-
-def test_the_quote_routine_reads_by_the_contracts_id(client: Client, http: HttpMock):
-    register_quotes(http, CONTRACT_ID, item(quote()))
-
-    found = client._run(read_futures_quote(client._state, build(FuturesContract, contract())))
-
-    assert isinstance(found, FuturesQuote)
-    assert found.instrument_id == CONTRACT_ID
-
-
-def test_the_quote_routine_refuses_a_contract_without_an_id(client: Client, http: HttpMock):
-    without_id = build(FuturesContract, contract(id=None))
-
-    with pytest.raises(UnexpectedResponseError, match=r"the contract has no id") as caught:
-        client._run(read_futures_quote(client._state, without_id))
-
-    assert caught.value.body == without_id.raw
-    assert http.calls == []
 
 
 # A quote for a contract that doesn't exist raises

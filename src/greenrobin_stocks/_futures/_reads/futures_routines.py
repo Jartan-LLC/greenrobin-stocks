@@ -185,25 +185,6 @@ def read_futures_quote_by_id(state: ClientState, contract_id: object) -> Routine
     return (yield from read_quote_by_id(state, _read_quotes, contract_id, product=PRODUCT))
 
 
-def read_futures_quote(state: ClientState, contract: FuturesContract) -> Routine[FuturesQuote]:
-    """Read the quote of ``contract``, by its id, in one request.
-
-    The check for a missing id narrows ``contract.id`` to ``str``. No public call reaches
-    it: ``read_futures_quote_by_symbol`` passes a contract from ``_contract``, which has
-    already raised ``IncompleteResponseError`` for one with no id.
-
-    Raises:
-        UnknownContractError: As ``read_futures_quote_by_id`` raises it.
-        UnexpectedResponseError: ``contract`` has no id, sending nothing; also as
-            ``read_futures_quote_by_id`` raises it.
-    """
-    if contract.id is None:
-        raise UnexpectedResponseError(
-            method="GET", url=CONTRACTS_URL, body=contract.raw, detail="the contract has no id"
-        )
-    return (yield from read_futures_quote_by_id(state, contract.id))
-
-
 def read_futures_quote_by_symbol(state: ClientState, symbol: object) -> Routine[FuturesQuote]:
     """Look the contract ``symbol`` names up, then read its quote by its id.
 
@@ -212,15 +193,16 @@ def read_futures_quote_by_symbol(state: ClientState, symbol: object) -> Routine[
             contract has the symbol and when the contract found has no quote; a 404 is
             chained as the ``__cause__``.
         IncompleteResponseError: The contract found has no id.
-        UnexpectedResponseError: As ``read_futures_contract`` and ``read_futures_quote``
-            raise it.
+        UnexpectedResponseError: As ``read_futures_contract`` and
+            ``read_futures_quote_by_id`` raise it.
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
     """
     sent = checked_symbol(symbol)
     contract = yield from read_futures_contract(state, sent)
     try:
-        return (yield from read_futures_quote(state, contract))
+        # ``_contract`` has raised for a contract with no id, so ``contract.id`` is set.
+        return (yield from read_futures_quote_by_id(state, contract.id))
     except UnknownContractError as missing:
         raise UnknownContractError(product=PRODUCT, symbol=sent) from missing.__cause__
 
