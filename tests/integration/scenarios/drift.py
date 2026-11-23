@@ -172,7 +172,7 @@ def _stop(_context: CaseContext) -> NoReturn:
         body={"detail": PLANTED_BODY},
         detail=PLANTED_MESSAGE,
     )
-    raise FullLoginRequiredError(PLANTED_MESSAGE) from cause
+    raise FullLoginRequiredError() from cause
 
 
 REGISTRY: Final = Registry(

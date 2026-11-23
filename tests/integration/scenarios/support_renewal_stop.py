@@ -45,7 +45,7 @@ def _refused(_context: CaseContext) -> NoReturn:
         body={"error": PLANTED_BODY},
         detail=PLANTED_MESSAGE,
     )
-    raise FullLoginRequiredError(PLANTED_MESSAGE) from cause
+    raise FullLoginRequiredError() from cause
 
 
 def _after(_context: CaseContext) -> list[str]:
