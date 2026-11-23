@@ -224,10 +224,12 @@ def check_dividend_data(value: object) -> list[Dividend]:
     )
     if not isinstance(value, Iterable):
         raise TypeError(message)
-    items: list[object] = list(value)  # pyright: ignore[reportUnknownArgumentType] -- each item is checked below
-    if not all(isinstance(item, Dividend) for item in items):
-        raise TypeError(message)
-    return [item for item in items if isinstance(item, Dividend)]
+    dividends: list[Dividend] = []
+    for item in value:  # pyright: ignore[reportUnknownVariableType] -- each item is checked below
+        if not isinstance(item, Dividend):
+            raise TypeError(message)
+        dividends.append(item)
+    return dividends
 
 
 def account_dividends(state: ClientState, account_number: str | None) -> Routine[list[Dividend]]:
