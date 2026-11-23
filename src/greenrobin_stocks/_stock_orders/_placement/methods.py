@@ -45,8 +45,8 @@ class SyncMethods(SyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -124,8 +124,8 @@ class SyncMethods(SyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -205,8 +205,8 @@ class SyncMethods(SyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -376,8 +376,8 @@ class SyncMethods(SyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -466,8 +466,8 @@ class SyncMethods(SyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -563,8 +563,8 @@ class SyncMethods(SyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -647,8 +647,8 @@ class SyncMethods(SyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -722,8 +722,8 @@ class SyncMethods(SyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -800,8 +800,8 @@ class SyncMethods(SyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -975,8 +975,8 @@ class SyncMethods(SyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1065,8 +1065,8 @@ class SyncMethods(SyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1162,8 +1162,8 @@ class SyncMethods(SyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1262,8 +1262,8 @@ class SyncMethods(SyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1364,9 +1364,10 @@ class SyncMethods(SyncCore):
         protective stop must pass ``"gtc"`` to stay in place. ``"gtc"`` is refused for a market
         order, buy or sell, so one can't rest and fill on a later day.
 
-        ``market_hours`` picks the session the order trades in: a limit order accepts
-        ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``, and every other kind of
-        order is refused outside regular hours.
+        ``market_hours`` picks the session the order trades in. This method accepts
+        ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"`` for a limit order; for any
+        other kind it accepts only ``"regular_hours"`` and refuses any other session before anything
+        is sent, since the library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1459,8 +1460,8 @@ class AsyncMethods(AsyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1538,8 +1539,8 @@ class AsyncMethods(AsyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1619,8 +1620,8 @@ class AsyncMethods(AsyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1790,8 +1791,8 @@ class AsyncMethods(AsyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1880,8 +1881,8 @@ class AsyncMethods(AsyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1977,8 +1978,8 @@ class AsyncMethods(AsyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2061,8 +2062,8 @@ class AsyncMethods(AsyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2136,8 +2137,8 @@ class AsyncMethods(AsyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2214,8 +2215,8 @@ class AsyncMethods(AsyncCore):
         filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2389,8 +2390,8 @@ class AsyncMethods(AsyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2479,8 +2480,8 @@ class AsyncMethods(AsyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2576,8 +2577,8 @@ class AsyncMethods(AsyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2676,8 +2677,8 @@ class AsyncMethods(AsyncCore):
         protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
-        ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
-        hours.
+        ``"regular_hours"`` and refuses any other session before anything is sent, since the
+        library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2778,9 +2779,10 @@ class AsyncMethods(AsyncCore):
         protective stop must pass ``"gtc"`` to stay in place. ``"gtc"`` is refused for a market
         order, buy or sell, so one can't rest and fill on a later day.
 
-        ``market_hours`` picks the session the order trades in: a limit order accepts
-        ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``, and every other kind of
-        order is refused outside regular hours.
+        ``market_hours`` picks the session the order trades in. This method accepts
+        ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"`` for a limit order; for any
+        other kind it accepts only ``"regular_hours"`` and refuses any other session before anything
+        is sent, since the library sends only limit orders outside regular hours.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.

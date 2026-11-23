@@ -62,8 +62,8 @@ PRICE_RULE = [
     "A price off its increment is refused with ValueError and never rounded.",
 ]
 REGULAR_ONLY = [
-    "this method accepts only regular_hours, since every kind of order but a limit order is "
-    "refused outside regular hours."
+    "this method accepts only regular_hours and refuses any other session before anything is "
+    "sent, since the library sends only limit orders outside regular hours."
 ]
 EVERY_SESSION = [
     "regular_hours, extended_hours or all_day_hours, each accepted here, since a limit order "
@@ -154,8 +154,9 @@ RULES: dict[str, list[str]] = {
         *PRICE_RULE,
         *COLLAR,
         *SIDE,
-        "a limit order accepts regular_hours, extended_hours or all_day_hours, and every other "
-        "kind of order is refused outside regular hours.",
+        "This method accepts regular_hours, extended_hours or all_day_hours for a limit order; "
+        "for any other kind it accepts only regular_hours and refuses any other session before "
+        "anything is sent, since the library sends only limit orders outside regular hours.",
         "gtc is refused for a market order, buy or sell, so one can't rest and fill on a later day.",
         "The kind follows from the prices given",
     ],
