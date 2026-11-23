@@ -102,7 +102,9 @@ RENEW_MARGIN_SECONDS: Final = 60
 # keep-alive age of hours, yet a client calling in a loop then sends the failing endpoint one
 # refresh a minute rather than one before every call.
 KEEP_ALIVE_RETRY_SECONDS: Final = 60
-# The triggers the session hook's renewals name in the records.
+# The triggers that name a renewal in the records; ``refresh.TRIGGER`` names the public
+# refresh's. Only those in ``HELD_TRIGGERS`` are held off.
+LOGIN_TRIGGER: Final = "login"
 KEEP_ALIVE_TRIGGER: Final = "keep_alive"
 BEFORE_REQUEST_TRIGGER: Final = "before_request"
 AFTER_UNAUTHORIZED_TRIGGER: Final = "after_unauthorized"
@@ -266,7 +268,7 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
     Args:
         state: The client's state.
         stale: The record the caller found stale.
-        trigger: Who renews, for the records, such as ``"login"``; which triggers are held
+        trigger: Who renews, for the records, such as ``LOGIN_TRIGGER``; which triggers are held
             off is step 5 of the module docstring.
 
     Raises:

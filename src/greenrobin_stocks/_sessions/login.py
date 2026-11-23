@@ -166,7 +166,7 @@ class SessionHookImpl:
 
 
 def new_device_token() -> str:
-    """Return a new random device token, in the 8-4-4-4-12 hexadecimal layout 3.4.16 uses."""
+    """Return a new random device token, in the 8-4-4-4-12 hexadecimal layout 3.4.16 used."""
     return str(uuid.UUID(bytes=secrets.token_bytes(16)))
 
 
@@ -298,7 +298,7 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
         state, Session(stored, LoginKind.STORED_SESSION, settings.session_file, synced=stored)
     )
     try:
-        yield from renewal.renew(state, stored, "login")
+        yield from renewal.renew(state, stored, renewal.LOGIN_TRIGGER)
     except FullLoginRequiredError:
         pass
     else:
