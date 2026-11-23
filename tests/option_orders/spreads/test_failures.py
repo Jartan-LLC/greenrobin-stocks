@@ -2,8 +2,8 @@
 spread logs and says (no account number leaks, no record of the sub-package's own).
 
 Each failure case runs on ``order_option_spread`` and on a wrapper, on both clients, and
-counts the POSTs: the order is never sent twice. A failure of the POST after it was sent, but a
-4xx refusal, carries the note that the order may have been placed.
+counts the POSTs: the order is never sent twice. A failure of the POST after it was sent,
+except a 4xx refusal, carries the note that the order may have been placed.
 """
 
 import json

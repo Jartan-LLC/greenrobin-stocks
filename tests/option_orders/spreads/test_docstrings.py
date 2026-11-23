@@ -1,6 +1,7 @@
 """The three methods' docstrings: phrases, never the whole text.
 
-Index orders later extend these docstrings, so only the required phrases are checked.
+Whitespace is collapsed and only the required phrases are checked, so a rewrap or an added
+paragraph doesn't break the test.
 """
 
 import inspect

@@ -1,8 +1,8 @@
-"""Every stage-1 refusal sends nothing, and an off-tick price stops after the lookup's reads.
+"""A refused argument sends nothing, and an off-tick price stops after the lookup's reads.
 
-Every case runs on both clients through the methods. A stage-1 case serves every read and the
-POST and asserts ``http.calls == []``, so only the refusal keeps the transport empty. A tick
-case serves the same, then asserts the requests are the lookup's alone: no account read, no
+Every case runs on both clients through the methods. A refused-argument case serves every read
+and the POST and asserts ``http.calls == []``, so only the refusal keeps the transport empty. A
+tick case serves the same, then asserts the requests are the lookup's alone: no account read, no
 POST. Each refusal is shown on every method that takes the argument; the ``_by_id`` twins take
 all but ``option_type`` and ``strike``.
 """
