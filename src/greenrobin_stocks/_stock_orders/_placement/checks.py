@@ -98,6 +98,9 @@ class OrderSpec:
 def check_symbol(value: object) -> str:
     """Check a symbol and return it as it is sent.
 
+    It is ``normalize_symbol`` under this module's name, so the tax-lot sell takes every
+    stage-1 check from this module.
+
     Args:
         value: The caller's ``symbol``.
 

@@ -11,9 +11,9 @@ from greenrobin_stocks._stock_orders._history import StockOrder
 from greenrobin_stocks._stock_orders._placement import prepare_order, send_order
 from greenrobin_stocks._stock_orders._tax_lots.lots import TaxLotSale, lot_fields
 
-# The version upstream robin_stocks' ``order_sell_tax_lot`` sends
-# (https://github.com/jmfernandes/robin_stocks/pull/1648), unconfirmed by a live order as of
-# 2026-11, as are the fee fields ``lot_fields`` adds.
+# The version upstream robin_stocks' ``order_sell_tax_lot`` sends. No live order has confirmed
+# it, or the fee fields ``lot_fields`` adds, as of 2026-11; the live tax-lot sell of #73
+# settles both.
 TAX_LOT_ORDER_FORM_VERSION: Final = 7
 
 
