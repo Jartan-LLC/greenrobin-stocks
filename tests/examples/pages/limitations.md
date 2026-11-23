@@ -65,12 +65,13 @@ meanwhile.
     [published schema](https://docs.robinhood.com/crypto/trading/#tag/Trading/operation/api_v1_post_crypto_trading_order)
     leaves out of `limit_order_config`; that stop orders take each of `gtc` (the library's
     default), `gfd`, `gfw` and `gfm`, the times in force v1's schema lists for them;
-    that v1 takes a `client_order_id` that isn't a UUID (if it doesn't, such an id is refused
-    only once the order is sent); that v1 refuses a second order with a `client_order_id` already
-    used; and that a 401 or 4xx answer to an order's POST always means Robinhood refused the order
-    and didn't place it, as [Error handling](project:error-handling.md#cryptoapiordersenterror)
-    takes it. Until then, after any failure, look for the order's `client_order_id` before placing
-    it again.
+    what quantity Robinhood buys or sells for an order by dollar amount, which the library sends
+    as given, because v1's docs give `quote_amount` no step; that v1 takes a `client_order_id`
+    that isn't a UUID (if it doesn't, such an id is refused only once the order is sent); that
+    v1 refuses a second order with a `client_order_id` already used; and that a 401 or 4xx
+    answer to an order's POST always means Robinhood refused the order and didn't place it, as
+    [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it. Until then,
+    after any failure, look for the order's `client_order_id` before placing it again.
   - Cancels and the order list: that a cancel is answered with a `text/plain` sentence, not JSON
     (the cancel then returns `None`); that the order list's `state` filter returns the orders in
     that state; and that an order that has ended is always `canceled`, `filled` or `failed`,

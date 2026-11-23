@@ -191,9 +191,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   amount, the stop orders taking `time_in_force` `"gtc"` (good till cancelled, the default),
   `"gfd"`, `"gfw"` or `"gfm"`, in any case; every quantity, amount and price is sent as given
   or refused before the order is sent (the pair is read first, for its increments;
-  `CryptoApiPairUnusableError` when they can't be used), the order is sent once, and a failure
-  after sending raises a `CryptoApiOrderSentError` carrying the client order id as
-  `client_order_id`.
+  `CryptoApiPairUnusableError` when they can't be used), and for an order by dollar amount
+  Robinhood decides the quantity it buys or sells; the order is sent once, and a failure after
+  sending raises a `CryptoApiOrderSentError` carrying the client order id as `client_order_id`.
   The keyword-only `client_order_id` sends an id of your own, so you know it whatever
   interrupts the call; without it a fresh UUID4 is sent.
 - Official Crypto Trading API order list with filters, open orders, one order and cancels (one
