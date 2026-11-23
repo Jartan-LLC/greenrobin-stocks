@@ -61,7 +61,19 @@ _ERROR_TYPES = frozenset(
 )
 
 
-class QuoteStreamEndedError(GreenrobinStocksError):
+class QuoteStreamError(GreenrobinStocksError):
+    """A quote stream ended without the caller stopping it; catch it to handle both kinds.
+
+    An end raises one of its kinds: ``QuoteStreamEndedError`` when Robinhood ends the stream,
+    refuses a message or sends one the library can't read, when the connection is lost or
+    the session ends it, also while the stream is opening; ``QuoteStreamTimeoutError`` when
+    the stream shows no sign of life for too long. Either way the connection is closed, and
+    the library never reconnects: subscribe again. An update whose field can't be read ends
+    the stream with ``UnreadableFieldError`` instead, which isn't one.
+    """
+
+
+class QuoteStreamEndedError(QuoteStreamError):
     """A quote stream ended without the caller stopping it; its connection is closed.
 
     The library never reconnects or resubscribes: subscribe again to keep receiving
@@ -112,14 +124,14 @@ class QuoteStreamEndedError(GreenrobinStocksError):
         super().__init__(message)
 
 
-class QuoteStreamTimeoutError(GreenrobinStocksError):
+class QuoteStreamTimeoutError(QuoteStreamError):
     """A quote stream showed no sign of life for too long; its connection is closed.
 
     A quiet market is not an error: when observed, Robinhood's stream sent a keepalive
     every few seconds when it had nothing else, and the client asks it for a 60-second
     keepalive timeout. This is raised once no message of any kind has arrived for
-    ``seconds``: the stream is taken as dead. It is not a
-    ``QuoteStreamEndedError``. The library never reconnects: subscribe again.
+    ``seconds``: the stream is taken as dead. It is not a ``QuoteStreamEndedError``;
+    ``QuoteStreamError`` catches both. The library never reconnects: subscribe again.
 
     Example:
         >>> from greenrobin_stocks import QuoteStreamTimeoutError

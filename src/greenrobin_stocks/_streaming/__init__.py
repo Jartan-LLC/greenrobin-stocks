@@ -24,6 +24,7 @@ construction hook sets up nothing.
 from greenrobin_stocks._core import ClientState
 from greenrobin_stocks._streaming.errors import (
     QuoteStreamEndedError,
+    QuoteStreamError,
     QuoteStreamTimeoutError,
     UnknownQuoteSymbolsError,
 )
@@ -36,6 +37,7 @@ __all__: list[str] = [
     "AsyncQuoteStream",
     "QuoteStream",
     "QuoteStreamEndedError",
+    "QuoteStreamError",
     "QuoteStreamTimeoutError",
     "StockQuoteUpdate",
     "UnknownQuoteSymbolsError",

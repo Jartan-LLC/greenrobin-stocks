@@ -304,6 +304,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `AsyncQuoteStream`: type
 - `StockQuoteUpdate`: model
 - `UnknownQuoteSymbolsError`: exception
+- `QuoteStreamError`: exception
 - `QuoteStreamEndedError`: exception
 - `QuoteStreamTimeoutError`: exception
 

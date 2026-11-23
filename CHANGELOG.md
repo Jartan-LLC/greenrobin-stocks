@@ -161,8 +161,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `ValueError` before anything is sent, and an unknown symbol `UnknownQuoteSymbolsError` before
   the stream is opened.
   The stream raises `QuoteStreamEndedError` when the stream ends without the caller stopping
-  it, and `QuoteStreamTimeoutError` after 150 seconds of silence; it never reconnects, so
-  subscribe again after either.
+  it, and `QuoteStreamTimeoutError` after 150 seconds of silence; both derive from
+  `QuoteStreamError`, so one `except` clause catches either. It never reconnects, so subscribe
+  again after either.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

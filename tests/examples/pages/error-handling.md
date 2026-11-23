@@ -12,8 +12,10 @@ call needs raises
 [`IncompleteResponseError`](project:#greenrobin_stocks.IncompleteResponseError), and a value
 the library can't read
 [`UnreadableFieldError`](project:#greenrobin_stocks.UnreadableFieldError); neither is a
-`RequestFailedError`. The built-in `TypeError` and
-`ValueError` the library raises for an argument it can't accept derive from neither.
+`RequestFailedError`. A quote stream that ends without the caller stopping it raises a kind of
+[`QuoteStreamError`](project:#greenrobin_stocks.QuoteStreamError), unless an update's field
+can't be read. The built-in `TypeError` and `ValueError` the library raises for an argument it
+can't accept derive from none of these.
 
 A caller-built `http_client` runs its own event hooks and transport: an exception they raise
 that isn't an httpx2 timeout, transport, redirect or decoding error reaches you as raised, such
@@ -323,9 +325,17 @@ unknown symbol, trimmed and upper-cased, in the order asked, and `symbol` holds 
 Remove them and subscribe again
 ([`UnknownQuoteSymbolsError`](project:#greenrobin_stocks.UnknownQuoteSymbolsError)).
 
-### QuoteStreamEndedError
+### QuoteStreamError
 
 Derives from `GreenrobinStocksError`. A quote stream ended without the caller stopping it, or
+while it was opening, and raised one of the two kinds below; its connection is closed. Catch it
+to handle both in one place, then subscribe again. An update whose field can't be read ends the
+stream with `UnreadableFieldError` instead, which isn't one
+([`QuoteStreamError`](project:#greenrobin_stocks.QuoteStreamError)).
+
+### QuoteStreamEndedError
+
+Derives from `QuoteStreamError`. A quote stream ended without the caller stopping it, or
 while it was opening, and its connection is closed. `how` says how: `"robinhood"` (Robinhood
 closed the connection or the channel), `"lost"` (the connection failed, the transport error
 chained as `__cause__`), `"session"` (the session no longer authorizes the stream, as after a
@@ -338,7 +348,7 @@ library never reconnects: subscribe again
 
 ### QuoteStreamTimeoutError
 
-Derives from `GreenrobinStocksError`, not from `QuoteStreamEndedError`, so it can be caught
+Derives from `QuoteStreamError`, not from `QuoteStreamEndedError`, so it can be caught
 apart. No message of any kind arrived on a quote stream for `seconds` (150), so the stream is
 taken as dead and its connection is closed. A quiet market doesn't raise it: when observed,
 Robinhood's stream sent a keepalive every few seconds, and the client asks it for a 60-second

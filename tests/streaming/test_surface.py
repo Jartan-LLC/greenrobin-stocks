@@ -24,6 +24,7 @@ from greenrobin_stocks import (
     GreenrobinStocksError,
     QuoteStream,
     QuoteStreamEndedError,
+    QuoteStreamError,
     QuoteStreamTimeoutError,
     StockQuoteUpdate,
     UnknownQuoteSymbolsError,
@@ -44,6 +45,7 @@ EXPORTS = {
     "AsyncQuoteStream": "type",
     "StockQuoteUpdate": "model",
     "UnknownQuoteSymbolsError": "exception",
+    "QuoteStreamError": "exception",
     "QuoteStreamEndedError": "exception",
     "QuoteStreamTimeoutError": "exception",
 }
@@ -148,6 +150,16 @@ def test_the_unknown_symbols_exception_survives_pickle_and_copy(
     assert (copied.symbols, copied.symbol) == (("ZZZZ", "YYYY"), "ZZZZ")
 
 
+def test_both_stream_ends_derive_from_the_stream_base_alone():
+    assert QuoteStreamError.__bases__ == (GreenrobinStocksError,)
+    assert QuoteStreamEndedError.__bases__ == (QuoteStreamError,)
+    assert QuoteStreamTimeoutError.__bases__ == (QuoteStreamError,)
+
+
+def test_the_unknown_symbols_exception_is_no_stream_end():
+    assert not issubclass(UnknownQuoteSymbolsError, QuoteStreamError)
+
+
 def test_the_timeout_is_caught_apart_from_the_ended_exception():
     assert not issubclass(QuoteStreamTimeoutError, QuoteStreamEndedError)
     assert not issubclass(QuoteStreamEndedError, QuoteStreamTimeoutError)
@@ -211,6 +223,7 @@ DOC_STATEMENTS = (
     "The library never reconnects or resubscribes: after a stream ends, subscribe again.",
     "A quiet market isn't an error",
     "``QuoteStreamEndedError`` when",
+    "``except QuoteStreamError`` catches the first two",
     f"``QuoteStreamTimeoutError`` when no message of any kind arrives for {SILENT_SECONDS} seconds",
     "``UnreadableFieldError`` for an update whose field can't be read, and the other updates of"
     " its message are lost with it.",
