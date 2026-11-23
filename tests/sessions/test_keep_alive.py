@@ -524,9 +524,9 @@ def test_with_the_keep_alive_off_age_never_refreshes_but_expiry_and_401_still_do
 def _build(cls: type[Client] | type[AsyncClient], http: HttpMock, value: object) -> None:
     transport = httpx2.MockTransport(http.handle)
     if issubclass(cls, AsyncClient):
-        cls(http_client=httpx2.AsyncClient(transport=transport), keep_alive_age=value)  # pyright: ignore[reportArgumentType]
+        cls(http_client=httpx2.AsyncClient(transport=transport), keep_alive_age=value)  # pyright: ignore[reportArgumentType] -- the refused value is the test
     else:
-        cls(http_client=httpx2.Client(transport=transport), keep_alive_age=value)  # pyright: ignore[reportArgumentType]
+        cls(http_client=httpx2.Client(transport=transport), keep_alive_age=value)  # pyright: ignore[reportArgumentType] -- the refused value is the test
 
 
 @pytest.mark.parametrize("cls", [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient])

@@ -68,9 +68,9 @@ def test_login_state_is_frozen_and_keyword_only(tmp_path: Path):
     assert (state.logged_in, state.kind, state.session_file) == (True, LoginKind.FULL, tmp_path)
     assert state == LoginState(logged_in=True, kind=LoginKind.FULL, session_file=tmp_path)
     with pytest.raises(dataclasses.FrozenInstanceError):
-        state.logged_in = False  # pyright: ignore[reportAttributeAccessIssue]
+        state.logged_in = False  # pyright: ignore[reportAttributeAccessIssue] -- assigning a frozen field is the test
     with pytest.raises(TypeError):
-        LoginState(True, LoginKind.FULL, tmp_path)  # pyright: ignore[reportCallIssue]
+        LoginState(True, LoginKind.FULL, tmp_path)  # pyright: ignore[reportCallIssue] -- positional arguments are the test
 
 
 def test_login_state_docstring_names_each_field():
@@ -98,9 +98,9 @@ def test_record_and_session_are_frozen(tmp_path: Path):
     session = Session(record=RECORD, kind=LoginKind.FULL, session_file=tmp_path)
 
     with pytest.raises(dataclasses.FrozenInstanceError):
-        RECORD.access_token = None  # pyright: ignore[reportAttributeAccessIssue]
+        RECORD.access_token = None  # pyright: ignore[reportAttributeAccessIssue] -- assigning a frozen field is the test
     with pytest.raises(dataclasses.FrozenInstanceError):
-        session.kind = LoginKind.TOKEN  # pyright: ignore[reportAttributeAccessIssue]
+        session.kind = LoginKind.TOKEN  # pyright: ignore[reportAttributeAccessIssue] -- assigning a frozen field is the test
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

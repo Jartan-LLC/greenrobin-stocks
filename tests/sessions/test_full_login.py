@@ -495,7 +495,7 @@ def test_no_login_takes_mfa_code_and_passing_it_sends_nothing(
         assert "mfa_code" not in inspect.signature(cls.login).parameters
 
     with pytest.raises(TypeError, match="mfa_code"):
-        logged_out_client.login(USERNAME, PLANTED_PASSWORD, mfa_code="1")  # pyright: ignore[reportCallIssue]
+        logged_out_client.login(USERNAME, PLANTED_PASSWORD, mfa_code="1")  # pyright: ignore[reportCallIssue] -- the removed parameter is the test
 
     assert http.calls == []
     support.register_verified_login(http, support.register_approval_flow)

@@ -52,7 +52,7 @@ def close(client: AnyClient) -> None:
 
 
 def built(cls: ClientClass, **settings: object) -> SessionState:
-    client = cls(**settings)  # pyright: ignore[reportArgumentType]
+    client = cls(**settings)  # pyright: ignore[reportArgumentType] -- the settings arrive typed object; each caller passes valid ones
     close(client)
     return client._state.get(SessionState)
 
@@ -216,7 +216,7 @@ def test_a_refused_setting_raises_naming_it(
     settings: dict[str, object] = {"session_path": tmp_path, setting: value}
 
     with pytest.raises(error, match=rf"^{setting} ") as excinfo:
-        cls(**settings)  # pyright: ignore[reportArgumentType]
+        cls(**settings)  # pyright: ignore[reportArgumentType] -- the refused value is the test
 
     assert type(excinfo.value) is error
     for other in SETTING_NAMES:

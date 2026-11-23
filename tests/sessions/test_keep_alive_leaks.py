@@ -170,7 +170,7 @@ def test_a_refused_age_leaks_nothing(
     cls: type[Client] | type[AsyncClient], value: object, error: type[Exception]
 ) -> None:
     with pytest.raises(error), leak_check(*PLANTED, PLANTED_AGE):
-        cls(keep_alive_age=value)  # pyright: ignore[reportArgumentType]
+        cls(keep_alive_age=value)  # pyright: ignore[reportArgumentType] -- the refused value is the test
 
 
 # Sharers: the adoption and the second renewal from an adopted old pair

@@ -327,7 +327,7 @@ def test_the_token_login_takes_no_mfa_code_and_passing_it_sends_nothing(
     assert inspect.iscoroutinefunction(AsyncClient.login_with_tokens)
 
     with pytest.raises(TypeError, match="mfa_code"):
-        logged_out_client.login_with_tokens(access_token=PLANTED_ACCESS_TOKEN, mfa_code="1")  # pyright: ignore[reportCallIssue]
+        logged_out_client.login_with_tokens(access_token=PLANTED_ACCESS_TOKEN, mfa_code="1")  # pyright: ignore[reportCallIssue] -- the removed parameter is the test
 
     assert http.calls == []
     assert not logged_out_client.get_login_state().logged_in
