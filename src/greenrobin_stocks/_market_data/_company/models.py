@@ -193,7 +193,8 @@ class StockHistoricalSeries(Model):
         quote: The URL of the stock's quote.
         InstrumentID: The stock's instrument id. It keeps Robinhood's key as its name, since
             every model field is named as its payload key.
-        historicals: The bars, oldest first; ``[]`` when there are none.
+        historicals: The bars, oldest first; ``[]`` when Robinhood sends no bars, ``None`` when
+            it leaves the field out or sends ``null``.
     """
 
     symbol: str | None = text_field()
@@ -254,7 +255,8 @@ class RatingOverview(Model):
 
     Attributes:
         summary: The counts by kind and the price targets.
-        ratings: Each rating; ``[]`` for a stock no analyst rates.
+        ratings: Each rating; ``[]`` when Robinhood sends no ratings, ``None`` when it leaves
+            the field out or sends ``null``.
         instrument_id: The stock's instrument id.
         ratings_published_at: When the ratings were last published.
     """
