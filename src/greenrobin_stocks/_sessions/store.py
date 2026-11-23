@@ -26,7 +26,6 @@ from pathlib import Path
 from typing import Final
 
 from greenrobin_stocks._core import LockHandle, Routine, blocking, lock, wait
-from greenrobin_stocks._sessions.settings import lock_name
 from greenrobin_stocks._sessions.state import SessionRecord, lifetime, text
 
 if sys.platform == "win32":
@@ -231,6 +230,18 @@ def write_private(path: Path, data: bytes) -> None:
                 os.fsync(directory)
             finally:
                 os.close(directory)
+
+
+def lock_name(session_file: Path) -> str:
+    """Return the named lock's name for ``session_file``, one per file in the process.
+
+    Args:
+        session_file: The session file's absolute path.
+
+    Returns:
+        The lock name.
+    """
+    return f"greenrobin_stocks._sessions:{session_file}"
 
 
 class AttemptHolder:

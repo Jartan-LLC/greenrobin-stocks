@@ -24,7 +24,6 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks._core import Routine, blocking, drivers, set_clock, wait
 from greenrobin_stocks._sessions import store
-from greenrobin_stocks._sessions.settings import lock_name
 from greenrobin_stocks._sessions.state import SessionRecord
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun, build_client
@@ -114,7 +113,7 @@ def file_lock_free(path: Path) -> bool:
 
 def named_lock_held(path: Path) -> bool:
     """Whether any driver's lock registry holds the named lock of ``path``."""
-    name = lock_name(path)
+    name = store.lock_name(path)
     thread_lock = drivers._thread_locks.get(name)
     if thread_lock is not None and thread_lock.locked():
         return True

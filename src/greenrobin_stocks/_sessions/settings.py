@@ -31,18 +31,6 @@ class SessionSettings:
     scope: str
 
 
-def lock_name(session_file: Path) -> str:
-    """Return the named lock's name for ``session_file``, one per file in the process.
-
-    Args:
-        session_file: The session file's absolute path.
-
-    Returns:
-        The lock name.
-    """
-    return f"greenrobin_stocks._sessions:{session_file}"
-
-
 def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
     """Validate the session settings, ``keep_alive_age`` excepted, and resolve the file's path.
 

@@ -284,7 +284,7 @@ _private_lock_guard = threading.Lock()
 def _private_lock_name() -> str:
     """Return a lock name no other lock in the process has, for one of a client's own locks.
 
-    It can't be a session file's lock name (``settings.lock_name``): that one holds the file's
+    It can't be a session file's lock name (``store.lock_name``): that one holds the file's
     absolute path, which never begins ``private:``.
     """
     with _private_lock_guard:
