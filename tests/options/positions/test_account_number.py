@@ -87,41 +87,37 @@ def test_a_str_subclass_is_sent_as_its_value(name: str, client: Client, http: Ht
     assert dict(queries(http)[0])["account_numbers"] == ACCOUNT_A
 
 
+@pytest.mark.parametrize(
+    "account", ["", "12&nonzero=False", "a/b", "x=y", "5111 1111", "5RX-0001", "\u0661\u0662"]
+)
 @pytest.mark.parametrize("name", READS)
-def test_an_empty_account_number_raises_value_error_before_any_request(
-    name: str, client: Client, http: HttpMock
+def test_an_account_number_that_isnt_ascii_letters_and_digits_raises_before_any_request(
+    name: str, account: str, client: Client, http: HttpMock
 ):
     read = reader(client, name)
 
-    with pytest.raises(ValueError, match=r"^account_number must not be empty$"):
-        read(account_number="")
+    with pytest.raises(
+        ValueError,
+        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+    ):
+        read(account_number=account)
 
     assert http.calls == []
 
 
-@pytest.mark.parametrize(("value", "kind"), [(122222222, "int"), (True, "bool"), (b"1", "bytes")])
+@pytest.mark.parametrize("value", [122222222, True, b"1"])
 @pytest.mark.parametrize("name", READS)
 def test_a_non_str_account_number_raises_type_error_before_any_request(
-    name: str, value: object, kind: str, client: Client, http: HttpMock
+    name: str, value: object, client: Client, http: HttpMock
 ):
     read = reader(client, name)
 
-    with pytest.raises(TypeError, match=f"^account_number must be a str or None, not {kind}$"):
+    with pytest.raises(
+        TypeError, match=r"^account_number must be a string of ASCII letters and digits$"
+    ):
         read(account_number=value)
 
     assert http.calls == []
-
-
-@pytest.mark.parametrize("account", ["12&nonzero=False", "a/b", "x=y"])
-def test_an_account_number_is_one_query_value_whatever_it_holds(
-    account: str, client: Client, http: HttpMock
-):
-    http.get(POSITIONS, json=page())
-
-    client.get_open_option_positions(account_number=account)
-
-    assert urls(http) == [POSITIONS]
-    assert sorted(queries(http)[0]) == sorted([("account_numbers", account), ("nonzero", "True")])
 
 
 @pytest.mark.parametrize("name", READS)

@@ -7,7 +7,7 @@ outside its list raises ``ValueError``.
 """
 
 from collections.abc import Mapping
-from typing import TypedDict, Unpack, cast
+from typing import Literal, TypeAlias, TypedDict, Unpack, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError, normalize_symbol
@@ -19,6 +19,10 @@ from greenrobin_stocks._options._positions.models import (
 )
 from greenrobin_stocks._options._positions.urls import OPTION_HISTORICALS
 from greenrobin_stocks._request import request
+
+Interval: TypeAlias = Literal["5minute", "10minute", "hour", "day", "week"]
+Span: TypeAlias = Literal["day", "week", "year", "5year"]
+Bounds: TypeAlias = Literal["extended", "regular", "trading"]
 
 
 class OptionHistoricalsKeywords(TypedDict, total=False):
@@ -36,15 +40,15 @@ class OptionHistoricalsKeywords(TypedDict, total=False):
             ``"regular"`` and ``"trading"``.
     """
 
-    interval: str
-    span: str
-    bounds: str
+    interval: Interval
+    span: Span
+    bounds: Bounds
 
 
 # The accepted values, in the order the ValueError lists them.
-INTERVALS = ("5minute", "10minute", "hour", "day", "week")
-SPANS = ("day", "week", "year", "5year")
-BOUNDS = ("extended", "regular", "trading")
+INTERVALS: tuple[str, ...] = get_args(Interval)
+SPANS: tuple[str, ...] = get_args(Span)
+BOUNDS: tuple[str, ...] = get_args(Bounds)
 _ACCEPTED = {"interval": INTERVALS, "span": SPANS, "bounds": BOUNDS}
 _DEFAULTS = {"interval": "hour", "span": "week", "bounds": "regular"}
 

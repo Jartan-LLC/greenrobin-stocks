@@ -37,7 +37,6 @@ METHODS = (
 PRIVATE_HELPERS = (
     "position_list",
     "option_history",
-    "check_account_number",
     "check_history_options",
     "history_bars",
 )

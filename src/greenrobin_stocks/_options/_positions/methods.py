@@ -35,7 +35,7 @@ class SyncMethods(SyncCore):
         only. Nothing is remembered: every call asks Robinhood.
 
         Args:
-            account_number: The account to read, sent as given; ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account.
 
         Returns:
             The positions, in Robinhood's order; ``[]`` when there is none.
@@ -44,7 +44,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
+                and digits; nothing is sent.
             UnreadableFieldError: A position can't be read.
             RequestFailedError: A page failed; no partial list is returned.
         """
@@ -69,7 +70,7 @@ class SyncMethods(SyncCore):
         account only. Nothing is remembered: every call asks Robinhood.
 
         Args:
-            account_number: The account to read, sent as given; ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account.
 
         Returns:
             The open positions, in Robinhood's order; ``[]`` when there is none.
@@ -78,7 +79,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
+                and digits; nothing is sent.
             UnreadableFieldError: A position can't be read.
             RequestFailedError: A page failed; no partial list is returned.
         """
@@ -102,7 +104,7 @@ class SyncMethods(SyncCore):
         only. Nothing is remembered: every call asks Robinhood.
 
         Args:
-            account_number: The account to read, sent as given; ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account.
 
         Returns:
             The strategies, in Robinhood's order; ``[]`` when there is none.
@@ -111,7 +113,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
+                and digits; nothing is sent.
             UnreadableFieldError: A strategy or a leg can't be read.
             RequestFailedError: A page failed; no partial list is returned.
         """
@@ -136,7 +139,7 @@ class SyncMethods(SyncCore):
         account only. Nothing is remembered: every call asks Robinhood.
 
         Args:
-            account_number: The account to read, sent as given; ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account.
 
         Returns:
             The open strategies, in Robinhood's order; ``[]`` when there is none.
@@ -145,7 +148,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
+                and digits; nothing is sent.
             UnreadableFieldError: A strategy or a leg can't be read.
             RequestFailedError: A page failed; no partial list is returned.
         """
@@ -238,7 +242,7 @@ class AsyncMethods(AsyncCore):
         only.
 
         Args:
-            account_number: The account to read, sent as given; ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account.
 
         Returns:
             The positions, in Robinhood's order; ``[]`` when there is none.
@@ -247,7 +251,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
+                and digits; nothing is sent.
             UnreadableFieldError: A position can't be read.
             RequestFailedError: A page failed; no partial list is returned.
         """
@@ -271,7 +276,7 @@ class AsyncMethods(AsyncCore):
         only.
 
         Args:
-            account_number: The account to read, sent as given; ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account.
 
         Returns:
             The open positions, in Robinhood's order; ``[]`` when there is none.
@@ -280,7 +285,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
+                and digits; nothing is sent.
             UnreadableFieldError: A position can't be read.
             RequestFailedError: A page failed; no partial list is returned.
         """
@@ -304,7 +310,7 @@ class AsyncMethods(AsyncCore):
         only.
 
         Args:
-            account_number: The account to read, sent as given; ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account.
 
         Returns:
             The strategies, in Robinhood's order; ``[]`` when there is none.
@@ -313,7 +319,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
+                and digits; nothing is sent.
             UnreadableFieldError: A strategy or a leg can't be read.
             RequestFailedError: A page failed; no partial list is returned.
         """
@@ -337,7 +344,7 @@ class AsyncMethods(AsyncCore):
         only.
 
         Args:
-            account_number: The account to read, sent as given; ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account.
 
         Returns:
             The open strategies, in Robinhood's order; ``[]`` when there is none.
@@ -346,7 +353,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
+                and digits; nothing is sent.
             UnreadableFieldError: A strategy or a leg can't be read.
             RequestFailedError: A page failed; no partial list is returned.
         """

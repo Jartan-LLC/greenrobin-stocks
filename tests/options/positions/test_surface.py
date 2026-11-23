@@ -6,7 +6,7 @@ import re
 from decimal import Decimal
 from inspect import Parameter
 from pathlib import Path
-from typing import Any, Unpack
+from typing import Any, Literal, Unpack
 
 import pytest
 
@@ -103,13 +103,13 @@ def test_historicals_refuse_info_and_a_positional_interval(client: Client, http:
     assert http.calls == []
 
 
-def test_the_keyword_class_has_three_optional_text_keys():
+def test_the_keyword_class_has_three_optional_keys_typed_by_their_lists():
     assert OptionHistoricalsKeywords.__optional_keys__ == {"interval", "span", "bounds"}
     assert OptionHistoricalsKeywords.__required_keys__ == frozenset()
     assert OptionHistoricalsKeywords.__annotations__ == {
-        "interval": str,
-        "span": str,
-        "bounds": str,
+        "interval": Literal["5minute", "10minute", "hour", "day", "week"],
+        "span": Literal["day", "week", "year", "5year"],
+        "bounds": Literal["extended", "regular", "trading"],
     }
 
 
