@@ -1,11 +1,12 @@
 """Crypto orders through the official Crypto Trading API: placed exactly as asked, sent once.
 
 Every call uses the v1 endpoints, signed through ``signed``, and none falls back to the app's
-private crypto endpoints or the session's request path. A placement checks its input in
-two stages before its POST: first everything that needs no data, before any request; then,
-after the pair's read, each quantity and price against the pair's increment, exactly, never
-rounding. The POST carries the caller's client order id, or a fresh one, and goes out once;
-every failure after it carries that id (``order_errors``).
+private crypto endpoints or the session's request path. Not v2: its placement takes an
+``account_number`` in the query, so every order would need an account read first, and v1 takes
+no account. A placement checks its input in two stages before its POST: first everything that
+needs no data, before any request; then, after the pair's read, each quantity and price against
+the pair's increment, exactly, never rounding. The POST carries the caller's client order id, or
+a fresh one, and goes out once; every failure after it carries that id (``order_errors``).
 
 The order list reads every page, with the filters given, or raises; the open orders are the
 unfiltered list's orders in every state not in ``ENDED_STATES``. For the cancels,
