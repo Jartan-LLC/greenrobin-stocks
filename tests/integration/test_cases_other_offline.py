@@ -219,11 +219,12 @@ def test_download_all_documents_breaks_a_frequency_tie_by_type_name(tmp_path: Pa
     ]
 
 
-def test_download_all_documents_refuses_a_source_with_no_typed_document(tmp_path: Path) -> None:
+def test_download_all_documents_skips_on_a_source_with_no_typed_document(tmp_path: Path) -> None:
     case = documents.CASES[[c.method for c in documents.CASES].index("download_all_documents")]
     stand_in = _stand_in()
 
-    with pytest.raises(ValueError, match="no document has a type"):
+    assert case.skip_on == (documents.NoTypedDocument,)
+    with pytest.raises(documents.NoTypedDocument, match="no document has a type"):
         case.call(CaseContext(stand_in, [build(Document, {"download_url": _DOC_1})], tmp_path))
     assert stand_in.method_calls == []
 

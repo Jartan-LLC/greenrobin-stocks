@@ -14,6 +14,13 @@ from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 
+class NoTypedDocument(Exception):  # noqa: N818 -- the skip line names it as the reason
+    """No document the source read has a type, so there is no type to download.
+
+    The account's state, not a failure: the case skips on it.
+    """
+
+
 def _saved(ctx: CaseContext) -> list[Path]:
     return sorted(ctx.tmp_dir.iterdir())
 
@@ -32,7 +39,7 @@ def _download_all_documents(ctx: CaseContext) -> object:
         if document.type is not None:
             types.append(document.type)
     if not types:
-        raise ValueError("no document has a type")
+        raise NoTypedDocument("no document has a type")
     # The least frequent type bounds the downloads: the account may hold many statements,
     # and each one is a request.
     counts = Counter(types)
@@ -65,7 +72,12 @@ CASES = (
     ReadCase("get_documents", lambda ctx: ctx.client.get_documents()),
     ReadCase("get_all_watchlists", lambda ctx: ctx.client.get_all_watchlists()),
     ReadCase("download_document", _download_document, source="get_documents"),
-    ReadCase("download_all_documents", _download_all_documents, source="get_documents"),
+    ReadCase(
+        "download_all_documents",
+        _download_all_documents,
+        source="get_documents",
+        skip_on=(NoTypedDocument,),
+    ),
     ReadCase("export_completed_stock_orders", _export_stock_orders),
     ReadCase("export_completed_option_orders", _export_option_orders),
     ReadCase("export_completed_crypto_orders", _export_crypto_orders),
