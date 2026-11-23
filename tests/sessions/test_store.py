@@ -659,6 +659,26 @@ def test_an_interrupted_hand_over_frees_the_file_lock_once(
     assert file_lock_free(path)
 
 
+def test_an_interrupt_building_the_attempt_holder_leaves_both_locks_free(
+    logged_out_client: greenrobin_stocks.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # GIVEN a Ctrl-C landing while ``locked`` builds the holder for its file-lock attempt
+    path = tmp_path / "robinhood.session.json"
+
+    def interrupted_holder(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(store.AttemptHolder, "__init__", interrupted_holder)
+
+    # WHEN the session file's locks are taken
+    with pytest.raises(KeyboardInterrupt):
+        logged_out_client._run(store.locked(path))
+
+    # THEN the next lock attempt finds both locks free, so it doesn't wait
+    assert not named_lock_held(path)
+    assert file_lock_free(path)
+
+
 def test_an_interrupt_after_the_hand_over_frees_both_locks(
     logged_out_client: greenrobin_stocks.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):

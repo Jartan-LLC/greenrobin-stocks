@@ -341,8 +341,10 @@ def locked(path: Path) -> Routine[LockHandle]:
         A handle whose ``release()`` frees both locks at once; release it in ``finally``.
     """
     yield from blocking(functools.partial(make_private_dirs, path.parent))
-    named = yield from lock(lock_name(path))
+    # Built before the named lock: nothing may run between taking that lock and the ``try``
+    # that releases it, or a Ctrl-C there would leave it held.
     holder = AttemptHolder()
+    named = yield from lock(lock_name(path))
     try:
         fd = yield from _acquire_file_lock(path.with_name(f"{path.name}.lock"), holder)
         # Built inside the ``try``: a Ctrl-C before the handle holds the descriptor releases
