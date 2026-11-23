@@ -2,6 +2,7 @@
 
 import datetime
 from decimal import Decimal
+from typing import cast
 
 from greenrobin_stocks._accounts._records.urls import POSITIONS
 from greenrobin_stocks._accounts._selection import check_account_number
@@ -10,12 +11,24 @@ from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
     build,
+    converted_field,
     id_field,
     number_field,
     text_field,
     timestamp_field,
 )
 from greenrobin_stocks._request import paginate
+
+
+def _reasons(value: object) -> list[str]:
+    if not isinstance(value, list):
+        msg = "expected a list"
+        raise TypeError(msg)
+    items = cast("list[object]", value)
+    if not all(isinstance(item, str) for item in items):
+        msg = "expected strings"
+        raise TypeError(msg)
+    return cast("list[str]", list(items))
 
 
 class StockPosition(Model):
@@ -68,7 +81,8 @@ class StockPosition(Model):
         ipo_dsp_allocated_quantity: The shares allocated in an IPO's directed share
             program.
         validated_short_quantity: The validated short quantity.
-        avg_cost_affected_reason: Why the average cost was affected, when it was.
+        avg_cost_affected_reason: Why the average cost was affected: a list of strings, or
+            ``None`` when Robinhood sends null, as it does for most positions.
         has_selectable_lots: Whether the position has tax lots to choose from.
         custom_tax_lot_selection_eligible: Whether tax lots can be chosen when selling.
         is_primary_account: Whether the account is the login's primary account.
@@ -117,7 +131,7 @@ class StockPosition(Model):
     ipo_allocated_quantity: Decimal | None = number_field()
     ipo_dsp_allocated_quantity: Decimal | None = number_field()
     validated_short_quantity: Decimal | None = number_field()
-    avg_cost_affected_reason: str | None = text_field()
+    avg_cost_affected_reason: list[str] | None = converted_field(_reasons)
     has_selectable_lots: bool | None = boolean_field()
     custom_tax_lot_selection_eligible: bool | None = boolean_field()
     is_primary_account: bool | None = boolean_field()

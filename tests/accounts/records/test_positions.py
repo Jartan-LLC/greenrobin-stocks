@@ -16,6 +16,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     StockPosition,
     UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._accounts._records import read_open_positions
 from tests.accounts.records.support import (
@@ -23,6 +24,7 @@ from tests.accounts.records.support import (
     POSITIONS,
     SECOND,
     answer_pages,
+    edited,
     get,
     open_positions,
     page_link,
@@ -158,6 +160,68 @@ def test_the_non_zero_position_reads_its_kinds(client: Client, http: HttpMock):
     assert position.clearing_intraday_realized_gain_loss is None
     assert position.avg_cost_affected_reason is None
     assert position.raw == entry
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        pytest.param(["made-up reason"], id="one"),
+        pytest.param(["made-up reason", "another made-up reason"], id="two"),
+        pytest.param([], id="empty"),
+        pytest.param(None, id="null"),
+    ],
+)
+def test_the_average_cost_reason_reads_as_the_list_sent(
+    client: Client, http: HttpMock, reason: list[str] | None
+):
+    answer_pages(
+        http, POSITIONS, [edited(open_positions()[0], avg_cost_affected_reason=reason)], **OPEN
+    )
+
+    result = client.get_open_stock_positions()
+
+    assert [position.avg_cost_affected_reason for position in result] == [reason]
+
+
+def test_a_page_with_one_listed_reason_returns_every_position(client: Client, http: HttpMock):
+    first, second, third = positions()
+    edited(second, avg_cost_affected=True, avg_cost_affected_reason=["made-up reason"])
+    answer_pages(http, POSITIONS, [first, second, third], **OPEN)
+
+    result = client.get_open_stock_positions()
+
+    assert ids(result) == [entry["instrument_id"] for entry in (first, second, third)]
+    assert [position.avg_cost_affected_reason for position in result] == [
+        None,
+        ["made-up reason"],
+        None,
+    ]
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        pytest.param("made-up reason", id="string"),
+        pytest.param(1, id="number"),
+        pytest.param(True, id="boolean"),
+        pytest.param({"reason": "made-up reason"}, id="object"),
+        pytest.param(["made-up reason", 1], id="number-item"),
+        pytest.param([None], id="null-item"),
+    ],
+)
+def test_an_average_cost_reason_not_a_list_of_strings_raises(
+    client: Client, http: HttpMock, reason: object
+):
+    answer_pages(
+        http, POSITIONS, [edited(open_positions()[0], avg_cost_affected_reason=reason)], **OPEN
+    )
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.get_open_stock_positions()
+
+    assert str(raised.value) == (
+        "StockPosition.avg_cost_affected_reason: expected a value _reasons accepts"
+    )
 
 
 @pytest.mark.parametrize("read", READS)
