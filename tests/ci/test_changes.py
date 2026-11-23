@@ -51,20 +51,16 @@ def run(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]
 # One row per path class `docs/scaffold.md`'s CI section names, and each of the
 # dev container job's build inputs.
 PATHS = [
-    pytest.param(["docs/conf.py"], NONE, id="docs/"),
     pytest.param([".claude/settings.json"], NONE, id=".claude/"),
-    pytest.param([".github/dependabot.yml"], NONE, id=".github/"),
-    pytest.param([".github/workflows/release.yml"], NONE, id="other workflow"),
-    pytest.param([".github/workflows/ci.yml"], BOTH, id="ci.yml"),
+    pytest.param(["tests/.claude/notes.md"], PYTHON, id=".claude/ not at the root"),
     pytest.param([".pre-commit-config.yaml"], NONE, id=".pre-commit-config.yaml"),
-    pytest.param(["CONTRIBUTING.md"], NONE, id="root Markdown"),
-    pytest.param(["examples/guide.md"], NONE, id="nested Markdown"),
-    pytest.param(["README.md"], PYTHON, id="README.md"),
-    pytest.param(["docs/README.md"], NONE, id="README.md not at the root"),
-    pytest.param(["docs/api-convention.md"], PYTHON, id="convention page"),
-    pytest.param(["src/app/README.md"], PYTHON, id="Markdown under src/"),
-    pytest.param(["tests/README.md"], PYTHON, id="Markdown under tests/"),
-    pytest.param(["docs/src/page.md"], NONE, id="src/ not at the root"),
+    pytest.param(["docs/conf.py"], PYTHON, id="docs/"),
+    pytest.param(["docs/reference.md"], PYTHON, id="docs page"),
+    pytest.param([".github/dependabot.yml"], PYTHON, id=".github/"),
+    pytest.param([".github/workflows/release.yml"], PYTHON, id="other workflow"),
+    pytest.param([".github/workflows/ci.yml"], BOTH, id="ci.yml"),
+    pytest.param(["RELEASING.md"], PYTHON, id="root Markdown"),
+    pytest.param(["examples/guide.md"], PYTHON, id="nested Markdown"),
     pytest.param(["src/app/__init__.py"], PYTHON, id="src/"),
     pytest.param(["tests/test_smoke.py"], PYTHON, id="tests/"),
     pytest.param(["pyproject.toml"], PYTHON, id="pyproject.toml"),
@@ -74,12 +70,11 @@ PATHS = [
     pytest.param(["ci/changes.py"], PYTHON, id="ci/ script"),
     pytest.param(["ci/requirements.txt"], BOTH, id="ci/requirements.txt"),
     pytest.param([".devcontainer/devcontainer.json"], BOTH, id=".devcontainer/"),
-    pytest.param([".devcontainer/README.md"], DEVCONTAINER, id="Markdown under .devcontainer/"),
     pytest.param(["Makefile"], BOTH, id="Makefile"),
     pytest.param([".gitignore"], BOTH, id=".gitignore"),
-    pytest.param(["docs/index.md", ".claude/x.md", "NOTES.md"], NONE, id="only skippable"),
-    pytest.param(["docs/index.md", "src/app/__init__.py"], PYTHON, id="one Python input"),
-    pytest.param(["docs/index.md", "Makefile"], BOTH, id="one dev container input"),
+    pytest.param([".claude/x.md", ".pre-commit-config.yaml"], NONE, id="only skippable"),
+    pytest.param([".claude/x.md", "docs/index.md"], PYTHON, id="one Python input"),
+    pytest.param([".claude/x.md", "Makefile"], BOTH, id="one dev container input"),
     pytest.param([], PYTHON, id="empty diff"),
 ]
 
@@ -147,17 +142,17 @@ def test_pull_request_diffs_from_the_merge_commits_first_parent(repo: Path) -> N
 
 
 def test_push_diffs_from_the_previous_tip(repo: Path) -> None:
-    # GIVEN a push of two commits, the last of them docs only
+    # GIVEN a push of two commits, the last of them skippable
     before = git(repo, "rev-parse", "HEAD")
     commit(repo, "src/app/__init__.py")
-    commit(repo, "docs/index.md")
+    commit(repo, ".claude/settings.json")
     # THEN both commits count
     assert run("push", before, cwd=repo).stdout == PYTHON
 
 
-def test_push_of_docs_only_skips_every_gated_job(repo: Path) -> None:
+def test_push_of_skippable_paths_only_skips_every_gated_job(repo: Path) -> None:
     before = git(repo, "rev-parse", "HEAD")
-    commit(repo, "docs/index.md")
+    commit(repo, ".claude/settings.json")
     assert run("push", before, cwd=repo).stdout == NONE
 
 
@@ -170,7 +165,7 @@ def test_push_of_docs_only_skips_every_gated_job(repo: Path) -> None:
     ],
 )
 def test_push_with_no_previous_tip_runs_every_gated_job(repo: Path, before: str) -> None:
-    commit(repo, "docs/index.md")
+    commit(repo, ".claude/settings.json")
     assert run("push", before, cwd=repo).stdout == BOTH
 
 
@@ -178,11 +173,11 @@ def test_rename_counts_the_old_path(repo: Path) -> None:
     # GIVEN a file moved out of .devcontainer/ into a skipped path
     commit(repo, ".devcontainer/notes.md")
     before = git(repo, "rev-parse", "HEAD")
-    (repo / "docs").mkdir()
-    git(repo, "mv", ".devcontainer/notes.md", "docs/notes.md")
+    (repo / ".claude").mkdir()
+    git(repo, "mv", ".devcontainer/notes.md", ".claude/notes.md")
     commit(repo)
-    # THEN the dev container job runs, as for any change under .devcontainer/
-    assert run("push", before, cwd=repo).stdout == DEVCONTAINER
+    # THEN every gated job runs, as for any change under .devcontainer/
+    assert run("push", before, cwd=repo).stdout == BOTH
 
 
 def test_git_failure_fails_with_nothing_printed(repo: Path) -> None:
