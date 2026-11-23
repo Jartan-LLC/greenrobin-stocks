@@ -185,8 +185,8 @@ def method_text(section: str, name: str) -> str:
 
 @SPHINX
 @pytest.mark.parametrize("model", [PortfolioHistoricalSeries, PortfolioHistoricalBar])
-def test_the_page_documents_each_model_and_its_fields(page: dict[str, str], model: type):
-    section = words(page[f"greenrobin_stocks.{model.__name__}"])
+def test_the_page_documents_each_model_and_its_fields(reference_page: dict[str, str], model: type):
+    section = words(reference_page[f"greenrobin_stocks.{model.__name__}"])
 
     assert words((inspect.getdoc(model) or "").splitlines()[0]) in section
     for field in dataclasses.fields(model):
@@ -195,8 +195,12 @@ def test_the_page_documents_each_model_and_its_fields(page: dict[str, str], mode
 
 @SPHINX
 @pytest.mark.parametrize("client_name", ["Client", "AsyncClient"])
-def test_the_page_states_the_rule_the_values_and_the_raise(page: dict[str, str], client_name: str):
-    text = method_text(page[f"greenrobin_stocks.{client_name}"], "get_historical_portfolio")
+def test_the_page_states_the_rule_the_values_and_the_raise(
+    reference_page: dict[str, str], client_name: str
+):
+    text = method_text(
+        reference_page[f"greenrobin_stocks.{client_name}"], "get_historical_portfolio"
+    )
 
     assert words(DEFAULT_RULE) in text
     assert "DefaultAccountError" in text

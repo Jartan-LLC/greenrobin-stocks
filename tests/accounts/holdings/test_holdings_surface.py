@@ -271,8 +271,8 @@ SPHINX = pytest.mark.skipif(
 
 
 @SPHINX
-def test_the_page_documents_holding(page: dict[str, str]):
-    section = words(page["greenrobin_stocks.Holding"])
+def test_the_page_documents_holding(reference_page: dict[str, str]):
+    section = words(reference_page["greenrobin_stocks.Holding"])
 
     assert "computes it" in section
     assert "no key for an absent value" in section
@@ -280,8 +280,10 @@ def test_the_page_documents_holding(page: dict[str, str]):
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_page_states_each_methods_rules_under_both_clients(page: dict[str, str], client: str):
-    section = page[f"greenrobin_stocks.{client}"]
+def test_the_page_states_each_methods_rules_under_both_clients(
+    reference_page: dict[str, str], client: str
+):
+    section = reference_page[f"greenrobin_stocks.{client}"]
 
     for name, sentences in RULES.items():
         text = method_text(section, name)

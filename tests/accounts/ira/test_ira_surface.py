@@ -79,8 +79,8 @@ SPHINX = pytest.mark.skipif(
 
 
 @SPHINX
-def test_the_reference_page_documents_is_ira_in_the_account_section(page: dict[str, str]):
-    section = page["greenrobin_stocks.Account"]
+def test_the_reference_page_documents_is_ira_in_the_account_section(reference_page: dict[str, str]):
+    section = reference_page["greenrobin_stocks.Account"]
 
     assert "is_ira" in section
     text = words(section)

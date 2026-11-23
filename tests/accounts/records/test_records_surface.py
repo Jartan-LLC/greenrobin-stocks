@@ -273,15 +273,17 @@ SPHINX = pytest.mark.skipif(
 
 
 @SPHINX
-def test_the_page_documents_the_models(page: dict[str, str]):
+def test_the_page_documents_the_models(reference_page: dict[str, str]):
     for name in EXPORTS:
-        assert f"greenrobin_stocks.{name}" in page, name
+        assert f"greenrobin_stocks.{name}" in reference_page, name
 
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_page_states_each_methods_rules_under_both_clients(page: dict[str, str], client: str):
-    section = page[f"greenrobin_stocks.{client}"]
+def test_the_page_states_each_methods_rules_under_both_clients(
+    reference_page: dict[str, str], client: str
+):
+    section = reference_page[f"greenrobin_stocks.{client}"]
 
     for name, sentences in rules().items():
         text = method_text(section, name).lower()

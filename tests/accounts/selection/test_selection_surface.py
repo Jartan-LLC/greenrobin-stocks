@@ -137,16 +137,18 @@ SPHINX = pytest.mark.skipif(
 
 
 @SPHINX
-def test_the_page_documents_the_exception_and_the_models(page: dict[str, str]):
+def test_the_page_documents_the_exception_and_the_models(reference_page: dict[str, str]):
     for name in EXPORTS:
-        assert f"greenrobin_stocks.{name}" in page, name
-    assert "never which" in words(page["greenrobin_stocks.DefaultAccountError"])
+        assert f"greenrobin_stocks.{name}" in reference_page, name
+    assert "never which" in words(reference_page["greenrobin_stocks.DefaultAccountError"])
 
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_page_states_each_methods_rule_under_both_clients(page: dict[str, str], client: str):
-    section = page[f"greenrobin_stocks.{client}"]
+def test_the_page_states_each_methods_rule_under_both_clients(
+    reference_page: dict[str, str], client: str
+):
+    section = reference_page[f"greenrobin_stocks.{client}"]
 
     listing = method_text(section, "get_all_accounts")
     assert words(LISTING_RULE) in listing
