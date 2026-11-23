@@ -42,10 +42,10 @@ meanwhile.
   [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) itself has been tested only
   against a scripted WebSocket. These are unknown: how many symbols one subscription may
   take, as the library sets no limit; how large Robinhood's messages for a large subscription
-  get, while a message over 1 MiB ends the stream as `oversized`; whether Robinhood sends a quote field as `Infinity`, which
-  raises `UnreadableFieldError` and ends the stream; and whether Robinhood ends a stream while
-  your code spends a minute or more on one update, since the library sends its keepalive only
-  while the loop waits for the next one.
+  get, while a message over 1 MiB ends the stream as `oversized`; whether Robinhood sends a
+  quote field as `Infinity`, which raises `UnreadableFieldError` and ends the stream; and
+  whether Robinhood ends a stream while your code spends a minute or more on one update, since
+  the library sends its keepalive only while the loop waits for the next one.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.
