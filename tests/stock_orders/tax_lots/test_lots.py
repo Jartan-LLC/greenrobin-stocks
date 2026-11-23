@@ -35,7 +35,7 @@ def sale(lots: object = LOTS, **options: object) -> TaxLotSale:
         **options,
     }
     symbol = arguments.pop("symbol", SYMBOL)
-    return tax_lot_sale(symbol, lots, **arguments)  # pyright: ignore[reportArgumentType]
+    return tax_lot_sale(symbol, lots, **arguments)  # pyright: ignore[reportArgumentType] -- options may be refused input
 
 
 def lot(quantity: object, lot_id: object = LOT_A) -> dict[str, object]:
@@ -401,7 +401,7 @@ def test_a_limit_sale_builds_the_limit_sells_spec_for_the_total(session: str):
         quantity=Decimal(15),
         limit_price=Decimal("0.3773"),
         time_in_force="gtc",
-        market_hours=session,  # pyright: ignore[reportArgumentType]
+        market_hours=session,  # pyright: ignore[reportArgumentType] -- a parametrized str session
     )
     assert str(checked.spec.limit_price) == "0.3773"
 
@@ -440,7 +440,7 @@ def test_a_sample_of_lot_lists_totals_exactly_with_the_smallest_exponent():
         result = exact_total(quantities)
 
         assert Fraction(result) == sum(Fraction(q) for q in quantities)
-        assert result.as_tuple().exponent == min(q.as_tuple().exponent for q in quantities)  # pyright: ignore[reportArgumentType]
+        assert result.as_tuple().exponent == min(q.as_tuple().exponent for q in quantities)  # pyright: ignore[reportArgumentType] -- a finite value's exponent is an int
 
 
 def test_the_total_reads_and_changes_no_caller_context():

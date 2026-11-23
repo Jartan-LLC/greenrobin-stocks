@@ -85,6 +85,6 @@ def test_an_order_id_that_isnt_a_string_is_refused_before_sending(
     client: Client, http: HttpMock, order_id: object
 ):
     with pytest.raises(TypeError, match=r"^order_id must be a string$"):
-        client.get_stock_order_info(order_id)  # pyright: ignore[reportArgumentType]
+        client.get_stock_order_info(order_id)  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []

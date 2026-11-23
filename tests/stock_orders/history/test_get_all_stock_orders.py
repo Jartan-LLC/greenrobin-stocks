@@ -262,7 +262,7 @@ def test_a_bad_account_number_is_refused_before_any_request(
     client: Client, http: HttpMock, account_number: object, error: type[Exception]
 ):
     with pytest.raises(error, match=r"^account_number must be"):
-        client.get_all_stock_orders(account_number=account_number)  # pyright: ignore[reportArgumentType]
+        client.get_all_stock_orders(account_number=account_number)  # pyright: ignore[reportArgumentType] -- refused input
 
     assert requests(http) == []
 
@@ -323,7 +323,7 @@ def test_a_start_date_that_names_no_instant_is_refused_before_any_request(
     client: Client, http: HttpMock, start_date: object, error: type[Exception], message: str
 ):
     with pytest.raises(error) as raised:
-        client.get_all_stock_orders(start_date=start_date)  # pyright: ignore[reportArgumentType]
+        client.get_all_stock_orders(start_date=start_date)  # pyright: ignore[reportArgumentType] -- refused input
 
     assert str(raised.value).startswith(message)
     assert requests(http) == []

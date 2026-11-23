@@ -74,7 +74,7 @@ def test_the_history_takes_its_filters_keyword_only_with_default_none():
 
 def test_a_filter_passed_by_position_raises_before_sending(client: Client, http: HttpMock):
     with pytest.raises(TypeError):
-        client.get_all_stock_orders(ACCOUNT_1)  # pyright: ignore[reportCallIssue]
+        client.get_all_stock_orders(ACCOUNT_1)  # pyright: ignore[reportCallIssue] -- refused call
 
     assert http.calls == []
 

@@ -54,7 +54,7 @@ SIGNATURE = [
 
 
 def described(method: object) -> list[tuple[str, object, object]]:
-    parameters = list(inspect.signature(method).parameters.values())[1:]  # pyright: ignore[reportArgumentType]
+    parameters = list(inspect.signature(method).parameters.values())[1:]  # pyright: ignore[reportArgumentType] -- a method read with getattr
     return [(p.name, p.kind, p.default) for p in parameters]
 
 

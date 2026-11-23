@@ -118,7 +118,7 @@ def test_a_value_of_another_type_than_its_field_is_refused_before_sending(
     client: Client, http: HttpMock, keyword: str, value: object, message: str
 ):
     with pytest.raises(TypeError) as raised:
-        client.find_stock_orders(**{keyword: value})  # pyright: ignore[reportArgumentType]
+        client.find_stock_orders(**{keyword: value})  # pyright: ignore[reportArgumentType] -- refused input
 
     assert str(raised.value) == message
     assert http.calls == []
@@ -140,7 +140,7 @@ def test_a_time_field_refuses_a_naive_datetime_before_sending(
 ):
     naive = datetime(2026, 1, 2, 3, 4, 5)  # noqa: DTZ001
     with pytest.raises(TypeError) as raised:
-        client.find_stock_orders(**{keyword: naive})  # pyright: ignore[reportArgumentType]
+        client.find_stock_orders(**{keyword: naive})  # pyright: ignore[reportArgumentType] -- refused input
 
     assert str(raised.value) == (
         f"{keyword} must be a datetime with a time zone, not a naive datetime"
@@ -311,7 +311,7 @@ def test_a_bad_account_number_is_refused_before_the_symbol_is_read(
     client: Client, http: HttpMock, account_number: object, error: type[Exception]
 ):
     with pytest.raises(error, match=r"^account_number must be"):
-        client.find_stock_orders(account_number=account_number, symbol="AAPL")  # pyright: ignore[reportArgumentType]
+        client.find_stock_orders(account_number=account_number, symbol="AAPL")  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []
 

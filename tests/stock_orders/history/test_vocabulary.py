@@ -123,7 +123,7 @@ def test_a_refused_order_id_sends_nothing(client: Client, http: HttpMock, order_
 
 def test_an_order_id_that_isnt_a_string_sends_nothing(client: Client, http: HttpMock):
     with pytest.raises(TypeError, match=r"^order_id "):
-        client._run(read_stock_order(client._state, None))  # pyright: ignore[reportArgumentType]
+        client._run(read_stock_order(client._state, None))  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []
 

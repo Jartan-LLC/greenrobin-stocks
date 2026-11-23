@@ -179,7 +179,7 @@ def test_place_order_prepares_then_sends(client: Client, http: HttpMock, harness
 
 
 def test_a_kind_with_no_quoted_body_is_refused_before_any_post(client: Client, http: HttpMock):
-    unknown = dataclasses.replace(limit_buy(), kind="unknown")  # pyright: ignore[reportArgumentType]
+    unknown = dataclasses.replace(limit_buy(), kind="unknown")  # pyright: ignore[reportArgumentType] -- a kind outside the Literal
     answer_placement(http)
 
     with pytest.raises(ValueError, match=r"^no quoted order body is built for a 'unknown' order$"):
@@ -205,7 +205,7 @@ def test_a_spec_lacking_a_price_its_kind_sends_is_refused_before_any_post(
         "stop_price": Decimal("0.4"),
     }
     prices[missing] = None
-    spec = dataclasses.replace(limit_buy(), kind=kind, **prices)  # pyright: ignore[reportArgumentType]
+    spec = dataclasses.replace(limit_buy(), kind=kind, **prices)  # pyright: ignore[reportArgumentType] -- a parametrized str kind
     answer_placement(http)
 
     with pytest.raises(ValueError, match=rf"^a '{kind}' order spec lacks its {missing}$"):

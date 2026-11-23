@@ -217,7 +217,7 @@ def test_a_malformed_number_raises_the_selections_refusal_and_sends_nothing(
     answer_sale(http)
 
     with pytest.raises(error, match=r"^account_number"):
-        client.order_sell_tax_lot(SYMBOL, LOTS, account_number=number)  # pyright: ignore[reportArgumentType]
+        client.order_sell_tax_lot(SYMBOL, LOTS, account_number=number)  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []
 
