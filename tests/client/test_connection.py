@@ -191,9 +191,40 @@ class Peer:
     sent: list[httpx2.Request]
 
 
-def peer(kind: Kind, *, status: int = 101, clock: Clock | None = None) -> Peer:
+class StalledWrites(SyncStream):
+    """A ``Client`` stream whose peer stopped reading once ``stalled`` is set: no write fits.
+
+    A write with a timeout raises ``WriteTimeout``, as httpcore2's stream does once the
+    timeout passes, at once here. One with no timeout would wait for as long as the peer
+    stalls, so the case fails instead.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stalled = False
+        self.timeouts: list[float | None] = []
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        if not self.stalled:
+            super().write(buffer, timeout)
+            return
+        self.timeouts.append(timeout)
+        if timeout is None:
+            msg = "a write with no timeout waits for as long as the peer stalls"
+            raise AssertionError(msg)
+        raise httpcore2.WriteTimeout("timed out")
+
+
+def peer(
+    kind: Kind,
+    *,
+    status: int = 101,
+    clock: Clock | None = None,
+    stream: SyncStream | AsyncStream | None = None,
+) -> Peer:
     """Build a logged-in client of ``kind`` whose openings get ``status``, and on 101 a stream."""
-    stream = SyncStream() if kind == "sync" else AsyncStream()
+    if stream is None:
+        stream = SyncStream() if kind == "sync" else AsyncStream()
     sent: list[httpx2.Request] = []
 
     def handler(request: httpx2.Request) -> httpx2.Response:
@@ -614,6 +645,51 @@ def test_a_transport_error_raises_a_network_error(kind: Kind, held_clock: HeldCl
         return "no error"
 
     assert run(kind, side.state, routine()) == "WebSocketNetworkError"
+
+
+def _write_bound(state: ClientState) -> float | None:
+    return request_timeout(state.get(RequestSettings), state.http).write
+
+
+def test_a_clients_send_the_peer_never_takes_fails_at_the_write_bound_and_later_waits_raise():
+    stream = StalledWrites()
+    side = peer("sync", stream=stream)
+    connection = run_sync(side.state, opened(side.state))
+    stream.stalled = True
+    later: list[object] = []
+
+    def wait() -> None:
+        try:
+            later.append(run_sync(side.state, receive_message(connection, BOUND)))
+        except WebSocketNetworkError as exc:
+            later.append(type(exc))
+
+    try:
+        with pytest.raises(WebSocketNetworkError):
+            run_sync(side.state, send_message(connection, '{"type":"KEEPALIVE","channel":0}'))
+        waiter = threading.Thread(target=wait, daemon=True)
+        waiter.start()
+        waiter.join(LIMIT)
+    finally:
+        # Ends httpx2's receive thread, which isn't a daemon, even when the case fails.
+        run_sync(side.state, close_connection(connection, 1000, ""))
+
+    assert later == [WebSocketNetworkError]
+    assert stream.timeouts
+    assert set(stream.timeouts) == {_write_bound(side.state)}
+    assert stream.closes >= 1
+
+
+def test_closing_a_clients_connection_whose_peer_takes_no_writes_ends_at_the_write_bound():
+    stream = StalledWrites()
+    side = peer("sync", stream=stream)
+    connection = run_sync(side.state, opened(side.state))
+    stream.stalled = True
+
+    run_sync(side.state, close_connection(connection, 1000, ""))
+
+    assert stream.timeouts == [_write_bound(side.state)]
+    assert stream.closes >= 1
 
 
 # Stop and cancellation

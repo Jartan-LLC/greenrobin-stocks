@@ -38,7 +38,8 @@ class SyncMethods(SyncCore):
         the stream. The loop ends normally only after the caller stops the stream; every
         other end raises from it: ``QuoteStreamEndedError`` when Robinhood ends the stream,
         refuses a message or sends one the library can't read, when the connection is
-        lost, or when the session ends it; ``QuoteStreamTimeoutError`` when no message of
+        lost (a write Robinhood hasn't taken within the client's write timeout counts as
+        lost), or when the session ends it; ``QuoteStreamTimeoutError`` when no message of
         any kind arrives for 150 seconds; ``UnreadableFieldError`` for an update whose
         field can't be read. The connection is closed before any of them is raised. The 150
         seconds run on the client's clock, wall time by default, so a forward clock step of

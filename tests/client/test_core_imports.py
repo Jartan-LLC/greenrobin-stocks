@@ -38,7 +38,8 @@ def within(name: str, package: str) -> bool:
 def is_core_allowed(name: str) -> bool:
     top = name.split(".", maxsplit=1)[0]
     return (
-        top != "greenrobin_stocks" and (top in sys.stdlib_module_names or top == "httpx2")
+        top != "greenrobin_stocks"
+        and (top in sys.stdlib_module_names or top in {"httpx2", "httpcore2"})
     ) or within(name, "greenrobin_stocks._core")
 
 
@@ -49,7 +50,7 @@ def files(package: str) -> list[Path]:
 
 
 @pytest.mark.parametrize("path", files("_core"), ids=lambda p: p.name)
-def test_core_imports_only_the_stdlib_httpx2_and_itself(path: Path):
+def test_core_imports_only_the_stdlib_httpx2_httpcore2_and_itself(path: Path):
     assert [name for name in imported(path) if not is_core_allowed(name)] == []
 
 

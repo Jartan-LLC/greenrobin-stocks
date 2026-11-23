@@ -34,8 +34,14 @@ import threading
 from collections.abc import Sequence
 from typing import Any, Protocol, TypeAlias, cast
 
+import httpcore2
 import httpx2
-from httpx2.websockets import AsyncWebSocketSession, HTTPXWSException, WebSocketSession
+from httpx2.websockets import (
+    AsyncWebSocketSession,
+    HTTPXWSException,
+    WebSocketNetworkError,
+    WebSocketSession,
+)
 
 from greenrobin_stocks._core.clock import Clock
 
@@ -105,11 +111,12 @@ class _AsyncStream(Protocol):
 class _SyncReads:
     """The network stream as httpx2's session reads it, counting each read under ``changed``."""
 
-    def __init__(self, stream: _SyncStream) -> None:
+    def __init__(self, stream: _SyncStream, write_timeout: float | None) -> None:
         self.changed = threading.Condition()
         self.reading = False
         self.reads = 0
         self._stream = stream
+        self._write_timeout = write_timeout
 
     def _mark(self, *, reading: bool) -> None:
         with self.changed:
@@ -126,8 +133,17 @@ class _SyncReads:
             self._mark(reading=False)
 
     def write(self, buffer: bytes, timeout: float | None = None) -> None:
-        """Write to the stream."""
-        self._stream.write(buffer, timeout)
+        """Write to the stream within ``timeout``, else the write timeout it was given.
+
+        httpx2's session writes with no timeout, so a peer that stops reading would hold
+        the writing thread for as long as it stalls. A write that times out raises
+        ``WriteError``, which the session handles: a send closes the session and raises
+        ``WebSocketNetworkError``, and a close goes on to release the stream.
+        """
+        try:
+            self._stream.write(buffer, self._write_timeout if timeout is None else timeout)
+        except httpcore2.WriteTimeout as exc:
+            raise httpcore2.WriteError(str(exc)) from exc
 
     def close(self) -> None:
         """Close the stream."""
@@ -199,9 +215,15 @@ class SyncConnection:
     that queue while the session waits on a read, which is when the wire is quiet.
     """
 
-    def __init__(self, stream: _SyncStream, response: httpx2.Response) -> None:
-        """Start a session on ``stream``, the 101 ``response``'s, and pump its messages."""
-        self._reads = _SyncReads(stream)
+    def __init__(
+        self, stream: _SyncStream, response: httpx2.Response, write_timeout: float | None
+    ) -> None:
+        """Start a session on ``stream``, the 101 ``response``'s, and pump its messages.
+
+        Each write to ``stream`` that takes longer than ``write_timeout`` seconds fails;
+        ``None`` lets it wait for as long as the peer takes.
+        """
+        self._reads = _SyncReads(stream, write_timeout)
         self._changed = self._reads.changed
         self._response = response
         self._inbox: collections.deque[_Item] = collections.deque()
@@ -210,7 +232,7 @@ class SyncConnection:
         self._closed = False
         # The read under which the pump last found httpx2's queue empty.
         self._drained = -1
-        # httpx2 types the stream as httpcore2's class, which ``_core`` doesn't import.
+        # httpx2 types the stream as httpcore2's class; the wrapper only has its methods.
         self._session = WebSocketSession(
             cast("Any", self._reads), response=response, keepalive_ping_interval_seconds=None
         )
@@ -309,9 +331,20 @@ class SyncConnection:
             raise
 
     def send(self, message: str) -> None:
-        """Send ``message`` as one text frame."""
+        """Send ``message`` as one text frame.
+
+        Raises:
+            WebSocketNetworkError: The write failed, so httpx2 closed the session; every
+                later wait raises it too.
+        """
         try:
             self._session.send_text(message)
+        except WebSocketNetworkError as exc:
+            # httpx2 queues nothing when its own send fails, so a wait would see no end.
+            with self._changed:
+                self._inbox.append(exc)
+                self._changed.notify_all()
+            raise
         except Exception:
             raise
         except BaseException:
@@ -355,7 +388,7 @@ class AsyncConnection:
         """Hold a session on ``stream``, the 101 ``response``'s, open in a task that pumps it."""
         self._reads = _AsyncReads(stream)
         self._response = response
-        # httpx2 types the stream as httpcore2's class, which ``_core`` doesn't import.
+        # httpx2 types the stream as httpcore2's class; the wrapper only has its methods.
         self._session = AsyncWebSocketSession(
             cast("Any", self._reads), response=response, keepalive_ping_interval_seconds=None
         )
@@ -518,7 +551,8 @@ def open_sync(
         return response
     try:
         stream = _network_stream(response, request)
-        return SyncConnection(cast("_SyncStream", stream), response)
+        write_timeout = cast("float | None", request.extensions["timeout"]["write"])
+        return SyncConnection(cast("_SyncStream", stream), response, write_timeout)
     except BaseException:
         response.close()
         raise

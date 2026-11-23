@@ -399,6 +399,7 @@ wheels = [
 name = "greenrobin-stocks"
 source = { editable = "." }
 dependencies = [
+    { name = "httpcore2" },
     { name = "httpx2", extra = ["ws"] },
 ]
 
@@ -420,7 +421,10 @@ docs = [
 docs = ">=3.12"
 
 [package.metadata]
-requires-dist = [{ name = "httpx2", extras = ["ws"], specifier = ">=2.16.2" }]
+requires-dist = [
+    { name = "httpcore2", specifier = ">=2.16.2" },
+    { name = "httpx2", extras = ["ws"], specifier = ">=2.16.2" },
+]
 
 [package.metadata.requires-dev]
 dev = [
