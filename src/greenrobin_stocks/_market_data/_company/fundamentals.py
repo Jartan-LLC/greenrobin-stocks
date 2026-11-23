@@ -65,7 +65,8 @@ def fundamentals_for_refs(
 
     Args:
         state: The client's state.
-        refs: Each symbol's instrument; a repeated symbol keeps its first ref.
+        refs: Each symbol's instrument, its symbol already trimmed and upper-cased, as
+            ``instrument_refs_for_symbols`` gives it; a repeated symbol keeps its first ref.
 
     Returns:
         One entry per distinct ref symbol, in order: its ``Fundamentals``, whose ``symbol``
