@@ -79,9 +79,10 @@ def number_field() -> Decimal | None:
     float's binary value) or a finite ``Decimal``, kept as is, each with its exponent in
     scientific notation from -1000 to 1000 (``"9.9E+1000"``, ``"1E-1000"``). The bound is on
     the exponent, not the digit count: a long fractional value, or one long only in trailing
-    zeros, reads, while a whole number has at most 1001 digits. Anything else can't be read (``expected a decimal number``): a malformed
-    string (``"1,000"``, ``" 5 "``), ``NaN`` or an infinity, a number with an exponent past
-    that (``"1E+1001"``, ``"1E-1001"``), a boolean, an object or a list.
+    zeros, reads, while a whole number has at most 1001 digits. Anything else can't be read
+    (``expected a decimal number``): a malformed string (``"1,000"``, ``" 5 "``), ``NaN`` or
+    an infinity, a number with an exponent past that (``"1E+1001"``, ``"1E-1001"``), a
+    boolean, an object or a list.
 
     Returns:
         The field's declaration, for a class attribute annotated ``Decimal | None``.
