@@ -16,7 +16,7 @@ def joined(values: Sequence[str]) -> str:
 
 
 def choice(value: object, name: str, values: Sequence[str]) -> str:
-    """Return ``value`` when it is one of ``values``, as given.
+    """Return the member of ``values`` equal to ``value``.
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
@@ -25,11 +25,13 @@ def choice(value: object, name: str, values: Sequence[str]) -> str:
     if not isinstance(value, str):
         msg = f"{name} must be a str, one of {joined(values)}, not {type(value).__name__}"
         raise TypeError(msg)
-    if value not in values:
-        one_of = "" if len(values) == 2 else "one of "  # noqa: PLR2004 -- "a or b" reads plainer
-        msg = f"{name} must be {one_of}{joined(values)}, not {value!r}"
-        raise ValueError(msg)
-    return value
+    for member in values:
+        # The base comparison, so a subclass's own equality can't pass a choice.
+        if str.__eq__(value, member):
+            return member
+    one_of = "" if len(values) == 2 else "one of "  # noqa: PLR2004 -- "a or b" reads plainer
+    msg = f"{name} must be {one_of}{joined(values)}, not {value!r}"
+    raise ValueError(msg)
 
 
 def positive(value: object, name: str) -> Decimal:

@@ -179,6 +179,26 @@ def test_a_choice_outside_its_values_raises_value_error_naming_them(
     assert http.calls == []
 
 
+@pytest.mark.parametrize(("method", "name"), cases(tuple(CHOICES)))
+def test_a_str_subclass_cant_pass_a_choice_by_its_own_equality(
+    client: Client, http: HttpMock, method: str, name: str
+):
+    class Equal(str):
+        __slots__ = ()
+
+        def __eq__(self, other: object) -> bool:
+            return True
+
+        __hash__ = str.__hash__
+
+    _, message, value = CHOICES[name]
+
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        placer(method, **{name: Equal(value)})(keyed(client))
+
+    assert http.calls == []
+
+
 @pytest.mark.parametrize(("method", "name"), cases(("amount_in", "time_in_force")))
 def test_none_for_an_option_is_refused_not_taken_as_its_default(
     client: Client, http: HttpMock, method: str, name: str
