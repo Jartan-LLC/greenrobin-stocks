@@ -152,7 +152,7 @@ def test_a_nested_field_whose_argument_is_not_a_model_class_is_refused(
 
 
 def test_a_specifier_without_an_annotation_is_refused():
-    with pytest.raises(TypeError, match="'symbol' is a field but has no type annotation"):
+    with pytest.raises(TypeError, match=r"^Bad\.symbol: annotate the field with its type"):
 
         class Bad(Model):  # pyright: ignore[reportUnusedClass]
             symbol = text_field()

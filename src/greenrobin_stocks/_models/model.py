@@ -12,11 +12,16 @@ module's own kinds, built by ``build`` itself.
 """
 
 import dataclasses
-from collections.abc import Callable, Mapping
+import inspect
+import sys
+from collections.abc import Callable, Collection, Mapping
 from types import MappingProxyType
 from typing import Any, TypeVar, cast
 
 from greenrobin_stocks._models.errors import UnreadableFieldError
+
+if sys.version_info >= (3, 14):
+    import annotationlib
 
 _M = TypeVar("_M", bound="Model")
 
@@ -142,11 +147,17 @@ class Model:
         """Make the subclass a frozen dataclass and check its declaration.
 
         Raises:
-            TypeError: A field is named ``raw`` or ``_payload``, isn't set to a
-                specifier, or has a specifier argument its kind refuses; the message
-                starts with ``<Class>.<field>:``.
+            TypeError: A field is named ``raw`` or ``_payload``, has no annotation, isn't
+                set to a specifier, or has a specifier argument its kind refuses; the
+                message starts with ``<Class>.<field>:``.
         """
         super().__init_subclass__(**kwargs)
+        # Before the dataclass, whose own error for this doesn't name the class.
+        annotated = _annotated_names(cls)
+        for name, value in vars(cls).items():
+            if isinstance(value, dataclasses.Field) and name not in annotated:
+                msg = f"{cls.__name__}.{name}: annotate the field with its type"
+                raise TypeError(msg)
         dataclasses.dataclass(cls, init=False, repr=False, eq=False, frozen=True)
         # The dataclass is applied at run time, which a type checker doesn't see.
         fields = dataclasses.fields(cast("Any", cls))
@@ -160,6 +171,14 @@ class Model:
         empty payload: every field ``None``, and ``.raw`` an empty read-only mapping.
         """
         return self._payload
+
+
+def _annotated_names(cls: type[Model]) -> Collection[str]:
+    if sys.version_info >= (3, 14):
+        # Only the names are needed; 3.14 evaluates annotations by default and raises on
+        # the first undefined name.
+        return annotationlib.get_annotations(cls, format=annotationlib.Format.STRING).keys()
+    return inspect.get_annotations(cls).keys()
 
 
 def _declared_kind(cls: type[Model], field: dataclasses.Field[Any]) -> FieldKind | _NestedKind:
