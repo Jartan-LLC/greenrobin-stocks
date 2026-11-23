@@ -656,9 +656,13 @@ any other way does, with its failure line.
 
 `make drift-check` is a read-only live check of Robinhood's API against the library's models,
 apart from the order steps above. It logs in from the stored session as `make test-integration`
-does and runs each of the live suite's read cases once. It runs none of the refresh case, the
-quiet-stream probe and the check for read methods without a case, and it places no order and
-changes nothing on the account.
+does and runs each of the live suite's read cases once, the 160-second
+[quote stream read](#quote-stream-read) among them, so a run takes at least that long. It runs
+none of the refresh case, the quiet-stream probe and the check for read methods without a case,
+and it places no order and changes nothing on the account.
+
+Run it in regular hours, as the quote stream read needs: outside them, or on a market holiday,
+that read may get no update and fail, which says nothing about the models.
 
 It runs only on the owner's machine, from the checkout, with the owner's stored session, and
 never in CI: no workflow runs it, and `make check` doesn't either.
@@ -694,11 +698,12 @@ from an answer, so it can be kept in a log. It writes no report file, no cache a
 The only file it may change is the stored session, when it renews it.
 
 To schedule it, add one entry to the owner's crontab (`crontab -e`), with the checkout's path
-for `<checkout>`. This one runs it every day at 07:00 and appends its output to a log in the
-home directory:
+for `<checkout>`. This one runs it at 12:00 on weekdays, in regular hours on a machine set to a
+mainland US time zone, and appends its output to a log in the home directory; elsewhere, pick
+an hour between 09:30 and 16:00 New York time:
 
 ```text
-0 7 * * * make -C <checkout> drift-check >> "$HOME/drift-check.log" 2>&1
+0 12 * * 1-5 make -C <checkout> drift-check >> "$HOME/drift-check.log" 2>&1
 ```
 
 The target runs with the checkout's `.venv` on its own, so `make` is the only command cron needs
