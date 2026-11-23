@@ -7,13 +7,15 @@ authoring comment defines. These tests read those lists and check each name agai
 block imports from the package, and check that every rule ``trial.md``'s rule map names is a
 guide rule heading or an entry kind. They check that each listed entry holds, not that the lists
 are complete: the repository records no 3.4.0 signature to compare with, so a 3.4.0 function or
-argument a list leaves out is for review to catch. The sdist ships no ``docs/migrating.md``, so
-the module is skipped there.
+argument a list leaves out is for review to catch. A method's ``**`` keywords are read from its
+docstring, so a test checks that list against the keys of the ``Unpack[...]`` TypedDict the
+method types them with. The sdist ships no ``docs/migrating.md``, so the module is skipped there.
 """
 
 import ast
 import inspect
 import re
+import typing
 from pathlib import Path
 
 import pytest
@@ -134,6 +136,26 @@ def package_problems(source: str) -> list[str]:
             if keyword.arg is not None and keyword.arg not in init
         ]
     return problems
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_a_typed_keywords_docstring_list_is_its_typed_dicts_keys(cls: type):
+    # parameters() reads ** keywords from the docstring; an Unpack[...] TypedDict is what
+    # pyright holds a caller to, so the two lists must agree.
+    lists: dict[str, tuple[list[str], list[str]]] = {}
+    for name, method in inspect.getmembers(cls, callable):
+        if name.startswith("_"):
+            continue
+        for param in inspect.signature(method).parameters.values():
+            if param.kind is inspect.Parameter.VAR_KEYWORD and (
+                typing.get_origin(param.annotation) is typing.Unpack
+            ):
+                (keywords,) = typing.get_args(param.annotation)
+                listed = DOC_KEYWORD.findall(inspect.getdoc(method) or "")
+                lists[name] = (sorted(listed), sorted(keywords.__annotations__))
+
+    assert lists, "no method takes **keywords: Unpack[...]"
+    assert {name: pair for name, pair in lists.items() if pair[0] != pair[1]} == {}
 
 
 def test_both_lists_are_in_3_4_0_name_order():
