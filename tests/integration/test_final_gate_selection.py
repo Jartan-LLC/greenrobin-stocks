@@ -5,6 +5,7 @@ and read it through a runner bound to it, as ``run_git`` reads the checkout. The
 tests run ``launch`` on ``final_gate_scenario`` with a scripted git.
 """
 
+import os
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
@@ -142,6 +143,8 @@ class Repository:
                 *arguments,
             ],
             cwd=self.root,
+            # The machine's global and system config could add hooks or signing to each commit.
+            env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
             capture_output=True,
             text=True,
             check=True,
