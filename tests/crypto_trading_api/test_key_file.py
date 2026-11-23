@@ -98,11 +98,12 @@ def test_the_default_name_carries_the_session_name(logged_out_client: Client):
     assert saved(target) == file_of(FAKE_API_KEY, FAKE_PRIVATE_KEY)
 
 
-def test_the_default_name_is_one_git_ignores():
+def test_the_default_name_is_one_git_ignores(logged_out_client: Client, harness_run: HarnessRun):
     patterns = [line.strip() for line in GITIGNORE.read_text(encoding="utf-8").splitlines()]
+    name = keyfile.key_file_path(harness_run.client._state, None).name
 
     assert "*.crypto-api-keys.json" in patterns
-    assert fnmatch.fnmatch("robinhoodsecond.crypto-api-keys.json", "*.crypto-api-keys.json")
+    assert fnmatch.fnmatch(name, "*.crypto-api-keys.json")
 
 
 @pytest.mark.parametrize("file_name", [DEFAULT_NAME, "robinhood.session.json"])
