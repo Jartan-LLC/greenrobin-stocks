@@ -1169,7 +1169,8 @@ class SyncMethods(SyncCore):
         JSON, can't be read as an order or is a non-empty object with no order id also counts
         as a failed cancel, though Robinhood may have cancelled the order. A failed cancel
         doesn't stop the rest: every open order it can name is tried, then ``CancelAllError``
-        holds the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as
+        holds the ids cancelled and the ids that failed. A cancel answered 429 or 503 counts as
+        failed, and the next cancel goes out at once. Only a ``RequestFailedError`` counts as
         a failed cancel: any other exception, such as a session that can't be renewed, stops
         the run at once. A note on it says the cancel it stopped may have been accepted and
         counts the orders cancelled, failed, not attempted and not cancellable, naming no order
@@ -1186,7 +1187,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             CancelAllError: At least one cancel failed, or at least one open order couldn't be
                 named or read, after every other cancel was sent. The first failed cancel is
-                its ``__cause__``, and ``uncancelled`` counts the open orders not cancelled.
+                its ``__cause__``, or, when no cancel failed, an ``UnexpectedResponseError``
+                for the open-order read; ``uncancelled`` counts the open orders not cancelled.
             RequestFailedError: The history read failed: its kind, such as
                 ``RequestRefusedError`` for an error status, with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how; no cancel is
@@ -2326,7 +2328,8 @@ class AsyncMethods(AsyncCore):
         JSON, can't be read as an order or is a non-empty object with no order id also counts
         as a failed cancel, though Robinhood may have cancelled the order. A failed cancel
         doesn't stop the rest: every open order it can name is tried, then ``CancelAllError``
-        holds the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as
+        holds the ids cancelled and the ids that failed. A cancel answered 429 or 503 counts as
+        failed, and the next cancel goes out at once. Only a ``RequestFailedError`` counts as
         a failed cancel: any other exception, such as a session that can't be renewed, stops
         the run at once. A note on it says the cancel it stopped may have been accepted and
         counts the orders cancelled, failed, not attempted and not cancellable, naming no order
@@ -2343,7 +2346,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             CancelAllError: At least one cancel failed, or at least one open order couldn't be
                 named or read, after every other cancel was sent. The first failed cancel is
-                its ``__cause__``, and ``uncancelled`` counts the open orders not cancelled.
+                its ``__cause__``, or, when no cancel failed, an ``UnexpectedResponseError``
+                for the open-order read; ``uncancelled`` counts the open orders not cancelled.
             RequestFailedError: The history read failed: its kind, such as
                 ``RequestRefusedError`` for an error status, with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how; no cancel is
