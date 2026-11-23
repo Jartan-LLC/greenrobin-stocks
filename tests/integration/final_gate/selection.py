@@ -1,15 +1,16 @@
 """The final-gate tool's section selection: which sections a run sends anything but reads in.
 
-A run sends orders, transfers and account edits only in the sections its changes reach. The changes are the paths that
-differ between a base commit and the working tree, committed or not (``git diff --name-only
---no-renames``, so a moved file counts at its old path and its new one), and the untracked
-files under ``src/``. The base is the commit the local tag :data:`PASSED_TAG` names, which a
-passing run moves to the commit it ran on; without the tag, the newest release tag; without
-either, every section runs. An uncommitted edit counts, so a run covers the code it runs.
-:data:`SECTIONS_BY_PATH` maps each path to the sections it reaches. A path under ``src/`` the
-table doesn't name reaches every section, and ``pyproject.toml`` reaches every section only
-when its committed ``[project].dependencies`` changed. ``--only`` replaces the choice. The
-read-only checks, :attr:`GateSection.READS`, run whatever is chosen.
+A run sends orders, transfers and account edits only in the sections its changes reach. The
+changes are the paths that differ between a base commit and the working tree, committed or not
+(``git diff --name-only --no-renames``, so a moved file counts at its old path and its new
+one), and the untracked files under ``src/``. The base is the commit the local tag
+:data:`PASSED_TAG` names, which a passing run moves to the commit it ran on; without the tag,
+the newest release tag; without either, every section runs. An uncommitted edit counts, so a
+run covers the code it runs. :data:`SECTIONS_BY_PATH` maps each path to the sections it
+reaches. A path under ``src/`` the table doesn't name reaches every section, and
+``pyproject.toml`` reaches every section only when its committed ``[project].dependencies``
+changed. ``--only`` replaces the choice. The read-only checks, :attr:`GateSection.READS`, run
+whatever is chosen.
 
 The tool never pushes the tag. It moves it only after a run that exits 0, ran every section
 the changes chose and ran on a tree whose tracked files have no uncommitted edits, so a run

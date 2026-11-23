@@ -184,7 +184,7 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
     named: str | None,
     gate: FinalGateAccount,
 ) -> None:
-    # GIVEN three accounts, the default listed second, each with its own records
+    # GIVEN the default listing: the default second, each account with its own records
     scenario = final_gate_scenario()
     arguments = dataclasses.replace(scenario.arguments, account_number=named)
     setup = final_gate_setup(APPROVE_ALL)

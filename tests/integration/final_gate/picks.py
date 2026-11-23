@@ -229,7 +229,7 @@ def spread_leg(found: Iterable[QuotedOption], bought: QuotedOption) -> QuotedOpt
 def off_tick_pair(
     found: Iterable[QuotedOption], contract: Contract
 ) -> tuple[QuotedOption, QuotedOption] | None:
-    """Choose the legs of the debit spread whose net price asks whether Robinhood holds it to a tick.
+    """Choose the legs of the spread that asks whether Robinhood holds a net price to a tick.
 
     Below a leg's cutoff its tick is often a cent, which every whole-cent price is on, so
     the spread must price at or above the cutoff: a bought leg near or in the money and a

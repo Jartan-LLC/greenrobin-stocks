@@ -46,9 +46,9 @@ The `devcontainer` job builds the dev container and runs `.devcontainer/verify.s
 which lists its checks. It runs only when a change touches one of the container's build
 inputs, which `_DEVCONTAINER_INPUTS` in `ci/changes.py` lists. `pyproject.toml` and
 `uv.lock` are not among them; `ci/requirements.txt` is, because `post-create.sh` reads
-uv's pin from it. Scheduled and manual runs run every job but `wider`, so a
-`pyproject.toml` or `uv.lock` change that breaks only the dev container build shows at the
-weekly run, not on its PR.
+uv's pin from it. Scheduled runs, and manual runs without `wider_legs`, run every job but
+`wider`, so a `pyproject.toml` or `uv.lock` change that breaks only the dev container build
+shows at the weekly run, not on its PR.
 
 These workflows run outside the `check` gate:
 

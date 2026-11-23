@@ -284,7 +284,7 @@ FINAL_GATE_ACCOUNTS: tuple[FinalGateAccount, ...] = (
     FinalGateAccount("5QR42257", "margin", True, "4821.37", "12.04", (1, 0), "HELDX"),
     FinalGateAccount("5QR90364", "cash", None, "9154.62", "0.81", (0, 3), "OTHBX", "9.000000"),
 )
-"""The default listing: three accounts, the default second, each with its own records."""
+"""The default listing: the default second, each account with its own records."""
 
 FINAL_GATE_RESTING_KEYS = (
     "limit buy",
@@ -1054,7 +1054,7 @@ def final_gate_scenario(
 ) -> FinalGateScenarioFactory:
     """Register the replies of a whole final-gate run on the suite mock, every value planted.
 
-    The listing holds three accounts whose default isn't first, each with its own type,
+    The listing's default isn't its first account, and each account has its own type,
     cash, day trades, position and lot; every symbol has its instrument and quote, both
     option contracts their instrument and market data, the market its hours by the fake
     clock's start, and every order its answer, its re-reads and its cancel. A resting

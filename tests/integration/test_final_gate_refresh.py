@@ -85,7 +85,7 @@ def start(
 
 
 def answer_refused_then(http: HttpMock, *, refresh: object, read: object = PROFILE) -> None:
-    """Answer the profile read 401, the refresh with ``refresh`` and the resent read with ``read``."""
+    """Answer the profile read 401, the refresh with ``refresh``, the resent read with ``read``."""
     http.get(USER, status=401, json={"detail": "planted refusal"})
     if isinstance(refresh, FinalGateRefusal):
         http.post(wire.TOKEN_URL, status=refresh.status, json=refresh.body)

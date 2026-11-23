@@ -169,11 +169,11 @@ account, and that check sends no request.
 
 Each resting order is placed at least 50% from the market and cancelled at once, and the cancel
 is confirmed before the next step. What each cancel answered is printed before the step's line
-as `cancel reply of <step>: <shape>`: `none` for no body or `{}`, or the model the library
-built and the fields it holds, such as `StockOrder, fields id, state, ...`, never a value. Before the cancel the tool re-reads the order: one that
-filled meanwhile stops the run as a round trip unfinished, to sell back, rather than as an
-order to cancel. The read-only option checks place nothing and show no
-approval screen. A step line reads `<step>: <outcome>`.
+as `cancel reply of <step>: <shape>`: `none` for no body or `{}`, or the model the library built
+and the fields it holds, such as `StockOrder, fields id, state, ...`, never a value. Before the
+cancel the tool re-reads the order: one that filled meanwhile stops the run as a round trip
+unfinished, to sell back, rather than as an order to cancel. The read-only option checks place
+nothing and show no approval screen. A step line reads `<step>: <outcome>`.
 
 - account reads — the gate account's type and recent day-trade count, read before any order.
   - Purpose: the first safeguard: the account type and the day-trade count (equity and

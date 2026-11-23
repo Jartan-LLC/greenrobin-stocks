@@ -1,4 +1,4 @@
-"""The live suite's report terms: every line holds method names, class names, counts and field names.
+"""The live suite's report terms: each line holds method, class and field names and counts.
 
 The models here are this test's own, built from payloads that carry planted values in
 declared fields, in undeclared fields and in mapping keys, so a line that quoted any value

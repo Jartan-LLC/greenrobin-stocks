@@ -42,7 +42,7 @@ Before the first public release, the owner works through
    appears. If the run fails, fix `main` through another pull request and repeat this step
    with that one.
 6. Run the live tests on that commit by hand: `make test-integration`. CI never runs them.
-   They log in only from the stored session and stop before any test when it can't be
+   They log in only from the stored session and stop before any read case when it can't be
    renewed. To store a new one, run `python -m tests.integration.setup_session`, which reads
    the login from `.env`, as the final-gate run sheet's
    [Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says. The
