@@ -99,8 +99,9 @@ class CryptoApiOrderRefusedError(RequestRefusedError, CryptoApiOrderSentError):
     redirect, which isn't followed) carrying the client order id; ``status`` and ``body``
     hold Robinhood's answer. A 4xx with Robinhood's reason in ``body`` is taken as the order
     not placed; no live run has checked this (the Limitations page lists it), and an
-    intermediary's 4xx after the order reached Robinhood isn't ruled out. After a 5xx or a
-    redirect the order may have been placed. Either way, look for ``client_order_id`` before placing the order again.
+    intermediary's 4xx after the order reached Robinhood isn't ruled out. After a 5xx or a redirect
+    the order may have been placed. Either way, look for ``client_order_id`` before placing the
+    order again.
     """
 
     def __init__(self, sent: RequestRefusedError, *, client_order_id: str) -> None:

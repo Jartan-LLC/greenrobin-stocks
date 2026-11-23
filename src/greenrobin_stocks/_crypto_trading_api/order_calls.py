@@ -1476,8 +1476,8 @@ class AsyncMethods(AsyncCore):
         ids that failed. A cancel answered 401 (``CryptoApiKeysRefusedError``) isn't counted
         as failed: it stops the run, and the cancels left aren't sent. The orders cancelled
         stay cancelled. Read the open orders again with ``get_all_open_crypto_api_orders`` to
-        see what is left. ``Client``'s docstring says
-        which failures stop the run, and how to cancel an open order it can't read or name.
+        see what is left. ``Client``'s docstring says which failures stop the run, and how to cancel
+        an open order it can't read or name.
 
         Returns:
             The open orders as read before cancelling, each once, as first read, when each
