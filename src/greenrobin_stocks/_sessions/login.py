@@ -213,6 +213,7 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
             the username rule in this module's docstring; the file is left as it is.
         OSError: With ``store_session`` on, the session file, its lock file or their directory
             can't be read, created or locked, before Robinhood issues or rotates any token.
+        EOFError: Standard input ended while a prompt waited for its answer.
     """
     yield from _in_turn(state, _run_login(state, options))
 

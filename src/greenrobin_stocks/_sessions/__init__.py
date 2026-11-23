@@ -158,6 +158,8 @@ class SyncMethods(SyncCore):
             OSError: With ``store_session`` on, the session file, its lock file or their
                 directory can't be read, created or locked. It is raised before Robinhood
                 issues or rotates any token, so the session file is as it was.
+            EOFError: Standard input ended while a prompt for the username, the password or
+                the code waited, as it does at once in a job with nothing on standard input.
         """
         self._run(
             run_login(
@@ -333,6 +335,8 @@ class AsyncMethods(AsyncCore):
             OSError: With ``store_session`` on, the session file, its lock file or their
                 directory can't be read, created or locked. It is raised before Robinhood
                 issues or rotates any token, so the session file is as it was.
+            EOFError: Standard input ended while a prompt for the username, the password or
+                the code waited, as it does at once in a job with nothing on standard input.
         """
         await self._run(
             run_login(

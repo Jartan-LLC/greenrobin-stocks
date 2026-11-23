@@ -281,9 +281,9 @@ session first: it sends Robinhood the file's refresh token and device token, wit
 is logged in from the stored session (`LoginKind.STORED_SESSION`), with no password, no approval
 and nothing asked on the terminal, and the new pair is written to the session file. A stored
 session that holds only a refresh token, as a `login_with_tokens` call may store, is refreshed
-the same way. Only when the stored session can't be refreshed, for a reason "When only a full
-login will do" below lists, does the login go on to a full login with your username and
-password, reusing the file's device token. A session with no device token is never refreshed,
+the same way. Only when the stored session can't be refreshed, for one of the reasons listed
+under "When only a full login will do" further down this section, does the login go on to a
+full login with your username and password, reusing the file's device token. A session with no device token is never refreshed,
 since the refresh needs the device token its pair was issued to.
 
 A refresh rotates the pair: Robinhood gives a new access token and a new refresh token, and
@@ -442,8 +442,9 @@ every few days starts each run by renewing a session that has gone unused for da
 
 The default age is 24 hours (`86400` seconds), the token lifetime a login asks for by default
 (`expires_in`). Robinhood doesn't say how long a session lasts. While it grants the 86400
-seconds a login asks for, the default adds no renewals; given a longer lifetime, the keep-alive
-renews before expiry would. If your sessions end sooner, choose a shorter age.
+seconds a login asks for, the default adds no renewals. If Robinhood grants a longer lifetime,
+the keep-alive renews the session sooner than the renewal near expiry would. If your sessions
+end sooner, choose a shorter age.
 
 Set a different age, or turn the keep-alive off with `keep_alive_age=None`, when you build the
 client, on `Client` and `AsyncClient` alike. The first client below renews its session once the
