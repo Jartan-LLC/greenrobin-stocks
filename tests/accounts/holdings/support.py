@@ -81,9 +81,9 @@ def renumbered(value: Any, number: str) -> Any:
     if isinstance(value, str):
         return value.replace(COPIED_NUMBER, number)
     if isinstance(value, list):
-        return [renumbered(item, number) for item in value]  # pyright: ignore[reportUnknownVariableType]
+        return [renumbered(item, number) for item in value]  # pyright: ignore[reportUnknownVariableType] -- a JSON list holds untyped items
     if isinstance(value, dict):
-        return {key: renumbered(item, number) for key, item in value.items()}  # pyright: ignore[reportUnknownVariableType]
+        return {key: renumbered(item, number) for key, item in value.items()}  # pyright: ignore[reportUnknownVariableType] -- a JSON object holds untyped values
     return value
 
 
