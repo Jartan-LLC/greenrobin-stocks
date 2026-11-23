@@ -68,7 +68,7 @@ def kind_field(kind: FieldKind) -> None:
     """Declare a field of ``kind``; a kind module's specifiers return this.
 
     Typed ``None`` so each specifier can declare its own value type, as in
-    ``def text_field() -> str | None: return kind_field(TEXT)``.
+    ``def text_field() -> str | None: return kind_field(_TEXT)``.
 
     Args:
         kind: The field's kind.

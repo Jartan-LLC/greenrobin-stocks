@@ -19,9 +19,10 @@ _NUMBER_PATTERN = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+
 
 # The response bound, against an exponent that would build millions of digits: int() of
 # "1E+999999" takes about 15 s, and writing or rounding it builds every digit too. At the
-# bound, int() and quantize take under 0.1 ms. It doesn't limit how many digits a value
-# has: those are already in the response, so working with them costs no more than reading
-# it. A caller's numbers have their own, tighter bound, in numeric_input.
+# bound, int() and quantize take under 0.1 ms. It is on the exponent, not the digit count:
+# a whole number has at most 1001 digits, but a long fractional value reads, since its
+# digits are already in the response, so working with them costs no more than reading it.
+# A caller's numbers have their own, tighter bound, in numeric_input.
 _MAX_EXPONENT = 1000
 
 # Decimal() reads a string exactly under any context, but an exponent past the largest
@@ -76,8 +77,9 @@ def number_field() -> Decimal | None:
     Reads a decimal string (``"123.4500"``, ``"-0.38"``, ``"1E-7"``), an ``int``, a finite
     ``float`` through its written decimal form (``0.1`` reads ``Decimal("0.1")``, never the
     float's binary value) or a finite ``Decimal``, kept as is, each with its exponent in
-    scientific notation from -1000 to 1000 (``"9.9E+1000"``, ``"1E-1000"``), however many
-    digits it has. Anything else can't be read (``expected a decimal number``): a malformed
+    scientific notation from -1000 to 1000 (``"9.9E+1000"``, ``"1E-1000"``). The bound is on
+    the exponent, not the digit count: a long fractional value, or one long only in trailing
+    zeros, reads, while a whole number has at most 1001 digits. Anything else can't be read (``expected a decimal number``): a malformed
     string (``"1,000"``, ``" 5 "``), ``NaN`` or an infinity, a number with an exponent past
     that (``"1E+1001"``, ``"1E-1001"``), a boolean, an object or a list.
 
