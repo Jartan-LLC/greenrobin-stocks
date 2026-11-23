@@ -122,14 +122,14 @@ import greenrobin_stocks
 logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
 logging.getLogger("greenrobin_stocks").setLevel(logging.INFO)
 
-rh = greenrobin_stocks.Client()
-rh.login("username", "password")
+with greenrobin_stocks.Client() as rh:
+    rh.login("username", "password")
 
-print(rh.get_latest_price("AAPL"))
+    print(rh.get_latest_price("AAPL"))
 
-# Places a real order. Optional arguments are keyword-only.
-order = rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
-print(order.id, order.state)
+    # Places a real order. Optional arguments are keyword-only.
+    order = rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
+    print(order.id, order.state)
 ```
 
 The same calls on an `AsyncClient` are coroutines, awaited:

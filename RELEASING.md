@@ -297,6 +297,10 @@ gh repo edit Jartan-LLC/greenrobin-stocks --visibility public --accept-visibilit
 It comes after steps 1 to 4 because what they set must hold from the moment the repository is
 public. The switch also makes the Actions history and logs visible to everyone.
 
+Until step 26 uploads 4.0.0, `pip install greenrobin-stocks`, which the README shows from the
+switch on and the docs site from step 15, finds no version to install: installers skip step
+4's yanked placeholder. Work through the steps up to step 26 without a long break.
+
 ### Right after the switch
 
 Several of these settings are paid or refused on a private repository. Do them as soon as the

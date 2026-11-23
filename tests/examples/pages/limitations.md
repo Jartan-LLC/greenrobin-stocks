@@ -18,12 +18,13 @@ meanwhile.
   Until a live check shows otherwise, a price there takes at most 4 decimal places, the rule for
   every price below $1; a price with more is refused with `ValueError`, never rounded
   ([`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit) states the rule).
-- **Crypto orders.** Crypto orders are not yet proven against Robinhood: they have been
-  tested only against recorded and mocked answers. That includes refusing a price or
-  quantity off the pair's increment
+- **Crypto orders.** Crypto orders are not yet proven against Robinhood. That includes refusing
+  a price or quantity off the pair's increment
   ([#70](https://github.com/Jartan-LLC/greenrobin-stocks/issues/70)) and raising
   [`NoCryptoAccountError`](project:#greenrobin_stocks.NoCryptoAccountError) for a login with no
-  crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)).
+  crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)). The
+  answers recorded for the tests come from a login with no crypto account, so none of them
+  answers an accepted crypto order: the tests mock those answers.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.

@@ -14,7 +14,8 @@ The program below takes four steps, in order:
 1. It configures logging, so you see the library's messages: progress, errors, and a request
    to approve the login in the Robinhood app. The library logs on the `greenrobin_stocks`
    logger; [Logging](project:logging.md) lists its records.
-2. It builds a `Client` and logs in with your Robinhood username and password. If Robinhood
+2. It builds a `Client` in a `with` block, which closes the client's connections when the
+   block ends, and logs in with your Robinhood username and password. If Robinhood
    asks to verify the login, approve it in the app, or enter the code it sends by SMS or
    email; [Logging in](project:authentication.md#logging-in) describes each. The client keeps
    the session in a file and reuses it on the next login, as
@@ -32,13 +33,13 @@ import greenrobin_stocks
 logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
 logging.getLogger("greenrobin_stocks").setLevel(logging.INFO)
 
-rh = greenrobin_stocks.Client()
-rh.login("username", "password")
+with greenrobin_stocks.Client() as rh:
+    rh.login("username", "password")
 
-print(rh.get_latest_price("AAPL"))
+    print(rh.get_latest_price("AAPL"))
 
-order = rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
-print(order.id, order.state)
+    order = rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
+    print(order.id, order.state)
 ```
 
 ## The same program on AsyncClient
