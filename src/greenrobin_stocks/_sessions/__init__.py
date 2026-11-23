@@ -115,11 +115,13 @@ class SyncMethods(SyncCore):
     ) -> None:
         """Log in with a username and password, verified by app approval or by SMS.
 
-        The client first ends its current login. With ``store_session`` on, the session file records
-        the username of the full login that wrote it, and a login refuses a file that isn't its
-        username's, as Raises says: each account needs its own session file. A session file holding
-        an access token is checked with one request: when Robinhood accepts the token, the client is
-        logged in from the stored session, with no approval and no prompt. When it answers 401, or
+        The client first ends its current login; a login started while another runs on the same
+        client, in another thread or task, waits for it to end. With ``store_session`` on, the
+        session file records the username of the full login that wrote it, and a login refuses a
+        file that isn't its username's, as Raises says: each account needs its own session file. A
+        session file holding an access token is checked with one request: when Robinhood accepts
+        the token, the client is logged in from the stored session, with no approval and no
+        prompt. When it answers 401, or
         the file holds no access token, the stored session is refreshed first, and a full login with
         the file's device token follows only when the stored session can't be refreshed. A full
         login posts the credentials. When Robinhood asks to verify the login, approve it in the
@@ -178,14 +180,15 @@ class SyncMethods(SyncCore):
 
         The login sends nothing and asks for nothing: Robinhood first sees the tokens on the
         client's next request. Given only a refresh token, the client is logged in with no
-        access token. The client first ends its current login, once the arguments are checked;
-        with ``store_session`` on, the tokens are written to the session file, readable by its
-        owner only, so a later ``login`` given no username, on any client, can reuse them; with
-        it off, any session file is left as it is. A session file or lock file that can't be
-        read, written or locked doesn't raise: a WARNING names the file, and the client stays
-        logged in. When the session file it replaces records a username, a WARNING names the
-        file: the clients logged in with that username and sharing the file raise
-        ``SessionUsernameMismatchError`` at their next renewal. ``None`` and ``""`` count as a
+        access token. The client first ends its current login, once the arguments are checked
+        and any other login running on the client has ended; with ``store_session`` on, the
+        tokens are written to the session file, readable by its owner only, so a later ``login``
+        given no username, on any client, can reuse them; with it off, any session file is left
+        as it is. A session file or lock file that can't be read, written or locked doesn't
+        raise: a WARNING names the file, and the client stays logged in. When the session file
+        it replaces records a username, a WARNING names the file: the clients logged in with
+        that username and sharing the file raise ``SessionUsernameMismatchError`` at their next
+        renewal. ``None`` and ``""`` count as a
         token not given.
 
         Args:
@@ -283,11 +286,13 @@ class AsyncMethods(AsyncCore):
     ) -> None:
         """Log in with a username and password, verified by app approval or by SMS.
 
-        The client first ends its current login. With ``store_session`` on, the session file records
-        the username of the full login that wrote it, and a login refuses a file that isn't its
-        username's, as Raises says: each account needs its own session file. A session file holding
-        an access token is checked with one request: when Robinhood accepts the token, the client is
-        logged in from the stored session, with no approval and no prompt. When it answers 401, or
+        The client first ends its current login; a login started while another runs on the same
+        client, in another thread or task, waits for it to end. With ``store_session`` on, the
+        session file records the username of the full login that wrote it, and a login refuses a
+        file that isn't its username's, as Raises says: each account needs its own session file. A
+        session file holding an access token is checked with one request: when Robinhood accepts
+        the token, the client is logged in from the stored session, with no approval and no
+        prompt. When it answers 401, or
         the file holds no access token, the stored session is refreshed first, and a full login with
         the file's device token follows only when the stored session can't be refreshed. A full
         login posts the credentials. When Robinhood asks to verify the login, approve it in the
@@ -350,14 +355,15 @@ class AsyncMethods(AsyncCore):
 
         The login sends nothing and asks for nothing: Robinhood first sees the tokens on the
         client's next request. Given only a refresh token, the client is logged in with no
-        access token. The client first ends its current login, once the arguments are checked;
-        with ``store_session`` on, the tokens are written to the session file, readable by its
-        owner only, so a later ``login`` given no username, on any client, can reuse them; with
-        it off, any session file is left as it is. A session file or lock file that can't be
-        read, written or locked doesn't raise: a WARNING names the file, and the client stays
-        logged in. When the session file it replaces records a username, a WARNING names the
-        file: the clients logged in with that username and sharing the file raise
-        ``SessionUsernameMismatchError`` at their next renewal. ``None`` and ``""`` count as a
+        access token. The client first ends its current login, once the arguments are checked
+        and any other login running on the client has ended; with ``store_session`` on, the
+        tokens are written to the session file, readable by its owner only, so a later ``login``
+        given no username, on any client, can reuse them; with it off, any session file is left
+        as it is. A session file or lock file that can't be read, written or locked doesn't
+        raise: a WARNING names the file, and the client stays logged in. When the session file
+        it replaces records a username, a WARNING names the file: the clients logged in with
+        that username and sharing the file raise ``SessionUsernameMismatchError`` at their next
+        renewal. ``None`` and ``""`` count as a
         token not given.
 
         Args:

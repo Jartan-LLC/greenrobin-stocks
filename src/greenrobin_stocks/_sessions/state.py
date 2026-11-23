@@ -282,7 +282,7 @@ _private_lock_guard = threading.Lock()
 
 
 def _private_lock_name() -> str:
-    """Return a lock name no other client in the process has, for a client storing nothing.
+    """Return a lock name no other lock in the process has, for one of a client's own locks.
 
     It can't be a session file's lock name (``settings.lock_name``): that one holds the file's
     absolute path, which never begins ``private:``.
@@ -306,6 +306,8 @@ class SessionState:
         self.keep_alive_age = keep_alive_age
         # With storing off, renewal serialises on this name instead of the file's locks.
         self.private_lock_name = _private_lock_name()
+        # Held by each login from ending the current login to its commit: logins take turns.
+        self.login_lock_name = _private_lock_name()
         # Held around each change of the session and its header, so a renewal's check that
         # its session is still current and its change are one step against a logout.
         self.guard = threading.Lock()

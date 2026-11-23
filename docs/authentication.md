@@ -257,6 +257,9 @@ A renewal under way in another thread or task doesn't undo a logout or a new log
 client keeps what the logout or login left. With `store_session` on, the renewal still saves
 its new pair to the session file.
 
+Logins on one client take turns: a `login` or `login_with_tokens` called while another runs on
+the same client, in another thread or task, waits for it to end, then replaces what it left.
+
 ## Why mfa_code is gone
 
 greenrobin-stocks 3.4.16 took `mfa_code`, a one-time code from an authenticator app (TOTP), to

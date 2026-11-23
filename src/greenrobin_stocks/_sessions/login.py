@@ -7,6 +7,11 @@ with its ``Authorization``, set the login flag and install the session hook. A s
 that ``renew`` renewed at the refused point is already current and saved, so only the last two
 steps remain.
 
+Logins on one client take turns: each holds the client's login lock
+(``SessionState.login_lock_name``) from ending the current login to its commit, so no other
+login changes the client's session meanwhile. The refused point relies on it: it logs the
+client in with the session ``renew`` left current.
+
 With storing on, ``login`` first reads the session file, under the username rule below. A
 file with an access token is checked with one read carrying it: accepted, the client is
 logged in from the stored session; refused 401, or a file with no access token, goes to the
@@ -57,7 +62,7 @@ from typing import Final
 
 import httpx2
 
-from greenrobin_stocks._core import ClientState, Routine, blocking, set_logged_in, wait
+from greenrobin_stocks._core import ClientState, Routine, blocking, lock, set_logged_in, wait
 from greenrobin_stocks._request import (
     NO_SESSION_HOOK,
     JSONValue,
@@ -209,6 +214,19 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         OSError: With ``store_session`` on, the session file, its lock file or their directory
             can't be read, created or locked, before Robinhood issues or rotates any token.
     """
+    yield from _in_turn(state, _run_login(state, options))
+
+
+def _in_turn(state: ClientState, login: Routine[None]) -> Routine[None]:
+    """Run ``login`` once no other login of the client runs, as the module docstring says."""
+    handle = yield from lock(state.get(SessionState).login_lock_name)
+    try:
+        yield from login
+    finally:
+        handle.release()
+
+
+def _run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
     end_login(state)
     settings = state.get(SessionState).settings
     record: SessionRecord | None = None
@@ -331,7 +349,6 @@ def token_login(
     if access is None and refresh is None:
         msg = "login_with_tokens needs an access_token or a refresh_token; neither given"
         raise ValueError(msg)
-    end_login(state)
     record = SessionRecord(
         token_type=token_type,
         access_token=access,
@@ -344,6 +361,11 @@ def token_login(
         scope=None,
         username=None,
     )
+    yield from _in_turn(state, _token_commit(state, record))
+
+
+def _token_commit(state: ClientState, record: SessionRecord) -> Routine[None]:
+    end_login(state)
     yield from _commit(state, record, LoginKind.TOKEN)
 
 

@@ -3,11 +3,14 @@
 The renewal is real: a guarded call is answered 401, and its refresh reaches the endpoint,
 which holds it until the test has logged the client out, or in from other tokens, on another
 thread (``Client``) or task (``AsyncClient``). Then the refresh is answered, accepted or
-refused. Every token is synthetic (``support``, ``renewal_support``).
+refused. A second ``login`` started while a login's own renewal is held waits for that login
+to end. Every token is synthetic (``support``, ``renewal_support``).
 """
 
 import asyncio
 import contextlib
+import contextvars
+import errno
 import logging
 import threading
 from pathlib import Path
@@ -16,6 +19,7 @@ from typing import Any
 import httpx2
 import pytest
 
+from greenrobin_stocks import LoginState
 from greenrobin_stocks._sessions import store, wire
 from greenrobin_stocks._sessions.state import SessionState
 from tests.harness import CLIENT_KINDS, build_client
@@ -35,6 +39,9 @@ from tests.sessions.support import (
     PLANTED_ACCESS_TOKEN,
     PLANTED_DEVICE_TOKEN,
     PLANTED_REFRESH_TOKEN,
+    refuse_prompts,
+    saved_record,
+    write_session_file,
 )
 
 pytestmark = pytest.mark.unit
@@ -233,3 +240,133 @@ def test_a_renewal_overtaken_by_a_logout_or_login_logs_no_renewal(
     # THEN no record says the session was renewed, since the client's session wasn't
     renewal_records = [r.getMessage() for r in caplog.records if r.name == RENEWAL_LOGGER]
     assert not [m for m in renewal_records if m.startswith("The session was renewed")]
+
+
+# Two logins at once on one client
+
+
+# How long the second login gets to end before the first one's refresh is answered. One that
+# runs beside the first ends at once, its first file step failing; one that waits for the
+# first doesn't end in it. A thread or task waiting for a lock shows nothing to wait on, so
+# the wait is timed, and a runner that stalls the second login for longer can let a broken
+# wait pass.
+SETTLE_SECONDS = 0.5
+SECOND_LOGIN: contextvars.ContextVar[bool] = contextvars.ContextVar("SECOND_LOGIN", default=False)
+Outcome = BaseException | None
+
+
+@pytest.fixture
+def second_login_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the store's directory step raise ``OSError`` in the second login only."""
+    make_private_dirs = store.make_private_dirs
+
+    def failing(path: Path) -> None:
+        if SECOND_LOGIN.get():
+            raise OSError(errno.EACCES, "synthetic: directory refused")
+        make_private_dirs(path)
+
+    monkeypatch.setattr(store, "make_private_dirs", failing)
+    refuse_prompts(monkeypatch)
+
+
+def two_logins(
+    kind: str, held: HeldRefresh, settings: dict[str, Any]
+) -> tuple[GuardedClient | AsyncGuardedClient, Outcome, Outcome]:
+    """Start a login, and a second one on the same client while the first's refresh is held.
+
+    Returns the client once both have ended, and how each ended: ``None`` or what it raised.
+    """
+    if kind == "Client":
+        return _two_logins_sync(held, settings)
+    return asyncio.run(_two_logins_async(held, settings))
+
+
+def _two_logins_sync(
+    held: HeldRefresh, settings: dict[str, Any]
+) -> tuple[GuardedClient, Outcome, Outcome]:
+    client = build_client(bound_clients(**settings)[0], handler=held.handle, logged_in=False)
+    outcomes: dict[bool, Outcome] = {}
+
+    def log_in(second: bool) -> None:
+        SECOND_LOGIN.set(second)
+        try:
+            client.login()
+        except Exception as error:
+            outcomes[second] = error
+        else:
+            outcomes[second] = None
+
+    first = threading.Thread(target=log_in, args=(False,))
+    second = threading.Thread(target=log_in, args=(True,))
+    first.start()
+    try:
+        assert held.arrived.wait(WAIT_SECONDS)
+        second.start()
+        second.join(SETTLE_SECONDS)
+    finally:
+        held.release.set()
+        first.join(WAIT_SECONDS)
+        if second.ident is not None:
+            second.join(WAIT_SECONDS)
+    assert not first.is_alive()
+    assert not second.is_alive()
+    http = client._state.http
+    assert isinstance(http, httpx2.Client)
+    http.close()
+    return client, outcomes[False], outcomes[True]
+
+
+async def _two_logins_async(
+    held: HeldRefresh, settings: dict[str, Any]
+) -> tuple[AsyncGuardedClient, Outcome, Outcome]:
+    client = async_guarded_client(held.handle_async, **settings)
+
+    async def log_in(second: bool) -> None:
+        SECOND_LOGIN.set(second)
+        await client.login()
+
+    first = asyncio.create_task(log_in(False))
+    tasks = [first]
+    try:
+        assert await asyncio.to_thread(held.arrived.wait, WAIT_SECONDS)
+        second = asyncio.create_task(log_in(True))
+        tasks.append(second)
+        await asyncio.wait({second}, timeout=SETTLE_SECONDS)
+    finally:
+        held.release.set()
+        ended = await asyncio.wait_for(asyncio.gather(*tasks, return_exceptions=True), WAIT_SECONDS)
+    http = client._state.http
+    assert isinstance(http, httpx2.AsyncClient)
+    await http.aclose()
+    first_outcome, second_outcome = ended
+    return client, first_outcome, second_outcome
+
+
+@pytest.mark.parametrize("kind", CLIENT_KINDS)
+@pytest.mark.usefixtures("second_login_fails")
+def test_a_login_started_during_another_waits_for_it_and_its_failure_leaves_the_client_logged_out(
+    kind: str, tmp_path: Path
+) -> None:
+    # GIVEN a session file whose pair a login must refresh, which Robinhood accepts once
+    # released, and a second login whose first file step fails
+    held = HeldRefresh(accept=True)
+    session_dir = tmp_path / "sessions"
+    write_session_file(session_dir / "robinhood.session.json", saved_record(access_token=None))
+
+    # WHEN the second login starts on the same client while the first one's refresh is held
+    client, first, second = two_logins(kind, held, {"session_path": session_dir})
+
+    # THEN the first login succeeded, the second raised, and the client is left as the
+    # failed second login leaves it: logged out, with no session and no Authorization header
+    assert first is None
+    assert isinstance(second, OSError)
+    assert client._state.get(SessionState).current is None
+    assert "Authorization" not in client._state.headers()
+    assert call_state(client) == LoginState(logged_in=False, kind=None, session_file=None)
+
+
+def call_state(client: GuardedClient | AsyncGuardedClient) -> LoginState:
+    """The client's ``get_login_state()``, awaited on an ``AsyncClient``."""
+    if isinstance(client, AsyncGuardedClient):
+        return asyncio.run(client.get_login_state())
+    return client.get_login_state()
