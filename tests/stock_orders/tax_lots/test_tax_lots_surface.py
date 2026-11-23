@@ -153,8 +153,8 @@ SECTIONS = [
     "TypeError: symbol or account_number isn't a str; lots isn't a list or tuple, or an entry "
     "isn't a mapping; an open_lot_id isn't a str; or a number is a float, a bool or another "
     "refused type; nothing is sent.",
-    "ValueError: The symbol is empty; lots is empty, an entry lacks open_lot_id or quantity or "
-    "has another key, or an open_lot_id is blank or in two entries;",
+    "ValueError: The symbol is empty or holds a comma; lots is empty, an entry lacks open_lot_id "
+    "or quantity or has another key, or an open_lot_id is blank or in two entries;",
     "a lot's quantity has more than 6 decimal places, or is fractional on a limit sell or "
     "outside regular hours; time_in_force is gtc without limit_price; market_hours isn't "
     "regular_hours without limit_price; the price is off its increment or the instrument's tick.",

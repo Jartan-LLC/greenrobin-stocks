@@ -69,11 +69,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
-                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity has more than 6 decimal places; ``market_hours``
+                isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -148,11 +148,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
-                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity has more than 6 decimal places; ``market_hours``
+                isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -229,9 +229,9 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
                 ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
                 is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
@@ -313,10 +313,10 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick. Each is raised before the order is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -401,11 +401,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is
-                sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before
+                the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -492,11 +492,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is
-                sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before
+                the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -589,11 +589,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                rounded stop price isn't above the last trade price. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; ``market_hours`` isn't
+                ``"regular_hours"``; the rounded stop price isn't above the last trade price. Each
+                is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -671,11 +671,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
-                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity has more than 6 decimal places; ``market_hours``
+                isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -746,11 +746,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
-                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity has more than 6 decimal places; ``market_hours``
+                isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -824,9 +824,9 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
                 ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
                 is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
@@ -912,10 +912,10 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick. Each is raised before the order is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1000,11 +1000,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is
-                sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before
+                the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1091,11 +1091,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is
-                sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before
+                the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1188,11 +1188,11 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                stop price would be at or below zero; the rounded stop price isn't below the last
-                trade price. Each is raised before the order is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; ``market_hours`` isn't
+                ``"regular_hours"``; the stop price would be at or below zero; the rounded stop
+                price isn't below the last trade price. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1289,12 +1289,12 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; a
-                sell's stop price would be at or below zero; the rounded stop price isn't below the
-                last trade price for a sell or above it for a buy. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; ``market_hours`` isn't
+                ``"regular_hours"``; a sell's stop price would be at or below zero; the rounded stop
+                price isn't below the last trade price for a sell or above it for a buy. Each is
+                raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1392,12 +1392,13 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional on any kind but a market order, or has more than
-                6 decimal places; a price is off its increment or the instrument's tick;
-                ``time_in_force`` is ``"gtc"`` on a market order; the order isn't a limit order and
-                ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional on any kind but a market order, or
+                has more than 6 decimal places; a price is off its increment or the instrument's
+                tick; ``time_in_force`` is ``"gtc"`` on a market order; the order isn't a limit
+                order and ``market_hours`` isn't ``"regular_hours"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1482,11 +1483,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
-                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity has more than 6 decimal places; ``market_hours``
+                isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1561,11 +1562,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
-                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity has more than 6 decimal places; ``market_hours``
+                isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1642,9 +1643,9 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
                 ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
                 is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
@@ -1726,10 +1727,10 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick. Each is raised before the order is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1814,11 +1815,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is
-                sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before
+                the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1905,11 +1906,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is
-                sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before
+                the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2002,11 +2003,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                rounded stop price isn't above the last trade price. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; ``market_hours`` isn't
+                ``"regular_hours"``; the rounded stop price isn't above the last trade price. Each
+                is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2084,11 +2085,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
-                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity has more than 6 decimal places; ``market_hours``
+                isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2159,11 +2160,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
-                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity has more than 6 decimal places; ``market_hours``
+                isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2237,9 +2238,9 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
                 ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
                 is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
@@ -2325,10 +2326,10 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick. Each is raised before the order is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2413,11 +2414,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is
-                sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before
+                the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2504,11 +2505,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; a price is off its increment or the instrument's
-                tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is
-                sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; a price is off its increment or the
+                instrument's tick; ``market_hours`` isn't ``"regular_hours"``. Each is raised before
+                the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2601,11 +2602,11 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                stop price would be at or below zero; the rounded stop price isn't below the last
-                trade price. Each is raised before the order is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; ``market_hours`` isn't
+                ``"regular_hours"``; the stop price would be at or below zero; the rounded stop
+                price isn't below the last trade price. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2702,12 +2703,12 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
                 ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; a
-                sell's stop price would be at or below zero; the rounded stop price isn't below the
-                last trade price for a sell or above it for a buy. Each is raised before the order
-                is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional; ``market_hours`` isn't
+                ``"regular_hours"``; a sell's stop price would be at or below zero; the rounded stop
+                price isn't below the last trade price for a sell or above it for a buy. Each is
+                raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2805,12 +2806,13 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
                 a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
-                choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional on any kind but a market order, or has more than
-                6 decimal places; a price is off its increment or the instrument's tick;
-                ``time_in_force`` is ``"gtc"`` on a market order; the order isn't a limit order and
-                ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is sent.
+            ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater
+                than zero; a choice isn't one of its accepted values; ``account_number`` isn't ASCII
+                letters and digits; the quantity is fractional on any kind but a market order, or
+                has more than 6 decimal places; a price is off its increment or the instrument's
+                tick; ``time_in_force`` is ``"gtc"`` on a market order; the order isn't a limit
+                order and ``market_hours`` isn't ``"regular_hours"``. Each is raised before the
+                order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.

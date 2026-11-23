@@ -38,8 +38,9 @@ EVERY_METHOD = [
     "DefaultAccountError: Without account_number, the listing marks none or several accounts "
     "as the default; no order is sent.",
     "UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.",
-    "ValueError: The symbol is empty; a number isn't a finite number greater than zero; a "
-    "choice isn't one of its accepted values; account_number isn't ASCII letters and digits",
+    "ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater "
+    "than zero; a choice isn't one of its accepted values; account_number isn't ASCII letters "
+    "and digits",
     "RequestFailedError: A request failed, the order's one POST included: RequestRefusedError "
     "gives Robinhood's status and body.",
     "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or a "

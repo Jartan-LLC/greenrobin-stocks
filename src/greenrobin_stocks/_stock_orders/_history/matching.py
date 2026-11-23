@@ -52,8 +52,8 @@ def find_orders(
         The matching orders, in list order; ``[]`` when none matches.
 
     Raises:
-        ValueError: A name is neither a ``StockOrder`` field nor ``symbol``, ``symbol`` is
-            empty after trimming, or ``account_number`` isn't ASCII letters and digits;
+        ValueError: A name is neither a ``StockOrder`` field nor ``symbol``, ``symbol`` is empty
+            after trimming or holds a comma, or ``account_number`` isn't ASCII letters and digits;
             nothing is sent.
         TypeError: A number field's value is a ``float``, a ``bool`` or another type the
             numeric-input rule refuses, another field's value is neither ``None`` nor of the

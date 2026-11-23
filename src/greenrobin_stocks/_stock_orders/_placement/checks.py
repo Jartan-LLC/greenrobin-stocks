@@ -106,7 +106,7 @@ def check_symbol(value: object) -> str:
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty after trimming.
+        ValueError: ``value`` is empty after trimming or holds a comma.
     """
     return normalize_symbol(value)
 

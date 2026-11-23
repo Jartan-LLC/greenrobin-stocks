@@ -84,15 +84,14 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``; ``lots`` isn't a list or
                 tuple, or an entry isn't a mapping; an ``open_lot_id`` isn't a ``str``; or a number
                 is a ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; ``lots`` is empty, an entry lacks ``open_lot_id`` or
-                ``quantity`` or has another key, or an ``open_lot_id`` is blank or in two entries;
-                a number isn't a finite number greater than zero; a choice isn't one of its
-                accepted values; ``account_number`` isn't ASCII letters and digits; a lot's
-                quantity has more than 6 decimal places, or is fractional on a limit sell or
+            ValueError: The symbol is empty or holds a comma; ``lots`` is empty, an entry lacks
+                ``open_lot_id`` or ``quantity`` or has another key, or an ``open_lot_id`` is blank
+                or in two entries; a number isn't a finite number greater than zero; a choice isn't
+                one of its accepted values; ``account_number`` isn't ASCII letters and digits; a
+                lot's quantity has more than 6 decimal places, or is fractional on a limit sell or
                 outside regular hours; ``time_in_force`` is ``"gtc"`` without ``limit_price``;
-                ``market_hours`` isn't ``"regular_hours"`` without ``limit_price``; the price is
-                off its increment or the instrument's tick. Each is raised before the order is
-                sent.
+                ``market_hours`` isn't ``"regular_hours"`` without ``limit_price``; the price is off
+                its increment or the instrument's tick. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -192,15 +191,14 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``; ``lots`` isn't a list or
                 tuple, or an entry isn't a mapping; an ``open_lot_id`` isn't a ``str``; or a number
                 is a ``float``, a ``bool`` or another refused type; nothing is sent.
-            ValueError: The symbol is empty; ``lots`` is empty, an entry lacks ``open_lot_id`` or
-                ``quantity`` or has another key, or an ``open_lot_id`` is blank or in two entries;
-                a number isn't a finite number greater than zero; a choice isn't one of its
-                accepted values; ``account_number`` isn't ASCII letters and digits; a lot's
-                quantity has more than 6 decimal places, or is fractional on a limit sell or
+            ValueError: The symbol is empty or holds a comma; ``lots`` is empty, an entry lacks
+                ``open_lot_id`` or ``quantity`` or has another key, or an ``open_lot_id`` is blank
+                or in two entries; a number isn't a finite number greater than zero; a choice isn't
+                one of its accepted values; ``account_number`` isn't ASCII letters and digits; a
+                lot's quantity has more than 6 decimal places, or is fractional on a limit sell or
                 outside regular hours; ``time_in_force`` is ``"gtc"`` without ``limit_price``;
-                ``market_hours`` isn't ``"regular_hours"`` without ``limit_price``; the price is
-                off its increment or the instrument's tick. Each is raised before the order is
-                sent.
+                ``market_hours`` isn't ``"regular_hours"`` without ``limit_price``; the price is off
+                its increment or the instrument's tick. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.

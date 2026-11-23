@@ -113,8 +113,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            ValueError: Another keyword is neither a ``StockOrder`` field nor ``symbol``, the
-                symbol is empty, or ``account_number`` isn't ASCII letters and digits;
+            ValueError: Another keyword is neither a ``StockOrder`` field nor ``symbol``, the symbol
+                is empty or holds a comma, or ``account_number`` isn't ASCII letters and digits;
                 nothing is sent.
             TypeError: A number field's value is a ``float``, a ``bool`` or another type
                 that can't be read exactly, another field's value is neither ``None`` nor of
@@ -227,8 +227,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            ValueError: Another keyword is neither a ``StockOrder`` field nor ``symbol``, the
-                symbol is empty, or ``account_number`` isn't ASCII letters and digits;
+            ValueError: Another keyword is neither a ``StockOrder`` field nor ``symbol``, the symbol
+                is empty or holds a comma, or ``account_number`` isn't ASCII letters and digits;
                 nothing is sent.
             TypeError: A number field's value is a ``float``, a ``bool`` or another type
                 that can't be read exactly, another field's value is neither ``None`` nor of
