@@ -17,6 +17,10 @@ from greenrobin_stocks._models.base import (
 # dxLink's "no value", sent for a price, size or time the event doesn't hold.
 _NO_VALUE = "NaN"
 _EPOCH = datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC)
+_MILLISECOND = datetime.timedelta(milliseconds=1)
+# The first and last whole millisecond a datetime holds, from the epoch.
+_FIRST = (datetime.datetime.min.replace(tzinfo=datetime.UTC) - _EPOCH) // _MILLISECOND
+_LAST = (datetime.datetime.max.replace(tzinfo=datetime.UTC) - _EPOCH) // _MILLISECOND
 
 # Each field and the event key it is read from.
 _EVENT_KEYS = {
@@ -41,10 +45,14 @@ def read_epoch_milliseconds(value: object) -> datetime.datetime:
 
     Raises:
         TypeError: ``value`` isn't a number.
-        ValueError: ``value`` isn't a whole number.
+        ValueError: ``value`` isn't a whole number, or lies outside the years 1 to 9999.
     """
     if isinstance(value, bool) or not isinstance(value, int | Decimal):
         raise TypeError
+    # Checked before int(), which builds every digit: 1E+999999 would hold the reader for
+    # seconds. A Decimal NaN or infinity is refused before it is compared.
+    if (isinstance(value, Decimal) and not value.is_finite()) or not _FIRST <= value <= _LAST:
+        raise ValueError
     milliseconds = int(value)
     if milliseconds != value:
         raise ValueError

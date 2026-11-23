@@ -9,6 +9,7 @@ import asyncio
 import datetime
 import logging
 import threading
+import time
 import typing
 from decimal import Decimal
 
@@ -16,12 +17,16 @@ import pytest
 
 from greenrobin_stocks import StockQuote, StockQuoteUpdate, UnreadableFieldError
 from greenrobin_stocks._models.base import declared_fields
+from greenrobin_stocks._streaming.models import update_from_event
 from tests.streaming import messages
 from tests.streaming.conftest import Subscriber
 
 pytestmark = pytest.mark.unit
 
 UTC = datetime.UTC
+# 0001-01-01T00:00:00 and 9999-12-31T23:59:59.999, in milliseconds since the epoch.
+FIRST_MILLISECOND = -62_135_596_800_000
+LAST_MILLISECOND = 253_402_300_799_999
 EXACT = (
     '{"type": "FEED_DATA", "channel": 1, "data": [{"eventType": "Quote", "eventSymbol": "AAPL",'
     ' "bidPrice": 150.1250, "bidSize": 300.0, "bidTime": 1700000000123,'
@@ -265,6 +270,16 @@ def test_the_fields_shared_with_stock_quote_have_its_names_and_number_types():
         ),
         pytest.param({"bidTime": True}, "StockQuoteUpdate.bid_time", id="time-bool"),
         pytest.param(
+            {"bidTime": LAST_MILLISECOND + 1},
+            "StockQuoteUpdate.bid_time: expected a value read_epoch_milliseconds accepts",
+            id="time-after-9999",
+        ),
+        pytest.param(
+            {"askTime": FIRST_MILLISECOND - 1},
+            "StockQuoteUpdate.ask_time: expected a value read_epoch_milliseconds accepts",
+            id="time-before-year-1",
+        ),
+        pytest.param(
             {"eventSymbol": {"s": "AAPL"}},
             "StockQuoteUpdate.symbol: expected a string",
             id="symbol-object",
@@ -286,6 +301,34 @@ def test_a_field_that_cannot_convert_raises_naming_it_and_closes_the_connection(
 
     assert subscriber.stream.client_close == (1000, "")
     assert subscriber.next_update() is None
+
+
+@pytest.mark.parametrize("value", ["1E+999999", "-1E+999999"])
+def test_a_time_with_a_huge_exponent_raises_at_once(subscriber: Subscriber, value: str):
+    # Written into the text, since json.dumps can't write a Decimal; it decodes as one.
+    opened(
+        subscriber,
+        '{"type": "FEED_DATA", "channel": 1, "data":'
+        f' [{{"eventType": "Quote", "eventSymbol": "AAPL", "bidTime": {value}}}]}}',
+    )
+    started = time.monotonic()
+
+    with pytest.raises(
+        UnreadableFieldError,
+        match=r"^StockQuoteUpdate\.bid_time: expected a value read_epoch_milliseconds accepts",
+    ):
+        subscriber.next_update()
+
+    assert time.monotonic() - started < 1
+
+
+def test_the_first_and_last_millisecond_a_datetime_holds_read():
+    update = update_from_event(
+        messages.quote("AAPL", bidTime=FIRST_MILLISECOND, askTime=Decimal(LAST_MILLISECOND))
+    )
+
+    assert update.bid_time == datetime.datetime(1, 1, 1, tzinfo=UTC)
+    assert update.ask_time == datetime.datetime(9999, 12, 31, 23, 59, 59, 999000, tzinfo=UTC)
 
 
 # Other kinds, other event types and unsubscribed symbols are dropped
