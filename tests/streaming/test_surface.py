@@ -212,7 +212,8 @@ DOC_STATEMENTS = (
     "A quiet market isn't an error",
     "``QuoteStreamEndedError`` when",
     f"``QuoteStreamTimeoutError`` when no message of any kind arrives for {SILENT_SECONDS} seconds",
-    "``UnreadableFieldError`` for an update whose field can't be read",
+    "``UnreadableFieldError`` for an update whose field can't be read, and the other updates of"
+    " its message are lost with it.",
 )
 SYNC_STOP_STATEMENTS = (
     "Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block",

@@ -41,9 +41,10 @@ class SyncMethods(SyncCore):
         lost (a write Robinhood hasn't taken within the client's write timeout counts as
         lost), or when the session ends it; ``QuoteStreamTimeoutError`` when no message of
         any kind arrives for 150 seconds; ``UnreadableFieldError`` for an update whose
-        field can't be read. The connection is closed before any of them is raised. The 150
-        seconds run on the client's clock, wall time by default, so a forward clock step of
-        that much, after the computer sleeps or a time correction, raises the timeout too.
+        field can't be read, and the other updates of its message are lost with it. The
+        connection is closed before any of them is raised. The 150 seconds run on the
+        client's clock, wall time by default, so a forward clock step of that much, after
+        the computer sleeps or a time correction, raises the timeout too.
 
         Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block
         that holds it, also when the block raises: the loop then ends with no exception and
@@ -115,14 +116,14 @@ class AsyncMethods(AsyncCore):
         ``Client``: ``QuoteStreamEndedError`` when the stream ends,
         ``QuoteStreamTimeoutError`` when no message of any kind arrives for 150 seconds,
         which a forward step of the client's clock can raise too, as on ``Client``;
-        ``UnreadableFieldError`` for an update whose field can't be read. Stop the stream
-        with ``aclose()``, from any task, or by leaving the ``async with`` block that holds
-        it; cancelling the task awaiting the next update closes the connection, and the
-        cancellation propagates. An ``async for`` loop left early doesn't close the stream:
-        await ``aclose()``, or use ``async with``. Closing the client cuts the connection
-        of a stream still open, which then raises ``QuoteStreamEndedError``: close each
-        stream before the client. The library never reconnects or resubscribes: after a
-        stream ends, subscribe again.
+        ``UnreadableFieldError`` for an update whose field can't be read, and the other
+        updates of its message are lost with it. Stop the stream with ``aclose()``, from
+        any task, or by leaving the ``async with`` block that holds it; cancelling the task
+        awaiting the next update closes the connection, and the cancellation propagates.
+        An ``async for`` loop left early doesn't close the stream: await ``aclose()``, or
+        use ``async with``. Closing the client cuts the connection of a stream still open,
+        which then raises ``QuoteStreamEndedError``: close each stream before the client.
+        The library never reconnects or resubscribes: after a stream ends, subscribe again.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.

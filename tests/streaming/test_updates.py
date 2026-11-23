@@ -303,6 +303,18 @@ def test_a_field_that_cannot_convert_raises_naming_it_and_closes_the_connection(
     assert subscriber.next_update() is None
 
 
+def test_an_unreadable_event_loses_the_other_updates_of_its_message(subscriber: Subscriber):
+    opened(
+        subscriber,
+        messages.feed_data(messages.quote("AAPL", bidPrice=1), messages.quote("MSFT", bidSize=1.5)),
+    )
+
+    with pytest.raises(UnreadableFieldError, match=r"^StockQuoteUpdate\.bid_size"):
+        subscriber.next_update()
+
+    assert subscriber.next_update() is None
+
+
 @pytest.mark.parametrize("value", ["1E+999999", "-1E+999999"])
 def test_a_time_with_a_huge_exponent_raises_at_once(subscriber: Subscriber, value: str):
     # Written into the text, since json.dumps can't write a Decimal; it decodes as one.
