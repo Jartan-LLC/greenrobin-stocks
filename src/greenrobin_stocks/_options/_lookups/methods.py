@@ -1,4 +1,4 @@
-"""The option lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
+"""The option lookup methods of ``Client`` and ``AsyncClient``, each a pair over one routine."""
 
 import datetime
 from decimal import Decimal

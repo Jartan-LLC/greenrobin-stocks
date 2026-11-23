@@ -74,10 +74,9 @@ def _matched(chunk: Sequence[str], answer: JSONValue | None) -> dict[str, Option
 
     An entry for another option is ignored.
     """
-    # Matching by id and matching by position share this body. With helpers handing back raw entries, the `item is None`
-    # test would rest on _named_id skipping every null; with helpers building the quotes, a
-    # malformed duplicate would raise UnreadableFieldError before it is found to be a second
-    # entry.
+    # Matching by id and matching by position share this body so that each entry is checked
+    # as a duplicate before it is built: a malformed second entry for an option is reported
+    # as a second entry, not as UnreadableFieldError.
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
         raise _unexpected(answer, "no results list")
