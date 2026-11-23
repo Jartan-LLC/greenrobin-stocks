@@ -301,7 +301,7 @@ raises `RequestRefusedError`, and only one with a `status` below 500 is a refusa
 `RequestFailedError` from an order method (a `status` of 500 or more, a timeout, a dropped
 connection or an unreadable reply), the order may have been placed: read the orders before placing
 it again, as
-[Look before placing an order again after a timeout](#look-before-placing-an-order-again-after-a-timeout)
+[Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again)
 says.
 
 Find:
@@ -561,7 +561,7 @@ except CancelAllError as error:
     print("left open, to cancel in the app:", error.uncancelled)
 ```
 
-### Look before placing an order again after a timeout
+### Look before sending an order or transfer again
 
 An order, transfer, cancel or other request that changes something is sent once, never again after a
 timeout, a dropped connection or an error status. The one resend is after a 401 that renewed the
