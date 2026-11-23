@@ -261,6 +261,9 @@ def test_one_str_is_one_symbol(subscriber: Subscriber):
         ),
         pytest.param("  ", ValueError, "input_symbols is empty after trimming", id="blank-str"),
         pytest.param(
+            ["AAPL", "BRK,B"], ValueError, r"input_symbols\[1\] holds a comma", id="comma"
+        ),
+        pytest.param(
             ["AAPL", 5], TypeError, r"input_symbols\[1\] must be a str, not int", id="not-a-str"
         ),
         pytest.param(

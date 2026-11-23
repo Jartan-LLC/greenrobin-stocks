@@ -70,8 +70,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming, or the set is empty; nothing is
-                sent.
+            ValueError: A symbol is empty after trimming or holds a comma, or the set is
+                empty; nothing is sent.
             UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;
                 nothing is subscribed, not even the known ones.
             IncompleteResponseError: The lookup or the stream token read lacks a field.
@@ -133,8 +133,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming, or the set is empty; nothing is
-                sent.
+            ValueError: A symbol is empty after trimming or holds a comma, or the set is
+                empty; nothing is sent.
             UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;
                 nothing is subscribed, not even the known ones.
             IncompleteResponseError: The lookup or the stream token read lacks a field.

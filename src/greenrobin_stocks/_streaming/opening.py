@@ -305,7 +305,8 @@ def open_subscription(
 
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-        ValueError: A symbol is empty after trimming, or the set is empty; nothing is sent.
+        ValueError: A symbol is empty after trimming or holds a comma, or the set is empty;
+            nothing is sent.
         UnknownQuoteSymbolsError: Robinhood doesn't know a symbol; nothing is opened.
         IncompleteResponseError: An answer lacks what the opening needs.
         UnreadableFieldError: The token read's answer, its ``data`` or its ``data.data``
