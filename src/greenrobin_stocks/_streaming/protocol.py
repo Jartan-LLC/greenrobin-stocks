@@ -265,8 +265,9 @@ def ended_by(
         return QuoteStreamEndedError("unreadable")
     if kind is not Kind.ERROR or message is None:
         return None
-    error, text = str(message.get("error")), message.get("message")
-    reason = error if not isinstance(text, str) or not text else f"{error}: {text}"
+    raw, text = message.get("error"), message.get("message")
+    error = "" if raw is None else str(raw)
+    reason = ": ".join(part for part in (error, text if isinstance(text, str) else "") if part)
     return QuoteStreamEndedError("refused", reason=masked(reason, secrets), error=error)
 
 

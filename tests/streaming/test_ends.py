@@ -126,6 +126,15 @@ def test_the_end_raises_even_after_updates_were_given(subscriber: Subscriber):
             "UNKNOWN",
             id="error-of-another-type",
         ),
+        pytest.param(
+            messages.text({"type": "ERROR", "channel": 0, "message": "synthetic refusal"}),
+            "synthetic refusal",
+            "UNKNOWN",
+            id="error-without-type",
+        ),
+        pytest.param(
+            messages.text({"type": "ERROR", "channel": 0}), "", "UNKNOWN", id="error-with-neither"
+        ),
     ],
 )
 def test_a_refused_message_raises_ended_refused_with_its_error_type(
