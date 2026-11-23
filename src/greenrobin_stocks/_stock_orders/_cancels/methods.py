@@ -132,7 +132,7 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
                 URL isn't that account's: Robinhood didn't keep to the account asked for. No
                 cancel is sent; ``body`` holds the order, and the message names no account.
-            CancelAllError: After every cancel was sent, at least one had failed, or an open
+            CancelAllError: After every cancel was tried, at least one had failed, or an open
                 order's id or record couldn't be read, so it wasn't cancelled. The first failed
                 cancel is its ``__cause__``; with none, an ``UnexpectedResponseError`` whose
                 ``body`` holds the records not cancelled. ``uncancelled`` counts them; cancel
@@ -266,7 +266,7 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
                 URL isn't that account's: Robinhood didn't keep to the account asked for. No
                 cancel is sent; ``body`` holds the order, and the message names no account.
-            CancelAllError: After every cancel was sent, at least one had failed, or an open
+            CancelAllError: After every cancel was tried, at least one had failed, or an open
                 order's id or record couldn't be read, so it wasn't cancelled. The first failed
                 cancel is its ``__cause__``; with none, an ``UnexpectedResponseError`` whose
                 ``body`` holds the records not cancelled. ``uncancelled`` counts them; cancel
