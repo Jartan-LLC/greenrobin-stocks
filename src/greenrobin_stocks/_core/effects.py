@@ -212,6 +212,13 @@ def send_message(connection: Connection, message: str) -> Routine[None]:
     Args:
         connection: A connection this client's driver opened.
         message: The text to send.
+
+    Raises:
+        httpx2.websockets.WebSocketNetworkError: The write failed, a write the peer didn't
+            take within the client's write timeout among them; each later wait raises it
+            too.
+        wsproto.utilities.LocalProtocolError: The connection had already closed; httpx2
+            raises wsproto's error unwrapped.
     """
     yield MessageEffect(connection, message)
 
