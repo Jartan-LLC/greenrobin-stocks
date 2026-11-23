@@ -59,6 +59,8 @@ ALLOWED_PROVIDERS = (
     "greenrobin_stocks._accounts",
     "greenrobin_stocks._market_data",
     "greenrobin_stocks._option_orders._history",
+    # The exact-decimal helpers, shared with the stock orders.
+    "greenrobin_stocks._stock_orders._placement.increments",
     PACKAGE,
 )
 STDLIB_ALLOWED = {"collections.abc", "dataclasses", "datetime", "decimal", "typing", "uuid"}

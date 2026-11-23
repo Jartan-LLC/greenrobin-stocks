@@ -1,4 +1,4 @@
-"""Decimal places and option ticks, in exact arithmetic that ignores the caller's context.
+"""Option ticks, in exact arithmetic that ignores the caller's context.
 
 A caller's price is never rounded here: these functions only tell whether it is on the
 tick the option takes. An option's ``min_ticks`` gives ``below_tick`` for a price under
@@ -7,9 +7,12 @@ only when the two are equal, since the band is then unknown; a tick absent, zero
 negative counts as absent. Where no tick applies, the price needs only whole cents, which
 ``checks.check_price`` checks before any request.
 
-Every comparison and remainder runs in a decimal context of its own, sized from its
-operands so the remainder is exact and trapping ``Inexact``: the caller's precision,
-rounding, traps and flags are neither read nor changed.
+``places`` and ``is_multiple`` are the stock orders' ``places`` and ``on_tick``, so the
+exactness rules live in one place: each remainder runs in a decimal context of its own,
+sized from its operands and trapping ``Inexact``, and the caller's precision, rounding,
+traps and flags are neither read nor changed. Each argument is a finite ``Decimal``: the
+price is the one ``checks.check_price`` returned and the ticks come from the option model,
+which reads only finite numbers. A comparison of two finite values reads no context.
 
 >>> places(Decimal("0.350")), places(Decimal("2.0")), places(Decimal("1E+3"))
 (2, 0, 0)
@@ -17,59 +20,14 @@ rounding, traps and flags are neither read nor changed.
 True
 """
 
-from decimal import (
-    MAX_EMAX,
-    MIN_EMIN,
-    ROUND_HALF_EVEN,
-    Context,
-    Decimal,
-    DivisionByZero,
-    Inexact,
-    InvalidOperation,
-    Overflow,
-    localcontext,
-)
+from decimal import Decimal
 
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._options import OptionTickSchedule
+from greenrobin_stocks._stock_orders._placement.increments import on_tick as is_multiple
+from greenrobin_stocks._stock_orders._placement.increments import places
 
-
-def places(value: Decimal) -> int:
-    """Count a value's decimal places, trailing zeros dropped.
-
-    Args:
-        value: A finite value.
-
-    Returns:
-        The digits after the point once trailing zeros are dropped: ``0.350`` has 2,
-        ``2.0`` and ``1E+3`` have 0.
-
-    Raises:
-        ValueError: ``value`` isn't finite.
-    """
-    exponent = _exponent(value)
-    digits = value.as_tuple().digits
-    count = len(digits)
-    while exponent < 0 and count > 1 and digits[count - 1] == 0:
-        count -= 1
-        exponent += 1
-    if exponent < 0 and digits[count - 1] == 0:
-        return 0
-    return max(-exponent, 0)
-
-
-def is_multiple(value: Decimal, step: Decimal) -> bool:
-    """Tell whether a value is a whole multiple of a step, exactly.
-
-    Args:
-        value: A finite value.
-        step: A finite step greater than zero.
-
-    Returns:
-        Whether ``value`` divided by ``step`` leaves a remainder of zero.
-    """
-    with localcontext(_context(value, step)):
-        return value % step == 0
+__all__ = ["band_tick", "check_tick", "is_multiple", "places"]
 
 
 def band_tick(
@@ -90,8 +48,7 @@ def band_tick(
         return None
     below, above, cutoff = _tick(ticks.below_tick), _tick(ticks.above_tick), ticks.cutoff_price
     if cutoff is not None:
-        with localcontext(_context(price, cutoff)):
-            is_below = price < cutoff
+        is_below = price < cutoff
         tick = below if is_below else above
         band = f"{'below' if is_below else 'at or above'} {plain_decimal(cutoff)}"
         return None if tick is None else (tick, band)
@@ -139,28 +96,3 @@ def _tick(value: Decimal | None) -> Decimal | None:
     if value is None or not value.is_finite() or value <= 0:
         return None
     return value
-
-
-def _exponent(value: Decimal) -> int:
-    exponent = value.as_tuple().exponent
-    if not isinstance(exponent, int):
-        msg = f"value must be finite, not {value}"
-        raise ValueError(msg)
-    return exponent
-
-
-def _context(*operands: Decimal) -> Context:
-    # Every digit from the largest magnitude down to the finest exponent, so a remainder is
-    # exact. Every field is set, so neither the caller's context nor DefaultContext reaches it.
-    top = max(operand.adjusted() for operand in operands)
-    lowest = min(_exponent(operand) for operand in operands)
-    return Context(
-        prec=top - lowest + 2,
-        rounding=ROUND_HALF_EVEN,
-        Emin=MIN_EMIN,
-        Emax=MAX_EMAX,
-        capitals=1,
-        clamp=0,
-        flags=[],
-        traps=[InvalidOperation, Inexact, DivisionByZero, Overflow],
-    )
