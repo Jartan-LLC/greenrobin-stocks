@@ -59,13 +59,6 @@ class SyncMethods(SyncCore):
         stream before the client. The library never reconnects or resubscribes: after a
         stream ends, subscribe again.
 
-        Example:
-            Subscribe, act on each update, and close the stream when the block ends::
-
-                with client.stream_quotes(["AAPL", "MSFT"]) as stream:
-                    for update in stream:
-                        print(update.symbol, update.bid_price, update.ask_price)
-
         Args:
             input_symbols: One ticker, or an iterable of tickers.
 
