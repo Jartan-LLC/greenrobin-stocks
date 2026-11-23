@@ -24,6 +24,7 @@ from tests.conftest import (
     CHAIN_ID,
     INSTRUMENT_ID,
     INSTRUMENT_URL,
+    NUMMUS,
     QUOTE,
     SYMBOL,
     HttpMock,
@@ -411,10 +412,52 @@ def test_cancelling_refuses_any_other_orders_cancel(
     assert non_gets(http) == []
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param(f"{API}/options/orders/{ORDER_ID}/cancel/", id="option-order"),
+        pytest.param(f"{NUMMUS}/orders/{ORDER_ID}/cancel/", id="crypto-order"),
+        pytest.param(
+            f"https://trading.robinhood.com/api/v1/crypto/trading/orders/{ORDER_ID}/cancel/",
+            id="crypto-trading-api-order",
+        ),
+    ],
+)
+def test_cancelling_passes_the_orders_cancel_on_each_cancel_host(url: str) -> None:
+    gate = Gate(io.StringIO(), io.StringIO())
+
+    with gate.cancelling(ORDER_ID):
+        gate.check(httpx2.Request("POST", url))
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        pytest.param(httpx2.Request("DELETE", cancel_url(ORDER_ID)), id="delete-of-the-cancel"),
+        pytest.param(httpx2.Request("PUT", cancel_url(ORDER_ID)), id="put-of-the-cancel"),
+        pytest.param(httpx2.Request("POST", f"{ORDERS_URL}{ORDER_ID}/"), id="post-to-the-order"),
+        pytest.param(
+            httpx2.Request("PATCH", f"{API}/midlands/lists/{ORDER_ID}/"), id="patch-naming-the-id"
+        ),
+        pytest.param(httpx2.Request("POST", f"{cancel_url(ORDER_ID)}extra/"), id="past-the-cancel"),
+        pytest.param(
+            httpx2.Request("POST", f"https://example.com/orders/{ORDER_ID}/cancel/"),
+            id="another-host",
+        ),
+    ],
+)
+def test_cancelling_refuses_a_request_naming_the_order_that_is_not_its_cancel(
+    request_: httpx2.Request,
+) -> None:
+    gate = Gate(io.StringIO(), io.StringIO())
+
+    with gate.cancelling(ORDER_ID), pytest.raises(Refused):
+        gate.check(request_)
+
+
 def test_a_cancel_window_for_an_empty_id_does_not_open(
     final_gate_setup: FinalGateFactory, http: HttpMock
 ) -> None:
-    # An empty id would match the empty segments every path has ("/orders/").
     setup = final_gate_setup(f"{APPROVAL_WORD}\n")
     stock_reads(http)
     http.post(cancel_url(ORDER_ID), json={})

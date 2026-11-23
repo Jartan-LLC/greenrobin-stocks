@@ -92,6 +92,23 @@ def _is_refresh(request: httpx2.Request) -> bool:
     return cast("dict[str, object]", body).get("grant_type") == "refresh_token"
 
 
+_CANCEL_HOSTS: Final = frozenset(
+    {
+        "api.robinhood.com",  # stock and option orders
+        "nummus.robinhood.com",  # crypto orders
+        "trading.robinhood.com",  # the official Crypto Trading API's orders
+    }
+)
+
+
+def _is_cancel_of(request: httpx2.Request, order_id: str) -> bool:
+    return (
+        request.method == "POST"
+        and request.url.host in _CANCEL_HOSTS
+        and request.url.path.endswith(f"/{order_id}/cancel/")
+    )
+
+
 def _sent(request: httpx2.Request) -> _Sent:
     return request.method, str(request.url), request.content
 
@@ -135,7 +152,7 @@ class Gate:
         if isinstance(window, Armed):
             self._check_armed(window, request)
             return
-        if isinstance(window, _Cancelling) and window.order_id in request.url.path.split("/"):
+        if isinstance(window, _Cancelling) and _is_cancel_of(request, window.order_id):
             return
         raise Refused
 
@@ -190,20 +207,21 @@ class Gate:
 
     @contextmanager
     def cancelling(self, order_id: str) -> Generator[None, None, None]:
-        """Let out, with no prompt, the requests whose URL path names ``order_id``.
+        """Let out, with no prompt, the cancel of ``order_id`` and its resend after a 401.
 
-        The method and host aren't compared: the window holds only the run's own cancel call
-        for an order it recorded, and a product's cancel endpoint has no shape fixed until
-        its module exists.
+        A cancel is a POST, on the host of the library's stock, option or crypto orders or
+        of the official Crypto Trading API, whose URL path ends in ``/<order_id>/cancel/``:
+        the shape every order cancel of the library takes. A product step's cancel passes
+        only in that shape too.
 
         Args:
-            order_id: The id of an order this run placed, as a whole path segment.
+            order_id: The id of an order this run placed.
 
         Yields:
             Nothing; the window closes on exit.
 
         Raises:
-            ValueError: ``order_id`` is empty, which every path's empty segments would match.
+            ValueError: ``order_id`` is empty, so it names no order.
         """
         if not order_id:
             msg = "a cancel window needs the order's id"
