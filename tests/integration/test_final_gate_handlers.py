@@ -7,6 +7,10 @@ empty read or a stop with the wrong cause, so in every module of the tool each h
 in the same ``try`` whose body is a bare ``raise`` (any other body would swallow it there
 instead), or itself ends in a bare ``raise`` with no other way out, as the run's last handler
 does. A module added to the tool later is held to the same rule.
+
+The live suite's read cases are held to it too: the live runner stops the run on a
+``FullLoginRequiredError`` a case raises, and a case's broad handler that caught it would
+report a lost session as a value.
 """
 
 import ast
@@ -17,6 +21,7 @@ import pytest
 pytestmark = pytest.mark.unit
 
 FINAL_GATE = Path(__file__).resolve().parent / "final_gate"
+CASES = Path(__file__).resolve().parent / "cases"
 LOGIN_ERROR = "FullLoginRequiredError"
 BROAD = frozenset({"Exception", "BaseException"})
 
@@ -69,10 +74,17 @@ def unguarded(source: str) -> list[int]:
     return lines
 
 
-def test_every_broad_handler_of_the_tool_lets_the_login_error_through() -> None:
-    modules = sorted(FINAL_GATE.glob("*.py"))
+@pytest.mark.parametrize(
+    ("directory", "known"),
+    [
+        pytest.param(FINAL_GATE, "run.py", id="final-gate"),
+        pytest.param(CASES, "streaming.py", id="cases"),
+    ],
+)
+def test_every_broad_handler_lets_the_login_error_through(directory: Path, known: str) -> None:
+    modules = sorted(directory.glob("*.py"))
 
-    assert FINAL_GATE / "run.py" in modules
+    assert directory / known in modules
     found = [
         f"{module.name}:{line}"
         for module in modules

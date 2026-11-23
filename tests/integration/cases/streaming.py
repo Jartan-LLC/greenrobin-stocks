@@ -12,8 +12,9 @@ After that read passes, the case subscribes to ``SHARE_CLASS_SYMBOL``, a share-c
 symbol, on its own and reads it for ``LIVE_WAIT_SECONDS`` too. That read never fails the
 case: it notes one line, in report terms, saying whether updates arrived, none did, the
 quotes lookup doesn't know the symbol, or the read ended or raised, by the exception's
-class. Its wait outlasts the silent-stream bound as well, so a stream that gave no update
-but stayed alive reads as ``no update``, and a dead one as a timeout.
+class. A ``FullLoginRequiredError`` isn't noted: it propagates, and the run stops on it. Its
+wait outlasts the silent-stream bound as well, so a stream that gave no update but stayed
+alive reads as ``no update``, and a dead one as a timeout.
 
 The quiet-stream probe, ``probe_quiet_stream``, which ``test_live.py::test_quiet_stream``
 runs and the drift check doesn't, measures how long Robinhood keeps a stream open while
@@ -37,6 +38,7 @@ from typing import Final, Protocol
 
 from greenrobin_stocks import (
     Client,
+    FullLoginRequiredError,
     QuoteStream,
     QuoteStreamEndedError,
     QuoteStreamTimeoutError,
@@ -93,6 +95,8 @@ def _share_class_read(client: Client) -> str:
         return "unknown to the quotes lookup"
     except (QuoteStreamEndedError, QuoteStreamTimeoutError) as exc:
         return f"ended: {_end(exc)}"
+    except FullLoginRequiredError:
+        raise
     # Any other failure is reported too: this read measures, and never fails the case.
     except Exception as exc:
         return f"raised {type(exc).__name__}"

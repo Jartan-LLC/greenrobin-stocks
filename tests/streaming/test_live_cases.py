@@ -20,6 +20,7 @@ import pytest
 from greenrobin_stocks import (
     Client,
     ConnectionFailedError,
+    FullLoginRequiredError,
     QuoteStream,
     QuoteStreamEndedError,
     QuoteStreamTimeoutError,
@@ -182,6 +183,18 @@ def test_spy_passes_the_case_whatever_brk_b_s_read_gives(
     # THEN it passes on SPY's updates, BRK.B read on its own, and the line says how it went
     assert stand_in.stream_quotes.call_args_list == [call("SPY"), call("BRK.B")]
     assert value == registry.Noted(UPDATES, (f"stream_quotes: share class: {line}",))
+
+
+def test_a_lost_session_during_brk_b_s_read_propagates_from_the_case(
+    immediate_timer: list[ImmediateTimer], tmp_path: Path
+):
+    # GIVEN SPY gives updates, and BRK.B's subscription finds the session can't be renewed
+    stand_in, _ = stand_in_for({"SPY": UPDATES, "BRK.B": FullLoginRequiredError()})
+
+    # THEN the case raises it, for the runner to stop the run, instead of noting a line
+    with pytest.raises(FullLoginRequiredError):
+        own_case().call(CaseContext(stand_in, None, tmp_path))
+    assert stand_in.stream_quotes.call_args_list == [call("SPY"), call("BRK.B")]
 
 
 def test_the_case_fails_when_no_spy_update_arrives_in_the_wait_and_reads_no_brk_b(

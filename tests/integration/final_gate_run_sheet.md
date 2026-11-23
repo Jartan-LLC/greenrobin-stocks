@@ -637,6 +637,8 @@ one more line, holding no value:
   the read ended or failed otherwise, so the question stays open. `<end>` reads as in the
   quiet-stream probe's lines below.
 
+A session that can't be renewed during the BRK.B read stops the run, as during any other read.
+
 ## Quiet-stream probe
 
 `make test-integration` also runs `test_quiet_stream`, a read-only probe of how long Robinhood
