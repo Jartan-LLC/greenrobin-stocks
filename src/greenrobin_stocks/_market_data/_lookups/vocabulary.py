@@ -13,8 +13,11 @@ from greenrobin_stocks._core import GreenrobinStocksError
 # One ticker, or several, as a lookup's ``input_symbols`` takes them.
 Symbols: TypeAlias = str | Iterable[str]
 
+# The quote prices a caller may ask for instead of the latest trade. A module-level name, so
+# a method annotation that names it resolves at run time.
+PriceType: TypeAlias = Literal["ask_price", "bid_price"]
 # The quote fields a ``NoPrice`` can name.
-PriceField: TypeAlias = Literal["ask_price", "bid_price", "last_trade_price"]
+PriceField: TypeAlias = Literal[PriceType, "last_trade_price"]
 
 
 @dataclass(frozen=True)

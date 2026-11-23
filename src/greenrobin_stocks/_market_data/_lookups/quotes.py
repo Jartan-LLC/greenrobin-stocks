@@ -7,7 +7,7 @@ inactive-instruments 400.
 
 from collections.abc import Mapping
 from decimal import Decimal
-from typing import Any, Literal, TypeAlias, cast, get_args
+from typing import Any, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols, record_symbol
@@ -19,6 +19,7 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
     InstrumentRef,
     NoPrice,
     PriceField,
+    PriceType,
     UnknownSymbol,
     UnknownSymbolError,
     normalize_symbol,
@@ -27,9 +28,6 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import IncompleteResponseError, request
 
-# The quote prices a caller may ask for instead of the latest trade. A module-level name, so
-# a method annotation that names it resolves at run time.
-PriceType: TypeAlias = Literal["ask_price", "bid_price"]
 PRICE_TYPES: tuple[str, ...] = get_args(PriceType)
 # The most symbols one quotes request carries. Robinhood limits the URL's length here:
 # measured 2026-11-22, 1187 symbols accepted (a URL of 8.2 KB), 1218 refused (414).
