@@ -2,8 +2,8 @@
 
 This page states the rules the public API of greenrobin-stocks 4.0.0 follows: the methods of
 `Client` and `AsyncClient`, the model classes they return, the exceptions they raise, and what
-the package exports. It also records the decisions these rules settle for three issues: public
-names ([#60](https://github.com/Jartan-LLC/greenrobin-stocks/issues/60)), order arguments
+the package exports. Its Decisions section records what these rules settle for public names
+([#60](https://github.com/Jartan-LLC/greenrobin-stocks/issues/60)), order arguments
 ([#59](https://github.com/Jartan-LLC/greenrobin-stocks/issues/59)) and single-field returns
 ([#27](https://github.com/Jartan-LLC/greenrobin-stocks/issues/27)).
 
