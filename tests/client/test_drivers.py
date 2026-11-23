@@ -6,6 +6,7 @@ built on a ``MockTransport``. No test imports an interim module.
 
 import asyncio
 import contextvars
+import gc
 import sys
 import threading
 from collections.abc import Callable
@@ -255,6 +256,35 @@ def test_the_async_driver_hands_out_one_asyncio_lock_per_name_on_a_loop_and_new_
     assert first is second
     assert other is not first
     assert on_a_later_loop is not first
+
+
+def test_a_names_thread_lock_leaves_the_registry_once_no_routine_holds_it():
+    name = "drivers-sync-released"
+    held = run_sync(state_for("sync", ok), hold(name))
+    assert drivers._thread_locks.get(name) is held
+
+    del held
+    gc.collect()
+
+    # A lock name per client would otherwise stay in the registry for the process's life.
+    assert name not in drivers._thread_locks
+
+
+def test_a_names_asyncio_lock_leaves_its_loops_registry_once_no_routine_holds_it():
+    name = "drivers-async-released"
+
+    async def on_one_loop() -> tuple[bool, bool]:
+        held = await run_async(state_for("async", ok), hold(name))
+        locks = drivers._loop_locks[asyncio.get_running_loop()]
+        registered = locks.get(name) is held
+        del held
+        gc.collect()
+        return registered, name in locks
+
+    registered, still_there = asyncio.run(on_one_loop())
+
+    assert registered
+    assert not still_there
 
 
 def test_two_sync_states_asking_one_name_exclude_each_other():
