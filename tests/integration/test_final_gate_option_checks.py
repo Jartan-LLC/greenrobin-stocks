@@ -131,8 +131,8 @@ def read_checks_requests(http: HttpMock) -> list[httpx2.Request]:
     """The read-only checks' requests: from the market-data check's first, its ``indexes/``
     read, to the account-filter check's last, its history read with no query.
 
-    The picks read ``indexes/`` too, before any order; the checks' first read is the first
-    after the resting orders, the first requests that aren't GETs.
+    The picks read ``indexes/`` too, before any order, so the checks' first read is the first
+    ``indexes/`` read after the first request that isn't a GET, a resting order's.
     """
     requests = [call.request for call in http.calls]
     ordered = next(index for index, r in enumerate(requests) if r.method != "GET")

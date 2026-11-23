@@ -1079,8 +1079,9 @@ class _Run:
             on_refusal=on_refusal,
         )
 
-    # The XSP orders after the first. Only the first's rejection is a result (index options
-    # not enabled); a later one's is a surprise and stops the run.
+    # The XSP orders after the first. Once the first is taken, index options are enabled, so a
+    # later one's 4xx refusal stops the run, except for the "1.0" quantity buy and the spread
+    # off the tick: they ask whether Robinhood takes a form, and the refusal is the answer.
 
     def _xsp_contract_buy(self, step: Step) -> str:
         return self._xsp_buy_by_contract(step, 1)

@@ -11,9 +11,9 @@ The gate is armed with its resend refused, as for the deposit, so the request is
 twice, and a failure other than Robinhood's 4xx refusal is ``unconfirmed``, as the deposit's
 is. Afterwards the bank transfers are read and the withdrawal's record found by its id:
 an ``account_id`` or ``account`` naming the gate account passes; one naming another account
-stops the run, since money left an account the run didn't name; a record that names no
-account in either form, or isn't found, fails the step. Every outcome is fixed text, so no
-value of a record reaches a step line.
+stops the run, since money left an account the run didn't name. The step fails when the
+transfers can't be read back, or the record isn't found or names no account in either form.
+As for the deposit, no value of a record reaches a step line.
 """
 
 from collections.abc import Callable, Sequence

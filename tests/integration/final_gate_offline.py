@@ -1061,7 +1061,7 @@ def final_gate_scenario(
 
     The listing's default isn't its first account, and each account has its own type,
     cash, day trades, position and lot; every symbol has its instrument and quote, or a
-    refusal in ``quotes`` for its quote reads; both option contracts their instrument and
+    refusal in ``quotes`` for its quote reads; every option contract its instrument and
     market data, the market its hours by the fake clock's start, and every order its answer,
     its re-reads and its cancel.
     A resting order's first re-read, the one before its cancel, answers it open, with

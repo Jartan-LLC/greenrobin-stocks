@@ -1,4 +1,4 @@
-"""The drift check's pytest plugin, loaded only by ``make drift-check``'s ``-p``.
+"""The drift check's pytest plugin, which ``make drift-check`` and its tests load with ``-p``.
 
 At session start it replaces the run's summariser with the drift report's, keeping the run's
 client source and registry, and registers a recorder that counts each read item by its final

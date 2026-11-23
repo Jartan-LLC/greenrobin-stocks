@@ -1,7 +1,7 @@
 """The final-gate tool's confirmation screen, shown once before any order, offline.
 
 Each run takes ``final_gate_scenario``'s answers with every role named; the fake clock's
-date, 2023-11-14 in UTC, is the day the transfers listing is read for.
+date in UTC, ``TODAY``, is the day the transfers listing is read for.
 """
 
 import dataclasses

@@ -1,4 +1,4 @@
-"""A login that fails for another reason: the stored session's check is answered 500.
+"""A login that fails for a reason other than an unrenewable session: the check gets a 500.
 
 The run logs in through the real live login, whose failure must stop the run before its one
 case with the login's failure line, not the setup message.

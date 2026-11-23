@@ -2,8 +2,8 @@
 
 The option reads stay on one expiration's options, not the underlying's whole chain:
 ``find_tradable_options`` asks for the first expiration date of ``get_chains``'s chain,
-and every read of one option takes its contract from the first option found. The area
-has no method the suite never calls.
+and every read of one option takes its contract from the first option found. Every public
+method of the area only reads, so ``NEVER_CALL`` is empty.
 """
 
 from greenrobin_stocks import OptionChain, OptionInstrument
