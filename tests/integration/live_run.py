@@ -89,7 +89,7 @@ class Raised:
     error: Exception
 
 
-Outcome = Value | Skipped | Raised
+CaseOutcome = Value | Skipped | Raised
 
 
 class CaseRunner:
@@ -99,15 +99,15 @@ class CaseRunner:
         """Run the cases of ``registry`` on ``client``."""
         self._registry = registry
         self._client = client
-        self._outcomes: dict[str, Outcome] = {}
+        self._outcomes: dict[str, CaseOutcome] = {}
 
-    def outcome(self, case: ReadCase) -> Outcome:
+    def outcome(self, case: ReadCase) -> CaseOutcome:
         """Return the case's outcome, running it, and its source first, only once per run."""
         if case.method not in self._outcomes:
             self._outcomes[case.method] = self._run(case)
         return self._outcomes[case.method]
 
-    def _run(self, case: ReadCase) -> Outcome:
+    def _run(self, case: ReadCase) -> CaseOutcome:
         source_value: object = None
         if case.source is not None:
             source = self.outcome(self._registry.case(case.source))
