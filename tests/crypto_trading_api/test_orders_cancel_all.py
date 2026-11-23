@@ -97,6 +97,46 @@ def test_cancel_all_reads_then_cancels_each_open_order_once_in_order(
         assert_signed_request(call.request, harness_run.clock.now())
 
 
+# An order read twice, as when it moves across a page boundary, is cancelled and returned once
+
+
+def test_cancel_all_cancels_an_order_read_twice_once(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B")], PAGE_2))
+    http.get(PAGE_2, json=page([order(id="B"), order(id="C")]))
+    http.post(cancel_url("A"), body="")
+    http.post(cancel_url("B"), status=400, json=REFUSAL)
+    http.post(cancel_url("C"), body="")
+
+    with pytest.raises(CancelAllError) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
+
+    assert (raised.value.cancelled_ids, raised.value.failed_ids) == (("A", "C"), ("B",))
+    assert methods_sent(http) == [
+        ("GET", ORDERS),
+        ("GET", f"{ORDERS}?cursor=synthetic-c2"),
+        cancel_path("A"),
+        cancel_path("B"),
+        cancel_path("C"),
+    ]
+
+
+def test_cancel_all_returns_an_order_read_twice_once_as_first_read(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B")], PAGE_2))
+    http.get(PAGE_2, json=page([order(id="A", state="partially_filled")]))
+    http.post(cancel_url("A"), body="")
+    http.post(cancel_url("B"), body="")
+
+    cancelled = keyed(client).cancel_all_crypto_api_orders()
+
+    assert [(o.id, o.state) for o in cancelled] == [("A", "open"), ("B", "open")]
+    assert methods_sent(http) == [
+        ("GET", ORDERS),
+        ("GET", f"{ORDERS}?cursor=synthetic-c2"),
+        cancel_path("A"),
+        cancel_path("B"),
+    ]
+
+
 # Nothing open, nothing cancelled
 
 

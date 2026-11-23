@@ -14,13 +14,13 @@ when it stops, and the client methods' docstrings what a caller sees.
 """
 
 import datetime
-import re
 import uuid
 from collections.abc import Sequence
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
+from greenrobin_stocks._crypto.reads import checked_path_id, is_path_segment
 from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positive
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
@@ -68,10 +68,6 @@ _CHOSEN_FILTERS = {
 _TIME_FILTERS = frozenset(
     {"created_at_start", "created_at_end", "updated_at_start", "updated_at_end"}
 )
-# The characters of Robinhood's order ids, which are UUIDs; ``_ID`` in ``_crypto/reads.py``
-# says why no other character is taken.
-_ORDER_ID = re.compile(r"[A-Za-z0-9-]+")
-
 # Passed for an option the order's kind doesn't take, so it is neither checked nor sent;
 # ``None`` from a caller is still refused.
 _NOT_TAKEN = object()
@@ -334,25 +330,15 @@ def _stop_limit(  # noqa: PLR0913 -- the method's arguments, passed on
     )
 
 
-def _is_usable_order_id(order_id: str) -> bool:
-    return _ORDER_ID.fullmatch(order_id) is not None
-
-
 def _checked_order_id(order_id: object) -> str:
-    """Return ``order_id`` unchanged when it can name one order in a path.
+    """Return ``order_id`` unchanged when it can name one order in a path, as app crypto checks it.
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``.
         ValueError: ``order_id`` is empty or holds a character other than an ASCII letter, a
             digit or ``-``.
     """
-    if not isinstance(order_id, str):
-        msg = f"order_id must be a str, not {type(order_id).__name__}"
-        raise TypeError(msg)
-    if not _is_usable_order_id(order_id):
-        msg = f"order_id must be a Robinhood order id, not {order_id!r}"
-        raise ValueError(msg)
-    return order_id
+    return checked_path_id(order_id, "order_id", "order")
 
 
 def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
@@ -503,7 +489,8 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
 
     An open order the model can't read, or with no id that can name an order, is counted and
     not cancelled: refusing the whole run for it would block cancel-all for as long as
-    Robinhood keeps listing that order. Each cancel is ``_send_cancel``'s, so an answer it
+    Robinhood keeps listing that order. An id read twice, as when an order moves across a
+    page boundary, is cancelled once. Each cancel is ``_send_cancel``'s, so an answer it
     refuses is a failed cancel, as a failed request is. Any other exception stops the run at
     once and propagates with a note saying the cancel it stopped may have been accepted and
     counting the orders cancelled, failed, not attempted and not cancellable. The note names
@@ -513,13 +500,16 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
     ``KeyboardInterrupt`` or a task cancellation mostly arrives while a request is out, where
     the driver sees it and closes the routine, so it carries no note.
 
+    Returns:
+        The open orders read before cancelling, each once, as first read, when every open
+        order was cancelled.
+
     Raises:
         CancelAllError: At least one cancel raised a ``RequestFailedError``, or at least one
             open order was counted; it is raised after the last cancel, chained to the first
             failure, or when none failed to an ``UnexpectedResponseError`` for the read.
     """
-    orders: list[CryptoApiOrder] = []
-    order_ids: list[str] = []
+    unique: dict[str, CryptoApiOrder] = {}
     uncancelled = 0
     for item in (yield from _open_items(state)):
         try:
@@ -527,14 +517,14 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
         except UnreadableFieldError:
             uncancelled += 1
             continue
-        if order.id is None or not _is_usable_order_id(order.id):
+        if order.id is None or not is_path_segment(order.id):
             uncancelled += 1
             continue
-        orders.append(order)
-        order_ids.append(order.id)
+        unique.setdefault(order.id, order)
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
+    order_ids = list(unique)
     for position, order_id in enumerate(order_ids):
         try:
             yield from _send_cancel(state, order_id)
@@ -564,7 +554,7 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
             first_failure=first_failure,
             uncancelled=uncancelled,
         )
-    return orders
+    return list(unique.values())
 
 
 def _stopped_note(cancelled: int, failed: int, untried: int, uncancelled: int) -> str:
@@ -1007,19 +997,20 @@ class SyncMethods(SyncCore):
     def cancel_all_crypto_api_orders(self) -> list[CryptoApiOrder]:
         """Cancel every open official-API crypto order, one at a time.
 
-        The open orders are read as ``get_all_open_crypto_api_orders`` reads them, every
-        page. Then each is cancelled one at a time, in the order read, each cancel sent once
-        and never resent, and its answer read as ``cancel_crypto_api_order`` reads it: an
-        answer that method raises ``UnexpectedResponseError`` for counts as a failed cancel,
-        though Robinhood may have cancelled the order. A failed cancel doesn't stop the rest:
-        every open order it can name is tried, then ``CancelAllError`` names the ids
-        cancelled and the ids that failed, such as an order that filled between the read and
-        its cancel. Only a ``RequestFailedError`` counts as a failed cancel: any other
-        exception stops the run at once and sends none of the rest. A note on it says the
-        cancel it stopped may have been accepted and counts the orders cancelled, failed, not
-        attempted and not cancellable, naming no order id; a ``KeyboardInterrupt`` or a task
-        cancellation carries no such note. The orders cancelled stay cancelled. Read the open
-        orders again with ``get_all_open_crypto_api_orders`` to see what is left.
+        The open orders are read as ``get_all_open_crypto_api_orders`` reads them, every page;
+        an order the list holds twice is cancelled once. Then each is cancelled one at a time,
+        in the order read, each cancel sent once and never resent, and its answer read as
+        ``cancel_crypto_api_order`` reads it: an answer that method raises
+        ``UnexpectedResponseError`` for counts as a failed cancel, though Robinhood may have
+        cancelled the order. A failed cancel doesn't stop the rest: every open order it can name
+        is tried, then ``CancelAllError`` names the ids cancelled and the ids that failed, such
+        as an order that filled between the read and its cancel. Only a ``RequestFailedError``
+        counts as a failed cancel: any other exception stops the run at once and sends none of
+        the rest. A note on it says the cancel it stopped may have been accepted and counts the
+        orders cancelled, failed, not attempted and not cancellable, naming no order id; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note. The orders cancelled
+        stay cancelled. Read the open orders again with ``get_all_open_crypto_api_orders`` to
+        see what is left.
 
         Only the open orders are read with the full model: an ended order holding a value
         the model can't read is left out. An open order it can't read or name isn't
@@ -1039,8 +1030,8 @@ class SyncMethods(SyncCore):
         the order.
 
         Returns:
-            The open orders as read before cancelling, when each was cancelled; ``[]``,
-            with no cancel sent, when none is open.
+            The open orders as read before cancelling, each once, as first read, when each
+            was cancelled; ``[]``, with no cancel sent, when none is open.
 
         Raises:
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
@@ -1476,8 +1467,8 @@ class AsyncMethods(AsyncCore):
         which failures stop the run, and how to cancel an open order it can't read or name.
 
         Returns:
-            The open orders as read before cancelling, when each was cancelled; ``[]``,
-            with no cancel sent, when none is open.
+            The open orders as read before cancelling, each once, as first read, when each
+            was cancelled; ``[]``, with no cancel sent, when none is open.
 
         Raises:
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
