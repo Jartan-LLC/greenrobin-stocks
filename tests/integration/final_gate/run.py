@@ -200,6 +200,9 @@ PAIR_ROLE: Final = "crypto pair"
 _ONE: Final = Decimal(1)
 _NOT_RUN: Final = frozenset({HELD, PARKED, NOT_APPLICABLE})
 """The outcomes, besides a skip, of a step that sent nothing for want of what it needs."""
+_OTHER_KIND: Final = frozenset({PARKED, NOT_APPLICABLE})
+"""The crypto outcomes of the steps the account's kind rules out: with a crypto account the
+crypto orders run, without one the no-crypto-account check does."""
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
 
 _T = TypeVar("_T")
@@ -241,6 +244,49 @@ class RunArguments:
     selection: Selection = EVERY_SECTION
 
 
+@dataclass(frozen=True)
+class Ended:
+    """How a run ended, as the command reads it to decide whether the passing tag moves.
+
+    Attributes:
+        code: The exit code :func:`run` returns.
+        not_run: The steps of the chosen sections that ran nothing past their checks, in run
+            order: each skipped, held or declined, except the crypto steps the account's kind
+            rules out. A pass with any of them leaves the passing tag where it is.
+    """
+
+    code: int
+    not_run: tuple[str, ...]
+
+
+def run_ended(
+    arguments: RunArguments,
+    *,
+    client: Client,
+    gate: Gate,
+    clock: Clock,
+    product_steps: Sequence[ProductStep] = (),
+) -> Ended:
+    """Run the final gate's steps as :func:`run` does, and say which steps didn't run.
+
+    Args:
+        arguments: The instruments and the gate account.
+        client: A logged-in client whose HTTP client passes each request to ``gate``.
+        gate: The approval gate, as :func:`run` takes it.
+        clock: The clock every wait reads and advances.
+        product_steps: The product steps to run.
+
+    Returns:
+        The exit code and the steps of the chosen sections that didn't run.
+
+    Raises:
+        BaseException: As :func:`run` raises it.
+    """
+    ran = _Run(arguments, client=client, gate=gate, clock=clock, product_steps=product_steps)
+    code = ran.run()
+    return Ended(code, ran.not_run())
+
+
 def run(
     arguments: RunArguments,
     *,
@@ -268,13 +314,9 @@ def run(
         BaseException: A Ctrl-C, or an error the run doesn't handle, raised again after the
             stop lines, which name it by class.
     """
-    return _Run(
-        arguments,
-        client=client,
-        gate=gate,
-        clock=clock,
-        product_steps=product_steps,
-    ).run()
+    return run_ended(
+        arguments, client=client, gate=gate, clock=clock, product_steps=product_steps
+    ).code
 
 
 class _Skip(Exception):  # noqa: N818 -- a refusal by the tool, caught in the run
@@ -337,6 +379,10 @@ def _same(state: OrderState) -> OrderState:
 
 def _not_run(outcome: str) -> bool:
     return outcome.startswith(skipped("")) or outcome in _NOT_RUN
+
+
+def _unproven(outcome: str) -> bool:
+    return outcome == DECLINED or (_not_run(outcome) and outcome not in _OTHER_KIND)
 
 
 class _Run:
@@ -453,6 +499,14 @@ class _Run:
                 reasons = "; ".join(f"{step.name}: {outcome}" for step, outcome in found)
                 lines.append(f"{EVERY_STEP_SKIPPED}{section.value}: {reasons}")
         return lines
+
+    def not_run(self) -> tuple[str, ...]:
+        chosen = self._arguments.selection.chosen
+        return tuple(
+            step.name
+            for step, outcome in self._outcomes
+            if GATE_SECTIONS[step.section] in chosen and _unproven(outcome)
+        )
 
     def _run_steps(self) -> None:
         for step in STEPS:

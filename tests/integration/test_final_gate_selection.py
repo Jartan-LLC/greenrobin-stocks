@@ -8,6 +8,7 @@ tests run ``launch`` on ``final_gate_scenario`` with a scripted git.
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -30,7 +31,10 @@ from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
     FinalGateFactory,
     FinalGateRun,
+    FinalGateScenario,
     FinalGateScenarioFactory,
+    FinalGateSetup,
+    with_gate,
 )
 
 pytestmark = pytest.mark.unit
@@ -295,6 +299,18 @@ def test_a_pass_with_uncommitted_edits_leaves_the_tag_where_it_is(
     assert repository.git("rev-parse", f"{PASSED_TAG}^{{commit}}").strip() == passed
 
 
+def test_a_pass_with_a_step_not_run_leaves_the_tag_where_it_is(repository: Repository) -> None:
+    passed = repository.commit()
+    repository.git("tag", PASSED_TAG, passed)
+    repository.commit(f"{SRC}/_stock_orders/s.py")
+    selection = read_selection((), repository.runner())
+
+    line = record_pass(selection, repository.runner(), not_run=("penny round trip", "limit sell"))
+
+    assert line == f"{PASSED_TAG} not moved: not run: penny round trip, limit sell"
+    assert repository.git("rev-parse", f"{PASSED_TAG}^{{commit}}").strip() == passed
+
+
 def test_an_untracked_file_doesnt_keep_a_pass_from_moving_the_tag(repository: Repository) -> None:
     repository.git("tag", PASSED_TAG)
     repository.write(f"{SRC}/_banking/new.py")
@@ -334,18 +350,10 @@ class ScriptedGit:
                 return None
 
 
-@pytest.mark.parametrize(("typed", "moved"), [(APPROVE_ALL, True), ("", False)])
-def test_launch_moves_the_tag_only_after_a_run_that_exits_zero(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    http: HttpMock,
-    typed: str,
-    moved: bool,
-) -> None:
-    scenario = final_gate_scenario()
-    setup = final_gate_setup(typed, confirm=APPROVAL_WORD if moved else "no")
-    git = ScriptedGit()
-
+def launch_on_a_stock_change(
+    setup: FinalGateSetup, scenario: FinalGateScenario, git: ScriptedGit
+) -> FinalGateRun:
+    """Launch the tool on ``scenario``, with the stock-order change ``git`` reads."""
     code = launch(
         [
             "--stock",
@@ -361,8 +369,23 @@ def test_launch_moves_the_tag_only_after_a_run_that_exits_zero(
         login=lambda client: None,
         git=git,
     )
+    return FinalGateRun(setup, code)
 
-    ran = FinalGateRun(setup, code)
+
+@pytest.mark.parametrize(("typed", "moved"), [(APPROVE_ALL, True), ("", False)])
+def test_launch_moves_the_tag_only_after_a_run_that_exits_zero(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    typed: str,
+    moved: bool,
+) -> None:
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(typed, confirm=APPROVAL_WORD if moved else "no")
+    git = ScriptedGit()
+
+    ran = launch_on_a_stock_change(setup, scenario, git)
+
     assert "section stock-orders: src/greenrobin_stocks/_stock_orders/s.py" in ran.confirmation
     assert "section reads: always" in ran.confirmation
     assert ran.outcome("limit buy") == ("rested, cancel confirmed" if moved else None)
@@ -370,10 +393,53 @@ def test_launch_moves_the_tag_only_after_a_run_that_exits_zero(
     tagged = ("tag", "--force", PASSED_TAG, ScriptedGit.HEAD) in git.calls
     assert tagged is moved
     if moved:
-        assert code == 0
+        assert ran.code == 0
         assert ran.outside[-1] == f"{PASSED_TAG} moved to {ScriptedGit.HEAD[:12]}"
     else:
-        assert code == STOP_EXIT
+        assert ran.code == STOP_EXIT
+
+
+ROUND_TRIPS = ("penny round trip", "fractional round trip")
+
+
+@pytest.mark.parametrize(
+    ("overrides", "typed", "not_run"),
+    [
+        pytest.param(
+            {"regular": (-7200, -3600), "extended": (-9000, -3600)},
+            APPROVE_ALL,
+            ("extended-hours limit buy", *ROUND_TRIPS),
+            id="after-hours",
+        ),
+        pytest.param(
+            {"accounts": with_gate(day_trades=(2, 1))}, APPROVE_ALL, ROUND_TRIPS, id="held"
+        ),
+        pytest.param({}, f"no\n{APPROVE_ALL}", ("limit buy",), id="declined"),
+        pytest.param(
+            {"positions": []},
+            APPROVE_ALL,
+            ("limit sell", "stop-loss sell", "trailing-stop sell", "tax-lot limit sell"),
+            id="no-held-position",
+        ),
+    ],
+)
+def test_a_pass_whose_chosen_section_left_a_step_unrun_keeps_the_tag(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    typed: str,
+    not_run: tuple[str, ...],
+) -> None:
+    scenario = final_gate_scenario(**overrides)
+    git = ScriptedGit()
+
+    ran = launch_on_a_stock_change(final_gate_setup(typed, confirm=APPROVAL_WORD), scenario, git)
+
+    assert ran.code == 0
+    assert ran.outcome("limit buy with trailing zeros") == "rested, cancel confirmed"
+    assert not any(call[0] == "tag" for call in git.calls)
+    assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {', '.join(not_run)}"
 
 
 def test_a_selection_with_no_order_section_runs_the_reads_alone() -> None:

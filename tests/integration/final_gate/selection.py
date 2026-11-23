@@ -14,7 +14,9 @@ read-only checks, :attr:`GateSection.READS`, run whatever is chosen.
 The tool never pushes the tag. It moves it only after a run that exits 0, ran every section
 the changes chose and ran on a tree whose tracked files have no uncommitted edits, so a run
 narrowed by ``--only``, or one that ran with an edit later discarded, leaves the next run's
-base where it was.
+base where it was. So does a run in which a step of a chosen section didn't run: skipped,
+held or declined, outside its session or for want of what it needs. Only the crypto steps the
+account's kind rules out don't count, since an account takes one crypto path or the other.
 """
 
 import subprocess
@@ -258,23 +260,25 @@ def read_selection(only: Iterable[GateSection], git: Git = run_git) -> Selection
     return Selection(base, changes, head)
 
 
-def record_pass(selection: Selection, git: Git = run_git) -> str:
+def record_pass(selection: Selection, git: Git = run_git, *, not_run: Sequence[str] = ()) -> str:
     """Move :data:`PASSED_TAG` to the commit a passing run ran on, when it ran every section.
 
-    The tag stays where it is while a tracked file has uncommitted edits.
+    The tag stays where it is while a tracked file has uncommitted edits, or when a step of a
+    chosen section didn't run.
 
     Args:
         selection: The run's selection.
         git: Runs ``git`` in the checkout.
+        not_run: The steps of the chosen sections that didn't run, as the run gives them.
 
     Returns:
         The line saying where the tag now is, or why it didn't move.
     """
     if selection.head is None:
         return f"{PASSED_TAG} not moved: git was not read"
-    if selection.left_out:
-        names = ", ".join(section.value for section in in_order(selection.left_out))
-        return f"{PASSED_TAG} not moved: --only left out {names}"
+    unrun = _unrun(selection, not_run)
+    if unrun is not None:
+        return f"{PASSED_TAG} not moved: {unrun}"
     # The run passed on HEAD plus the edits; tagging HEAD would let a discarded edit hide
     # its sections from the next run.
     edits = git(["status", "--porcelain", "--untracked-files=no"])
@@ -285,6 +289,13 @@ def record_pass(selection: Selection, git: Git = run_git) -> str:
     if git(["tag", "--force", PASSED_TAG, selection.head]) is None:
         return f"{PASSED_TAG} not moved: git tag failed"
     return f"{PASSED_TAG} moved to {selection.head[:12]}"
+
+
+def _unrun(selection: Selection, not_run: Sequence[str]) -> str | None:
+    if selection.left_out:
+        names = ", ".join(section.value for section in in_order(selection.left_out))
+        return f"--only left out {names}"
+    return f"not run: {', '.join(not_run)}" if not_run else None
 
 
 def _base(git: Git) -> tuple[str, str] | None:

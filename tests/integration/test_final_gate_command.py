@@ -24,7 +24,7 @@ from tests.integration.final_gate import command
 from tests.integration.final_gate.command import launch, parse_arguments
 from tests.integration.final_gate.gate import Gate, GatedTransport
 from tests.integration.final_gate.products import ProductStep
-from tests.integration.final_gate.run import STOP_EXIT, RunArguments
+from tests.integration.final_gate.run import STOP_EXIT, Ended, RunArguments
 from tests.integration.final_gate.selection import read_selection
 from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
@@ -194,7 +194,7 @@ def test_with_no_session_file_launch_stops_with_the_setup_message_and_sends_noth
     logged_out: tuple[Client, Gate, io.StringIO], http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, gate, stdout = logged_out
-    monkeypatch.setattr(command, "run", run_not_reached)
+    monkeypatch.setattr(command, "run_ended", run_not_reached)
 
     code = launch(
         list(EVERY_OPTION),
@@ -212,7 +212,7 @@ def test_a_full_login_required_stops_with_the_setup_message_and_sends_nothing(
     final_gate_setup: FinalGateFactory, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     setup = final_gate_setup()
-    monkeypatch.setattr(command, "run", run_not_reached)
+    monkeypatch.setattr(command, "run_ended", run_not_reached)
 
     def full_login_required(client: Client) -> None:
         raise FullLoginRequiredError
@@ -237,13 +237,13 @@ def test_a_logged_in_launch_reaches_run_with_the_collected_product_steps(
     collected = (refusing_step(),)
     monkeypatch.setattr(command, "collect_product_steps", lambda: collected)
     seen: list[tuple[RunArguments, Sequence[ProductStep]]] = []
-    real_run = command.run
+    real_run = command.run_ended
 
-    def spy(arguments: RunArguments, **collaborators: Any) -> int:
+    def spy(arguments: RunArguments, **collaborators: Any) -> Ended:
         seen.append((arguments, collaborators["product_steps"]))
         return real_run(arguments, **collaborators)
 
-    monkeypatch.setattr(command, "run", spy)
+    monkeypatch.setattr(command, "run_ended", spy)
     http.get("https://api.robinhood.com/accounts/", json={"results": [], "next": None})
     logins: list[Client] = []
 
@@ -360,6 +360,6 @@ def calls_in(statements: Sequence[ast.stmt]) -> list[ast.Call]:
     return sorted(found, key=lambda call: (call.lineno, call.col_offset))
 
 
-def run_not_reached(*args: object, **kwargs: object) -> int:
+def run_not_reached(*args: object, **kwargs: object) -> Ended:
     msg = "run was reached"
     raise AssertionError(msg)

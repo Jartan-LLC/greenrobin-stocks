@@ -28,7 +28,13 @@ from tests.integration.final_gate.output import (
     REASON_PREFIX,
 )
 from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, NO_OFF_TICK_PAIR, PAIR_WHY
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.run import (
+    EVERY_STEP_SKIPPED,
+    STOP_EXIT,
+    RunArguments,
+    run,
+    run_ended,
+)
 from tests.integration.final_gate.safeguards import Session
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
 from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection, Section
@@ -417,6 +423,28 @@ def test_input_that_isnt_a_terminal_stops_before_90s_screen(
     assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 0
     assert non_gets(http) == []
     assert ran.code == STOP_EXIT
+
+
+@pytest.mark.parametrize("crypto_account", [True, False], ids=["account", "no-account"])
+def test_the_crypto_steps_the_account_doesnt_take_leave_a_pass_free_to_move_the_tag(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    crypto_account: bool,
+) -> None:
+    scenario = final_gate_scenario(
+        crypto_account=crypto_account, crypto_quote=FINAL_GATE_CRYPTO_QUOTE
+    )
+    setup = final_gate_setup(APPROVE * 3, confirm=APPROVAL_WORD)
+
+    ended = run_ended(
+        dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY),
+        client=setup.client,
+        gate=setup.gate,
+        clock=setup.clock,
+    )
+
+    assert ended.code == 0
+    assert ended.not_run == ()
 
 
 def test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip(
