@@ -1,13 +1,15 @@
 """The profitability finder: options whose chance of profit lies in a range, as ``Decimal``s.
 
-Every keyword is checked here, before anything is sent: an unknown one raises
-``TypeError`` as Python would, and the bounds go through the numeric-input rule, since a
-``float`` can't be compared exactly.
+The finder's keywords are typed by ``ProfitabilityKeywords`` and checked here, before
+anything is sent: an unknown one raises ``TypeError`` as Python would, and the bounds go
+through the numeric-input rule, since a ``float`` can't be compared exactly.
 """
 
+import datetime
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Literal, TypeAlias, TypedDict
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
@@ -15,6 +17,35 @@ from greenrobin_stocks._models.numeric_input import check_number
 from greenrobin_stocks._options._lookups import check_filters
 from greenrobin_stocks._options._quotes.finders import find_quoted
 from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
+
+TypeProfit: TypeAlias = Literal["chance_of_profit_short", "chance_of_profit_long"]
+
+
+class ProfitabilityKeywords(TypedDict, total=False):
+    """The keywords ``find_options_by_specific_profitability`` takes, each optional.
+
+    A filter given as ``None`` is the same as one left out.
+
+    Attributes:
+        expiration_date: Only options expiring on this day, a ``datetime.date`` or a
+            ``str`` written ``YYYY-MM-DD``.
+        strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int``.
+        option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+        type_profit: The chance compared, default ``"chance_of_profit_short"``; one of
+            ``"chance_of_profit_short"`` and ``"chance_of_profit_long"``.
+        profit_floor: The lowest chance kept, a ``Decimal``, ``str`` or ``int``; ``0`` by
+            default.
+        profit_ceiling: The highest chance kept, a ``Decimal``, ``str`` or ``int``; ``1``
+            by default.
+    """
+
+    expiration_date: str | datetime.date | None
+    strike_price: Decimal | str | int | None
+    option_type: str | None
+    type_profit: TypeProfit
+    profit_floor: Decimal | str | int
+    profit_ceiling: Decimal | str | int
+
 
 _PROFIT_DEFAULTS: dict[str, object] = {
     "type_profit": "chance_of_profit_short",

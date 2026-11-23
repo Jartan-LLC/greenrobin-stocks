@@ -6,11 +6,12 @@ chosen chance of profit compare as ``Decimal``s, both bounds included.
 
 import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 
-from greenrobin_stocks import Client, QuotedOption, UnreadableFieldError
+from greenrobin_stocks import Client, ProfitabilityKeywords, QuotedOption, UnreadableFieldError
+from greenrobin_stocks._options._quotes.profitability import _CHANCES, _KEYWORDS, TypeProfit
 from tests.conftest import HttpMock
 from tests.options.quotes.fixtures import (
     OPTION_ID,
@@ -52,6 +53,11 @@ def profitable(client: Client, **options: Any) -> list[Any]:
 
 def ids_of(results: list[Any]) -> list[str | None]:
     return [r.option.id for r in results if isinstance(r, QuotedOption)]
+
+
+def test_the_typed_keywords_and_chances_are_the_ones_checked_in_order():
+    assert list(ProfitabilityKeywords.__annotations__) == list(_KEYWORDS)
+    assert get_args(TypeProfit) == tuple(_CHANCES)
 
 
 @pytest.mark.parametrize(

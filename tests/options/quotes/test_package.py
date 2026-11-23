@@ -18,7 +18,7 @@ from tests.client.test_seam import is_slot_import_forbidden
 pytestmark = pytest.mark.unit
 
 QUOTES_DIR = Path(_quotes.__file__).parent
-EXPORTS = ("OptionQuote", "QuotedOption")
+EXPORTS = ("OptionQuote", "QuotedOption", "ProfitabilityKeywords")
 PACKAGE_PRIVATE = ("quotes_for_options", "MARKET_DATA_BATCH")
 QUOTES_MODULES = sorted(QUOTES_DIR.glob("*.py"))
 

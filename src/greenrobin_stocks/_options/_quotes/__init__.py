@@ -4,7 +4,8 @@ Where it imports the shared option vocabulary and operations from is set in the
 ``greenrobin_stocks._options`` docstring.
 
 This sub-package holds the market-data and finder methods of ``SyncMethods`` and
-``AsyncMethods``, the ``OptionQuote`` model and the ``QuotedOption`` finder result, and
+``AsyncMethods``, the ``OptionQuote`` model and the ``QuotedOption`` finder result,
+``ProfitabilityKeywords``, the profitability finder's keyword class, and
 ``quotes_for_options``, the one routine that reads option market data, in batches of
 ``MARKET_DATA_BATCH`` options. The market-data names (``UnknownSymbol``, the symbol and
 id rules) come from ``greenrobin_stocks._market_data``. The routine and its batch limit are
@@ -20,5 +21,9 @@ from greenrobin_stocks._options._quotes.methods import AsyncMethods as AsyncMeth
 from greenrobin_stocks._options._quotes.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._options._quotes.models import OptionQuote as OptionQuote
 from greenrobin_stocks._options._quotes.models import QuotedOption as QuotedOption
+from greenrobin_stocks._options._quotes.profitability import (
+    ProfitabilityKeywords as ProfitabilityKeywords,
+)
 
-__all__: list[str] = ["OptionQuote", "QuotedOption"]
+# Ordered, not sorted: the models, then the keyword class.
+__all__: list[str] = ["OptionQuote", "QuotedOption", "ProfitabilityKeywords"]  # noqa: RUF022

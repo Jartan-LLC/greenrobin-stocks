@@ -6,10 +6,18 @@ import re
 from decimal import Decimal
 from inspect import Parameter
 from pathlib import Path
+from typing import Literal, Unpack
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, OptionQuote, QuotedOption, UnknownSymbol
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    OptionQuote,
+    ProfitabilityKeywords,
+    QuotedOption,
+    UnknownSymbol,
+)
 from greenrobin_stocks._market_data import Symbols
 from greenrobin_stocks._options import _quotes
 from tests.convention import assert_follows_convention
@@ -61,7 +69,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
     "find_options_by_specific_profitability": (
         [
             ("input_symbols", POSITIONAL, REQUIRED, Symbols),
-            ("options", Parameter.VAR_KEYWORD, REQUIRED, object),
+            ("options", Parameter.VAR_KEYWORD, REQUIRED, Unpack[ProfitabilityKeywords]),
         ],
         FINDS,
     ),
@@ -99,9 +107,22 @@ def test_each_method_has_the_contract_parameters_and_result(name: str):
     assert signature.return_annotation == result
 
 
-@pytest.mark.parametrize("cls", [OptionQuote, QuotedOption])
+@pytest.mark.parametrize("cls", [OptionQuote, QuotedOption, ProfitabilityKeywords])
 def test_each_export_is_documented(cls: type):
     assert inspect.getdoc(cls)
+
+
+def test_the_keyword_class_has_six_optional_keys_typed_as_their_checks_accept():
+    assert ProfitabilityKeywords.__required_keys__ == frozenset()
+    assert ProfitabilityKeywords.__annotations__ == {
+        "expiration_date": str | datetime.date | None,
+        "strike_price": STRIKE | None,
+        "option_type": str | None,
+        "type_profit": Literal["chance_of_profit_short", "chance_of_profit_long"],
+        "profit_floor": STRIKE,
+        "profit_ceiling": STRIKE,
+    }
+    assert ProfitabilityKeywords.__optional_keys__ == set(ProfitabilityKeywords.__annotations__)
 
 
 @pytest.mark.parametrize(

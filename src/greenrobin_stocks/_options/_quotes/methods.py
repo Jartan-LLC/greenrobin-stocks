@@ -6,6 +6,7 @@ logged-in client.
 
 import datetime
 from decimal import Decimal
+from typing import Unpack
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._market_data import Symbols, UnknownSymbol
@@ -19,7 +20,10 @@ from greenrobin_stocks._options._quotes.market_data import (
     market_data_for_contract,
 )
 from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
-from greenrobin_stocks._options._quotes.profitability import options_by_profitability
+from greenrobin_stocks._options._quotes.profitability import (
+    ProfitabilityKeywords,
+    options_by_profitability,
+)
 
 
 class SyncMethods(SyncCore):
@@ -257,7 +261,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def find_options_by_specific_profitability(
-        self, input_symbols: Symbols, **options: object
+        self, input_symbols: Symbols, **options: Unpack[ProfitabilityKeywords]
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find each ticker's tradable options whose chance of profit lies in a range.
 
@@ -277,13 +281,13 @@ class SyncMethods(SyncCore):
         Args:
             input_symbols: One ticker, or an iterable of tickers.
             **options: Only these keywords, each optional; any other raises
-                ``TypeError``:
+                ``TypeError``, and a filter given as ``None`` is the same as one left out:
 
                 - ``expiration_date``: only options expiring on this day, a
                   ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
                 - ``strike_price``: only options of this strike, a ``Decimal``, ``str`` or
                   ``int``.
-                - ``option_type``: only ``"call"`` or only ``"put"`` options.
+                - ``option_type``: only ``"call"`` or only ``"put"`` options, in any case.
                 - ``type_profit``: the chance compared, ``"chance_of_profit_short"``
                   (the default) or ``"chance_of_profit_long"``.
                 - ``profit_floor``: the lowest chance kept, a ``Decimal``, ``str`` or
@@ -526,7 +530,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def find_options_by_specific_profitability(
-        self, input_symbols: Symbols, **options: object
+        self, input_symbols: Symbols, **options: Unpack[ProfitabilityKeywords]
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find options by chance of profit, as ``Client.find_options_by_specific_profitability``.
 
@@ -537,13 +541,13 @@ class AsyncMethods(AsyncCore):
         Args:
             input_symbols: One ticker, or an iterable of tickers.
             **options: Only these keywords, each optional; any other raises
-                ``TypeError``:
+                ``TypeError``, and a filter given as ``None`` is the same as one left out:
 
                 - ``expiration_date``: only options expiring on this day, a
                   ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
                 - ``strike_price``: only options of this strike, a ``Decimal``, ``str`` or
                   ``int``.
-                - ``option_type``: only ``"call"`` or only ``"put"`` options.
+                - ``option_type``: only ``"call"`` or only ``"put"`` options, in any case.
                 - ``type_profit``: the chance compared, ``"chance_of_profit_short"``
                   (the default) or ``"chance_of_profit_long"``.
                 - ``profit_floor``: the lowest chance kept, a ``Decimal``, ``str`` or
