@@ -508,8 +508,8 @@ closes when they are done.
   `collections.abc.Iterator` of the model and has `close()`, `__enter__()` and `__exit__()`. The
   `AsyncClient` method's annotation is a stream class that is a `collections.abc.AsyncIterator`
   of the model and has `aclose()`, `__aenter__()` and `__aexit__()`. Both classes are public and
-  exported (N-7). `Iterator[...]`, `Generator[...]` or a `list` doesn't meet the rule, since none
-  of them is a stream the caller can stop with `with`.
+  exported (N-7). `Iterator[...]` or `Generator[...]` doesn't meet the rule, since neither is a
+  stream the caller can stop with `with`.
 - **Stopping and releasing the connection.** The caller stops a stream by calling `close()`
   (`Client`) or awaiting `aclose()` (`AsyncClient`), or by leaving the `with` or `async with`
   block that holds it. Stopping closes the connection; the loop over the stream then ends without

@@ -48,8 +48,10 @@ class SyncMethods(SyncCore):
         update whose field can't be read, and the other updates of its message are lost with
         it. ``except QuoteStreamError`` catches the first two, which derive from it, but not
         ``UnreadableFieldError``. The connection is closed before any of them is raised. The
-        150 seconds run on the client's clock, wall time by default, so a forward clock step
-        of that much, after the computer sleeps or a time correction, raises the timeout too.
+        150 seconds and the keepalive's 30 run on the client's clock, wall time by default,
+        so a forward clock step of 150 seconds or more, after the computer sleeps or a time
+        correction, raises the timeout too, and a backward step delays both the timeout and
+        the keepalive by as much.
 
         Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block
         that holds it, also when the block raises: the loop then ends with no exception and
@@ -114,7 +116,8 @@ class AsyncMethods(AsyncCore):
         only while the loop waits for the next update. Every end but a stop raises as on
         ``Client``: ``QuoteStreamEndedError`` when the stream ends,
         ``QuoteStreamTimeoutError`` when no message of any kind arrives for 150 seconds,
-        which a forward step of the client's clock can raise too, as on ``Client``;
+        which a forward step of the client's clock can raise too and a backward step delays,
+        with the keepalive, as on ``Client``;
         ``UnreadableFieldError`` for an update whose field can't be read, and the other
         updates of its message are lost with it. As on ``Client``, ``except QuoteStreamError``
         catches the first two but not ``UnreadableFieldError``. Stop the stream with

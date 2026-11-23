@@ -40,17 +40,19 @@ meanwhile.
 - **Quote streams.** A read-only capture of Robinhood's quote stream confirmed its address, its
   handshake, the shape of its quote events and its keepalives, but
   [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) itself has been tested only
-  against a scripted WebSocket. These are unknown: how many symbols one subscription may
-  take, as the library sets no limit; how large Robinhood's messages for a large subscription
-  get, while a message over 1 MiB ends the stream as `oversized`; whether Robinhood sends a
-  quote field as `Infinity`, or a fractional `bidSize` or `askSize`, either of which raises
-  `UnreadableFieldError` and ends the stream; whether Robinhood sends a `bidTime` or `askTime`
-  of 0, which reads as 1970-01-01 00:00:00 UTC; whether Robinhood answers a share-class symbol
-  such as `BRK.B` under another spelling, whose events the library then drops, so that
-  symbol's stream gives no update and, while Robinhood's keepalives arrive, raises no
-  `QuoteStreamTimeoutError` either; and whether Robinhood ends a stream while your code spends
-  a minute or more on one update, since the library sends its keepalive only while the loop
-  waits for the next one.
+  against a scripted WebSocket. These are unknown:
+  - How many symbols one subscription may take, as the library sets no limit.
+  - How large Robinhood's messages for a large subscription get, while a message over 1 MiB
+    ends the stream as `oversized`.
+  - Whether Robinhood sends a quote field as `Infinity`, or a fractional `bidSize` or
+    `askSize`, either of which raises `UnreadableFieldError` and ends the stream.
+  - Whether Robinhood sends a `bidTime` or `askTime` of 0, which reads as 1970-01-01 00:00:00
+    UTC.
+  - Whether Robinhood answers a share-class symbol such as `BRK.B` under another spelling. The
+    library then drops its events, so that symbol's stream gives no update and, while
+    Robinhood's keepalives arrive, raises no `QuoteStreamTimeoutError` either.
+  - Whether Robinhood ends a stream while your code spends a minute or more on one update,
+    since the library sends its keepalive only while the loop waits for the next one.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.

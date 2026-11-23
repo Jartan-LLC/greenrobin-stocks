@@ -41,7 +41,7 @@ from greenrobin_stocks import (
     FullLoginRequiredError,
     QuoteStream,
     QuoteStreamEndedError,
-    QuoteStreamTimeoutError,
+    QuoteStreamError,
     StockQuoteUpdate,
     UnknownQuoteSymbolsError,
 )
@@ -93,7 +93,7 @@ def _share_class_read(client: Client) -> str:
         updates = _read(client, SHARE_CLASS_SYMBOL)
     except UnknownQuoteSymbolsError:
         return "unknown to the quotes lookup"
-    except (QuoteStreamEndedError, QuoteStreamTimeoutError) as exc:
+    except QuoteStreamError as exc:
         return f"ended: {_end(exc)}"
     except FullLoginRequiredError:
         raise
@@ -128,8 +128,8 @@ class PauseResult:
     end: str | None
 
 
-def _end(exc: QuoteStreamEndedError | QuoteStreamTimeoutError) -> str:
-    if isinstance(exc, QuoteStreamTimeoutError):
+def _end(exc: QuoteStreamError) -> str:
+    if not isinstance(exc, QuoteStreamEndedError):
         return type(exc).__name__
     code = "" if exc.code is None else f" {exc.code}"
     return f"{type(exc).__name__} {exc.how}{code}"
@@ -142,7 +142,7 @@ def _read_after_pause(stream: QuoteStream) -> str | None:
     try:
         for _ in stream:
             pass
-    except (QuoteStreamEndedError, QuoteStreamTimeoutError) as exc:
+    except QuoteStreamError as exc:
         return _end(exc)
     finally:
         timer.cancel()

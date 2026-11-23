@@ -291,10 +291,12 @@ def failed_receive(
 ) -> QuoteStreamEndedError | None:
     """Return the end a failed receive means, or ``None`` for a lost connection.
 
-    A close Robinhood sent is its end, its code kept and its reason masked. httpx2's own
-    close for a message over the connection's bound is an oversized message. Any other
-    failure but a lost connection is a frame that isn't text, an unreadable message. A
-    lost connection (``WebSocketNetworkError``) is the caller's to report.
+    A close Robinhood sent is its end, its code kept and its reason masked. A frame wsproto
+    can't parse reads as such a close, with wsproto's code, such as 1002 or 1007, and its
+    parse error as the reason: telling it apart would need wsproto's text or its state.
+    httpx2's own close for a message over the connection's bound is an oversized message.
+    Any other failure but a lost connection is a frame that isn't text, an unreadable
+    message. A lost connection (``WebSocketNetworkError``) is the caller's to report.
     """
     if isinstance(failure, WebSocketNetworkError):
         return None

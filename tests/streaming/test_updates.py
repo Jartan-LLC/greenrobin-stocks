@@ -19,7 +19,7 @@ from greenrobin_stocks import StockQuote, StockQuoteUpdate, UnreadableFieldError
 from greenrobin_stocks._models.base import declared_fields
 from greenrobin_stocks._streaming.models import update_from_event
 from tests.streaming import messages
-from tests.streaming.conftest import Subscriber
+from tests.streaming.conftest import LIMIT, Subscriber
 
 pytestmark = pytest.mark.unit
 
@@ -331,7 +331,7 @@ def test_a_time_with_a_huge_exponent_raises_at_once(subscriber: Subscriber, valu
     ):
         subscriber.next_update()
 
-    assert time.monotonic() - started < 1
+    assert time.monotonic() - started < LIMIT
 
 
 def test_the_first_and_last_millisecond_a_datetime_holds_read():

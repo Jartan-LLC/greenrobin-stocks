@@ -65,11 +65,16 @@ class QuoteStreamError(GreenrobinStocksError):
     """A quote stream ended without the caller stopping it; catch it to handle both kinds.
 
     An end raises one of its kinds: ``QuoteStreamEndedError`` when Robinhood ends the stream,
-    refuses a message or sends one the library can't read, when the connection is lost or
-    the session ends it, also while the stream is opening; ``QuoteStreamTimeoutError`` when
-    the stream shows no sign of life for too long. Either way the connection is closed, and
-    the library never reconnects: subscribe again. An update whose field can't be read ends
-    the stream with ``UnreadableFieldError`` instead, which isn't one.
+    refuses a message or sends one the library can't read, or when the connection is lost
+    or the session ends it; ``QuoteStreamTimeoutError`` when the stream shows no sign of
+    life for too long. Either way the connection is closed, and the library never
+    reconnects: subscribe again. An update whose field can't be read ends the stream with
+    ``UnreadableFieldError`` instead, which isn't one.
+
+    While the stream is opening, only Robinhood's end, a refused message or one the library
+    can't read raises a ``QuoteStreamEndedError``; a connection lost or a handshake gone
+    silent raises ``ConnectionFailedError`` or ``RequestTimeoutError``, kinds of
+    ``RequestFailedError``, as ``stream_quotes`` says.
     """
 
 
@@ -97,9 +102,11 @@ class QuoteStreamEndedError(QuoteStreamError):
             ``ERROR``), ``"unreadable"`` (Robinhood sent a message the library can't
             read) or ``"oversized"`` (Robinhood sent a message over the 1 MiB the library
             reads in one message).
-        code: The close code Robinhood sent, or ``None``.
+        code: The close code Robinhood sent, or ``None``. A frame the WebSocket layer can't
+            parse reads as a close too, with that layer's code, such as 1002 or 1007.
         reason: Robinhood's own text, credentials masked: the close reason, or a refused
-            message's error type and message; ``""`` when there is none.
+            message's error type and message; ``""`` when there is none. For a frame the
+            WebSocket layer can't parse, it holds that layer's text.
     """
 
     def __init__(

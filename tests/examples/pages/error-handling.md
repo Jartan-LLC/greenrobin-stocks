@@ -327,22 +327,28 @@ Remove them and subscribe again
 
 ### QuoteStreamError
 
-Derives from `GreenrobinStocksError`. A quote stream ended without the caller stopping it, or
-while it was opening, and raised one of the two kinds below; its connection is closed. Catch it
-to handle both in one place, then subscribe again. An update whose field can't be read ends the
-stream with `UnreadableFieldError` instead, which isn't one
+Derives from `GreenrobinStocksError`. A quote stream ended without the caller stopping it and
+raised one of the two kinds below; its connection is closed. Catch it to handle both in one
+place, then subscribe again. An update whose field can't be read ends the stream with
+`UnreadableFieldError` instead, which isn't one. While the stream is opening, only Robinhood's
+end, a refused message or one the library can't read raises a `QuoteStreamEndedError`; a
+connection lost or a handshake gone silent raises a `ConnectionFailedError` or
+`RequestTimeoutError`, which `except RequestFailedError` catches
 ([`QuoteStreamError`](project:#greenrobin_stocks.QuoteStreamError)).
 
 ### QuoteStreamEndedError
 
-Derives from `QuoteStreamError`. A quote stream ended without the caller stopping it, or
-while it was opening, and its connection is closed. `how` says how: `"robinhood"` (Robinhood
+Derives from `QuoteStreamError`. A quote stream ended without the caller stopping it, and its
+connection is closed; while it was opening, only a `"robinhood"`, `"refused"`, `"unreadable"` or
+`"oversized"` end raises it. `how` says how: `"robinhood"` (Robinhood
 closed the connection or the channel), `"lost"` (the connection failed, the transport error
 chained as `__cause__`), `"session"` (the session no longer authorizes the stream, as after a
 refresh rotated it), `"refused"` (Robinhood refused a message), `"unreadable"` (Robinhood sent
 a message the library can't read) or `"oversized"` (Robinhood sent a message over the 1 MiB the
 library reads in one message). `code` holds the close code Robinhood sent, or `None`, and
-`reason` its own text with the client's tokens masked; the message never holds that text. The
+`reason` its own text with the client's tokens masked; the message never holds that text. A
+frame the WebSocket layer can't parse reads as Robinhood's close, with that layer's code, such
+as 1002 or 1007, and its text as `reason`. The
 library never reconnects: subscribe again
 ([`QuoteStreamEndedError`](project:#greenrobin_stocks.QuoteStreamEndedError)).
 
