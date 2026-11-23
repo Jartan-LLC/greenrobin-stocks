@@ -1,22 +1,25 @@
 """The authentication guide's renewal sections: refresh at login, renewal during use and sharing
 one session file come after the login sections, state the margin the code uses, name only what
-exists, and hold no credential.
+exists, and hold no credential. The sdist ships no ``docs/``, so the module is skipped there.
 """
 
-import inspect
 import re
-import sys
-from pathlib import Path
 
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._sessions.renewal import RENEW_MARGIN_SECONDS
+from tests.sessions.guide_support import (
+    SKIP_WITHOUT_PAGE,
+    code_spans,
+    exists,
+    headings,
+    page_text,
+    section,
+    token_shaped,
+)
 
-pytestmark = pytest.mark.unit
-
-PAGE = Path(__file__).parents[2] / "docs" / "authentication.md"
+pytestmark = [pytest.mark.unit, SKIP_WITHOUT_PAGE]
 
 # The login sections' last; the renewal sections follow it.
 LOGIN_LAST = "Why mfa_code is gone"
@@ -53,54 +56,14 @@ ATTRIBUTES = {"status": "RequestRefusedError", "retry_after": "RetryLaterError"}
 # Code spans that are values, not names.
 VALUES = re.compile(r"\d+|store_session=False")
 
-TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_\-.~+/=]{40,}")
-
-
-def page_text() -> str:
-    return PAGE.read_text(encoding="utf-8")
-
 
 def sections_text() -> str:
-    """The three renewal sections: from the first to the next heading after the last.
-
-    The sections after them are left out.
-    """
-    text = page_text()
-    start = text.index(f"\n## {SECTIONS[0]}\n")
-    last = text.index(f"\n## {SECTIONS[-1]}\n", start)
-    end = text.find("\n## ", last + 1)
-    return text[start:] if end == -1 else text[start:end]
-
-
-def code_spans(text: str) -> set[str]:
-    return set(re.findall(r"`([^`\n]+)`", text))
-
-
-def public_names(cls: type) -> set[str]:
-    """A client's public methods and the parameters of them and of its constructor."""
-    names: set[str] = set()
-    for name, member in inspect.getmembers(cls, callable):
-        if name.startswith("_") and name != "__init__":
-            continue
-        if not name.startswith("_"):
-            names.add(name)
-        names |= set(inspect.signature(member).parameters) - {"self"}
-    return names
-
-
-def exists(name: str) -> bool:
-    owner, _, attribute = name.rpartition(".")
-    if owner:
-        return owner in greenrobin_stocks.__all__ and hasattr(
-            getattr(greenrobin_stocks, owner), attribute
-        )
-    if name in greenrobin_stocks.__all__:
-        return True
-    return all(name in public_names(cls) for cls in (Client, AsyncClient))
+    """The three renewal sections; the sections after them are left out."""
+    return section(page_text(), SECTIONS[0], SECTIONS[-1])
 
 
 def test_the_three_sections_follow_the_login_sections_in_order():
-    found = re.findall(r"^## (.+)$", page_text(), re.MULTILINE)
+    found = headings(page_text(), 2)
 
     after = found[found.index(LOGIN_LAST) + 1 :]
 
@@ -146,16 +109,11 @@ def test_every_code_span_in_the_sections_is_a_checked_name_or_a_value():
     assert not unchecked
 
 
-def test_a_section_added_after_them_is_not_part_of_the_sections(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    shipped = sections_text()
-    shipped_page = page_text()
+def test_a_section_added_after_them_is_not_part_of_the_sections():
     later = "\n## A later section\n\nIt names `keep_alive_age`.\n"
-    monkeypatch.setattr(sys.modules[__name__], "page_text", lambda: shipped_page + later)
 
-    assert sections_text() == shipped
+    assert section(page_text() + later, SECTIONS[0], SECTIONS[-1]) == sections_text()
 
 
 def test_the_sections_hold_no_token_shaped_string():
-    assert TOKEN_SHAPE.findall(sections_text()) == []
+    assert token_shaped(sections_text()) == []

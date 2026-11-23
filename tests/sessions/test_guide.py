@@ -1,6 +1,6 @@
 """The authentication guide, ``docs/authentication.md``: it builds into the site, it has its
 sections in order, every client name it uses exists on both clients, it states what the code
-does, and it holds no credential.
+does, and it holds no credential. The sdist ships no ``docs/``, so the module is skipped there.
 """
 
 import ast
@@ -18,12 +18,18 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState
 from greenrobin_stocks._sessions import login, renewal, state, verification
 from tests.sessions import support
+from tests.sessions.guide_support import (
+    DOCS,
+    SKIP_WITHOUT_PAGE,
+    code_spans,
+    headings,
+    page_text,
+    python_blocks,
+    section,
+    token_shaped,
+)
 
-pytestmark = pytest.mark.unit
-
-ROOT = Path(__file__).parents[2]
-DOCS = ROOT / "docs"
-PAGE = DOCS / "authentication.md"
+pytestmark = [pytest.mark.unit, SKIP_WITHOUT_PAGE]
 
 # The login sections, in order. Other sections may sit among these.
 SECTIONS = (
@@ -75,48 +81,14 @@ PLANTED = (
     support.PLANTED_SMS_CODE,
     support.USERNAME,
 )
-# A real token is a long run of token characters; a device token is a UUID.
-TOKEN_SHAPES = (
-    re.compile(r"[A-Za-z0-9_\-.~+/=]{40,}"),
-    re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"),
-)
-
 SNAKE = re.compile(r"[a-z][a-z0-9_]*")
 CAP_WORDS = re.compile(r"[A-Z][A-Za-z0-9]*")
 LOGIN_KIND = re.compile(r"LoginKind\.([A-Z_]+)")
 
 
-def page_text() -> str:
-    return PAGE.read_text(encoding="utf-8")
-
-
-def headings(text: str, level: int) -> list[str]:
-    return re.findall(rf"^{'#' * level} (.+)$", text, re.MULTILINE)
-
-
 def own_sections(text: str) -> str:
-    """The login sections, from the first up to the heading after the last.
-
-    The other sections are checked by their own guide tests.
-    """
-    titles = headings(text, 2)
-    later = titles[titles.index(SECTIONS[-1]) + 1 :]
-    start = text.index(f"\n## {SECTIONS[0]}\n")
-    end = text.index(f"\n## {later[0]}\n") if later else len(text)
-    return text[start:end]
-
-
-def code_blocks(text: str, language: str) -> list[str]:
-    return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
-
-
-def prose(text: str) -> str:
-    """The page without its fenced code blocks."""
-    return re.sub(r"^```.*?^```$", "", text, flags=re.MULTILINE | re.DOTALL)
-
-
-def code_spans(text: str) -> list[str]:
-    return re.findall(r"`([^`\n]+)`", prose(text))
+    """The login sections; the other sections are checked by their own guide tests."""
+    return section(text, SECTIONS[0], SECTIONS[-1])
 
 
 def parameters(cls: type, method: str) -> list[str]:
@@ -266,7 +238,7 @@ def test_every_login_kind_the_page_names_is_a_member():
 
 def test_every_client_call_in_the_examples_uses_only_checked_names():
     own = own_sections(page_text())
-    calls = [call for block in code_blocks(own, "python") for call in client_calls(block)]
+    calls = [call for block in python_blocks(own) for call in client_calls(block)]
 
     assert {method for method, _ in calls} >= {"__init__", "login", "login_with_tokens", "logout"}
     for method, keywords in calls:
@@ -309,14 +281,12 @@ def test_the_page_holds_no_planted_value():
 
 
 def test_the_page_holds_no_token_shaped_string():
-    text = page_text()
-
-    assert [match for shape in TOKEN_SHAPES for match in shape.findall(text)] == []
+    assert token_shaped(page_text()) == []
 
 
 def test_the_examples_log_in_with_placeholder_credentials():
     credentials: list[str] = []
-    for block in code_blocks(page_text(), "python"):
+    for block in python_blocks(page_text()):
         for node in ast.walk(ast.parse(block)):
             if (
                 isinstance(node, ast.Call)
