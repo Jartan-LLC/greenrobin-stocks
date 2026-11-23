@@ -27,7 +27,6 @@ from dotenv import dotenv_values
 from greenrobin_stocks import Client
 from tests.integration.report import failure_line
 
-SETUP_COMMAND: Final = "python -m tests.integration.setup_session"
 ENV_VARIABLES: Final = ("ROBINHOOD_USERNAME", "ROBINHOOD_PASSWORD")
 STORED_LINE: Final = "session stored"
 CHECKOUT_ROOT: Final = Path(__file__).resolve().parents[2]

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from greenrobin_stocks._sessions import wire
-from tests.integration.live_login import SETUP_MESSAGE
+from tests.integration.live_login import SETUP_COMMAND, SETUP_MESSAGE
 from tests.integration.offline import OfflineRun, run_offline
 from tests.integration.scenarios import (
     support_login_failure,
@@ -20,7 +20,6 @@ from tests.integration.scenarios import (
     support_session_stop,
     support_summariser,
 )
-from tests.integration.setup_session import SETUP_COMMAND
 
 pytestmark = pytest.mark.unit
 

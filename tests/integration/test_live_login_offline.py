@@ -21,9 +21,15 @@ from greenrobin_stocks._sessions import store, wire
 from greenrobin_stocks._sessions.state import LoginKind, SessionRecord, SessionState
 from tests.conftest import HttpMock
 from tests.harness import FakeClock
-from tests.integration.live_login import SETUP_MESSAGE, SessionStop, live_client, log_in
+from tests.integration.live_login import (
+    SETUP_COMMAND,
+    SETUP_MESSAGE,
+    SessionStop,
+    live_client,
+    log_in,
+)
 from tests.integration.offline import SCENARIO_ENV, planted_record, stored_session_client
-from tests.integration.setup_session import SETUP_COMMAND, default_session_file
+from tests.integration.setup_session import default_session_file
 
 pytestmark = pytest.mark.unit
 

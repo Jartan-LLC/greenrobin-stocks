@@ -238,8 +238,8 @@ def test_the_entry_docstring_says_read_only_by_hand_how_to_run_and_the_setup() -
     assert "only by hand, never in CI" in doc
     assert "make test-integration\n" in doc
     assert "make test-integration ARGS='tests/integration/test_live.py::test_read'" in doc
-    assert setup_session.SETUP_COMMAND in doc
-    assert setup_session.SETUP_COMMAND in live_login.SETUP_MESSAGE
+    assert live_login.SETUP_COMMAND in doc
+    assert live_login.SETUP_COMMAND in live_login.SETUP_MESSAGE
 
 
 def test_the_entry_module_is_integration_marked() -> None:

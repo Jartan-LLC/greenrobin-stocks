@@ -21,12 +21,11 @@ from greenrobin_stocks._sessions.state import SessionRecord, SessionState
 from tests.conftest import HttpMock, posts
 from tests.harness import FakeClock
 from tests.integration import setup_session
-from tests.integration.live_login import log_in
+from tests.integration.live_login import SETUP_COMMAND, log_in
 from tests.integration.offline import planted_record
 from tests.integration.setup_session import (
     CHECKOUT_ROOT,
     ENV_VARIABLES,
-    SETUP_COMMAND,
     STORED_LINE,
     run_setup,
 )

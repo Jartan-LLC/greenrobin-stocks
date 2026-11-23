@@ -15,8 +15,8 @@ from typing import Final, NoReturn
 
 from greenrobin_stocks import Client
 from greenrobin_stocks._sessions.state import SessionState
-from tests.integration.setup_session import SETUP_COMMAND
 
+SETUP_COMMAND: Final = "python -m tests.integration.setup_session"
 SETUP_MESSAGE: Final = (
     f"The stored session can't be renewed: run {SETUP_COMMAND} from the checkout root, "
     "with the owner present to approve the login in the Robinhood app."
