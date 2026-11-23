@@ -30,6 +30,10 @@ from greenrobin_stocks._request import (
 from greenrobin_stocks._request.entries import exchange
 from greenrobin_stocks._request.errors import uncancelled_text
 
+# What an unreadable reply to a cancel's POST says Robinhood may have done, the start of
+# its error's detail.
+CANCELLED_OUTCOME = "the cancel may have been accepted"
+
 
 def order_url(order_id: str) -> str:
     """Return the URL of the order ``order_id``."""
@@ -101,7 +105,7 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[CryptoOrder | None
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
     if answer.value is None or answer.value == {}:
         return None
-    return order_of_reply(answer, url=url, outcome="the cancel may have been accepted")
+    return order_of_reply(answer, url=url, outcome=CANCELLED_OUTCOME)
 
 
 def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | None]:

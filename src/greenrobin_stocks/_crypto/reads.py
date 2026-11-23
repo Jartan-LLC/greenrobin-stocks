@@ -263,10 +263,10 @@ def read_historicals(
         raise UnexpectedResponseError(
             method="GET", url=url, body=answer, detail="no data_points list"
         )
-    return _with_series_symbol(series)
+    return _set_series_symbol(series)
 
 
-def _with_series_symbol(series: CryptoHistoricalSeries) -> list[CryptoHistoricalBar]:
+def _set_series_symbol(series: CryptoHistoricalSeries) -> list[CryptoHistoricalBar]:
     """Set the series' symbol on each of its bars, in place, and return them as a new list."""
     bars = list(series.data_points or ())
     for bar in bars:

@@ -47,8 +47,8 @@ PLACED_OUTCOME = "the order may have been placed"
 # The note on a failure after the POST was sent, which also says what to read before trying
 # again: each order call draws a new ref_id, so placing it again could place a second order.
 PLACED_NOTE_OUTCOME = (
-    "the order may have been placed, so read the open orders and the recent order history "
-    "before placing it again"
+    f"{PLACED_OUTCOME}, so read the open orders and the recent order history before placing "
+    "it again"
 )
 
 
