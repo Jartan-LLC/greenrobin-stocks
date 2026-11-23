@@ -32,6 +32,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import REMOVED_NAMES
+from tests.api_diff import surface
 from tests.api_diff.surface import (
     Export,
     Method,
@@ -1190,6 +1191,20 @@ def test_backtick_problem():
 
     assert lines == ["- `Client.get_sample(value: object = 'a`b') -> None`"]
     assert problems == ("Client.get_sample: the rendered line holds a backtick",)
+
+
+def test_unmarked_line_problem(monkeypatch: pytest.MonkeyPatch):
+    def unmarked(entry: Export | Method) -> str:
+        return render(entry).removeprefix("- `").removesuffix("`")
+
+    monkeypatch.setattr(surface, "render", unmarked)
+
+    _, problems = read_sample(one_method())
+
+    assert problems == (
+        "Client.get_sample: the rendered line does not read - `...`: "
+        "Client.get_sample(value: object) -> None",
+    )
 
 
 @pytest.mark.parametrize(

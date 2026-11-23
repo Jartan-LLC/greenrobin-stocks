@@ -7,8 +7,8 @@ authoring comment defines. These tests read those lists and check each name agai
 block imports from the package, and check that every rule ``trial.md``'s rule map names is a
 guide rule heading or an entry kind. They check that each listed entry holds, not that the lists
 are complete: the repository records no 3.4.0 signature to compare with, so a 3.4.0 function or
-argument a list leaves out is for review to catch. The sdist ships no ``docs/``, so the module is
-skipped there.
+argument a list leaves out is for review to catch. The sdist ships no ``docs/migrating.md``, so
+the module is skipped there.
 """
 
 import ast
@@ -22,12 +22,11 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
 from tests.migration.record import RECORD, rule_map
 
-DOCS = Path(__file__).parents[2] / "docs"
-GUIDE = DOCS / "migrating.md"
+GUIDE = Path(__file__).parents[2] / "docs" / "migrating.md"
 
 pytestmark = [
     pytest.mark.unit,
-    pytest.mark.skipif(not DOCS.is_dir(), reason="the sdist ships no docs/"),
+    pytest.mark.skipif(not GUIDE.is_file(), reason="the sdist ships no docs/migrating.md"),
 ]
 
 CLIENTS = [Client, AsyncClient]

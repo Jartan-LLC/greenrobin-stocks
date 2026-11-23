@@ -200,8 +200,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `start_date=""` did in 3.4.0, leave it out.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
   after a timeout, a dropped connection or an error status; the one resend is after a 401
-  that renewed the session (#45). After a timeout, read the bank transfers, or the open orders
-  and the recent order history, before placing it again.
+  that renewed the session (#45). After a timeout, a dropped connection or a
+  `RequestRefusedError` whose `status` is 500 or more, read the bank transfers, or the open
+  orders and the recent order history, before placing it again.
 - Breaking: `login(username=None, password=None, *, gr_token=None, force_sms=False)` is a
   method of the client and returns `None`; read the state with `get_login_state()`. It
   raises on failure, leaving the client logged out with no session file written:
@@ -484,10 +485,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   time, after a failure too.
 - Every request carries the User-Agent `greenrobin-stocks/<version>`, and a Content-Type only
   when it has a body, the type of that body (#52, #58).
-- Document downloads send the session's token only to https URLs on `robinhood.com` or a
-  subdomain, and refuse any other URL: `download_document` with `ValueError`, and
-  `download_all_documents` with `UnexpectedResponseError` before any download when a document's
-  `download_url` is elsewhere.
+- `download_all_documents` raises `UnexpectedResponseError` before any download when a
+  document's `download_url` is not an https URL on `robinhood.com` or a subdomain, so the
+  session's token reaches no other host.
 - Batched reads split at the limits Robinhood accepts, so their requests grow by one per
   batch: 17 options per option market data request (#71), 75 ids per instruments request, 100
   symbols per fundamentals request, 500 per quotes request and 75 per historicals request.

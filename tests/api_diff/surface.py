@@ -189,7 +189,10 @@ def _read_method(cls: type, name: str, client: str, text: "_Text") -> tuple[Meth
         signature.return_annotation, text.annotation, found, f"{label}: return: annotation"
     )
     method = Method(client, name, parameters, returns, coroutine)
-    if "`" in render(method)[len("- `") : -1]:
+    line = render(method)
+    if not (line.startswith("- `") and line.endswith("`")):
+        found.append(f"{label}: the rendered line does not read - `...`: {line}")
+    elif "`" in line[len("- `") : -1]:
         found.append(f"{label}: the rendered line holds a backtick")
     return method, found
 
