@@ -155,9 +155,9 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
-            UnexpectedResponseError: The pair found has no id, an answer the read can't use.
-                An order on that pair raises ``UnusableCryptoDataError`` instead, the one error
-                the order methods give for data that can't place an order.
+            IncompleteResponseError: The pair found has no id. An order on that pair raises
+                ``UnusableCryptoDataError`` instead, the one error the order methods give for
+                data that can't place an order.
         """
         return self._run(read_pair_id(self._state, symbol))
 
@@ -187,7 +187,7 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
-            UnexpectedResponseError: The pair found has no id.
+            IncompleteResponseError: The pair found has no id.
         """
         return self._run(read_quote(self._state, symbol))
 
@@ -253,8 +253,8 @@ class SyncMethods(SyncCore):
             ValueError: ``symbol`` is empty once trimmed; nothing is sent. An ``interval``,
                 ``span`` or ``bounds`` outside its list, or ``extended`` or ``trading`` bounds
                 with another span, also raises it; nothing is sent.
-            UnexpectedResponseError: The pair found has no id, or the answer has no
-                ``data_points`` list.
+            IncompleteResponseError: The pair found has no id.
+            UnexpectedResponseError: The answer has no ``data_points`` list.
         """
         return self._run(
             read_historicals(self._state, symbol, interval=interval, span=span, bounds=bounds)
@@ -1314,9 +1314,9 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
-            UnexpectedResponseError: The pair found has no id, an answer the read can't use.
-                An order on that pair raises ``UnusableCryptoDataError`` instead, the one error
-                the order methods give for data that can't place an order.
+            IncompleteResponseError: The pair found has no id. An order on that pair raises
+                ``UnusableCryptoDataError`` instead, the one error the order methods give for
+                data that can't place an order.
         """
         return await self._run(read_pair_id(self._state, symbol))
 
@@ -1346,7 +1346,7 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
-            UnexpectedResponseError: The pair found has no id.
+            IncompleteResponseError: The pair found has no id.
         """
         return await self._run(read_quote(self._state, symbol))
 
@@ -1412,8 +1412,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``symbol`` is empty once trimmed; nothing is sent. An ``interval``,
                 ``span`` or ``bounds`` outside its list, or ``extended`` or ``trading`` bounds
                 with another span, also raises it; nothing is sent.
-            UnexpectedResponseError: The pair found has no id, or the answer has no
-                ``data_points`` list.
+            IncompleteResponseError: The pair found has no id.
+            UnexpectedResponseError: The answer has no ``data_points`` list.
         """
         return await self._run(
             read_historicals(self._state, symbol, interval=interval, span=span, bounds=bounds)

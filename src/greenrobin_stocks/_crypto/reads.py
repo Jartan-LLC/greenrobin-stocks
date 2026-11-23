@@ -24,7 +24,13 @@ from greenrobin_stocks._crypto.models import (
     CurrencyPair,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate, request
+from greenrobin_stocks._request import (
+    IncompleteResponseError,
+    JSONValue,
+    UnexpectedResponseError,
+    paginate,
+    request,
+)
 
 ACCOUNTS_URL = "https://nummus.robinhood.com/accounts/"
 CURRENCY_PAIRS_URL = "https://nummus.robinhood.com/currency_pairs/"
@@ -163,13 +169,12 @@ def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
     """Read the id of the pair ``read_pair_by_symbol`` finds.
 
     Raises:
-        UnexpectedResponseError: The pair found has no id.
+        IncompleteResponseError: The pair found has no id.
     """
     pair = yield from read_pair_by_symbol(state, symbol)
     if pair.id is None:
-        raise UnexpectedResponseError(
-            method="GET", url=CURRENCY_PAIRS_URL, body=pair.raw, detail="pair has no id"
-        )
+        # read_pair_by_symbol has refused anything but a str.
+        raise IncompleteResponseError("id", subject=str(symbol))
     return pair.id
 
 
