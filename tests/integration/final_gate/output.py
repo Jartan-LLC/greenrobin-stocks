@@ -38,6 +38,9 @@ class Ran(enum.Enum):
     """The owner declined it at its approval screen."""
     RULED_OUT = "ruled out"
     """The account's kind rules it out: an account takes one crypto path or the other."""
+    UNCONFIRMED = "unconfirmed"
+    """Its transfer may have been sent, but no answer of Robinhood's showed whether it was
+    made."""
 
 
 @dataclass(frozen=True)
@@ -157,6 +160,19 @@ def rejected(exc: BaseException) -> str:
         ``bool``), else ``rejected, <class name>, no status``.
     """
     return f"rejected, {error_kind(exc)}"
+
+
+def unconfirmed(exc: BaseException) -> Outcome:
+    """Give the outcome of a transfer whose call raised without Robinhood's refusal.
+
+    Args:
+        exc: What the transfer call raised.
+
+    Returns:
+        ``unconfirmed, <class name>, status <n>``, or ``unconfirmed, <class name>, no
+        status``, as :func:`rejected` words them, a step not proven to have run.
+    """
+    return Outcome(f"unconfirmed, {error_kind(exc)}", Ran.UNCONFIRMED)
 
 
 def failed(exc: BaseException) -> str:

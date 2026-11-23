@@ -6,8 +6,10 @@ when the gate account is other than the one the bank link is linked to, so the s
 when the link names the gate account or names no account. The deposit goes through the linked
 bank account when exactly one is usable, behind the same approval screen and typed approval as
 every order. The gate is armed with its resend refused, so a request that got a 401, timed out
-or got no readable answer is never sent again: the transfer may have been made. Every outcome
-is fixed text, so no value of the record reaches a step line, and none of them stops the run.
+or got no readable answer is never sent again: the transfer may have been made. Such a deposit
+is ``unconfirmed``, which doesn't count as run, so a pass leaves the passing tag in place. Every
+outcome is fixed text, so no value of the record reaches a step line, and none of them stops
+the run.
 """
 
 from collections.abc import Callable, Sequence
@@ -26,7 +28,9 @@ from tests.integration.final_gate.output import (
     reason_line,
     rejected,
     skipped,
+    unconfirmed,
 )
+from tests.integration.final_gate.safeguards import is_refusal
 from tests.integration.final_gate.steps import Step
 
 DEPOSIT_AMOUNT: Final = Decimal(1)
@@ -137,9 +141,13 @@ def transfer_error(exc: Exception, account_number: str) -> Transferred:
         account_number: The gate account's number, masked as ``{id}`` in the reason line.
 
     Returns:
-        The ``rejected`` outcome, with the reason line when Robinhood answered.
+        ``rejected`` on Robinhood's 4xx refusal, its answer that nothing was made. Any other
+        error, a 5xx answer included, leaves the transfer possibly made, so its outcome is
+        ``unconfirmed`` and the step doesn't count as run. The reason line follows when
+        Robinhood sent one.
     """
-    return Transferred(rejected(exc), reason_line(exc, account_number))
+    outcome = rejected(exc) if is_refusal(exc) else unconfirmed(exc)
+    return Transferred(outcome, reason_line(exc, account_number))
 
 
 @dataclass(frozen=True)

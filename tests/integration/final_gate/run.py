@@ -202,7 +202,7 @@ _ONE: Final = Decimal(1)
 _SENT_NOTHING: Final = frozenset({Ran.SKIPPED, Ran.RULED_OUT})
 """The steps that count toward a chosen section that sent nothing; a decline is the owner's
 answer and doesn't."""
-_UNPROVEN: Final = frozenset({Ran.SKIPPED, Ran.DECLINED})
+_UNPROVEN: Final = frozenset({Ran.SKIPPED, Ran.DECLINED, Ran.UNCONFIRMED})
 """The steps that keep the passing tag in place; the crypto steps the account's kind rules
 out don't, since with a crypto account the crypto orders run and without one the
 no-crypto-account check does."""
@@ -255,8 +255,9 @@ class Ended:
         code: The exit code :func:`run` returns.
         not_run: The steps of the chosen sections that ran nothing past their checks, in run
             order: each skipped, held or declined, except the crypto steps the account's kind
-            rules out, and each the run never reached because its section ended early. A pass
-            with any of them leaves the passing tag where it is.
+            rules out, each transfer left unconfirmed, and each the run never reached because
+            its section ended early. A pass with any of them leaves the passing tag where it
+            is.
     """
 
     code: int

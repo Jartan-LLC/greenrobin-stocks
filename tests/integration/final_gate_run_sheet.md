@@ -95,8 +95,9 @@ ones its step lines print, and an offline test checks them against the tool's st
   commit it ran on, so the next run checks only what changed since. The tool never pushes it.
   It prints `final-gate-passed not moved: <reason>` instead when `--only` left out a section
   the changes chose, a step of a chosen section didn't run (`not run: <steps>`: skipped, held,
-  declined, or never reached because its section ended early, so the next run chooses its
-  section again; the crypto steps the account's kind rules out don't count), a tracked file has uncommitted edits (`uncommitted edits`: the run
+  declined, a transfer `unconfirmed`, or never reached because its section ended early, so the
+  next run chooses its section again; the crypto steps the account's kind rules out don't
+  count), a tracked file has uncommitted edits (`uncommitted edits`: the run
   didn't run that commit alone, so the next run chooses the edits' sections again), or git
   couldn't be read.
 - After the account reads, one confirmation screen shows the gate account (its type and
@@ -443,8 +444,14 @@ nothing and show no approval screen. A step line reads `<step>: <outcome>`.
       gate account; otherwise it is skipped.
   - Session: any.
   - Expected answer: `$1 deposit: sent, account matches`. `sent, account differs` and
-    `sent, account not shown` mean that form isn't confirmed. `sent, no record` and any `rejected`
-    line mean the transfer may have been made (`## After a stop`). Without a usable link,
+    `sent, account not shown` mean that form isn't confirmed. `sent, no record` and any
+    `rejected` or `unconfirmed` line mean the transfer may have been made (`## After a stop`).
+    `rejected, RequestRefusedError, status <n>` and its reason line are Robinhood's 4xx
+    refusal. Any other failure, a 5xx answer, a timeout, a broken connection or an answer the
+    tool can't read, prints `unconfirmed, <exception type>, status <n>` (`no status` when
+    Robinhood didn't answer), and the reason line when Robinhood sent one. The run goes on, but
+    an `unconfirmed` deposit doesn't count as run, so a pass leaves the passing tag in place.
+    Without a usable link,
     `skipped, no single linked bank account` or `skipped, linked bank accounts not read`.
     `skipped, bank link is linked to the gate account` means the run's account is the link's
     own, which `## Before you start` rules out. `skipped, bank link's account not shown` means
@@ -468,8 +475,9 @@ nothing and show no approval screen. A step line reads `<step>: <outcome>`.
     once with `stopped at $1 withdrawal: withdrawn from another account`. `sent, account not
     shown`, `sent, not found when read back` and `sent, not read back, <exception type>,
     status <n>` fail the step and the run: which account it left isn't shown. `sent, no record`
-    and any `rejected` line mean the transfer may have been made (`## After a stop`). Skipped
-    as the deposit is without a usable link, and with
+    and any `rejected` or `unconfirmed` line, worded as the deposit's are, mean the transfer may
+    have been made (`## After a stop`); an `unconfirmed` withdrawal doesn't count as run either.
+    Skipped as the deposit is without a usable link, and with
     `skipped, cash available for withdrawal short of $1` or
     `skipped, withdrawable cash not read`.
 - XSP buy limit — one contract of `--xsp-option-id`, a buy limit by option id through

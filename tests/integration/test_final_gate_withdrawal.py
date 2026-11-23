@@ -25,7 +25,7 @@ from tests.integration.final_gate.deposit import (
     NO_SINGLE_LINK,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, run
+from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, run, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import WITHDRAWAL, GateSection
 from tests.integration.final_gate.withdrawal import (
@@ -40,10 +40,13 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_WITHDRAWAL_ID,
+    FinalGateDepositReply,
     FinalGateFactory,
     FinalGateRefusal,
     FinalGateRun,
     FinalGateScenarioFactory,
+    masked_reason,
+    refusal,
     with_gate,
 )
 
@@ -161,6 +164,56 @@ def test_a_declined_withdrawal_sends_nothing(
 
     assert ran.outcome(NAME) == "declined"
     assert withdrawals(http) == []
+
+
+@pytest.mark.parametrize(
+    ("reply", "outcome", "reason", "proven"),
+    [
+        pytest.param(
+            refusal("detail"),
+            "rejected, RequestRefusedError, status 400",
+            masked_reason("detail"),
+            True,
+            id="refused",
+        ),
+        pytest.param(
+            httpx2.ReadTimeout("planted"),
+            "unconfirmed, RequestTimeoutError, no status",
+            None,
+            False,
+            id="timeout",
+        ),
+        pytest.param(
+            "<html>planted, not json</html>",
+            "unconfirmed, UnexpectedResponseError, status 201",
+            None,
+            False,
+            id="unreadable",
+        ),
+    ],
+)
+def test_a_failed_withdrawal_is_sent_once_and_only_a_refusal_counts_as_run(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    reply: FinalGateDepositReply,
+    outcome: str,
+    reason: str | None,
+    proven: bool,
+) -> None:
+    scenario = final_gate_scenario(bank_links=[FINAL_GATE_BANK_LINK], withdrawal_reply=reply)
+    arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
+    setup = final_gate_setup(DECLINE_DEPOSIT_THEN_APPROVE, confirm=APPROVAL_WORD)
+
+    ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    ran = FinalGateRun(setup, ended.code)
+    assert ran.outcome(NAME) == outcome
+    following = ran.outside[ran.outside.index(f"{NAME}: {outcome}") + 1 :]
+    assert following[:1] == ([reason] if reason else [])
+    assert len(withdrawals(http)) == 1
+    assert ended.code == 0
+    assert (NAME not in ended.not_run) is proven
 
 
 @pytest.mark.parametrize(
