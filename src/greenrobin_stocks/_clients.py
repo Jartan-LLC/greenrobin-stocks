@@ -257,13 +257,15 @@ def complete_doc(owner: object, **fragments: str) -> None:
 
     The docstring is dedented first, so a section of several paragraphs lines up with the
     static text on every Python version (3.13 and later dedent docstrings when compiling).
+    Trailing whitespace is dropped after filling, so an empty last section leaves no blank
+    paragraph.
 
     Args:
         owner: A class or function whose docstring holds ``{name}`` placeholders.
         **fragments: The text for each placeholder.
     """
     if owner.__doc__ is not None:
-        owner.__doc__ = inspect.cleandoc(owner.__doc__).format(**fragments)
+        owner.__doc__ = inspect.cleandoc(owner.__doc__).format(**fragments).rstrip()
 
 
 for _cls in (Client, AsyncClient):

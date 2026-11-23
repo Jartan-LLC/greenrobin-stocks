@@ -396,6 +396,17 @@ def test_an_indented_docstring_is_dedented_before_its_sections_are_added():
     assert StandIn.__doc__ == "Summary.\n\nBody.\n\nFirst.\n\nSecond."
 
 
+def test_an_empty_section_leaves_no_trailing_blank_line():
+    class StandIn:
+        pass
+
+    StandIn.__doc__ = "Summary.\n\n    Body.\n\n    {client_doc}\n    "
+
+    complete_doc(StandIn, client_doc="")
+
+    assert StandIn.__doc__ == "Summary.\n\nBody."
+
+
 def test_the_docstrings_carry_every_slots_section_in_slot_order(monkeypatch: pytest.MonkeyPatch):
     sections = {
         _request: "Request section.",
