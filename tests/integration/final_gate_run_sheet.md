@@ -660,6 +660,13 @@ closing line:
   when no pause gives one. When every pause up to the longest survived and every later one
   ended, Robinhood's cutoff for a quiet client lies between those two.
 
+During a pause the client neither sends nor reads, so SPY's messages back up unread: httpx2
+queues a bounded number, then stops reading the socket. An end after a long pause may therefore
+come from that backlog rather than from the missing keepalive, and doesn't by itself show that a
+keepalive sent from the client would have kept the stream open. Whether Robinhood ends a
+backed-up stream is unconfirmed until this run, and an end in it doesn't say which of the two
+caused it. Either way, the result shows what a loop that spends that long on one update gets.
+
 A pause the stream didn't last through doesn't fail the test; an opening or a read that fails
 any other way does, with its failure line. A session that can't be renewed during the probe
 stops the run, as during any other read.

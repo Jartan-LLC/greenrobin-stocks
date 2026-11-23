@@ -119,7 +119,7 @@ class PauseResult:
     """How a stream fared after one pause of the probe.
 
     Attributes:
-        seconds: The pause, in which the client sent nothing.
+        seconds: The pause, in which the client neither sent nor read.
         end: ``None`` when the stream survived it; else the exception's class name, with
             ``how`` and the close code when it carries them.
     """
@@ -151,6 +151,14 @@ def _read_after_pause(stream: QuoteStream) -> str | None:
 
 def probe_quiet_stream(client: Client) -> list[PauseResult]:
     """Pause on a new subscription for each of ``PROBE_PAUSES`` and see if the stream lasts.
+
+    During a pause the client neither sends nor reads, so the stream's messages back up:
+    httpx2's queue for them is bounded, and once it is full httpx2 stops reading the socket.
+    An end after a long pause may therefore come from that unread backlog as well as from
+    the missing keepalive. Whether Robinhood ends a backed-up stream is unconfirmed until
+    the live run, and an end in it doesn't say which of the two caused it. Telling them
+    apart would take a pause that drains the connection without sending, which the public
+    stream can't do: it sends its keepalive whenever it waits.
 
     Returns:
         One result per pause run, shortest first; a pause that would end past

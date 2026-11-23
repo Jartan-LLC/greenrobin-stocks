@@ -197,7 +197,9 @@ message. The client stays logged out: log in again to start a new verification
 
 Derives from `GreenrobinStocksError`, not `RequestFailedError`. A response holds a value the
 library can't read, or a reply that should be one record isn't a JSON object; it is raised
-before the call returns, so a model you receive has every field readable. The message names the
+before the call returns, so a model you receive has every field readable. A quote stream also
+raises it while you iterate, for an update with such a field, and the stream ends, as
+[`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) says. The message names the
 model, the path to the field and the kind of value expected, such as
 `StockOrder.executions[1].price: expected a decimal number`, or `StockOrder: expected a JSON
 object`. It leaves out the value, which may be account data, and chains no other exception, so

@@ -79,7 +79,8 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: The stream token read's answer, its ``data`` or its
                 ``data.data`` isn't a JSON object, or its token isn't a string.
             UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
-                match the symbols one to one.
+                match the symbols one to one; or the stream's opening got a success status
+                other than 101.
             RequestFailedError: A request or the stream's opening failed, timed out or was
                 refused.
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
@@ -146,7 +147,8 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: The stream token read's answer, its ``data`` or its
                 ``data.data`` isn't a JSON object, or its token isn't a string.
             UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
-                match the symbols one to one.
+                match the symbols one to one; or the stream's opening got a success status
+                other than 101.
             RequestFailedError: A request or the stream's opening failed, timed out or was
                 refused.
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
