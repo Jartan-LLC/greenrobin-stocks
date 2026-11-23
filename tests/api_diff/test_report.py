@@ -1233,14 +1233,6 @@ def test_export_kind_reads_the_clients_it_is_given():
     assert export_kind(SampleQuote, clients=(SampleQuote,)) == "client"
 
 
-def test_models_property():
-    surface = Surface(
-        (Export("SampleA", "model"), Export("SampleB", "type"), Export("SampleC", "model")), (), ()
-    )
-
-    assert surface.models == ("SampleA", "SampleC")
-
-
 def test_render_export():
     assert render(Export("SampleQuote", "model")) == "- `SampleQuote`: model"
 

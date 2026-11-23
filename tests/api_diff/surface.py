@@ -84,11 +84,6 @@ class Surface:
     methods: tuple[Method, ...]
     problems: tuple[str, ...]
 
-    @property
-    def models(self) -> tuple[str, ...]:
-        """The names of the exported model classes, in export order."""
-        return tuple(export.name for export in self.exports if export.kind == "model")
-
 
 class _NoStableText(Exception):  # noqa: N818 - internal signal, never raised to a caller
     """A value the rules can't write; its message says why."""
