@@ -30,7 +30,7 @@ REQUIRED_TERMS = (
     "`keep_alive_age`",
     "keep_alive_age=None",
     "24 hours",
-    "unproven",
+    "Robinhood doesn't say how long a session lasts",
     "unknown age",
     "token login",
     "`refresh_token()`",

@@ -1,4 +1,4 @@
-"""#19's login part: no file of the sessions slot silences one of ruff's size rules.
+"""No file of the sessions slot silences one of ruff's size rules.
 
 The scan reads every ``.py`` file under ``src/greenrobin_stocks/_sessions/``, and the
 ``per-file-ignores`` of ``pyproject.toml``. The planted cases run the same scans over a

@@ -190,11 +190,11 @@ rh = greenrobin_stocks.Client(
 
 - `session_path`: the file's directory. `None` or `""`, the default, is `~/.tokens` in your home
   directory. A relative directory is resolved against the working directory when the client is
-  built; `~` is not expanded. Where there is no home directory, pass `session_path`. Choose a
-  directory only you can write to: the library uses the session file it finds there without
-  checking who owns it, so in a directory other users can write to, such as `/tmp`, another user
-  can plant a session file holding their own tokens, and your calls, orders included, then act
-  on their account.
+  built; `~` is not expanded. Where there is no home directory, pass `session_path`: without
+  it, building the client raises `RuntimeError`. Choose a directory only you can write to: the
+  library uses the session file it finds there without checking who owns it, so in a directory
+  other users can write to, such as `/tmp`, another user can plant a session file holding their
+  own tokens, and your calls, orders included, then act on their account.
 - `session_name`: added to the file's name, `""` by default, to keep several sessions apart,
   such as one for each account.
 - `store_session`: whether a login uses and writes the session file, `True` by default.
@@ -421,8 +421,8 @@ What it raises, and what to do:
   was sent, so run the job again later. `login()` raises them too, for its own requests.
 
 Scheduling the job is yours: a cron entry, a systemd timer or the Windows Task Scheduler. Run
-it more often than the session lasts. Robinhood doesn't say how long that is, so start from
-once every 24 hours, the keep-alive's default age, and run it more often if your sessions end
+it more often than the session lasts. Robinhood doesn't say how long that is; the token
+lifetime a login asks for by default is 24 hours. Run it more often if your sessions end
 sooner.
 
 ## Keeping a session alive
@@ -434,11 +434,10 @@ session and the session is older than the age, the client first renews it, as it
 token nears expiry, and then sends the call with the new access token. So a script that runs
 every few days starts each run by renewing a session that has gone unused for days.
 
-The default age is 24 hours (`86400` seconds). Robinhood doesn't say how long a session lasts,
-so the default is unproven. It is the token lifetime a login asks for by default
-(`expires_in`), so with the default settings it adds no renewals while Robinhood grants the
-86400 seconds a login asks for; given a longer lifetime, the keep-alive renews before expiry
-would. If your sessions end sooner, choose a shorter age.
+The default age is 24 hours (`86400` seconds), the token lifetime a login asks for by default
+(`expires_in`). Robinhood doesn't say how long a session lasts. While it grants the 86400
+seconds a login asks for, the default adds no renewals; given a longer lifetime, the keep-alive
+renews before expiry would. If your sessions end sooner, choose a shorter age.
 
 Set a different age, or turn the keep-alive off with `keep_alive_age=None`, when you build the
 client, on `Client` and `AsyncClient` alike. The first client below renews its session once the
