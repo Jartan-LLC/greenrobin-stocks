@@ -282,7 +282,8 @@ def test_quotes_go_in_requests_of_at_most_500_symbols(
 ):
     asked = tickers(count)
     answer_quotes(http, ",".join(asked[:500]), json=quoted(asked[:500]))
-    answer_quotes(http, ",".join(asked[500:]), json=quoted(asked[500:]))
+    if count > 500:
+        answer_quotes(http, ",".join(asked[500:]), json=quoted(asked[500:]))
 
     entries = client.get_quotes(asked)
 
