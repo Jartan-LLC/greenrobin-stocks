@@ -91,6 +91,7 @@ The library never logs:
 - the `Authorization` header;
 - the `x-api-key` and `x-signature` headers, which carry a Crypto Trading API key and a
   request's signature;
+- the Crypto Trading API private key;
 - passwords;
 - the MFA secret;
 - the device token.

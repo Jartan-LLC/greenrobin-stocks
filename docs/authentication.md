@@ -3,8 +3,9 @@
 Each `Client` or `AsyncClient` holds its own login: two clients in one process can log in as
 different users, or one can stay logged out. Each account needs its own session file, so give
 the clients of different accounts a different `session_name` or `session_path` (see
-[The session file](#the-session-file)). The section "Keys for the official Crypto Trading API"
-says how to give a client keys for that API, which needs no login.
+[The session file](#the-session-file)).
+[Keys for the official Crypto Trading API](#keys-for-the-official-crypto-trading-api) says how
+to give a client keys for that API, which needs no login.
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
 own.
@@ -557,9 +558,10 @@ on Windows, the file modes don't apply (see [The session file](#the-session-file
 check its mode, so make a copied or restored file private yourself.
 
 A client holds its keys alone; no other client sees them. A `crypto_api` call on a client with no
-keys raises `CryptoApiKeysMissingError` and sends nothing. When Robinhood answers 401, taken as
-refusing the keys or the signature, whose timestamp comes from the machine's clock, the call
-raises `CryptoApiKeysRefusedError`; [Error handling](project:error-handling.md) describes both.
+keys raises `CryptoApiKeysMissingError` and sends nothing. A 401 is taken as Robinhood refusing
+the keys or the signature (the signature carries a timestamp from the machine's clock), and the
+call raises `CryptoApiKeysRefusedError`; [Error handling](project:error-handling.md) describes
+both.
 
 These calls are not yet proven against Robinhood either, so place small orders first;
 [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says what is unchecked,

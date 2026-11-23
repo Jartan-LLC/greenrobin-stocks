@@ -179,7 +179,8 @@ def test_the_api_key_value_is_checked_before_the_private_keys():
 
 
 def test_a_key_of_the_older_form_is_accepted():
-    # Older keys may take a form Robinhood's docs don't describe.
+    # Any visible-ASCII key is accepted, not only the rh-api- form Robinhood's docs show: no
+    # known source says every key takes that form.
     keys = build_keys("Zm9vYmFyMTIzNDU2Nzg5MA~!", SLASHED)
 
     assert bytes(keys.signing_key) == SLASHED_SEED

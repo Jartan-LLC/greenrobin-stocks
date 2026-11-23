@@ -178,7 +178,7 @@ OTHER_FAILURES = {
     "403": ({"status": 403, "json": SERVER_ERROR}, RequestRefusedError),
     "not-json": ({"body": "not json"}, UnexpectedResponseError),
 }
-# The cancel takes a 2xx text/plain answer that isn't JSON, as the not-json case is, as
+# The cancel takes a 2xx text/plain answer that isn't JSON, such as the not-json case's, as
 # success, so it has no not-json case; its other non-JSON answers are in
 # test_orders_read_cancel.py.
 FAILING_CALLS = [
