@@ -39,9 +39,15 @@ from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 from greenrobin_stocks._request.entries import Answer, post_noting_outcome
 
 ORDERS_URL = "https://nummus.robinhood.com/orders/"
-# What a failed or unreadable reply to the order's POST says Robinhood may have done: the
-# note on a failure after the POST was sent, and the start of an unreadable reply's detail.
+# What an unreadable reply to the order's POST says Robinhood may have done, the start of
+# its error's detail.
 PLACED_OUTCOME = "the order may have been placed"
+# The note on a failure after the POST was sent, which also says what to read before trying
+# again: each order call draws a new ref_id, so placing it again could place a second order.
+PLACED_NOTE_OUTCOME = (
+    "the order may have been placed, so read the open orders and the recent order history "
+    "before placing it again"
+)
 
 
 def check_caller_increments(checked: CheckedOrder, terms: PairTerms) -> None:
@@ -160,13 +166,15 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
 
     Raises:
         RequestFailedError: The POST failed. A failure after it was sent, but a 4xx refusal,
-            carries ``PLACED_OUTCOME`` as a note.
+            carries ``PLACED_NOTE_OUTCOME`` as a note.
         UnexpectedResponseError: The reply can't be read as an order, or has no order id.
             Robinhood may have placed it, so this is a ``RequestFailedError``, after which the
             order methods tell a caller to read the open orders and the recent order history
             before placing it again, and ``body`` holds the reply.
     """
-    answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=PLACED_OUTCOME)
+    answer = yield from post_noting_outcome(
+        state, ORDERS_URL, json=body, outcome=PLACED_NOTE_OUTCOME
+    )
     if answer.value is None:
         return None
     return order_of_reply(answer, url=ORDERS_URL, outcome=PLACED_OUTCOME)

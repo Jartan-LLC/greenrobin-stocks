@@ -17,8 +17,9 @@ class RequestFailedError(GreenrobinStocksError):
     method, the redacted URL, the status when Robinhood answered, and a short reason. It never holds
     the response body, a header value or a query value, so it is safe to log; read the body from
     ``body``. A failure of a crypto order's POST after it was sent, such as a 5xx, a read or
-    write timeout or a dropped connection, carries the note "The order may have been placed."
-    in ``__notes__``; a 4xx refusal and a POST never sent carry none.
+    write timeout or a dropped connection, carries the note "The order may have been placed,
+    so read the open orders and the recent order history before placing it again." in
+    ``__notes__``; a 4xx refusal and a POST never sent carry none.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.

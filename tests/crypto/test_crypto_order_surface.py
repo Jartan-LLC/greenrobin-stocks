@@ -188,7 +188,8 @@ def test_each_docstring_states_which_post_failures_say_the_order_may_have_been_p
 
     assert (
         "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or "
-        'a dropped connection, carries the note ``"The order may have been placed."`` in '
+        'a dropped connection, carries the note "The order may have been placed, so read the '
+        'open orders and the recent order history before placing it again." in '
         "``__notes__``; a 4xx refusal and a POST never sent, such as a refused connection, "
         "carry none." in raises
     )

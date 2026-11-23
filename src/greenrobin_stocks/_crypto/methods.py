@@ -351,7 +351,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -428,7 +429,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -510,7 +512,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -597,7 +600,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -673,7 +677,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -752,7 +757,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -834,7 +840,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -923,7 +930,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -1026,7 +1034,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -1497,7 +1506,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -1574,7 +1584,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -1656,7 +1667,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -1743,7 +1755,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -1819,7 +1832,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -1898,7 +1912,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -1980,7 +1995,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -2069,7 +2085,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as
@@ -2172,7 +2189,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
                 the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
-                connection, carries the note ``"The order may have been placed."`` in
+                connection, carries the note "The order may have been placed, so read the open
+                orders and the recent order history before placing it again." in
                 ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
                 connection, carry none. A reply to the POST that can't be read as an order, or
                 has no order id, raises ``UnexpectedResponseError``, with the reply as

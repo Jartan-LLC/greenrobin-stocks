@@ -56,7 +56,10 @@ from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 pytestmark = pytest.mark.unit
 
 
-PLACED_NOTE = "The order may have been placed."
+PLACED_NOTE = (
+    "The order may have been placed, so read the open orders and the recent order history "
+    "before placing it again."
+)
 
 
 def register(http: HttpMock, branch: Branch) -> None:
