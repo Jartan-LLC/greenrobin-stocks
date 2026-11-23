@@ -5,6 +5,7 @@ and checks each send's headers with the support module's ``assert_signed``, whic
 the signature with the fake key's verify key over what the mock received.
 """
 
+import base64
 import json
 
 import httpx2
@@ -110,6 +111,39 @@ def test_a_json_body_is_signed_as_the_bytes_sent(
     assert_signed(
         call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
     )
+
+
+# One signature against a recorded answer, so a formula changed in the signer and in
+# ``assert_signed`` alike still fails
+
+# The message as the official API's docs define it: the API key, the timestamp, the path with
+# its query, the method and the body, joined with no separator.
+KNOWN_BODY = b'{"symbol":"BTC-USD","side":"buy","quantity":"0.0001"}'
+KNOWN_MESSAGE = (
+    b"rh-api-00000000-0000-0000-0000-000000000000"
+    b"1700000000"
+    b"/api/v1/crypto/trading/orders/?limit=2"
+    b"POST" + KNOWN_BODY
+)
+# Signed once over KNOWN_MESSAGE with the fake seed, apart from the library; Ed25519 signing
+# is deterministic, so the same key and message always give this signature.
+KNOWN_SIGNATURE = (
+    "/skayIK6JT0bLnTdwc/mhPYNxr+qgqbbGCs+NElBBSAf64XPxHvHtKQfYwAXeZ9WuKVK3dvKx+78W22KL7pSBA=="
+)
+
+
+def test_a_signature_matches_the_one_recorded_for_a_fixed_request(
+    client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    http.post(ORDERS, query={"limit": "2"}, status=201, json=DATA)
+
+    send(keyed(client), "POST", ORDERS_PATH, params={"limit": "2"}, json=ORDER)
+
+    (call,) = http.calls
+    assert harness_run.clock.now() == 1_700_000_000
+    assert call.request.content == KNOWN_BODY
+    FAKE_VERIFY_KEY.verify(KNOWN_MESSAGE, base64.b64decode(KNOWN_SIGNATURE))
+    assert call.request.headers["x-signature"] == KNOWN_SIGNATURE
 
 
 # Each retry signed with its own timestamp
