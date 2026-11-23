@@ -104,6 +104,16 @@ def run_prompts() -> dict[str, bytes]:
     return prompts
 
 
+def run_outputs() -> dict[str, bytes]:
+    """Each run archive's ``transcript.jsonl``, or ``reply.txt`` without one, by archive name."""
+    outputs: dict[str, bytes] = {}
+    for path in archives():
+        with zipfile.ZipFile(path) as archive:
+            output = "transcript.jsonl" if "transcript.jsonl" in archive.namelist() else "reply.txt"
+            outputs[path.name] = archive.read(output)
+    return outputs
+
+
 def run_fields(record: str) -> dict[str, dict[str, str]]:
     """Each ``## Run N`` section's ``- Field: value`` lines, by its archive's name."""
     sections = re.findall(
@@ -213,9 +223,11 @@ def prompt_problems(sample: bytes, prompts: Mapping[str, bytes]) -> list[str]:
 
 
 def record_problems(
-    fields: Mapping[str, Mapping[str, str]], prompts: Mapping[str, bytes]
+    fields: Mapping[str, Mapping[str, str]],
+    prompts: Mapping[str, bytes],
+    outputs: Mapping[str, bytes],
 ) -> list[str]:
-    """Each run whose archive's prompt SHA-256 or guide blob isn't the one its section records."""
+    """Each run whose archive's prompt SHA-256, guide blob or output SHA-256 isn't recorded."""
     problems = [f"{name}: a run section with no archive" for name in fields if name not in prompts]
     for name, prompt in prompts.items():
         # The guide ends with a newline, and "</guide>" follows it directly.
@@ -225,6 +237,7 @@ def record_problems(
         found = {
             "Prompt SHA-256": hashlib.sha256(prompt).hexdigest(),
             "Guide blob": blob.hexdigest(),
+            "Output SHA-256": hashlib.sha256(outputs[name]).hexdigest(),
         }
         recorded = fields.get(name, {})
         problems += [
@@ -438,7 +451,9 @@ def test_every_run_prompt_holds_the_sample_unchanged():
 
 
 def test_every_run_archive_is_the_one_its_run_section_records():
-    problems = record_problems(run_fields(RECORD.read_text(encoding="utf-8")), run_prompts())
+    problems = record_problems(
+        run_fields(RECORD.read_text(encoding="utf-8")), run_prompts(), run_outputs()
+    )
 
     assert not problems, "\n".join(problems)
 
@@ -612,27 +627,43 @@ def test_a_prompt_without_the_sample_bytes_fails_naming_its_archive():
 
 
 PROMPT = b"x\n<guide>\n# Guide\n</guide>\n"
+OUTPUT = b'{"type": "result"}\n'
 RUN_SECTIONS = (
     "## Run 1\n\n- Guide blob: `8c0d02fadc02df29eefff5ad660a022b4a8e5efd`\n"
     "- Prompt SHA-256: `1c106f9620a0e2554ff885ffd9a14a9a2dfb4e88a44f2ae254614970ed7a2918`\n"
+    "- Output SHA-256: `d10bb4af73b17587a995e6edd2e640d71fcfd239dff0820983ea1bb59dbfbb7e`\n"
     "- Outcome: passed: one turn\n\n## Run 2\n"
 )
 
 
 def test_an_archive_matching_its_run_section_passes_and_a_section_without_one_fails():
-    assert record_problems(run_fields(RUN_SECTIONS), {"run-1.zip": PROMPT}) == [
-        "run-2.zip: a run section with no archive"
-    ]
+    problems = record_problems(
+        run_fields(RUN_SECTIONS), {"run-1.zip": PROMPT}, {"run-1.zip": OUTPUT}
+    )
+
+    assert problems == ["run-2.zip: a run section with no archive"]
 
 
 def test_an_edited_guide_fails_on_the_prompt_sha_and_the_guide_blob():
     fields = {"run-1.zip": run_fields(RUN_SECTIONS)["run-1.zip"]}
 
-    problems = record_problems(fields, {"run-1.zip": PROMPT.replace(b"Guide", b"Guide!")})
+    problems = record_problems(
+        fields, {"run-1.zip": PROMPT.replace(b"Guide", b"Guide!")}, {"run-1.zip": OUTPUT}
+    )
 
     assert [problem.split(" recorded as ")[0] for problem in problems] == [
         "run-1.zip: Prompt SHA-256",
         "run-1.zip: Guide blob",
+    ]
+
+
+def test_an_edited_output_fails_on_the_output_sha():
+    fields = {"run-1.zip": run_fields(RUN_SECTIONS)["run-1.zip"]}
+
+    problems = record_problems(fields, {"run-1.zip": PROMPT}, {"run-1.zip": OUTPUT + b"\n"})
+
+    assert [problem.split(" recorded as ")[0] for problem in problems] == [
+        "run-1.zip: Output SHA-256"
     ]
 
 

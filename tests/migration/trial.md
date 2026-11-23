@@ -101,8 +101,8 @@ The archive's members, in this order and each stored with the timestamp 1980-01-
 `prompt.txt` (the bytes sent), `transcript.jsonl` (means A) or `reply.txt` (means B) (the
 agent's output as produced), and `__main__.py`. The test runs the highest-numbered archive and
 checks that its `__main__.py` is the extraction of its reply, that every archive's prompt
-holds the sample's bytes, and that every archive's prompt SHA-256 and guide blob are the ones its
-run section records.
+holds the sample's bytes, and that every archive's prompt SHA-256, guide blob and output SHA-256
+are the ones its run section records.
 
 ## Reading an archive
 
