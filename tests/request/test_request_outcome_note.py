@@ -22,10 +22,19 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import install_session_hook, request
 from greenrobin_stocks._request.entries import Answer, post_noting_outcome
 from tests.conftest import HttpMock
-from tests.request.support import API, JSON_PAYLOAD, REFUSAL, URL, RecordingHook, raising
+from tests.request.support import (
+    API,
+    JSON_PAYLOAD,
+    REFUSAL,
+    URL,
+    RecordingHook,
+    raising,
+    renew,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -123,7 +132,8 @@ def test_a_4xx_refusal_or_an_unsent_post_carries_no_note(
     assert_unchanged(plain, noted)
 
 
-# A failure of a request the session hook sends carries none: the POST wasn't sent
+# A failure of a request the session hook sends carries none: the POST wasn't sent, or
+# was answered 401
 
 
 def test_a_session_hook_failure_before_the_post_carries_no_note(client: Client, http: HttpMock):
@@ -136,6 +146,39 @@ def test_a_session_hook_failure_before_the_post_carries_no_note(client: Client, 
     assert raised.value is renewal
     assert notes(raised.value) == []
     assert http.calls == []
+
+
+def test_a_renewal_failing_after_a_401_carries_no_note(client: Client, http: HttpMock):
+    http.post(URL, status=401, json={"detail": "expired"})
+    http.post(HOOK_URL, status=502, json=REFUSAL)
+
+    def failing_renewal(state: ClientState) -> Routine[None]:
+        yield from request(state, "POST", HOOK_URL, hooked=False)
+
+    install_session_hook(client._state, RecordingHook(http, unauthorized=failing_renewal))
+
+    with pytest.raises(RequestRefusedError) as raised:
+        post(client, json=JSON_PAYLOAD)
+
+    assert (raised.value.url, raised.value.status) == (HOOK_URL, 502)
+    assert notes(raised.value) == []
+    assert [str(c.request.url) for c in http.calls] == [URL, HOOK_URL]
+
+
+# A resend after a 401 that fails once sent carries the note: Robinhood may have acted on it
+
+
+def test_a_5xx_to_the_resend_after_a_401_carries_the_outcome_note(client: Client, http: HttpMock):
+    http.post(URL, status=401, json={"detail": "expired"})
+    http.post(URL, status=502, json=REFUSAL)
+    install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
+
+    with pytest.raises(RequestRefusedError) as raised:
+        post(client, json=JSON_PAYLOAD)
+
+    assert (raised.value.url, raised.value.status) == (URL, 502)
+    assert notes(raised.value) == [NOTE]
+    assert [str(c.request.url) for c in http.calls] == [URL, URL]
 
 
 # A POST that succeeds returns its answer, its body sent as given

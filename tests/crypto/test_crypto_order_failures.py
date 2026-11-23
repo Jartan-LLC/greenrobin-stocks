@@ -1,8 +1,8 @@
 """Crypto order failures (#45, #68): one POST, resent only after a 401, and every failure raises.
 
-A timeout, a transport error, a rejection of the order's POST or a reply to it that can't be
-read as an order raises the request path's exception after exactly one POST; a failed pairs
-or quote read raises before any POST. A failure of the POST after it was sent, except a 4xx
+A timeout, a transport error, a 4xx or 5xx answer to the order's POST or a reply to it that
+can't be read as an order raises the request path's exception after exactly one POST; a failed
+pairs or quote read raises before any POST. A failure of the POST after it was sent, except a 4xx
 refusal, carries the note that the order may have been placed. A 401 to the POST gets one
 resend, the same body and so the same ``ref_id``, once the session is renewed.
 Nothing is logged in place of raising, and every request is answered by the suite mock.
@@ -34,6 +34,7 @@ from tests.crypto.support import (
     ORDERS_URL,
     PAGE_FAILURES,
     PAIRS_URL,
+    PLACED_NOTE,
     REMOVED,
     Branch,
     Failure,
@@ -54,12 +55,6 @@ from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
-
-
-PLACED_NOTE = (
-    "The order may have been placed, so read the open orders and the recent order history "
-    "before placing it again."
-)
 
 
 def register(http: HttpMock, branch: Branch) -> None:
