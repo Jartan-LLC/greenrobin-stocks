@@ -233,20 +233,19 @@ def write_private(path: Path, data: bytes) -> None:
 
 
 class AttemptHolder:
-    """Where a file-lock attempt leaves the descriptor it locked, for the routine to claim.
+    """Where a file-lock attempt leaves the descriptor it locked, for the routine to take.
 
     An ``AsyncClient`` task cancelled while an attempt runs on a worker thread never receives
     the attempt's result. The routine then abandons the holder, and the attempt, finding it
-    abandoned, unlocks and closes its own descriptor; a descriptor left unclaimed is released
-    by the abandoning routine. Without this, one cancellation would keep the file locked for
-    every sharer until the process exits.
+    abandoned, unlocks and closes its own descriptor; a descriptor already left here is
+    released by the abandoning routine. Without this, one cancellation would keep the file
+    locked for every sharer until the process exits.
     """
 
     def __init__(self) -> None:
         """Start empty and not abandoned."""
         self._guard = threading.Lock()
         self._fd: int | None = None
-        self._settled = False
         self._abandoned = False
 
     def offer(self, fd: int) -> bool:
@@ -264,17 +263,11 @@ class AttemptHolder:
         with self._guard:
             return self._fd == fd
 
-    def claim(self) -> None:
-        """Take the offered descriptor over: the routine now owns it."""
-        with self._guard:
-            self._settled = True
-
     def abandon(self) -> None:
-        """Give the attempt up, releasing a descriptor offered and never claimed."""
+        """Give the attempt up, releasing a descriptor already offered."""
         with self._guard:
             self._abandoned = True
-            fd = None if self._settled else self._fd
-            self._settled = True
+            fd = self._fd
         if fd is not None:
             _release_file_lock(fd)
 
@@ -326,17 +319,12 @@ class _Held:
             self._named.release()
 
 
-def _acquire_file_lock(lock_file: Path) -> Routine[int]:
-    holder = AttemptHolder()
-    try:
-        while True:
-            fd = yield from blocking(functools.partial(_attempt, lock_file, holder))
-            if fd is not None:
-                holder.claim()
-                return fd
-            yield from wait(LOCK_RETRY_SECONDS)
-    finally:
-        holder.abandon()
+def _acquire_file_lock(lock_file: Path, holder: AttemptHolder) -> Routine[int]:
+    while True:
+        fd = yield from blocking(functools.partial(_attempt, lock_file, holder))
+        if fd is not None:
+            return fd
+        yield from wait(LOCK_RETRY_SECONDS)
 
 
 def locked(path: Path) -> Routine[LockHandle]:
@@ -344,7 +332,7 @@ def locked(path: Path) -> Routine[LockHandle]:
 
     Missing directories are created first, as ``make_private_dirs`` does. While another holds
     the file lock, the routine waits ``LOCK_RETRY_SECONDS`` and tries again, with no bound.
-    If it fails or is closed after taking the named lock, it releases that lock first.
+    If it fails or is closed after taking the named lock, it releases what it has taken first.
 
     Args:
         path: The session file's absolute path.
@@ -354,12 +342,18 @@ def locked(path: Path) -> Routine[LockHandle]:
     """
     yield from blocking(functools.partial(make_private_dirs, path.parent))
     named = yield from lock(lock_name(path))
+    holder = AttemptHolder()
     try:
-        fd = yield from _acquire_file_lock(path.with_name(f"{path.name}.lock"))
+        fd = yield from _acquire_file_lock(path.with_name(f"{path.name}.lock"), holder)
+        # Built inside the ``try``: a Ctrl-C before the handle holds the descriptor releases
+        # it through the holder, rather than leaving it locked until the process exits.
+        return _Held(fd, named)
     except BaseException:
-        named.release()
+        try:
+            holder.abandon()
+        finally:
+            named.release()
         raise
-    return _Held(fd, named)
 
 
 def _read(path: Path) -> bytes | None:
