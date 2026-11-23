@@ -6,10 +6,11 @@ Python 3.11 and 3.14 legs. A second definition, a literal value beside it or a l
 skips ``make test`` would let the suite pass below the floor. The 3.14 leg also syncs the
 docs group, without which the tests that build pages with Sphinx skip. ``make test-versions``
 runs the Pythons ``PYTHON_VERSIONS`` lists, which must be the classifiers' in
-``pyproject.toml``, so a version added there isn't skipped without a word. CI's ``check`` job
-must not need the ``wider`` job, so asking a manual run for the wider legs can't change its
-result. The planted cases edit a copy of the real files, so they keep holding as later changes
-extend them.
+``pyproject.toml``, so a version added there isn't skipped without a word. It syncs the docs
+group on each of them but those below the group's own ``requires-python``, which its recipe
+names. CI's ``check`` job must not need the ``wider`` job, so asking a manual run for the wider
+legs can't change its result. The planted cases edit a copy of the real files, so they keep
+holding as later changes extend them.
 """
 
 import re
@@ -49,6 +50,9 @@ _CLASSIFIER = re.compile(r"^Programming Language :: Python :: (3\.\d+)$")
 _NEEDS = re.compile(r"^ {4}needs: \[(?P<jobs>.*)\]$")
 # A step's condition, as its first key (`      - if:`) or a later one (`        if:`).
 _STEP_CONDITION = re.compile(r"^(?: {6}- | {8})if:")
+# test-versions' docs-group switch: `[ "$$v" = 3.11 ] || echo --group docs`.
+_DOCS_SKIP = re.compile(r'\[ "\$\$v" = (?P<version>[\d.]+) \] \|\| echo --group docs')
+_FLOOR_SPEC = re.compile(r"^>=\s*(?P<version>\d+\.\d+)$")
 
 _T = TypeVar("_T")
 
@@ -177,6 +181,31 @@ def docs_group_problems() -> list[str]:
     return problems
 
 
+def version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def docs_skip_problems(makefile: str, pyproject: str) -> list[str]:
+    """Return how test-versions' docs-group skip differs from the group's Python floor."""
+    spec = tomllib.loads(pyproject)["tool"]["uv"]["dependency-groups"]["docs"]["requires-python"]
+    floor = _FLOOR_SPEC.match(spec)
+    if floor is None:
+        return [f"the docs group's requires-python {spec!r} isn't a >= floor"]
+    versions = only(
+        (match["value"] for match in assignments(makefile) if match["name"] == VERSIONS),
+        f"{VERSIONS} assignment in the Makefile",
+    ).split()
+    below = [v for v in versions if version_key(v) < version_key(floor["version"])]
+    skipped = [
+        m["version"]
+        for line in recipe(makefile, "test-versions")
+        for m in _DOCS_SKIP.finditer(line)
+    ]
+    if skipped != below:
+        return [f"test-versions skips the docs group on {skipped}, its floor rules out {below}"]
+    return []
+
+
 def replaced(text: str, old: str, new: str) -> str:
     """Return ``text`` with ``old`` replaced, failing if the real file no longer holds it."""
     assert old in text, f"planted case needs {old!r} in the real file"
@@ -241,6 +270,22 @@ def test_make_test_versions_runs_each_supported_python(makefile: str) -> None:
 
     assert supported
     assert versions.split() == supported
+
+
+def test_make_test_versions_skips_the_docs_group_only_below_its_floor(makefile: str) -> None:
+    assert docs_skip_problems(makefile, PYPROJECT.read_text(encoding="utf-8")) == []
+
+
+def test_flags_a_docs_floor_the_makefile_doesnt_follow(makefile: str) -> None:
+    pyproject = replaced(
+        PYPROJECT.read_text(encoding="utf-8"),
+        'docs = { requires-python = ">=3.12" }',
+        'docs = { requires-python = ">=3.13" }',
+    )
+
+    assert docs_skip_problems(makefile, pyproject) == [
+        "test-versions skips the docs group on ['3.11'], its floor rules out ['3.11', '3.12']"
+    ]
 
 
 def test_flags_the_floor_assigned_twice(makefile: str) -> None:
