@@ -4,7 +4,8 @@ the package's exports and the clients' public methods, and nothing else.
 Sphinx is in the ``docs`` dependency group only, so these tests run it as a subprocess,
 importing nothing from it, and skip where it isn't installed. Each build is a temporary
 project with ``docs/conf.py``'s extension settings and the page's directive block, so the
-proof can't drift from the page.
+proof can't drift from the page. The sdist ships no ``docs/``, so the module is skipped there,
+and so is every test that builds the page through ``build_page``.
 """
 
 import ast
@@ -21,17 +22,23 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import GreenrobinStocksError
 
+ROOT = Path(__file__).parents[2]
+DOCS = ROOT / "docs"
+PAGE = DOCS / "reference.md"
+# Keyed to the site's conf.py, which the sdist leaves out, so a checkout that has lost the page
+# fails its tests instead of skipping them.
+WITHOUT_DOCS = not (DOCS / "conf.py").is_file()
+NO_DOCS = "the sdist ships no docs/"
+
 pytestmark = [
     pytest.mark.unit,
     pytest.mark.skipif(
         importlib.util.find_spec("sphinx") is None,
         reason="Sphinx is in the docs dependency group (uv sync --group docs)",
     ),
+    pytest.mark.skipif(WITHOUT_DOCS, reason=NO_DOCS),
 ]
 
-ROOT = Path(__file__).parents[2]
-DOCS = ROOT / "docs"
-PAGE = DOCS / "reference.md"
 DIRECTIVE_BLOCK = re.compile(r"```\{eval-rst\}\n(.*?)```\n", re.DOTALL)
 SETTINGS = ("extensions", "napoleon_google_docstring", "napoleon_numpy_docstring")
 OBJECT = re.compile(r"^(?:class|exception) (\S+?)[(\n]", re.MULTILINE)
@@ -51,7 +58,13 @@ def conf_settings() -> dict[str, object]:
 
 
 def build_page(tmp_path: Path, module: str) -> str:
-    """Build the page's directive block for ``module`` and return the text output."""
+    """Build the page's directive block for ``module`` and return the text output.
+
+    Skips the calling test where ``docs/`` is absent, as in the sdist, so a test in another
+    module that builds the page needs no mark of its own.
+    """
+    if WITHOUT_DOCS:
+        pytest.skip(NO_DOCS)
     [block] = DIRECTIVE_BLOCK.findall(PAGE.read_text(encoding="utf-8"))
     block = block.replace("automodule:: greenrobin_stocks\n", f"automodule:: {module}\n")
     source, out = tmp_path / "source", tmp_path / "out"
