@@ -134,7 +134,8 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
     else:
         logger.debug(SENT, method, redact_url(url), response.status_code)
         return response
-    # The kind phrase the exception's message starts with, so the two can't drift.
+    # The kind phrase the exception's message starts with, so the two can't drift. Read
+    # private: a public attribute would add to the exported exceptions' API.
     kind = failure._phrase.lower()  # pyright: ignore[reportPrivateUsage]
     logger.debug(SEND_FAILED, method, redact_url(url), kind)
     # Raised here, after the handler, so it chains neither httpx2's exception nor its
@@ -164,6 +165,7 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
+        httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
         ValueError: Both ``json`` and ``data`` are given; neither the hook nor a send runs.
     """
     if json is not None and data is not None:

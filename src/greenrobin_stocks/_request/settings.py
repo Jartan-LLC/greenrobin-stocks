@@ -42,10 +42,12 @@ CLIENT_DOC: Final = (
     f"default; a caller-built ``http_client`` keeps its own bounds when ``timeout`` is left\n"
     f"out. A request that runs the session hook and is answered 401 is sent once more.\n"
     f"A POST, PATCH or DELETE is sent once: never again after a timeout, a lost connection\n"
-    f"or any other answer. A GET answered 429 or 503 waits as its ``Retry-After`` asks and\n"
-    f"is sent again, at most {MAX_RETRIES} times and {MAX_RETRY_WAIT:g} seconds of waiting in all;\n"
-    f"without a readable ``Retry-After`` it waits {BACKOFF_TEXT} seconds in turn. Any other\n"
-    f"429 or 503 raises ``RetryLaterError``. Every request carries the ``User-Agent``\n"
+    f"or any other answer but a 307 or 308 redirect, which sends it on with its body to the\n"
+    f"URL the redirect names; httpx2 drops ``Authorization`` when that URL is on another\n"
+    f"host. A GET answered 429 or 503 waits as its ``Retry-After`` asks and is sent again,\n"
+    f"at most {MAX_RETRIES} times and {MAX_RETRY_WAIT:g} seconds of waiting in all; without a\n"
+    f"readable ``Retry-After`` it waits {BACKOFF_TEXT} seconds in turn. Any other 429 or 503\n"
+    f"raises ``RetryLaterError``. Every request carries the ``User-Agent``\n"
     f"``greenrobin-stocks/<version>``."
 )
 

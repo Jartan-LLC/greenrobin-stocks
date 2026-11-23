@@ -65,6 +65,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
             a content encoding httpx2 can't decode.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
+        httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
         ValueError: Both ``json`` and ``data`` are given; nothing is sent.
     """
     answer = yield from exchange(
@@ -93,6 +94,7 @@ def request_document(
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
+        httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
     """
     response = yield from attempt(
         state, "GET", url, params=params, json=None, data=None, hooked=hooked

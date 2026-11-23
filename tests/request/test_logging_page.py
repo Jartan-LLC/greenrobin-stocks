@@ -18,8 +18,7 @@ ROOT = Path(__file__).parents[2]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "logging.md"
 
-# Keyed to the site's conf.py, which the sdist leaves out, so a checkout that has lost the page
-# fails its tests instead of skipping them.
+# Skips as tests/client/test_reference_page.py does, which says why it is keyed to conf.py.
 pytestmark = [
     pytest.mark.unit,
     pytest.mark.skipif(not (DOCS / "conf.py").is_file(), reason="the sdist ships no docs/"),

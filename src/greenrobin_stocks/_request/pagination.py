@@ -35,6 +35,7 @@ def paginate(
         RequestRefusedError: As ``request`` raises it, for any page.
         RequestTimeoutError: As ``request`` raises it, for any page.
         ConnectionFailedError: As ``request`` raises it, for any page.
+        httpx2.InvalidURL: As ``request`` raises it.
     """
     items: list[JSONValue] = []
     read: set[httpx2.URL] = set()
