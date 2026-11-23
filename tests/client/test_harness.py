@@ -26,6 +26,8 @@ from tests.client.sample_area import URL
 from tests.conftest import HttpMock, sent
 from tests.harness import SYNTHETIC_AUTHORIZATION, FakeClock, HarnessRun, build_client
 
+pytestmark = pytest.mark.unit
+
 ROOT = Path(__file__).resolve().parents[2]
 QUOTE_URL = f"{URL}quotes/AAPL/"
 ACCOUNT_URL = f"{URL}account/"
@@ -194,14 +196,16 @@ class TestTestDefinedMethods:
         assert call.request.headers["Authorization"] == SYNTHETIC_AUTHORIZATION
 
     def test_a_wait_advances_the_fake_clock_without_sleeping(
-        self, client: _OrderClient, harness_run: HarnessRun
+        self, client: _OrderClient, harness_run: HarnessRun, monkeypatch: pytest.MonkeyPatch
     ):
+        def no_sleep(seconds: float) -> None:
+            pytest.fail(f"slept {seconds} s for real")
+
+        monkeypatch.setattr(time, "sleep", no_sleep)
         before = harness_run.clock.now()
-        started = time.monotonic()
 
         client.pause(5)
 
-        assert time.monotonic() - started < 1
         assert harness_run.clock.now() == before + 5
         assert harness_run.clock.waits == [5]
         assert harness_run.client._state.clock is harness_run.clock
