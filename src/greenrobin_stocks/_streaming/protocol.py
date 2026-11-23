@@ -13,7 +13,7 @@ import enum
 import json
 import logging
 from collections.abc import Iterable, Mapping
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any, Final, cast
 
 from httpx2.websockets import HTTPXWSException, WebSocketDisconnect, WebSocketNetworkError
@@ -183,8 +183,9 @@ def read_message(text: str) -> Mapping[str, Any] | None:
     """
     try:
         message: object = json.loads(text, parse_float=Decimal, parse_constant=str)
-    except (ValueError, RecursionError):
-        # RecursionError: nested deeper than the decoder goes.
+    except (ValueError, RecursionError, InvalidOperation):
+        # RecursionError: nested deeper than the decoder goes. InvalidOperation: a number
+        # whose exponent is beyond what a Decimal holds.
         return None
     if not isinstance(message, dict):
         return None

@@ -709,6 +709,14 @@ def test_an_opening_retry_and_a_failed_upgrade_are_logged(
             (messages.AUTHORIZED, messages.CHANNEL_CLOSED), "robinhood", id="channel-closed"
         ),
         pytest.param((messages.UNAUTHORIZED, "not json"), "unreadable", id="unreadable"),
+        pytest.param(
+            (messages.UNAUTHORIZED, messages.HUGE_IN_SETUP), "unreadable", id="huge-exponent"
+        ),
+        pytest.param(
+            (messages.AUTHORIZED, messages.HUGE_BID_PRICE),
+            "unreadable",
+            id="huge-exponent-bid-price",
+        ),
     ],
 )
 def test_an_end_during_the_opening_raises_and_closes(

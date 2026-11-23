@@ -157,6 +157,8 @@ def test_a_refused_message_raises_ended_refused_with_its_error_type(
         pytest.param("[1, 2]", id="not-an-object"),
         pytest.param('{"channel": 1}', id="no-type"),
         pytest.param('{"type": "FEED_DATA", "channel": 1, "data": {}}', id="data-not-a-list"),
+        pytest.param(messages.HUGE_IN_SETUP, id="huge-exponent"),
+        pytest.param(messages.HUGE_BID_PRICE, id="huge-exponent-bid-price"),
         pytest.param(
             DEEP,
             id="nested-too-deep",

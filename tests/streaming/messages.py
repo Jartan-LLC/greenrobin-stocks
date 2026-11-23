@@ -43,6 +43,16 @@ CHANNEL_CLOSED = text({"type": "CHANNEL_CLOSED", "channel": 1})
 HANDSHAKE = (UNAUTHORIZED, SETUP, AUTHORIZED, CHANNEL_OPENED)
 
 
+# A number whose exponent is beyond what a Decimal holds, and two messages carrying it, as
+# raw text: ``json.dumps`` can't write such a number.
+HUGE_EXPONENT = "1E+99999999999999999999999"
+HUGE_IN_SETUP = f'{{"type": "SETUP", "channel": 0, "keepaliveTimeout": {HUGE_EXPONENT}}}'
+HUGE_BID_PRICE = (
+    '{"type": "FEED_DATA", "channel": 1, "data": '
+    f'[{{"eventType": "Quote", "eventSymbol": "AAPL", "bidPrice": {HUGE_EXPONENT}}}]}}'
+)
+
+
 def quote(symbol: str = "AAPL", **fields: Any) -> dict[str, Any]:
     """A full-format ``Quote`` event for ``symbol``, with ``fields`` by their event keys."""
     return {"eventType": "Quote", "eventSymbol": symbol, **fields}
