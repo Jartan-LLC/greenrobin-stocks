@@ -23,8 +23,10 @@ from greenrobin_stocks._crypto.arithmetic import (
 )
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.order_checks import (
+    TIME_IN_FORCE,
     CheckedOrder,
     PairTerms,
+    Side,
     account_id_of,
     check_on_increment,
     check_order,
@@ -137,12 +139,12 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
     pair_id: str,
     price: str,
     quantity: str,
-    side: str,
+    side: Side,
     order_type: str,
 ) -> dict[str, JSONValue]:
     """Return the order's JSON body, with a fresh ``ref_id``.
 
-    Its time in force is ``"gtc"``, the only one ``check_order`` accepts.
+    Its time in force is ``TIME_IN_FORCE``, the only one ``check_order`` accepts.
     """
     return {
         "account_id": account_id,
@@ -151,7 +153,7 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
         "quantity": quantity,
         "ref_id": str(uuid.uuid4()),
         "side": side,
-        "time_in_force": "gtc",
+        "time_in_force": TIME_IN_FORCE,
         "type": order_type,
     }
 

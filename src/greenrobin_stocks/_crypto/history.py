@@ -159,7 +159,10 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
         except Exception as error:
             error.add_note(
                 _stopped_note(
-                    len(cancelled), len(failed), len(order_ids) - position - 1, uncancelled
+                    cancelled=len(cancelled),
+                    failed=len(failed),
+                    untried=len(order_ids) - position - 1,
+                    uncancelled=uncancelled,
                 )
             )
             raise
@@ -179,7 +182,7 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
     return list(unique.values())
 
 
-def _stopped_note(cancelled: int, failed: int, untried: int, uncancelled: int) -> str:
+def _stopped_note(*, cancelled: int, failed: int, untried: int, uncancelled: int) -> str:
     """Return the note for an error that stopped cancel-all: how many orders had each outcome.
 
     It names no order id, because exception text keeps order ids out (``docs/logging.md``),

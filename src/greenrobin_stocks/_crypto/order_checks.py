@@ -28,6 +28,8 @@ AmountKind: TypeAlias = Literal["quantity", "price"]
 
 SIDES: Final[tuple[Side, ...]] = ("buy", "sell")
 AMOUNT_KINDS: Final[tuple[AmountKind, ...]] = ("quantity", "price")
+# The only time in force a crypto order takes: the check accepts it and the body sends it.
+TIME_IN_FORCE: Final = "gtc"
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,10 +123,10 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     if not isinstance(time_in_force, str):
         msg = f"time_in_force must be a str, not {type(time_in_force).__name__}"
         raise TypeError(msg)
-    if time_in_force.strip().lower() != "gtc":
+    if time_in_force.strip().lower() != TIME_IN_FORCE:
         msg = (
-            "time_in_force must be 'gtc', the only time in force crypto orders accept; "
-            f"got {time_in_force!r}"
+            f"time_in_force must be {TIME_IN_FORCE!r}, the only time in force crypto orders "
+            f"accept; got {time_in_force!r}"
         )
         raise ValueError(msg)
     return CheckedOrder(
