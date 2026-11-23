@@ -16,7 +16,7 @@ class RequestFailedError(GreenrobinStocksError):
     an open order it couldn't cancel, raises ``CancelAllError``. The message names the kind, the
     method, the redacted URL, the status when Robinhood answered, and a short reason. It never holds
     the response body, a header value or a query value, so it is safe to log; read the body from
-    ``body``. An order method's failure may carry in ``__notes__`` the note its docstring gives.
+    ``body``. An order method's failure may carry in ``__notes__`` the note the method documents.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.
@@ -107,8 +107,8 @@ class RequestRefusedError(RequestFailedError):
     ``status`` and ``body`` hold Robinhood's answer: for a rejection, its reason. A
     redirect left unfollowed, one without a ``Location``, raises it too. A ``RetryLaterError``
     for a session renewal held off has no answer, since nothing was sent: its ``status`` and
-    ``body`` are ``None``. A 5xx to a crypto order's POST isn't a rejection: the order may have
-    been placed, and the error's note says so.
+    ``body`` are ``None``. A 5xx isn't a rejection: an order whose POST gets one may have been
+    placed.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused"

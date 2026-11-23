@@ -5,8 +5,8 @@ every failure raises after exactly one POST, a reply that can't be read as an or
 request failure. Cancel-all reads the open orders, then cancels each by its id, in order,
 once, and after a failed cancel still tries the rest; an open order whose id or record can't be
 read is counted, not cancelled. Then it raises ``CancelAllError`` for a failed cancel or a
-counted order. Nothing is logged in place of raising, and every
-request is answered by the suite mock.
+counted order. Nothing is logged in place of raising, and every request is answered by the
+suite mock.
 """
 
 from typing import Any

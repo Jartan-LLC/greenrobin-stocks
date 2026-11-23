@@ -51,8 +51,8 @@ class UnusableCryptoDataError(GreenrobinStocksError):
 
     Attributes:
         symbol: The symbol of the order, as the caller gave it.
-        pair_id: The pair's id once the pair is read; ``None`` for the account's or the
-            pair's own id.
+        pair_id: The pair's id once the pair is read; ``None`` when ``field`` is
+            ``"CryptoAccount.id"`` or ``"CurrencyPair.id"``.
         field: The model and field that can't be used, such as
             ``"CurrencyPair.min_order_price_increment"`` or ``"CryptoQuote.bid_price"``.
         reason: Why: ``"is absent"`` for an id, ``"is absent, zero or negative"``,

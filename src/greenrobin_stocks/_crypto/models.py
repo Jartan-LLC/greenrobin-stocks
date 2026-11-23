@@ -202,7 +202,8 @@ class CryptoOrder(Model):
             ``CurrencyPair``'s ``id``.
         side: The order's side, as text: ``"buy"`` or ``"sell"``.
         type: The order's type, as text: ``"market"`` or ``"limit"``.
-        state: The order's state, as text, such as ``"unconfirmed"`` or ``"filled"``.
+        state: The order's state, as text, such as ``"queued"`` or ``"filled"``, two of the
+            states 3.4.16's crypto order docstrings list.
         time_in_force: The order's time in force, as text, such as ``"gtc"``.
         price: The order's price, an exact ``Decimal``.
         quantity: The quantity ordered, an exact ``Decimal``.
