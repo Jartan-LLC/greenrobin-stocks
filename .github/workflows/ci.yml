@@ -231,6 +231,8 @@ jobs:
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
 
+      # Not `make test`: its coverage floor was measured on Linux with the locked
+      # dependencies, and these legs check that the suite passes, not its total.
       - run: pytest -m "not integration" -v
 
   docs:

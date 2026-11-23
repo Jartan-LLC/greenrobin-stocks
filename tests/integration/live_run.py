@@ -154,7 +154,9 @@ def report_method(item: pytest.Item) -> str:
     return name.removeprefix("test_")
 
 
-def scrub_report(item: pytest.Item, call: pytest.CallInfo[None], report: pytest.TestReport) -> None:
+def scrub_report(
+    item: pytest.Item, call: pytest.CallInfo[None], test_report: pytest.TestReport
+) -> None:
     """Keep an integration item's report to report terms; leave any other report as it is.
 
     Every captured section goes, and a failure's text becomes its failure line, which is
@@ -162,11 +164,11 @@ def scrub_report(item: pytest.Item, call: pytest.CallInfo[None], report: pytest.
     """
     if item.get_closest_marker("integration") is None:
         return
-    report.sections = []
-    if not report.failed:
+    test_report.sections = []
+    if not test_report.failed:
         return
     method = report_method(item)
     excinfo = call.excinfo
     line = f"{method}: failed" if excinfo is None else failure_line(method, excinfo.value)
-    report.longrepr = line
+    test_report.longrepr = line
     emit(item.config, line)

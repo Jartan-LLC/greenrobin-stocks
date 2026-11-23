@@ -5,16 +5,16 @@ differ between a base commit and the working tree, committed or not (``git diff 
 --no-renames``, so a moved file counts at its old path and its new one), and the untracked
 files under ``src/``. The base is the commit the local tag :data:`PASSED_TAG` names, which a
 passing run moves to the commit it ran on; without the tag, the newest release tag; without
-either, every section runs. An uncommitted edit counts, so a run covers the code it runs, and
-the next run chooses that edit's sections again once it is committed. :data:`SECTIONS_BY_PATH`
-maps each path to the sections it reaches. A path under ``src/`` the table doesn't name reaches
-every section, and ``pyproject.toml`` reaches every section only when its committed
-``[project].dependencies`` changed. ``--only`` replaces the choice. The read-only checks,
-:attr:`GateSection.READS`, run whatever is chosen.
+either, every section runs. An uncommitted edit counts, so a run covers the code it runs.
+:data:`SECTIONS_BY_PATH` maps each path to the sections it reaches. A path under ``src/`` the
+table doesn't name reaches every section, and ``pyproject.toml`` reaches every section only
+when its committed ``[project].dependencies`` changed. ``--only`` replaces the choice. The
+read-only checks, :attr:`GateSection.READS`, run whatever is chosen.
 
-The tool never pushes the tag. It moves it only after a run that exits 0 and ran every
-section the changes chose, so a run narrowed by ``--only`` leaves the next run's base where
-it was.
+The tool never pushes the tag. It moves it only after a run that exits 0, ran every section
+the changes chose and ran on a tree whose tracked files have no uncommitted edits, so a run
+narrowed by ``--only``, or one that ran with an edit later discarded, leaves the next run's
+base where it was.
 """
 
 import subprocess
@@ -259,6 +259,8 @@ def read_selection(only: Iterable[GateSection], git: Git = run_git) -> Selection
 def record_pass(selection: Selection, git: Git = run_git) -> str:
     """Move :data:`PASSED_TAG` to the commit a passing run ran on, when it ran every section.
 
+    The tag stays where it is while a tracked file has uncommitted edits.
+
     Args:
         selection: The run's selection.
         git: Runs ``git`` in the checkout.
@@ -271,6 +273,13 @@ def record_pass(selection: Selection, git: Git = run_git) -> str:
     if selection.left_out:
         names = ", ".join(section.value for section in in_order(selection.left_out))
         return f"{PASSED_TAG} not moved: --only left out {names}"
+    # The run passed on HEAD plus the edits; tagging HEAD would let a discarded edit hide
+    # its sections from the next run.
+    edits = git(["status", "--porcelain", "--untracked-files=no"])
+    if edits is None:
+        return f"{PASSED_TAG} not moved: git status failed"
+    if edits.strip():
+        return f"{PASSED_TAG} not moved: uncommitted edits"
     if git(["tag", "--force", PASSED_TAG, selection.head]) is None:
         return f"{PASSED_TAG} not moved: git tag failed"
     return f"{PASSED_TAG} moved to {selection.head[:12]}"

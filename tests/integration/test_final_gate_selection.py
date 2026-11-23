@@ -261,6 +261,32 @@ def test_a_pass_moves_the_tag_to_the_commit_the_run_started_on(repository: Repos
     assert repository.git("rev-parse", f"{PASSED_TAG}^{{commit}}").strip() == selection.head
 
 
+@pytest.mark.parametrize("staged", [False, True], ids=["unstaged", "staged"])
+def test_a_pass_with_uncommitted_edits_leaves_the_tag_where_it_is(
+    repository: Repository, staged: bool
+) -> None:
+    passed = repository.commit()
+    repository.git("tag", PASSED_TAG, passed)
+    repository.commit(f"{SRC}/_stock_orders/s.py")
+    repository.write(f"{SRC}/_banking/a.py", "x = 2\n")
+    if staged:
+        repository.git("add", f"{SRC}/_banking/a.py")
+    selection = read_selection((), repository.runner())
+
+    line = record_pass(selection, repository.runner())
+
+    assert line == f"{PASSED_TAG} not moved: uncommitted edits"
+    assert repository.git("rev-parse", f"{PASSED_TAG}^{{commit}}").strip() == passed
+
+
+def test_an_untracked_file_doesnt_keep_a_pass_from_moving_the_tag(repository: Repository) -> None:
+    repository.git("tag", PASSED_TAG)
+    repository.write(f"{SRC}/_banking/new.py")
+    selection = read_selection((), repository.runner())
+
+    assert record_pass(selection, repository.runner()).startswith(f"{PASSED_TAG} moved to")
+
+
 def test_without_git_every_section_runs_and_no_pass_is_recorded() -> None:
     def no_git(arguments: Sequence[str]) -> str | None:
         return None
@@ -286,7 +312,7 @@ class ScriptedGit:
                 return f"{self.HEAD}\n"
             case "diff":
                 return f"{SRC}/_stock_orders/s.py\n"
-            case "ls-files" | "tag":
+            case "ls-files" | "status" | "tag":
                 return ""
             case _:
                 return None

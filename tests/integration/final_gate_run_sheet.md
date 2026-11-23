@@ -83,10 +83,11 @@ ones its step lines print, and an offline test checks them against the tool's st
   replaces the choice.
 
   A run that exits 0 then prints `final-gate-passed moved to <commit>`: the tag moves to the
-  commit it ran on, so the next run checks only what changed since; an edit still uncommitted
-  during the run counts again once it is committed. The tool never pushes it. It prints
-  `final-gate-passed not moved: <reason>` instead when `--only` left out a section the changes
-  chose, or git couldn't be read.
+  commit it ran on, so the next run checks only what changed since. The tool never pushes it.
+  It prints `final-gate-passed not moved: <reason>` instead when `--only` left out a section
+  the changes chose, a tracked file has uncommitted edits (`uncommitted edits`: the run didn't
+  run that commit alone, so the next run chooses the edits' sections again), or git couldn't
+  be read.
 - After the account reads, one confirmation screen shows the gate account (its type and
   number masked as `{id}`, and whether `--account` named it), the recent day-trade count, the
   base the changes were read from and each chosen section with the paths that chose it, each
