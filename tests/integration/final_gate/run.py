@@ -1438,7 +1438,8 @@ class _Run:
         raise _Refused(exc)
 
     def stop_on(self, step: Step, exc: Exception) -> NoReturn:
-        # The gate refuses every order request in #90's step, so nothing can be left open.
+        # The gate refuses every order request in the no-crypto-account check, so nothing can
+        # be left open.
         raise self._record_failure(step, exc, possibly_open=False)
 
     def rest(

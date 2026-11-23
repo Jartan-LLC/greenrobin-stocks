@@ -92,7 +92,7 @@ class Screen:
 
 @dataclass(frozen=True)
 class OrderCall:
-    """An order method call shown in place of a request, for #90's check.
+    """An order method call shown in place of a request, for the no-crypto-account check.
 
     Attributes:
         method: The ``Client`` method's name.
@@ -316,7 +316,7 @@ def request_screen(request: httpx2.Request, screen: Screen) -> list[str]:
 
 
 def call_screen(call: OrderCall, screen: Screen) -> list[str]:
-    """Build the approval screen for #90's call, for which the library builds no request.
+    """Build the no-crypto-account check's approval screen, for a call that builds no request.
 
     Args:
         call: The order method and its arguments.

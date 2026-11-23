@@ -1,8 +1,9 @@
-"""The final-gate tool's crypto section: #90's check without a crypto account, the orders with one.
+"""The final-gate tool's crypto section: a check without a crypto account, the orders with one.
 
 The crypto account read alone decides, since the tool keeps nothing between runs. With no
-crypto account, #90's check takes every safeguard on the crypto limit buy a library without
-#90's fix would send, then shows the call itself: the fixed library builds no request to show.
+crypto account, the no-crypto-account check (#90) takes every safeguard on the crypto limit buy
+a library without that fix would send, then shows the call itself: the fixed library builds no
+request to show.
 On the owner's approval it calls the method with the gate refusing every order request, so the
 library raising its no-crypto-account error before sending is the proof, and anything else
 stops the run. The crypto orders then read ``parked``. With a crypto account, the crypto limit
@@ -54,10 +55,11 @@ RAISED_BEFORE_SENDING: Final = "raised before sending"
 NOT_APPLICABLE: Final = Outcome("not applicable, crypto account exists", Ran.RULED_OUT)
 ACCOUNT_NOT_READ: Final = "crypto account not read"
 NO_CRYPTO_ACCOUNT_ANSWERED: Final = "order answer without a crypto account"
-"""The stop's cause when #90's call returns: the library sent an order, or claims it did."""
+"""The stop's cause when the no-crypto-account check's call returns: the library sent an
+order, or claims it did."""
 
 ORDER_METHOD: Final = "order_buy_crypto_limit"
-"""The method #90's check calls, which its screen names."""
+"""The method the no-crypto-account check calls, which its screen names."""
 
 _ONE: Final = Decimal(1)
 
@@ -172,7 +174,8 @@ class CryptoSection:
         """Give each crypto row's runner, which returns the row's outcome.
 
         Returns:
-            #90's check, the crypto limit buy and the crypto round trip, by row.
+            The no-crypto-account check, the crypto limit buy and the crypto round trip, by
+            row.
         """
         return {
             NO_CRYPTO_ACCOUNT_CHECK: self._no_crypto_account_check,
