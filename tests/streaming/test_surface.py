@@ -5,10 +5,12 @@ whole-surface test (``tests/client/test_surface.py``) also checks the method and
 exported classes against the convention, and the two clients' parity, with no edit.
 """
 
+import copy
 import importlib
 import inspect
+import pickle
 import pkgutil
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 from unittest import mock
 
@@ -120,6 +122,29 @@ def test_each_own_exception_derives_from_the_library_base(name: str):
 
 def test_the_unknown_symbols_exception_is_caught_as_unknown_symbol_error():
     assert issubclass(UnknownQuoteSymbolsError, UnknownSymbolError)
+
+
+COPIES: dict[str, Callable[[UnknownQuoteSymbolsError], UnknownQuoteSymbolsError]] = {
+    "pickle": lambda exc: pickle.loads(pickle.dumps(exc)),  # noqa: S301 -- our own bytes
+    "copy": copy.copy,
+    "deepcopy": copy.deepcopy,
+}
+
+
+@pytest.mark.parametrize("copier", COPIES.values(), ids=list(COPIES))
+def test_the_unknown_symbols_exception_survives_pickle_and_copy(
+    copier: Callable[[UnknownQuoteSymbolsError], UnknownQuoteSymbolsError],
+):
+    error = UnknownQuoteSymbolsError(["ZZZZ", "YYYY"])
+
+    copied = copier(error)
+
+    assert type(copied) is UnknownQuoteSymbolsError
+    assert str(copied) == (
+        "Robinhood doesn't know these symbols, so nothing was subscribed: ZZZZ, YYYY"
+    )
+    assert copied.args == error.args
+    assert (copied.symbols, copied.symbol) == (("ZZZZ", "YYYY"), "ZZZZ")
 
 
 def test_the_timeout_is_caught_apart_from_the_ended_exception():
