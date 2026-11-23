@@ -1,6 +1,6 @@
 """The account documents: the document list and the downloads.
 
-This sub-package holds the ``Document`` model and the three document methods of
+This sub-package holds the ``Document`` model and the document methods of
 ``SyncMethods`` and ``AsyncMethods``, each guarded and one line over a routine of
 ``routines.py``. ``files.py`` decides where a file goes and holds the one callable that
 writes it. Only ``Document`` is exported from the package.

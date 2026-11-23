@@ -126,8 +126,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols``, one of its items or ``name`` isn't a ``str``;
                 nothing is sent.
-            ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing
-                is sent.
+            ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
+                empty; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             UnknownWatchlistError: No list has the name; nothing is posted. Not checked
                 when ``input_symbols`` is empty.
@@ -169,8 +169,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols``, one of its items or ``name`` isn't a ``str``;
                 nothing is sent.
-            ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing
-                is sent.
+            ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
+                empty; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             UnknownWatchlistError: No list has the name; nothing is posted. Not checked
                 when ``input_symbols`` is empty.
@@ -357,8 +357,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols``, one of its items or ``name`` isn't a ``str``;
                 nothing is sent.
-            ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing
-                is sent.
+            ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
+                empty; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             UnknownWatchlistError: No list has the name; nothing is posted. Not checked
                 when ``input_symbols`` is empty.
@@ -402,8 +402,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols``, one of its items or ``name`` isn't a ``str``;
                 nothing is sent.
-            ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing
-                is sent.
+            ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
+                empty; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             UnknownWatchlistError: No list has the name; nothing is posted. Not checked
                 when ``input_symbols`` is empty.

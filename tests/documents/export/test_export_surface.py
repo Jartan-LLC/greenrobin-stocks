@@ -46,7 +46,7 @@ MIXINS = [
 ]
 
 PACKAGE = Path(_export.__file__).parent
-# The slot roots, and two crypto modules for their URLs: the crypto slot has no read that
+# The slot roots, and the crypto modules for their URLs: the crypto slot has no read that
 # returns its order or currency-pair pages unbuilt, so the export reads those pages itself
 # through paginate and builds only what it writes.
 PROVIDERS = {

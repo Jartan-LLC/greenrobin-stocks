@@ -152,5 +152,5 @@ def edit_body(list_id: str, instrument_id: str, operation: str) -> dict[str, Any
 
 
 def edit_reply(number: int) -> dict[str, Any]:
-    """A synthetic edit reply; no capture shows the real one's fields."""
+    """A synthetic edit reply; the real one's fields aren't known."""
     return {"id": f"ed170000-0000-4000-8000-00000000000{number}", "synthetic": number}

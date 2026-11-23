@@ -120,7 +120,7 @@ def test_document_is_exported_from_the_package():
     assert Document.__module__.startswith("greenrobin_stocks._documents._account_documents")
 
 
-# One composition over the three sub-packages
+# One composition over the sub-packages
 
 
 def test_the_mixins_derive_from_the_three_sub_packages_in_order():

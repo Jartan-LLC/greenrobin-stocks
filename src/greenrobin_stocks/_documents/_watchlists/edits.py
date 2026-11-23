@@ -33,8 +33,8 @@ def edit_symbols(
     Raises:
         TypeError: ``input_symbols``, an item of it, or ``name`` isn't a ``str``; nothing
             is sent.
-        ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing is
-            sent.
+        ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
+            empty; nothing is sent.
         UnknownSymbolsError: Robinhood doesn't know some symbols; nothing is posted.
     """
     symbols = normalize_symbols(input_symbols)

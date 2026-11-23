@@ -14,10 +14,10 @@ only. It fills the five names every slot has, which the composition
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
+The slot is composed from sub-packages, each with its own mixins and ``__all__``:
 ``_account_documents`` (the document list and downloads), ``_watchlists`` (watchlist reads
 and edits) and ``_export`` (the CSV export). This module is their only composition: the
-mixins derive from the three sub-packages' mixins in that order, and ``__all__`` merges their
+mixins derive from the sub-packages' mixins in that order, and ``__all__`` merges their
 lists in the same order. Importing fails, naming the member or class, when two sub-packages
 define the same member, a sub-package defines a member the core base has, or two
 sub-packages export the same class.

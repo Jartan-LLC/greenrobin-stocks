@@ -1,6 +1,6 @@
-"""Where each export writes and what it returns, by the rules the three exports share.
+"""Where each export writes and what it returns, by the rules the exports share.
 
-Each case runs the three exports over an empty history, so the file holds the header only.
+Each case runs every export over an empty history, so the file holds the header only.
 """
 
 import datetime

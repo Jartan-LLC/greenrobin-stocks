@@ -175,7 +175,7 @@ def test_each_class_is_exported_from_the_package(name: str):
     assert cls.__module__.startswith("greenrobin_stocks._documents._watchlists.")
 
 
-# The two name errors
+# The name errors
 
 
 @pytest.mark.parametrize(

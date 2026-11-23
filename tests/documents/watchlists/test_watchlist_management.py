@@ -630,7 +630,7 @@ def test_the_twins_share_a_docstring(name: str):
     assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
 
 
-# The area's own two URLs
+# The area's own URLs
 
 
 def test_the_management_urls_are_robinhoods_lists_endpoints():

@@ -111,6 +111,6 @@ class WatchlistItem(Model):
 class WatchlistEdit(Model):
     """Robinhood's reply to one symbol added to or removed from a watchlist.
 
-    No field is declared: no capture shows what the reply holds, so all of it is in
-    ``.raw``.
+    No field is declared, because the fields of Robinhood's reply aren't known; the whole
+    reply is in ``.raw``.
     """

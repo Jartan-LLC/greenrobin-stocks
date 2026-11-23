@@ -1,6 +1,6 @@
 """The CSV export: completed stock, option and crypto orders as CSV.
 
-This sub-package holds the three export methods of ``SyncMethods`` and ``AsyncMethods``,
+This sub-package holds the export methods of ``SyncMethods`` and ``AsyncMethods``,
 each guarded and one line over a routine of ``routines.py``. ``files.py`` decides where the
 CSV goes and holds the one callable that writes it; ``rows.py`` decides which orders are
 written and their cells. It exports nothing.
@@ -67,10 +67,10 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one
-                ending in a separator; nothing is sent.
-            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
-                nothing is sent and nothing is created.
+                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
+                letter case, or one ending in a separator; nothing is sent.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
+                or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -125,10 +125,10 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one
-                ending in a separator; nothing is sent.
-            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
-                nothing is sent and nothing is created.
+                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
+                letter case, or one ending in a separator; nothing is sent.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
+                or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -175,10 +175,10 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
-                ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one ending
-                in a separator; nothing is sent.
-            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
-                nothing is sent and nothing is created.
+                ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any letter
+                case, or one ending in a separator; nothing is sent.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
+                or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -242,10 +242,10 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one
-                ending in a separator; nothing is sent.
-            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
-                nothing is sent and nothing is created.
+                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
+                letter case, or one ending in a separator; nothing is sent.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
+                or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -300,10 +300,10 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one
-                ending in a separator; nothing is sent.
-            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
-                nothing is sent and nothing is created.
+                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
+                letter case, or one ending in a separator; nothing is sent.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
+                or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -350,10 +350,10 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
-                ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one ending
-                in a separator; nothing is sent.
-            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
-                nothing is sent and nothing is created.
+                ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any letter
+                case, or one ending in a separator; nothing is sent.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
+                or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
