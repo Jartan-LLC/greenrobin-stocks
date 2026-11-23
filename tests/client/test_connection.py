@@ -215,6 +215,30 @@ class StalledWrites(SyncStream):
         raise httpcore2.WriteTimeout("timed out")
 
 
+class AsyncStalledWrites(AsyncStream):
+    """``StalledWrites`` for an ``AsyncClient``: a write with no timeout waits ``LIMIT``.
+
+    No caller's bound can end that wait, since the close a cancellation starts writes to the
+    same peer, so it fails the case at ``LIMIT`` rather than hanging it.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stalled = False
+        self.timeouts: list[float | None] = []
+
+    async def write(self, buffer: bytes, timeout: float | None = None) -> None:  # noqa: ASYNC109 -- httpcore2's AsyncNetworkStream signature
+        if not self.stalled:
+            await super().write(buffer, timeout)
+            return
+        self.timeouts.append(timeout)
+        if timeout is None:
+            await asyncio.sleep(LIMIT)
+            msg = "a write with no timeout waits for as long as the peer stalls"
+            raise AssertionError(msg)
+        raise httpcore2.WriteTimeout("timed out")
+
+
 class FailingWrites(AsyncStream):
     """An ``AsyncClient`` stream whose writes fail once ``failing`` is set; reads still wait."""
 
@@ -700,6 +724,51 @@ def test_closing_a_clients_connection_whose_peer_takes_no_writes_ends_at_the_wri
     stream.stalled = True
 
     run_sync(side.state, close_connection(connection, 1000, ""))
+
+    assert stream.timeouts == [_write_bound(side.state)]
+    assert stream.closes >= 1
+
+
+def test_an_async_send_the_peer_never_takes_fails_at_the_write_bound_and_later_waits_raise():
+    stream = AsyncStalledWrites()
+    side = peer("async", stream=stream)
+
+    def routine() -> Routine[list[object]]:
+        connection = yield from opened(side.state)
+        stream.stalled = True
+        outcomes: list[object] = []
+        try:
+            try:
+                yield from send_message(connection, '{"type":"KEEPALIVE","channel":0}')
+            except WebSocketNetworkError as exc:
+                outcomes.append(type(exc))
+            try:
+                outcomes.append((yield from receive_message(connection, BOUND)))
+            except WebSocketNetworkError as exc:
+                outcomes.append(type(exc))
+        finally:
+            yield from close_connection(connection, 1000, "")
+        return outcomes
+
+    assert asyncio.run(run_async(side.state, routine())) == [
+        WebSocketNetworkError,
+        WebSocketNetworkError,
+    ]
+    assert stream.timeouts
+    assert set(stream.timeouts) == {_write_bound(side.state)}
+    assert stream.closes >= 1
+
+
+def test_closing_an_async_connection_whose_peer_takes_no_writes_ends_at_the_write_bound():
+    stream = AsyncStalledWrites()
+    side = peer("async", stream=stream)
+
+    def routine() -> Routine[None]:
+        connection = yield from opened(side.state)
+        stream.stalled = True
+        yield from close_connection(connection, 1000, "")
+
+    asyncio.run(run_async(side.state, routine()))
 
     assert stream.timeouts == [_write_bound(side.state)]
     assert stream.closes >= 1

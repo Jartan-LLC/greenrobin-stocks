@@ -181,10 +181,11 @@ class _SyncReads:
 class _AsyncReads:
     """The network stream as httpx2's session reads it, counting each change of reading."""
 
-    def __init__(self, stream: _AsyncStream) -> None:
+    def __init__(self, stream: _AsyncStream, write_timeout: float | None) -> None:
         self.reading = False
         self.changes = 0
         self._stream = stream
+        self._write_timeout = write_timeout
 
     def _mark(self, *, reading: bool) -> None:
         self.reading = reading
@@ -199,8 +200,17 @@ class _AsyncReads:
             self._mark(reading=False)
 
     async def write(self, buffer: bytes, timeout: float | None = None) -> None:  # noqa: ASYNC109 -- httpcore2's network stream signature
-        """Write to the stream."""
-        await self._stream.write(buffer, timeout)
+        """Write to the stream within ``timeout``, else the write timeout it was given.
+
+        As on ``_SyncReads``: httpx2's session writes with no timeout, and a caller's own
+        bound can't end a stalled write, since the close its cancellation starts writes to
+        the same peer. A write that times out raises ``WriteError``, which the session
+        handles as on the sync side.
+        """
+        try:
+            await self._stream.write(buffer, self._write_timeout if timeout is None else timeout)
+        except httpcore2.WriteTimeout as exc:
+            raise httpcore2.WriteError(str(exc)) from exc
 
     async def aclose(self) -> None:
         """Close the stream."""
@@ -419,9 +429,15 @@ class AsyncConnection:
     of the waits.
     """
 
-    def __init__(self, stream: _AsyncStream, response: httpx2.Response) -> None:
-        """Hold a session on ``stream``, the 101 ``response``'s, open in a task that pumps it."""
-        self._reads = _AsyncReads(stream)
+    def __init__(
+        self, stream: _AsyncStream, response: httpx2.Response, write_timeout: float | None
+    ) -> None:
+        """Hold a session on ``stream``, the 101 ``response``'s, open in a task that pumps it.
+
+        Each write to ``stream`` that takes longer than ``write_timeout`` seconds fails;
+        ``None`` lets it wait for as long as the peer takes.
+        """
+        self._reads = _AsyncReads(stream, write_timeout)
         self._response = response
         # httpx2 types the stream as httpcore2's class; the wrapper only has its methods.
         self._session = AsyncWebSocketSession(
@@ -629,7 +645,8 @@ async def open_async(
         return response
     try:
         stream = _network_stream(response, request)
-        return AsyncConnection(cast("_AsyncStream", stream), response)
+        write_timeout = cast("float | None", request.extensions["timeout"]["write"])
+        return AsyncConnection(cast("_AsyncStream", stream), response, write_timeout)
     except BaseException:
         await response.aclose()
         raise
