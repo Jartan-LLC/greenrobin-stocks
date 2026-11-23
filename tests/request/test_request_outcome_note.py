@@ -157,3 +157,14 @@ def test_a_post_sends_a_form_as_a_form(client: Client, http: HttpMock):
 
     assert answer == Answer(204, None)
     assert [c.request.content for c in http.calls] == [b"amount=1"]
+
+
+def test_a_post_sends_its_query_and_notes_a_failure_with_one(client: Client, http: HttpMock):
+    http.post(URL, query={"synthetic": "1"}, status=502, json=REFUSAL)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        post(client, params={"synthetic": "1"}, json=JSON_PAYLOAD)
+
+    assert notes(raised.value) == [NOTE]
+    assert raised.value.url == URL
+    assert [str(c.request.url) for c in http.calls] == [f"{URL}?synthetic=1"]

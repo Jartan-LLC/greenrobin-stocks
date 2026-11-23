@@ -37,10 +37,11 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     return Answer(response.status_code, value)
 
 
-def post_noting_outcome(
+def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, plus the outcome
     state: ClientState,
     url: str,
     *,
+    params: QueryParams | None = None,
     json: JSONValue | None = None,
     data: FormData | None = None,
     outcome: str,
@@ -56,7 +57,8 @@ def post_noting_outcome(
 
     Args:
         state: The client's state.
-        url: The URL to POST to.
+        url: The URL to POST to; its own query is kept.
+        params: Query parameters, each replacing a key of the URL's own query.
         json: A body sent as JSON.
         data: A body sent as a form; not with ``json``.
         outcome: What Robinhood may have done, a lowercase clause with no full stop.
@@ -70,7 +72,9 @@ def post_noting_outcome(
     """
     try:
         return (
-            yield from exchange(state, "POST", url, params=None, json=json, data=data, hooked=True)
+            yield from exchange(
+                state, "POST", url, params=params, json=json, data=data, hooked=True
+            )
         )
     except RequestFailedError as error:
         refused = (
