@@ -72,6 +72,8 @@ class SyncMethods(SyncCore):
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
+            UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
+                is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status (an instrument URL answered 404 included), says how.
@@ -130,6 +132,8 @@ class SyncMethods(SyncCore):
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
+            UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
+                is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status, says how.
@@ -180,6 +184,8 @@ class SyncMethods(SyncCore):
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
+            UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
+                is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status, says how.
@@ -247,6 +253,8 @@ class AsyncMethods(AsyncCore):
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
+            UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
+                is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status (an instrument URL answered 404 included), says how.
@@ -305,6 +313,8 @@ class AsyncMethods(AsyncCore):
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
+            UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
+                is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status, says how.
@@ -355,6 +365,8 @@ class AsyncMethods(AsyncCore):
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is sent and nothing is created.
             OSError: The file couldn't be written.
+            UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
+                is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status, says how.

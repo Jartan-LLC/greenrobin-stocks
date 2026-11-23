@@ -11,6 +11,7 @@ event loop.
 import csv
 import datetime
 import errno
+import io
 import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -85,18 +86,21 @@ def csv_saver(
     """Return a callable that writes the CSV at ``target`` and returns ``target``.
 
     The callable replaces any file at ``target`` with ``header`` then ``rows`` in
-    ``csv.writer``'s default dialect, UTF-8. It creates no directory: a folder that went
-    away after ``csv_locator``'s check raises ``FileNotFoundError``. The file is emptied
-    when opened, so a write that fails part-way, on a full disk say, leaves it partial. It
-    isn't written to a temporary file and renamed, because the temporary file is created
-    owner-only, so the CSV's mode would change.
+    ``csv.writer``'s default dialect, UTF-8. It encodes the whole CSV before opening
+    ``target``, so a cell that can't be encoded, such as a lone surrogate, raises
+    ``UnicodeEncodeError`` with ``target`` untouched. It creates no directory: a folder that
+    went away after ``csv_locator``'s check raises ``FileNotFoundError``. The file is
+    emptied when opened, so a write that fails part-way, on a full disk say, leaves it
+    partial. It isn't written to a temporary file and renamed, because the temporary file
+    is created owner-only, so the CSV's mode would change.
     """
 
     def save() -> Path:
-        with target.open("w", newline="", encoding="utf-8") as file:
-            writer = csv.writer(file)
-            writer.writerow(header)
-            writer.writerows(rows)
+        text = io.StringIO(newline="")
+        writer = csv.writer(text)
+        writer.writerow(header)
+        writer.writerows(rows)
+        target.write_bytes(text.getvalue().encode("utf-8"))
         return target
 
     return save

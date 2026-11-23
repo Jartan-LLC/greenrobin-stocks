@@ -1,5 +1,6 @@
 """The stock export's rows, cells and symbol lookups."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -439,6 +440,30 @@ def test_a_failed_read_raises_and_leaves_the_target_as_it_was(
     if isinstance(raised.value, RequestRefusedError):
         assert raised.value.status == 500
         assert raised.value.body == "synthetic"
+    if existing:
+        assert target.read_bytes() == b"kept,as,it,was\r\n"
+    else:
+        assert files_under(tmp_path) == []
+
+
+# A cell that can't be encoded raises before the target is opened
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["new", "existing"])
+def test_a_cell_that_cant_be_encoded_raises_and_leaves_the_target_as_it_was(
+    client: Client, http: HttpMock, tmp_path: Path, existing: bool
+):
+    # json.dumps escapes the lone surrogate, which the reply's decoding turns back into one.
+    reply = json.dumps(page([stock_order(1, side="\ud800")]))
+    http.get(ORDERS_URL, body=reply, headers={"Content-Type": "application/json"})
+    register_symbols(http, {ID_1: "AAA"})
+    target = tmp_path / "stocks.csv"
+    if existing:
+        target.write_bytes(b"kept,as,it,was\r\n")
+
+    with pytest.raises(UnicodeEncodeError):
+        client.export_completed_stock_orders(tmp_path, file_name="stocks")
+
     if existing:
         assert target.read_bytes() == b"kept,as,it,was\r\n"
     else:
