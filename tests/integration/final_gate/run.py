@@ -1039,7 +1039,7 @@ class _Run:
     def _open_lot(self) -> tuple[str, TaxLot]:
         for held in self._positions(NO_LOT):
             available = held.shares_available_for_sells
-            if held.symbol is None or available is None or fitting_position([held]) is None:
+            if not held.symbol or available is None or available < 1:
                 continue
             lot = fitting_lot(self._lots(held.symbol), available)
             if lot is not None:

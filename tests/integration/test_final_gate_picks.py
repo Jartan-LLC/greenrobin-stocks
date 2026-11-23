@@ -38,6 +38,7 @@ from tests.integration.final_gate.picks import (
     off_tick_pair,
     pick_call,
     pick_leg,
+    pick_off_tick_pair,
     spread_leg,
 )
 from tests.integration.final_gate.run import NO_XSP_OPTION, RunArguments, run
@@ -213,12 +214,15 @@ def test_a_spread_whose_bought_leg_has_no_market_data_picks_no_leg_with_the_reas
 
 
 class FailingChains:
-    """A client stand-in whose chain read raises ``error``."""
+    """A client stand-in whose chain and options reads raise ``error``."""
 
     def __init__(self, error: Exception) -> None:
         self.error = error
 
     def get_chains(self, symbol: str) -> Any:
+        raise self.error
+
+    def find_options_by_expiration(self, *args: object, **kwargs: object) -> Any:
         raise self.error
 
 
@@ -272,6 +276,20 @@ def test_a_failed_chain_read_picks_no_contract_with_its_error_kind() -> None:
         None,
         "no usable contract: read failed, RequestRefusedError, status 404",
     )
+
+
+def test_a_failed_options_read_picks_neither_off_tick_leg_with_its_error_kind() -> None:
+    error = RequestRefusedError(method="GET", url=f"{API}/options/", status=404, body="")
+    roles = ("bought leg", "sold leg")
+
+    picks = pick_off_tick_pair(
+        cast("Client", FailingChains(error)), roles, quoted("600", "9.00", "9.20").option
+    )
+
+    assert [(pick.role, pick.value, pick.why) for pick in picks] == [
+        (role, None, "no usable contract: read failed, RequestRefusedError, status 404")
+        for role in roles
+    ]
 
 
 def test_a_session_that_cant_be_renewed_during_a_pick_is_raised() -> None:

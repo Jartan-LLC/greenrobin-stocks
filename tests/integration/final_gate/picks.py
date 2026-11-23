@@ -23,7 +23,7 @@ import datetime
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final
+from typing import Final, TypeVar
 
 from greenrobin_stocks import Client, FullLoginRequiredError, OptionInstrument, QuotedOption
 from tests.integration.final_gate.option_reads import Contract, contract_of
@@ -35,6 +35,8 @@ from tests.integration.final_gate.safeguards import (
     spread_price,
     spread_quote,
 )
+
+_T = TypeVar("_T")
 
 DEFAULT_STOCK: Final = "SPY"
 """The stock of the stock roles: a large, heavily traded fund."""
@@ -278,19 +280,18 @@ def pick_off_tick_pair(
     contract = contract_of(bought)
     if contract is None:
         return _none_of(roles, INCOMPLETE)
-    try:
+
+    def pick() -> tuple[Pick, Pick]:
         found = client.find_options_by_expiration(
             contract.symbol, contract.expiration_date, option_type=contract.option_type
         )
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return _none_of(roles, f"read failed, {error_kind(exc)}")
-    quoted = [result for result in found if isinstance(result, QuotedOption)]
-    pair = off_tick_pair(quoted, contract)
-    if pair is None:
-        return _none_of(roles, NO_OFF_TICK_PAIR)
-    return _picked(roles[0], pair[0], OFF_TICK_WHY), _picked(roles[1], pair[1], OFF_TICK_WHY)
+        quoted = [result for result in found if isinstance(result, QuotedOption)]
+        pair = off_tick_pair(quoted, contract)
+        if pair is None:
+            return _none_of(roles, NO_OFF_TICK_PAIR)
+        return _picked(roles[0], pair[0], OFF_TICK_WHY), _picked(roles[1], pair[1], OFF_TICK_WHY)
+
+    return _reading(pick, lambda reason: _none_of(roles, reason))
 
 
 def _series(
@@ -345,7 +346,7 @@ def pick_call(client: Client, role: str, symbol: str, today: datetime.date) -> P
         picked = far_call(on_chain)
         return unusable(role, NO_CALL) if picked is None else _picked(role, picked, CALL_WHY)
 
-    return _reading(role, pick)
+    return _reading(pick, lambda reason: unusable(role, reason))
 
 
 def pick_leg(client: Client, role: str, bought: OptionInstrument) -> Pick:
@@ -380,16 +381,16 @@ def pick_leg(client: Client, role: str, bought: OptionInstrument) -> Pick:
         picked = spread_leg(quoted, own[0])
         return unusable(role, NO_LEG) if picked is None else _picked(role, picked, LEG_WHY)
 
-    return _reading(role, pick)
+    return _reading(pick, lambda reason: unusable(role, reason))
 
 
-def _reading(role: str, pick: Callable[[], Pick]) -> Pick:
+def _reading(pick: Callable[[], _T], unread: Callable[[str], _T]) -> _T:
     try:
         return pick()
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return unusable(role, f"read failed, {error_kind(exc)}")
+        return unread(f"read failed, {error_kind(exc)}")
 
 
 def _picked(role: str, result: QuotedOption, why: str) -> Pick:
