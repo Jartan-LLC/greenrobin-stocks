@@ -18,6 +18,21 @@ def _require_str(value: object, argument: str) -> str:
     return value
 
 
+def normalized_mic(mic: str) -> str:
+    """Put a MIC in the form sent and matched, for the caller's value and the listed ones alike.
+
+    Args:
+        mic: A market's MIC, as the caller or Robinhood wrote it.
+
+    Returns:
+        ``mic`` trimmed and upper-cased.
+
+    >>> normalized_mic(" xnys ")
+    'XNYS'
+    """
+    return mic.strip().upper()
+
+
 def checked_market(value: object) -> str:
     """Check a market's MIC; it goes into a URL path, so only letters and digits pass.
 
@@ -39,7 +54,7 @@ def checked_market(value: object) -> str:
     if not _MARKET.fullmatch(market):
         msg = "market must hold only letters and digits"
         raise ValueError(msg)
-    return market.upper()
+    return normalized_mic(market)
 
 
 def checked_direction(value: object) -> str:

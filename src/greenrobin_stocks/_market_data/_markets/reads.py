@@ -8,7 +8,11 @@ catches one.
 import httpx2
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._markets.arguments import checked_direction, checked_market
+from greenrobin_stocks._market_data._markets.arguments import (
+    checked_direction,
+    checked_market,
+    normalized_mic,
+)
 from greenrobin_stocks._market_data._markets.errors import UnknownMarketError
 from greenrobin_stocks._market_data._markets.models import Market, MarketHours, Mover
 from greenrobin_stocks._market_data._markets.urls import MARKETS, MOVERS, market_hours_url
@@ -97,7 +101,7 @@ def _listed_mic(item: JSONValue) -> str | None:
     """
     payload = {"mic": item.get("mic")} if isinstance(item, dict) else item
     mic = build(Market, payload).mic
-    return None if mic is None else mic.strip().upper()
+    return None if mic is None else normalized_mic(mic)
 
 
 def _follow(
