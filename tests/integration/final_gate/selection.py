@@ -17,8 +17,9 @@ the changes chose and ran on a tree whose tracked files have no uncommitted edit
 narrowed by ``--only``, or one that ran with an edit later discarded, leaves the next run's
 base where it was. So does a run in which a step of a chosen section didn't run: skipped,
 held or declined, outside its session or for want of what it needs, a transfer with no answer
-that shows whether it was made, or never reached because its section ended early. Only the crypto steps the account's kind rules out don't count,
-since an account takes one crypto path or the other.
+that shows whether it was made, or never reached because its section ended early. Only the
+crypto steps the account's kind rules out don't count, since an account takes one crypto path
+or the other.
 """
 
 import subprocess

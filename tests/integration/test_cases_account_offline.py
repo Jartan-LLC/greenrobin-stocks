@@ -2,7 +2,7 @@
 
 Each case runs on an autospec stand-in for ``Client``, which records its calls and checks
 their arguments against the real signatures, so nothing is sent and nothing is logged in.
-The checks name only these three modules' cases and entries.
+The checks name only these modules' cases and entries.
 """
 
 from types import ModuleType
@@ -135,7 +135,7 @@ def test_each_case_calls_exactly_its_method_once(
 
 @pytest.mark.parametrize("method", sorted(_SOURCED))
 def test_each_sourced_case_is_declared_with_its_source(method: str) -> None:
-    # GIVEN the three modules' cases
+    # GIVEN these modules' cases
     cases = {case.method: case for _, case in _OWN_CASES}
 
     # THEN the table's sourced read is a case taking its input from the table's source
@@ -190,8 +190,8 @@ def test_each_entry_names_a_public_client_method_with_the_kind_its_name_gives(
     assert entry.kind == _kind_by_name(entry.method)
 
 
-def test_the_three_modules_form_a_registry() -> None:
-    # WHEN the three modules' declarations are built into one registry
+def test_these_modules_form_a_registry() -> None:
+    # WHEN these modules' declarations are built into one registry
     built = Registry(
         tuple(case for _, case in _OWN_CASES),
         tuple(entry for _, entry in _OWN_ENTRIES),

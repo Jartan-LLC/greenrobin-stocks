@@ -413,7 +413,7 @@ def day_trade_count(history: DayTradeHistory) -> int | None:
 
 
 def stock_round_trips_allowed(account_type: str, count: int) -> int:
-    """Give how many of the two stock round trips may run without a fourth day trade.
+    """Give how many of the stock round trips may run without a fourth day trade.
 
     Each stock round trip is one day trade. The four-day-trade rule binds margin accounts
     only; every type other than ``cash`` takes the margin rule.

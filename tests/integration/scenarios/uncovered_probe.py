@@ -58,7 +58,7 @@ def replies(http: HttpMock) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Set all three probes on ``Client``."""
+    """Set every probe on ``Client``."""
     install_probes(config, (NEVER_CALL_PROBE, CASE_PROBE, UNCOVERED_PROBE))
 
 

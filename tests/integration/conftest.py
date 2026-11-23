@@ -21,8 +21,12 @@ from greenrobin_stocks import Client, FullLoginRequiredError
 from tests.integration import live_run
 
 # The final gate's fixtures: pytest finds a conftest's fixtures among its attributes.
-from tests.integration.final_gate_offline import final_gate_scenario as final_gate_scenario  # noqa: PLC0414
-from tests.integration.final_gate_offline import final_gate_setup as final_gate_setup  # noqa: PLC0414
+from tests.integration.final_gate_offline import (
+    final_gate_scenario as final_gate_scenario,  # noqa: PLC0414 -- a fixture, re-exported
+)
+from tests.integration.final_gate_offline import (
+    final_gate_setup as final_gate_setup,  # noqa: PLC0414 -- a fixture, re-exported
+)
 from tests.integration.live_login import SETUP_MESSAGE, SessionStop
 from tests.integration.live_run import CaseRunner, RunConfig
 from tests.integration.report import failure_line
