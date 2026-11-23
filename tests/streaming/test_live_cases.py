@@ -22,7 +22,7 @@ from greenrobin_stocks._models.base import build
 from greenrobin_stocks._streaming import protocol
 from greenrobin_stocks._streaming.models import StockQuoteUpdate
 from tests.conftest import HttpMock
-from tests.integration import registry
+from tests.integration import registry, report
 from tests.integration.cases import streaming
 from tests.integration.registry import CaseContext
 from tests.streaming import messages
@@ -34,6 +34,7 @@ UPDATES = [
     build(StockQuoteUpdate, {"symbol": "SPY", "bid_price": "1.25"}),
     build(StockQuoteUpdate, {"symbol": "SPY", "ask_price": "1.30"}),
 ]
+SHARE_CLASS_UPDATES = [build(StockQuoteUpdate, {"symbol": "BRK.B", "bid_price": "500.10"})]
 
 
 class FakeStream:
@@ -88,31 +89,48 @@ def own_case() -> registry.ReadCase:
     return case
 
 
-def test_the_case_subscribes_to_spy_and_closes_on_the_timer_after_the_wait(
+def test_the_case_subscribes_to_spy_and_brk_b_and_closes_on_the_timer_after_the_wait(
     immediate_timer: list[ImmediateTimer], tmp_path: Path
 ):
-    # GIVEN a stand-in whose stream gives two updates, then waits until closed
+    # GIVEN a stand-in whose stream gives updates for both symbols, then waits until closed
     stand_in = create_autospec(Client, instance=True)
-    fake = FakeStream(UPDATES)
+    fake = FakeStream([UPDATES[0], *SHARE_CLASS_UPDATES, UPDATES[1]])
     stand_in.stream_quotes.return_value = fake
 
     # WHEN the case runs
     value = own_case().call(CaseContext(stand_in, None, tmp_path))
 
-    # THEN one subscription to SPY, a timer of 160 s closing the stream, and the updates
-    stand_in.stream_quotes.assert_called_once_with("SPY")
+    # THEN one subscription to both, a timer of 160 s closing the stream, and the updates
+    # grouped by symbol, which the report counts as two entries
+    stand_in.stream_quotes.assert_called_once_with(["SPY", "BRK.B"])
     (timer,) = immediate_timer
     assert (timer.seconds, timer.function) == (160, fake.close)
     assert timer.cancelled
-    assert value == UPDATES
+    assert value == {"SPY": UPDATES, "BRK.B": SHARE_CLASS_UPDATES}
+    assert report.result_line("stream_quotes", value).startswith("stream_quotes: 2 entries;")
     assert fake.closes >= 1
 
 
-def test_the_case_fails_when_no_update_arrives_in_the_wait(
+def test_the_case_passes_with_one_entry_when_only_spy_gives_updates(
     immediate_timer: list[ImmediateTimer], tmp_path: Path
 ):
     stand_in = create_autospec(Client, instance=True)
-    fake = FakeStream([])
+    stand_in.stream_quotes.return_value = FakeStream(UPDATES)
+
+    value = own_case().call(CaseContext(stand_in, None, tmp_path))
+
+    assert value == {"SPY": UPDATES}
+    assert report.result_line("stream_quotes", value).startswith("stream_quotes: 1 entry;")
+
+
+@pytest.mark.parametrize(
+    "updates", [[], SHARE_CLASS_UPDATES], ids=["no update", "only the share class"]
+)
+def test_the_case_fails_when_no_spy_update_arrives_in_the_wait(
+    immediate_timer: list[ImmediateTimer], tmp_path: Path, updates: list[StockQuoteUpdate]
+):
+    stand_in = create_autospec(Client, instance=True)
+    fake = FakeStream(updates)
     stand_in.stream_quotes.return_value = fake
 
     with pytest.raises(streaming.NoQuoteUpdateError):
@@ -122,7 +140,7 @@ def test_the_case_fails_when_no_update_arrives_in_the_wait(
 
 
 def test_the_wait_outlasts_the_silent_stream_bound():
-    assert streaming.LIVE_SYMBOL == "SPY"
+    assert (streaming.LIVE_SYMBOL, streaming.SHARE_CLASS_SYMBOL) == ("SPY", "BRK.B")
     assert streaming.LIVE_WAIT_SECONDS > protocol.SILENT_SECONDS
 
 
@@ -143,7 +161,7 @@ def test_the_registry_holds_the_case_and_leaves_stream_quotes_covered():
 def test_on_a_harness_client_the_case_sends_only_gets(
     sync_subscriber: Subscriber, immediate_timer: list[ImmediateTimer], tmp_path: Path
 ):
-    sync_subscriber.prepare(("SPY",))
+    sync_subscriber.prepare(("SPY", "BRK.B"))
     client = sync_subscriber.client
     assert isinstance(client, Client)
 
@@ -157,7 +175,7 @@ def test_on_a_harness_client_the_case_sends_only_gets(
     assert sync_subscriber.stream.client_close == (1000, "")
     sent = [json.loads(message) for message in sync_subscriber.stream.sent]
     assert [m["add"] for m in sent if m["type"] == "FEED_SUBSCRIPTION"] == [
-        [{"type": "Quote", "symbol": "SPY"}]
+        [{"type": "Quote", "symbol": "SPY"}, {"type": "Quote", "symbol": "BRK.B"}]
     ]
 
 

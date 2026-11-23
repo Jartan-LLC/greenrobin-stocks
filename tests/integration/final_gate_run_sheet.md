@@ -611,10 +611,22 @@ What the owner does then:
 ## Quote stream read
 
 `make test-integration` runs the `stream_quotes` read with the other reads: it subscribes to
-SPY's quotes and reads for 160 seconds. Run it in regular hours, when SPY's quote changes many
-times a minute. It passes with `stream_quotes: <n> items` and the updates' fields. When no
-update arrived in the 160 seconds it fails with `stream_quotes: NoQuoteUpdateError no status`:
-the stream stayed open, but the library read no quote from it.
+SPY's and BRK.B's quotes and reads for 160 seconds. Run it in regular hours, when both quotes
+change many times a minute. It passes with the updates' fields and a count of the symbols that
+gave an update:
+
+- `stream_quotes: 2 entries`: both symbols gave updates, so Robinhood answers the share-class
+  symbol `BRK.B` under the spelling sent.
+- `stream_quotes: 1 entry`: only SPY gave updates. The library drops an event under a symbol
+  it didn't send, so Robinhood may answer `BRK.B` under another spelling, which leaves such a
+  symbol's stream without updates.
+
+Either line passes the read; the count settles whether Robinhood respells a share-class
+symbol, which the limitations page lists as unknown. When no SPY update arrived in the 160
+seconds it fails with `stream_quotes: NoQuoteUpdateError no status`: the stream stayed open,
+but the library read no SPY quote from it. `stream_quotes: UnknownQuoteSymbolsError no status`
+means Robinhood's quotes lookup doesn't know one of the two symbols, and nothing was
+subscribed.
 
 ## Quiet-stream probe
 

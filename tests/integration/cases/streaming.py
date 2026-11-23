@@ -1,12 +1,15 @@
 """Read cases and never-call entries of the streaming area (#85).
 
-The one case subscribes to ``LIVE_SYMBOL``, a public stock symbol, in a ``with`` block,
+The one case subscribes to ``LIVE_SYMBOL``, a public stock symbol, and to
+``SHARE_CLASS_SYMBOL``, a share-class symbol, in one subscription in a ``with`` block. It
 collects every update for ``LIVE_WAIT_SECONDS`` (longer than the stream's silent-stream
-bound, so a dead stream fails the case) and returns them: the summariser reports
-their count and field names. A timer closes the stream from another thread when the wait
-is over, which ends the iteration with no exception. No update in the wait raises
-``NoQuoteUpdateError``, so a stream that keeps itself alive but gives no update fails; an
-exception fails the case with its type only.
+bound, so a dead stream fails the case) and returns them by symbol, holding only the
+symbols that gave one: the summariser reports the count of those symbols and the fields.
+Two entries show that the share-class symbol's updates arrived under the spelling sent;
+one, that only ``LIVE_SYMBOL``'s did. A timer closes the stream from another thread when the
+wait is over, which ends the iteration with no exception. No update for ``LIVE_SYMBOL`` in
+the wait raises ``NoQuoteUpdateError``, so a stream that keeps itself alive but gives no
+update fails; an exception fails the case with its type only.
 
 The quiet-stream probe, ``probe_quiet_stream``, which ``test_live.py::test_quiet_stream``
 runs and the drift check doesn't, measures how long Robinhood keeps a stream open while
@@ -28,10 +31,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, Protocol
 
-from greenrobin_stocks import Client, QuoteStream, QuoteStreamEndedError, QuoteStreamTimeoutError
+from greenrobin_stocks import (
+    Client,
+    QuoteStream,
+    QuoteStreamEndedError,
+    QuoteStreamTimeoutError,
+    StockQuoteUpdate,
+)
 from tests.integration.registry import CaseContext, NeverCall, ReadCase
 
 LIVE_SYMBOL = "SPY"
+# Whether Robinhood's stream answers a share-class symbol under the spelling sent isn't
+# known; an event under another spelling is dropped.
+SHARE_CLASS_SYMBOL = "BRK.B"
 LIVE_WAIT_SECONDS = 160
 
 
@@ -41,7 +53,7 @@ class _Timer(Protocol):
 
 
 class NoQuoteUpdateError(Exception):
-    """The stream gave no update in ``LIVE_WAIT_SECONDS``."""
+    """The stream gave no update for ``LIVE_SYMBOL`` in ``LIVE_WAIT_SECONDS``."""
 
 
 # Builds the timer that closes the stream; the in-process test replaces it.
@@ -60,17 +72,18 @@ elapsed: Callable[[], float] = time.monotonic
 
 
 def _stream_quotes(ctx: CaseContext) -> object:
-    updates: list[object] = []
-    with ctx.client.stream_quotes(LIVE_SYMBOL) as stream:
+    by_symbol: dict[str | None, list[StockQuoteUpdate]] = {}
+    with ctx.client.stream_quotes([LIVE_SYMBOL, SHARE_CLASS_SYMBOL]) as stream:
         timer = timer_factory(LIVE_WAIT_SECONDS, stream.close)
         timer.start()
         try:
-            updates.extend(stream)
+            for update in stream:
+                by_symbol.setdefault(update.symbol, []).append(update)
         finally:
             timer.cancel()
-    if not updates:
+    if LIVE_SYMBOL not in by_symbol:
         raise NoQuoteUpdateError
-    return updates
+    return by_symbol
 
 
 CASES: tuple[ReadCase, ...] = (ReadCase("stream_quotes", _stream_quotes),)
