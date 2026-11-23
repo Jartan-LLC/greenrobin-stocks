@@ -349,10 +349,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -423,10 +426,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -502,10 +508,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -586,10 +595,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -659,10 +671,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -735,10 +750,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -814,10 +832,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -900,10 +921,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1000,10 +1024,13 @@ class SyncMethods(SyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1468,10 +1495,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1542,10 +1572,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1621,10 +1654,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1705,10 +1741,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1778,10 +1817,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1854,10 +1896,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1933,10 +1978,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -2019,10 +2067,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -2119,10 +2170,13 @@ class AsyncMethods(AsyncCore):
                 no order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
-                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
-                POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError``, with the reply as ``body``. Only a 401 resends the
-                POST.
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
+                the POST after it was sent, such as a 5xx, a read or write timeout or a dropped
+                connection, carries the note ``"The order may have been placed."`` in
+                ``__notes__``; a 4xx refusal and a POST never sent, such as a refused
+                connection, carry none. A reply to the POST that can't be read as an order, or
+                has no order id, raises ``UnexpectedResponseError``, with the reply as
+                ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """

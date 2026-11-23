@@ -2,8 +2,9 @@
 
 A timeout, a transport error, a rejection of the order's POST or a reply to it that can't be
 read as an order raises the request path's exception after exactly one POST; a failed pairs
-or quote read raises before any POST. A 401 to the POST gets one resend, the same body and so
-the same ``ref_id``, once the session is renewed.
+or quote read raises before any POST. A failure of the POST after it was sent, but a 4xx
+refusal, carries the note that the order may have been placed. A 401 to the POST gets one
+resend, the same body and so the same ``ref_id``, once the session is renewed.
 Nothing is logged in place of raising, and every request is answered by the suite mock.
 """
 
@@ -55,20 +56,34 @@ from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 pytestmark = pytest.mark.unit
 
 
+PLACED_NOTE = "The order may have been placed."
+
+
 def register(http: HttpMock, branch: Branch) -> None:
     register_order_reads(http, quote=order_quote() if branch.market else None)
 
 
-# A timeout or transport error on the POST raises after exactly one POST
+def notes(error: BaseException) -> list[str]:
+    """The notes added to ``error``, ``[]`` when none."""
+    return getattr(error, "__notes__", [])
+
+
+# A timeout or transport error on the POST raises after exactly one POST; one after the POST
+# was sent says the order may have been placed, a refused connection doesn't
 
 
 @pytest.mark.parametrize(
-    ("raised", "error", "detail"),
+    ("raised", "error", "detail", "note"),
     [
-        (httpx2.ReadTimeout("synthetic timeout"), RequestTimeoutError, "ReadTimeout"),
-        (httpx2.WriteTimeout("synthetic timeout"), RequestTimeoutError, "WriteTimeout"),
-        (httpx2.ConnectError("synthetic"), ConnectionFailedError, "ConnectError"),
-        (httpx2.RemoteProtocolError("synthetic"), ConnectionFailedError, "RemoteProtocolError"),
+        (httpx2.ReadTimeout("synthetic timeout"), RequestTimeoutError, "ReadTimeout", True),
+        (httpx2.WriteTimeout("synthetic timeout"), RequestTimeoutError, "WriteTimeout", True),
+        (httpx2.ConnectError("synthetic"), ConnectionFailedError, "ConnectError", False),
+        (
+            httpx2.RemoteProtocolError("synthetic"),
+            ConnectionFailedError,
+            "RemoteProtocolError",
+            True,
+        ),
     ],
     ids=["read-timeout", "write-timeout", "connect", "protocol"],
 )
@@ -81,14 +96,17 @@ def test_a_post_that_times_out_or_fails_is_sent_once(  # noqa: PLR0913, PLR0917 
     raised: Exception,
     error: type[Exception],
     detail: str,
+    note: bool,
 ):
     watch_logs(caplog)
     register(http, branch)
     http.post(ORDERS_URL, body=raised)
 
-    with pytest.raises(error, match=rf"^[A-Za-z ]+: POST {re.escape(ORDERS_URL)}: {detail}$"):
+    with pytest.raises(error) as caught:
         branch.call(client)
 
+    assert re.fullmatch(rf"[A-Za-z ]+: POST {re.escape(ORDERS_URL)}: {detail}", str(caught.value))
+    assert notes(caught.value) == ([PLACED_NOTE] if note else [])
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
     assert_not_logged_instead(caplog)
@@ -151,6 +169,41 @@ def test_a_503_with_retry_after_is_still_sent_once(client: Client, http: HttpMoc
         client.order_buy_crypto_limit("DOGE", "10", "0.01")
 
     assert count(http, "POST", ORDERS_URL) == 1
+
+
+# A failure of the POST once it was sent, but a 4xx refusal, says the order may have been
+# placed in a note; a 4xx refusal says nothing of the kind
+
+
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_a_502_to_the_post_says_the_order_may_have_been_placed(
+    client: Client, http: HttpMock, branch: Branch
+):
+    register(http, branch)
+    http.post(ORDERS_URL, status=502, body="synthetic gateway page")
+
+    with pytest.raises(RequestRefusedError) as caught:
+        branch.call(client)
+
+    error = caught.value
+    assert type(error) is RequestRefusedError
+    assert notes(error) == [PLACED_NOTE]
+    assert str(error) == f"Robinhood refused: POST {ORDERS_URL}, status 502"
+    assert (error.status, error.body) == (502, "synthetic gateway page")
+    assert count(http, "POST", ORDERS_URL) == 1
+
+
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_a_400_to_the_post_carries_no_note(client: Client, http: HttpMock, branch: Branch):
+    register(http, branch)
+    http.post(ORDERS_URL, status=400, json=fixture("crypto_buy_doge", "003"))
+
+    with pytest.raises(RequestRefusedError) as caught:
+        branch.call(client)
+
+    assert type(caught.value) is RequestRefusedError
+    assert caught.value.status == 400
+    assert notes(caught.value) == []
 
 
 # A reply to the POST that can't be read as an order is a request failure: the order may

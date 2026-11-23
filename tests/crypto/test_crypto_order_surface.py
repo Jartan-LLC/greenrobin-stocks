@@ -181,6 +181,21 @@ def test_each_docstring_states_the_no_account_and_send_once_rules(cls: type, nam
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_states_which_post_failures_say_the_order_may_have_been_placed(
+    cls: type, name: str
+):
+    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+
+    assert (
+        "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or "
+        'a dropped connection, carries the note ``"The order may have been placed."`` in '
+        "``__notes__``; a 4xx refusal and a POST never sent, such as a refused connection, "
+        "carry none." in raises
+    )
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
 def test_a_docstring_states_the_increment_rule_only_where_the_caller_gives_a_value(
     cls: type, name: str
 ):

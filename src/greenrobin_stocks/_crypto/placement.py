@@ -5,9 +5,10 @@ crypto account read, the currency pairs read, the quote read for the pair (marke
 only) and one POST of the order. Every part is its own function: the checks in
 ``order_checks``, the price and quantity computation, the body and the POST. None logs,
 retries or remembers. The request path resends the POST only after a 401, once the session
-is renewed, with the same body and so the same ``ref_id``. No part catches a request's
-exception. :func:`order_of_reply` turns a reply it can't read, or one with no order id, into
-a request failure, because Robinhood may have acted on the POST.
+is renewed, with the same body and so the same ``ref_id``. No part swallows a request's
+exception: a failure of the POST after it was sent, but a 4xx refusal, propagates with a note
+that the order may have been placed. :func:`order_of_reply` turns a reply it can't read, or
+one with no order id, into a request failure, because Robinhood may have acted on the POST.
 """
 
 import uuid
@@ -35,9 +36,12 @@ from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, r
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
-from greenrobin_stocks._request.entries import Answer, exchange
+from greenrobin_stocks._request.entries import Answer, post_noting_outcome
 
 ORDERS_URL = "https://nummus.robinhood.com/orders/"
+# What a failed or unreadable reply to the order's POST says Robinhood may have done: the
+# note on a failure after the POST was sent, and the start of an unreadable reply's detail.
+PLACED_OUTCOME = "the order may have been placed"
 
 
 def check_caller_increments(checked: CheckedOrder, terms: PairTerms) -> None:
@@ -155,17 +159,17 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
         orders, or from the order history once it has filled, so it must not be placed again.
 
     Raises:
+        RequestFailedError: The POST failed. A failure after it was sent, but a 4xx refusal,
+            carries ``PLACED_OUTCOME`` as a note.
         UnexpectedResponseError: The reply can't be read as an order, or has no order id.
             Robinhood may have placed it, so this is a ``RequestFailedError``, after which the
             order methods tell a caller to read the open orders and the recent order history
             before placing it again, and ``body`` holds the reply.
     """
-    answer = yield from exchange(
-        state, "POST", ORDERS_URL, params=None, json=body, data=None, hooked=True
-    )
+    answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=PLACED_OUTCOME)
     if answer.value is None:
         return None
-    return order_of_reply(answer, url=ORDERS_URL, outcome="the order may have been placed")
+    return order_of_reply(answer, url=ORDERS_URL, outcome=PLACED_OUTCOME)
 
 
 def order_of_reply(answer: Answer, *, url: str, outcome: str) -> CryptoOrder:
