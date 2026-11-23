@@ -53,6 +53,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   keep-alive renewal that Robinhood answers 429 or 503, or that can't connect, lets the call go
   ahead with the current token while it isn't within 60 seconds of expiry, logs a WARNING, and
   waits as long as `Retry-After` asks, at least 60 seconds, before trying the keep-alive again.
+  Whichever renewal sent it, a refresh answered 429 or 503 holds that session's renewals off
+  for the same wait: a renewal before a request or after a 401 raises `RetryLaterError` for
+  that answer, and meanwhile each call that needs one raises `RetryLaterError` without sending
+  the refresh, with `status` and `body` `None` and `retry_after` the time left.
+  `refresh_token()` and `login()` still send the refresh, and the pair it brings ends the hold.
 - `refresh_token()` on both clients renews the session once for every sharer of its file, for
   a scheduled job that keeps a stored session alive. It takes no argument and returns `None`.
 - `login_with_tokens(*, access_token=None, refresh_token=None, device_token=None,
@@ -161,9 +166,13 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `RequestTimeoutError` for a timeout; `ConnectionFailedError` for any other transport failure.
   A read over several pages returns every page or raises. A stock, option or crypto order whose
   POST went through but whose reply can't be read raises `UnexpectedResponseError`, whose
-  message says the order may have been placed. After any of these from an order method, except
-  a `RequestRefusedError` whose `status` is below 500 (a refusal), read the open orders and the
-  recent order history (`get_all_stock_orders`, `get_all_option_orders`,
+  message says the order may have been placed. Once a stock, option or crypto order's POST was
+  sent, every failure of it except a 4xx refusal (a timeout, a dropped connection and a 5xx
+  included) carries an exception note (`__notes__`, printed with the traceback) saying the
+  order may have been placed and to read the open orders and the recent order history before
+  placing it again; a POST never sent carries none. After any of these from an order method,
+  except a `RequestRefusedError` whose `status` is below 500 (a refusal), read the open orders
+  and the recent order history (`get_all_stock_orders`, `get_all_option_orders`,
   `get_all_crypto_orders`) before placing the order again: an order that filled meanwhile is no
   longer open.
   A crypto order-placement method's `None` is not a failure: the order is placed (see crypto

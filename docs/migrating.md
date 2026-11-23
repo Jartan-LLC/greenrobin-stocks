@@ -132,6 +132,13 @@ With storing on, a session file, lock file or directory that can't be read, crea
 rotates any token. A session that can't be written after Robinhood issued it only logs a WARNING
 naming the file, and the client stays logged in.
 
+When Robinhood answers a session refresh 429 or 503, the client holds that session's renewals off
+as long as `Retry-After` asks, at least 60 seconds: meanwhile each call that needs a renewal,
+before its request or after a 401, raises `RetryLaterError` without sending the refresh, its
+`retry_after` the time left. `refresh_token()` and `login()` still send the refresh, and the pair
+it brings ends the hold. [Renewal during use](authentication.md#renewal-during-use) gives the
+details.
+
 Find:
 
 ```python
@@ -572,6 +579,10 @@ open orders and the recent order history (`get_all_stock_orders`, `get_all_optio
 open, so only the history shows it. The same holds for a stock, option or crypto order whose POST
 went through but whose reply can't be read: it raises `UnexpectedResponseError`, whose message
 says the order may have been placed.
+From a stock, option or crypto order method, each of the first three carries a note saying the
+order may have been placed, in `__notes__` and printed with the traceback but not in `str(error)`,
+as a transfer's does; one raised before the POST was sent, such as for a refused connection,
+carries none.
 A crypto order-placement method returns `None` when Robinhood accepted the order with an empty
 reply: the order is placed, so read its id from the open orders, or from the order history once
 filled, and don't place it again.
