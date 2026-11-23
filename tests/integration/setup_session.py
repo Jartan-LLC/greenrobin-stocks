@@ -33,6 +33,19 @@ STORED_LINE: Final = "session stored"
 CHECKOUT_ROOT: Final = Path(__file__).resolve().parents[2]
 
 
+def default_session_file() -> Path:
+    """Give the session file a client built without ``session_path`` reads and stores.
+
+    Written out: the library builds the default path only inside ``resolve_settings``, from
+    all the session settings, so no library name gives the path alone. The home directory is
+    read at each call, as the library reads it when a client is built.
+
+    Returns:
+        ``robinhood.session.json`` under ``.tokens`` in the home directory.
+    """
+    return Path.home() / ".tokens" / "robinhood.session.json"
+
+
 def read_env(path: Path) -> dict[str, str | None]:
     """Read the variables of one ``.env`` file, as written, without touching the environment.
 
@@ -102,9 +115,7 @@ def main() -> int:
     """
     return run_setup(
         CHECKOUT_ROOT / ".env",
-        # Written out: the library builds the default path only inside ``resolve_settings``,
-        # from all the session settings, so no library name gives the path alone.
-        Path.home() / ".tokens" / "robinhood.session.json",
+        default_session_file(),
         lambda path: Client(session_path=path),
         sys.stdout,
     )

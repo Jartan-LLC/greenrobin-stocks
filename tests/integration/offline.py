@@ -157,10 +157,14 @@ def stored_session_client(http: HttpMock, record: SessionRecord) -> Client:
     Only for the child of an offline run, whose ``HOME`` is temporary.
 
     Raises:
+        RuntimeError: The process isn't such a child: :data:`SCENARIO_ENV` is unset, so the
+            home directory may be the owner's.
         SessionStop: As ``log_in`` raises it; the client is closed first, as for any failure.
     """
-    # Written out for the reason ``setup_session.main`` gives: no library name holds the path.
-    session_file = Path.home() / ".tokens" / "robinhood.session.json"
+    if SCENARIO_ENV not in os.environ:
+        msg = f"stored_session_client runs only in an offline child run, with {SCENARIO_ENV} set"
+        raise RuntimeError(msg)
+    session_file = setup_session.default_session_file()
     session_file.parent.mkdir(parents=True, exist_ok=True)
     session_file.write_bytes(store.encode(record))
     client = Client(

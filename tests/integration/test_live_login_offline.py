@@ -22,8 +22,8 @@ from greenrobin_stocks._sessions.state import LoginKind, SessionRecord, SessionS
 from tests.conftest import HttpMock
 from tests.harness import FakeClock
 from tests.integration.live_login import SETUP_MESSAGE, SessionStop, live_client, log_in
-from tests.integration.offline import planted_record
-from tests.integration.setup_session import SETUP_COMMAND
+from tests.integration.offline import SCENARIO_ENV, planted_record, stored_session_client
+from tests.integration.setup_session import SETUP_COMMAND, default_session_file
 
 pytestmark = pytest.mark.unit
 
@@ -192,10 +192,6 @@ def test_session_stop_is_the_suites_own_with_the_setup_message() -> None:
     assert str(SessionStop()) == SETUP_MESSAGE
 
 
-def default_session_file() -> Path:
-    return Path.home() / ".tokens" / "robinhood.session.json"
-
-
 def test_live_client_stops_with_no_stored_session(
     http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -224,3 +220,15 @@ def test_live_client_logs_in_from_the_default_session_file(http: HttpMock) -> No
 
     assert (state.logged_in, state.session_file) == (True, default_session_file())
     assert sent(http) == [CHECK]
+
+
+def test_a_stored_session_client_outside_an_offline_child_run_stores_nothing(
+    http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(SCENARIO_ENV, raising=False)
+
+    with pytest.raises(RuntimeError, match=SCENARIO_ENV):
+        stored_session_client(http, record())
+
+    assert not default_session_file().exists()
+    assert http.calls == []

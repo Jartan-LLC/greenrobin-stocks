@@ -297,7 +297,7 @@ def test_main_passes_the_checkout_env_and_the_default_session_file(
 
     [(env_file, session_file, make_client, out)] = seen
     assert env_file == CHECKOUT_ROOT / ".env"
-    assert session_file == Path.home() / ".tokens" / "robinhood.session.json"
+    assert session_file == setup_session.default_session_file()
     assert out is sys.stdout
     assert callable(make_client)
     built = make_client(tmp_path)
