@@ -2,6 +2,8 @@
 
 Each case serves the lookup and the listing, the default listed last, and fails the one POST:
 the method raises the request path's exception after exactly that POST and waits for no retry.
+A failure of the POST after it was sent, but a 4xx refusal, carries the note that the order may
+have been placed.
 A refused POST and an off-tick refusal run inside the leak check with the listing's synthetic
 numbers and URLs planted, and with a given account number; no record from placement's own
 loggers is emitted. Every request is served by the suite mock, which fails the run on an
@@ -56,6 +58,31 @@ from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 pytestmark = pytest.mark.unit
 
 PLANTED = (*NUMBERS, *ACCOUNT_URLS)
+PLACED_NOTE = (
+    "The order may have been placed, so read the open orders and the recent order history "
+    "before placing it again."
+)
+# Failures of the POST after it was sent, each with the kind it raises.
+SENT_FAILURES = [
+    pytest.param({"status": 502, "body": "synthetic gateway page"}, RequestRefusedError, id="502"),
+    pytest.param(
+        {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, id="read-timeout"
+    ),
+    pytest.param(
+        {"body": httpx2.RemoteProtocolError("synthetic")},
+        ConnectionFailedError,
+        id="dropped-connection",
+    ),
+]
+# A 4xx refusal, and a POST whose connection was never made.
+NOT_PLACED = [
+    pytest.param(
+        {"status": 400, "json": {"detail": "synthetic: order not accepted"}},
+        RequestRefusedError,
+        id="400",
+    ),
+    pytest.param({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="unsent"),
+]
 
 
 def answer_reads(http: HttpMock, name: str) -> None:
@@ -135,6 +162,58 @@ def test_a_post_that_times_out_or_cant_connect_raises_after_one_post(  # noqa: P
     )
     one_post(http, name)
     assert harness_run.clock.waits == []
+
+
+# A failure of the POST after it was sent says in a note that the order may have been placed,
+# with the account given in the query too; a 4xx refusal and a POST never sent say nothing of
+# the kind
+
+
+@pytest.mark.parametrize("name", METHODS)
+@pytest.mark.parametrize(("reply", "kind"), SENT_FAILURES)
+def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_placed(
+    client: Client, http: HttpMock, name: str, reply: dict[str, Any], kind: type[Exception]
+):
+    answer_reads(http, name)
+    answer_post(http, **reply)
+
+    with pytest.raises(kind) as raised, leak_check(*PLANTED):
+        call(client, name)
+
+    assert type(raised.value) is kind
+    assert raised.value.__notes__ == [PLACED_NOTE]
+    one_post(http, name)
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_a_post_to_a_given_account_that_fails_after_it_was_sent_carries_the_note(
+    client: Client, http: HttpMock, name: str
+):
+    answer_lookup(http, name)
+    answer_account(http, SECOND)
+    answer_post(http, SECOND, status=502, body="synthetic gateway page")
+
+    with pytest.raises(RequestRefusedError) as raised, leak_check(*PLANTED):
+        place(client, name, account_number=SECOND)
+
+    assert raised.value.__notes__ == [PLACED_NOTE]
+    assert requests(http)[-1][2] == {"account_numbers": SECOND}
+
+
+@pytest.mark.parametrize("name", METHODS)
+@pytest.mark.parametrize(("reply", "kind"), NOT_PLACED)
+def test_a_refused_or_unsent_post_carries_no_note(
+    client: Client, http: HttpMock, name: str, reply: dict[str, Any], kind: type[Exception]
+):
+    answer_reads(http, name)
+    answer_post(http, **reply)
+
+    with pytest.raises(kind) as raised:
+        call(client, name)
+
+    assert type(raised.value) is kind
+    assert not hasattr(raised.value, "__notes__")
+    one_post(http, name)
 
 
 # A success reply that holds no order with an id is a request failure: the order may have

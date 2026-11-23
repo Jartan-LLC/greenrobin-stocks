@@ -60,10 +60,11 @@ class SyncMethods(SyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        An exception raised after the order is sent, such as an unreadable answer or a timeout,
-        doesn't mean nothing was placed: read the open orders and the recent order history
-        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
-        so the open orders alone won't show it.
+        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
+        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
+        unreadable answer in its message. Read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
+        the open orders alone won't show it.
 
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
@@ -104,10 +105,15 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
-                as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
-                body and ``ref_id``, after the session is renewed.
+                ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." in ``__notes__``; a 4xx refusal and a POST never
+                sent, such as a refused connection, carry none. A success reply to the POST that
+                can't be read as an order, or has no order id, raises ``UnexpectedResponseError``
+                with the status and the reply as ``body``, its message ending with the same advice.
+                Only a 401 resends the order POST, once, with the same body and ``ref_id``, after
+                the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -170,10 +176,11 @@ class SyncMethods(SyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        An exception raised after the order is sent, such as an unreadable answer or a timeout,
-        doesn't mean nothing was placed: read the open orders and the recent order history
-        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
-        so the open orders alone won't show it.
+        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
+        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
+        unreadable answer in its message. Read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
+        the open orders alone won't show it.
 
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
@@ -213,10 +220,15 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
-                as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
-                body and ``ref_id``, after the session is renewed.
+                ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." in ``__notes__``; a 4xx refusal and a POST never
+                sent, such as a refused connection, carry none. A success reply to the POST that
+                can't be read as an order, or has no order id, raises ``UnexpectedResponseError``
+                with the status and the reply as ``body``, its message ending with the same advice.
+                Only a 401 resends the order POST, once, with the same body and ``ref_id``, after
+                the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -279,10 +291,11 @@ class SyncMethods(SyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        An exception raised after the order is sent, such as an unreadable answer or a timeout,
-        doesn't mean nothing was placed: read the open orders and the recent order history
-        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
-        so the open orders alone won't show it.
+        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
+        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
+        unreadable answer in its message. Read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
+        the open orders alone won't show it.
 
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
@@ -322,10 +335,15 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
-                as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
-                body and ``ref_id``, after the session is renewed.
+                ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." in ``__notes__``; a 4xx refusal and a POST never
+                sent, such as a refused connection, carry none. A success reply to the POST that
+                can't be read as an order, or has no order id, raises ``UnexpectedResponseError``
+                with the status and the reply as ``body``, its message ending with the same advice.
+                Only a 401 resends the order POST, once, with the same body and ``ref_id``, after
+                the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -391,10 +409,11 @@ class AsyncMethods(AsyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        An exception raised after the order is sent, such as an unreadable answer or a timeout,
-        doesn't mean nothing was placed: read the open orders and the recent order history
-        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
-        so the open orders alone won't show it.
+        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
+        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
+        unreadable answer in its message. Read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
+        the open orders alone won't show it.
 
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
@@ -435,10 +454,15 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
-                as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
-                body and ``ref_id``, after the session is renewed.
+                ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." in ``__notes__``; a 4xx refusal and a POST never
+                sent, such as a refused connection, carry none. A success reply to the POST that
+                can't be read as an order, or has no order id, raises ``UnexpectedResponseError``
+                with the status and the reply as ``body``, its message ending with the same advice.
+                Only a 401 resends the order POST, once, with the same body and ``ref_id``, after
+                the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -501,10 +525,11 @@ class AsyncMethods(AsyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        An exception raised after the order is sent, such as an unreadable answer or a timeout,
-        doesn't mean nothing was placed: read the open orders and the recent order history
-        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
-        so the open orders alone won't show it.
+        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
+        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
+        unreadable answer in its message. Read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
+        the open orders alone won't show it.
 
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
@@ -544,10 +569,15 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
-                as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
-                body and ``ref_id``, after the session is renewed.
+                ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." in ``__notes__``; a 4xx refusal and a POST never
+                sent, such as a refused connection, carry none. A success reply to the POST that
+                can't be read as an order, or has no order id, raises ``UnexpectedResponseError``
+                with the status and the reply as ``body``, its message ending with the same advice.
+                Only a 401 resends the order POST, once, with the same body and ``ref_id``, after
+                the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -610,10 +640,11 @@ class AsyncMethods(AsyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        An exception raised after the order is sent, such as an unreadable answer or a timeout,
-        doesn't mean nothing was placed: read the open orders and the recent order history
-        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
-        so the open orders alone won't show it.
+        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
+        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
+        unreadable answer in its message. Read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
+        the open orders alone won't show it.
 
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
@@ -653,10 +684,15 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
-                as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
-                body and ``ref_id``, after the session is renewed.
+                ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
+                such as a 5xx, a read or write timeout or a dropped connection, carries the note
+                "The order may have been placed, so read the open orders and the recent order
+                history before placing it again." in ``__notes__``; a 4xx refusal and a POST never
+                sent, such as a refused connection, carry none. A success reply to the POST that
+                can't be read as an order, or has no order id, raises ``UnexpectedResponseError``
+                with the status and the reply as ``body``, its message ending with the same advice.
+                Only a 401 resends the order POST, once, with the same body and ``ref_id``, after
+                the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """

@@ -4,9 +4,10 @@ A single-leg placement sends, in this order, the lookup's reads, the account rea
 POST, and nothing else. A price off the found option's tick stops it after the lookup, with
 no account read and no POST. Any exception raised after the POST may follow an order
 Robinhood accepted; the order methods' docstrings and ``_PLACED_OUTCOME`` say what a caller
-does then. The send step reads the reply with history's ``order_of_reply``, which raises a
-reply that holds no order with an id as ``UnexpectedResponseError``, a ``RequestFailedError``,
-so that advice applies to it too.
+does then. The send step posts with ``post_noting_outcome``, so a failure of the POST after it
+was sent, but a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note. It reads the reply with
+history's ``order_of_reply``, which raises a reply that holds no order with an id as
+``UnexpectedResponseError``, a ``RequestFailedError``, so that advice applies to it too.
 """
 
 from typing import cast
@@ -32,10 +33,11 @@ from greenrobin_stocks._options import (
     option_for_id,
 )
 from greenrobin_stocks._request import JSONValue
-from greenrobin_stocks._request.entries import exchange
+from greenrobin_stocks._request.entries import post_noting_outcome
 
-# Ends the error an unreadable reply to the POST raises: each order call draws a new
-# ref_id, so placing it again without checking could place a second order.
+# Ends the error an unreadable reply to the POST raises, and is the note on a failure after
+# the POST was sent: each order call draws a new ref_id, so placing it again without checking
+# could place a second order.
 _PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
@@ -84,11 +86,12 @@ def send_option_order(
             value a field can't read, or has no order id. Robinhood may have placed the
             order, so this is a ``RequestFailedError``, which the order methods' docstrings
             cover, and ``body`` holds the reply.
-        RequestFailedError: The POST failed; only a 401 resends it.
+        RequestFailedError: The POST failed; only a 401 resends it. A failure after the POST
+            was sent, but a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
     """
     params = None if account_number is None else {"account_numbers": account_number}
-    answer = yield from exchange(
-        state, "POST", OPTION_ORDERS_URL, params=params, json=body, data=None, hooked=True
+    answer = yield from post_noting_outcome(
+        state, OPTION_ORDERS_URL, params=params, json=body, outcome=_PLACED_OUTCOME
     )
     return order_of_reply(answer, url=OPTION_ORDERS_URL, outcome=_PLACED_OUTCOME)
 

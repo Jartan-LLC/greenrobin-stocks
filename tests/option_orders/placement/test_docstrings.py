@@ -33,12 +33,17 @@ EVERY_METHOD = [
     "premium and a sell receives one",
     "With no ``account_number``, the order goes to the account Robinhood marks as the default; "
     "``DefaultAccountError`` is raised when the listing marks none or several.",
-    "An exception raised after the order is sent, such as an unreadable answer or a timeout, "
-    "doesn't mean nothing was placed: read the open orders and the recent order history "
+    "A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing "
+    "was placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, "
+    "an unreadable answer in its message. Read the open orders and the recent order history "
     "(``get_all_option_orders``) before trying again. An order that filled is no longer open, "
     "so the open orders alone won't show it.",
     "Only a 401 resends the POST, once, with the same body and ``ref_id``, after the session "
     "is renewed.",
+    "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or a "
+    'dropped connection, carries the note "The order may have been placed, so read the open '
+    'orders and the recent order history before placing it again." in ``__notes__``; a 4xx '
+    "refusal and a POST never sent, such as a refused connection, carry none.",
     "The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.",
     "LoginRequiredError: The client isn't logged in; nothing is sent.",
     "OptionNotFoundError:",

@@ -2,7 +2,8 @@
 spread logs and says (no account number leaks, no record of the sub-package's own).
 
 Each failure case runs on ``order_option_spread`` and on a wrapper, on both clients, and
-counts the POSTs: the order is never sent twice.
+counts the POSTs: the order is never sent twice. A failure of the POST after it was sent, but a
+4xx refusal, carries the note that the order may have been placed.
 """
 
 import json
@@ -46,6 +47,31 @@ from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 pytestmark = pytest.mark.unit
 
 NAMES = ["order_option_spread", "order_option_credit_spread"]
+PLACED_NOTE = (
+    "The order may have been placed, so read the open orders and the recent order history "
+    "before placing it again."
+)
+# Failures of the POST after it was sent, each with the kind it raises.
+SENT_FAILURES = [
+    pytest.param({"status": 502, "body": "synthetic gateway page"}, RequestRefusedError, id="502"),
+    pytest.param(
+        {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, id="read-timeout"
+    ),
+    pytest.param(
+        {"body": httpx2.RemoteProtocolError("synthetic")},
+        ConnectionFailedError,
+        id="dropped-connection",
+    ),
+]
+# A 4xx refusal, and a POST whose connection was never made.
+NOT_PLACED = [
+    pytest.param(
+        {"status": 400, "json": {"detail": "synthetic: order not accepted"}},
+        RequestRefusedError,
+        id="400",
+    ),
+    pytest.param({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="unsent"),
+]
 
 
 def place(client: Client, name: str, **keywords: Any) -> object:
@@ -93,6 +119,38 @@ def test_a_server_error_timeout_or_transport_error_raises_after_one_post(
     with pytest.raises(error):
         place(client, name)
 
+    assert len(posts(http)) == 1
+
+
+@pytest.mark.parametrize(("reply", "kind"), SENT_FAILURES)
+@pytest.mark.parametrize("name", NAMES)
+def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_placed(
+    client: Client, http: HttpMock, name: str, reply: dict[str, Any], kind: type[Exception]
+):
+    answer_all_but_the_post(http)
+    answer_post(http, **reply)
+
+    with pytest.raises(kind) as raised:
+        place(client, name)
+
+    assert type(raised.value) is kind
+    assert raised.value.__notes__ == [PLACED_NOTE]
+    assert len(posts(http)) == 1
+
+
+@pytest.mark.parametrize(("reply", "kind"), NOT_PLACED)
+@pytest.mark.parametrize("name", NAMES)
+def test_a_refused_or_unsent_post_carries_no_note(
+    client: Client, http: HttpMock, name: str, reply: dict[str, Any], kind: type[Exception]
+):
+    answer_all_but_the_post(http)
+    answer_post(http, **reply)
+
+    with pytest.raises(kind) as raised:
+        place(client, name)
+
+    assert type(raised.value) is kind
+    assert not hasattr(raised.value, "__notes__")
     assert len(posts(http)) == 1
 
 
