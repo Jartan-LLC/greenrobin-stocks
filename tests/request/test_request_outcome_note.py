@@ -1,6 +1,6 @@
 """A POST's failure that Robinhood may have acted on carries the outcome as a note.
 
-``post_noting_outcome`` notes every failure of its POST once it was sent but a refusal with a
+``post_noting_outcome`` notes every failure of its POST once it was sent except a refusal with a
 4xx status: a 5xx, a timeout or a dropped connection after sending, a success status with a
 body that isn't JSON. A 4xx refusal, a failure before the connection was made and a failure
 of a request the session hook sends get no note. Either way the error is the one ``request``
@@ -91,7 +91,7 @@ def assert_unchanged(plain: RequestFailedError, noted: RequestFailedError) -> No
     assert notes(plain) == []
 
 
-# A failure once the POST was sent, but a 4xx refusal, carries the note
+# A failure once the POST was sent, except a 4xx refusal, carries the note
 
 
 @pytest.mark.parametrize(

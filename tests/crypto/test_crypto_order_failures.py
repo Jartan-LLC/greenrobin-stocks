@@ -2,7 +2,7 @@
 
 A timeout, a transport error, a rejection of the order's POST or a reply to it that can't be
 read as an order raises the request path's exception after exactly one POST; a failed pairs
-or quote read raises before any POST. A failure of the POST after it was sent, but a 4xx
+or quote read raises before any POST. A failure of the POST after it was sent, except a 4xx
 refusal, carries the note that the order may have been placed. A 401 to the POST gets one
 resend, the same body and so the same ``ref_id``, once the session is renewed.
 Nothing is logged in place of raising, and every request is answered by the suite mock.
@@ -174,7 +174,7 @@ def test_a_503_with_retry_after_is_still_sent_once(client: Client, http: HttpMoc
     assert count(http, "POST", ORDERS_URL) == 1
 
 
-# A failure of the POST once it was sent, but a 4xx refusal, says the order may have been
+# A failure of the POST once it was sent, except a 4xx refusal, says the order may have been
 # placed in a note; a 4xx refusal says nothing of the kind
 
 
