@@ -27,9 +27,8 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 
 ## Overview
 
-greenrobin-stocks covers logging in, account and market data, and stock, option and crypto
-orders, through two clients with the same methods: `Client`, and `AsyncClient`, whose methods
-are coroutines.
+greenrobin-stocks has two clients with the same methods: `Client`, and `AsyncClient`, whose
+methods are coroutines.
 Install it with `pip install greenrobin-stocks`; Quick start below has a first program.
 
 The [support contract](https://jartan-llc.github.io/greenrobin-stocks/support.html)
