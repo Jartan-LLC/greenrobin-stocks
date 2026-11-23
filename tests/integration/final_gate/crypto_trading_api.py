@@ -11,11 +11,13 @@ its stop at least one and a half times the ask, each cancelled at once; the cook
 
 Each order shows its request on its own approval screen and is sent only on the typed
 approval word; from that word on it counts as possibly open, until its cancel is read back.
-A 4xx refusal of an order is the answer its step asks for. A failure after an order's
-request went out, a cancel that fails, or an order found in a state other than ``open``
-before its cancel stops the run, the order listed still open. Step lines hold no key,
-signature, account number, order id or cookie value: a cancel's reply is named by its
-content type and its JSON keys, a cookie by its domain and name.
+A 4xx refusal of an order is the answer its step asks for. An order that sent nothing, the
+library raising before its approval or its approved send never connecting, skips its step,
+which then keeps the passing tag in place. Any other failure after an order's request went
+out, a cancel that fails, or an order found in a state other than ``open`` before its cancel
+stops the run, the order listed still open. Step lines hold no key, signature, account
+number, order id or cookie value: a cancel's reply is named by its content type and its JSON
+keys, a cookie by its domain and name.
 """
 
 import collections
@@ -39,7 +41,14 @@ from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDER_STATES, TIMES_IN_FORCE
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
 from tests.integration.final_gate.gate import Armed, Declined, Gate
-from tests.integration.final_gate.output import DECLINED, Outcome, Screen, error_kind, failed
+from tests.integration.final_gate.output import (
+    DECLINED,
+    Outcome,
+    Screen,
+    error_kind,
+    failed,
+    skipped,
+)
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     PriceSide,
@@ -68,6 +77,7 @@ KEY_FILE_NOT_LOADED: Final = "key file not loaded"
 NO_ORDER_RESTING: Final = "no order resting"
 BUYING_POWER_SHORT: Final = "crypto buying power short"
 MAY_HAVE_BEEN_PLACED: Final = "may have been placed"
+ORDER_NOT_SENT: Final = "order not sent"
 FILTERED_STATES: Final = ("open", "partially_filled")
 """The ``state`` filters read while the limit buy rests, in order."""
 APP_HOST: Final = "api.robinhood.com"
@@ -108,8 +118,8 @@ class ApiRun(Protocol):
         """End the step on Robinhood's refusal, its answer, printed with its reason line."""
         ...
 
-    def read(self, read: Callable[[], _T], reason: str) -> _T:
-        """Return ``read()``, or skip the step with ``reason`` when it fails."""
+    def skip_unless_read(self, fetch: Callable[[], _T], what: str) -> _T:
+        """Return ``fetch()``, or skip the step as ``<what> not read, <error kind>``."""
         ...
 
     def check_terminal(self, step: Step) -> None:
@@ -356,8 +366,9 @@ class CryptoTradingApiSection:
 
     def _market(self) -> tuple[Decimal, Quote, Decimal]:
         """The pair's smallest order, its quote and its price increment; skips without them."""
-        pairs = self._run.read(
-            lambda: self._client.get_crypto_api_trading_pairs_by_symbols(self._symbol), NO_QUOTE
+        pairs = self._run.skip_unless_read(
+            lambda: self._client.get_crypto_api_trading_pairs_by_symbols(self._symbol),
+            "crypto API pair",
         )
         pair = pairs[0] if pairs else None
         if not isinstance(pair, CryptoApiTradingPair):
@@ -365,8 +376,8 @@ class CryptoTradingApiSection:
         smallest, increment = pair.min_order_size, pair.quote_increment
         if smallest is None or increment is None or min(smallest, increment) <= 0:
             self._run.skip(NO_QUOTE)
-        quotes = self._run.read(
-            lambda: self._client.get_crypto_api_best_bid_ask(self._symbol), NO_QUOTE
+        quotes = self._run.skip_unless_read(
+            lambda: self._client.get_crypto_api_best_bid_ask(self._symbol), "crypto API quote"
         )
         found = quotes[0] if quotes else None
         if not isinstance(found, CryptoApiBidAsk):
@@ -384,13 +395,15 @@ class CryptoTradingApiSection:
         return price
 
     def _check_buying_power(self, most: Decimal) -> None:
-        account = self._run.read(self._client.get_crypto_api_account, BUYING_POWER_SHORT)
+        account = self._run.skip_unless_read(
+            self._client.get_crypto_api_account, "crypto API account"
+        )
         if not covers(most, account.buying_power):
             self._run.skip(BUYING_POWER_SHORT)
 
     def _place(
         self, step: Step, most: Decimal | None, call: Callable[[], CryptoApiOrder]
-    ) -> CryptoApiOrder | str | Outcome:
+    ) -> CryptoApiOrder | Outcome:
         """Send one order on approval: the order, or the outcome of one that didn't rest."""
         self._run.check_terminal(step)
         screen = Screen(
@@ -408,13 +421,13 @@ class CryptoTradingApiSection:
             # The pair read and the library's checks come before the screen: only an approved
             # request can have gone out.
             if window is None or window.approved is None:
-                return failed(exc)
+                return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
             if not sent_nothing(exc):
                 self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
             self._run.mark_closed(step)
             if is_refusal(exc):
                 self._run.refused(exc)
-            return failed(exc)
+            return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
 
     def _check_open(self, step: Step, order: CryptoApiOrder) -> None:
         if order.state != _OPEN:

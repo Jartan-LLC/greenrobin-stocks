@@ -408,7 +408,10 @@ account, skips the step as `skipped, <read> not read, <exception type>, status <
     `skipped, no key file`, and the run closes with `every order step skipped in
     crypto-trading-api`; a file the library can't load reads `skipped, key file not loaded,
     <exception type>, no status`. A refusal prints its reason line, and the steps on the
-    resting order read `skipped, no order resting`.
+    resting order read `skipped, no order resting`. Any order of the section that sent
+    nothing, because the library raised before its approval screen or its approved send never
+    connected, reads `skipped, order not sent, <exception type>, no status` (`status <n>` for
+    a refused read) and keeps the tag.
 - crypto API duplicate client order id — the same limit buy again, with the resting order's
   `client_order_id`.
   - Purpose: whether v1 refuses a second order with a `client_order_id` already used.

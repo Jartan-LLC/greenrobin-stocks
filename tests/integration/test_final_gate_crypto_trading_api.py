@@ -81,8 +81,8 @@ BID_ASK_URL = OFFICIAL_HOST + BEST_BID_ASK_PATH
 ACCOUNT_URL = OFFICIAL_HOST + ACCOUNT_PATH
 ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
 
-Answer = str | FinalGateRefusal
-"""How the stand-in answers an order: ``"ok"`` or a refusal."""
+Answer = str | FinalGateRefusal | Exception
+"""How the stand-in answers an order: ``"ok"``, a refusal, or an error its transport raises."""
 
 
 @dataclass
@@ -92,7 +92,8 @@ class OfficialApi:
     ``duplicate`` answers the second order with the first's client order id: ``"refuse"``,
     ``"new"`` (a second order) or ``"first"`` (the first order again). ``cancel_reply`` is
     ``"text"`` (v1's ``text/plain`` sentence), ``"empty"``, ``"json"`` (the order) or
-    ``"refuse"`` (a 400, the order left open).
+    ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs of the
+    URLs it holds.
     """
 
     http: HttpMock
@@ -102,6 +103,10 @@ class OfficialApi:
     stops: Mapping[str, Answer] = field(default_factory=dict[str, Answer])
     default_time_in_force: str | None = "gtc"
     filters_state: bool = True
+    asset_increment: str = SMALLEST
+    refused_reads: Mapping[str, FinalGateRefusal] = field(
+        default_factory=dict[str, FinalGateRefusal]
+    )
     cookie: str | None = None
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
@@ -135,8 +140,11 @@ class OfficialApi:
 
     def _answer(self, request: httpx2.Request, url: str) -> None:
         method = request.method
-        if method == "GET" and url == PAIRS_URL:
-            self._reply(request, json=page([pair()]))
+        refusal = self.refused_reads.get(url) if method == "GET" else None
+        if refusal is not None:
+            self._reply(request, json=refusal.body, status=refusal.status)
+        elif method == "GET" and url == PAIRS_URL:
+            self._reply(request, json=page([pair(self.asset_increment)]))
         elif method == "GET" and url == BID_ASK_URL:
             self._reply(request, json={"results": [bid_ask()]})
         elif method == "GET" and url == ACCOUNT_URL:
@@ -175,6 +183,9 @@ class OfficialApi:
         if isinstance(answer, FinalGateRefusal):
             self._reply(request, json=answer.body, status=answer.status)
             return
+        if isinstance(answer, Exception):
+            self._reply(request, body=answer)
+            return
         order_id = f"c0ffee00-0000-4000-8000-{len(self.orders) + 1:012x}"
         placed = {
             "id": order_id,
@@ -208,13 +219,13 @@ def page(results: list[dict[str, Any]]) -> dict[str, Any]:
     return {"next": None, "previous": None, "results": results}
 
 
-def pair() -> dict[str, Any]:
+def pair(asset_increment: str = SMALLEST) -> dict[str, Any]:
     return {
         "symbol": SYMBOL,
         "asset_code": FINAL_GATE_CRYPTO_PAIR,
         "quote_code": "USD",
         "quote_increment": "0.01",
-        "asset_increment": "0.00001",
+        "asset_increment": asset_increment,
         "min_order_size": SMALLEST,
         "max_order_size": "100",
         "status": "tradable",
@@ -602,6 +613,55 @@ def test_a_pass_moves_the_tag_only_when_every_step_of_the_section_ran(  # noqa: 
     assert tagged is (typed == APPROVE_ALL)
 
 
+@pytest.mark.parametrize(
+    ("planted", "kind", "unsent", "not_run"),
+    [
+        pytest.param(
+            {"stops": {"gtc": httpx2.ConnectError("planted")}},
+            "CryptoApiOrderConnectionFailedError",
+            (STOPS[0],),
+            (STOPS[0],),
+            id="approved-send-never-connected",
+        ),
+        pytest.param(
+            # The library checks the quantity against the pair's increment and raises before
+            # any approval screen, for each order.
+            {"asset_increment": "0.00002"},
+            "ValueError",
+            (LIMIT, *STOPS),
+            (LIMIT, DUPLICATE, STATE_FILTER, CANCEL, *STOPS),
+            id="library-check-before-approval",
+        ),
+    ],
+)
+def test_a_pass_with_an_order_that_sent_nothing_keeps_the_tag(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    api: OfficialApi,
+    tmp_path: Path,
+    planted: Mapping[str, Any],
+    kind: str,
+    unsent: tuple[str, ...],
+    not_run: tuple[str, ...],
+) -> None:
+    # GIVEN an order step whose order sent nothing, and every other step answered
+    for name, value in planted.items():
+        setattr(api, name, value)
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    final_gate_scenario()
+    git = ScriptedGit(API_CHANGE)
+
+    ran = launch_on_an_api_change(final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD), http, git)
+
+    assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {', '.join(not_run)}"
+    assert not any(call[0] == "tag" for call in git.calls)
+    assert ran.code == 0
+    for step in unsent:
+        assert ran.outcome(step) == f"skipped, order not sent, {kind}, no status", step
+    assert not any(line.startswith("still open") for line in ran.outside)
+
+
 def test_a_run_without_a_key_file_fails_and_keeps_the_tag(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -619,6 +679,30 @@ def test_a_run_without_a_key_file_fails_and_keeps_the_tag(
     )
     assert ran.code == STOP_EXIT
     assert not any(call[0] == "tag" for call in git.calls)
+
+
+@pytest.mark.parametrize(
+    ("url", "read"),
+    [
+        pytest.param(PAIRS_URL, "crypto API pair", id="pair"),
+        pytest.param(BID_ASK_URL, "crypto API quote", id="quote"),
+        pytest.param(ACCOUNT_URL, "crypto API account", id="account"),
+    ],
+)
+def test_a_read_an_order_needs_that_fails_skips_its_order_as_not_read(
+    run_section: RunSection,
+    api: OfficialApi,
+    url: str,
+    read: str,
+) -> None:
+    api.refused_reads = {url: FinalGateRefusal(500, {"detail": "planted"})}
+
+    ran = run_section()
+
+    for step in (LIMIT, *STOPS):
+        assert ran.outcome(step) == f"skipped, {read} not read, RequestRefusedError, status 500"
+    assert ran.posted() == []
+    assert ran.screens == []
 
 
 def test_a_declined_limit_buy_skips_the_steps_on_its_order_and_still_runs_the_rest(
