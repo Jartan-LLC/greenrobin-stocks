@@ -56,17 +56,15 @@ def equity_change(
 def percent_change(price: Decimal | None, base: Decimal | None) -> Decimal | None:
     """The price change against ``base``, in percent: ``(price - base) * 100 / base``.
 
-    ``0`` when ``base`` is ``0``.
+    ``None`` when ``base`` is ``0``, where the change is undefined.
 
     >>> percent_change(Decimal("5.00"), Decimal("4.00"))
     Decimal('25')
-    >>> percent_change(Decimal("5.00"), Decimal("0"))
-    Decimal('0')
+    >>> percent_change(Decimal("5.00"), Decimal("0")) is None
+    True
     """
-    if price is None or base is None:
+    if price is None or base is None or base == 0:
         return None
-    if base == 0:
-        return Decimal(0)
     with decimal.localcontext(EXACT):
         numerator = (price - base) * _HUNDRED
     return _divided(numerator, base)

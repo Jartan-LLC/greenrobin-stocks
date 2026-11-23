@@ -20,7 +20,9 @@ class Holding(Model):
     instrument id, or whose quote Robinhood reports unknown, lacks the same values but
     ``pe_ratio``. ``percentage`` is absent from every holding of an account whose ``cash``,
     ``uncleared_deposits`` or portfolio ``equity`` is absent, or whose total equity less
-    cash is ``0``. Sums, differences and products are exact; ``percent_change``,
+    cash is ``0``. ``percent_change`` is absent from a holding whose ``average_buy_price``
+    is ``0``, and ``intraday_percent_change`` from one whose average price paid today is
+    ``0``. Sums, differences and products are exact; ``percent_change``,
     ``intraday_percent_change`` and ``percentage`` are rounded to 28 significant digits.
 
     Attributes:
@@ -41,9 +43,9 @@ class Holding(Model):
         equity_change: The gain or loss: ``equity`` less ``quantity`` times
             ``average_buy_price``.
         percent_change: The price change against ``average_buy_price``, in percent;
-            ``0`` when ``average_buy_price`` is ``0``.
+            ``None`` when ``average_buy_price`` is ``0``.
         intraday_percent_change: The price change against the average price paid today,
-            in percent; ``0`` when that price is ``0``.
+            in percent; ``None`` when that price is ``0``.
         percentage: The holding's ``equity`` as a percentage of its account's total equity
             less cash. Total equity is the larger of the portfolio's ``equity`` and
             ``extended_hours_equity``; cash is the account's ``cash`` plus its

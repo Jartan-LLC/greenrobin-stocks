@@ -128,7 +128,7 @@ def test_an_uneven_percentage_keeps_the_full_precision_of_division(client: Clien
     assert str(result.percentage) == "42.85714285714285714285714286"
 
 
-# A zero cost gives a zero change
+# A zero cost gives no change, not a 0% one
 
 
 @pytest.mark.parametrize(
@@ -138,7 +138,7 @@ def test_an_uneven_percentage_keeps_the_full_precision_of_division(client: Clien
         ("intraday_average_buy_price", "intraday_percent_change"),
     ],
 )
-def test_a_zero_cost_gives_a_zero_change(client: Client, http: HttpMock, field: str, value: str):
+def test_a_zero_cost_gives_no_change(client: Client, http: HttpMock, field: str, value: str):
     result = one_holding(
         client,
         http,
@@ -147,9 +147,9 @@ def test_a_zero_cost_gives_a_zero_change(client: Client, http: HttpMock, field: 
         account_fields=ACCOUNT,
     )
 
-    change = getattr(result, value)
-    assert isinstance(change, Decimal)
-    assert change == 0
+    assert getattr(result, value) is None
+    assert value not in result.raw
+    assert result.equity == Decimal("10.00")
 
 
 # Without extended-hours equity, the equity alone is the total
@@ -263,6 +263,7 @@ def test_the_formulas_give_none_for_an_absent_input_and_never_raise():
     assert figures.account_cash(one, None) is None
     assert figures.percentage(one, one, None, one) is None
     assert figures.percentage(one, one, one, one) is None
+    assert figures.percent_change(one, Decimal(0)) is None
 
 
 # ``.raw`` is the composed mapping

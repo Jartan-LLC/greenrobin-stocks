@@ -91,7 +91,10 @@ def assert_inactive(holding: Holding, entry: Record, number: str = A) -> None:
 
 def assert_priced(holding: Holding) -> None:
     for name in MARKET_VALUES:
-        assert getattr(holding, name) is not None, name
+        if name != "intraday_percent_change":
+            assert getattr(holding, name) is not None, name
+    # The captured position bought no shares today: its intraday_average_buy_price is 0.
+    assert holding.intraday_percent_change is None
 
 
 # A null instruments item is an inactive holding, kept

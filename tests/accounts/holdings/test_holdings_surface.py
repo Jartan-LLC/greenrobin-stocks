@@ -56,6 +56,10 @@ PERCENTAGE_RULE = (
     "percentage is absent from every holding of an account whose cash, uncleared_deposits or "
     "portfolio equity is absent, or whose total equity less cash is 0."
 )
+ZERO_BASE_RULE = (
+    "percent_change is absent from a holding whose average_buy_price is 0, and "
+    "intraday_percent_change from one whose average price paid today is 0."
+)
 ROUNDING_RULE = (
     "Sums, differences and products are exact; percent_change, intraday_percent_change and "
     "percentage are rounded to 28 significant digits."
@@ -69,6 +73,7 @@ RULES = {
         "portfolio and cash",
         INACTIVE_RULE,
         PERCENTAGE_RULE,
+        ZERO_BASE_RULE,
         ROUNDING_RULE,
     ],
     "build_all_holdings": [
@@ -78,6 +83,7 @@ RULES = {
         "No total across accounts is computed.",
         INACTIVE_RULE,
         PERCENTAGE_RULE,
+        ZERO_BASE_RULE,
         ROUNDING_RULE,
     ],
 }
