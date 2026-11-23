@@ -631,12 +631,15 @@ except (
 ### Use market_hours for stock orders outside regular hours
 
 `market_hours` is the one argument for the session a stock order trades in: `"regular_hours"`, the
-default, `"extended_hours"` or `"all_day_hours"`. Pass `market_hours="extended_hours"` where you
-passed `extendedHours=True`, and drop `extendedHours=False`. Only a limit order may trade outside
-regular hours. `order_sell_market` defaults to `time_in_force="gfd"`, and `"gtc"` on a market sell
-is refused. A by-dollar amount must be at least $1, and its quantity is rounded up to 6 decimal
-places. Stop-loss and stop-limit buys no longer carry the market-buy price collar, and trailing
-stops are computed from the last regular-hours trade price.
+default, `"extended_hours"` or `"all_day_hours"`. Only a limit order takes a session other than
+`"regular_hours"`: `order_buy_limit`, `order_sell_limit`, or `order` given `limit_price` without
+`stop_price`. On those, pass `market_hours="extended_hours"` where you passed `extendedHours=True`.
+Any other stock order raises `ValueError` for another session before anything is sent: drop
+`extendedHours=True` there, and place a limit order where the order must trade outside regular
+hours. Drop `extendedHours=False` everywhere. `order_sell_market` defaults to `time_in_force="gfd"`,
+and `"gtc"` on a market sell is refused. A by-dollar amount must be at least $1, and its quantity is
+rounded up to 6 decimal places. Stop-loss and stop-limit buys no longer carry the market-buy price
+collar, and trailing stops are computed from the last regular-hours trade price.
 
 Find:
 
@@ -1255,8 +1258,9 @@ rh.order_sell_option_limit(
   `greenrobin_stocks.Client(scope="internal")`.
 - `login`, argument `store_session`: removed; pass `store_session` to the client instead:
   `greenrobin_stocks.Client(store_session=False)`.
-- `order`, argument `extendedHours`: removed; pass `market_hours="extended_hours"` where you passed
-  `extendedHours=True`, and drop `extendedHours=False`.
+- `order`, argument `extendedHours`: removed; drop it, and on a limit order (`limit_price` without
+  `stop_price`) pass `market_hours="extended_hours"` where you passed `extendedHours=True`. Any
+  other order takes only `"regular_hours"`.
 - `order`, argument `jsonify`: removed; drop it. A refused order raises `RequestRefusedError` with
   Robinhood's `status` and `body`.
 - `order`, argument `limitPrice`: renamed to `limit_price`, keyword-only.
@@ -1280,16 +1284,16 @@ rh.order_sell_option_limit(
 - `order_buy_crypto_limit_by_price`, argument `timeInForce`: renamed to `time_in_force`,
   keyword-only.
 - `order_buy_fractional_by_price`, argument `amountInDollars`: renamed to `amount_in_dollars`.
-- `order_buy_fractional_by_price`, argument `extendedHours`: removed; pass
-  `market_hours="extended_hours"` where you passed `extendedHours=True`, and drop
-  `extendedHours=False`.
+- `order_buy_fractional_by_price`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_buy_limit` with whole shares.
 - `order_buy_fractional_by_price`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_buy_fractional_by_price`, argument `timeInForce`: renamed to `time_in_force`,
   keyword-only.
-- `order_buy_fractional_by_quantity`, argument `extendedHours`: removed; pass
-  `market_hours="extended_hours"` where you passed `extendedHours=True`, and drop
-  `extendedHours=False`.
+- `order_buy_fractional_by_quantity`, argument `extendedHours`: removed; drop it. The method takes
+  only `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_buy_limit` with whole shares.
 - `order_buy_fractional_by_quantity`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_buy_fractional_by_quantity`, argument `timeInForce`: renamed to `time_in_force`,
@@ -1300,8 +1304,9 @@ rh.order_sell_option_limit(
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_buy_limit`, argument `limitPrice`: renamed to `limit_price`.
 - `order_buy_limit`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_buy_market`, argument `extendedHours`: removed; pass `market_hours="extended_hours"` where
-  you passed `extendedHours=True`, and drop `extendedHours=False`.
+- `order_buy_market`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_buy_limit`.
 - `order_buy_market`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_buy_market`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
@@ -1324,22 +1329,24 @@ rh.order_sell_option_limit(
 - `order_buy_option_stop_limit`, argument `positionEffect`: renamed to `position_effect`.
 - `order_buy_option_stop_limit`, argument `stopPrice`: renamed to `stop_price`.
 - `order_buy_option_stop_limit`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_buy_stop_limit`, argument `extendedHours`: removed; pass `market_hours="extended_hours"`
-  where you passed `extendedHours=True`, and drop `extendedHours=False`.
+- `order_buy_stop_limit`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_buy_limit`.
 - `order_buy_stop_limit`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_buy_stop_limit`, argument `limitPrice`: renamed to `limit_price`.
 - `order_buy_stop_limit`, argument `stopPrice`: renamed to `stop_price`.
 - `order_buy_stop_limit`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_buy_stop_loss`, argument `extendedHours`: removed; pass `market_hours="extended_hours"`
-  where you passed `extendedHours=True`, and drop `extendedHours=False`.
+- `order_buy_stop_loss`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_buy_limit`.
 - `order_buy_stop_loss`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_buy_stop_loss`, argument `stopPrice`: renamed to `stop_price`.
 - `order_buy_stop_loss`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_buy_trailing_stop`, argument `extendedHours`: removed; pass
-  `market_hours="extended_hours"` where you passed `extendedHours=True`, and drop
-  `extendedHours=False`.
+- `order_buy_trailing_stop`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_buy_limit`.
 - `order_buy_trailing_stop`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_buy_trailing_stop`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
@@ -1379,16 +1386,16 @@ rh.order_sell_option_limit(
 - `order_sell_crypto_limit_by_price`, argument `timeInForce`: renamed to `time_in_force`,
   keyword-only.
 - `order_sell_fractional_by_price`, argument `amountInDollars`: renamed to `amount_in_dollars`.
-- `order_sell_fractional_by_price`, argument `extendedHours`: removed; pass
-  `market_hours="extended_hours"` where you passed `extendedHours=True`, and drop
-  `extendedHours=False`.
+- `order_sell_fractional_by_price`, argument `extendedHours`: removed; drop it. The method takes
+  only `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_sell_limit` with whole shares.
 - `order_sell_fractional_by_price`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_sell_fractional_by_price`, argument `timeInForce`: renamed to `time_in_force`,
   keyword-only.
-- `order_sell_fractional_by_quantity`, argument `extendedHours`: removed; pass
-  `market_hours="extended_hours"` where you passed `extendedHours=True`, and drop
-  `extendedHours=False`.
+- `order_sell_fractional_by_quantity`, argument `extendedHours`: removed; drop it. The method takes
+  only `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_sell_limit` with whole shares.
 - `order_sell_fractional_by_quantity`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_sell_fractional_by_quantity`, argument `priceType`: removed; it had no effect, so drop it.
@@ -1400,8 +1407,9 @@ rh.order_sell_option_limit(
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_sell_limit`, argument `limitPrice`: renamed to `limit_price`.
 - `order_sell_limit`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_sell_market`, argument `extendedHours`: removed; pass `market_hours="extended_hours"`
-  where you passed `extendedHours=True`, and drop `extendedHours=False`.
+- `order_sell_market`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_sell_limit`.
 - `order_sell_market`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_sell_market`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
@@ -1424,22 +1432,24 @@ rh.order_sell_option_limit(
 - `order_sell_option_stop_limit`, argument `positionEffect`: renamed to `position_effect`.
 - `order_sell_option_stop_limit`, argument `stopPrice`: renamed to `stop_price`.
 - `order_sell_option_stop_limit`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_sell_stop_limit`, argument `extendedHours`: removed; pass `market_hours="extended_hours"`
-  where you passed `extendedHours=True`, and drop `extendedHours=False`.
+- `order_sell_stop_limit`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_sell_limit`.
 - `order_sell_stop_limit`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_sell_stop_limit`, argument `limitPrice`: renamed to `limit_price`.
 - `order_sell_stop_limit`, argument `stopPrice`: renamed to `stop_price`.
 - `order_sell_stop_limit`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_sell_stop_loss`, argument `extendedHours`: removed; pass `market_hours="extended_hours"`
-  where you passed `extendedHours=True`, and drop `extendedHours=False`.
+- `order_sell_stop_loss`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_sell_limit`.
 - `order_sell_stop_loss`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_sell_stop_loss`, argument `stopPrice`: renamed to `stop_price`.
 - `order_sell_stop_loss`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
-- `order_sell_trailing_stop`, argument `extendedHours`: removed; pass
-  `market_hours="extended_hours"` where you passed `extendedHours=True`, and drop
-  `extendedHours=False`.
+- `order_sell_trailing_stop`, argument `extendedHours`: removed; drop it. The method takes only
+  `market_hours="regular_hours"` and raises `ValueError` for another session; to trade outside
+  regular hours, use `order_sell_limit`.
 - `order_sell_trailing_stop`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_sell_trailing_stop`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.

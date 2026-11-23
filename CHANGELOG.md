@@ -566,8 +566,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     `order_buy_stop_limit`, `order_buy_stop_loss`, `order_buy_trailing_stop`,
     `order_sell_fractional_by_price`, `order_sell_fractional_by_quantity`, `order_sell_limit`,
     `order_sell_market`, `order_sell_stop_limit`, `order_sell_stop_loss` and
-    `order_sell_trailing_stop`: pass `market_hours="extended_hours"`, which every stock order
-    method takes.
+    `order_sell_trailing_stop`: on a limit order (`order_buy_limit`, `order_sell_limit`, or
+    `order` given `limit_price` without `stop_price`), pass `market_hours="extended_hours"`.
+    Every other stock order takes only `"regular_hours"` and raises `ValueError` for another
+    session before anything is sent.
   - `info` of `deposit_funds_to_robinhood_account`, `find_options_by_expiration`,
     `find_options_by_expiration_and_strike`, `find_options_by_specific_profitability`,
     `find_options_by_strike`, `find_tradable_options`, `get_aggregate_open_positions`,
