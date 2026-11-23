@@ -15,8 +15,12 @@ import greenrobin_stocks
 import greenrobin_stocks._accounts as accounts_slot
 from greenrobin_stocks import AsyncClient, Client, Holding, LoginRequiredError
 from greenrobin_stocks._accounts import _holdings
+from greenrobin_stocks._accounts._holdings import routines
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._core import seam as core_seam
+from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
+from greenrobin_stocks._market_data._lookups.instruments import INSTRUMENTS_BATCH
+from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from greenrobin_stocks._models.base import Model
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
@@ -216,6 +220,34 @@ def test_the_rule_sentences_are_the_docstrings():
         doc = words(inspect.getdoc(getattr(Client, name)) or "")
         for sentence in sentences:
             assert words(sentence) in doc, (name, sentence)
+
+
+METHOD_BATCHES = {
+    "instruments": f"per {INSTRUMENTS_BATCH} ids.",
+    "quotes": f"The quotes follow, one request per {QUOTES_BATCH} symbols,",
+    "fundamentals": f"then the fundamentals, one request per {FUNDAMENTALS_BATCH} symbols,",
+}
+
+
+@pytest.mark.parametrize(
+    ("doc", "phrase"),
+    [
+        *(
+            pytest.param(getattr(cls, name).__doc__, phrase, id=f"{cls.__name__}.{name}-{read}")
+            for cls in (Client, AsyncClient)
+            for name in METHODS
+            for read, phrase in METHOD_BATCHES.items()
+        ),
+        pytest.param(
+            routines.__doc__,
+            f"in batches of {INSTRUMENTS_BATCH} ids, {QUOTES_BATCH} symbols and "
+            f"{FUNDAMENTALS_BATCH} symbols,",
+            id="routines",
+        ),
+    ],
+)
+def test_the_batch_sizes_stated_are_the_market_data_lookups_own(doc: str | None, phrase: str):
+    assert phrase in words(doc or "")
 
 
 def method_text(section: str, name: str) -> str:
