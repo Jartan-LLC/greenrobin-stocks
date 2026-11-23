@@ -513,7 +513,7 @@ Every other function the 3.4.16 reference documents outside the exports is priva
 
 Beside #59, the single-leg option order methods that take a contract make `option_type` required,
 taking `"call"` or `"put"`; the 3.4.16 limit and stop-limit functions defaulted it to `"both"`.
-One order buys one option: with `"both"`, 3.4.16 sent `"both"` as the option lookup's `type` and
+One order trades one option: with `"both"`, 3.4.16 sent `"both"` as the option lookup's `type` and
 ordered the first option in the answer, so the caller didn't choose which one.
 
 Stock and option orders default to `time_in_force="gfd"` rather than 3.4.16's `"gtc"` (its

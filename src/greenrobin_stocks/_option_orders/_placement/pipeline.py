@@ -35,9 +35,8 @@ from greenrobin_stocks._options import (
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import post_noting_outcome
 
-# Ends the error an unreadable reply to the POST raises, and is the note on a failure after
-# the POST was sent: each order call draws a new ref_id, so placing it again without checking
-# could place a second order.
+# A copy of the stock pipeline's _PLACED_OUTCOME, whose comment gives the reason; a change
+# to the text belongs in both.
 _PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"

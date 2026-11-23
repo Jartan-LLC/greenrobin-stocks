@@ -59,7 +59,7 @@ RENAMED_LEG_KEYS: Final[Mapping[str, str]] = {
     "expirationDate": "expiration_date",
     "optionType": "option_type",
 }
-"""The 3.4.16 leg keys renamed in 4.0.0, each with its new name."""
+"""The leg keys 3.4.16 took that are refused, each mapped to the key that replaces it."""
 
 CONTRACT_KEYS: Final[tuple[str, ...]] = ("expiration_date", "strike", "option_type")
 """The keys naming a leg's option by its contract."""
