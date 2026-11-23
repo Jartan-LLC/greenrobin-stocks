@@ -30,9 +30,9 @@ them from ``_lookups``. A sub-package imports the shared names from
 ``greenrobin_stocks._market_data._lookups`` instead, never from this module, since this
 module imports them.
 
-``IncompleteResponseError`` is re-imported here and in ``_lookups``, for the code that
-imports it from this slot; ``greenrobin_stocks._request`` defines and exports it, and new
-code imports it from there.
+``IncompleteResponseError`` is re-imported here and in ``_lookups`` so that other slots can
+import it from this one; ``greenrobin_stocks._request`` defines and exports it, and new code
+imports it from there.
 """
 
 from greenrobin_stocks._core import (

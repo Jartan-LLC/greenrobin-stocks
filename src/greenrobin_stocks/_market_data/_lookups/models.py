@@ -146,8 +146,7 @@ class PricebookLevel(Model):
 class Pricebook(Model):
     """A stock's pricebook (Level II market data): the asks and bids at each price.
 
-    Robinhood may refuse it to some accounts, which raises ``RequestRefusedError``; which
-    accounts it serves isn't confirmed.
+    Robinhood may refuse it to some accounts, which raises ``RequestRefusedError``.
 
     Attributes:
         asks: The ask levels, in Robinhood's order.
