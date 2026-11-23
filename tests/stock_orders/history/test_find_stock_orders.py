@@ -138,7 +138,7 @@ def test_a_time_field_matches_an_aware_datetime_by_its_instant(client: Client, h
 def test_a_time_field_refuses_a_naive_datetime_before_sending(
     client: Client, http: HttpMock, keyword: str
 ):
-    naive = datetime(2026, 1, 2, 3, 4, 5)  # noqa: DTZ001
+    naive = datetime(2026, 1, 2, 3, 4, 5)  # noqa: DTZ001 -- the naive value refused
     with pytest.raises(TypeError) as raised:
         client.find_stock_orders(**{keyword: naive})  # pyright: ignore[reportArgumentType] -- refused input
 

@@ -111,7 +111,7 @@ def test_an_order_spec_has_the_contracts_fields_in_order() -> None:
 def test_an_order_spec_is_frozen() -> None:
     spec = quantity_order("ABCD", "1", "buy", time_in_force="gfd", market_hours="regular_hours")
     with pytest.raises(dataclasses.FrozenInstanceError):
-        spec.quantity = Decimal(2)  # type: ignore[misc]
+        spec.quantity = Decimal(2)  # pyright: ignore[reportAttributeAccessIssue] -- OrderSpec is frozen
 
 
 def test_a_direct_order_spec_runs_no_check_and_equals_the_builders() -> None:
