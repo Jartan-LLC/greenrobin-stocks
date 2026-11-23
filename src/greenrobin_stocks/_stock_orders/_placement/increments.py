@@ -141,7 +141,7 @@ def shape_price(value: Decimal, rounding: Rounding, *, tick: Decimal | None = No
     (``0.99995`` up gives ``1.00``).
 
     Args:
-        value: The computed price, zero or greater.
+        value: The computed price; a negative one takes the below-$1 band.
         rounding: ``"up"`` for the smallest passing price at or above ``value``,
             ``"down"`` for the largest at or below it, ``"half_up"`` for the nearer of the
             two, a tie going up.
@@ -271,16 +271,19 @@ def _band_step(band: int, tick: Decimal | None) -> Decimal:
         return Decimal(common).scaleb(-scale)
 
 
+# Decimal's divmod truncates toward zero, so the remainder's sign picks the neighbour: a
+# negative value, which only a quote side the order doesn't use gives, still reaches its
+# true ceiling or floor.
 def _ceiling(value: Decimal, step: Decimal) -> Decimal:
     with localcontext(_context(value, step)):
         quotient, remainder = divmod(value, step)
-        return (quotient + (1 if remainder else 0)) * step
+        return (quotient + (1 if remainder > 0 else 0)) * step
 
 
 def _floor(value: Decimal, step: Decimal) -> Decimal:
     with localcontext(_context(value, step)):
-        quotient, _ = divmod(value, step)
-        return quotient * step
+        quotient, remainder = divmod(value, step)
+        return (quotient - (1 if remainder < 0 else 0)) * step
 
 
 def _shape_up(value: Decimal, below: Decimal, from_one: Decimal) -> Decimal:

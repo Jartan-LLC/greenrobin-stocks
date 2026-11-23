@@ -126,6 +126,10 @@ def test_the_quantity_step_is_6_places() -> None:
         # Quote fields, half up.
         ("0.381250", "half_up", None, "0.3813"),
         ("0.381249", "half_up", None, "0.3812"),
+        # A negative unused quote side, on the below-$1 band.
+        ("-0.12346", "half_up", None, "-0.1235"),
+        ("-0.12346", "up", None, "-0.1234"),
+        ("-0.12346", "down", None, "-0.1235"),
         # A tick finer and coarser than the band.
         ("1.23456", "up", "0.0001", "1.24"),
         ("0.3801", "up", "0.01", "0.3900"),

@@ -487,3 +487,16 @@ def test_the_quote_fields_ignore_the_tick(client: Client, http: HttpMock):
 
     body = posted(http)
     assert (body["ask_price"], body["bid_price"], body["price"]) == ("0.3813", "0.3812", "0.4000")
+
+
+@pytest.mark.parametrize(
+    ("name", "field"), [("order_buy_market", "bid_price"), ("order_sell_market", "ask_price")]
+)
+def test_a_negative_unused_quote_side_is_sent_rounded_to_the_nearest(
+    client: Client, http: HttpMock, name: str, field: str
+):
+    answer_placement(http, **{field.removesuffix("_price"): "-0.12346"})
+
+    place(client, name)
+
+    assert posted(http)[field] == "-0.1235"

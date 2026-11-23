@@ -148,8 +148,7 @@ def _quoted_fields(spec: OrderSpec, reads: Reads, order_form_version: int) -> di
     bid = select_price(reads.quote, price_type="bid_price")
     sized_price, sized_field = (ask, "ask_price") if spec.side == "buy" else (bid, "bid_price")
     # A side the order isn't computed from skips _usable, as the module docstring says; a
-    # negative one is outside shape_price's zero-or-greater input and gets the below-$1 band's
-    # places.
+    # negative one is rounded on the below-$1 band, to the nearest like any other.
     fields: dict[str, JSONValue] = {
         "ask_price": plain_decimal(shape_price(ask, "half_up")),
         "bid_price": plain_decimal(shape_price(bid, "half_up")),
