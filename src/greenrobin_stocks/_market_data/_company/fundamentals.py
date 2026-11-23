@@ -77,9 +77,8 @@ def fundamentals_for_refs(
     distinct = _checked_refs(refs)
     key = _symbol_by_instrument(distinct)
 
-    def build_record(record: Mapping[str, Any]) -> Fundamentals:
-        # The batched read built only records whose key named a symbol sent.
-        return fundamentals_with_symbol(record, cast("str", key(record)))
+    def build_record(symbol: str, record: Mapping[str, Any]) -> Fundamentals:
+        return fundamentals_with_symbol(record, symbol)
 
     return (
         yield from read_by_symbols(

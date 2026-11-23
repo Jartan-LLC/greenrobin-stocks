@@ -57,7 +57,7 @@ def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrum
     return build(StockInstrument, record)
 
 
-def _build_instrument(item: Mapping[str, Any]) -> StockInstrument:
+def _build_instrument(_instrument_id: str, item: Mapping[str, Any]) -> StockInstrument:
     return build(StockInstrument, item)
 
 

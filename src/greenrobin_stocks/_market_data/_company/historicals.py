@@ -29,7 +29,7 @@ from greenrobin_stocks._models.base import build
 HISTORICALS_BATCH = 75
 
 
-def _build_series(entry: Mapping[str, Any]) -> StockHistoricalSeries:
+def _build_series(_symbol: str, entry: Mapping[str, Any]) -> StockHistoricalSeries:
     return build(StockHistoricalSeries, entry)
 
 

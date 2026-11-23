@@ -47,14 +47,12 @@ def _check_price_type(price_type: object) -> PriceType | None:
     raise ValueError(msg)
 
 
-def _build_quote(item: Mapping[str, Any]) -> StockQuote:
+def _build_quote(_symbol: str, item: Mapping[str, Any]) -> StockQuote:
     return build(StockQuote, item)
 
 
-def _instrument_ref(item: Mapping[str, Any]) -> InstrumentRef:
-    # The batched read matched the item to a symbol sent, so its symbol is that str.
-    symbol: str = item["symbol"]
-    quote = _build_quote(item)
+def _instrument_ref(symbol: str, item: Mapping[str, Any]) -> InstrumentRef:
+    quote = _build_quote(symbol, item)
     if quote.instrument_id is None:
         raise IncompleteResponseError("instrument_id", subject=symbol)
     if quote.instrument is None:
@@ -275,12 +273,11 @@ def latest_price_for_symbol(
 
 
 def _price_or_marker(
-    quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
+    symbol: str, quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
 ) -> Decimal | NoPrice:
     picked = _picked_price(quote, asked, include_extended_hours)
     if isinstance(picked, str):
-        # The batched read matched the quote to a symbol sent, so its symbol is that str.
-        return NoPrice(symbol=cast("str", quote.symbol), field=picked)
+        return NoPrice(symbol=symbol, field=picked)
     return picked
 
 
@@ -293,13 +290,16 @@ def latest_prices(
 ) -> Routine[list[Decimal | UnknownSymbol | NoPrice]]:
     """``get_latest_price``: quotes in batches of ``QUOTES_BATCH``; unknowns and gaps marked."""
     asked = _check_price_type(price_type)
-    quotes = yield from quotes_for_symbols(state, input_symbols)
-    return [
-        entry
-        if isinstance(entry, UnknownSymbol)
-        else _price_or_marker(entry, asked, include_extended_hours)
-        for entry in quotes
-    ]
+    symbols = normalize_symbols(input_symbols)
+
+    def price_of(symbol: str, item: Mapping[str, Any]) -> Decimal | NoPrice:
+        return _price_or_marker(symbol, _build_quote(symbol, item), asked, include_extended_hours)
+
+    return (
+        yield from read_by_symbols(
+            state, QUOTES, symbols, batch=QUOTES_BATCH, key=record_symbol, build=price_of
+        )
+    )
 
 
 def stock_quote_by_id(state: ClientState, stock_id: str) -> Routine[StockQuote]:

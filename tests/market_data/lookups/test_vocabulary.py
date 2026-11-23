@@ -349,7 +349,7 @@ def by_symbol(item: Mapping[str, Any]) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def built(item: Mapping[str, Any]) -> str:
+def built(_value: str, item: Mapping[str, Any]) -> str:
     return f"record:{item['symbol']}"
 
 
@@ -376,6 +376,20 @@ def test_items_are_matched_by_key_not_position_and_a_null_item_gives_the_marker(
     results = [{"symbol": "MSFT"}, None, {"symbol": "AAPL"}]
 
     assert run(results) == ["record:AAPL", UnknownSymbol("ZZZZ"), "record:MSFT"]
+
+
+def test_build_is_given_each_value_sent_with_the_item_matched_to_it():
+    entries = assemble(
+        ["AAPL", "MSFT"],
+        [{"ticker": "MSFT"}, {"ticker": "AAPL"}],
+        key=lambda item: item["ticker"],
+        build=lambda value, item: (value, item["ticker"]),
+        missing=UnknownSymbol,
+        url=INSTRUMENTS,
+        body=ANSWER,
+    )
+
+    assert entries == [("AAPL", "AAPL"), ("MSFT", "MSFT")]
 
 
 @pytest.mark.parametrize(
@@ -419,7 +433,7 @@ def test_a_build_error_propagates():
             ["AAPL"],
             [{"symbol": "AAPL"}],
             key=by_symbol,
-            build=lambda item: item["x"],
+            build=lambda _value, item: item["x"],
             missing=UnknownSymbol,
             url=INSTRUMENTS,
             body=ANSWER,

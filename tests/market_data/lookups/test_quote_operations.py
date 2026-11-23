@@ -61,7 +61,7 @@ def ticker(item: Mapping[str, Any]) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def amount(item: Mapping[str, Any]) -> Decimal:
+def amount(_symbol: str, item: Mapping[str, Any]) -> Decimal:
     return Decimal(item["amount"])
 
 

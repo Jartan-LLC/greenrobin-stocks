@@ -24,7 +24,7 @@ def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, 
     results: object,
     *,
     key: Callable[[Mapping[str, Any]], str | None],
-    build: Callable[[Mapping[str, Any]], _T],
+    build: Callable[[str, Mapping[str, Any]], _T],
     missing: Callable[[str], _M],
     url: str,
     body: object,
@@ -37,7 +37,7 @@ def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, 
         results: The answer's ``results``, one item per value sent; a ``None`` item is
             Robinhood's report of a value it has no record for.
         key: Maps an item to the value it answers, or ``None`` when it names none.
-        build: Turns a matched item into its record.
+        build: Turns a value sent and the item matched to it into its record.
         missing: Makes the marker for a value no item matches.
         url: The URL ``results`` was read from with a GET, for the error.
         body: What the error's ``body`` holds: the answer, or the records read from it.
@@ -70,7 +70,7 @@ def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, 
         if value in matched:
             raise _mismatch(url, body, f"two results have the same {field}")
         matched[value] = record
-    return [build(matched[value]) if value in matched else missing(value) for value in sent]
+    return [build(value, matched[value]) if value in matched else missing(value) for value in sent]
 
 
 def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbacks and field, params
@@ -80,7 +80,7 @@ def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbac
     *,
     batch: int,
     key: Callable[[Mapping[str, Any]], str | None],
-    build: Callable[[Mapping[str, Any]], _T],
+    build: Callable[[str, Mapping[str, Any]], _T],
     field: str = "symbol",
     params: Mapping[str, str] = _NO_PARAMS,
 ) -> Routine[list[_T | UnknownSymbol]]:
@@ -98,7 +98,7 @@ def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbac
         symbols: The distinct symbols to send, normalized.
         batch: The most symbols one request carries.
         key: Maps a result item to the symbol it answers, or ``None`` when it names none.
-        build: Turns a matched item into its record.
+        build: Turns a value sent and the item matched to it into its record.
         field: The item field ``key`` reads, named when an item doesn't match.
         params: Query entries sent beside ``symbols``, with every batch.
 
@@ -136,7 +136,7 @@ def _read_batch(  # noqa: PLR0913 -- read_by_symbols' arguments, for one batch
     symbols: list[str],
     *,
     key: Callable[[Mapping[str, Any]], str | None],
-    build: Callable[[Mapping[str, Any]], _T],
+    build: Callable[[str, Mapping[str, Any]], _T],
     field: str,
     params: Mapping[str, str],
 ) -> Routine[list[_T | UnknownSymbol]]:
