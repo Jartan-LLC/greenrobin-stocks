@@ -222,7 +222,7 @@ def test_symbols_are_read_through_quotes_then_fundamentals(client: Client, http:
 
     entries = client._run(fundamentals_for_symbols(client._state, [" aapl", "ZZZZ", "MSFT"]))
 
-    assert [getattr(entry, "symbol") for entry in entries] == ["AAPL", "ZZZZ", "MSFT"]  # noqa: B009
+    assert [entry.symbol for entry in entries] == ["AAPL", "ZZZZ", "MSFT"]
     assert entries[1] == UnknownSymbol("ZZZZ")
     assert sent(http) == [quotes_request("AAPL,ZZZZ,MSFT"), fundamentals_request("AAPL,MSFT")]
 
