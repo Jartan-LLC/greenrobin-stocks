@@ -182,9 +182,15 @@ def lifetime(value: object) -> int | None:
         value: The JSON value.
 
     Returns:
-        ``value`` when it is an ``int`` of at least 1 and not a ``bool``, else ``None``.
+        ``value`` when it is an ``int`` of at least 1, not a ``bool`` and not too large for a
+        float, else ``None``. One too large for a float would make every clock check that
+        adds it to a time raise ``OverflowError``, so it reads as no lifetime.
     """
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None
+    try:
+        float(value)
+    except OverflowError:
         return None
     return value
 

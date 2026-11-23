@@ -693,8 +693,9 @@ def test_the_committed_record_holds_the_clock_s_time_and_the_answer_s_lifetime(
         token_answer(expires_in=None, scope=None),
         {**token_answer(), "expires_in": "734000", "scope": 7},
         {**token_answer(), "expires_in": True, "scope": ""},
+        {**token_answer(scope=None), "expires_in": 10**400},
     ],
-    ids=["absent", "wrong-types", "bool-and-empty"],
+    ids=["absent", "wrong-types", "bool-and-empty", "lifetime-too-large-for-a-float"],
 )
 def test_a_token_answer_without_a_lifetime_or_scope_commits_them_absent(
     harness_run: HarnessRun,

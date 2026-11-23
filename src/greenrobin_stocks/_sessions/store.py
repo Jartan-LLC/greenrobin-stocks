@@ -144,7 +144,7 @@ def _record(found: dict[str, object]) -> SessionRecord | None:
     ):
         return None
     seconds = lifetime(expires_in)
-    if expires_in is not None and (seconds is None or not _finite(seconds)):
+    if expires_in is not None and seconds is None:
         return None
     return SessionRecord(
         token_type=token_type,
