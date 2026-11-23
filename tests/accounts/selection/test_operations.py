@@ -16,7 +16,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._accounts import (
+from greenrobin_stocks._accounts._selection import (
     list_account_entries,
     list_accounts,
     read_account,

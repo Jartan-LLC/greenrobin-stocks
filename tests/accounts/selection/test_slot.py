@@ -26,14 +26,8 @@ SUBPACKAGES = (_selection, _records, _holdings, _history)
 SLOT_DIR = Path(_accounts.__file__).parent
 PRIVATE_NAMES = (
     "check_account_number",
-    "list_accounts",
     "list_account_entries",
-    "read_account",
-    "choose_account",
     "resolve_account",
-    "resolve_account_number",
-    "read_portfolio",
-    "account_number_of",
 )
 EXPORTS = [
     "Account",

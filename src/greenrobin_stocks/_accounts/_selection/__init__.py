@@ -7,8 +7,8 @@ This sub-package holds ``get_all_accounts``, ``load_account_profile`` and
 the other sub-packages and slots call.
 
 ``_records``, ``_holdings`` and ``_history`` import those routines from here; every other slot
-imports them from ``greenrobin_stocks._accounts``, which re-imports them. Only the classes
-in ``__all__`` are exported from the package.
+imports the ones it calls from ``greenrobin_stocks._accounts``, which re-imports only those.
+Only the classes in ``__all__`` are exported from the package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
