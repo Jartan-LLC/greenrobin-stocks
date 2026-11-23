@@ -272,7 +272,7 @@ def test_a_name_that_is_not_a_string_raises_before_any_request(
 def test_an_empty_name_raises_before_any_request(client: Client, http: HttpMock):
     register_lists(http, [watchlist(LIST_1, "")])
 
-    with pytest.raises(ValueError, match=r"^name is empty$"):
+    with pytest.raises(ValueError, match=r"^name must not be empty$"):
         client.get_watchlist_by_name("")
 
     assert http.calls == []

@@ -59,6 +59,7 @@ class UnknownSymbolsError(GreenrobinStocksError):
 
     Raised after the lists and the symbols' quotes are read, before any symbol is added or
     removed: the watchlist was not changed, not even for the symbols Robinhood knows.
+    Not ``UnknownSymbolError``, which a market-data read raises for one symbol.
 
     Example:
         >>> from greenrobin_stocks import UnknownSymbolsError

@@ -1,4 +1,4 @@
-"""The directory and file-name checks shared by the slot's two disk writers.
+"""The input checks the slot's sub-packages share: a non-empty text, a directory, a file name.
 
 The document downloads and the CSV export each save under a directory the caller names. They
 check that directory, and any name the caller gives or a download URL holds, before their first
@@ -9,6 +9,22 @@ from the listed documents after the list read, before any download.
 import os
 from pathlib import PurePath
 from typing import cast
+
+
+def check_text(parameter: str, value: object) -> str:
+    """Return ``value`` unchanged when it is a non-empty ``str``; it isn't trimmed.
+
+    Raises:
+        TypeError: ``value`` isn't a ``str``.
+        ValueError: ``value`` is empty.
+    """
+    if not isinstance(value, str):
+        msg = f"{parameter} must be a str, not {type(value).__name__}"
+        raise TypeError(msg)
+    if not value:
+        msg = f"{parameter} must not be empty"
+        raise ValueError(msg)
+    return value
 
 
 def check_directory(parameter: str, value: object) -> str | os.PathLike[str]:

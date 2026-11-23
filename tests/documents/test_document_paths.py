@@ -1,12 +1,30 @@
-"""The file-name check both disk writers run, on each platform's path flavour."""
+"""The shared input checks: a non-empty text, and a file name on each platform's path flavour."""
 
 from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 import pytest
 
-from greenrobin_stocks._documents._paths import check_inside
+from greenrobin_stocks._documents._paths import check_inside, check_text
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.mark.parametrize("value", ["Tech", " My List ", "x"])
+def test_the_text_check_passes_a_text_through_unchanged(value: str):
+    assert check_text("name", value) is value
+
+
+@pytest.mark.parametrize(
+    "value", [None, 1, b"Tech", ["Tech"]], ids=["none", "int", "bytes", "list"]
+)
+def test_the_text_check_refuses_a_non_string(value: object):
+    with pytest.raises(TypeError, match=rf"^new_name must be a str, not {type(value).__name__}$"):
+        check_text("new_name", value)
+
+
+def test_the_text_check_refuses_an_empty_text():
+    with pytest.raises(ValueError, match=r"^name must not be empty$"):
+        check_text("name", "")
 
 
 @pytest.mark.parametrize(

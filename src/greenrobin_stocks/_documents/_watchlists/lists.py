@@ -1,4 +1,4 @@
-"""The routines every watchlist method shares: the name check, the lists read, the resolution.
+"""The routines every watchlist method shares: the lists read and the name resolution.
 
 Each routine runs over a client's ``ClientState`` and sends through the request path, which
 raises every failure. None catches, logs or remembers anything.
@@ -16,26 +16,6 @@ from greenrobin_stocks._request import IncompleteResponseError, paginate
 
 LISTS_URL = "https://api.robinhood.com/midlands/lists/default/"
 ITEMS_URL = "https://api.robinhood.com/midlands/lists/items/"
-
-
-def check_name(value: object, *, argument: str = "name") -> str:
-    """Return ``value`` unchanged if it is a non-empty ``str``; names aren't trimmed.
-
-    Args:
-        value: The name the caller gave.
-        argument: The parameter's name, for the messages.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty.
-    """
-    if not isinstance(value, str):
-        msg = f"{argument} must be a str, not {type(value).__name__}"
-        raise TypeError(msg)
-    if not value:
-        msg = f"{argument} is empty"
-        raise ValueError(msg)
-    return value
 
 
 def read_watchlists(state: ClientState) -> Routine[list[Watchlist]]:

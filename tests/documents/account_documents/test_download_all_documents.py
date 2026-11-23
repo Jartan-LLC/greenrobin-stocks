@@ -158,7 +158,6 @@ def test_only_the_type_asked_is_saved(client: Client, http: HttpMock, tmp_path: 
     ("documents", "doctype"),
     [
         pytest.param([document(ID_1, type=CONFIRM)], STATEMENT, id="no-match"),
-        pytest.param([document(ID_1, type=CONFIRM)], "", id="empty-doctype"),
         pytest.param([], None, id="no-documents"),
     ],
 )
@@ -522,6 +521,9 @@ def test_a_type_staying_inside_dirpath_is_saved(
     [
         pytest.param(
             {"doctype": 5}, TypeError, r"^doctype must be a str or None, not int$", id="doctype"
+        ),
+        pytest.param(
+            {"doctype": ""}, ValueError, r"^doctype must not be empty$", id="doctype-empty"
         ),
         pytest.param(
             {"account_number": 5},

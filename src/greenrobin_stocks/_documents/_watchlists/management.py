@@ -6,7 +6,8 @@ request path, which raises every failure. None catches, logs or remembers anythi
 """
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._documents._watchlists.lists import check_name, resolve_list_id
+from greenrobin_stocks._documents._paths import check_text
+from greenrobin_stocks._documents._watchlists.lists import resolve_list_id
 from greenrobin_stocks._documents._watchlists.models import Watchlist
 from greenrobin_stocks._models.base import Model, build, id_field
 from greenrobin_stocks._request import (
@@ -63,7 +64,7 @@ def create_list(state: ClientState, name: object) -> Routine[Watchlist]:
         TypeError: ``name`` isn't a ``str``; nothing is sent.
         ValueError: ``name`` is empty; nothing is sent.
     """
-    display_name = check_name(name)
+    display_name = check_text("name", name)
     owner_id = yield from read_owner_id(state)
     reply = yield from request(
         state, "POST", MANAGED_LISTS_URL, json={"display_name": display_name, "owner": owner_id}
@@ -78,8 +79,8 @@ def rename_list(state: ClientState, name: object, new_name: object) -> Routine[W
         TypeError: ``name`` or ``new_name`` isn't a ``str``; nothing is sent.
         ValueError: ``name`` or ``new_name`` is empty; nothing is sent.
     """
-    list_name = check_name(name)
-    display_name = check_name(new_name, argument="new_name")
+    list_name = check_text("name", name)
+    display_name = check_text("new_name", new_name)
     list_id = yield from resolve_list_id(state, list_name)
     reply = yield from request(
         state, "PATCH", list_url(list_id), json={"display_name": display_name}
@@ -94,7 +95,7 @@ def delete_list(state: ClientState, name: object) -> Routine[Watchlist | None]:
         TypeError: ``name`` isn't a ``str``; nothing is sent.
         ValueError: ``name`` is empty; nothing is sent.
     """
-    list_name = check_name(name)
+    list_name = check_text("name", name)
     list_id = yield from resolve_list_id(state, list_name)
     reply = yield from request(state, "DELETE", list_url(list_id))
     return _watchlist_or_none(reply)

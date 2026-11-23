@@ -3,12 +3,9 @@
 from typing import Literal
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._documents._paths import check_text
 from greenrobin_stocks._documents._watchlists.errors import UnknownSymbolsError
-from greenrobin_stocks._documents._watchlists.lists import (
-    ITEMS_URL,
-    check_name,
-    resolve_list_id,
-)
+from greenrobin_stocks._documents._watchlists.lists import ITEMS_URL, resolve_list_id
 from greenrobin_stocks._documents._watchlists.models import WatchlistEdit
 from greenrobin_stocks._market_data import (
     InstrumentRef,
@@ -41,7 +38,7 @@ def edit_symbols(
         UnknownSymbolsError: Robinhood doesn't know some symbols; nothing is posted.
     """
     symbols = normalize_symbols(input_symbols)
-    list_name = check_name(name)
+    list_name = check_text("name", name)
     if not symbols:
         return []
     list_id = yield from resolve_list_id(state, list_name)

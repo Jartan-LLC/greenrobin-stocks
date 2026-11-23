@@ -191,8 +191,9 @@ class SyncMethods(SyncCore):
         """Create a watchlist named ``name``.
 
         Reads the user's profile (``user/``) for the owner's id, then sends one POST to
-        ``midlands/lists/`` with the name and the owner. The name is sent as given; a name
-        another list has is not refused.
+        ``midlands/lists/`` with the name and the owner. The name is sent as given. The method
+        doesn't check for another list with the name; whether Robinhood accepts a duplicate
+        isn't known.
 
         Args:
             name: The new list's name.
@@ -420,8 +421,9 @@ class AsyncMethods(AsyncCore):
         """Create a watchlist named ``name``.
 
         Reads the user's profile (``user/``) for the owner's id, then sends one POST to
-        ``midlands/lists/`` with the name and the owner. The name is sent as given; a name
-        another list has is not refused.
+        ``midlands/lists/`` with the name and the owner. The name is sent as given. The method
+        doesn't check for another list with the name; whether Robinhood accepts a duplicate
+        isn't known.
 
         Args:
             name: The new list's name.

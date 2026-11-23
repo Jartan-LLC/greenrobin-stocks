@@ -25,7 +25,7 @@ from greenrobin_stocks._documents._account_documents.files import (
 )
 from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._documents._keys import read_key
-from greenrobin_stocks._documents._paths import check_directory, is_inside
+from greenrobin_stocks._documents._paths import check_directory, check_text, is_inside
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     IncompleteResponseError,
@@ -93,9 +93,9 @@ def download_one(
             ``name`` and nothing in ``url`` to name the file from, or a name ending in a
             separator or with a root, a drive or a ``..`` part; nothing is sent.
     """
-    _check_text("url", url)
+    check_text("url", url)
     _check_robinhood_url(url)
-    _check_name(name)
+    _check_optional_name("name", name)
     _check_dirpath(dirpath)
     if name is None:
         file_name = pdf_file("the name taken from url", name_from_url(url))
@@ -120,8 +120,8 @@ def download_all(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: An empty ``dirpath``, or an ``account_number`` that is empty or holds
-            anything but ASCII letters and digits, before any request.
+        ValueError: An empty ``doctype`` or ``dirpath``, or an ``account_number`` that is
+            empty or holds anything but ASCII letters and digits, before any request.
         IncompleteResponseError: A kept document lacks a field its file needs, before any
             download.
         UnexpectedResponseError: A kept document's ``download_url`` isn't ``https`` on a
@@ -129,7 +129,7 @@ def download_all(
             ``account_number``, a document's ``account`` isn't a URL that can be read, before
             any download.
     """
-    _check_optional_text("doctype", doctype)
+    _check_optional_name("doctype", doctype)
     _check_dirpath(dirpath)
     _check_account_number(account_number)
     folder = directory_or_default(dirpath)
@@ -235,15 +235,6 @@ def _account_of(item: JSONValue) -> str | None:
     return segments[-1] if segments else None
 
 
-def _check_text(parameter: str, value: object) -> None:
-    if not isinstance(value, str):
-        msg = f"{parameter} must be a str, not {type(value).__name__}"
-        raise TypeError(msg)
-    if not value:
-        msg = f"{parameter} must not be empty"
-        raise ValueError(msg)
-
-
 def _check_robinhood_url(url: str) -> None:
     if not is_robinhood_link(url):
         msg = "url must be an https URL on robinhood.com or a subdomain"
@@ -262,11 +253,10 @@ def _check_account_number(account_number: object) -> None:
         check_account_number(account_number)
 
 
-def _check_name(name: object) -> None:
-    _check_optional_text("name", name)
-    if name == "":
-        msg = "name must not be empty"
-        raise ValueError(msg)
+def _check_optional_name(parameter: str, value: object) -> None:
+    _check_optional_text(parameter, value)
+    if value is not None:
+        check_text(parameter, value)
 
 
 def _check_dirpath(dirpath: object) -> None:

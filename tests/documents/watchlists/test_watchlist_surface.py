@@ -101,7 +101,6 @@ EXPORTS = [
 SHARED_NAMES = [
     "LISTS_URL",
     "ITEMS_URL",
-    "check_name",
     "read_watchlists",
     "resolve_list_id",
 ]
@@ -112,6 +111,7 @@ ALLOWED_PACKAGES = (
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
     "greenrobin_stocks._documents._keys",
+    "greenrobin_stocks._documents._paths",
     "greenrobin_stocks._documents._watchlists",
 )
 # The slot root only: its sub-packages are reached through it.
@@ -253,25 +253,8 @@ def test_the_two_urls_are_robinhoods_watchlist_endpoints():
     assert lists.ITEMS_URL == "https://api.robinhood.com/midlands/lists/items/"
 
 
-@pytest.mark.parametrize("value", ["Tech", " My List ", "x"])
-def test_the_name_check_passes_a_name_through_unchanged(value: str):
-    assert lists.check_name(value) is value
-
-
-@pytest.mark.parametrize(
-    "value", [None, 1, b"Tech", ["Tech"]], ids=["none", "int", "bytes", "list"]
-)
-def test_the_name_check_refuses_a_non_string(value: object):
-    with pytest.raises(TypeError, match=rf"^new_name must be a str, not {type(value).__name__}$"):
-        lists.check_name(value, argument="new_name")
-
-
-def test_the_name_check_refuses_an_empty_name():
-    with pytest.raises(ValueError, match=r"^name is empty$"):
-        lists.check_name("")
-
-
-# Imports: the stdlib, the core, the request path, the model base, the market data slot
+# Imports: the stdlib, the core, the request path, the model base, the slot's shared
+# modules, the market data slot
 
 
 def imported_modules(source: Path) -> list[str]:

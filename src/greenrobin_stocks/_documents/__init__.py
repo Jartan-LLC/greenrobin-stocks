@@ -21,7 +21,8 @@ mixins derive from the three sub-packages' mixins in that order, and ``__all__``
 lists in the same order. Importing fails, naming the member or class, when two sub-packages
 define the same member, a sub-package defines a member the core base has, or two
 sub-packages export the same class.
-``_paths`` holds the directory and file-name checks the downloads and the export share;
+``_paths`` holds the input checks the sub-packages share: a non-empty text, and the directory
+and file names the downloads and the export save under;
 ``_keys`` reads the fields the filtered reads, the watchlist name match and the export
 decide on, so each builds only the records it keeps.
 """

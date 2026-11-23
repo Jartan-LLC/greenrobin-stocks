@@ -222,6 +222,33 @@ def test_the_default_name_reads_the_clock_not_the_system_date(
     assert result.name == "stock_orders_Oct-12-2025.csv"
 
 
+@pytest.mark.parametrize(
+    ("month", "abbreviation"),
+    list(
+        enumerate(
+            ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+            start=1,
+        )
+    ),
+)
+@pytest.mark.usefixtures("five_hours_behind_utc")
+def test_the_default_name_abbreviates_each_month_in_english(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    harness_run: HarnessRun,
+    tmp_path: Path,
+    month: int,
+    abbreviation: str,
+):
+    http.get(ORDERS_URL, json=page([]))
+    noon = datetime.datetime(2026, month, 15, 12, tzinfo=datetime.UTC).timestamp()
+    set_clock(harness_run.client._state, FakeClock(noon))
+
+    result = client.export_completed_stock_orders(tmp_path)
+
+    assert result.name == f"stock_orders_{abbreviation}-15-2026.csv"
+
+
 # A file already at the target ends holding the new CSV only
 
 

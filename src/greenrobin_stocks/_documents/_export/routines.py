@@ -8,9 +8,7 @@ rows, as text in memory; then one ``blocking`` write. Every read precedes the wr
 failed read raises with no file created and an existing one untouched. No routine
 catches, logs or remembers anything.
 
-Which orders are written is decided on each record's ``state`` and cancel link, read by the
-order model's rules (``read_keys``), so an order left out is never built, and one whose
-``state`` or cancel link can't be read raises rather than drop out.
+Which orders are written is decided by ``rows.py``'s rules on each record before it is built.
 """
 
 from pathlib import Path
@@ -27,11 +25,8 @@ from greenrobin_stocks._documents._export.files import (
 )
 from greenrobin_stocks._documents._export.rows import (
     CRYPTO_COLUMNS,
-    CRYPTO_KEYS,
     OPTION_COLUMNS,
-    OPTION_KEYS,
     STOCK_COLUMNS,
-    STOCK_KEYS,
     StockKind,
     crypto_row,
     is_written_crypto,
@@ -40,7 +35,7 @@ from greenrobin_stocks._documents._export.rows import (
     stock_kind,
     stock_rows,
 )
-from greenrobin_stocks._documents._keys import read_key, read_keys
+from greenrobin_stocks._documents._keys import read_key
 from greenrobin_stocks._documents._paths import check_directory
 from greenrobin_stocks._market_data import (
     StockInstrument,
@@ -71,13 +66,11 @@ def stock_export(
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
-    account = _check_account_number(account_number)
+    account = _check_account_number_type(account_number)
     target = yield from blocking(csv_locator(directory, name))
     items = yield from list_order_items(state, account_number=account)
     kept: list[tuple[StockOrder, StockKind]] = [
-        (build(StockOrder, item), kind)
-        for item in items
-        if (kind := stock_kind(**read_keys(StockOrder, item, *STOCK_KEYS))) is not None
+        (build(StockOrder, item), kind) for item in items if (kind := stock_kind(item)) is not None
     ]
     written = [
         (order, order_rows) for order, kind in kept if (order_rows := stock_rows(order, kind))
@@ -109,14 +102,10 @@ def option_export(
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
-    account = _check_account_number(account_number)
+    account = _check_account_number_type(account_number)
     target = yield from blocking(csv_locator(directory, name))
     items = yield from list_option_order_items(state, account_number=account)
-    orders = [
-        build(OptionOrder, item)
-        for item in items
-        if is_written_option(**read_keys(OptionOrder, item, *OPTION_KEYS))
-    ]
+    orders = [build(OptionOrder, item) for item in items if is_written_option(item)]
     rows = [row for order in orders for row in option_rows(order)]
     return (yield from blocking(csv_saver(target, OPTION_COLUMNS, rows)))
 
@@ -134,11 +123,7 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     name = csv_name("crypto", check_file_name(file_name), state.clock.now())
     target = yield from blocking(csv_locator(directory, name))
     items = yield from paginate(state, CRYPTO_ORDERS_URL)
-    written = [
-        build(CryptoOrder, item)
-        for item in items
-        if is_written_crypto(**read_keys(CryptoOrder, item, *CRYPTO_KEYS))
-    ]
+    written = [build(CryptoOrder, item) for item in items if is_written_crypto(item)]
     symbols = yield from _pair_symbols(state, written)
     rows = [crypto_row(order, symbol) for order, symbol in zip(written, symbols, strict=True)]
     return (yield from blocking(csv_saver(target, CRYPTO_COLUMNS, rows)))
@@ -147,9 +132,9 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
 def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list[str]]:
     """Return each order's symbol, in order: from the batched id reads, else by its URL.
 
-    The distinct instrument ids go to ``instruments/?ids=`` reads, one request per 75 ids;
-    an order without an id, or whose id no record matches, is read by its ``instrument``
-    URL, each distinct URL once. Nothing is sent when ``orders`` is empty.
+    The distinct instrument ids go to ``instruments/?ids=`` reads, ``INSTRUMENTS_BATCH`` per
+    request; an order without an id, or whose id no record matches, is read by its
+    ``instrument`` URL, each distinct URL once. Nothing is sent when ``orders`` is empty.
 
     Raises:
         IncompleteResponseError: A matched instrument has no ``symbol``, or an order to read
@@ -214,7 +199,7 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
     return symbols
 
 
-def _check_account_number(value: object) -> str | None:
+def _check_account_number_type(value: object) -> str | None:
     """Return ``value`` typed ``str | None`` for the order slots' reads, which check its text.
 
     Raises:

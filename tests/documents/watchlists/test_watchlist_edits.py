@@ -365,7 +365,7 @@ def test_an_empty_name_raises_before_any_request(
     known_quotes(http, ["AAPL"])
     edit_replies(http)
 
-    with pytest.raises(ValueError, match=r"^name is empty$"):
+    with pytest.raises(ValueError, match=r"^name must not be empty$"):
         edit(client, method, input_symbols, name="")
 
     assert http.calls == []

@@ -3,15 +3,19 @@
 Every cell is read from a model's ``.raw``, the payload as Robinhood sent it, so a value is
 written as the text received (``0.00000000``, never ``0E-8``) and a field that is absent or
 ``null`` is an empty cell, as ``csv.writer`` writes ``None``. Which orders are written is
-decided on an order's ``state`` and cancel link alone, read before the order is built, so an
-order the export leaves out is never built. Every function is pure.
+decided on an order record's ``state`` and cancel link alone, read by the order model's rules
+(``read_keys``) before the order is built, so an order the export leaves out is never built,
+and one whose ``state`` or cancel link can't be read raises rather than drop out. Every
+function is pure.
 """
 
 from collections.abc import Mapping
 from typing import Any, Literal
 
 from greenrobin_stocks._crypto import CryptoOrder
+from greenrobin_stocks._documents._keys import read_keys
 from greenrobin_stocks._option_orders import OptionOrder
+from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders import StockOrder
 
 STOCK_COLUMNS = ("symbol", "date", "order_type", "side", "fees", "quantity", "average_price")
@@ -45,38 +49,46 @@ def _cells(raw: Mapping[str, Any], *keys: str) -> list[str]:
     return [cell(raw.get(key)) for key in keys]
 
 
-# The fields each export decides on, read before an order is built: each names a parameter
-# of the export's rule, which receives them as keywords.
-STOCK_KEYS = ("state", "cancel")
-OPTION_KEYS = ("state",)
-CRYPTO_KEYS = ("state", "cancel_url")
-
-
 # How the stock export writes an order: one row, or one per fill.
 StockKind = Literal["filled", "cancelled"]
 
 
-def stock_kind(state: str | None, cancel: str | None) -> StockKind | None:
-    """How the stock export writes an order, or ``None`` when it doesn't build it.
+def stock_kind(item: JSONValue) -> StockKind | None:
+    """How the stock export writes an order record, or ``None`` when it doesn't build it.
 
     ``"filled"`` for a ``filled`` order with no ``cancel``; ``"cancelled"`` for a
     ``cancelled`` order whatever its fills, since its rows are its fills.
+
+    Raises:
+        UnreadableFieldError: ``item`` isn't an object, or its ``state`` or ``cancel``
+            isn't text.
     """
-    if state == "cancelled":
+    fields = read_keys(StockOrder, item, "state", "cancel")
+    if fields["state"] == "cancelled":
         return "cancelled"
-    if state == "filled" and cancel is None:
+    if fields["state"] == "filled" and fields["cancel"] is None:
         return "filled"
     return None
 
 
-def is_written_option(state: str | None) -> bool:
-    """Whether the option export writes an order: its state is ``filled``."""
-    return state == "filled"
+def is_written_option(item: JSONValue) -> bool:
+    """Whether the option export writes an order record: its state is ``filled``.
+
+    Raises:
+        UnreadableFieldError: ``item`` isn't an object, or its ``state`` isn't text.
+    """
+    return read_keys(OptionOrder, item, "state")["state"] == "filled"
 
 
-def is_written_crypto(state: str | None, cancel_url: str | None) -> bool:
-    """Whether the crypto export writes an order: filled and not cancellable."""
-    return state == "filled" and cancel_url is None
+def is_written_crypto(item: JSONValue) -> bool:
+    """Whether the crypto export writes an order record: filled and not cancellable.
+
+    Raises:
+        UnreadableFieldError: ``item`` isn't an object, or its ``state`` or ``cancel_url``
+            isn't text.
+    """
+    fields = read_keys(CryptoOrder, item, "state", "cancel_url")
+    return fields["state"] == "filled" and fields["cancel_url"] is None
 
 
 def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:

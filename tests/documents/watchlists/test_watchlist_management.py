@@ -399,7 +399,7 @@ def test_an_empty_name_raises_before_any_request(client: Client, http: HttpMock,
     prepare(http, method)
     every_write(http)
 
-    with pytest.raises(ValueError, match=r"^name is empty$"):
+    with pytest.raises(ValueError, match=r"^name must not be empty$"):
         call(client, method, "", *GOOD_ARGS[method][1:])
 
     assert http.calls == []
@@ -424,7 +424,7 @@ def test_an_empty_new_name_raises_before_any_request(client: Client, http: HttpM
     energy_lists(http)
     every_write(http)
 
-    with pytest.raises(ValueError, match=r"^new_name is empty$"):
+    with pytest.raises(ValueError, match=r"^new_name must not be empty$"):
         client.rename_watchlist("Energy", "")
 
     assert http.calls == []
@@ -692,6 +692,7 @@ ALLOWED_IMPORTS = {
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
     "greenrobin_stocks._market_data",
+    "greenrobin_stocks._documents._paths",
     "greenrobin_stocks._documents._watchlists.lists",
     "greenrobin_stocks._documents._watchlists.models",
 }

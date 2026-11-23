@@ -132,8 +132,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dirpath`` is empty, or ``account_number`` is empty or holds
-                anything but ASCII letters and digits; nothing is sent.
+            ValueError: ``doctype`` or ``dirpath`` is empty, or ``account_number`` is
+                empty or holds anything but ASCII letters and digits; nothing is sent.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
                 field and the document: its id, or its position in Robinhood's list when
@@ -272,8 +272,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dirpath`` is empty, or ``account_number`` is empty or holds
-                anything but ASCII letters and digits; nothing is sent.
+            ValueError: ``doctype`` or ``dirpath`` is empty, or ``account_number`` is
+                empty or holds anything but ASCII letters and digits; nothing is sent.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
                 field and the document: its id, or its position in Robinhood's list when
