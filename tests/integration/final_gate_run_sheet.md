@@ -158,13 +158,14 @@ Only if the owner decides that waiting for the account isn't possible does the f
 run without it. Its crypto section then runs the no crypto account check and records the crypto
 orders as `parked`, and a later crypto-section-alone run places them once the account exists.
 
-Only the step line `no crypto account check: raised before sending` gives #90's fix its live
-proof. `no crypto account check: not applicable, crypto account exists` means a crypto account
-exists, so the check doesn't apply. After any other outcome, a decline, a skip or a stop
-included, and after a run that prints no `no crypto account check` line, #90's live proof is
-still owed, and the owner doesn't open the crypto account until a later crypto-section-alone run
-proves it. The tool keeps nothing between runs: it runs the check whenever there is no crypto
-account, and that check sends no request.
+Only the step line `no crypto account check: raised before sending` proves live that a crypto
+order without a crypto account raises before sending (#90).
+`no crypto account check: not applicable, crypto account exists` means a crypto account exists,
+so the check doesn't apply. After any other outcome, a decline, a skip or a stop included, and
+after a run that prints no `no crypto account check` line, that proof is still owed, and the
+owner doesn't open the crypto account until a later crypto-section-alone run proves it. The tool
+keeps nothing between runs: it runs the check whenever there is no crypto account, and that
+check sends no request.
 
 ## Steps
 
@@ -191,8 +192,8 @@ account, skips the step as `skipped, <read> not read, <exception type>, status <
 - refresh after a real 401 — one `load_user_profile` read sent with the access token replaced,
   in memory only, by a made-up one, so Robinhood answers it 401.
   - Purpose: the library renews the session after a real 401, its refresh grant carrying the
-    `Authorization` of the token Robinhood just refused, which the 4.0.0 login change left
-    unproven live; the live suite's refresh check renews a token Robinhood hasn't refused.
+    `Authorization` of the token Robinhood just refused; the live suite's refresh check renews a
+    token Robinhood hasn't refused.
   - Safeguard: its own approval screen, which names the call, since the gate shows no
     request for a read; while it runs the gate refuses every request but a GET and the
     session's refresh. The token's issue time is set to now in memory, so no renewal by age
@@ -344,18 +345,20 @@ account, skips the step as `skipped, <read> not read, <exception type>, status <
   - Expected answer: `fractional round trip: filled`, or `fractional round trip: held`.
 - no crypto account check — the crypto section's first step, run when the login has no crypto
   account.
-  - Purpose: #90's fix. Under 3.4.16 crypto orders without a crypto account were rejected
-    ("account_id ... may not be null"); the fixed library raises its no-crypto-account error
-    before sending. With a crypto account, the check doesn't apply.
+  - Purpose: a crypto order without a crypto account raises before sending (#90). Under 3.4.16
+    crypto orders without a crypto account were rejected ("account_id ... may not be null"); the
+    fixed library raises its no-crypto-account error before sending. With a crypto account, the
+    check doesn't apply.
   - Safeguard: one crypto limit buy of `--crypto-pair` through every safeguard (at most half
     the bid, settled cash), its screen showing the call, since the fixed library builds no
     request. The gate refuses any order request in this step, so an unfixed library's order is
     not sent; anything other than the no-crypto-account error stops the run.
   - Session: none.
   - Expected answer: `no crypto account check: raised before sending` without a crypto account,
-    #90's only live proof; `no crypto account check: not applicable, crypto account exists` with
-    one. Any other outcome, or a run with no `no crypto account check` line, leaves #90's live
-    proof owed (`## The crypto gates`). When the crypto account read fails, the line reads
+    the only live proof that it raises before sending;
+    `no crypto account check: not applicable, crypto account exists` with one. Any other outcome,
+    or a run with no `no crypto account check` line, leaves that proof owed
+    (`## The crypto gates`). When the crypto account read fails, the line reads
     `no crypto account check: skipped, crypto account not read, <exception type>, status <n>`,
     and both crypto orders skip with the same reason.
 - crypto limit buy — a crypto limit buy of `--crypto-pair`, far below the market.

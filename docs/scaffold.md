@@ -21,8 +21,9 @@ to the `python` check.
 
 The `test` job runs the unit suite, docstring examples included, on the lowest and highest
 supported Python, through `make test`, so it fails below the coverage floor,
-`COVERAGE_FLOOR` in the `Makefile`. Only the highest leg installs the docs group, which
-needs Python 3.12 or later; the tests that build pages with Sphinx skip on the lowest leg.
+`COVERAGE_FLOOR` in the `Makefile`. Only the highest leg installs the docs group, which needs
+the Python its `requires-python` in `pyproject.toml` sets; the tests that build pages with
+Sphinx skip on the lowest leg.
 The versions between run only locally, through `make test-versions`. No CI job runs the
 integration tests: they log in to a real Robinhood account.
 

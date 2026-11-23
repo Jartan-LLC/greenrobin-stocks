@@ -48,7 +48,7 @@ set one up. `make drift-check`, a read-only check of Robinhood's answers against
 library's models, logs in from the same session; see the run sheet's
 [Drift check](tests/integration/final_gate_run_sheet.md#drift-check).
 
-Don't run them, the drift check, the session setup
+Don't run the integration tests, the drift check, the session setup
 (`python -m tests.integration.setup_session`), or any call that places, changes or cancels an
 order or moves money, against a live account unless a maintainer asks you to: those calls act
 on the account you log in to. Test such calls with the unit suite, which answers every request
