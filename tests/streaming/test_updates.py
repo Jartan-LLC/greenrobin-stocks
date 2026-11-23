@@ -402,6 +402,13 @@ def test_a_dropped_records_server_values_are_escaped_and_cut_to_80_characters(
         f"Quote stream: dropped a quote for '{'X' * 79}, which isn't subscribed",
         f"Quote stream: dropped an event of type {repr({'nested': long})[:80]}",
     ]
+    # A handler that writes ``record.args`` gets no more than the message shows.
+    assert [r.args for r in streaming] == [
+        (f"'{'X' * 79}",),
+        ("'A\\nINFO forged line'",),
+        (f"'{'X' * 79}",),
+        (repr({"nested": long})[:80],),
+    ]
 
 
 @pytest.mark.parametrize("channel", [True, 1.0], ids=["true", "1.0"])

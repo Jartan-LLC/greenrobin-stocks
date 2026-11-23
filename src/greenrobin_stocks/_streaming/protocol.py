@@ -49,11 +49,9 @@ QUOTE_FIELDS: Final = (
     "askTime",
 )
 
-# %.80r: the server's values can be as long as a message, up to 1 MiB, and the repr
-# escapes a newline that would otherwise start a forged record.
-DROPPED_KIND = "Quote stream: dropped a message of kind %.80r"
-DROPPED_EVENT = "Quote stream: dropped an event of type %.80r"
-DROPPED_SYMBOL = "Quote stream: dropped a quote for %.80r, which isn't subscribed"
+DROPPED_KIND = "Quote stream: dropped a message of kind %s"
+DROPPED_EVENT = "Quote stream: dropped an event of type %s"
+DROPPED_SYMBOL = "Quote stream: dropped a quote for %s, which isn't subscribed"
 DROPPED_ITEM = "Quote stream: dropped a data item that isn't an event"
 
 # The message kinds seen on Robinhood's quote stream; any other is a sign of life, logged by kind.
@@ -211,7 +209,7 @@ def kind_of(message: Mapping[str, Any] | None) -> Kind:
     if found is Kind.DATA and not isinstance(message.get("data"), list):
         found = Kind.UNREADABLE
     if found is None and kind not in _RECORDED:
-        logger.debug(DROPPED_KIND, kind)
+        logger.debug(DROPPED_KIND, _shown(kind))
     return found or Kind.LIFE
 
 
@@ -236,13 +234,23 @@ def quote_updates(message: Mapping[str, Any], symbols: frozenset[str]) -> list[S
         event = cast("dict[str, Any]", item)
         symbol = event.get("eventSymbol")
         if event.get("eventType") != "Quote":
-            logger.debug(DROPPED_EVENT, event.get("eventType"))
+            logger.debug(DROPPED_EVENT, _shown(event.get("eventType")))
         elif isinstance(symbol, str | None) and symbol not in symbols:
-            logger.debug(DROPPED_SYMBOL, symbol)
+            logger.debug(DROPPED_SYMBOL, _shown(symbol))
         else:
             # A symbol that isn't text reaches the model, which raises for it.
             updates.append(update_from_event(event))
     return updates
+
+
+def _shown(value: object) -> str:
+    """Return the server's ``value`` as a DEBUG record shows it: its repr, cut to 80 characters.
+
+    A value can be as long as a message, up to 1 MiB, and the repr escapes a newline that would
+    otherwise start a forged record. The record's argument is the cut text, so a handler that
+    writes ``record.args`` gets no more than the message shows.
+    """
+    return repr(value)[:80]
 
 
 def masked(text: str, secrets: Iterable[str]) -> str:
