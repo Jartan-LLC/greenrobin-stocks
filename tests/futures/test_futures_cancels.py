@@ -18,6 +18,7 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     FuturesOrder,
     GreenrobinStocksError,
+    IncompleteResponseError,
     LoginRequiredError,
     NoContractAccountError,
     RequestFailedError,
@@ -374,8 +375,11 @@ def test_a_futures_account_without_an_id_sends_no_cancel(
 ):
     http.get(ACCOUNTS_URL, json=page(account(id=account_id)))
 
-    with pytest.raises(UnexpectedResponseError, match="the futures account has no id"):
+    with pytest.raises(IncompleteResponseError) as raised:
         client.cancel_futures_order(ORDER_ID)
+
+    assert (raised.value.field, raised.value.subject) == ("id", "futures account")
+    assert not isinstance(raised.value, RequestFailedError)
 
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 

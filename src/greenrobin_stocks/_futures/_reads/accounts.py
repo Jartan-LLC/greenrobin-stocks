@@ -7,7 +7,7 @@ sends a request.
 from collections.abc import Iterable
 
 from greenrobin_stocks._futures._reads.errors import ACCOUNT_NOUNS, Product
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request import IncompleteResponseError, JSONValue, UnexpectedResponseError
 
 # The base of every futures and event-contract account and order request.
 CERES_URL = "https://api.robinhood.com/ceres/v1/"
@@ -47,11 +47,10 @@ def usable_account_id(account_id: str | None, *, product: Product) -> str:
     nothing that would change the URL or the body.
 
     Raises:
-        UnexpectedResponseError: The account has no id; nothing further is sent.
+        IncompleteResponseError: The account has no id; nothing further is sent.
     """
     if account_id is None:
-        detail = f"the {ACCOUNT_NOUNS[product]} has no id"
-        raise UnexpectedResponseError(method="GET", url=ACCOUNTS_URL, detail=detail)
+        raise IncompleteResponseError("id", subject=ACCOUNT_NOUNS[product])
     return account_id
 
 
@@ -59,6 +58,6 @@ def account_url(account_id: str | None, tail: str, *, product: Product) -> str:
     """Return the URL ``tail`` names under an account; an unusable id raises, sending nothing.
 
     Raises:
-        UnexpectedResponseError: As ``usable_account_id`` raises it.
+        IncompleteResponseError: As ``usable_account_id`` raises it.
     """
     return f"{ACCOUNTS_URL}{usable_account_id(account_id, product=product)}/{tail}"

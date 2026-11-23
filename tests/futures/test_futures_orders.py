@@ -18,6 +18,7 @@ from greenrobin_stocks import (
     FuturesOrder,
     FuturesOrderLeg,
     FuturesRealizedPnl,
+    IncompleteResponseError,
     RequestRefusedError,
     UnexpectedResponseError,
     UnreadableFieldError,
@@ -159,7 +160,9 @@ def test_the_routines_parameters_are_the_state_and_the_account():
 def test_the_routine_refuses_an_account_without_an_id(client: Client, http: HttpMock):
     given = build(FuturesAccount, account(id=None))
 
-    with pytest.raises(UnexpectedResponseError, match="no id"):
+    with pytest.raises(
+        IncompleteResponseError, match=r"^Robinhood's answer for 'futures account' has no id$"
+    ):
         client._run(read_futures_orders(client._state, given))
     assert http.calls == []
 

@@ -41,11 +41,12 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
         NoContractAccountError: The login has no futures account; nothing is sent after the
             accounts read.
-        UnexpectedResponseError: The futures account has no id; nothing is sent after the
-            accounts read. The 2xx answer isn't an order: it can't be read as one, chained
-            from the ``UnreadableFieldError``, or holds no ``orderId``; the cancel may have
-            been accepted, and ``status`` and ``body`` hold the answer. Also as ``request``
-            raises it.
+        IncompleteResponseError: The futures account has no id; nothing is sent after the
+            accounts read.
+        UnexpectedResponseError: The 2xx answer isn't an order: it can't be read as one,
+            chained from the ``UnreadableFieldError``, or holds no ``orderId``; the cancel
+            may have been accepted, and ``status`` and ``body`` hold the answer. Also as
+            ``request`` raises it.
         UnreadableFieldError: The futures account holds a value a field can't read; no
             cancel is sent.
     """

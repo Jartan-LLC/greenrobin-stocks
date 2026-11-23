@@ -47,8 +47,8 @@ class SyncMethods(SyncCore):
                 sent.
             UnexpectedResponseError: Also when Robinhood's 2xx answer isn't an order: it
                 can't be read as one, or holds no ``orderId``. The cancel may have been
-                accepted; ``status`` and ``body`` hold the answer. Also when the futures
-                account has no id; nothing further is sent.
+                accepted; ``status`` and ``body`` hold the answer.
+            IncompleteResponseError: The futures account has no id; nothing further is sent.
         """
         return self._run(send_futures_cancel(self._state, order_id))
 
@@ -92,7 +92,7 @@ class AsyncMethods(AsyncCore):
                 sent.
             UnexpectedResponseError: Also when Robinhood's 2xx answer isn't an order: it
                 can't be read as one, or holds no ``orderId``. The cancel may have been
-                accepted; ``status`` and ``body`` hold the answer. Also when the futures
-                account has no id; nothing further is sent.
+                accepted; ``status`` and ``body`` hold the answer.
+            IncompleteResponseError: The futures account has no id; nothing further is sent.
         """
         return await self._run(send_futures_cancel(self._state, order_id))

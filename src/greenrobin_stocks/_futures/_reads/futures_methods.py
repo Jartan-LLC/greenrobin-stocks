@@ -264,8 +264,7 @@ class SyncMethods(SyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. A page that fails fails the whole read.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the futures account has no id; nothing
-                further is sent.
+            IncompleteResponseError: The futures account has no id; nothing further is sent.
         """
         return self._run(read_login_futures_positions(self._state))
 
@@ -287,8 +286,7 @@ class SyncMethods(SyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. A page that fails fails the whole read.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the futures account has no id; nothing
-                further is sent.
+            IncompleteResponseError: The futures account has no id; nothing further is sent.
         """
         return self._run(read_login_futures_orders(self._state))
 
@@ -310,8 +308,7 @@ class SyncMethods(SyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. A page that fails fails the whole read.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the futures account has no id; nothing
-                further is sent.
+            IncompleteResponseError: The futures account has no id; nothing further is sent.
         """
         return self._run(read_login_futures_pnl(self._state))
 
@@ -551,8 +548,7 @@ class AsyncMethods(AsyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. A page that fails fails the whole read.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the futures account has no id; nothing
-                further is sent.
+            IncompleteResponseError: The futures account has no id; nothing further is sent.
         """
         return await self._run(read_login_futures_positions(self._state))
 
@@ -574,8 +570,7 @@ class AsyncMethods(AsyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. A page that fails fails the whole read.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the futures account has no id; nothing
-                further is sent.
+            IncompleteResponseError: The futures account has no id; nothing further is sent.
         """
         return await self._run(read_login_futures_orders(self._state))
 
@@ -597,7 +592,6 @@ class AsyncMethods(AsyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. A page that fails fails the whole read.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when the futures account has no id; nothing
-                further is sent.
+            IncompleteResponseError: The futures account has no id; nothing further is sent.
         """
         return await self._run(read_login_futures_pnl(self._state))

@@ -12,7 +12,12 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, EventContractAccount, UnexpectedResponseError
+from greenrobin_stocks import (
+    Client,
+    EventContractAccount,
+    IncompleteResponseError,
+    RequestFailedError,
+)
 from tests.conftest import HttpMock
 from tests.futures.fixtures.event_contract_payloads import (
     ACCOUNT_ID,
@@ -89,13 +94,18 @@ def test_with_no_event_contract_account_an_account_scoped_read_sends_nothing_mor
 
 
 @pytest.mark.parametrize("call", ACCOUNT_SCOPED)
-def test_an_event_contract_account_without_an_id_raises_naming_the_field(
+def test_an_event_contract_account_without_an_id_raises_incomplete_response_error(
     client: Client, http: HttpMock, call: Callable[[Client], object]
 ):
     http.get(ACCOUNTS_URL, json=page(account(id=None)))
 
-    with pytest.raises(UnexpectedResponseError, match="no id"):
+    with pytest.raises(IncompleteResponseError) as raised:
         call(client)
+
+    error = raised.value
+    assert not isinstance(error, RequestFailedError)
+    assert (error.field, error.subject) == ("id", "event-contract account")
+    assert str(error) == "Robinhood's answer for 'event-contract account' has no id"
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 

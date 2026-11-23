@@ -14,6 +14,8 @@ import pytest
 from greenrobin_stocks import (
     Client,
     FuturesAccount,
+    IncompleteResponseError,
+    RequestFailedError,
     RequestRefusedError,
     UnexpectedResponseError,
     UnreadableFieldError,
@@ -133,13 +135,18 @@ def test_with_no_futures_account_an_account_scoped_read_sends_nothing_more(
     "call", [p.values[0] for p in ACCOUNT_SCOPED], ids=["positions", "orders", "pnl"]
 )
 @pytest.mark.parametrize("missing", [REMOVED, None, ""], ids=["absent", "null", "empty"])
-def test_a_futures_account_without_an_id_raises_naming_the_field(
+def test_a_futures_account_without_an_id_raises_incomplete_response_error(
     client: Client, http: HttpMock, call: Callable[[Client], object], missing: object
 ):
     http.get(ACCOUNTS_URL, json=page(account(id=missing)))
 
-    with pytest.raises(UnexpectedResponseError, match=r"no id"):
+    with pytest.raises(IncompleteResponseError) as raised:
         call(client)
+
+    error = raised.value
+    assert not isinstance(error, RequestFailedError)
+    assert (error.field, error.subject) == ("id", "futures account")
+    assert str(error) == "Robinhood's answer for 'futures account' has no id"
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 

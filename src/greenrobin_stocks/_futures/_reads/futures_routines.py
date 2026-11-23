@@ -260,8 +260,8 @@ def read_futures_positions(
     No quantity field is shown, so none is filtered on.
 
     Raises:
-        UnexpectedResponseError: ``account`` has no id, sending nothing; also as
-            ``paginate`` raises it.
+        IncompleteResponseError: ``account`` has no id; nothing is sent.
+        UnexpectedResponseError: As ``paginate`` raises it.
     """
     url = account_url(account.id, "positions/", product=PRODUCT)
     items = yield from paginate(state, url, headers=HEADERS)
@@ -276,8 +276,9 @@ def read_futures_orders(state: ClientState, account: FuturesAccount) -> Routine[
     filter is known, but not which states are open.
 
     Raises:
-        UnexpectedResponseError: ``account`` has no id, sending nothing; a page can't be
-            read, or its ``next`` isn't a cursor; also as ``paginate`` raises it.
+        IncompleteResponseError: ``account`` has no id; nothing is sent.
+        UnexpectedResponseError: A page can't be read, or its ``next`` isn't a cursor; also as
+            ``paginate`` raises it.
     """
     url = account_url(account.id, "orders", product=PRODUCT)
     items = yield from paginate(
@@ -290,8 +291,8 @@ def read_futures_pnl(state: ClientState, account: FuturesAccount) -> Routine[Fut
     """Read ``account``'s profit, loss and cost basis, as Robinhood sends it.
 
     Raises:
-        UnexpectedResponseError: ``account`` has no id, sending nothing; also as
-            ``request`` raises it.
+        IncompleteResponseError: ``account`` has no id; nothing is sent.
+        UnexpectedResponseError: As ``request`` raises it.
         UnreadableFieldError: The answer isn't an object.
     """
     url = account_url(account.id, "pnl_cost_basis", product=PRODUCT)

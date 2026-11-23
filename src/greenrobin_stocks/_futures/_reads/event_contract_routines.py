@@ -104,8 +104,8 @@ def read_event_contract_positions(
     raises.
 
     Raises:
-        UnexpectedResponseError: ``account`` has no id, sending nothing; also as
-            ``paginate`` raises it.
+        IncompleteResponseError: ``account`` has no id; nothing is sent.
+        UnexpectedResponseError: As ``paginate`` raises it.
     """
     url = account_url(account.id, "positions", product=PRODUCT)
     params = {"contract_type": "EVENT_CONTRACT", "page_size": "200"}
@@ -122,8 +122,8 @@ def read_event_contract_orders(
     either; ``paginate`` reads any pages that appear, or raises.
 
     Raises:
-        UnexpectedResponseError: ``account`` has no id, sending nothing; also as
-            ``paginate`` raises it.
+        IncompleteResponseError: ``account`` has no id; nothing is sent.
+        UnexpectedResponseError: As ``paginate`` raises it.
     """
     url = account_url(account.id, "orders", product=PRODUCT)
     params = {"contract_type": "EVENT_CONTRACT", "page_size": "100"}
