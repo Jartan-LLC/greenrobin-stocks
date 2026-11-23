@@ -37,7 +37,7 @@ meanwhile.
 - **Quote streams.** A read-only capture of Robinhood's quote stream confirmed its address, its
   handshake, the shape of its quote events and its keepalives, but
   [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) itself has been tested only
-  against a scripted WebSocket. Three things are unknown: how many symbols one subscription may
+  against a scripted WebSocket. These are unknown: how many symbols one subscription may
   take, as the library sets no limit; whether Robinhood sends a quote field as `Infinity`, which
   raises `UnreadableFieldError` and ends the stream; and whether Robinhood ends a stream while
   your code spends a minute or more on one update, since the library sends its keepalive only
