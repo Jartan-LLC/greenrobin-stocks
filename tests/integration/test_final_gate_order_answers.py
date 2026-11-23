@@ -36,7 +36,9 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_ORDER_IDS,
     FINAL_GATE_REASON,
+    FINAL_GATE_XSP_EXPIRATION,
     FINAL_GATE_XSP_ID,
+    FINAL_GATE_XSP_OTHER_IDS,
     FINAL_GATE_XSP_SPREAD_ID,
     FinalGateFactory,
     FinalGateRefusal,
@@ -64,6 +66,10 @@ QUANTITY = "XSP buy limit with quantity 1.0"
 STOP_LIMIT = "XSP stop-limit buy"
 SPREAD = "XSP debit spread"
 OFF_TICK = "XSP debit spread off the tick"
+BOUGHT_ROLE = "XSP off-tick spread bought leg"
+SOLD_ROLE = "XSP off-tick spread sold leg"
+NO_PAIR = "no pair of the expiration prices a spread off the tick"
+PAIR_WHY = "the narrowest strike gap whose spread prices off the tick, at or above the cutoff"
 
 XSP_TICKS = build(
     OptionTickSchedule, {"above_tick": "0.05", "below_tick": "0.01", "cutoff_price": "3.00"}
@@ -320,18 +326,78 @@ def test_a_refused_off_tick_spread_is_its_answer_with_no_retry(
     assert ran.code == 0
 
 
-def test_the_off_tick_spread_with_every_cent_on_the_tick_is_skipped_with_no_screen(
+def test_with_no_pair_pricing_off_the_tick_the_step_skips_naming_why(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN the default legs, whose spread prices below the 3.00 cutoff, on the 0.01 tick
+    # GIVEN the default chain, every spread of which prices below the 3.00 cutoff
     ran = start(final_gate_setup, final_gate_scenario)
 
+    reason = f"no usable contract: {NO_PAIR}"
+    assert f"{BOUGHT_ROLE}: none ({reason})" in ran.confirmation
+    assert f"{SOLD_ROLE}: none ({reason})" in ran.confirmation
     assert ran.outcome(SPREAD) == RESTED
-    assert ran.outcome(OFF_TICK) == f"skipped, {OFF_TICK_NONE}"
+    assert ran.outcome(OFF_TICK) == f"skipped, {reason}"
     assert not ran.screened(OFF_TICK)
     assert placed(http, OFF_TICK) == []
+
+
+def test_the_off_tick_spread_trades_its_own_picked_legs_the_narrowest_gap_off_the_tick(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN 610 bidding 9.00 and 611 asking 1.10 on the debit spread's expiration: their
+    # spread bids 7.90, half of it 3.95 is on the 0.05 tick, so 3.94; the debit spread's own
+    # legs, 600 and 605, price below the cutoff
+    bought_id, sold_id = FINAL_GATE_XSP_OTHER_IDS[:2]
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        option_quotes={bought_id: ("9.00", "9.20"), sold_id: ("1.00", "1.10")},
+    )
+
+    contract = f"XSP {FINAL_GATE_XSP_EXPIRATION} call"
+    assert f"{BOUGHT_ROLE}: {contract} 610, bid 9.00, ask 9.20 ({PAIR_WHY})" in ran.confirmation
+    assert f"{SOLD_ROLE}: {contract} 611, bid 1.00, ask 1.10 ({PAIR_WHY})" in ran.confirmation
+    assert ran.outcome(OFF_TICK) == RESTED
+    (off_tick,) = placed(http, OFF_TICK)
+    legs = {leg["side"]: leg["option"] for leg in off_tick["legs"]}
+    assert legs == {
+        "buy": f"{API}/options/instruments/{bought_id}/",
+        "sell": f"{API}/options/instruments/{sold_id}/",
+    }
+    assert off_tick["price"] == "3.94"
+    assert "most it can cost: 394.000000" in ran.screen(OFF_TICK)
+    assert ran.scenario.order_ids[OFF_TICK] in cancels(http)
+    # AND the debit spread keeps its own legs
+    (spread,) = placed(http, SPREAD)
+    assert {leg["option"] for leg in spread["legs"]} == {
+        f"{API}/options/instruments/{FINAL_GATE_XSP_ID}/",
+        f"{API}/options/instruments/{FINAL_GATE_XSP_SPREAD_ID}/",
+    }
+    assert ran.code == 0
+
+
+def test_the_off_tick_spread_short_of_cash_for_its_own_debit_is_skipped(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN settled cash of 300.00, short of the 394.00 the off-tick spread can cost
+    bought_id, sold_id = FINAL_GATE_XSP_OTHER_IDS[:2]
+    first, gate, last = FINAL_GATE_ACCOUNTS
+    poor = dataclasses.replace(gate, cash="300.00", unsettled_funds="0.00")
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        accounts=(first, poor, last),
+        option_quotes={bought_id: ("9.00", "9.20"), sold_id: ("1.00", "1.10")},
+    )
+
+    assert ran.outcome(OFF_TICK) == "skipped, settled cash short"
+    assert not ran.screened(OFF_TICK)
 
 
 # Every cancel's reply, by its shape

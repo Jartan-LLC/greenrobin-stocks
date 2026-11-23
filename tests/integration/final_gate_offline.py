@@ -748,11 +748,11 @@ def _final_gate_options(
         instrument |= options.get(option_id, {})
         if chain == "XSP":
             xsp.append(instrument)
+        http.get(option_url, json=instrument)
         if option_id in others:
             continue
         bid, ask = quotes[option_id]
         planted += [option_id, *(value for value in (bid, ask) if value)]
-        http.get(option_url, json=instrument)
     chain_record = {
         "id": FINAL_GATE_XSP_CHAIN_ID,
         "symbol": "XSP",

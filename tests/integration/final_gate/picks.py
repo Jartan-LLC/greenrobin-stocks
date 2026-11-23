@@ -8,9 +8,11 @@ cost at the ask is at most :data:`COST_CAP`, the one furthest from the money. Th
 keeps half the bid, the buy limit's price, several ticks above zero; the cap keeps the cost
 of a fill small. The debit spread's second leg is the nearest strike further out on the
 bought leg's expiration and type whose quote leaves the spread a price, so its bid, the
-bought leg's bid less the sold leg's ask, is positive and its half at least one cent. An
-option with no market data yet is never picked, and a spread whose bought leg has none has no
-sold leg.
+bought leg's bid less the sold leg's ask, is positive and its half at least one cent. The
+debit spread off the tick has its own two legs on that expiration and type: the narrowest
+strike gap whose spread prices at or above the cutoff, where a whole cent can be off the tick.
+An option with no market data yet is never picked, and a spread whose bought leg has none has
+no sold leg.
 
 Whether the thresholds have been checked against a real chain is in the final-gate run
 sheet. A role no contract meets is picked as none, with the reason, and the run skips the
@@ -24,11 +26,12 @@ from decimal import Decimal
 from typing import Final
 
 from greenrobin_stocks import Client, FullLoginRequiredError, OptionInstrument, QuotedOption
-from tests.integration.final_gate.option_reads import contract_of
+from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import error_kind
 from tests.integration.final_gate.safeguards import (
     Quote,
     most_option,
+    off_tick_spread_price,
     spread_price,
     spread_quote,
 )
@@ -66,6 +69,10 @@ CALL_WHY: Final = (
     f"ask of at most ${COST_CAP}, at the nearest expiration at least {DAYS_OUT} days out"
 )
 LEG_WHY: Final = "the nearest strike further out that leaves the spread a price"
+NO_OFF_TICK_PAIR: Final = "no pair of the expiration prices a spread off the tick"
+OFF_TICK_WHY: Final = (
+    "the narrowest strike gap whose spread prices off the tick, at or above the cutoff"
+)
 
 
 @dataclass(frozen=True)
@@ -217,6 +224,96 @@ def spread_leg(found: Iterable[QuotedOption], bought: QuotedOption) -> QuotedOpt
         ):
             allowed.append((distance, result))
     return min(allowed, key=lambda candidate: candidate[0])[1] if allowed else None
+
+
+def off_tick_pair(
+    found: Iterable[QuotedOption], contract: Contract
+) -> tuple[QuotedOption, QuotedOption] | None:
+    """Choose the legs of the debit spread whose net price asks whether Robinhood holds it to a tick.
+
+    Below a leg's cutoff its tick is often a cent, which every whole-cent price is on, so
+    the spread must price at or above the cutoff: a bought leg near or in the money and a
+    sold leg some strikes further out.
+
+    Args:
+        found: Options with their market data.
+        contract: The contract whose symbol, expiration and type the legs share.
+
+    Returns:
+        Among the pairs of those options with an id, a whole contract and market data, the
+        sold leg further out of the money than the bought one (above for a call, below for a
+        put), those whose spread ``off_tick_spread_price`` prices; of them, the narrowest strike
+        gap, and of equal gaps the lowest net price, so the debit held is small. ``None`` when
+        no pair qualifies.
+    """
+    legs: list[tuple[Decimal, QuotedOption, Quote]] = []
+    for result in found:
+        other = contract_of(result.option)
+        if other is None or not result.option.id or result.quote is None:
+            continue
+        if (other.symbol, other.expiration_date, other.option_type) != (
+            contract.symbol,
+            contract.expiration_date,
+            contract.option_type,
+        ):
+            continue
+        # Measured out of the money, so a sold leg is always at a greater distance.
+        out = other.strike if contract.option_type == "call" else -other.strike
+        legs.append((out, result, Quote(result.quote.bid_price, result.quote.ask_price)))
+    best: tuple[Decimal, Decimal, QuotedOption, QuotedOption] | None = None
+    for bought_out, bought, bought_quote in legs:
+        for sold_out, sold, sold_quote in legs:
+            gap = sold_out - bought_out
+            if gap <= 0 or (best is not None and gap > best[0]):
+                continue
+            price = off_tick_spread_price(
+                spread_quote(bought_quote, sold_quote),
+                bought.option.min_ticks,
+                sold.option.min_ticks,
+            )
+            if isinstance(price, Decimal) and (best is None or (gap, price) < best[:2]):
+                best = (gap, price, bought, sold)
+    return None if best is None else (best[2], best[3])
+
+
+def pick_off_tick_pair(
+    client: Client, roles: tuple[str, str], bought: OptionInstrument
+) -> tuple[Pick, Pick]:
+    """Pick the off-tick spread's bought and sold legs by :func:`off_tick_pair`.
+
+    Reads ``bought``'s expiration and type through ``find_options_by_expiration``: GETs
+    only.
+
+    Args:
+        client: The gate's client.
+        roles: The bought leg's role and the sold leg's.
+        bought: The record of the debit spread's bought leg, whose expiration and type the
+            pair shares.
+
+    Returns:
+        The two legs, each shown as :func:`pick_call` shows a contract; or no value for
+        either, with the reason, when no pair qualifies or the read fails.
+    """
+    contract = contract_of(bought)
+    if contract is None:
+        return _none_of(roles, INCOMPLETE)
+    try:
+        found = client.find_options_by_expiration(
+            contract.symbol, contract.expiration_date, option_type=contract.option_type
+        )
+    except FullLoginRequiredError:
+        raise
+    except Exception as exc:
+        return _none_of(roles, f"read failed, {error_kind(exc)}")
+    quoted = [result for result in found if isinstance(result, QuotedOption)]
+    pair = off_tick_pair(quoted, contract)
+    if pair is None:
+        return _none_of(roles, NO_OFF_TICK_PAIR)
+    return _picked(roles[0], pair[0], OFF_TICK_WHY), _picked(roles[1], pair[1], OFF_TICK_WHY)
+
+
+def _none_of(roles: tuple[str, str], reason: str) -> tuple[Pick, Pick]:
+    return unusable(roles[0], reason), unusable(roles[1], reason)
 
 
 def pick_call(client: Client, role: str, symbol: str, today: datetime.date) -> Pick:

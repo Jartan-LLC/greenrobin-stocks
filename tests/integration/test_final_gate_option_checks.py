@@ -38,6 +38,7 @@ from tests.integration.final_gate.steps import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_READ_OUTCOMES,
+    FINAL_GATE_XSP_CHAIN_ID,
     FINAL_GATE_XSP_EXPIRATION,
     FINAL_GATE_XSP_ID,
     FINAL_GATE_XSP_KEYS,
@@ -135,9 +136,16 @@ def cancelled_ids(http: HttpMock) -> list[str]:
 
 def read_checks_requests(http: HttpMock) -> list[httpx2.Request]:
     """The read-only checks' requests: from the market-data check's first, its ``indexes/``
-    read, to the account-filter check's last, its history read with no query."""
+    read, to the account-filter check's last, its history read with no query.
+
+    The picks read ``indexes/`` too, before any order; the checks' first read is the first
+    after the resting orders, the first requests that aren't GETs.
+    """
     requests = [call.request for call in http.calls]
-    first = next(index for index, r in enumerate(requests) if r.url.path == "/indexes/")
+    ordered = next(index for index, r in enumerate(requests) if r.method != "GET")
+    first = next(
+        index for index, r in enumerate(requests) if index > ordered and r.url.path == "/indexes/"
+    )
     last = next(
         index
         for index, r in enumerate(requests)
@@ -212,8 +220,12 @@ def test_a_read_only_check_that_fails_prints_its_failure_and_the_run_goes_on(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN the first index read refused, which the market-data check sends first
-    http.get(f"{API}/indexes/", query={"symbol": "XSP"}, json={"detail": "x"}, status=400)
+    # GIVEN the second index read refused: the off-tick pair's pick sends the first, before
+    # any order, and the market-data check the second
+    index_record = {"symbol": "XSP", "tradable_chain_ids": [FINAL_GATE_XSP_CHAIN_ID]}
+    indexes = f"{API}/indexes/"
+    http.get(indexes, query={"symbol": "XSP"}, json={"results": [index_record], "next": None})
+    http.get(indexes, query={"symbol": "XSP"}, json={"detail": "x"}, status=400)
 
     ran = start(final_gate_setup, final_gate_scenario)
 

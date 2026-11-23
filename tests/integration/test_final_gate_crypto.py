@@ -28,9 +28,9 @@ from tests.integration.final_gate.output import (
     NO_REQUEST_NOTE,
     REASON_PREFIX,
 )
-from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
+from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, NO_OFF_TICK_PAIR, PAIR_WHY
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
-from tests.integration.final_gate.safeguards import OFF_TICK_NONE, Session
+from tests.integration.final_gate.safeguards import Session
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
 from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection, Section
 from tests.integration.final_gate_offline import (
@@ -668,7 +668,7 @@ def expected_full_run() -> list[str]:
         "product order": "skipped, no product step",
         DEPOSIT: "sent, account matches",
         WITHDRAWAL: "sent, account matches",
-        OFF_TICK_SPREAD: f"skipped, {OFF_TICK_NONE}",
+        OFF_TICK_SPREAD: f"skipped, no usable contract: {NO_OFF_TICK_PAIR}",
         **FINAL_GATE_READ_OUTCOMES,
     }
     lines: list[str] = []

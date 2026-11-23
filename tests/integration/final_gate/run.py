@@ -84,6 +84,7 @@ from tests.integration.final_gate.picks import (
     given,
     pick_call,
     pick_leg,
+    pick_off_tick_pair,
     unusable,
 )
 from tests.integration.final_gate.products import ProductOrder, ProductStep
@@ -193,6 +194,7 @@ FRACTIONAL_ROLE: Final = "fractional stock"
 OPTION_ROLE: Final = "equity option"
 XSP_ROLE: Final = "XSP option"
 SPREAD_ROLE: Final = "XSP spread option"
+OFF_TICK_ROLES: Final = ("XSP off-tick spread bought leg", "XSP off-tick spread sold leg")
 PAIR_ROLE: Final = "crypto pair"
 
 _ONE: Final = Decimal(1)
@@ -364,6 +366,8 @@ class _Run:
         self._option = unusable(OPTION_ROLE, NOT_PICKED)
         self._xsp_pick = unusable(XSP_ROLE, NOT_PICKED)
         self._spread = unusable(SPREAD_ROLE, NOT_PICKED)
+        self._off_tick_bought = unusable(OFF_TICK_ROLES[0], NOT_PICKED)
+        self._off_tick_sold = unusable(OFF_TICK_ROLES[1], NOT_PICKED)
         self._xsp: OptionInstrument | None = None
         self._sections = arguments.selection.sections
         self._trips_allowed = 0
@@ -551,6 +555,7 @@ class _Run:
         picks.append(self._xsp_pick)
         if options:
             picks.append(self._pick_spread())
+            picks += self._pick_off_tick()
         if GateSection.CRYPTO in sections:
             pair = arguments.crypto_pair
             picks.append(self._named_or(PAIR_ROLE, pair, "--crypto-pair", self._pair, PAIR_WHY))
@@ -566,6 +571,14 @@ class _Run:
         else:
             self._spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
         return self._spread
+
+    def _pick_off_tick(self) -> list[Pick]:
+        if self._xsp is None:
+            pair = tuple(unusable(role, NO_XSP_OPTION) for role in OFF_TICK_ROLES)
+        else:
+            pair = pick_off_tick_pair(self._client, OFF_TICK_ROLES, self._xsp)
+        self._off_tick_bought, self._off_tick_sold = pair
+        return list(pair)
 
     @staticmethod
     def _named_or(role: str, named: str | None, flag: str, value: str, why: str) -> Pick:
@@ -1058,11 +1071,15 @@ class _Run:
         )
 
     def _xsp_debit_spread(self, step: Step) -> str:
-        return self._spread_order(step, lambda quote, _bought, _sold: spread_price(quote))
+        leg_ids = self._xsp_ready(), self._usable(self._spread)
+        return self._spread_order(step, leg_ids, lambda quote, _bought, _sold: spread_price(quote))
 
     def _xsp_off_tick_spread(self, step: Step) -> str:
+        self._xsp_ready()
+        leg_ids = self._usable(self._off_tick_bought), self._usable(self._off_tick_sold)
         return self._spread_order(
             step,
+            leg_ids,
             lambda quote, bought, sold: off_tick_spread_price(
                 quote, bought.min_ticks, sold.min_ticks
             ),
@@ -1072,12 +1089,12 @@ class _Run:
     def _spread_order(
         self,
         step: Step,
+        leg_ids: tuple[str, str],
         net_price: Callable[[Quote, OptionInstrument, OptionInstrument], Decimal | str],
         *,
         on_refusal: _OnRefusal = _OnRefusal.STOPS,
     ) -> str:
-        bought_id = self._xsp_ready()
-        sold_id = self._usable(self._spread)
+        bought_id, sold_id = leg_ids
         self._check_session(step)
         bought, bought_quote = self._option_quote(bought_id)
         sold, sold_quote = self._option_quote(sold_id)

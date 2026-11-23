@@ -44,6 +44,11 @@ ones its step lines print, and an offline test checks them against the tool's st
   - The debit spread's sold leg: the nearest strike further out on the XSP option's
     expiration and type whose ask leaves the spread a bid (the XSP option's bid less that
     ask) of at least two cents, so half of it, the spread's price, is at least one cent.
+  - The off-tick spread's two legs, always picked, on the same expiration and type: of the
+    pairs whose sold leg is further out than the bought one and whose spread prices at or
+    above the legs' cutoff off the tick, the narrowest strike gap, then the lowest net price,
+    so the debit held is small. A typical pair buys a call in the money and sells one a few
+    strikes out.
   - A buy stop on an option sits at least 5 ticks above the ask (`STOP_TICKS`), and at least
     one and a half times it.
 
@@ -520,22 +525,25 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Session: regular hours.
   - Expected answer: `XSP debit spread: rested, cancel confirmed`. A rejection, such as spreads
     not being enabled on the account, stops the run.
-- XSP debit spread off the tick — the debit spread once more, at a net price in whole cents but
+- XSP debit spread off the tick — a debit spread on its own two picked legs (the confirmation
+  screen's `XSP off-tick spread bought leg` and `sold leg`), at a net price in whole cents but
   off the tick the legs' `min_ticks` give at that price.
   - Purpose: whether Robinhood holds a spread's net price to the legs' tick; the library holds
     it to whole cents only (lane 13).
-  - Safeguard: the net price is the debit spread's, half the spread's bid floored to the cent,
-    when that is off both legs' ticks, or else one cent less; settled cash covers it times the
-    multiplier; cancelled at once; placed only when no order is open and every round trip is
-    sold back. Below a leg's cutoff its tick is often a cent, which every whole-cent price is
-    on, so the step needs a spread bid of twice the cutoff or more: name such legs with
-    `--xsp-option-id` and `--xsp-spread-option-id` (for XSP, a spread bid of $6.02 or more).
+  - Safeguard: the net price is half its own spread's bid floored to the cent, when that is
+    off both legs' ticks, or else one cent less, read again just before the order; settled
+    cash covers it times the multiplier; cancelled at once; placed only when no order is open
+    and every round trip is sold back. Below a leg's cutoff its tick is often a cent, which
+    every whole-cent price is on, so its legs are picked to price the spread at or above the
+    cutoff (for XSP, a spread bid of $6.02 or more).
   - Session: regular hours.
   - Expected answer: `XSP debit spread off the tick: rested, cancel confirmed` when Robinhood
     takes the price, or `XSP debit spread off the tick: rejected, RequestRefusedError, status
     <n>` and its reason line when it refuses it: the refusal is the answer, not retried, and
-    the run ends normally. Without such a price,
-    `skipped, no whole-cent price off the legs' tick`.
+    the run ends normally. When no pair of the expiration qualifies,
+    `skipped, no usable contract: no pair of the expiration prices a spread off the tick`;
+    when the legs' quotes moved since the pick, `skipped, no whole-cent price off the legs'
+    tick`.
 
 ## After a stop
 

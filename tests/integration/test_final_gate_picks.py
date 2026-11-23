@@ -24,6 +24,7 @@ from greenrobin_stocks._options._lookups.models import OptionInstrument
 from greenrobin_stocks._options._quotes.models import OptionQuote
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.option_reads import contract_of
 from tests.integration.final_gate.picks import (
     CALL_WHY,
     COST_CAP,
@@ -34,6 +35,7 @@ from tests.integration.final_gate.picks import (
     NO_CALL,
     far_call,
     nearest_expiration,
+    off_tick_pair,
     pick_call,
     pick_leg,
     spread_leg,
@@ -75,18 +77,23 @@ def quoted(  # noqa: PLR0913 -- one keyword per field a test varies
     *,
     option_type: str = "call",
     multiplier: str = "100.0000",
+    expiration: str = FINAL_GATE_XSP_EXPIRATION,
 ) -> QuotedOption:
-    """An XSP option of one expiration at ``strike``, its id named after the strike."""
+    """An XSP option of one expiration at ``strike``, its id named after the strike.
+
+    Its ``min_ticks`` are XSP's: a cent below the 3.00 cutoff, five cents at or above it.
+    """
     option_id = f"0f{int(Decimal(strike)):06x}-0000-4000-8000-000000000000"
     option = build(
         OptionInstrument,
         {
             "id": option_id,
             "chain_symbol": "XSP",
-            "expiration_date": FINAL_GATE_XSP_EXPIRATION,
+            "expiration_date": expiration,
             "strike_price": strike,
             "type": option_type,
             "trade_value_multiplier": multiplier,
+            "min_ticks": {"above_tick": "0.05", "below_tick": "0.01", "cutoff_price": "3.00"},
         },
     )
     quote = build(OptionQuote, {"bid_price": bid, "ask_price": ask, "delta": delta})
@@ -213,6 +220,47 @@ class FailingChains:
 
     def get_chains(self, symbol: str) -> Any:
         raise self.error
+
+
+def pair_strikes(found: tuple[QuotedOption, QuotedOption] | None) -> tuple[Decimal | None, ...]:
+    return () if found is None else tuple(strike_of(leg) for leg in found)
+
+
+def test_the_off_tick_pair_is_the_narrowest_gap_whose_spread_prices_off_the_tick() -> None:
+    # 600/601 bids 7.90, half 3.95 on the tick, so 3.94; 600/605 bids 8.40, also off the tick;
+    # 601/605 bids 0.40, below the cutoff
+    found = [
+        quoted("600", "9.00", "9.20"),
+        quoted("601", "1.00", "1.10"),
+        quoted("605", "0.50", "0.60"),
+    ]
+    contract = contract_of(found[0].option)
+    assert contract is not None
+
+    assert pair_strikes(off_tick_pair(found, contract)) == (Decimal(600), Decimal(601))
+
+
+def test_the_off_tick_pair_is_none_when_every_spread_prices_below_the_cutoff() -> None:
+    found = [quoted("600", "0.80", "0.85"), quoted("605", "0.30", "0.33")]
+    contract = contract_of(found[0].option)
+    assert contract is not None
+
+    assert off_tick_pair(found, contract) is None
+
+
+def test_the_off_tick_pair_keeps_to_the_expiration_and_skips_unquoted_legs() -> None:
+    # GIVEN the only qualifying 1-strike gap on another expiration, and 601 with no quote
+    found = [
+        quoted("600", "9.00", "9.20"),
+        unquoted("601"),
+        quoted("603", "1.00", "1.10"),
+        quoted("700", "9.00", "9.20", expiration="2026-02-20"),
+        quoted("701", "1.00", "1.10", expiration="2026-02-20"),
+    ]
+    contract = contract_of(found[0].option)
+    assert contract is not None
+
+    assert pair_strikes(off_tick_pair(found, contract)) == (Decimal(600), Decimal(603))
 
 
 def test_a_failed_chain_read_picks_no_contract_with_its_error_kind() -> None:
