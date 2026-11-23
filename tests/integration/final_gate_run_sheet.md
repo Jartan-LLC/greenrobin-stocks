@@ -156,7 +156,9 @@ account, and that check sends no request.
 ## Steps
 
 Each resting order is placed at least 50% from the market and cancelled at once, and the cancel
-is confirmed before the next step. Before the cancel the tool re-reads the order: one that
+is confirmed before the next step. What each cancel answered is printed before the step's line
+as `cancel reply of <step>: <shape>`: `none` for no body or `{}`, or the model the library
+built and the fields it holds, such as `StockOrder, fields id, state, ...`, never a value. Before the cancel the tool re-reads the order: one that
 filled meanwhile stops the run as a round trip unfinished, to sell back, rather than as an
 order to cancel. The read-only option checks place nothing and show no
 approval screen. A step line reads `<step>: <outcome>`.
@@ -178,6 +180,17 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Session: none (good for the day, the library's default; outside regular hours the order
     waits for the next open).
   - Expected answer: `limit buy: rested, cancel confirmed`.
+- limit buy with trailing zeros — the limit buy once more, its price sent as a `str` with two
+  zero places past its band (`0.213400` for `0.2134`, `10.0500` for `10.05`).
+  - Purpose: whether Robinhood takes a price written with more places than its band, which the
+    library sends as written: no recorded live order has (lane 10).
+  - Safeguard: as the limit buy's: the price is the limit buy's, at most half the bid; settled
+    cash covers it; cancelled at once.
+  - Session: none.
+  - Expected answer: `limit buy with trailing zeros: rested, cancel confirmed`, Robinhood
+    taking the form. A refusal is the answer, not a stop:
+    `limit buy with trailing zeros: rejected, RequestRefusedError, status <n>` and its reason
+    line, after which the run goes on. Record which; nothing is retried.
 - limit sell — one whole share of a held position, a sell limit far above the market.
   - Purpose: a resting limit sell, the gate buying nothing for it.
   - Safeguard: the limit is at least one and a half times the ask; only a position with a whole
@@ -412,6 +425,15 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Expected answer: `XSP buy limit by contract: rested, cancel confirmed`. A rejection stops
     the run (`## After a stop`); without the contract's expiration, strike or type in its
     record, `skipped, XSP option's contract incomplete`.
+- XSP buy limit with quantity 1.0 — the buy limit by contract once more, its quantity the
+  string `"1.0"`, which the library sends as written.
+  - Purpose: whether Robinhood takes a whole quantity written with a decimal point (lane 13).
+  - Safeguard: as the buy limit by contract's, at the same price.
+  - Session: regular hours.
+  - Expected answer: `XSP buy limit with quantity 1.0: rested, cancel confirmed`, Robinhood
+    taking the form. A refusal is the answer, not a stop:
+    `XSP buy limit with quantity 1.0: rejected, RequestRefusedError, status <n>` and its reason
+    line, after which the run goes on. Record which; nothing is retried.
 - XSP stop-limit buy — one contract of the `--xsp-option-id` contract through
   `order_buy_option_stop_limit`, its stop and limit equal, far above the market.
   - Purpose: an option stop-limit order, both prices on the option's tick. The buy side needs
@@ -432,6 +454,22 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Session: regular hours.
   - Expected answer: `XSP debit spread: rested, cancel confirmed`. A rejection, such as spreads
     not being enabled on the account, stops the run.
+- XSP debit spread off the tick — the debit spread once more, at a net price in whole cents but
+  off the tick the legs' `min_ticks` give at that price.
+  - Purpose: whether Robinhood holds a spread's net price to the legs' tick; the library holds
+    it to whole cents only (lane 13).
+  - Safeguard: the net price is the debit spread's, half the spread's bid floored to the cent,
+    when that is off both legs' ticks, or else one cent less; settled cash covers it times the
+    multiplier; cancelled at once; placed only when no order is open and every round trip is
+    sold back. Below a leg's cutoff its tick is often a cent, which every whole-cent price is
+    on, so the step needs a spread bid of twice the cutoff or more: name such legs with
+    `--xsp-option-id` and `--xsp-spread-option-id` (for XSP, a spread bid of $6.02 or more).
+  - Session: regular hours.
+  - Expected answer: `XSP debit spread off the tick: rested, cancel confirmed` when Robinhood
+    takes the price, or `XSP debit spread off the tick: rejected, RequestRefusedError, status
+    <n>` and its reason line when it refuses it: the refusal is the answer, not retried, and
+    the run ends normally. Without such a price,
+    `skipped, no whole-cent price off the legs' tick`.
 
 ## After a stop
 

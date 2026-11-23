@@ -30,6 +30,8 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_READ_OUTCOMES,
+    FINAL_GATE_XSP_ID,
+    FINAL_GATE_XSP_SPREAD_ID,
     FinalGateFactory,
     FinalGateRun,
     FinalGateScenarioFactory,
@@ -208,9 +210,14 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN a cash account (both round trips), a crypto account, a bank link, a product step
+    # GIVEN a cash account (both round trips), a crypto account, a bank link, a product step,
+    # and XSP legs whose spread prices off the tick too
     scenario = final_gate_scenario(
         accounts=with_gate(type="cash"),
+        option_quotes={
+            FINAL_GATE_XSP_ID: ("8.00", "8.20"),
+            FINAL_GATE_XSP_SPREAD_ID: ("1.00", "1.20"),
+        },
         crypto_account=True,
         crypto_quote=FINAL_GATE_CRYPTO_QUOTE,
         bank_links=[FINAL_GATE_BANK_LINK],

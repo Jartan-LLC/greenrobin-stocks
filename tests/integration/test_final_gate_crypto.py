@@ -24,12 +24,13 @@ from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import (
     APPROVAL_PROMPT,
     CANCEL_NOTE,
+    CANCEL_REPLY_PREFIX,
     NO_REQUEST_NOTE,
     REASON_PREFIX,
 )
 from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
-from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.safeguards import OFF_TICK_NONE, Session
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
 from tests.integration.final_gate.steps import STEPS, GateSection, Section
 from tests.integration.final_gate_offline import (
@@ -73,6 +74,7 @@ NO_ACCOUNT_CHECK = "no crypto account check"
 LIMIT = "crypto limit buy"
 TRIP = "crypto round trip"
 XSP = "XSP buy limit"
+OFF_TICK_SPREAD = "XSP debit spread off the tick"
 DEPOSIT = "$1 deposit"
 WITHDRAWAL = "$1 withdrawal"
 CRYPTO_ROWS = (NO_ACCOUNT_CHECK, LIMIT, TRIP)
@@ -589,7 +591,10 @@ def test_only_crypto_runs_the_reads_and_the_crypto_section_and_needs_no_instrume
     ran = Ran(setup, code, scenario)
     reads = [step.name for step in STEPS if step.section is Section.OPTION_READS]
     names = [line.split(": ", 1)[0] for line in ran.outside]
-    assert names == ["account reads", *reads, *CRYPTO_ROWS]
+    rows: list[str] = list(CRYPTO_ROWS)
+    if has_account:
+        rows.insert(rows.index(LIMIT), f"{CANCEL_REPLY_PREFIX}{LIMIT}")
+    assert names == ["account reads", *reads, *rows]
     assert code == 0
     # AND no stock, equity option or bank read went out, and no order outside the crypto ones
     sent = urls(http)
@@ -626,9 +631,10 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert code == STOP_EXIT
 
 
-FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1 + 1 + 3
+FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 1 + 4
 """The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
-account check, the deposit, the withdrawal and the four XSP orders."""
+account check, the deposit, the withdrawal and the XSP orders but the spread off the tick,
+which its legs' prices skip."""
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
 
 
@@ -660,9 +666,16 @@ def expected_full_run() -> list[str]:
         "product order": "skipped, no product step",
         DEPOSIT: "sent, account matches",
         WITHDRAWAL: "sent, account matches",
+        OFF_TICK_SPREAD: f"skipped, {OFF_TICK_NONE}",
         **FINAL_GATE_READ_OUTCOMES,
     }
-    return [f"{step.name}: {outcomes.get(step.name, RESTED)}" for step in STEPS]
+    lines: list[str] = []
+    for step in STEPS:
+        outcome = outcomes.get(step.name, RESTED)
+        if outcome == RESTED:
+            lines.append(f"{CANCEL_REPLY_PREFIX}{step.name}: none")
+        lines.append(f"{step.name}: {outcome}")
+    return lines
 
 
 def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
@@ -677,7 +690,8 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     assert ran.setup.stdin.read() == ""
     # One order request per order, one cancel per resting order, one deposit and one
     # withdrawal, nothing else
-    resting = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_XSP_KEYS)
+    later_xsp = [key for key in FINAL_GATE_XSP_KEYS if key != OFF_TICK_SPREAD]
+    resting = (*FINAL_GATE_RESTING_KEYS, *later_xsp)
     for key in (*resting, *FINAL_GATE_TRIP_KEYS):
         assert len(placed(http, key)) == 1, key
     resting_ids = [ran.scenario.order_ids[key] for key in resting]
@@ -705,7 +719,7 @@ def test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_li
         masked_reason(),
     ]
     expected = expected_full_run()
-    assert ran.outside[:-2] == expected[: expected.index(f"{XSP}: {RESTED}")]
+    assert ran.outside[:-2] == expected[: expected.index(f"{CANCEL_REPLY_PREFIX}{XSP}: none")]
     assert ran.outcome(DEPOSIT) == "sent, account matches"
     assert ran.code == 0
     # The XSP buy limit's one request is the last request of the run: no later XSP order

@@ -9,6 +9,9 @@ run with nothing sent. Then it runs each step of the table in order, the read-on
 the steps of the sections its selection chose (``selection.py``). Before each order it takes every
 safeguard on the values it will send; a refusal or a decline skips that step and the run goes
 on, while Robinhood's surprises and the tool's own safety stops end the order section at once.
+The steps that ask Robinhood whether it takes a form (a price with trailing zeros, the
+quantity ``"1.0"``, a spread's net price off the legs' tick) take its 4xx refusal as their
+answer: the step line and the reason line record it, and the run goes on.
 A read-only option check places nothing: one that fails prints its failure and the run goes on.
 
 Every read and order that takes an account number gets the gate account's, apart from the
@@ -18,10 +21,12 @@ this run recorded; a resting order is re-read first, so a fill is a round trip t
 order counts as possibly open from the moment its approval is typed. A step that fails, or a
 chosen section whose every order step was skipped, fails the run with a closing line. The run
 prints step lines, the approval screens (through the gate), the reason line after a rejection
-Robinhood answered, and the closing lists, by step name only.
+Robinhood answered, each cancel's reply by its shape (``output.reply_shape``), and the closing
+lists, by step name only.
 """
 
 import datetime
+import enum
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -63,9 +68,11 @@ from tests.integration.final_gate.output import (
     PARKED,
     RESTED,
     Screen,
+    cancel_reply_line,
     closing_lines,
     error_kind,
     failed,
+    rejected,
     rejection_lines,
     skipped,
     step_line,
@@ -101,6 +108,7 @@ from tests.integration.final_gate.safeguards import (
     most_limit,
     most_market_buy,
     most_option,
+    off_tick_spread_price,
     option_price,
     order_state,
     session_open,
@@ -110,6 +118,7 @@ from tests.integration.final_gate.safeguards import (
     step_price,
     stock_price,
     stock_round_trips_allowed,
+    with_trailing_zeros,
 )
 from tests.integration.final_gate.selection import EVERY_SECTION, Selection, in_order
 from tests.integration.final_gate.steps import (
@@ -122,6 +131,7 @@ from tests.integration.final_gate.steps import (
     GATE_SECTIONS,
     INDEX_CHAIN,
     LIMIT_BUY,
+    LIMIT_BUY_TRAILING_ZEROS,
     LIMIT_SELL,
     OPTION_FINDER,
     OPTION_MARKET_DATA,
@@ -136,6 +146,8 @@ from tests.integration.final_gate.steps import (
     XSP_BUY,
     XSP_CONTRACT_BUY,
     XSP_DEBIT_SPREAD,
+    XSP_OFF_TICK_SPREAD,
+    XSP_QUANTITY_BUY,
     XSP_STOP_LIMIT_BUY,
     GateSection,
     Section,
@@ -283,6 +295,23 @@ class _SectionEnd(Exception):  # noqa: N818 -- the XSP buy limit's rejection, th
     pass
 
 
+class _Refused(Exception):  # noqa: N818 -- Robinhood's refusal, the answer a step asks for
+    def __init__(self, exc: BaseException) -> None:
+        super().__init__(type(exc).__name__)
+        self.exc = exc
+
+
+class _OnRefusal(enum.Enum):
+    """What Robinhood's 4xx refusal of an order means for the run."""
+
+    STOPS = "stops"
+    """A surprise: the order section ends at once."""
+    ENDS_SECTION = "ends section"
+    """The XSP buy limit's expected result: the run's last order, and it exits 0."""
+    IS_ANSWER = "is answer"
+    """The step asked whether Robinhood takes a form: the run goes on."""
+
+
 @dataclass(frozen=True)
 class _OrderKind:
     cancel: Callable[[str], object]
@@ -361,6 +390,7 @@ class _Run:
         self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
         self._runners: dict[Step, Callable[[Step], str]] = {
             LIMIT_BUY: self._limit_buy,
+            LIMIT_BUY_TRAILING_ZEROS: self._limit_buy_trailing_zeros,
             LIMIT_SELL: self._limit_sell,
             STOP_LOSS_SELL: self._stop_loss_sell,
             STOP_LIMIT_BUY: self._stop_limit_buy,
@@ -376,8 +406,10 @@ class _Run:
             OPTION_ORDER_FILTER: self._order_account_filter,
             XSP_BUY: self._xsp_buy,
             XSP_CONTRACT_BUY: self._xsp_contract_buy,
+            XSP_QUANTITY_BUY: self._xsp_quantity_buy,
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
             XSP_DEBIT_SPREAD: self._xsp_debit_spread,
+            XSP_OFF_TICK_SPREAD: self._xsp_off_tick_spread,
         }
         crypto = CryptoSection(self, client=client, gate=gate, pair=self._pair)
         self._runners.update(crypto.runners())
@@ -454,6 +486,10 @@ class _Run:
         except _SectionEnd:
             self._outcomes.append((step, REJECTED))
             return False
+        except _Refused as refused:
+            self._outcomes.append((step, rejected(refused.exc)))
+            self._write_rejection(step, refused.exc)
+            return True
         self._outcomes.append((step, outcome))
         self._write([step_line(step.name, outcome)])
         return True
@@ -672,9 +708,9 @@ class _Run:
         screen: Screen,
         place: Callable[[], _Order | None],
         *,
-        rejection_is_result: bool = False,
+        on_refusal: _OnRefusal = _OnRefusal.STOPS,
     ) -> _Order:
-        order = self._send(step, screen, place, rejection_is_result=rejection_is_result)
+        order = self._send(step, screen, place, on_refusal=on_refusal)
         if order is None:
             raise _Stop(step.name, "order answer without a body")
         if order.id is None:
@@ -687,7 +723,7 @@ class _Run:
         screen: Screen,
         place: Callable[[], _T],
         *,
-        rejection_is_result: bool = False,
+        on_refusal: _OnRefusal = _OnRefusal.STOPS,
     ) -> _T:
         self.check_terminal(step)
         window: Armed | None = None
@@ -700,7 +736,10 @@ class _Run:
         except FullLoginRequiredError:
             raise
         except Exception as exc:
-            if rejection_is_result and _refused(exc):
+            if on_refusal is _OnRefusal.IS_ANSWER and _refused(exc):
+                self._mark_closed(step)
+                raise _Refused(exc) from None
+            if on_refusal is _OnRefusal.ENDS_SECTION and _refused(exc):
                 self._mark_closed(step)
                 self._write_rejection(step, exc)
                 raise _SectionEnd from None
@@ -755,10 +794,10 @@ class _Run:
         place: Callable[[], _Order | None],
         kind: _OrderKind,
         *,
-        rejection_is_result: bool = False,
+        on_refusal: _OnRefusal = _OnRefusal.STOPS,
     ) -> str:
         screen = self._screen(step, most, cancel_at_once=True)
-        order = self._place(step, screen, place, rejection_is_result=rejection_is_result)
+        order = self._place(step, screen, place, on_refusal=on_refusal)
         state = _state(order)
         if state is not OrderState.OPEN:
             raise self._record_surprise(step, state)
@@ -786,11 +825,12 @@ class _Run:
             raise self._record_surprise(step, current)
         try:
             with self._gate.cancelling(order_id):
-                cancel()
+                reply = cancel()
         except FullLoginRequiredError:
             raise
         except Exception as exc:
             raise self._record_failure(step, exc, possibly_open=True) from None
+        self._write([cancel_reply_line(step.name, reply)])
         confirm()
         self._mark_closed(step)
         return RESTED
@@ -829,15 +869,29 @@ class _Run:
             self._clock.sleep(POLL_SECONDS)
 
     def _limit_buy(self, step: Step) -> str:
+        return self._far_limit_buy(step, lambda price: price)
+
+    def _limit_buy_trailing_zeros(self, step: Step) -> str:
+        return self._far_limit_buy(step, with_trailing_zeros, on_refusal=_OnRefusal.IS_ANSWER)
+
+    def _far_limit_buy(
+        self,
+        step: Step,
+        written: Callable[[Decimal], Decimal | str],
+        *,
+        on_refusal: _OnRefusal = _OnRefusal.STOPS,
+    ) -> str:
         symbol = self._stock
         price = self._far_stock_price(PriceSide.BELOW, symbol)
         most = most_limit(price, _ONE)
         self.check_cash(most)
+        sent = written(price)
         return self._rest(
             step,
             most,
-            lambda: self._client.order_buy_limit(symbol, 1, price, account_number=self._number),
+            lambda: self._client.order_buy_limit(symbol, 1, sent, account_number=self._number),
             self._stock_orders,
+            on_refusal=on_refusal,
         )
 
     def _limit_sell(self, step: Step) -> str:
@@ -940,9 +994,11 @@ class _Run:
 
     def _xsp_buy(self, step: Step) -> str:
         option_id = self._xsp_ready()
-        return self._option_buy(step, option_id, rejection_is_result=True)
+        return self._option_buy(step, option_id, on_refusal=_OnRefusal.ENDS_SECTION)
 
-    def _option_buy(self, step: Step, option_id: str, *, rejection_is_result: bool = False) -> str:
+    def _option_buy(
+        self, step: Step, option_id: str, *, on_refusal: _OnRefusal = _OnRefusal.STOPS
+    ) -> str:
         price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
         return self._rest(
             step,
@@ -951,13 +1007,22 @@ class _Run:
                 option_id, 1, "open", "debit", price, account_number=self._number
             ),
             self._option_orders,
-            rejection_is_result=rejection_is_result,
+            on_refusal=on_refusal,
         )
 
     # The XSP orders after the first. Only the first's rejection is a result (index options
     # not enabled); a later one's is a surprise and stops the run.
 
     def _xsp_contract_buy(self, step: Step) -> str:
+        return self._xsp_buy_by_contract(step, 1)
+
+    def _xsp_quantity_buy(self, step: Step) -> str:
+        # A whole quantity written with a decimal point, which the library sends as written.
+        return self._xsp_buy_by_contract(step, "1.0", on_refusal=_OnRefusal.IS_ANSWER)
+
+    def _xsp_buy_by_contract(
+        self, step: Step, quantity: int | str, *, on_refusal: _OnRefusal = _OnRefusal.STOPS
+    ) -> str:
         option_id = self._xsp_ready()
         contract = self._xsp_contract()
         price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
@@ -966,7 +1031,7 @@ class _Run:
             most,
             lambda: self._client.order_buy_option_limit(
                 contract.symbol,
-                1,
+                quantity,
                 "open",
                 "debit",
                 price,
@@ -976,6 +1041,7 @@ class _Run:
                 account_number=self._number,
             ),
             self._option_orders,
+            on_refusal=on_refusal,
         )
 
     def _xsp_stop_limit_buy(self, step: Step) -> str:
@@ -1002,13 +1068,31 @@ class _Run:
         )
 
     def _xsp_debit_spread(self, step: Step) -> str:
+        return self._spread_order(step, lambda quote, _bought, _sold: spread_price(quote))
+
+    def _xsp_off_tick_spread(self, step: Step) -> str:
+        return self._spread_order(
+            step,
+            lambda quote, bought, sold: off_tick_spread_price(
+                quote, bought.min_ticks, sold.min_ticks
+            ),
+            on_refusal=_OnRefusal.IS_ANSWER,
+        )
+
+    def _spread_order(
+        self,
+        step: Step,
+        net_price: Callable[[Quote, OptionInstrument, OptionInstrument], Decimal | str],
+        *,
+        on_refusal: _OnRefusal = _OnRefusal.STOPS,
+    ) -> str:
         bought_id = self._xsp_ready()
         sold_id = self._usable(self._spread)
         self._check_session(step)
         bought, bought_quote = self._option_quote(bought_id)
-        _, sold_quote = self._option_quote(sold_id)
+        sold, sold_quote = self._option_quote(sold_id)
         quote = spread_quote(bought_quote, sold_quote)
-        price = spread_price(quote)
+        price = net_price(quote, bought, sold)
         if isinstance(price, str):
             raise _Skip(price)
         self._check_far(PriceSide.BELOW, price, quote)
@@ -1025,6 +1109,7 @@ class _Run:
                 XSP_SYMBOL, 1, price, spread=legs, account_number=self._number
             ),
             self._option_orders,
+            on_refusal=on_refusal,
         )
 
     def _xsp_ready(self) -> str:

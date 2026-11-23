@@ -243,6 +243,7 @@ FINAL_GATE_ACCOUNTS: tuple[FinalGateAccount, ...] = (
 
 FINAL_GATE_RESTING_KEYS = (
     "limit buy",
+    "limit buy with trailing zeros",
     "limit sell",
     "stop-loss sell",
     "stop-limit buy",
@@ -252,8 +253,15 @@ FINAL_GATE_RESTING_KEYS = (
     "equity option limit buy",
     "XSP buy limit",
 )
-FINAL_GATE_XSP_KEYS = ("XSP buy limit by contract", "XSP stop-limit buy", "XSP debit spread")
-"""The XSP orders after the buy limit by option id, each resting and cancelled."""
+FINAL_GATE_XSP_KEYS = (
+    "XSP buy limit by contract",
+    "XSP buy limit with quantity 1.0",
+    "XSP stop-limit buy",
+    "XSP debit spread",
+    "XSP debit spread off the tick",
+)
+"""The XSP orders after the buy limit by option id, each resting and cancelled once placed;
+the spread off the tick skips on the default legs, which price below the cutoff."""
 FINAL_GATE_TRIP_KEYS = (
     "penny round trip buy",
     "penny round trip sell",
@@ -326,6 +334,21 @@ FINAL_GATE_CRYPTO_QUANTITY_STEP = "0.01"
 
 def _final_gate_id(prefix: str, index: int) -> str:
     return f"{prefix}{index:06x}-0000-4000-8000-{index:012x}"
+
+
+FINAL_GATE_ORDER_IDS: Mapping[str, str] = {
+    key: _final_gate_id("0d", index)
+    for index, key in enumerate(
+        (
+            *FINAL_GATE_RESTING_KEYS,
+            *FINAL_GATE_TRIP_KEYS,
+            *FINAL_GATE_CRYPTO_KEYS,
+            *FINAL_GATE_XSP_KEYS,
+        ),
+        1,
+    )
+}
+"""The id each order of a scenario is answered with, by its key, as ``order_ids`` gives it."""
 
 
 SCENARIO_SECTIONS = "the sections the scenario sets up"
@@ -440,11 +463,23 @@ def _final_gate_crypto_key(body: Mapping[str, Any]) -> str:
 def _final_gate_option_key(body: Mapping[str, Any]) -> str:
     legs = cast("list[Mapping[str, Any]]", body.get("legs") or [{}])
     if len(legs) > 1:
-        return "XSP debit spread"
+        price = Decimal(str(body.get("price")))
+        cutoff, tick = (Decimal(_FINAL_GATE_TICKS[key]) for key in ("cutoff_price", "above_tick"))
+        off_tick = price >= cutoff and price % tick != 0
+        return "XSP debit spread off the tick" if off_tick else "XSP debit spread"
     option = str(legs[0].get("option", ""))
     if FINAL_GATE_XSP_ID not in option:
         return "equity option limit buy"
+    if body.get("quantity") == "1.0":
+        return "XSP buy limit with quantity 1.0"
     return "XSP stop-limit buy" if body.get("trigger") == "stop" else "XSP buy limit"
+
+
+def _final_gate_padded(price: object) -> bool:
+    """Whether a stock price is written with more places than its band takes."""
+    written = str(price)
+    band = 4 if Decimal(written) < 1 else 2
+    return len(written.partition(".")[2]) > band
 
 
 def _final_gate_stock_key(body: Mapping[str, Any]) -> str:
@@ -456,14 +491,21 @@ def _final_gate_stock_key(body: Mapping[str, Any]) -> str:
         else "penny round trip"
     )
     if body.get("side") == "buy":
-        if body.get("market_hours") == "extended_hours":
-            return "extended-hours limit buy"
-        if body.get("trigger") == "stop":
-            return "stop-limit buy"
-        return f"{trip} buy" if "preset_percent_limit" in body else "limit buy"
+        return _final_gate_stock_buy_key(body, trip)
     if body.get("trigger") == "stop":
         return "trailing-stop sell" if "trailing_peg" in body else "stop-loss sell"
     return "limit sell" if body.get("type") == "limit" else f"{trip} sell"
+
+
+def _final_gate_stock_buy_key(body: Mapping[str, Any], trip: str) -> str:
+    if body.get("market_hours") == "extended_hours":
+        return "extended-hours limit buy"
+    if body.get("trigger") == "stop":
+        return "stop-limit buy"
+    if "preset_percent_limit" in body:
+        return f"{trip} buy"
+    padded = _final_gate_padded(body.get("price"))
+    return "limit buy with trailing zeros" if padded else "limit buy"
 
 
 def _final_gate_iso(clock_now: float, offset: int) -> str:
@@ -880,14 +922,7 @@ def _final_gate_orders(  # noqa: PLR0913 -- the order answers a scenario varies
 ) -> dict[str, str]:
     order_ids: dict[str, str] = {}
     answers_by_key.clear()
-    keys = (
-        *FINAL_GATE_RESTING_KEYS,
-        *FINAL_GATE_TRIP_KEYS,
-        *FINAL_GATE_CRYPTO_KEYS,
-        *FINAL_GATE_XSP_KEYS,
-    )
-    for index, key in enumerate(keys, 1):
-        order_id = _final_gate_id("0d", index)
+    for key, order_id in FINAL_GATE_ORDER_IDS.items():
         order_ids[key] = order_id
         is_option = key in _FINAL_GATE_OPTION_KEYS
         filled_field = "processed_quantity" if is_option else "cumulative_quantity"

@@ -1,11 +1,14 @@
 """The final-gate tool's step table: every step it runs, in the order it runs them.
 
 Each step's name is the one its step line uses and the run sheet lists. The account reads
-come first; then the resting stock orders, the tax-lot sell, the read-only option checks,
+come first; then the resting stock orders (the limit buy's price written once more with
+trailing zeros among them), the tax-lot sell, the read-only option checks,
 the equity option, the stock round trips, the crypto section (the no-crypto-account check,
 #90, or the crypto orders once a crypto account exists), the product orders, the $1 deposit
 and the $1 withdrawal. The XSP orders are last, the buy limit by option id first, so its expected
-rejection costs no other order. A step's session is the market session its order needs to
+rejection costs no other order; the buy limit with the quantity ``"1.0"`` and the debit spread
+off the legs' tick follow the orders they repeat, each taking Robinhood's refusal as its
+answer. A step's session is the market session its order needs to
 rest or fill. Resting stock orders need none: they are sent good for the day, the library's
 default, and one placed outside regular hours waits for the next open. The extended-hours
 limit needs the extended session, the option orders and the stock round trips need regular
@@ -84,6 +87,9 @@ CONFIRMATION: Final = Step("confirmation", Section.READS, Session.NONE)
 """The one screen the owner approves after the account reads, before any order; not a row of
 :data:`STEPS`, which lists the steps with a step line."""
 LIMIT_BUY: Final = Step("limit buy", Section.RESTING, Session.NONE)
+LIMIT_BUY_TRAILING_ZEROS: Final = Step(
+    "limit buy with trailing zeros", Section.RESTING, Session.NONE
+)
 LIMIT_SELL: Final = Step("limit sell", Section.RESTING, Session.NONE)
 STOP_LOSS_SELL: Final = Step("stop-loss sell", Section.RESTING, Session.NONE)
 STOP_LIMIT_BUY: Final = Step("stop-limit buy", Section.RESTING, Session.NONE)
@@ -111,12 +117,15 @@ DEPOSIT: Final = Step("$1 deposit", Section.TRANSFERS, Session.NONE)
 WITHDRAWAL: Final = Step("$1 withdrawal", Section.TRANSFERS, Session.NONE)
 XSP_BUY: Final = Step("XSP buy limit", Section.XSP, Session.REGULAR)
 XSP_CONTRACT_BUY: Final = Step("XSP buy limit by contract", Section.XSP, Session.REGULAR)
+XSP_QUANTITY_BUY: Final = Step("XSP buy limit with quantity 1.0", Section.XSP, Session.REGULAR)
 XSP_STOP_LIMIT_BUY: Final = Step("XSP stop-limit buy", Section.XSP, Session.REGULAR)
 XSP_DEBIT_SPREAD: Final = Step("XSP debit spread", Section.XSP, Session.REGULAR)
+XSP_OFF_TICK_SPREAD: Final = Step("XSP debit spread off the tick", Section.XSP, Session.REGULAR)
 
 STEPS: Final[tuple[Step, ...]] = (
     ACCOUNT_READS,
     LIMIT_BUY,
+    LIMIT_BUY_TRAILING_ZEROS,
     LIMIT_SELL,
     STOP_LOSS_SELL,
     STOP_LIMIT_BUY,
@@ -138,7 +147,9 @@ STEPS: Final[tuple[Step, ...]] = (
     WITHDRAWAL,
     XSP_BUY,
     XSP_CONTRACT_BUY,
+    XSP_QUANTITY_BUY,
     XSP_STOP_LIMIT_BUY,
     XSP_DEBIT_SPREAD,
+    XSP_OFF_TICK_SPREAD,
 )
 """Every step, in run order; the run sheet lists the same names in the same order."""

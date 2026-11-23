@@ -14,6 +14,7 @@ from typing import Final, cast
 import httpx2
 
 from greenrobin_stocks import RequestRefusedError
+from greenrobin_stocks._models.base import Model, declared_fields
 from tests.integration.report import NO_STATUS
 
 SCREEN_OPEN: Final = "----- approval screen -----"
@@ -32,6 +33,7 @@ NOT_SENT: Final = "not sent, interrupted before its approval"
 APPROVAL_PROMPT: Final = "type approve to send it; anything else declines it"
 CANCEL_NOTE: Final = "it is cancelled at once after it rests"
 NO_REQUEST_NOTE: Final = "the library is expected to raise before sending: it builds no request"
+CANCEL_REPLY_PREFIX: Final = "cancel reply of "
 
 _SEPARATOR: Final = "; "
 
@@ -156,6 +158,38 @@ def error_kind(exc: BaseException) -> str:
         else NO_STATUS
     )
     return f"{type(exc).__name__}, {shown}"
+
+
+def reply_shape(reply: object) -> str:
+    """Name what a reply holds by its shape, never by a value.
+
+    Args:
+        reply: What a library call returned.
+
+    Returns:
+        ``none`` for ``None``; for a model, its class name and the fields it declares that
+        hold a value, ``<class>, fields <names>`` (``fields none`` when none does); for
+        anything else, its type name.
+    """
+    if reply is None:
+        return "none"
+    if isinstance(reply, Model):
+        held = [name for name in declared_fields(type(reply)) if getattr(reply, name) is not None]
+        return f"{type(reply).__name__}, fields {', '.join(held) or 'none'}"
+    return type(reply).__name__
+
+
+def cancel_reply_line(name: str, reply: object) -> str:
+    """Word the line recording what a step's cancel answered, by its shape.
+
+    Args:
+        name: The step's name.
+        reply: What the cancel call returned.
+
+    Returns:
+        ``cancel reply of <name>: <shape>``, the shape as :func:`reply_shape` words it.
+    """
+    return f"{CANCEL_REPLY_PREFIX}{name}: {reply_shape(reply)}"
 
 
 def reason_text(body: object) -> str:

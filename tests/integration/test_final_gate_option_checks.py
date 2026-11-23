@@ -61,15 +61,22 @@ SPREAD_URL = f"{API}/options/instruments/{FINAL_GATE_XSP_SPREAD_ID}/"
 APPROVE = f"{APPROVAL_WORD}\n"
 APPROVE_ALL = APPROVE * 20
 RESTED = "rested, cancel confirmed"
-CONTRACT_BUY, STOP_LIMIT, SPREAD = FINAL_GATE_XSP_KEYS
+CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD, OFF_TICK_SPREAD = FINAL_GATE_XSP_KEYS
+RESTING_XSP = (CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD)
+"""The later XSP orders that rest on the default legs; the spread off the tick skips there."""
 READS = tuple(FINAL_GATE_READ_OUTCOMES)
-SCREENS_BEFORE_XSP = 8 + 4
+SCREENS_BEFORE_XSP = 9 + 4
 """A default run's screens before the XSP orders': the resting orders' and the round trips'
 buys and sells. #90's check skips with no screen, and the deposit with no link."""
 
 XSP_STOP = "0.29"
 """One and a half times the XSP contract's 0.19 ask, 0.285, ceiled to its 0.01 tick."""
-XSP_MOST = {CONTRACT_BUY: "6.000000", STOP_LIMIT: "29.000000", SPREAD: "3.000000"}
+XSP_MOST = {
+    CONTRACT_BUY: "6.000000",
+    QUANTITY_BUY: "6.000000",
+    STOP_LIMIT: "29.000000",
+    SPREAD: "3.000000",
+}
 """The most each order can cost: its price times the multiplier of 100."""
 
 
@@ -275,13 +282,13 @@ def test_the_later_xsp_orders_each_rest_through_its_screen_and_are_cancelled_at_
     ran = start(final_gate_setup, final_gate_scenario)
 
     sent = option_orders(http)
-    for name in FINAL_GATE_XSP_KEYS:
+    for name in RESTING_XSP:
         assert ran.outcome(name) == RESTED, name
         screen = ran.screen(name)
         assert f"most it can cost: {XSP_MOST[name]}" in screen, name
         assert "it is cancelled at once after it rests" in screen, name
         assert len(sent[name]) == 1, name
-    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
+    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *RESTING_XSP)]
     assert cancelled_ids(http)[-len(ids) :] == ids
     assert ran.code == 0
 
@@ -383,7 +390,7 @@ def test_a_later_xsp_order_its_safeguards_refuse_is_skipped_with_no_screen(  # n
     assert ran.code == 0
 
 
-@pytest.mark.parametrize("declined", FINAL_GATE_XSP_KEYS)
+@pytest.mark.parametrize("declined", RESTING_XSP)
 def test_a_declined_later_xsp_order_sends_nothing_and_the_next_one_goes_on(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -391,7 +398,7 @@ def test_a_declined_later_xsp_order_sends_nothing_and_the_next_one_goes_on(
     declined: str,
 ) -> None:
     # GIVEN every screen approved but the declined order's
-    position = FINAL_GATE_XSP_KEYS.index(declined)
+    position = RESTING_XSP.index(declined)
     typed = APPROVE * (SCREENS_BEFORE_XSP + 1 + position) + "no\n" + APPROVE_ALL
 
     ran = start(final_gate_setup, final_gate_scenario, typed)
@@ -399,7 +406,7 @@ def test_a_declined_later_xsp_order_sends_nothing_and_the_next_one_goes_on(
     assert ran.screened(declined)
     assert ran.outcome(declined) == "declined"
     assert declined not in option_orders(http)
-    for name in FINAL_GATE_XSP_KEYS:
+    for name in RESTING_XSP:
         if name != declined:
             assert ran.outcome(name) == RESTED, name
     assert ran.code == 0

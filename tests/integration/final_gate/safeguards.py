@@ -47,6 +47,7 @@ from greenrobin_stocks._stock_orders._placement.increments import QUANTITY_PLACE
 
 NO_QUOTE: Final = "no quote"
 TOO_NEAR: Final = "too near the market"
+OFF_TICK_NONE: Final = "no whole-cent price off the legs' tick"
 TRAIL_PERCENT: Final = Decimal(50)
 """The trailing stop's trail, in percent."""
 
@@ -228,6 +229,56 @@ def spread_price(quote: Quote) -> Decimal | str:
     if quote.bid <= 0:
         return TOO_NEAR
     return step_price(PriceSide.BELOW, quote, SPREAD_TICK)
+
+
+def off_tick_spread_price(
+    quote: Quote, bought: OptionTickSchedule | None, sold: OptionTickSchedule | None
+) -> Decimal | str:
+    """Choose a debit spread's far net price in whole cents but off both legs' tick.
+
+    The library holds a spread's net price to whole cents only; this price asks whether
+    Robinhood holds it to the legs' tick too.
+
+    Args:
+        quote: The spread's own market, from :func:`spread_quote`.
+        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
+        sold: The ``min_ticks`` of the leg it sells, or ``None``.
+
+    Returns:
+        :func:`spread_price`'s price when it is off the tick each leg's schedule gives at
+        that price, else that price less a cent when that one is; :func:`spread_price`'s
+        refusal; :data:`NO_QUOTE` when a leg's schedule gives no tick for the price;
+        :data:`OFF_TICK_NONE` when neither price is off both ticks, as below a cutoff
+        whose tick is a cent.
+    """
+    highest = spread_price(quote)
+    if isinstance(highest, str):
+        return highest
+    with localcontext(_exact()):
+        candidates = (highest, highest - SPREAD_TICK)
+    for price in candidates:
+        if price <= 0:
+            continue
+        ticks = [band_tick(price, schedule) for schedule in (bought, sold)]
+        if None in ticks:
+            return NO_QUOTE
+        if all(_off_step(price, tick[0]) for tick in ticks if tick is not None):
+            return price
+    return OFF_TICK_NONE
+
+
+def with_trailing_zeros(price: Decimal) -> str:
+    """Write a price with two zero places more than it has, as a ``str`` order argument.
+
+    Args:
+        price: A price on its band, as :func:`stock_price` gives it.
+
+    Returns:
+        The price in fixed-point notation, a point added if it has none, then ``00``:
+        ``0.213400`` for ``0.2134``. It reads back as an equal ``Decimal``.
+    """
+    written = f"{price:f}"
+    return f"{written}{'' if '.' in written else '.'}00"
 
 
 def step_price(side: PriceSide, quote: Quote, step: Decimal) -> Decimal | str:
@@ -478,6 +529,11 @@ def _on_step(value: Decimal, step: Decimal, *, up: bool) -> Decimal:
         if up and remainder:
             quotient += 1
         return quotient * step
+
+
+def _off_step(value: Decimal, step: Decimal) -> bool:
+    with localcontext(_exact()):
+        return value % step != 0
 
 
 def _exact() -> Context:
