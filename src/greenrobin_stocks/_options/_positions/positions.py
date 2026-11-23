@@ -43,8 +43,8 @@ def position_list(
         RequestFailedError: A page failed; no partial list is returned.
     """
     account = None if account_number is None else check_account_number(account_number)
-    # The string "True", the form this endpoint is known to read; a Python True would go out
-    # as "true".
+    # The string "True" is the form sent; a Python True would go out as "true". Unverified
+    # against this endpoint.
     params = {"nonzero": "True"} if open_only else {}
     if account is not None:
         params["account_numbers"] = account
