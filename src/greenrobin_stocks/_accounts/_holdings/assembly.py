@@ -164,15 +164,21 @@ def fundamentals_refs(
     quote names none (unknown, or without an id), the symbol's first holding's. A symbol
     whose quote names an instrument none of its holdings has is left out: the fundamentals
     answered for it would be that other instrument's, and would match no ref.
+
+    An instrument held under two symbols keeps only its first ref. Holdings take their
+    fundamentals by instrument id, so a second ref adds nothing, and the fundamentals read
+    fails the whole call when two of its records name one instrument.
     """
     chosen: dict[str, HeldPosition] = {}
+    instruments: set[str] = set()
     for held in held_positions:
         symbol = _asked_symbol(held)
-        if symbol is None:
+        if symbol is None or symbol in chosen or held.instrument_id in instruments:
             continue
         quoted = _quoted_id(quotes.get(symbol))
         if quoted is None or quoted == held.instrument_id:
-            chosen.setdefault(symbol, held)
+            chosen[symbol] = held
+            instruments.add(held.instrument_id)
     return [_ref(symbol, held) for symbol, held in chosen.items()]
 
 

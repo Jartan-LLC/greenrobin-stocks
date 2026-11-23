@@ -31,6 +31,7 @@ from tests.accounts.holdings.support import (
     edited,
     fundamentals_for,
     inactive_400,
+    page,
     portfolio,
     position,
     positions,
@@ -375,6 +376,64 @@ def test_positions_in_one_instrument_keyed_alike_raise(client: Client, http: Htt
 
     with pytest.raises(UnreadableFieldError, match=r"^StockPosition\.instrument_id: "):
         client.build_holdings()
+
+
+# One instrument under two tickers is asked its fundamentals once
+
+
+def answer_two_tickers(http: HttpMock, active: Record) -> Record:
+    """Quote ``active`` under its own symbol and ``OLD``; answer its fundamentals once.
+
+    Returns the fundamentals record, asked under ``active``'s symbol alone.
+    """
+    answer_instruments(http, [active])
+    quote = quote_for(active)
+    http.get(
+        QUOTES,
+        query=symbols_query([active["symbol"], "OLD"]),
+        json=page([quote, edited(dict(quote), symbol="OLD")]),
+    )
+    record = edited(fundamentals_for(active), pe_ratio="8.25")
+    http.get(FUNDAMENTALS, query=symbols_query([active["symbol"]]), json={"results": [record]})
+    return record
+
+
+def test_one_instrument_under_two_tickers_in_one_account_is_asked_once(
+    client: Client, http: HttpMock
+):
+    active = by_state("active")[0]
+    answer_listing(http, accounts())
+    answer_positions(http, A, [position(active), position(active, symbol="OLD")])
+    answer_portfolio(http, A, portfolio(A, equity="1000.00", extended_hours_equity=None))
+    answer_two_tickers(http, active)
+
+    result = client.build_holdings()
+
+    assert list(result) == [active["symbol"], "OLD"]
+    assert [holding.pe_ratio for holding in result.values()] == [Decimal("8.25")] * 2
+    assert symbols_asked(http, FUNDAMENTALS) == [active["symbol"]]
+
+
+def test_one_instrument_under_two_tickers_across_accounts_is_asked_once(
+    client: Client, http: HttpMock
+):
+    active = by_state("active")[0]
+    answer_listing(http, accounts())
+    answer_positions(http, A, [position(active, A)])
+    answer_positions(http, B, [position(active, B, symbol="OLD")])
+    answer_positions(http, C, [])
+    answer_portfolio(http, A)
+    answer_portfolio(http, B)
+    answer_two_tickers(http, active)
+
+    result = client.build_all_holdings()
+
+    assert [(holding.account_number, holding.symbol) for holding in result] == [
+        (A, active["symbol"]),
+        (B, "OLD"),
+    ]
+    assert [holding.pe_ratio for holding in result] == [Decimal("8.25")] * 2
+    assert symbols_asked(http, FUNDAMENTALS) == [active["symbol"]]
 
 
 # An unknown symbol in quotes or fundamentals is absorbed on that holding only
