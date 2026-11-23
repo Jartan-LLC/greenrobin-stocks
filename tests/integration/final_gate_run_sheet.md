@@ -570,27 +570,32 @@ account, skips the step as `skipped, <read> not read, <exception type>, status <
 ## After a stop
 
 The tool stops at the first rejection, fill or failed cancel it didn't expect, and at its own
-safety stops. After a rejection or a failed request, it first prints the step line
-`<step>: rejected, <exception type>, status <n>` (`no status` when Robinhood didn't answer), then
-the reason line when Robinhood answered. It then prints `stopped at <step>: <cause>`, then
-`still open: <steps>` and `round trip unfinished: <steps>`, each only when it has a step.
-A run that ends with a round trip unfinished lists it the same way. An order counts as still
-open from the moment `approve` is typed for it, and stays listed after a failed send, since
-Robinhood may have taken it, unless Robinhood answered with a 4xx status or the connection was
-never made: a 5xx answer, a timeout, a broken connection, an answer the tool can't read, or a
-session that can't be renewed after the approval all leave it listed. A Ctrl-C, or an error in
-the tool itself, prints `stopped at <step>: <exception type>` and the same lists before its
-traceback. An order whose step
-a Ctrl-C stops before its approval isn't listed, since nothing was sent: its step line reads
-`<step>: not sent, interrupted before its approval`, except for the deposit and the no crypto
-account check, which never list their step and print only the stop line. A step that failed
-without stopping the run, such as the withdrawal whose account isn't shown, closes the run
-with `failed: <step>`. A chosen section whose every order step was skipped, held, parked or
-not applicable placed nothing, so it closes the run with
-`every order step skipped in <section>: <step>: <outcome>; ...`, each step with its reason; a
-declined step isn't a skip. The exit is non-zero after a stop, with a round trip unfinished, a
-failed step or a section that placed nothing, and 0 otherwise, the XSP buy limit's rejection
-included.
+safety stops. What it prints:
+
+- After a rejection or a failed request, the step line
+  `<step>: rejected, <exception type>, status <n>` (`no status` when Robinhood didn't answer),
+  then the reason line when Robinhood answered.
+- Then `stopped at <step>: <cause>`, then `still open: <steps>` and
+  `round trip unfinished: <steps>`, each only when it has a step. A run that ends with a round
+  trip unfinished lists it the same way. An order counts as still open from the moment
+  `approve` is typed for it, and stays listed after a failed send, since Robinhood may have
+  taken it, unless Robinhood answered with a 4xx status or the connection was never made: a
+  5xx answer, a timeout, a broken connection, an answer the tool can't read, or a session that
+  can't be renewed after the approval all leave it listed.
+- After a Ctrl-C, or an error in the tool itself, `stopped at <step>: <exception type>` and the
+  same lists before its traceback. An order whose step a Ctrl-C stops before its approval isn't
+  listed, since nothing was sent: its step line reads
+  `<step>: not sent, interrupted before its approval`, except for the deposit and the no crypto
+  account check, which never list their step and print only the stop line.
+- `failed: <step>`, closing the run, for a step that failed without stopping it, such as the
+  withdrawal whose account isn't shown.
+- `every order step skipped in <section>: <step>: <outcome>; ...`, closing the run, each step
+  with its reason, for a chosen section that placed nothing: its every order step was skipped,
+  held, parked or not applicable. A declined step isn't a skip.
+- The exit code: non-zero after a stop, with a round trip unfinished, a failed step or a
+  section that placed nothing, and 0 otherwise, the XSP buy limit's rejection included.
+
+What the owner does then:
 
 - Unwind by hand in the app, from those lists: cancel each order still open, and sell the bought
   quantity of each unfinished round trip. Close at once any position a product order's fill left.
