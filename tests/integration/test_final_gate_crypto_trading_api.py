@@ -28,9 +28,10 @@ from greenrobin_stocks._crypto_trading_api.reads import (
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
+from tests.integration.final_gate.command import launch
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
-from tests.integration.final_gate.selection import selecting
+from tests.integration.final_gate.selection import PASSED_TAG, selecting
 from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
     FINAL_GATE_CRYPTO_PAIR,
@@ -40,8 +41,10 @@ from tests.integration.final_gate_offline import (
     FinalGateRefusal,
     FinalGateRun,
     FinalGateScenarioFactory,
+    FinalGateSetup,
     non_gets,
 )
+from tests.integration.test_final_gate_selection import ScriptedGit
 
 pytestmark = pytest.mark.unit
 
@@ -548,6 +551,74 @@ def test_a_declined_stop_sends_nothing_and_the_others_still_run(
     sent = [body["stop_loss_order_config"]["time_in_force"] for body in ran.posted()[2:]]
     assert sent == ["gfd", "gfw", "gfm"]
     assert ran.code == 0
+
+
+API_CHANGE = "src/greenrobin_stocks/_crypto_trading_api/orders.py"
+DECLINE_FIRST_STOP = f"{APPROVAL_WORD}\n" * 2 + "no\n" + f"{APPROVAL_WORD}\n" * 3
+
+
+def launch_on_an_api_change(setup: FinalGateSetup, http: HttpMock, git: ScriptedGit) -> Ran:
+    """Launch the tool as the owner does, on a change that chooses the section alone."""
+    code = launch(
+        ["--crypto-pair", FINAL_GATE_CRYPTO_PAIR],
+        client=setup.client,
+        gate=setup.gate,
+        clock=setup.clock,
+        login=lambda client: None,
+        git=git,
+    )
+    return Ran(setup, code, http)
+
+
+@pytest.mark.parametrize(
+    ("typed", "tag_line"),
+    [
+        pytest.param(
+            APPROVE_ALL, f"{PASSED_TAG} moved to {ScriptedGit.HEAD[:12]}", id="every-step"
+        ),
+        pytest.param(
+            DECLINE_FIRST_STOP, f"{PASSED_TAG} not moved: not run: {STOPS[0]}", id="declined-stop"
+        ),
+    ],
+)
+def test_a_pass_moves_the_tag_only_when_every_step_of_the_section_ran(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    api: OfficialApi,
+    tmp_path: Path,
+    typed: str,
+    tag_line: str,
+) -> None:
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    final_gate_scenario()
+    git = ScriptedGit(API_CHANGE)
+
+    ran = launch_on_an_api_change(final_gate_setup(typed, confirm=APPROVAL_WORD), http, git)
+
+    assert ran.code == 0
+    assert ran.outside[-1] == tag_line
+    tagged = ("tag", "--force", PASSED_TAG, ScriptedGit.HEAD) in git.calls
+    assert tagged is (typed == APPROVE_ALL)
+
+
+def test_a_run_without_a_key_file_fails_and_keeps_the_tag(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    api: OfficialApi,
+) -> None:
+    final_gate_scenario()
+    git = ScriptedGit(API_CHANGE)
+
+    ran = launch_on_an_api_change(final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD), http, git)
+
+    # Skipped steps sent nothing, so the section fails the run and no pass is recorded.
+    assert ran.outside[-1].startswith(
+        f"{EVERY_STEP_SKIPPED}crypto-trading-api: {LIMIT}: skipped, no key file; "
+    )
+    assert ran.code == STOP_EXIT
+    assert not any(call[0] == "tag" for call in git.calls)
 
 
 def test_a_declined_limit_buy_skips_the_steps_on_its_order_and_still_runs_the_rest(

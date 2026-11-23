@@ -39,7 +39,7 @@ from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDER_STATES, TIMES_IN_FORCE
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
 from tests.integration.final_gate.gate import Armed, Declined, Gate
-from tests.integration.final_gate.output import DECLINED, Screen, error_kind, failed
+from tests.integration.final_gate.output import DECLINED, Outcome, Screen, error_kind, failed
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     PriceSide,
@@ -199,7 +199,7 @@ class CryptoTradingApiSection:
         """The resting limit buy's client order id, which the duplicate sends again."""
         self._cookies_before: dict[_CookieKey, tuple[str | None, int | None]] = {}
 
-    def runners(self) -> dict[Step, Callable[[Step], str]]:
+    def runners(self) -> dict[Step, Callable[[Step], str | Outcome]]:
         """Give each official API row's runner, which returns the row's outcome.
 
         Returns:
@@ -220,7 +220,7 @@ class CryptoTradingApiSection:
             CRYPTO_API_ORDER_STATES: self._order_states,
         }
 
-    def _limit_buy(self, step: Step) -> str:
+    def _limit_buy(self, step: Step) -> str | Outcome:
         self._cookies_before = _cookies(self._client)
         self._load_keys()
         smallest, quote, increment = self._market()
@@ -234,7 +234,7 @@ class CryptoTradingApiSection:
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
         )
-        if isinstance(placed, str):
+        if not isinstance(placed, CryptoApiOrder):
             return placed
         self._check_open(step, placed)
         self._resting, self._sent = placed, (smallest, price)
@@ -242,7 +242,7 @@ class CryptoTradingApiSection:
         answered = None if config is None else config.time_in_force
         return f"resting, time in force answered: {answered or 'none'}"
 
-    def _duplicate(self, step: Step) -> str:
+    def _duplicate(self, step: Step) -> str | Outcome:
         first = self._first()
         smallest, price = self._sent
         placed = self._place(
@@ -252,7 +252,7 @@ class CryptoTradingApiSection:
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
         )
-        if isinstance(placed, str):
+        if not isinstance(placed, CryptoApiOrder):
             return placed
         if placed.id == first.id:
             self._run.mark_closed(step)
@@ -288,7 +288,7 @@ class CryptoTradingApiSection:
         self._resting = None
         return outcome
 
-    def _stop_loss(self, step: Step, time_in_force: str) -> str:
+    def _stop_loss(self, step: Step, time_in_force: str) -> str | Outcome:
         self._check_keys()
         smallest, quote, increment = self._market()
         stop = self._far(PriceSide.ABOVE, quote, increment)
@@ -302,7 +302,7 @@ class CryptoTradingApiSection:
                 self._symbol, smallest, "buy", stop, time_in_force=time_in_force
             ),
         )
-        if isinstance(placed, str):
+        if not isinstance(placed, CryptoApiOrder):
             return placed
         self._check_open(step, placed)
         config = placed.stop_loss_order_config
@@ -390,7 +390,7 @@ class CryptoTradingApiSection:
 
     def _place(
         self, step: Step, most: Decimal | None, call: Callable[[], CryptoApiOrder]
-    ) -> CryptoApiOrder | str:
+    ) -> CryptoApiOrder | str | Outcome:
         """Send one order on approval: the order, or the outcome of one that didn't rest."""
         self._run.check_terminal(step)
         screen = Screen(
