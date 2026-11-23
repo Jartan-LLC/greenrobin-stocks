@@ -3,6 +3,7 @@ or needs a client.
 """
 
 import decimal
+import time
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from decimal import Decimal
@@ -188,6 +189,42 @@ def test_an_exponent_past_decimals_range_raises_and_leaves_the_callers_flags_cle
             build(SampleNumbers, {field: "1E+99999999999999999999"})
 
     assert not any(caller.flags.values()), caller.flags
+
+
+@pytest.mark.parametrize(
+    "sent",
+    [
+        "1E+999999",
+        "-1E+999999",
+        "1E-999999",
+        Decimal("1E+999999999"),
+        Decimal("1E-999999999"),
+        "1E+100",
+        "0." + "0" * 100 + "1",
+    ],
+    ids=[
+        "str-huge",
+        "str-minus-huge",
+        "str-tiny",
+        "dec-huge",
+        "dec-tiny",
+        "str-101-digits",
+        "str-101-places",
+    ],
+)
+def test_a_number_of_more_than_100_digits_on_a_side_raises_at_once(sent: object):
+    start = time.perf_counter()
+    with pytest.raises(UnreadableFieldError, match=expected_message("price", "a decimal number")):
+        build(SampleNumbers, {"price": sent})
+
+    assert time.perf_counter() - start < 1
+
+
+@pytest.mark.parametrize(
+    "written", ["9" * 100, "-" + "9" * 100, "0." + "0" * 99 + "1", "9" * 100 + "." + "9" * 100]
+)
+def test_a_number_of_100_digits_on_each_side_reads(written: str):
+    assert build(SampleNumbers, {"price": written}).price == Decimal(written)
 
 
 @pytest.mark.parametrize(("field", "description"), FIELDS)

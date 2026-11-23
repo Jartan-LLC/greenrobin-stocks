@@ -13,12 +13,10 @@ import re
 from decimal import Context, Decimal, InvalidOperation, localcontext
 
 from greenrobin_stocks._models.model import FieldKind, kind_field
+from greenrobin_stocks._models.numeric_input import MAX_DIGITS, SIZE_LIMIT
 
 # ASCII digits only: Decimal alone also reads "1_000", " 5 " and non-ASCII digits.
 _NUMBER_PATTERN = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
-
-# No real count comes near it; int() of a value like "1E+999999999" would build every digit.
-_COUNT_LIMIT = Decimal("1E+100")
 
 # Decimal() reads a string exactly under any context, but an exponent past the largest
 # Decimal signals InvalidOperation, which would set the flag in the caller's context.
@@ -45,13 +43,17 @@ def _read_number(value: object) -> Decimal:
     # NaN and infinities as sent: a float, or a Decimal kept as is.
     if not number.is_finite():
         raise ValueError
+    # The bound a caller's numbers have; no real value comes near it. Past it, int() or
+    # rounding to a price tick would build every digit of a number like "1E+999999".
+    exponent = number.as_tuple().exponent
+    places = -exponent if isinstance(exponent, int) else 0
+    if number.copy_abs() >= SIZE_LIMIT or places > MAX_DIGITS:
+        raise ValueError
     return number
 
 
 def _read_count(value: object) -> int:
     number = _read_number(value)
-    if number.copy_abs() >= _COUNT_LIMIT:
-        raise ValueError
     # int() and == are exact; % and quantize would raise under a small precision.
     count = int(number)
     if number != count:
@@ -68,9 +70,10 @@ def number_field() -> Decimal | None:
 
     Reads a decimal string (``"123.4500"``, ``"-0.38"``, ``"1E-7"``), an ``int``, a finite
     ``float`` through its written decimal form (``0.1`` reads ``Decimal("0.1")``, never the
-    float's binary value) or a finite ``Decimal``, kept as is. Anything else can't be read
-    (``expected a decimal number``): a malformed string (``"1,000"``, ``" 5 "``), ``NaN``
-    or an infinity, a boolean, an object or a list.
+    float's binary value) or a finite ``Decimal``, kept as is, each with at most 100 digits
+    before and after the decimal point. Anything else can't be read (``expected a decimal
+    number``): a malformed string (``"1,000"``, ``" 5 "``), ``NaN`` or an infinity, a number
+    with more digits on a side (``"1E+100"``, ``"1E-101"``), a boolean, an object or a list.
 
     Returns:
         The field's declaration, for a class attribute annotated ``Decimal | None``.

@@ -70,8 +70,9 @@ _CONTEXT = Context(
     flags=[],
     traps=[InvalidOperation],
 )
-_MAX_DIGITS = 100
-_LIMIT = Decimal(f"1E+{_MAX_DIGITS}")
+# Also bounds the numbers read from responses, in number_fields.
+MAX_DIGITS = 100
+SIZE_LIMIT = Decimal(f"1E+{MAX_DIGITS}")
 
 
 def check_number(value: object, name: str) -> Decimal:
@@ -172,9 +173,9 @@ def _check_size(number: Decimal, name: str) -> Decimal:
     exponent = number.as_tuple().exponent
     # A finite number's exponent is an int; the check only narrows the type.
     places = -exponent if isinstance(exponent, int) else 0
-    if number.copy_abs() >= _LIMIT or places > _MAX_DIGITS:
+    if number.copy_abs() >= SIZE_LIMIT or places > MAX_DIGITS:
         # The value isn't shown: an int this long would fill the message.
-        msg = f"{name} must have at most {_MAX_DIGITS} digits on each side of the decimal point"
+        msg = f"{name} must have at most {MAX_DIGITS} digits on each side of the decimal point"
         raise ValueError(msg)
     return number
 
