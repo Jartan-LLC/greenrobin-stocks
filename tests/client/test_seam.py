@@ -306,6 +306,14 @@ def test_the_sample_exports_follow_the_roots_own_in_all():
     assert greenrobin_stocks.__all__[: len(ROOT_EXPORTS)] == ROOT_EXPORTS
 
 
+def test_the_roots_all_is_its_own_then_each_slots_in_slot_order():
+    # A slot whose merge line is missing still has its names bound by its star import, so
+    # only this comparison sees them drop out of ``__all__`` and the reference page.
+    slot_exports = [name for slot in SLOTS for name in slot.__all__]
+
+    assert greenrobin_stocks.__all__ == [*ROOT_EXPORTS, *slot_exports]
+
+
 # A duplicate or a 3.4.16 export fails naming it
 
 
