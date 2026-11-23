@@ -2,14 +2,15 @@
 
 The floor (#68) is ``COVERAGE_FLOOR`` in the Makefile. ``make test`` applies it with
 ``--cov-fail-under=$(COVERAGE_FLOOR)``, and CI's ``test`` job runs ``make test`` on its
-Python 3.11 and 3.14 legs. A second definition, a literal value beside it or a leg that
-skips ``make test`` would let the suite pass below the floor. The 3.14 leg also syncs the
-docs group, without which the tests that build pages with Sphinx skip. ``make test-versions``
-runs the Pythons ``PYTHON_VERSIONS`` lists, which must be the classifiers' in
-``pyproject.toml``, so a version added there isn't skipped without a word. It syncs the docs
-group on each of them but those below the group's own ``requires-python``, which its recipe
-names. CI's ``check`` job must not need the ``wider`` job, so asking a manual run for the wider
-legs can't change its result. The planted cases edit a copy of the real files, so they keep
+legs, which must be the lowest and highest Python the classifiers in ``pyproject.toml`` list.
+A second definition, a literal value beside it or a leg that skips ``make test`` would let
+the suite pass below the floor. The highest leg also syncs the docs group, without which the
+tests that build pages with Sphinx skip. ``make test-versions`` runs the Pythons
+``PYTHON_VERSIONS`` lists, which must be the classifiers' too, so adding or dropping a
+classifier fails here until the Makefile and CI follow. It syncs the docs group on each of
+them but those below the group's own ``requires-python``, which its recipe names. CI's
+``check`` job must not need the ``wider`` job, so asking a manual run for the wider legs
+can't change its result. The planted cases edit a copy of the real files, so they keep
 holding as later changes extend them.
 """
 
@@ -32,9 +33,7 @@ FLOOR = "COVERAGE_FLOOR"
 FLOOR_REF = f"$({FLOOR})"
 FLOOR_ARG = f"--cov-fail-under={FLOOR_REF}"
 NOT_APPLIED = f"make test's pytest command does not apply {FLOOR_ARG}"
-LEGS = ("3.11", "3.14")
 MAKE_TEST = "run: make test"
-DOCS_LEG = '- python-version: "3.14"'
 DOCS_FLAG = "docs-group: true"
 DOCS_SYNC = "${{ matrix.docs-group && '--group docs' || '' }}"
 
@@ -55,6 +54,26 @@ _DOCS_SKIP = re.compile(r'\[ "\$\$v" = (?P<version>[\d.]+) \] \|\| echo --group 
 _FLOOR_SPEC = re.compile(r"^>=\s*(?P<version>\d+\.\d+)$")
 
 _T = TypeVar("_T")
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def supported_pythons(pyproject: str) -> list[str]:
+    """Return the Python versions the ``pyproject.toml`` classifiers list, in their order."""
+    classifiers = tomllib.loads(pyproject)["project"]["classifiers"]
+    return [match[1] for classifier in classifiers if (match := _CLASSIFIER.match(classifier))]
+
+
+def ci_legs(pyproject: str) -> tuple[str, str]:
+    """Return the lowest and highest Python the classifiers list, the legs CI's test job runs."""
+    supported = sorted(supported_pythons(pyproject), key=version_key)
+    assert supported, "pyproject.toml's classifiers list no Python 3.x version"
+    return supported[0], supported[-1]
+
+
+LEGS = ci_legs(PYPROJECT.read_text(encoding="utf-8"))
 
 
 def only(found: Iterable[_T], what: str) -> _T:
@@ -135,16 +154,16 @@ def makefile_problems(makefile: str) -> list[str]:
     return problems + stray_floors(makefile, "Makefile")
 
 
-def ci_problems() -> list[str]:
-    """Return what keeps ci.yml's test job from running make test on its 3.11 and 3.14 legs."""
+def ci_problems(legs: tuple[str, str] = LEGS) -> list[str]:
+    """Return what keeps ci.yml's test job from running make test on each of ``legs``."""
     problems = stray_floors("\n".join(workflow_lines("ci.yml")), "ci.yml")
     block = job_block("ci.yml", "test")
     matrix = next((match for line in block if (match := _MATRIX.match(line))), None)
-    legs: set[str] = (
+    found: set[str] = (
         {leg.strip().strip("\"'") for leg in matrix["legs"].split(",")} if matrix else set()
     )
     problems += [
-        f"the test job's matrix has no Python {leg} leg" for leg in LEGS if leg not in legs
+        f"the test job's matrix has no Python {leg} leg" for leg in legs if leg not in found
     ]
     # The matrix has the one axis, so any exclude drops a leg the list above still names.
     if any(line.strip() == "exclude:" for line in block):
@@ -168,21 +187,18 @@ def check_needs() -> set[str]:
     return {job.strip() for job in needs["jobs"].split(",")}
 
 
-def docs_group_problems() -> list[str]:
-    """Return what keeps ci.yml's test job from syncing the docs group on its 3.14 leg."""
+def docs_group_problems(highest: str = LEGS[-1]) -> list[str]:
+    """Return what keeps ci.yml's test job from syncing the docs group on its ``highest`` leg."""
     raw = job_block("ci.yml", "test")
     block = [line.strip() for line in raw]
     problems: list[str] = []
-    leg = block.index(DOCS_LEG) if DOCS_LEG in block else None
+    item = f'- python-version: "{highest}"'
+    leg = block.index(item) if item in block else None
     if leg is None or DOCS_FLAG not in item_keys(raw, leg):
-        problems.append("the test job's matrix doesn't give the 3.14 leg the docs group")
+        problems.append(f"the test job's matrix doesn't give the {highest} leg the docs group")
     if not any("uv sync" in line and DOCS_SYNC in line for line in block):
         problems.append("the test job's sync doesn't take the docs group the matrix gives")
     return problems
-
-
-def version_key(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in version.split("."))
 
 
 def docs_skip_problems(makefile: str, pyproject: str) -> list[str]:
@@ -233,7 +249,7 @@ def test_ci_runs_make_test_on_both_legs() -> None:
     assert ci_problems() == []
 
 
-def test_ci_syncs_the_docs_group_on_the_314_leg() -> None:
+def test_ci_syncs_the_docs_group_on_the_highest_leg() -> None:
     assert docs_group_problems() == []
 
 
@@ -257,12 +273,7 @@ def test_check_needs_reads_a_planted_wider_job(
 
 
 def test_make_test_versions_runs_each_supported_python(makefile: str) -> None:
-    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
-    supported = [
-        match[1]
-        for classifier in project["classifiers"]
-        if (match := _CLASSIFIER.match(classifier))
-    ]
+    supported = supported_pythons(PYPROJECT.read_text(encoding="utf-8"))
     versions = only(
         (match["value"] for match in assignments(makefile) if match["name"] == VERSIONS),
         f"{VERSIONS} assignment in the Makefile",
@@ -274,6 +285,36 @@ def test_make_test_versions_runs_each_supported_python(makefile: str) -> None:
 
 def test_make_test_versions_skips_the_docs_group_only_below_its_floor(makefile: str) -> None:
     assert docs_skip_problems(makefile, PYPROJECT.read_text(encoding="utf-8")) == []
+
+
+def classifier(version: str) -> str:
+    return f'    "Programming Language :: Python :: {version}",\n'
+
+
+def test_flags_ci_legs_behind_a_newer_highest_python() -> None:
+    lowest, highest = LEGS
+    newer = f"3.{version_key(highest)[1] + 1}"
+    pyproject = replaced(
+        PYPROJECT.read_text(encoding="utf-8"),
+        classifier(highest),
+        classifier(highest) + classifier(newer),
+    )
+    legs = ci_legs(pyproject)
+
+    assert legs == (lowest, newer)
+    assert ci_problems(legs) == [f"the test job's matrix has no Python {newer} leg"]
+    assert docs_group_problems(legs[-1]) == [
+        f"the test job's matrix doesn't give the {newer} leg the docs group"
+    ]
+
+
+def test_flags_ci_legs_still_on_a_dropped_lowest_python() -> None:
+    lowest = LEGS[0]
+    pyproject = replaced(PYPROJECT.read_text(encoding="utf-8"), classifier(lowest), "")
+    legs = ci_legs(pyproject)
+
+    assert legs[0] != lowest
+    assert ci_problems(legs) == [f"the test job's matrix has no Python {legs[0]} leg"]
 
 
 def test_flags_a_docs_floor_the_makefile_doesnt_follow(makefile: str) -> None:
@@ -402,14 +443,14 @@ def test_flags_a_literal_value_in_the_workflow(plant_ci: Callable[..., None]) ->
     assert ci_problems() == [f"ci.yml: {step.strip()}"]
 
 
-def test_flags_the_314_leg_without_the_docs_group(plant_ci: Callable[..., None]) -> None:
+def test_flags_the_highest_leg_without_the_docs_group(plant_ci: Callable[..., None]) -> None:
     plant_ci(DOCS_FLAG, "            other: true")
     assert docs_group_problems() == [
-        "the test job's matrix doesn't give the 3.14 leg the docs group"
+        f"the test job's matrix doesn't give the {LEGS[-1]} leg the docs group"
     ]
 
 
-def test_accepts_the_docs_group_anywhere_in_the_314_item(plant_ci: Callable[..., None]) -> None:
+def test_accepts_the_docs_group_anywhere_in_the_highest_item(plant_ci: Callable[..., None]) -> None:
     plant_ci(
         DOCS_FLAG, "            # a comment", "            other: true", f"            {DOCS_FLAG}"
     )
@@ -419,7 +460,7 @@ def test_accepts_the_docs_group_anywhere_in_the_314_item(plant_ci: Callable[...,
 def test_flags_the_docs_group_given_to_another_item(plant_ci: Callable[..., None]) -> None:
     plant_ci(DOCS_FLAG, '          - python-version: "3.13"', f"            {DOCS_FLAG}")
     assert docs_group_problems() == [
-        "the test job's matrix doesn't give the 3.14 leg the docs group"
+        f"the test job's matrix doesn't give the {LEGS[-1]} leg the docs group"
     ]
 
 
