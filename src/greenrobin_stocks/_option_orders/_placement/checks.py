@@ -4,6 +4,8 @@ Every check is pure and raises before any request, so a refusal sends nothing. E
 ``name``, the caller's label for the value, and shows it verbatim: ``"quantity"`` for a
 single-leg order, or a spread's ``"spread[0].ratio_quantity"``. Numbers go through the
 numeric-input rule first, whose ``TypeError`` and ``ValueError`` reach the caller unchanged.
+No check bounds a quantity or price below that rule's 100 digits: the library has no
+source for Robinhood's size limits, so an order too large is left to Robinhood to refuse.
 
 :func:`single_leg_order` checks one single-leg call's arguments in signature order and
 returns a :class:`SingleLegSpec` holding only checked values; every later stage reads the

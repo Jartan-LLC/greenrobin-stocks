@@ -153,6 +153,9 @@ def cancel_open_option_orders(
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
+    # This loop and _stopped_note repeat the stock and crypto cancel-alls', and
+    # _refuse_other_accounts the stock one's, rather than share a helper with them, so a
+    # change to these rules belongs in each copy.
     for position, order_id in enumerate(ids):
         try:
             yield from send_cancel(state, order_id)

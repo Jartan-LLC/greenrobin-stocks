@@ -531,8 +531,8 @@ true for either of the last two.
 
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
 and annotations left out; `time_in_force` defaults to `"gfd"` as A-6 says, `option_type` has no
-default as said above, and the other defaults are shown as in 3.4.16: a method's reference entry
-gives its 4.0.0 defaults):
+default, as the `option_type` paragraph after the #59 table says, and the other defaults are
+shown as in 3.4.16: a method's reference entry gives its 4.0.0 defaults):
 
 ```python
 def order(

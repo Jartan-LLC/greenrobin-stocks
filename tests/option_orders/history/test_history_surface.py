@@ -21,6 +21,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._models.base import Model
 from greenrobin_stocks._option_orders import _history
 from greenrobin_stocks._option_orders._history import models
+from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.option_orders.history.fixtures import (
@@ -264,7 +265,7 @@ def test_the_option_order_docstring_names_an_undeclared_key():
 def test_the_open_orders_docstring_states_the_window_its_source_and_its_reason():
     doc = text_of(Client.get_all_open_option_orders.__doc__)
 
-    assert "since 365 days and 12 hours before the call" in doc
+    assert f"since {WINDOW_DAYS} days and 12 hours before the call" in doc
     assert '"Placing an options trade"' in doc
     assert "https://robinhood.com/us/en/support/articles/placing-an-options-trade/" in doc
     assert "90 days" in doc

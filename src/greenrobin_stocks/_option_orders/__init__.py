@@ -22,8 +22,6 @@ derive from the sub-packages' in that order, and ``__all__`` and ``CLIENT_DOC`` 
 theirs in the same order. At import, a member two sub-packages define, or one defines
 beside the core base, and a class two of them export, fail naming it.
 
-Nothing is remembered: the construction hook is empty and the slot has no state.
-
 The option-order vocabulary is re-imported here from ``_history``, for other slots to
 import. The sub-packages import it from ``greenrobin_stocks._option_orders._history``
 instead, since this module imports them.
