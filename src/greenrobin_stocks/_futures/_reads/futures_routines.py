@@ -3,7 +3,7 @@
 Each read is a routine over a client's ``ClientState``, so the futures methods and the
 futures order routines compose them with ``yield from``. Every futures request carries
 ``Rh-Contract-Protected: true``. The argument checks run at the top of each routine, before
-its first request. No routine logs, retries or remembers an answer.
+its first request. No routine logs, remembers an answer or adds a retry of its own.
 """
 
 from collections.abc import Mapping

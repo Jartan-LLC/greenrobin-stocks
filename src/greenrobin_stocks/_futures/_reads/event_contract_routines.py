@@ -4,7 +4,7 @@ The quote reads take contract ids only: no known Robinhood endpoint looks up, li
 takes a symbol for event contracts, so no routine reads a contract.
 
 Each read is a routine over a client's ``ClientState``; the argument checks run before its
-first request, and no routine logs, retries or remembers an answer.
+first request, and no routine logs, remembers an answer or adds a retry of its own.
 
 Only Robinhood's futures requests are known to carry the ``Rh-Contract-Protected`` header,
 so these send none.

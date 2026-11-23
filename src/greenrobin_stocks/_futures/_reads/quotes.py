@@ -70,7 +70,8 @@ def quote_payloads(
     Args:
         answer: The decoded answer.
         url: The URL it was read from, for the error.
-        item_without_data_is_quote: Whether an item without a ``data`` key is the quote itself.
+        item_without_data_is_quote: Whether an item without a ``data`` key is the quote itself,
+            as an event-contract quote item may be.
 
     Raises:
         UnexpectedResponseError: The answer has no ``data`` list, or an item holds no quote.
