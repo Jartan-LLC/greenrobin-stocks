@@ -1,15 +1,12 @@
 """Option order history, open orders and cancels, and the option-order vocabulary.
 
 The vocabulary is what every option-order sub-package shares to address, read and build
-orders. ``check_order_id`` is the accounts slot's order-id check, re-imported, so the stock
-and option orders refuse an order id by one rule. Only the classes in ``__all__`` are
-exported from the package.
+orders. Only the classes in ``__all__`` are exported from the package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
 # read as an explicit re-export.
 
-from greenrobin_stocks._accounts import check_order_id as check_order_id
 from greenrobin_stocks._option_orders._history.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._option_orders._history.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._option_orders._history.models import OptionOrder as OptionOrder

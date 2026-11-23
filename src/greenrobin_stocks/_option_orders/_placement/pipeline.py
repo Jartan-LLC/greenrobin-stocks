@@ -3,11 +3,13 @@
 A single-leg placement sends, in this order, the lookup's reads, the account read and one
 POST, and nothing else. A price off the found option's tick stops it after the lookup, with
 no account read and no POST. Any exception raised after the POST may follow an order
-Robinhood accepted, so a caller reads the open orders and the recent order history before
-trying again. The send step reads the reply with history's ``order_of_reply``, which raises a
-reply that holds no order with an id as ``UnexpectedResponseError``. That is a
-``RequestFailedError``, so the advice above to read the orders first applies to it.
+Robinhood accepted; the order methods' docstrings and ``_PLACED_OUTCOME`` say what a caller
+does then. The send step reads the reply with history's ``order_of_reply``, which raises a
+reply that holds no order with an id as ``UnexpectedResponseError``, a ``RequestFailedError``,
+so that advice applies to it too.
 """
+
+from typing import cast
 
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
@@ -54,7 +56,8 @@ def find_option(state: ClientState, target: ContractTarget | IdTarget) -> Routin
         OptionNotFoundError: The lookup raises it; every lookup error passes unchanged.
     """
     if isinstance(target, IdTarget):
-        return (yield from option_for_id(state, target.option_id))
+        # option_for_id checks the id, whatever its type, before its request.
+        return (yield from option_for_id(state, cast("str", target.option_id)))
     return (
         yield from option_for_contract(
             state, target.symbol, target.expiration_date, target.strike, target.option_type
@@ -79,9 +82,8 @@ def send_option_order(
     Raises:
         UnexpectedResponseError: The success reply has no body, isn't a JSON object, holds a
             value a field can't read, or has no order id. Robinhood may have placed the
-            order, so this is a ``RequestFailedError``, the failure the order methods tell a
-            caller to read the open orders and the order history after, and ``body`` holds
-            the reply.
+            order, so this is a ``RequestFailedError``, which the order methods' docstrings
+            cover, and ``body`` holds the reply.
         RequestFailedError: The POST failed; only a 401 resends it.
     """
     params = None if account_number is None else {"account_numbers": account_number}

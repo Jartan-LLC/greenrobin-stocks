@@ -1,8 +1,9 @@
 """The option-order vocabulary other code calls and the cancel routines, on both drivers.
 
-The five vocabulary names are imported from ``greenrobin_stocks._option_orders``, the path
-other slots use; every routine runs through the harness client's ``_run``, so on the
-``AsyncClient`` run the awaiting driver runs it.
+The vocabulary names are imported from ``greenrobin_stocks._option_orders``, the path other
+slots use, and the order-id check from the accounts slot, where the option orders import it.
+Every routine runs through the harness client's ``_run``, so on the ``AsyncClient`` run the
+awaiting driver runs it.
 """
 
 import pytest
@@ -12,12 +13,11 @@ from greenrobin_stocks import (
     OptionOrder,
     RequestRefusedError,
     UnreadableFieldError,
-    _accounts,
 )
+from greenrobin_stocks._accounts import check_order_id
 from greenrobin_stocks._option_orders import (
     OPTION_ORDERS_URL,
     build_option_order,
-    check_order_id,
     list_option_orders,
     read_option_order,
 )
@@ -175,10 +175,6 @@ def test_an_order_id_that_isnt_a_string_sends_nothing(
 @pytest.mark.parametrize("order_id", [one_order()["id"], "A-1", ORDER_ID])
 def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
     assert check_order_id(order_id) is order_id
-
-
-def test_the_order_id_check_is_the_accounts_slots_own():
-    assert check_order_id is _accounts.check_order_id
 
 
 @pytest.mark.parametrize("order_id", REFUSED_IDS)

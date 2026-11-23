@@ -223,7 +223,7 @@ def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg:
     target: ContractTarget | IdTarget
     if by_id:
         # ``resolve_spread_legs`` checks the id before any leg's request.
-        target = IdTarget(cast("str", keys["option_id"]))
+        target = IdTarget(keys["option_id"])
     else:
         day = check_day(keys["expiration_date"], f"{label}.expiration_date")
         strike = check_number(keys["strike"], f"{label}.strike")
@@ -287,7 +287,7 @@ def check_distinct_targets(legs: Sequence[SpreadLeg]) -> None:
 
 def _target_key(target: ContractTarget | IdTarget) -> tuple[object, ...] | None:
     if isinstance(target, IdTarget):
-        option_id = cast("object", target.option_id)
+        option_id = target.option_id
         return ("id", option_id.lower()) if isinstance(option_id, str) else None
     return ("contract", target.expiration_date, target.strike, target.option_type)
 

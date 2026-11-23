@@ -306,7 +306,7 @@ def test_legs_differing_in_type_date_or_strike_are_accepted(other: dict[str, obj
 def test_a_non_str_id_gets_no_repeat_key_and_is_left_to_the_lookup():
     spec = order(spread=[id_leg(7), id_leg(7)])
 
-    assert spec.legs[0].target == IdTarget(7)  # type: ignore[arg-type]
+    assert spec.legs[0].target == IdTarget(7)
 
 
 # Check order: the first failure wins

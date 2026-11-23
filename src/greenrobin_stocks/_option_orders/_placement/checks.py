@@ -170,10 +170,10 @@ class IdTarget:
     """An option named by its id, as given; the lookup checks it.
 
     Attributes:
-        option_id: The option id.
+        option_id: The option id, of whatever type the caller gave.
     """
 
-    option_id: str
+    option_id: object
 
 
 @dataclass(frozen=True, slots=True)
