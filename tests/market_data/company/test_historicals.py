@@ -183,14 +183,21 @@ def tickers(count: int) -> list[str]:
     return [f"S{n:04}" for n in range(count)]
 
 
-def answer_batch(http: HttpMock, batch: list[str], *, bare: tuple[str, ...] = ()) -> None:
+def answer_batch(
+    http: HttpMock,
+    batch: list[str],
+    *,
+    bare: tuple[str, ...] = (),
+    options: dict[str, str] | None = None,
+) -> None:
     """Answer the historicals request for ``batch``, entries reversed so only symbols match.
 
-    Each symbol in ``bare`` gets an entry with no bars.
+    Each symbol in ``bare`` gets an entry with no bars; ``options`` replace the defaults.
     """
     answer_historicals(
         http,
         ",".join(batch),
+        options,
         json=results(
             *(
                 {**(series(historicals=[]) if symbol in bare else series()), "symbol": symbol}
@@ -224,6 +231,21 @@ def test_76_symbols_are_two_historicals_requests_joined_in_the_order_asked(
     assert sent(http) == [
         historicals_request(",".join(asked[:75])),
         historicals_request(asked[75]),
+    ]
+
+
+def test_every_historicals_batch_carries_the_options_asked(client: Client, http: HttpMock):
+    asked = tickers(76)
+    options = {"interval": "5minute", "span": "day", "bounds": "extended"}
+    answer_batch(http, asked[:75], options=options)
+    answer_batch(http, asked[75:], options=options)
+
+    entries = client.get_stock_historicals(asked, interval="5minute", span="day", bounds="extended")
+
+    assert [entry.symbol for entry in entries] == asked
+    assert sent(http) == [
+        historicals_request(",".join(asked[:75]), **options),
+        historicals_request(asked[75], **options),
     ]
 
 
