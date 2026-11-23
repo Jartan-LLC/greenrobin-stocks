@@ -26,9 +26,20 @@ def failure_line(method: str, exc: BaseException) -> str:
         ``<method>: <class name> <status>``; the status is ``exc.status`` when that is an
         ``int`` (not a ``bool``), else ``no status``.
     """
+    return f"{method}: {type(exc).__name__} {status_text(exc) or NO_STATUS}"
+
+
+def status_text(exc: BaseException) -> str | None:
+    """Give the HTTP status an error carries, as text.
+
+    Args:
+        exc: The error.
+
+    Returns:
+        ``exc.status`` when that is an ``int`` (not a ``bool``); ``None`` otherwise.
+    """
     status = getattr(exc, "status", None)
-    shown = str(status) if isinstance(status, int) and not isinstance(status, bool) else NO_STATUS
-    return f"{method}: {type(exc).__name__} {shown}"
+    return str(status) if isinstance(status, int) and not isinstance(status, bool) else None
 
 
 def skip_line(method: str, reason: str) -> str:
@@ -65,7 +76,7 @@ def result_line(method: str, value: object) -> str:
         The line, in report terms only.
     """
     if isinstance(value, Model):
-        return f"{method}: fields {', '.join(_held(value)) or 'none'}"
+        return f"{method}: fields {', '.join(held_fields(value)) or 'none'}"
     if isinstance(value, list | tuple):
         items = cast("Sequence[object]", value)
         return f"{method}: {counted(len(items), 'item', 'items')}{_fields_of(_models(items))}"
@@ -77,7 +88,8 @@ def result_line(method: str, value: object) -> str:
     return f"{method}: {type(value).__name__}{size}"
 
 
-def _held(model: Model) -> list[str]:
+def held_fields(model: Model) -> list[str]:
+    """Name the fields ``model`` declares that hold a value, in declaration order."""
     return [name for name in declared_fields(type(model)) if getattr(model, name) is not None]
 
 
@@ -96,5 +108,5 @@ def _mapping_models(values: Iterable[object]) -> list[Model]:
 
 
 def _fields_of(models: list[Model]) -> str:
-    names = list(dict.fromkeys(name for model in models for name in _held(model)))
+    names = list(dict.fromkeys(name for model in models for name in held_fields(model)))
     return f"; fields {', '.join(names)}" if names else ""

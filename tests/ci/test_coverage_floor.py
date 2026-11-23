@@ -20,7 +20,7 @@ from typing import TypeVar
 
 import pytest
 import workflow_text
-from workflow_text import job_block, workflow_lines
+from workflow_text import item_keys, job_block, job_steps, workflow_lines
 
 pytestmark = pytest.mark.unit
 
@@ -131,17 +131,6 @@ def makefile_problems(makefile: str) -> list[str]:
     return problems + stray_floors(makefile, "Makefile")
 
 
-def job_steps(block: list[str]) -> list[list[str]]:
-    """Split a job block's ``steps:`` into one list of lines per step."""
-    steps: list[list[str]] = []
-    for line in block[block.index("    steps:") + 1 :]:
-        if line.startswith("      - "):
-            steps.append([line])
-        elif steps:
-            steps[-1].append(line)
-    return steps
-
-
 def ci_problems() -> list[str]:
     """Return what keeps ci.yml's test job from running make test on its 3.11 and 3.14 legs."""
     problems = stray_floors("\n".join(workflow_lines("ci.yml")), "ci.yml")
@@ -175,19 +164,6 @@ def check_needs() -> set[str]:
     return {job.strip() for job in needs["jobs"].split(",")}
 
 
-def item_keys(block: list[str], at: int) -> list[str]:
-    """Return the stripped lines of the YAML list item opened at ``block[at]``, after its first."""
-    indent = len(block[at]) - len(block[at].lstrip())
-    lines: list[str] = []
-    for line in block[at + 1 :]:
-        if not line.strip():
-            continue
-        if len(line) - len(line.lstrip()) <= indent:
-            break
-        lines.append(line.strip())
-    return lines
-
-
 def docs_group_problems() -> list[str]:
     """Return what keeps ci.yml's test job from syncing the docs group on its 3.14 leg."""
     raw = job_block("ci.yml", "test")
@@ -199,6 +175,20 @@ def docs_group_problems() -> list[str]:
     if not any("uv sync" in line and DOCS_SYNC in line for line in block):
         problems.append("the test job's sync doesn't take the docs group the matrix gives")
     return problems
+
+
+def replaced(text: str, old: str, new: str) -> str:
+    """Return ``text`` with ``old`` replaced, failing if the real file no longer holds it."""
+    assert old in text, f"planted case needs {old!r} in the real file"
+    return text.replace(old, new)
+
+
+def floor_line(makefile: str) -> str:
+    match = only(
+        (match for match in assignments(makefile) if match["name"] == FLOOR),
+        f"{FLOOR} assignment in the Makefile",
+    )
+    return match[0]
 
 
 @pytest.fixture(scope="module")
@@ -251,20 +241,6 @@ def test_make_test_versions_runs_each_supported_python(makefile: str) -> None:
 
     assert supported
     assert versions.split() == supported
-
-
-def replaced(text: str, old: str, new: str) -> str:
-    """Return ``text`` with ``old`` replaced, failing if the real file no longer holds it."""
-    assert old in text, f"planted case needs {old!r} in the real file"
-    return text.replace(old, new)
-
-
-def floor_line(makefile: str) -> str:
-    match = only(
-        (match for match in assignments(makefile) if match["name"] == FLOOR),
-        f"{FLOOR} assignment in the Makefile",
-    )
-    return match[0]
 
 
 def test_flags_the_floor_assigned_twice(makefile: str) -> None:

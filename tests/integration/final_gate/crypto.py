@@ -37,7 +37,6 @@ from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     PriceSide,
     Quote,
-    far_enough,
     most_by_dollar,
     most_limit,
     step_price,
@@ -94,6 +93,10 @@ class OrderRun(Protocol):
 
     def read(self, read: Callable[[], _T], reason: str) -> _T:
         """Return ``read()``, or skip the step with ``reason`` when it fails."""
+        ...
+
+    def check_far(self, side: PriceSide, price: Decimal, quote: Quote) -> None:
+        """Skip the step unless ``price`` is far enough from ``quote`` on ``side``."""
         ...
 
     def check_cash(self, most: Decimal) -> None:
@@ -262,7 +265,5 @@ class CryptoSection:
         price = step_price(PriceSide.BELOW, quote, terms.price_increment)
         if isinstance(price, str):
             self._run.skip(price)
-        refusal = far_enough(PriceSide.BELOW, price, quote)
-        if refusal is not None:
-            self._run.skip(refusal)
+        self._run.check_far(PriceSide.BELOW, price, quote)
         return price

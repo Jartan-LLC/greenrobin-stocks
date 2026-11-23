@@ -69,7 +69,8 @@ def case_runner(run_config: RunConfig, run_client: Client) -> CaseRunner:
 
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     """Give ``test_read`` one item per read case of the run, its id the case's method."""
-    if metafunc.function.__module__ != _LIVE_MODULE or metafunc.function.__name__ != "test_read":
+    function = metafunc.function
+    if function.__module__ != _LIVE_MODULE or function.__name__ != live_run.READ_TEST:
         return
     cases = live_run.run_config(metafunc.config).registry.cases
     metafunc.parametrize("case", cases, ids=[case.method for case in cases])

@@ -32,6 +32,7 @@ from greenrobin_stocks._option_orders._history.vocabulary import OPTION_ORDERS_U
 from greenrobin_stocks._options._quotes.batch import MARKET_DATA_BATCH
 from greenrobin_stocks._request import request
 from tests.integration.final_gate.output import error_kind
+from tests.integration.report import counted
 
 UNKNOWN_SYMBOL: Final = "symbol unknown"
 FEWER_THAN_TWO: Final = "skipped, fewer than two accounts"
@@ -96,7 +97,8 @@ def market_data_batches(client: Client, contract: Contract) -> str:
     if options is None:
         return UNKNOWN_SYMBOL
     batches = -(-len(options) // MARKET_DATA_BATCH)
-    outcome = f"{_count(len(options), 'option')} in {_count(batches, 'market-data request')}"
+    requests = counted(batches, "market-data request", "market-data requests")
+    outcome = f"{counted(len(options), 'option', 'options')} in {requests}"
     if len(options) <= MARKET_DATA_BATCH:
         outcome += ", batch size not crossed"
     return outcome
@@ -125,7 +127,7 @@ def finder_by_strike(client: Client, contract: Contract) -> str:
         if result.option.strike_price != contract.strike
         or result.option.type != contract.option_type
     )
-    return f"{_count(len(options), 'option')}, {off} off the strike or type"
+    return f"{counted(len(options), 'option', 'options')}, {off} off the strike or type"
 
 
 def index_chain(client: Client, contract: Contract) -> str:
@@ -140,8 +142,8 @@ def index_chain(client: Client, contract: Contract) -> str:
         symbol the answer lacks.
     """
     chain = client.get_chains(contract.symbol)
-    dates = len(chain.expiration_dates or [])
-    return f"{chain.symbol or 'no symbol'} chain, {_count(dates, 'expiration date')}"
+    dates = counted(len(chain.expiration_dates or []), "expiration date", "expiration dates")
+    return f"{chain.symbol or 'no symbol'} chain, {dates}"
 
 
 def order_account_filter(client: Client, account_numbers: Sequence[str]) -> str:
@@ -165,7 +167,7 @@ def order_account_filter(client: Client, account_numbers: Sequence[str]) -> str:
     else:
         two = tuple(account_numbers[:2])
         named = _part(lambda: _orders_page(client, ",".join(two), two))
-    history = _part(lambda: _count(len(client.get_all_option_orders()), "order"))
+    history = _part(lambda: counted(len(client.get_all_option_orders()), "order", "orders"))
     return f"blank: {blank}; two named: {named}; history: {history}"
 
 
@@ -185,7 +187,8 @@ def _orders_page(client: Client, numbers: str, named: Sequence[str]) -> str:
         if isinstance(item, dict)
     ]
     accounts = len(set(owners))
-    outcome = f"{_count(len(results), 'order')} of {_count(accounts, 'account')}"
+    orders = counted(len(results), "order", "orders")
+    outcome = f"{orders} of {counted(accounts, 'account', 'accounts')}"
     if named:
         others = sum(1 for owner in owners if owner not in named)
         outcome += f", {others} of other accounts"
@@ -204,7 +207,3 @@ def _part(read: Callable[[], str]) -> str:
 def _quoted(found: Sequence[QuotedOption | UnknownSymbol]) -> list[QuotedOption] | None:
     options = [result for result in found if isinstance(result, QuotedOption)]
     return None if len(options) != len(found) else options
-
-
-def _count(count: int, noun: str) -> str:
-    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"

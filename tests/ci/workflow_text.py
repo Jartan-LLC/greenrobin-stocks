@@ -58,6 +58,30 @@ def job_block(name: str, job: str) -> list[str]:
     return block
 
 
+def job_steps(block: list[str]) -> list[list[str]]:
+    """Split a job block's ``steps:`` into one list of lines per step."""
+    steps: list[list[str]] = []
+    for line in block[block.index("    steps:") + 1 :]:
+        if line.startswith("      - "):
+            steps.append([line])
+        elif steps:
+            steps[-1].append(line)
+    return steps
+
+
+def item_keys(block: list[str], at: int) -> list[str]:
+    """Return the stripped lines of the YAML list item opened at ``block[at]``, after its first."""
+    indent = len(block[at]) - len(block[at].lstrip())
+    lines: list[str] = []
+    for line in block[at + 1 :]:
+        if not line.strip():
+            continue
+        if len(line) - len(line.lstrip()) <= indent:
+            break
+        lines.append(line.strip())
+    return lines
+
+
 def job_permissions(block: list[str]) -> dict[str, str]:
     """Return the ``permissions:`` a job block grants, comments dropped."""
     start = block.index("    permissions:")

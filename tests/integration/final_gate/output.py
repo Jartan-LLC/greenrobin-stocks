@@ -14,8 +14,8 @@ from typing import Final, cast
 import httpx2
 
 from greenrobin_stocks import RequestRefusedError
-from greenrobin_stocks._models.base import Model, declared_fields
-from tests.integration.report import NO_STATUS
+from greenrobin_stocks._models.base import Model
+from tests.integration.report import NO_STATUS, held_fields, status_text
 
 SCREEN_OPEN: Final = "----- approval screen -----"
 SCREEN_CLOSE: Final = "----- end of approval screen -----"
@@ -151,13 +151,8 @@ def error_kind(exc: BaseException) -> str:
         ``<class name>, status <n>`` when ``exc.status`` is an ``int`` (not a ``bool``),
         else ``<class name>, no status``.
     """
-    status = getattr(exc, "status", None)
-    shown = (
-        f"status {status}"
-        if isinstance(status, int) and not isinstance(status, bool)
-        else NO_STATUS
-    )
-    return f"{type(exc).__name__}, {shown}"
+    status = status_text(exc)
+    return f"{type(exc).__name__}, {NO_STATUS if status is None else f'status {status}'}"
 
 
 def reply_shape(reply: object) -> str:
@@ -174,8 +169,7 @@ def reply_shape(reply: object) -> str:
     if reply is None:
         return "none"
     if isinstance(reply, Model):
-        held = [name for name in declared_fields(type(reply)) if getattr(reply, name) is not None]
-        return f"{type(reply).__name__}, fields {', '.join(held) or 'none'}"
+        return f"{type(reply).__name__}, fields {', '.join(held_fields(reply)) or 'none'}"
     return type(reply).__name__
 
 

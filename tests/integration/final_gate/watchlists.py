@@ -86,16 +86,22 @@ class EditRun(Protocol):
 
 
 @dataclass(frozen=True)
-class _Written(Generic[_T]):
-    """A write's result: its reply, or what it raised and whether its request went out.
+class _Wrote(Generic[_T]):
+    """A write Robinhood answered, with its reply; ``None`` for an empty one."""
 
-    A declined write sent nothing and raised nothing.
-    """
+    reply: _T | None
 
-    reply: _T | None = None
-    error: Exception | None = None
-    sent: bool = True
-    declined: bool = False
+
+@dataclass(frozen=True)
+class _Failed:
+    """A write that raised, with what it raised and whether its request may have gone out."""
+
+    error: Exception
+    sent: bool
+
+
+class _Declined:
+    """A write the owner declined: nothing was sent and nothing raised."""
 
 
 class WatchlistSection:
@@ -144,10 +150,10 @@ class WatchlistSection:
             self._run.mark_closed(step)
 
         written = self._write(step, lambda: self._client.create_watchlist(self._name), made)
-        if written.declined:
+        if isinstance(written, _Declined):
             return DECLINED
-        if written.error is not None:
-            return self._failure(written.error, sent=written.sent, undo=undo)
+        if isinstance(written, _Failed):
+            return self._failure(written, undo=undo)
         owner = self._owner_matches(written.reply)
         return f"created, reply {reply_shape(written.reply)}; owner matches profile: {owner}"
 
@@ -174,10 +180,10 @@ class WatchlistSection:
             self._run.mark_closed(step)
 
         written = self._write(step, lambda: self._client.create_watchlist(self._name), made)
-        if written.declined:
+        if isinstance(written, _Declined):
             return DECLINED
-        if written.error is not None:
-            return self._failure(written.error, sent=written.sent, undo=undo)
+        if isinstance(written, _Failed):
+            return self._failure(written, undo=undo)
         return DUPLICATE_ACCEPTED
 
     def _rename(self, step: Step) -> str:
@@ -193,10 +199,10 @@ class WatchlistSection:
         written = self._write(
             step, lambda: self._client.rename_watchlist(self._name, self._renamed), made
         )
-        if written.declined:
+        if isinstance(written, _Declined):
             return DECLINED
-        if written.error is not None:
-            return self._failure(written.error, sent=written.sent, undo=undo)
+        if isinstance(written, _Failed):
+            return self._failure(written, undo=undo)
         self._names = (self._renamed,)
         return f"renamed, reply {reply_shape(written.reply)}"
 
@@ -204,12 +210,12 @@ class WatchlistSection:
         self._check_alone()
         for name in self._names:
             written = self._write(step, lambda name=name: self._client.delete_watchlist(name))
-            if written.declined:
+            if isinstance(written, _Declined):
                 return DECLINED
-            if isinstance(written.error, UnknownWatchlistError) and not written.sent:
-                continue
-            if written.error is not None:
-                return self._failure(written.error, sent=written.sent)
+            if isinstance(written, _Failed):
+                if isinstance(written.error, UnknownWatchlistError) and not written.sent:
+                    continue
+                return self._failure(written)
             self._made_none()
             return f"deleted, reply {reply_shape(written.reply)}"
         self._made_none()
@@ -230,7 +236,7 @@ class WatchlistSection:
 
     def _write(
         self, step: Step, call: Callable[[], _T], made: Callable[[], None] | None = None
-    ) -> _Written[_T]:
+    ) -> _Wrote[_T] | _Failed | _Declined:
         self._run.check_terminal(step)
         screen = Screen(
             step.name, self._run.account_type, self._run.account_number, None, cancel_at_once=False
@@ -238,21 +244,21 @@ class WatchlistSection:
         window: Armed | None = None
         try:
             with self._gate.armed(screen, on_approve=made) as window:
-                return _Written(reply=call())
+                return _Wrote(call())
         except Declined:
-            return _Written(sent=False, declined=True)
+            return _Declined()
         except FullLoginRequiredError:
             raise
         except Exception as exc:
             # Only a write the owner approved can have gone out; a by-name lookup that
             # raises comes before the gate's screen.
             approved = window is not None and window.approved is not None
-            return _Written(error=exc, sent=approved and not sent_nothing(exc))
+            return _Failed(exc, sent=approved and not sent_nothing(exc))
 
-    def _failure(
-        self, error: Exception, *, sent: bool, undo: Callable[[], None] | None = None
-    ) -> str:
-        if sent:
+    def _failure(self, failure: _Failed, *, undo: Callable[[], None] | None = None) -> str:
+        """Word a failed write's outcome; a 4xx refusal ends the step by ``refused``."""
+        error = failure.error
+        if failure.sent:
             return f"{MAY_HAVE_BEEN_MADE}, {error_kind(error)}"
         if undo is not None:
             undo()

@@ -19,7 +19,7 @@ from tests.integration.drift_report import Summariser, closing_line, final_outco
 from tests.integration.live_run import RUN_CONFIG
 
 PLUGIN: Final = "tests.integration.drift_plugin"
-SELECTION: Final = "tests/integration/test_live.py::test_read"
+SELECTION: Final = f"tests/integration/test_live.py::{live_run.READ_TEST}"
 RECORDER_NAME: Final = "drift-recorder"
 
 

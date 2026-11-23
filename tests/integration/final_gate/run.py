@@ -485,11 +485,11 @@ class _Run:
                 )
             )
             raise
-        self._failures += self._sections_thatsent_nothing()
+        self._failures += self._sections_that_sent_nothing()
         self._write([*closing_lines(self._still_open, self._unfinished), *self._failures])
         return STOP_EXIT if self._unfinished or self._failures else 0
 
-    def _sections_thatsent_nothing(self) -> list[str]:
+    def _sections_that_sent_nothing(self) -> list[str]:
         lines: list[str] = []
         for section in in_order(self._arguments.selection.chosen):
             found = [
@@ -582,7 +582,7 @@ class _Run:
     def _pick(self) -> list[Pick]:
         arguments, sections = self._arguments, self._sections
         # The UTC date is never behind the market's, so the days-out floor holds there too.
-        today = datetime.datetime.fromtimestamp(self._clock.now(), datetime.UTC).date()
+        today = self._utc_today()
         picks: list[Pick] = []
         if GateSection.STOCK_ORDERS in sections:
             picks += [
@@ -658,8 +658,11 @@ class _Run:
         if not self._gate.ask(screen):
             raise _Stop(CONFIRMATION.name, CONFIRMATION_DECLINED)
 
+    def _utc_today(self) -> datetime.date:
+        return datetime.datetime.fromtimestamp(self._clock.now(), datetime.UTC).date()
+
     def _todays_transfers(self) -> str | None:
-        today = datetime.datetime.fromtimestamp(self._clock.now(), datetime.UTC).date()
+        today = self._utc_today()
         try:
             return todays_transfers(self._client.get_bank_transfers(), today)
         except FullLoginRequiredError:
@@ -720,10 +723,10 @@ class _Run:
         price = stock_price(side, quote, tick)
         if isinstance(price, str):
             raise _Skip(price)
-        self._check_far(side, price, quote)
+        self.check_far(side, price, quote)
         return price
 
-    def _check_far(self, side: PriceSide, price: Decimal, quote: Quote) -> None:
+    def check_far(self, side: PriceSide, price: Decimal, quote: Quote) -> None:
         refusal = far_enough(side, price, quote)
         if refusal is not None:
             raise _Skip(refusal)
@@ -1158,7 +1161,7 @@ class _Run:
         price = net_price(quote, bought, sold)
         if isinstance(price, str):
             raise _Skip(price)
-        self._check_far(PriceSide.BELOW, price, quote)
+        self.check_far(PriceSide.BELOW, price, quote)
         most = most_option(price, _ONE, bought.trade_value_multiplier)
         self.check_cash(most)
         legs = [
@@ -1209,7 +1212,7 @@ class _Run:
         price = option_price(side, quote, instrument.min_ticks)
         if isinstance(price, str):
             raise _Skip(price)
-        self._check_far(side, price, quote)
+        self.check_far(side, price, quote)
         most = most_option(price, _ONE, instrument.trade_value_multiplier)
         self.check_cash(most)
         return price, most
@@ -1265,7 +1268,7 @@ class _Run:
         price = step_price(PriceSide.BELOW, quote, found.tick)
         if isinstance(price, str):
             raise _Skip(price)
-        self._check_far(PriceSide.BELOW, price, quote)
+        self.check_far(PriceSide.BELOW, price, quote)
         quantity = self.read(lambda: product.smallest_quantity(client, contract), NO_QUOTE)
         order = ProductOrder(contract, quantity, price, self._number)
         most = product.most_cost(order)

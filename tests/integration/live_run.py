@@ -39,6 +39,8 @@ class RunConfig:
 
 
 RUN_CONFIG: Final = pytest.StashKey[RunConfig]()
+READ_TEST: Final = "test_read"
+"""The live module's test with one item per read case, which reports its case's method."""
 STOP_RETURNCODE: Final = pytest.ExitCode.INTERRUPTED
 
 
@@ -149,7 +151,7 @@ def report_method(item: pytest.Item) -> str:
     """
     name = cast("str", getattr(item, "originalname", item.name))
     callspec: Any = getattr(item, "callspec", None)
-    if name == "test_read" and callspec is not None:
+    if name == READ_TEST and callspec is not None:
         return cast("ReadCase", callspec.params["case"]).method
     return name.removeprefix("test_")
 

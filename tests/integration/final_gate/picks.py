@@ -205,20 +205,10 @@ def spread_leg(found: Iterable[QuotedOption], bought: QuotedOption) -> QuotedOpt
         return None
     bought_quote = Quote(bought.quote.bid_price, bought.quote.ask_price)
     allowed: list[tuple[Decimal, QuotedOption]] = []
-    for result in found:
-        other = contract_of(result.option)
-        if other is None or not result.option.id or result.quote is None:
-            continue
-        if (other.symbol, other.expiration_date, other.option_type) != (
-            contract.symbol,
-            contract.expiration_date,
-            contract.option_type,
-        ):
-            continue
+    for other, result, sold_quote in _series(found, contract):
         distance = other.strike - contract.strike
         if contract.option_type != "call":
             distance = -distance
-        sold_quote = Quote(result.quote.bid_price, result.quote.ask_price)
         if distance > 0 and isinstance(
             spread_price(spread_quote(bought_quote, sold_quote)), Decimal
         ):
@@ -247,19 +237,10 @@ def off_tick_pair(
         no pair qualifies.
     """
     legs: list[tuple[Decimal, QuotedOption, Quote]] = []
-    for result in found:
-        other = contract_of(result.option)
-        if other is None or not result.option.id or result.quote is None:
-            continue
-        if (other.symbol, other.expiration_date, other.option_type) != (
-            contract.symbol,
-            contract.expiration_date,
-            contract.option_type,
-        ):
-            continue
+    for other, result, quote in _series(found, contract):
         # Measured out of the money, so a sold leg is always at a greater distance.
         out = other.strike if contract.option_type == "call" else -other.strike
-        legs.append((out, result, Quote(result.quote.bid_price, result.quote.ask_price)))
+        legs.append((out, result, quote))
     best: tuple[Decimal, Decimal, QuotedOption, QuotedOption] | None = None
     for bought_out, bought, bought_quote in legs:
         for sold_out, sold, sold_quote in legs:
@@ -310,6 +291,21 @@ def pick_off_tick_pair(
     if pair is None:
         return _none_of(roles, NO_OFF_TICK_PAIR)
     return _picked(roles[0], pair[0], OFF_TICK_WHY), _picked(roles[1], pair[1], OFF_TICK_WHY)
+
+
+def _series(
+    found: Iterable[QuotedOption], contract: Contract
+) -> list[tuple[Contract, QuotedOption, Quote]]:
+    """Each option of ``contract``'s symbol, expiration and type with an id and market data."""
+    kept: list[tuple[Contract, QuotedOption, Quote]] = []
+    for result in found:
+        other = contract_of(result.option)
+        if other is None or not result.option.id or result.quote is None:
+            continue
+        series = (other.symbol, other.expiration_date, other.option_type)
+        if series == (contract.symbol, contract.expiration_date, contract.option_type):
+            kept.append((other, result, Quote(result.quote.bid_price, result.quote.ask_price)))
+    return kept
 
 
 def _none_of(roles: tuple[str, str], reason: str) -> tuple[Pick, Pick]:
