@@ -39,6 +39,7 @@ from greenrobin_stocks._futures._reads.quotes import (
 )
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
+    IncompleteResponseError,
     JSONValue,
     UnexpectedResponseError,
     paginate,
@@ -69,14 +70,19 @@ def _lookup(state: ClientState, url: str, error: UnknownContractError) -> Routin
 def _contract(
     payload: JSONValue, *, url: str, answer: JSONValue, error: UnknownContractError
 ) -> FuturesContract:
-    """Build the contract ``payload`` holds; ``error`` when it holds none or one with no id."""
-    if payload is None:
+    """Build the contract ``payload`` holds.
+
+    ``None`` or an empty object holds no contract and raises ``error``. A contract with no id
+    is a record missing a field, so it raises ``IncompleteResponseError`` naming what was
+    asked, not ``error``, which would say no contract exists.
+    """
+    if payload is None or payload == {}:
         raise error
     if not isinstance(payload, dict):
         raise UnexpectedResponseError(method="GET", url=url, body=answer, detail="no contract")
     contract = build(FuturesContract, payload)
     if contract.id is None:
-        raise error
+        raise IncompleteResponseError("id", subject=error.symbol or error.contract_id)
     return contract
 
 
@@ -85,6 +91,7 @@ def read_futures_contract(state: ClientState, symbol: object) -> Routine[Futures
 
     Raises:
         UnknownContractError: Robinhood answers 404, or with no contract.
+        IncompleteResponseError: The contract found has no id.
         UnexpectedResponseError: The answer isn't an object, or its ``result`` isn't one.
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
@@ -105,6 +112,7 @@ def read_futures_contract_by_id(
 
     Raises:
         UnknownContractError: Robinhood answers 404, or with no contract.
+        IncompleteResponseError: The contract found has no id.
         UnexpectedResponseError: The answer isn't an object.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
@@ -182,7 +190,7 @@ def read_futures_quote(state: ClientState, contract: FuturesContract) -> Routine
 
     The check for a missing id narrows ``contract.id`` to ``str``. No public call reaches
     it: ``read_futures_quote_by_symbol`` passes a contract from ``_contract``, which has
-    already raised ``UnknownContractError`` for one with no id.
+    already raised ``IncompleteResponseError`` for one with no id.
 
     Raises:
         UnknownContractError: As ``read_futures_quote_by_id`` raises it.
@@ -203,6 +211,7 @@ def read_futures_quote_by_symbol(state: ClientState, symbol: object) -> Routine[
         UnknownContractError: With ``symbol`` set, trimmed and upper-cased, both when no
             contract has the symbol and when the contract found has no quote; a 404 is
             chained as the ``__cause__``.
+        IncompleteResponseError: The contract found has no id.
         UnexpectedResponseError: As ``read_futures_contract`` and ``read_futures_quote``
             raise it.
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.

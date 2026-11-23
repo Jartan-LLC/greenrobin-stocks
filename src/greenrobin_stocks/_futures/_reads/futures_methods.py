@@ -55,6 +55,8 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the symbol: Robinhood answers
                 404, or with no contract.
+            IncompleteResponseError: The contract found has no id; ``subject`` is the
+                symbol, trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control
                 character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
@@ -83,6 +85,8 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the id: Robinhood answers 404,
                 or with no contract.
+            IncompleteResponseError: The contract found has no id; ``subject`` is the id,
+                trimmed and lower-cased.
             TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
             ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
                 character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
@@ -153,6 +157,8 @@ class SyncMethods(SyncCore):
             UnknownContractError: No futures contract has the symbol, or Robinhood has no
                 quote for the contract found; either way ``symbol`` is set and
                 ``contract_id`` is ``None``.
+            IncompleteResponseError: The contract found has no id; ``subject`` is the
+                symbol, trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control
                 character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
@@ -339,6 +345,8 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the symbol: Robinhood answers
                 404, or with no contract.
+            IncompleteResponseError: The contract found has no id; ``subject`` is the
+                symbol, trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control
                 character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
@@ -367,6 +375,8 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the id: Robinhood answers 404,
                 or with no contract.
+            IncompleteResponseError: The contract found has no id; ``subject`` is the id,
+                trimmed and lower-cased.
             TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
             ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
                 character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
@@ -437,6 +447,8 @@ class AsyncMethods(AsyncCore):
             UnknownContractError: No futures contract has the symbol, or Robinhood has no
                 quote for the contract found; either way ``symbol`` is set and
                 ``contract_id`` is ``None``.
+            IncompleteResponseError: The contract found has no id; ``subject`` is the
+                symbol, trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control
                 character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;

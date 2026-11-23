@@ -16,6 +16,8 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     FuturesContract,
+    IncompleteResponseError,
+    RequestFailedError,
     RequestRefusedError,
     UnexpectedResponseError,
     UnknownContractError,
@@ -209,8 +211,7 @@ UNKNOWN_SYMBOL_ANSWERS: list[Any] = [
     pytest.param({"status": 404, "json": {"detail": "Not found."}}, id="404"),
     pytest.param({"json": {"result": None}}, id="null-result"),
     pytest.param({"json": {}}, id="no-result"),
-    pytest.param({"json": {"result": {"symbol": "/ESZ26:XCME"}}}, id="no-id"),
-    pytest.param({"json": {"result": {"id": "", "symbol": "/ESZ26:XCME"}}}, id="empty-id"),
+    pytest.param({"json": {"result": {}}}, id="empty-result"),
 ]
 
 
@@ -234,18 +235,40 @@ def test_a_404_lookup_chains_the_refusal(client: Client, http: HttpMock):
     assert error.__cause__.status == 404
 
 
-@pytest.mark.parametrize(
-    "payload",
-    [{}, {"id": None, "symbol": "/ESZ26:XCME"}, {"id": "", "symbol": "/ESZ26:XCME"}],
-    ids=["empty", "null-id", "empty-id"],
-)
-def test_a_lookup_by_id_answered_with_no_contract_raises(
-    client: Client, http: HttpMock, payload: dict[str, Any]
-):
-    http.get(ID_URL, json=payload)
+def test_a_lookup_by_id_answered_with_no_contract_raises(client: Client, http: HttpMock):
+    http.get(ID_URL, json={})
 
     with pytest.raises(UnknownContractError, match=r"^no futures contract has the id "):
         client.get_futures_contract_by_id(CONTRACT_ID)
+
+
+# A contract found with no id raises IncompleteResponseError, naming what was asked
+
+NO_ID_LOOKUPS: list[Any] = [
+    pytest.param(on_client(lambda c: c.get_futures_contract("esz26")), "ESZ26", id="by-symbol"),
+    pytest.param(
+        on_client(lambda c: c.get_futures_contract_by_id(CONTRACT_ID)), CONTRACT_ID, id="by-id"
+    ),
+    pytest.param(on_client(lambda c: c.get_futures_quote("esz26")), "ESZ26", id="quote"),
+]
+
+
+@pytest.mark.parametrize(("call", "subject"), NO_ID_LOOKUPS)
+@pytest.mark.parametrize("missing", [None, "", REMOVED], ids=["null-id", "empty-id", "no-id"])
+def test_a_contract_found_with_no_id_raises_incomplete(
+    client: Client, http: HttpMock, call: Callable[[Client], object], subject: str, missing: object
+):
+    record = contract(id=missing)
+    http.get(CONTRACT_BY_SYMBOL_URL, json={"result": record})
+    http.get(ID_URL, json=record)
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        call(client)
+
+    error = raised.value
+    assert not isinstance(error, RequestFailedError)
+    assert (error.field, error.subject) == ("id", subject)
+    assert len(http.calls) == 1
 
 
 MALFORMED: list[Any] = [
