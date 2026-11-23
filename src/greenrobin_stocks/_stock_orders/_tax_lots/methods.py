@@ -47,10 +47,10 @@ class SyncMethods(SyncCore):
         ``"gtc"`` to keep it open.
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
-        ``"extended_hours"`` or ``"all_day_hours"``. Only a limit sell trades outside regular
-        hours; a market sell is refused in any other session. A limit sell, or a sell outside
-        regular hours, takes whole shares in each lot: a fractional lot quantity is refused,
-        even when the lots' total is whole.
+        ``"extended_hours"`` or ``"all_day_hours"``. A market sell is refused in any other
+        session before anything is sent, since the library sends only limit orders outside
+        regular hours. A limit sell, or a sell outside regular hours, takes whole shares in each
+        lot: a fractional lot quantity is refused, even when the lots' total is whole.
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
@@ -154,10 +154,10 @@ class AsyncMethods(AsyncCore):
         ``"gtc"`` to keep it open.
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
-        ``"extended_hours"`` or ``"all_day_hours"``. Only a limit sell trades outside regular
-        hours; a market sell is refused in any other session. A limit sell, or a sell outside
-        regular hours, takes whole shares in each lot: a fractional lot quantity is refused,
-        even when the lots' total is whole.
+        ``"extended_hours"`` or ``"all_day_hours"``. A market sell is refused in any other
+        session before anything is sent, since the library sends only limit orders outside
+        regular hours. A limit sell, or a sell outside regular hours, takes whole shares in each
+        lot: a fractional lot quantity is refused, even when the lots' total is whole.
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its

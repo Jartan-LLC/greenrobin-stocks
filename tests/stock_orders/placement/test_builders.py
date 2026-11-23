@@ -403,7 +403,7 @@ def test_the_market_time_in_force_rule_comes_before_the_session_rule() -> None:
 def test_the_session_rule_refuses_every_non_limit_kind_outside_regular_hours(
     market_hours: Session,
 ) -> None:
-    refused = f"market_hours is {market_hours!r}, but only limit orders trade outside"
+    refused = f"market_hours is {market_hours!r}, but this library sends only limit orders outside"
     hours: Timing = {"time_in_force": "gfd", "market_hours": market_hours}
     with _refusal(ValueError, refused):
         quantity_order("ABCD", "1", "buy", **hours)

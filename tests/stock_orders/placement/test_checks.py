@@ -380,7 +380,7 @@ def test_a_non_limit_kind_outside_regular_hours_is_refused(
 ) -> None:
     with _raises_exactly(
         ValueError,
-        f"market_hours is {market_hours!r}, but only limit orders trade outside regular hours",
+        f"market_hours is {market_hours!r}, but this library sends only limit orders outside regular hours",
     ) as caught:
         check_session(market_hours, kind=kind)
     assert type(caught.value) is ValueError

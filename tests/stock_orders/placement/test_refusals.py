@@ -465,7 +465,7 @@ def test_any_kind_but_a_limit_order_is_refused_outside_regular_hours(
     )
 
     assert str(raised.value) == (
-        f"market_hours is {session!r}, but only limit orders trade outside regular hours"
+        f"market_hours is {session!r}, but this library sends only limit orders outside regular hours"
     )
 
 

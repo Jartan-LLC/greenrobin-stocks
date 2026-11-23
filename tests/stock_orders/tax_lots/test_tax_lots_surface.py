@@ -132,8 +132,8 @@ PROSE = [
     "better.",
     "A market sell takes gfd, the default, and gtc is refused for it; a limit sell takes either.",
     "With gfd a limit sell that hasn't filled expires at the close; pass gtc to keep it open.",
-    "Only a limit sell trades outside regular hours; a market sell is refused in any other "
-    "session.",
+    "A market sell is refused in any other session before anything is sent, since the library "
+    "sends only limit orders outside regular hours.",
     "A limit sell, or a sell outside regular hours, takes whole shares in each lot: a fractional "
     "lot quantity is refused, even when the lots' total is whole.",
     "A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the "

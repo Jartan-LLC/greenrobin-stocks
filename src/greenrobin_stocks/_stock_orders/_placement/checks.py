@@ -15,7 +15,7 @@ order, so a call with several mistakes is refused for the first:
 5. each caller price's band places, every failing price named together; the by-dollar $1
    minimum;
 6. the market time-in-force rule: a market order refuses ``"gtc"``;
-7. the session rule: only limit orders trade outside regular hours.
+7. the session rule: the library sends only limit orders outside regular hours.
 
 The tick rule needs the instrument record, so it runs after that read
 (:func:`check_ticks`).
@@ -278,7 +278,10 @@ def check_session(market_hours: Session, *, kind: OrderKind) -> None:
             ``"limit"``.
     """
     if market_hours != "regular_hours" and kind != "limit":
-        msg = f"market_hours is {market_hours!r}, but only limit orders trade outside regular hours"
+        msg = (
+            f"market_hours is {market_hours!r}, but this library sends only limit orders outside "
+            "regular hours"
+        )
         raise ValueError(msg)
 
 

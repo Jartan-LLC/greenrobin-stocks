@@ -285,7 +285,7 @@ def test_a_session_without_a_limit_price_is_refused(session: str):
         sale(WHOLE_LOTS, market_hours=session)
 
     assert str(raised.value) == (
-        f"market_hours is {session!r}, but only limit orders trade outside regular hours"
+        f"market_hours is {session!r}, but this library sends only limit orders outside regular hours"
     )
 
 

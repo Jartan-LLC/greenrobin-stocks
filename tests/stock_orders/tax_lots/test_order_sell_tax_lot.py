@@ -316,7 +316,7 @@ REFUSALS: list[Any] = [
         pytest.param(
             {"lots": WHOLE_LOTS, "market_hours": session},
             ValueError,
-            r"^market_hours is .*, but only limit orders trade outside regular hours$",
+            r"^market_hours is .*, but this library sends only limit orders outside regular hours$",
             id=f"market-{session}",
         )
         for session in ("extended_hours", "all_day_hours")
