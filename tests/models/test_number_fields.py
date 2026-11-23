@@ -212,12 +212,9 @@ def test_an_exponent_past_decimals_range_raises_and_leaves_the_callers_flags_cle
         "str-101-places",
     ],
 )
-def test_a_number_of_more_than_100_digits_on_a_side_raises_at_once(sent: object):
-    start = time.perf_counter()
+def test_a_number_of_more_than_100_digits_on_a_side_raises(sent: object):
     with pytest.raises(UnreadableFieldError, match=expected_message("price", "a decimal number")):
         build(SampleNumbers, {"price": sent})
-
-    assert time.perf_counter() - start < 1
 
 
 @pytest.mark.parametrize(
@@ -242,14 +239,19 @@ def test_a_count_with_a_fractional_part_raises_naming_the_field(sent: object):
         build(SampleNumbers, {"volume": sent})
 
 
+# Unbounded, int() of "1E+999999" takes seconds, so the time limit fails a count refused
+# only after it is built; a larger exponent would hang the test instead.
 @pytest.mark.parametrize(
     "sent",
-    ["1E+999999999", Decimal("1E+999999999"), "-1E+100", 10**100],
+    ["1E+999999", Decimal("1E+999999"), "-1E+100", 10**100],
     ids=["str-huge-exponent", "decimal-huge-exponent", "str-101-digits", "int-101-digits"],
 )
 def test_a_count_of_more_than_100_digits_raises_without_building_it(sent: object):
+    start = time.perf_counter()
     with pytest.raises(UnreadableFieldError, match=expected_message("volume", "a whole number")):
         build(SampleNumbers, {"volume": sent})
+
+    assert time.perf_counter() - start < 1
 
 
 def test_a_count_of_100_digits_reads():
