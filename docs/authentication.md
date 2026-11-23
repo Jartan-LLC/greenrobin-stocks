@@ -223,7 +223,9 @@ chmod 600 <directory>/robinhood.session.json
 
 A file `<session file>.lock` sits beside the session file. It holds nothing; clients and
 processes that share one session file lock it to take turns, and a login or renewal waits for
-its turn with no time limit.
+its turn with no time limit. A save cut off before it finished, by a power loss or a killed
+process, can leave beside the session file a file named after it, with a leading dot and `.tmp`
+at the end, which holds the session; the next save removes it.
 
 On Windows, the file modes don't apply: the file relies on your user profile being private to
 you, as your home directory is by default.

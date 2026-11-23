@@ -13,9 +13,11 @@ import logging
 import os
 import stat
 import sys
+import tempfile
 import threading
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -418,6 +420,68 @@ def test_locked_save_load_then_release(
     assert not named_lock_held(path)
     assert file_lock_free(path)
     assert harness_run.clock.waits == []
+
+
+def locked_save(path: Path, record: SessionRecord) -> Routine[None]:
+    handle = yield from store.locked(path)
+    try:
+        yield from store.save(path, record)
+    finally:
+        handle.release()
+
+
+def test_a_save_removes_a_temporary_file_a_killed_save_left_and_nothing_else(
+    logged_out_client: greenrobin_stocks.Client, tmp_path: Path
+):
+    # GIVEN a file named as a save's new file, and files whose names are close to it
+    path = tmp_path / "sessions" / "robinhood.session.json"
+    path.parent.mkdir()
+    left = path.parent / ".robinhood.session.json.k3_x9vq0.tmp"
+    kept = {
+        ".robinhood2.session.json.k3_x9vq0.tmp",  # another session_name's
+        ".robinhood.session.json.k3_x9vq.tmp",
+        ".robinhood.session.json.k3_x9vq0.bak",
+        "robinhood.session.json.k3_x9vq0.tmp",
+        "notes.tmp",
+    }
+    for name in [left.name, *kept]:
+        (path.parent / name).write_bytes(b"synthetic")
+
+    # WHEN the session is saved
+    logged_out_client._run(locked_save(path, FULL))
+
+    # THEN only the left-over new file is gone
+    assert not left.exists()
+    assert {p.name for p in path.parent.iterdir()} == kept | {path.name, lock_file(path).name}
+    assert store.decode(path.read_bytes()) == FULL
+
+
+def test_the_new_file_a_save_writes_is_named_as_the_next_save_removes(
+    logged_out_client: greenrobin_stocks.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # GIVEN a save whose new file's name is recorded
+    path = tmp_path / "sessions" / "robinhood.session.json"
+    names: list[str] = []
+    # ``write_private`` passes ``str`` affixes, so ``mkstemp`` names the file with a ``str``.
+    mkstemp = cast("Callable[..., tuple[int, str]]", tempfile.mkstemp)
+
+    def recording(*args: Any, **kwargs: Any) -> tuple[int, str]:
+        fd, name = mkstemp(*args, **kwargs)
+        names.append(name)
+        return fd, name
+
+    monkeypatch.setattr(tempfile, "mkstemp", recording)
+    logged_out_client._run(locked_save(path, FULL))
+
+    # WHEN a file of that name is left beside the session file, as a killed save leaves it,
+    # and the session is saved again
+    (left,) = (Path(name) for name in names)
+    left.write_bytes(b"synthetic")
+    logged_out_client._run(locked_save(path, FULL))
+
+    # THEN that file is gone
+    assert left.parent == path.parent
+    assert not left.exists()
 
 
 def test_the_file_lock_is_held_until_release(
