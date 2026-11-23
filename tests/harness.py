@@ -90,6 +90,10 @@ _LENGTH_16 = 126
 _LENGTH_64 = 127
 _MASK_SIZE = 4
 
+# Seconds a ``Client``'s scripted stream waits for the client's next read before it fails the
+# test: with no bound, a client that stopped reading would hang the run, naming no test.
+_READ_LIMIT = 10.0
+
 
 def _frame(opcode: int, payload: bytes) -> bytes:
     """Return one final, unmasked frame, as a server sends it."""
@@ -146,9 +150,12 @@ class _SyncWire:
             if not waiting:
                 return
             taken = self._taken + 1
-            self._changed.wait_for(
-                lambda: self._taken >= taken and (last or self._begun > self._taken)
-            )
+            if not self._changed.wait_for(
+                lambda: self._taken >= taken and (last or self._begun > self._taken),
+                _READ_LIMIT,
+            ):
+                msg = "the client stopped reading"
+                raise AssertionError(msg)
 
     def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
         with self._changed:
