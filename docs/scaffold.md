@@ -29,7 +29,8 @@ integration tests: they log in to a real Robinhood account.
 
 A manual run of CI with its `wider_legs` input on also runs the `wider` job: the unit suite
 on macOS and on Windows (the highest supported Python), and with the runtime dependencies at
-their lowest allowed versions (the lowest supported Python), without the coverage floor. It
+their lowest allowed versions (the lowest supported Python), without the coverage floor or
+the docs group, so the tests that build pages with Sphinx skip on these legs too. It
 costs more minutes than the other jobs, macOS above all, so no push, PR or weekly run starts
 it. It stays out of `check`'s `needs`, so asking for the wider legs never changes a run's
 `check` result.
