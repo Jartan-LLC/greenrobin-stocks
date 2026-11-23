@@ -7,7 +7,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request.attempt import attempt
 from greenrobin_stocks._request.errors import RequestFailedError, unsent
 from greenrobin_stocks._request.judge import document_result, json_result
-from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
 
 
@@ -81,7 +81,7 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
             error.status is not None
             and HTTPStatus.BAD_REQUEST <= error.status < HTTPStatus.INTERNAL_SERVER_ERROR
         )
-        if error.url == redact_url(url) and not unsent(error) and not refused:
+        if error.url == redacted_url(url) and not unsent(error) and not refused:
             error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")
         raise
 
