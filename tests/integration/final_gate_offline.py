@@ -73,6 +73,19 @@ class FinalGateFactory(Protocol):
 STORED_SESSION_LIFETIME = 86400
 """The stored session's lifetime in seconds, issued at the fake clock's start: no renewal by age."""
 
+FINAL_GATE_SESSION_DIR = "final-gate-session"
+"""The directory under ``tmp_path`` where a client given no ``session_dir`` keeps its files."""
+
+
+def _client_in(session_dir: Path) -> type[Client]:
+    """``Client`` keeping its session file, and its key file by default, in ``session_dir``."""
+
+    class LocalClient(Client):
+        def __init__(self, **kwargs: Any) -> None:
+            super().__init__(session_path=session_dir, **kwargs)
+
+    return LocalClient
+
 
 def _stored_session_client(
     http: HttpMock,
@@ -81,12 +94,7 @@ def _stored_session_client(
     clock: FakeClock,
 ) -> Client:
     """A client logged in from a stored session in ``session_dir``, so its session hook renews."""
-
-    class StoredSessionClient(Client):
-        def __init__(self, **kwargs: Any) -> None:
-            super().__init__(session_path=session_dir, **kwargs)
-
-    client = build_client(StoredSessionClient, handler=handler, logged_in=False, clock=clock)
+    client = build_client(_client_in(session_dir), handler=handler, logged_in=False, clock=clock)
     session_support.write_session_file(
         session_dir / "robinhood.session.json",
         session_support.saved_record(issued_at=clock.now(), expires_in=STORED_SESSION_LIFETIME),
@@ -97,7 +105,7 @@ def _stored_session_client(
 
 
 @pytest.fixture
-def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
+def final_gate_setup(http: HttpMock, tmp_path: Path) -> Iterator[FinalGateFactory]:
     """Build the tool's collaborators on the suite mock, every request through the gate.
 
     The factory takes the scripted answer lines, whether the input reports itself a
@@ -105,7 +113,9 @@ def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
     harness client whose handler is ``gate.guard(http.handle)``, so ``http`` records only
     what the gate let out. Given a ``session_dir``, the client is logged in from a stored
     session written there (``tests.sessions.support``'s synthetic tokens), through the gate,
-    so a 401 renews it; otherwise it is marked logged in with no session to renew.
+    so a 401 renews it; otherwise it is marked logged in with no session to renew, and keeps
+    its files in ``FINAL_GATE_SESSION_DIR`` under ``tmp_path``. Either way a key file loaded
+    from its default place is looked for there, never in the owner's ``~/.tokens``.
     """
     clients: list[Client] = []
 
@@ -123,7 +133,8 @@ def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
         clock = FakeClock()
         guarded = gate.guard(http.handle)
         if session_dir is None:
-            client = build_client(Client, handler=guarded, clock=clock)
+            local = _client_in(tmp_path / FINAL_GATE_SESSION_DIR)
+            client = build_client(local, handler=guarded, clock=clock)
         else:
             client = _stored_session_client(http, guarded, session_dir, clock)
         clients.append(client)
