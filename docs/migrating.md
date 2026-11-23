@@ -76,9 +76,7 @@ or the default. Any other missing name, such as `set_output` or `get_output`, ra
 `export`, `globals`, `helper`, `markets`, `options`, `orders`, `profiles`, `stocks` and `urls`
 have no counterpart. Where you called a submodule helper, `id_for_stock`, `id_for_chain`,
 `id_for_option` or `id_for_group`, read the id from what a lookup returns, such as
-`rh.get_stock_quote_by_symbol("AAPL").instrument_id` or `rh.get_chains("AAPL").id`. The package's
-`__author__`, `__email__` and `__license__` are gone: read the installed distribution's metadata,
-`importlib.metadata.metadata("greenrobin-stocks")`.
+`rh.get_stock_quote_by_symbol("AAPL").instrument_id` or `rh.get_chains("AAPL").id`.
 
 `AsyncClient` has the same methods, arguments and results as `Client`, as coroutines: create
 `rh = greenrobin_stocks.AsyncClient()` and `await` each call.

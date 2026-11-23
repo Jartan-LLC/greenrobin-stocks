@@ -222,16 +222,17 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `RequestRefusedError` whose `status` is 500 or more, read the bank transfers, or the open
   orders and the recent order history, before placing it again.
 - Breaking: `login(username=None, password=None, *, gr_token=None, force_sms=False)` is a
-  method of the client and returns `None`; read the state with `get_login_state()`. It
-  raises on failure, leaving the client logged out with no session file written:
-  `RequestRefusedError` when Robinhood refuses it, `VerificationTimeoutError` when the
-  verification isn't completed in time, its `step` naming the step that ran out, such as
-  `"app approval"` or `"verification code"`, or another `RequestFailedError`. The
-  verification is an approval in the Robinhood app, checked every 15 seconds and no longer
-  once approved, then an SMS code when no approval comes within 120 seconds; `force_sms=True`
-  asks for the code from the start. A rejected code is asked for again while 60 seconds last.
-  A failed check or request ends the login instead of being skipped. `logout()` sends nothing,
-  keeps the session file, and raises `LoginRequiredError` when the client isn't logged in.
+  method of the client and returns `None`; read the state with `get_login_state()`. Its
+  `gr_token`, a CAPTCHA token, and `force_sms` are new. It raises on failure, leaving the
+  client logged out with no session file written: `RequestRefusedError` when Robinhood refuses
+  it, `VerificationTimeoutError` when the verification isn't completed in time, its `step`
+  naming the step that ran out, such as `"app approval"` or `"verification code"`, or another
+  `RequestFailedError`. The verification is an approval in the Robinhood app, checked every 15
+  seconds and no longer once approved, then an SMS code when no approval comes within 120
+  seconds; `force_sms=True` asks for the code from the start. A rejected code is asked for
+  again while 60 seconds last. A failed check or request ends the login instead of being
+  skipped. `logout()` sends nothing, keeps the session file, and raises `LoginRequiredError`
+  when the client isn't logged in.
 - Breaking: the session file is JSON, `robinhood<session_name>.session.json` in
   `session_path` (`~/.tokens` by default) (#67). An old `robinhood*.pickle` file is
   ignored, so the first login after upgrading is a full one; you can delete the old file.
@@ -488,7 +489,6 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     `get_stock_historicals`: `interval`, `span` and `bounds`.
   - `get_latest_price`: `price_type` and `include_extended_hours`.
   - `get_margin_calls`: `symbol`.
-  - `login`: `force_sms` and `gr_token`.
   - `order`: `limit_price`, `stop_price`, `account_number`, `time_in_force` and `market_hours`.
   - `order_buy_crypto_by_price`, `order_buy_crypto_by_quantity`, `order_buy_crypto_limit`,
     `order_buy_crypto_limit_by_price`, `order_sell_crypto_by_price`,
@@ -555,8 +555,6 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `refresh_token`, `order_trailing_stop`, `get_crypto_id` and `get_unified_transfers` are
   client methods (see Added).
 - Breaking: the TD Ameritrade (`robin_stocks.tda`) and Gemini (`robin_stocks.gemini`) modules.
-- Breaking: the package's `__author__`, `__email__` and `__license__` attributes. The
-  installed distribution's metadata (`importlib.metadata`) holds the author and license.
 - Breaking: parameters removed:
   - `cardType` of `get_card_transactions` and `priceType` of
     `order_sell_fractional_by_quantity`: neither had any effect.
