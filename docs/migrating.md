@@ -570,7 +570,7 @@ try:
     rh.cancel_all_stock_orders()
 except CancelAllError as error:
     print("cancelled:", error.cancelled_ids, "failed:", error.failed_ids)
-    print("left open, to cancel in the app:", error.uncancelled)
+    print("open orders it couldn't name, to cancel in the app:", error.uncancelled)
 ```
 
 ### Look before sending an order or transfer again
