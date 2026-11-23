@@ -218,7 +218,9 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         if record is not None and not may_use(options.username, record.username):
             raise SessionUsernameMismatchError(settings.session_file)
         if record is None:
-            yield from _full_login(state, options, device_token=new_device_token(), stored=None)
+            yield from _full_login(
+                state, options, device_token=new_device_token(), recorded_username=None
+            )
         elif record.access_token is None:
             yield from _refused(state, options, record)
         else:
@@ -276,17 +278,19 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     make_current(
         state, Session(stored, LoginKind.STORED_SESSION, settings.session_file, synced=stored)
     )
-    renewable = True
     try:
         yield from renewal.renew(state, stored, "login")
     except FullLoginRequiredError:
-        renewable = False
-    if renewable:
+        pass
+    else:
         _log_in(state)
         return
     end_login(state)
     yield from _full_login(
-        state, options, device_token=record.device_token or new_device_token(), stored=record
+        state,
+        options,
+        device_token=record.device_token or new_device_token(),
+        recorded_username=record.username,
     )
 
 
@@ -354,7 +358,7 @@ def _caller_token(name: str, value: object) -> str | None:
 
 
 def _full_login(
-    state: ClientState, options: LoginOptions, *, device_token: str, stored: SessionRecord | None
+    state: ClientState, options: LoginOptions, *, device_token: str, recorded_username: str | None
 ) -> Routine[None]:
     """Log in with the username and password, through the verification Robinhood asks for.
 
@@ -362,9 +366,10 @@ def _full_login(
         state: The client's state.
         options: The ``login`` call's arguments.
         device_token: The device token the tokens are issued to.
-        stored: The session file's record this login replaces, or ``None``.
+        recorded_username: The username the session file this login replaces records, or
+            ``None``.
     """
-    login_request = yield from _login_request(state, options, device_token, stored)
+    login_request = yield from _login_request(state, options, device_token, recorded_username)
     first = yield from _send_login(state, login_request.body())
     if isinstance(first, Refusal):
         if first.workflow_id is None:
@@ -383,21 +388,20 @@ def _full_login(
 
 
 def _login_request(
-    state: ClientState, options: LoginOptions, device_token: str, stored: SessionRecord | None
+    state: ClientState, options: LoginOptions, device_token: str, recorded_username: str | None
 ) -> Routine[wire.LoginRequest]:
     """Build the login request, asking on the terminal for what ``options`` leaves out.
 
     Raises:
-        SessionUsernameMismatchError: The username typed at the prompt differs from the one
-            ``stored`` records; nothing was posted and the password wasn't asked.
+        SessionUsernameMismatchError: The username typed at the prompt differs from
+            ``recorded_username``; nothing was posted and the password wasn't asked.
     """
     settings = state.get(SessionState).settings
     # ``input`` and ``getpass.getpass`` are looked up when called, so a test's stand-ins answer.
     username = options.username or (yield from blocking(lambda: input("Robinhood username: ")))
     # The username rule's check of a typed username (module docstring); ``run_login`` checked
     # a given one.
-    recorded = None if stored is None else stored.username
-    if recorded is not None and not same_username(username, recorded):
+    if recorded_username is not None and not same_username(username, recorded_username):
         raise SessionUsernameMismatchError(settings.session_file)
     password = options.password or (
         yield from blocking(lambda: getpass.getpass("Robinhood password: "))
