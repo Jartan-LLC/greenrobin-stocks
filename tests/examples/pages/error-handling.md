@@ -142,7 +142,8 @@ instead
 Derives from `RequestFailedError`. A cancel-all, such as `cancel_all_stock_orders`, cancelled
 every open order it could, and at least one cancel failed or at least one open order couldn't be
 cancelled: one with no id, an id it can't use, or a record it can't read. Each cancel was sent
-whether or not an earlier one failed, and sent again only after a 401. `cancelled_ids` lists the
+whether or not an earlier one failed; one through the API the Robinhood app uses is sent again
+only after a 401, and one through the official Crypto Trading API never. `cancelled_ids` lists the
 orders whose cancel Robinhood accepted and `failed_ids` those whose cancel failed, both in the
 order sent; `uncancelled` counts the open orders it couldn't cancel, `0` when it tried them all.
 When a cancel failed, the first failed cancel's exception is its `__cause__`, and `method`,
@@ -154,6 +155,16 @@ open orders weren't cancelled, never an order id. Cancel those orders in the Rob
 cancel that timed out or got an answer the call can't read may still have gone through: read
 the open orders to see what is left before cancelling again
 ([`CancelAllError`](project:#greenrobin_stocks.CancelAllError)).
+
+From `cancel_all_crypto_api_orders`, an open order it couldn't read can be found with
+`get_all_crypto_api_orders`, which raises `UnreadableFieldError`, naming the model and the
+field, for any order in the list it can't read. Narrow the list with its filters:
+`state="open"`, then `state="partially_filled"`, the two open states the API publishes (that
+filter isn't yet confirmed against Robinhood); an order in a state the API doesn't publish, or
+in none, has no `state` filter. Split a list that still raises by `symbol`, `side` or a
+`created_at_start` and `created_at_end` window: the narrowest list that raises brackets the
+symbol, side and creation time of the order. Then cancel it in the Robinhood app, or with
+`cancel_crypto_api_order` by the id its placement returned.
 
 ## Login and session
 
@@ -393,9 +404,9 @@ with [`load_crypto_api_keys`](project:#greenrobin_stocks.Client.load_crypto_api_
 ### CryptoApiKeysRefusedError
 
 Derives from `RequestRefusedError`, so `except RequestRefusedError` catches it too. Robinhood
-answered an official Crypto Trading API request 401: it doesn't know the API key, the key is
-disabled, or the signature doesn't match it or carries a timestamp too old, as a machine clock
-that is off makes it. `status` and `body` hold Robinhood's answer; neither the message nor an
+answered an official Crypto Trading API request 401. A signed request has no session to renew,
+so the library takes the 401 as Robinhood refusing the API key or the signature, which carries
+a timestamp. `status` and `body` hold Robinhood's answer; neither the message nor an
 attribute holds a key or the signature. Nothing is sent again. Check the keys you gave the
 client and the machine's clock, then call again
 ([`CryptoApiKeysRefusedError`](project:#greenrobin_stocks.CryptoApiKeysRefusedError)).

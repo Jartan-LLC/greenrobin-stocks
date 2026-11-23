@@ -4,7 +4,8 @@ The open orders are read first, every page; then each one the call can read and 
 cancelled once, in the order read, whatever the others' outcome. A failed cancel, or an open
 order with no usable id or that can't be read, raises ``CancelAllError`` after the last
 cancel. Any other exception from a cancel stops the run and is raised again with a note
-counting the orders cancelled, failed and not attempted, naming no order id.
+counting the orders cancelled, failed and not attempted, naming no order id; so does a 401 to
+a cancel, which ``test_orders_failures.py`` covers with the other 401s.
 """
 
 from typing import Any

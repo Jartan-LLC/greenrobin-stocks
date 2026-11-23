@@ -13,7 +13,6 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
-    CancelAllError,
     Client,
     ConnectionFailedError,
     CryptoApiKeysMissingError,
@@ -149,19 +148,27 @@ def test_a_401_on_cancel_alls_read_stops_it(client: Client, http: HttpMock):
     assert len(http.calls) == 1
 
 
-def test_a_401_on_a_cancel_alls_cancel_is_a_failed_cancel(client: Client, http: HttpMock):
-    http.get(ORDERS_URL, json=page([order(id="A"), order(id="B")]))
-    http.post(f"{ORDERS_URL}A/cancel/", status=401, body=REFUSED_TEXT)
-    http.post(f"{ORDERS_URL}B/cancel/", body="")
+def test_a_401_on_a_cancel_alls_cancel_stops_it_with_a_note(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, json=page([order(id=i) for i in "ABCD"]))
+    http.post(f"{ORDERS_URL}A/cancel/", body="")
+    http.post(f"{ORDERS_URL}B/cancel/", status=500, json=SERVER_ERROR)
+    http.post(f"{ORDERS_URL}C/cancel/", status=401, body=REFUSED_TEXT)
 
-    with pytest.raises(CancelAllError) as raised:
+    with pytest.raises(CryptoApiKeysRefusedError) as raised:
         keyed(client).cancel_all_crypto_api_orders()
 
-    assert type(raised.value.__cause__) is CryptoApiKeysRefusedError
-    assert raised.value.status == 401
-    assert raised.value.failed_ids == ("A",)
-    assert raised.value.cancelled_ids == ("B",)
-    assert [call.request.method for call in http.calls] == ["GET", "POST", "POST"]
+    assert type(raised.value) is CryptoApiKeysRefusedError
+    assert (raised.value.status, raised.value.body) == (401, REFUSED_TEXT)
+    assert raised.value.__notes__ == [
+        "Cancel-all stopped when an order's cancel was answered 401, taken as Robinhood"
+        " refusing the keys or the signature, so the cancels left weren't sent."
+        " Cancelled: 1. Failed: 1. Not attempted: 1. List the open orders with"
+        " get_all_open_crypto_api_orders() to see which still stand."
+    ]
+    assert [str(call.request.url) for call in http.calls] == [
+        ORDERS_URL,
+        *(f"{ORDERS_URL}{i}/cancel/" for i in "ABC"),
+    ]
 
 
 OTHER_FAILURES = {

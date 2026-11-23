@@ -555,9 +555,9 @@ modes don't apply (see [The session file](#the-session-file)). Loading doesn't c
 make a copied or restored file private yourself.
 
 A client holds its keys alone; no other client sees them. A `crypto_api` call on a client with no
-keys raises `CryptoApiKeysMissingError` and sends nothing. When Robinhood refuses the keys, for a
-key it doesn't know, a disabled one or a machine clock that is off, the call raises
-`CryptoApiKeysRefusedError`; [Error handling](project:error-handling.md) describes both.
+keys raises `CryptoApiKeysMissingError` and sends nothing. When Robinhood answers 401, taken as
+refusing the keys or the signature, whose timestamp comes from the machine's clock, the call
+raises `CryptoApiKeysRefusedError`; [Error handling](project:error-handling.md) describes both.
 
 These calls are not yet proven against Robinhood either, so place small orders first;
 [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says what is unchecked,

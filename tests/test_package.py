@@ -38,12 +38,14 @@ def test_pynacl_is_required_with_no_extra_or_marker():
     pynacl = [r for r in map(Requirement, requires) if canonicalize_name(r.name) == "pynacl"]
 
     assert [(sorted(r.extras), r.marker) for r in pynacl] == [([], None)]
-    # Releases before 1.6.2 lack the libsodium fix for GHSA-mrfv-m5wm-5w6w.
+    # pyproject.toml gives the floor's reason.
     assert not pynacl[0].specifier.contains("1.6.1")
     assert pynacl[0].specifier.contains(importlib.metadata.version("pynacl"))
 
 
 def test_pynacl_signs_with_a_seed_given_as_standard_base64():
+    # A canary for the installed PyNaCl, not this library: ``_signing_key``
+    # (``_crypto_trading_api/keys.py``) builds the signing key this way.
     from nacl.signing import SigningKey  # noqa: PLC0415
 
     # GIVEN RFC 8032 section 7.1 TEST 2: its 32-byte seed as standard base64 text

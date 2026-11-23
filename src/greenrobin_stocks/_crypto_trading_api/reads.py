@@ -211,8 +211,12 @@ def _estimated_price(
     if len(results) != 1:
         raise _unexpected(ESTIMATED_PRICE_PATH, answer, "not exactly one estimate")
     estimate = build(CryptoApiEstimatedPrice, results[0])
-    for field in ("symbol", "side", "quantity"):
-        if getattr(estimate, field) is None:
+    for field, value in (
+        ("symbol", estimate.symbol),
+        ("side", estimate.side),
+        ("quantity", estimate.quantity),
+    ):
+        if value is None:
             raise IncompleteResponseError(field, subject=checked_symbol)
     if (
         estimate.symbol != checked_symbol

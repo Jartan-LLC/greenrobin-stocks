@@ -990,8 +990,7 @@ order given `"gtc"` raises `ValueError` before anything is sent. The crypto orde
 as their default, as in 3.4.0, a crypto market order included, and take no other value: such an
 order given another `time_in_force`, such as `"gfd"`, raises `ValueError` before anything is sent,
 where 3.4.0 sent it. Drop the argument or pass `"gtc"`; `"GTC"` is taken too. A crypto call that
-passes no `time_in_force`, or `"gtc"`, needs no change. Only the official Crypto Trading API's stop
-orders, new in 4.0.0, also take `"gfd"`, `"gfw"` and `"gfm"`.
+passes no `time_in_force`, or `"gtc"`, needs no change.
 
 Find:
 
