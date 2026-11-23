@@ -52,9 +52,11 @@ ones its step lines print, and an offline test checks them against the tool's st
   - A buy stop on an option sits at least 5 ticks above the ask (`STOP_TICKS`), and at least
     one and a half times it.
 
-  These thresholds are provisional until a read-only pick against a real chain has checked
-  them; the constants are in `tests/integration/final_gate/picks.py` and `safeguards.py`. When
-  no contract meets the rule, the steps that need it are skipped with the reason.
+  These thresholds were set without a real chain's prices. The confirmation screen shows each
+  role's pick before any order is sent: check the picks there, and answer anything but
+  `approve` if one looks wrong. The constants are in `tests/integration/final_gate/picks.py`
+  and `safeguards.py`. When no contract meets the rule, the steps that need it are skipped with
+  the reason.
 - The options, each optional; the steps below name each role by its flag:
   - `--stock`: the stock of the resting stock buys and the penny round trip.
   - `--fractional-stock`: the stock of the $1 fractional round trip.
