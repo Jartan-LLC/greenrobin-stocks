@@ -2,7 +2,9 @@
 
 Each read is a routine over a client's ``ClientState``, so the futures methods and the
 futures order routines compose them with ``yield from``. Every futures request carries
-``Rh-Contract-Protected: true``. The argument checks run at the top of each routine, before
+``Rh-Contract-Protected: true``: each routine, and the cancel, passes ``headers=HEADERS``
+itself, since binding ``request``, ``paginate`` and ``exchange`` to the header would wrap
+the request path for one keyword. The argument checks run at the top of each routine, before
 its first request. No routine logs, remembers an answer or adds a retry of its own.
 """
 
