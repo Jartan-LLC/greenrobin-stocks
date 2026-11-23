@@ -5,9 +5,11 @@ once the one ``FEED_SUBSCRIPTION`` is sent; no reply to it is awaited. Nothing i
 a bad or empty set, and nothing is opened for an unknown symbol.
 
 ``upgrade`` runs ``open_connection`` through the request path's ``attempt_with``, so the
-upgrade gets every request's policy, failure classes and records: the session hook, the
-request built by ``build_request`` (package headers, the library's ``User-Agent``, the
-client's bound), the 401 resend and the GET retry policy for a 429 or 503. Nothing here logs
+upgrade gets every request's policy, failure classes and ``attempt`` records: the session
+hook, the request built by ``build_request`` (package headers, the library's ``User-Agent``,
+the client's bound), the 401 resend and the GET retry policy for a 429 or 503. Its send
+doesn't go through ``send_gated``, so httpx2's own ``HTTP Request:`` record of it keeps the
+URL as httpx2 writes it: the stream's fixed address, which has no query. Nothing here logs
 a token, a header or a message body.
 
 From the upgrade on, every failure closes the connection before it is raised.
