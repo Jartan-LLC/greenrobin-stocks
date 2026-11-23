@@ -47,8 +47,9 @@ METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
 INACTIVE_RULE = (
     "An inactive holding has no price, equity, equity_change, percent_change, "
-    "intraday_percent_change, percentage or pe_ratio, and neither has one whose quote names "
-    "another instrument, as when another stock takes a delisted stock's ticker. A holding "
+    "intraday_percent_change, percentage or pe_ratio, and neither has one with no symbol or one "
+    "whose quote names another instrument, as when another stock takes a delisted stock's "
+    "ticker. A holding "
     "whose quote has no trade price or no instrument id, or whose quote Robinhood reports "
     "unknown, lacks the same values but pe_ratio."
 )

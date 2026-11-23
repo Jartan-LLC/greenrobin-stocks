@@ -210,9 +210,13 @@ def test_a_holding_s_id_is_its_key_lower_cased(client: Client, http: HttpMock):
     assert result[nameless["id"]].id == nameless["id"]
 
 
-# A symbol blank once trimmed is read as no symbol
+# A symbol blank once trimmed, or holding a comma, is read as no symbol
 
-BLANKS = pytest.mark.parametrize("blank", [" ", "\t \n"], ids=["space", "whitespace"])
+UNUSABLE = pytest.mark.parametrize(
+    "unusable",
+    [" ", "\t \n", "BRK,A", " , "],
+    ids=["space", "whitespace", "comma", "lone-comma"],
+)
 
 
 def without_symbol(no_symbol: object, number: str = A) -> tuple[list[Record], list[Record]]:
@@ -240,34 +244,37 @@ def raws(holdings: Iterable[Holding]) -> list[Mapping[str, object]]:
     return [holding.raw for holding in holdings]
 
 
-@BLANKS
-def test_a_blank_symbol_is_keyed_and_asked_as_no_symbol(client: Client, http: HttpMock, blank: str):
-    records, held = without_symbol(blank)
+@UNUSABLE
+def test_an_unusable_symbol_is_keyed_and_asked_as_no_symbol(
+    client: Client, http: HttpMock, unusable: str
+):
+    records, held = without_symbol(unusable)
     answer_one(http, records, held=held)
-    blank_result = client.build_holdings()
+    unusable_result = client.build_holdings()
     records, held = without_symbol(ABSENT)
     answer_one(http, records, held=held)
     absent_result = client.build_holdings()
 
     active, nameless, fallback, delisted = records
-    assert list(blank_result) == [
+    assert list(unusable_result) == [
         active["symbol"],
         nameless["id"],
         fallback["symbol"],
         delisted["id"],
     ]
-    assert list(blank_result) == list(absent_result)
-    assert raws(blank_result.values()) == raws(absent_result.values())
+    assert list(unusable_result) == list(absent_result)
+    assert raws(unusable_result.values()) == raws(absent_result.values())
+    assert unusable_result[active["symbol"]].price is not None
     for url in (QUOTES, FUNDAMENTALS):
-        [blank_query, absent_query] = [
+        [unusable_query, absent_query] = [
             query["symbols"] for _, sent_url, query in sent(http) if sent_url == url
         ]
-        assert blank_query == absent_query == f"{active['symbol']},{fallback['symbol']}"
+        assert unusable_query == absent_query == f"{active['symbol']},{fallback['symbol']}"
 
 
-@BLANKS
-def test_a_blank_symbol_in_b_is_read_as_no_symbol_under_build_all_holdings(
-    client: Client, http: HttpMock, blank: str
+@UNUSABLE
+def test_an_unusable_symbol_in_b_is_read_as_no_symbol_under_build_all_holdings(
+    client: Client, http: HttpMock, unusable: str
 ):
     in_a = by_state("active")[3]
 
@@ -281,14 +288,26 @@ def test_a_blank_symbol_in_b_is_read_as_no_symbol_under_build_all_holdings(
         answer_portfolio(http, B)
         answer_market(http, [in_a, *records])
 
-    answer(blank)
-    blank_result = client.build_all_holdings()
+    answer(unusable)
+    unusable_result = client.build_all_holdings()
     answer(ABSENT)
     absent_result = client.build_all_holdings()
 
-    assert [holding.account_number for holding in blank_result] == [A, B, B, B, B]
-    assert [holding.symbol is None for holding in blank_result] == [False, False, True, False, True]
-    assert raws(blank_result) == raws(absent_result)
+    assert [holding.account_number for holding in unusable_result] == [A, B, B, B, B]
+    assert [holding.symbol is None for holding in unusable_result] == [
+        False,
+        False,
+        True,
+        False,
+        True,
+    ]
+    assert raws(unusable_result) == raws(absent_result)
+    assert unusable_result[0].price is not None
+    for url in (QUOTES, FUNDAMENTALS):
+        [unusable_query, absent_query] = [
+            query["symbols"] for _, sent_url, query in sent(http) if sent_url == url
+        ]
+        assert unusable_query == absent_query
 
 
 # Two positions sharing a symbol both keep a holding

@@ -60,14 +60,13 @@ def holdings_of_account(
 
     Returns:
         The holdings by symbol, in position order; ``{}`` with no open position. A holding
-        with no symbol (a blank one is none), or with one an earlier holding has, is keyed by
-        its instrument id.
+        with no symbol (a blank one, or one holding a comma, is none), or with one an earlier
+        holding has, is keyed by its instrument id.
 
     Raises:
         DefaultAccountError: Without ``account_number``, none or several accounts are marked.
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits (nothing is sent), or the
-            ticker of a holding that isn't inactive holds a comma.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         UnexpectedResponseError: An answer doesn't match what was asked one to one.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, the account's record has no number or
@@ -98,7 +97,6 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
         no open position in any.
 
     Raises:
-        ValueError: The ticker of a holding that isn't inactive holds a comma.
         UnexpectedResponseError: An answer doesn't match what was asked one to one.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, a listed account has no number or one

@@ -28,8 +28,9 @@ class SyncMethods(SyncCore):
         asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
-        quote names another instrument, as when another stock takes a delisted stock's ticker.
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with
+        no symbol or one whose quote names another instrument, as when another stock takes a
+        delisted stock's ticker.
         A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
         reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
         every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
@@ -46,17 +47,15 @@ class SyncMethods(SyncCore):
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
-            with no symbol (a blank one is none), or with one an earlier holding has, is keyed
-            by its instrument id.
+            with no symbol (a blank one, or one holding a comma, is none), or with one an
+            earlier holding has, is keyed by its instrument id.
             ``{}`` when the account holds no open position.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
                 as the default; nothing more is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only (nothing is sent),
-                or the ticker of a holding that isn't inactive holds a comma (no holding is
-                returned).
+            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
@@ -82,8 +81,9 @@ class SyncMethods(SyncCore):
         once when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
-        quote names another instrument, as when another stock takes a delisted stock's ticker.
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with
+        no symbol or one whose quote names another instrument, as when another stock takes a
+        delisted stock's ticker.
         A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
         reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
         every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
@@ -103,8 +103,6 @@ class SyncMethods(SyncCore):
             holds an open position.
 
         Raises:
-            ValueError: The ticker of a holding that isn't inactive holds a comma; no holding is
-                returned.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed; no holding is returned.
             UnreadableFieldError: A value can't be read, a listed account has no number or one
@@ -135,8 +133,9 @@ class AsyncMethods(AsyncCore):
         asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
-        quote names another instrument, as when another stock takes a delisted stock's ticker.
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with
+        no symbol or one whose quote names another instrument, as when another stock takes a
+        delisted stock's ticker.
         A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
         reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
         every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
@@ -153,17 +152,15 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
-            with no symbol (a blank one is none), or with one an earlier holding has, is keyed
-            by its instrument id.
+            with no symbol (a blank one, or one holding a comma, is none), or with one an
+            earlier holding has, is keyed by its instrument id.
             ``{}`` when the account holds no open position.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
                 as the default; nothing more is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only (nothing is sent),
-                or the ticker of a holding that isn't inactive holds a comma (no holding is
-                returned).
+            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
@@ -189,8 +186,9 @@ class AsyncMethods(AsyncCore):
         once when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
-        quote names another instrument, as when another stock takes a delisted stock's ticker.
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with
+        no symbol or one whose quote names another instrument, as when another stock takes a
+        delisted stock's ticker.
         A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
         reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
         every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
@@ -210,8 +208,6 @@ class AsyncMethods(AsyncCore):
             holds an open position.
 
         Raises:
-            ValueError: The ticker of a holding that isn't inactive holds a comma; no holding is
-                returned.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed; no holding is returned.
             UnreadableFieldError: A value can't be read, a listed account has no number or one

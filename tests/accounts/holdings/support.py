@@ -282,10 +282,14 @@ def answer_instruments(
 
 
 def asked(records: Sequence[Record]) -> list[Record]:
-    """The distinct non-inactive records with a non-blank symbol, first seen first: those asked for."""
+    """The distinct non-inactive records with a usable symbol, first seen first: those asked for.
+
+    A usable symbol isn't blank and holds no comma.
+    """
     found: dict[str, Record] = {}
     for record in records:
-        if record["state"] != "inactive" and (record.get("symbol") or "").strip():
+        symbol = record.get("symbol") or ""
+        if record["state"] != "inactive" and symbol.strip() and "," not in symbol:
             found.setdefault(record["symbol"].upper(), record)
     return list(found.values())
 

@@ -15,10 +15,10 @@ class Holding(Model):
 
     An inactive holding (a delisted stock) has no ``price``, ``equity``,
     ``equity_change``, ``percent_change``, ``intraday_percent_change``, ``percentage`` or
-    ``pe_ratio``, and neither has one whose quote names another instrument, as when another
-    stock takes a delisted stock's ticker. A holding whose quote has no trade price or no
-    instrument id, or whose quote Robinhood reports unknown, lacks the same values but
-    ``pe_ratio``. ``percentage`` is absent from every holding of an account whose ``cash``,
+    ``pe_ratio``, and neither has one with no symbol or one whose quote names another
+    instrument, as when another stock takes a delisted stock's ticker. A holding whose
+    quote has no trade price or no instrument id, or whose quote Robinhood reports unknown,
+    lacks the same values but ``pe_ratio``. ``percentage`` is absent from every holding of an account whose ``cash``,
     ``uncleared_deposits`` or portfolio ``equity`` is absent, or whose total equity less
     cash is ``0``. ``percent_change`` is absent from a holding whose ``average_buy_price``
     is ``0``, and ``intraday_percent_change`` from one whose average price paid today is
@@ -27,8 +27,8 @@ class Holding(Model):
 
     Attributes:
         symbol: The stock's ticker, as the position or its instrument gives it; ``None``
-            when neither gives one that isn't blank, and the holding is keyed by its
-            instrument id.
+            when neither gives one that isn't blank and holds no comma, and the holding is
+            keyed by its instrument id.
         account_number: The number of the account the holding belongs to, as the
             account's record gives it.
         instrument_state: The instrument's state, such as ``"active"`` or ``"unlisted"``;

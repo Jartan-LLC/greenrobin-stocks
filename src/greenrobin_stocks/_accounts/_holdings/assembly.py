@@ -3,9 +3,11 @@
 Each position is held with its own account's records and its instrument's entry, so every
 value of a holding comes from that one account. A ``NotFound`` entry, or an instrument
 whose ``state`` is ``"inactive"``, is an inactive instrument: its symbol is asked for no
-quote and no fundamentals, and its holding has no market values. Quotes and fundamentals
-are asked by symbol, and a delisted stock's ticker can be reused, so a holding takes a
-quote or fundamentals record only when it names the holding's own instrument.
+quote and no fundamentals, and its holding has no market values. A symbol blank once
+trimmed, or holding a comma, is read as none, so its holding is keyed by its instrument id
+and has no market values either. Quotes and fundamentals are asked by symbol, and a
+delisted stock's ticker can be reused, so a holding takes a quote or fundamentals record
+only when it names the holding's own instrument.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -81,12 +83,19 @@ def _record(held: HeldPosition) -> StockInstrument | None:
 
 
 def _given(symbol: str | None) -> str | None:
-    """``symbol``, or ``None`` when it is blank once trimmed: it names no stock."""
-    return None if symbol is None or not symbol.strip() else symbol
+    """``symbol``, or ``None`` when it is blank once trimmed or holds a comma.
+
+    A blank symbol names no stock. The quotes and fundamentals reads send their symbols
+    comma-joined, so one holding a comma would be asked as several.
+    """
+    return None if symbol is None or not symbol.strip() or "," in symbol else symbol
 
 
 def symbol_of(held: HeldPosition) -> str | None:
-    """The position's symbol, else its instrument record's, as received; a blank one is none."""
+    """The position's symbol, else its instrument record's, as received; an unusable one is none.
+
+    An unusable symbol is blank once trimmed or holds a comma.
+    """
     symbol = _given(held.position.symbol)
     if symbol is not None:
         return symbol
