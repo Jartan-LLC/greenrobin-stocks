@@ -3,6 +3,9 @@ greenrobin-stocks has no sandbox or paper-trading mode. Every order it places is
 your Robinhood account, and a filled order is a real trade. Try a new script with small orders
 you are willing to have filled.
 
+The library never reconnects a quote stream. A stream that raises has ended, and you subscribe
+again; [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) lists what it raises.
+
 Affiliation, Robinhood's private API and the risk of account restriction are covered by the
 [notice](project:index.md#disclaimer) on the landing page.
 
@@ -41,8 +44,7 @@ meanwhile.
   take, as the library sets no limit; whether Robinhood sends a quote field as `Infinity`, which
   raises `UnreadableFieldError` and ends the stream; and whether Robinhood ends a stream while
   your code spends a minute or more on one update, since the library sends its keepalive only
-  while the loop waits for the next one. A stream that ends raises, and the library never
-  reconnects: subscribe again.
+  while the loop waits for the next one.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.
