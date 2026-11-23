@@ -18,8 +18,9 @@ class VerificationTimeoutError(GreenrobinStocksError):
     """A login's verification was not completed in time.
 
     Robinhood asked to verify the login (approve it in the app, or enter a code sent by SMS
-    or email), and one step of that verification ran out of time. The client stays logged
-    out; log in again to start a new verification.
+    or email), and one step of that verification ran out of time. The app approval step also
+    ends this way when no approval came and Robinhood's answer to the switch to SMS holds no
+    SMS challenge. The client stays logged out; log in again to start a new verification.
 
     Attributes:
         step: The step that ran out, such as ``"app approval"`` or ``"verification code"``; the

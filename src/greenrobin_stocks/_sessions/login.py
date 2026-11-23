@@ -15,10 +15,10 @@ device token only when it can't be renewed; any other failure raises, the client
 and the file kept. With storing off, ``login`` touches neither the session file nor its lock
 file: it is a full login.
 
-The username rule, stated here in full and nowhere else in the code: a full login records
-its username in the session file, and ``login`` raises ``SessionUsernameMismatchError``,
-leaving the file as it is, at each check below. Usernames match ignoring case and leading or
-trailing spaces (``state.same_username``).
+The username rule, which this module owns: a full login records its username in the session
+file, and ``login`` raises ``SessionUsernameMismatchError``, leaving the file as it is, at each
+check below. Usernames match ignoring case and leading or trailing spaces
+(``state.same_username``).
 
 - A given username, before anything is sent: the file records another username, or none
   (``state.may_use``), since a file that records none says nothing of whose session it is.
