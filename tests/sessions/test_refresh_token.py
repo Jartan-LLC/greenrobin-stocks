@@ -27,6 +27,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._sessions import store, wire
 from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE
+from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS
 from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
 from tests.conftest import HttpMock, sent
 from tests.convention import assert_follows_convention
@@ -444,7 +445,8 @@ def test_a_refresh_answered_retry_later_keeps_the_session_and_a_later_call_renew
     assert session(harness_run) == before
     assert session_file.read_bytes() == content
 
-    # WHEN Robinhood accepts a later refresh
+    # WHEN Robinhood accepts a refresh made once the wait is over
+    harness_run.clock.sleep(KEEP_ALIVE_RETRY_SECONDS)
     http.post(TOKEN_URL, json=refresh_answer())
     assert client.refresh_token() is None
 

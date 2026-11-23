@@ -152,8 +152,10 @@ class SyncMethods(SyncCore):
                 credentials; ``status`` and ``body`` hold its answer.
             VerificationTimeoutError: The verification was not completed in time; its
                 ``step`` names the step that ran out.
-            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503;
-                no full login follows, and the session file is kept.
+            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503,
+                or such an answer to an earlier refresh of the same pair still holds it off
+                and the refresh wasn't sent; no full login follows, and the session file is
+                kept.
             RequestFailedError: Another request of the login failed, the stored session's
                 check included, or the stored session's refresh failed before its connection
                 was made, which goes on to no full login; the session file is then kept.
@@ -258,8 +260,9 @@ class SyncMethods(SyncCore):
                 with a username, and the session file holds a pair another sharer saved for
                 another username or for none. Nothing is sent and the session is unchanged;
                 give each account its own session file.
-            RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
-                unchanged, so call again later.
+            RetryLaterError: Robinhood answered the refresh 429 or 503, or such an answer
+                to an earlier refresh still holds the pair off and nothing was sent; the
+                session is unchanged, so call again once ``retry_after`` seconds have passed.
             ConnectionFailedError: The refresh's connection was never made (refused, or a
                 host name that doesn't resolve), so nothing was sent; the session is
                 unchanged, so call again later.
@@ -330,8 +333,10 @@ class AsyncMethods(AsyncCore):
                 credentials; ``status`` and ``body`` hold its answer.
             VerificationTimeoutError: The verification was not completed in time; its
                 ``step`` names the step that ran out.
-            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503;
-                no full login follows, and the session file is kept.
+            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503,
+                or such an answer to an earlier refresh of the same pair still holds it off
+                and the refresh wasn't sent; no full login follows, and the session file is
+                kept.
             RequestFailedError: Another request of the login failed, the stored session's
                 check included, or the stored session's refresh failed before its connection
                 was made, which goes on to no full login; the session file is then kept.
@@ -436,8 +441,9 @@ class AsyncMethods(AsyncCore):
                 with a username, and the session file holds a pair another sharer saved for
                 another username or for none. Nothing is sent and the session is unchanged;
                 give each account its own session file.
-            RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
-                unchanged, so call again later.
+            RetryLaterError: Robinhood answered the refresh 429 or 503, or such an answer
+                to an earlier refresh still holds the pair off and nothing was sent; the
+                session is unchanged, so call again once ``retry_after`` seconds have passed.
             ConnectionFailedError: The refresh's connection was never made (refused, or a
                 host name that doesn't resolve), so nothing was sent; the session is
                 unchanged, so call again later.

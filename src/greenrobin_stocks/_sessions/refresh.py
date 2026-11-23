@@ -33,7 +33,8 @@ def refresh_session(state: ClientState) -> Routine[None]:
         FullLoginRequiredError: The client holds no session, or it can't be renewed.
         SessionUsernameMismatchError: The session file holds a pair not recorded for the
             session's username; nothing was sent, nothing changed.
-        RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
+        RetryLaterError: Robinhood answered the refresh 429 or 503, or such an answer to an
+            earlier refresh still holds the pair off and nothing was sent; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
     """

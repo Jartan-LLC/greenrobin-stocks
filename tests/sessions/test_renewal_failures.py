@@ -23,13 +23,17 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RetryLaterError,
 )
+from greenrobin_stocks._request.redaction import redact_url
 from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE
+from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun
 from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import (
     NEW_ACCESS_TOKEN,
+    NOT_CONNECTED,
+    NOT_CONNECTED_IDS,
     PLANTED,
     SAMPLE_URL,
     GuardedClient,
@@ -244,24 +248,66 @@ def test_a_session_that_cant_be_refreshed_raises_with_no_refresh_sent(  # noqa: 
     assert excinfo.value.__cause__ is None
 
 
-# 429 and 503 raise retry-later, the session kept; the next call renews
+# 429 and 503 raise retry-later, the session kept, and hold the pair until the wait ends
+
+# The answer's Retry-After headers, and how long they hold the pair.
+WAITS = pytest.mark.parametrize(
+    ("retry_after", "wait"),
+    [
+        ({"Retry-After": "30"}, KEEP_ALIVE_RETRY_SECONDS),
+        ({"Retry-After": str(2 * KEEP_ALIVE_RETRY_SECONDS)}, 2 * KEEP_ALIVE_RETRY_SECONDS),
+        ({}, KEEP_ALIVE_RETRY_SECONDS),
+    ],
+    ids=["shorter-retry-after", "longer-retry-after", "no-retry-after"],
+)
+
+
+def answer_the_trigger(http: HttpMock, trigger: str) -> None:
+    """Clear the mock; after a 401, answer the call 401 again."""
+    http.reset()
+    if trigger == "after-401":
+        http.get(SAMPLE_URL, status=401, json={"detail": "synthetic: token refused"})
+
+
+def assert_held_off(client: GuardedClient, http: HttpMock, trigger: str, left: float) -> None:
+    """A call within the wait: retry later, ``left`` seconds of it, and no refresh sent."""
+    answer_the_trigger(http, trigger)
+    with pytest.raises(RetryLaterError) as excinfo:
+        client.fetch_sample()
+    assert requests_sent(http) == sends_before_the_refresh(trigger)
+    error = excinfo.value
+    assert (error.method, error.url) == ("POST", redact_url(TOKEN_URL))
+    assert (error.status, error.body, error.retry_after) == (None, None, left)
+
+
+def assert_the_call_renews(client: GuardedClient, http: HttpMock, trigger: str) -> None:
+    """A call that sends the refresh, Robinhood accepting it, then goes out with the new token."""
+    answer_the_trigger(http, trigger)
+    http.post(TOKEN_URL, json=refresh_answer())
+    http.get(SAMPLE_URL, json={"ok": True})
+    assert client.fetch_sample() == {"ok": True}
+    assert requests_sent(http) == [*sends_before_the_refresh(trigger), TOKEN_POST, SAMPLE_GET]
+    assert http.calls[-1].request.headers["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"
 
 
 @TRIGGERS
 @pytest.mark.parametrize("status", [429, 503])
-def test_a_refresh_answered_retry_later_keeps_the_session_and_the_next_call_renews(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+@WAITS
+def test_a_refresh_answered_retry_later_holds_the_pair_until_the_wait_ends(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     harness_run: HarnessRun,
     logged_out_client: GuardedClient,
     http: HttpMock,
     session_file: Path,
     trigger: str,
     status: int,
+    retry_after: dict[str, str],
+    wait: int,
 ) -> None:
     # GIVEN a call that needs a renewal, and a refresh answered ``status``
     content = need_a_renewal(harness_run, logged_out_client, http, session_file, trigger)
     sessions = harness_run.client._state.get(SessionState)
     before = sessions.current
-    http.post(TOKEN_URL, status=status, json={"detail": "synthetic: later"})
+    http.post(TOKEN_URL, status=status, headers=retry_after, json={"detail": "synthetic: later"})
 
     # WHEN the call is made
     with pytest.raises(RetryLaterError) as excinfo:
@@ -274,18 +320,88 @@ def test_a_refresh_answered_retry_later_keeps_the_session_and_the_next_call_rene
     assert session_file.read_bytes() == content
     assert_no_login_request(http)
 
-    # WHEN the next call is made, Robinhood accepting the refresh
-    http.calls.clear()
-    if trigger == "after-401":
-        http.get(SAMPLE_URL, status=401, json={"detail": "synthetic: token refused"})
-    http.post(TOKEN_URL, json=refresh_answer())
-    http.get(SAMPLE_URL, json={"ok": True})
-    result = logged_out_client.fetch_sample()
+    # WHEN calls are made within the wait, THEN each raises retry-later with the wait left,
+    # sending no refresh
+    harness_run.clock.sleep(10)
+    assert_held_off(logged_out_client, http, trigger, left=wait - 10)
+    harness_run.clock.sleep(wait - 11)
+    assert_held_off(logged_out_client, http, trigger, left=1)
+    assert sessions.current == before
 
-    # THEN it renews as usual and the call carries the new token
-    assert result == {"ok": True}
-    assert requests_sent(http) == [*sends_before_the_refresh(trigger), TOKEN_POST, SAMPLE_GET]
-    assert http.calls[-1].request.headers["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"
+    # AND the first call after it renews as usual
+    harness_run.clock.sleep(1)
+    assert_the_call_renews(logged_out_client, http, trigger)
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_the_public_refresh_within_the_wait_raises_retry_later_and_sends_nothing(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    status: int,
+) -> None:
+    # GIVEN a renewal before a call whose refresh was answered ``status``
+    need_a_renewal(harness_run, logged_out_client, http, session_file, "before-request")
+    http.post(TOKEN_URL, status=status, json={"detail": "synthetic: later"})
+    with pytest.raises(RetryLaterError):
+        logged_out_client.fetch_sample()
+    http.reset()
+
+    # WHEN the caller refreshes within the wait
+    harness_run.clock.sleep(10)
+    with pytest.raises(RetryLaterError) as excinfo:
+        logged_out_client.refresh_token()
+
+    # THEN retry later with the wait left, and nothing sent
+    assert http.calls == []
+    assert excinfo.value.retry_after == KEEP_ALIVE_RETRY_SECONDS - 10
+
+
+def test_a_login_within_the_wait_raises_retry_later_and_sends_no_refresh(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a renewal before a call whose refresh was answered 429
+    need_a_renewal(harness_run, logged_out_client, http, session_file, "before-request")
+    http.post(TOKEN_URL, status=429, json={"detail": "synthetic: later"})
+    with pytest.raises(RetryLaterError):
+        logged_out_client.fetch_sample()
+    http.reset()
+
+    # WHEN the caller logs in from the same stored session within the wait, its check refused
+    harness_run.clock.sleep(10)
+    support.refuse_check(http)
+    with pytest.raises(RetryLaterError) as excinfo:
+        logged_out_client.login()
+
+    # THEN retry later with the wait left: the check sent, no refresh and no full login
+    assert requests_sent(http) == [("GET", f"{CHECK_URL}?nonzero=true")]
+    assert excinfo.value.retry_after == KEEP_ALIVE_RETRY_SECONDS - 10
+
+
+# A refresh that never connected holds no renewal: the next call sends it again
+
+
+@TRIGGERS
+@pytest.mark.parametrize(("failure", "raised"), NOT_CONNECTED, ids=NOT_CONNECTED_IDS)
+def test_a_refresh_that_never_connected_holds_no_renewal(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    trigger: str,
+    failure: httpx2.TransportError,
+    raised: type[RequestFailedError],
+) -> None:
+    # GIVEN a call that needs a renewal, and a refresh whose connection is never made
+    need_a_renewal(harness_run, logged_out_client, http, session_file, trigger)
+    http.post(TOKEN_URL, body=failure)
+    with pytest.raises(raised):
+        logged_out_client.fetch_sample()
+    assert requests_sent(http) == [*sends_before_the_refresh(trigger), TOKEN_POST]
+
+    # WHEN the next call is made at once, THEN it sends the refresh and renews
+    assert_the_call_renews(logged_out_client, http, trigger)
 
 
 # Later calls raise without sending until a login succeeds

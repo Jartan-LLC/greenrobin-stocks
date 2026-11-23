@@ -136,19 +136,24 @@ class Session:
 
 
 @dataclass(frozen=True, slots=True)
-class KeepAliveHold:
-    """A keep-alive renewal that failed leaving its pair: no keep-alive of that pair until a time.
+class RenewalHold:
+    """A refresh that failed leaving its pair: no renewal of that pair until a time.
 
-    It holds only while ``pair`` is the client's current pair, compared with
-    ``SessionRecord.same_pair``, so any renewal, login or logout that changes the pair ends it.
+    A refresh answered 429 or 503 holds off every renewal of the pair; one whose connection
+    was never made holds off only the keep-alive's. It holds only while ``pair`` is the
+    client's current pair, compared with ``SessionRecord.same_pair``, so any renewal, login
+    or logout that changes the pair ends it.
 
     Attributes:
         pair: The record whose refresh failed.
-        until: When the keep-alive may renew that pair again, on the client's clock.
+        until: When the pair may be renewed again, on the client's clock.
+        status: The status Robinhood answered the refresh with, 429 or 503; ``None`` when
+            the refresh's connection was never made.
     """
 
     pair: SessionRecord
     until: float
+    status: int | None
 
 
 def text(value: object, *path: str) -> str | None:
@@ -302,8 +307,8 @@ class SessionState:
         # its session is still current and its change are one step against a logout.
         self.guard = threading.Lock()
         self._current: Session | None = None
-        # Set by a keep-alive's ``renewal.renew``; one assignment, so a reader sees a whole hold.
-        self.keep_alive_hold: KeepAliveHold | None = None
+        # Set by ``renewal.renew`` under the lock; one assignment, so a reader sees a whole hold.
+        self.renewal_hold: RenewalHold | None = None
 
     @property
     def current(self) -> Session | None:

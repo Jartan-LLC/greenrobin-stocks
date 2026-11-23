@@ -781,10 +781,28 @@ def test_a_keep_alive_renewal_answered_a_short_retry_after_waits_the_fixed_wait(
     assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
 
 
-# A Retry-After too large for a float holds the keep-alive off until the token nears expiry
+def assert_held_call_raises_retry_later(
+    client: GuardedClient, http: HttpMock, *, answered_401: bool = False
+) -> RetryLaterError:
+    """A call that needs a renewal within the wait: retry later, and no refresh sent.
+
+    Returns:
+        The exception, whose ``retry_after`` is the wait left.
+    """
+    http.reset()
+    if answered_401:
+        http.get(SAMPLE_URL, status=401, json=REFUSED)
+    with pytest.raises(RetryLaterError) as excinfo:
+        client.fetch_sample()
+    assert requests_sent(http) == ([SAMPLE_GET] if answered_401 else [])
+    assert excinfo.value.status is None
+    return excinfo.value
 
 
-def test_a_keep_alive_renewal_answered_a_huge_retry_after_waits_until_the_token_nears_expiry(
+# A Retry-After too large for a float holds every renewal of the pair for good
+
+
+def test_a_keep_alive_renewal_answered_a_huge_retry_after_holds_every_renewal_of_the_pair(
     harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
     # GIVEN a session past the age whose refresh is answered 429 asking for a wait that reads
@@ -800,15 +818,16 @@ def test_a_keep_alive_renewal_answered_a_huge_retry_after_waits_until_the_token_
     harness_run.clock.sleep(EXPIRES_IN - RENEW_MARGIN_SECONDS - (AGE + 1) - 1)
     assert_held_call_sends_no_refresh(logged_out_client, http)
 
-    # AND the first call within the margin renews
+    # AND a call within the margin raises retry-later, sending nothing
     harness_run.clock.sleep(1)
-    assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
+    error = assert_held_call_raises_retry_later(logged_out_client, http)
+    assert error.retry_after == float("inf")
 
 
-# The wait holds off the keep-alive only: a token near expiry renews within it
+# The wait holds every renewal of the pair: a token near expiry within it raises unsent
 
 
-def test_a_token_that_nears_expiry_within_the_wait_renews(
+def test_a_token_that_nears_expiry_within_the_wait_raises_retry_later_until_the_wait_ends(
     harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
     # GIVEN a keep-alive renewal answered 429, its token 30 seconds outside renewal's margin
@@ -824,8 +843,66 @@ def test_a_token_that_nears_expiry_within_the_wait_renews(
     assert KEEP_ALIVE_RETRY_SECONDS > 30
     harness_run.clock.sleep(30)
 
-    # THEN it renews the pair first
+    # THEN it raises retry-later with the wait left, sending nothing
+    error = assert_held_call_raises_retry_later(logged_out_client, http)
+    assert error.retry_after == KEEP_ALIVE_RETRY_SECONDS - 30
+
+    # AND the first call after the wait renews the pair first
+    harness_run.clock.sleep(KEEP_ALIVE_RETRY_SECONDS - 30)
     assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_401_within_the_wait_raises_retry_later_and_sends_no_refresh(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    status: int,
+) -> None:
+    # GIVEN a keep-alive renewal answered ``status``, the call going ahead with the old token
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, status=status, json=REFUSED)
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+
+    # WHEN a call within the wait is answered 401
+    harness_run.clock.sleep(10)
+    error = assert_held_call_raises_retry_later(logged_out_client, http, answered_401=True)
+
+    # THEN it raises retry-later with the wait left, the refresh not sent
+    assert error.retry_after == KEEP_ALIVE_RETRY_SECONDS - 10
+
+
+# A keep-alive refresh that never connected holds off the keep-alive only
+
+
+@pytest.mark.parametrize("failure", [error for error, _ in NOT_CONNECTED], ids=NOT_CONNECTED_IDS)
+def test_a_401_after_a_keep_alive_refresh_that_never_connected_renews(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    failure: httpx2.TransportError,
+) -> None:
+    # GIVEN a keep-alive renewal whose connection was never made, the call going ahead
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, body=failure)
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+
+    # WHEN a call within the keep-alive's wait is answered 401
+    http.reset()
+    http.get(SAMPLE_URL, status=401, json=REFUSED)
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+
+    # THEN it renews the pair and is sent again with the new token
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [SAMPLE_GET, TOKEN_POST, SAMPLE_GET]
+    assert authorizations(http) == [OLD_AUTHORIZATION, NEW_AUTHORIZATION]
 
 
 # A sharer's pair the client adopts ends the wait, which held only the pair that failed

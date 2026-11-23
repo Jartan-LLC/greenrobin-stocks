@@ -33,6 +33,7 @@ REQUIRED_TERMS = ("FullLoginRequiredError", "RetryLaterError", "expires_in", "40
 NAMES = (
     "login",
     "login_with_tokens",
+    "refresh_token",
     "scope",
     "expires_in",
     "session_path",
@@ -48,7 +49,7 @@ NAMES = (
     "AsyncClient",
 )
 # Attribute names the sections use alone, with the class they belong to.
-ATTRIBUTES = {"status": "RequestRefusedError"}
+ATTRIBUTES = {"status": "RequestRefusedError", "retry_after": "RetryLaterError"}
 # Code spans that are values, not names.
 VALUES = re.compile(r"\d+|store_session=False")
 
@@ -124,11 +125,10 @@ def test_every_named_method_parameter_and_exception_exists(name: str):
 
 
 def test_every_attribute_named_alone_is_on_its_exception():
-    refused = greenrobin_stocks.RequestRefusedError(method="GET", url="https://example.test/")
-
     for name, owner in ATTRIBUTES.items():
         assert owner in NAMES
-        assert hasattr(refused, name), name
+        error = getattr(greenrobin_stocks, owner)(method="GET", url="https://example.test/")
+        assert hasattr(error, name), name
 
 
 def test_a_name_on_neither_client_nor_exported_is_refused():

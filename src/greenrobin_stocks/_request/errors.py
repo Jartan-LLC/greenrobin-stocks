@@ -152,9 +152,14 @@ class RetryLaterError(RequestRefusedError):
     than the wait left. A POST, PATCH or DELETE answered 429 or 503 raises it at once,
     unsent again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
 
+    A session refresh answered 429 or 503 holds the session's pair off for a wait, as the
+    authentication guide describes. A renewal of the pair in the wait raises it for the token
+    POST without sending it, with ``status`` and ``body`` ``None``.
+
     Attributes:
         retry_after: The seconds the last answer's ``Retry-After`` asked for, read from
-            its seconds or its HTTP date; ``None`` when it had none or none readable.
+            its seconds or its HTTP date; ``None`` when it had none or none readable. For a
+            renewal held off, the seconds left of the wait.
     """
 
     _phrase: ClassVar[str] = "Retry later"
