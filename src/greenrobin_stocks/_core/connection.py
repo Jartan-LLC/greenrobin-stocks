@@ -392,7 +392,8 @@ class SyncConnection:
     def close(self, code: int, reason: str) -> None:
         """Stop, send a close frame with ``code`` and ``reason``, and release the connection.
 
-        Closing again does nothing.
+        Closing again does nothing: a close from another thread returns at once, possibly
+        before an earlier close has released the connection.
         """
         with self._changed:
             if self._closed:
@@ -540,7 +541,8 @@ class AsyncConnection:
     async def close(self, code: int, reason: str) -> None:
         """Stop, send a close frame with ``code`` and ``reason``, and release the connection.
 
-        Closing again does nothing.
+        Closing again does nothing: a close from another task returns at once, possibly
+        before an earlier close has released the connection.
         """
         if self._closed:
             return
