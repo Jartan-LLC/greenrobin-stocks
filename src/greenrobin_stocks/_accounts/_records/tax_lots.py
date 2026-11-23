@@ -116,7 +116,7 @@ class ClosedTaxLot(Model):
     """One tax lot a sell order closed.
 
     It declares no field; read its data from ``.raw``. No answer from this endpoint has been
-    seen, and GitHub issue 73 names none of its keys.
+    seen, and its keys are unknown.
     """
 
 

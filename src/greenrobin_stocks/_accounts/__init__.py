@@ -22,8 +22,6 @@ module is their only composition: the mixins derive from the sub-packages' in th
 member two sub-packages define, or one defines beside the core base, and a class two of
 them export, fail naming it.
 
-Nothing is remembered: the construction hook is empty and the slot has no state.
-
 Other slots import the account selection from here, where it is re-imported from
 ``_selection``. The sub-packages import it from ``greenrobin_stocks._accounts._selection``
 instead, since this module imports them.

@@ -52,7 +52,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
                 as the default; nothing more is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits only (nothing is sent),
+                or the ticker of a holding that isn't inactive holds a comma (no holding is
+                returned).
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
@@ -97,6 +99,8 @@ class SyncMethods(SyncCore):
             holds an open position.
 
         Raises:
+            ValueError: The ticker of a holding that isn't inactive holds a comma; no holding is
+                returned.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed; no holding is returned.
             UnreadableFieldError: A value can't be read, a listed account has no number or one
@@ -151,7 +155,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
                 as the default; nothing more is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits only (nothing is sent),
+                or the ticker of a holding that isn't inactive holds a comma (no holding is
+                returned).
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
@@ -196,6 +202,8 @@ class AsyncMethods(AsyncCore):
             holds an open position.
 
         Raises:
+            ValueError: The ticker of a holding that isn't inactive holds a comma; no holding is
+                returned.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed; no holding is returned.
             UnreadableFieldError: A value can't be read, a listed account has no number or one

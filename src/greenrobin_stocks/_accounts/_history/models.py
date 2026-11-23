@@ -46,8 +46,7 @@ class PortfolioHistoricalSeries(Model):
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends it empty. The field names
-    are those reported for this endpoint; no answer from it has confirmed them yet (GitHub
-    issue 50).
+    are those reported for this endpoint; no answer from it has confirmed them yet.
 
     Attributes:
         interval: The length of each data point, as asked.
