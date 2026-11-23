@@ -133,16 +133,21 @@ COPIES: dict[str, Callable[[GreenrobinStocksError], object]] = {
 
 @pytest.mark.parametrize("copier", COPIES.values(), ids=list(COPIES))
 @pytest.mark.parametrize(
-    "exc",
+    ("exc", "attributes"),
     [
-        UnknownSymbolError("ZZZZ"),
-        IncompleteResponseError("ask_price", subject="AAPL"),
-        IncompleteResponseError("id"),
+        (UnknownSymbolError("ZZZZ"), {"symbol": "ZZZZ"}),
+        (
+            IncompleteResponseError("ask_price", subject="AAPL"),
+            {"field": "ask_price", "subject": "AAPL"},
+        ),
+        (IncompleteResponseError("id"), {"field": "id", "subject": None}),
     ],
     ids=["unknown-symbol", "incomplete-with-subject", "incomplete-without-subject"],
 )
 def test_the_exception_survives_pickle_and_copy(
-    exc: GreenrobinStocksError, copier: Callable[[GreenrobinStocksError], object]
+    exc: GreenrobinStocksError,
+    attributes: dict[str, object],
+    copier: Callable[[GreenrobinStocksError], object],
 ):
     copied = copier(exc)
 
@@ -151,6 +156,7 @@ def test_the_exception_survives_pickle_and_copy(
     assert str(copied) == str(exc)
     assert copied.args == exc.args
     assert vars(copied) == vars(exc)
+    assert {name: getattr(copied, name) for name in attributes} == attributes
 
 
 # Input rules
