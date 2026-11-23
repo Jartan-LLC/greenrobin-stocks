@@ -146,5 +146,8 @@ class AsyncMethods(AsyncCore):
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
                 one the library can't read, before the subscription was sent.
         """
+        # No ``opened`` list to close: here an interrupt arrives as a cancellation at an
+        # await, and every await after the connection opens is a connection effect, which
+        # closes it on one.
         subscription = await self._run(open_subscription(self._state, input_symbols, []))
         return AsyncQuoteStream(self._state, subscription)
