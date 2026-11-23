@@ -376,6 +376,31 @@ def test_unknown_kinds_and_unsubscribed_symbols_deliver_nothing_and_log_only_at_
     }
 
 
+def test_a_dropped_records_server_values_are_cut_to_80_characters(
+    subscriber: Subscriber, caplog: pytest.LogCaptureFixture
+):
+    caplog.set_level(logging.DEBUG)
+    long = "X" * 1000
+    opened(
+        subscriber,
+        messages.text({"type": long, "channel": 0}),
+        messages.feed_data(
+            messages.quote(long, bidPrice=9),
+            {"eventType": {"nested": long}, "eventSymbol": "AAPL"},
+        ),
+        messages.feed_data(messages.quote("AAPL", bidPrice=1)),
+    )
+
+    subscriber.take(1)
+
+    streaming = [r for r in caplog.records if r.name == "greenrobin_stocks._streaming.protocol"]
+    assert [r.getMessage() for r in streaming] == [
+        f"Quote stream: dropped a message of kind {'X' * 80}",
+        f"Quote stream: dropped a quote for {'X' * 80}, which isn't subscribed",
+        f"Quote stream: dropped an event of type {str({'nested': long})[:80]}",
+    ]
+
+
 @pytest.mark.parametrize("channel", [True, 1.0], ids=["true", "1.0"])
 def test_feed_data_on_a_channel_equal_to_the_feeds_only_by_value_delivers_nothing(
     subscriber: Subscriber, channel: object
