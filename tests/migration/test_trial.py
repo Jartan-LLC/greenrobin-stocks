@@ -4,13 +4,15 @@ The script is the archive's ``__main__.py``, stored as the agent produced it (``
 Each ``rh.<function>(...)`` call of the 3.4.0 sample has one row in ``trial.md``'s rule map,
 and ``fixtures/expected.json`` gives, by sample line, the requests its 4.0.0 counterpart must
 send (``send``) or, for a caller-decision call, the request it must not send (``never``). The
-tying checks keep the sample, the map, the expectations and the archives in step, so a call
-can't sit outside the map or a script outside its archive's reply.
+tying checks keep the sample, the map, the expectations, the archives and their run sections in
+step, so a call can't sit outside the map, a script outside its archive's reply or an archive
+apart from the run section that records it.
 
 Every file read here is under ``tests/migration/``, located from this module's path.
 """
 
 import ast
+import hashlib
 import json
 import logging
 import re
@@ -89,6 +91,28 @@ def archives() -> list[Path]:
         if (match := re.fullmatch(r"run-([1-9][0-9]*)\.zip", path.name))
     }
     return [numbered[number] for number in sorted(numbered)]
+
+
+def run_prompts() -> dict[str, bytes]:
+    """Each run archive's ``prompt.txt``, by archive name, in run order."""
+    runs = archives()
+    assert runs, "no run archive under tests/migration/runs/"
+    prompts: dict[str, bytes] = {}
+    for path in runs:
+        with zipfile.ZipFile(path) as archive:
+            prompts[path.name] = archive.read("prompt.txt")
+    return prompts
+
+
+def run_fields(record: str) -> dict[str, dict[str, str]]:
+    """Each ``## Run N`` section's ``- Field: value`` lines, by its archive's name."""
+    sections = re.findall(
+        r"^## Run ([1-9][0-9]*)\n(.*?)(?=^## |\Z)", record, re.MULTILINE | re.DOTALL
+    )
+    return {
+        f"run-{number}.zip": dict(re.findall(r"^- ([^:\n]+): (.*)$", body, re.MULTILINE))
+        for number, body in sections
+    }
 
 
 def reply_of(archive: zipfile.ZipFile) -> str:
@@ -188,6 +212,29 @@ def prompt_problems(sample: bytes, prompts: Mapping[str, bytes]) -> list[str]:
     ]
 
 
+def record_problems(
+    fields: Mapping[str, Mapping[str, str]], prompts: Mapping[str, bytes]
+) -> list[str]:
+    """Each run whose archive's prompt SHA-256 or guide blob isn't the one its section records."""
+    problems = [f"{name}: a run section with no archive" for name in fields if name not in prompts]
+    for name, prompt in prompts.items():
+        # The guide ends with a newline, and "</guide>" follows it directly.
+        guide = prompt.partition(b"\n<guide>\n")[2].partition(b"\n</guide>\n")[0] + b"\n"
+        # The blob hash `git hash-object` gives: SHA-1 of a "blob <size>" header and the bytes.
+        blob = hashlib.sha1(b"blob %d\0" % len(guide) + guide, usedforsecurity=False)
+        found = {
+            "Prompt SHA-256": hashlib.sha256(prompt).hexdigest(),
+            "Guide blob": blob.hexdigest(),
+        }
+        recorded = fields.get(name, {})
+        problems += [
+            f"{name}: {field} recorded as {recorded.get(field)}, the archive gives `{value}`"
+            for field, value in found.items()
+            if recorded.get(field) != f"`{value}`"
+        ]
+    return problems
+
+
 # Matching recorded calls to expectations
 
 
@@ -251,6 +298,12 @@ def request_problems(
     it; a call matching a ``never`` request must match some ``send`` request too.
     """
     sends = [(line, request) for line, item in expected.items() for request in item.get("send", [])]
+    return _send_problems(sends, rows, calls) + _never_problems(expected, rows, sends, calls)
+
+
+def _send_problems(
+    sends: list[tuple[int, Request]], rows: Mapping[int, Row], calls: list[Call]
+) -> list[str]:
     problems: list[str] = []
     seen: list[Request] = []
     for _, request in sends:
@@ -272,6 +325,16 @@ def request_problems(
                 f"sent to that method and URL: {alike}"
                 for line in lines
             )
+    return problems
+
+
+def _never_problems(
+    expected: Mapping[int, LineExpectation],
+    rows: Mapping[int, Row],
+    sends: list[tuple[int, Request]],
+    calls: list[Call],
+) -> list[str]:
+    problems: list[str] = []
     for line, item in expected.items():
         for request in item.get("never", []):
             refused = [
@@ -369,14 +432,13 @@ def test_the_expectations_are_for_exactly_the_rule_map_rows():
 
 
 def test_every_run_prompt_holds_the_sample_unchanged():
-    runs = archives()
-    assert runs, "no run archive under tests/migration/runs/"
-    prompts: dict[str, bytes] = {}
-    for path in runs:
-        with zipfile.ZipFile(path) as archive:
-            prompts[path.name] = archive.read("prompt.txt")
+    problems = prompt_problems(SAMPLE.read_bytes(), run_prompts())
 
-    problems = prompt_problems(SAMPLE.read_bytes(), prompts)
+    assert not problems, "\n".join(problems)
+
+
+def test_every_run_archive_is_the_one_its_run_section_records():
+    problems = record_problems(run_fields(RECORD.read_text(encoding="utf-8")), run_prompts())
 
     assert not problems, "\n".join(problems)
 
@@ -547,6 +609,31 @@ def test_a_prompt_without_the_sample_bytes_fails_naming_its_archive():
     }
 
     assert prompt_problems(sample, prompts) == ["run-2.zip: prompt.txt lacks the sample's bytes"]
+
+
+PROMPT = b"x\n<guide>\n# Guide\n</guide>\n"
+RUN_SECTIONS = (
+    "## Run 1\n\n- Guide blob: `8c0d02fadc02df29eefff5ad660a022b4a8e5efd`\n"
+    "- Prompt SHA-256: `1c106f9620a0e2554ff885ffd9a14a9a2dfb4e88a44f2ae254614970ed7a2918`\n"
+    "- Outcome: passed: one turn\n\n## Run 2\n"
+)
+
+
+def test_an_archive_matching_its_run_section_passes_and_a_section_without_one_fails():
+    assert record_problems(run_fields(RUN_SECTIONS), {"run-1.zip": PROMPT}) == [
+        "run-2.zip: a run section with no archive"
+    ]
+
+
+def test_an_edited_guide_fails_on_the_prompt_sha_and_the_guide_blob():
+    fields = {"run-1.zip": run_fields(RUN_SECTIONS)["run-1.zip"]}
+
+    problems = record_problems(fields, {"run-1.zip": PROMPT.replace(b"Guide", b"Guide!")})
+
+    assert [problem.split(" recorded as ")[0] for problem in problems] == [
+        "run-1.zip: Prompt SHA-256",
+        "run-1.zip: Guide blob",
+    ]
 
 
 def test_the_script_is_the_last_python_block_with_its_line_endings():

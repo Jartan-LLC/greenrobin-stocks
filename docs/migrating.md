@@ -60,8 +60,8 @@ with `rh = greenrobin_stocks.Client()` before the first call, and call each 3.4.
 method of that client, under the name the lists below give it. Several clients in one process are
 independent: each holds its own login and session.
 
-The package has no module-level functions and no public submodules. A name robin_stocks 3.4.16
-exported, used on the package, such as `greenrobin_stocks.login(...)` or
+The package has no module-level functions and no public submodules. A name the private 3.4.16
+build exported, used on the package, such as `greenrobin_stocks.login(...)` or
 `from greenrobin_stocks import get_quotes`, raises an `ImportError` (also a
 `GreenrobinStocksError`) naming `Client` and this page. Since that error is not an
 `AttributeError`, `hasattr(greenrobin_stocks, name)` and

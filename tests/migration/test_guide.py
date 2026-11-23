@@ -5,8 +5,10 @@ authoring comment defines. These tests read those lists and check each name agai
 ``Client`` and ``AsyncClient``, parse every ``python`` block, check every keyword a
 ``Client(...)`` or ``AsyncClient(...)`` call passes in a block or a code span and every name a
 block imports from the package, and check that every rule ``trial.md``'s rule map names is a
-guide rule heading or an entry kind. The sdist ships no ``docs/``, so the module is skipped
-there.
+guide rule heading or an entry kind. They check that each listed entry holds, not that the lists
+are complete: the repository records no 3.4.0 signature to compare with, so a 3.4.0 function or
+argument a list leaves out is for review to catch. The sdist ships no ``docs/``, so the module is
+skipped there.
 """
 
 import ast
@@ -96,6 +98,15 @@ def write_blocks(text: str) -> list[str]:
     return re.findall(r"^Write:\n\n```python\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
+def _called_name(func: ast.expr) -> str:
+    """The name ``f`` of a call to ``f(...)`` or ``x.f(...)``; empty for any other callee."""
+    match func:
+        case ast.Attribute(attr=name) | ast.Name(id=name):
+            return name
+        case _:
+            return ""
+
+
 def package_problems(source: str) -> list[str]:
     """The client keywords and imported names in ``source`` that the package lacks."""
     problems: list[str] = []
@@ -108,9 +119,7 @@ def package_problems(source: str) -> list[str]:
             ]
         if not isinstance(node, ast.Call):
             continue
-        func = node.func
-        built = func.attr if isinstance(func, ast.Attribute) else ""
-        built = func.id if isinstance(func, ast.Name) else built
+        built = _called_name(node.func)
         cls = {"Client": Client, "AsyncClient": AsyncClient}.get(built)
         if cls is None:
             continue
@@ -183,6 +192,12 @@ def test_every_4_0_0_name_the_guide_writes_exists(cls: type):
 
     assert called, "no rh.<name>( call found"
     assert sorted(name for name in called if not hasattr(cls, name)) == []
+
+
+def test_every_write_line_opens_a_python_block():
+    text = guide()
+
+    assert len(write_blocks(text)) == len(re.findall(r"^Write:", text, re.MULTILINE))
 
 
 def test_every_python_block_parses():

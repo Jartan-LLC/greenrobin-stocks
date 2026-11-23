@@ -99,8 +99,9 @@ line ending, nothing added or changed. A reply with no such block is a failed ru
 The archive's members, in this order and each stored with the timestamp 1980-01-01 00:00:00:
 `prompt.txt` (the bytes sent), `transcript.jsonl` (means A) or `reply.txt` (means B) (the
 agent's output as produced), and `__main__.py`. The test runs the highest-numbered archive and
-checks that its `__main__.py` is the extraction of its reply, and that every archive's prompt
-holds the sample's bytes.
+checks that its `__main__.py` is the extraction of its reply, that every archive's prompt
+holds the sample's bytes, and that every archive's prompt SHA-256 and guide blob are the ones its
+run section records.
 
 ## Reading an archive
 
@@ -174,6 +175,4 @@ Caller-decision notes in the last run's script (run 1), by script line:
 
 Run 1 used the means A command as written, in a new directory from `mktemp -d`. The CLI's
 stored login had expired, so that one process was given an API key through `ANTHROPIC_API_KEY`
-(the `init` event's `apiKeySource`); the key appears nowhere in the transcript. An earlier
-attempt that failed to authenticate, before the agent received the prompt, is not a run and has
-no archive.
+(the `init` event's `apiKeySource`); the key appears nowhere in the transcript.
