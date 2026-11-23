@@ -13,6 +13,7 @@ Which orders are written is decided by ``rows.py``'s rules on each record before
 
 from pathlib import Path
 
+from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import CryptoOrder, CurrencyPair, UnknownCryptoPairError
 from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
@@ -66,7 +67,7 @@ def stock_export(
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
-    account = check_optional_text("account_number", account_number)
+    account = _account_or_none(account_number)
     target = yield from blocking(csv_locator(directory, name))
     items = yield from list_order_items(state, account_number=account)
     kept: list[tuple[StockOrder, StockKind]] = [
@@ -102,7 +103,7 @@ def option_export(
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
-    account = check_optional_text("account_number", account_number)
+    account = _account_or_none(account_number)
     target = yield from blocking(csv_locator(directory, name))
     items = yield from list_option_order_items(state, account_number=account)
     orders = [build(OptionOrder, item) for item in items if is_written_option(item)]
@@ -127,6 +128,20 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     symbols = yield from _pair_symbols(state, written)
     rows = [crypto_row(order, symbol) for order, symbol in zip(written, symbols, strict=True)]
     return (yield from blocking(csv_saver(target, CRYPTO_COLUMNS, rows)))
+
+
+def _account_or_none(account_number: object) -> str | None:
+    """Return ``account_number`` unchanged: ``None``, or a ``str`` the accounts slot's rule accepts.
+
+    Run before ``csv_locator``, so a bad account number raises its ``ValueError`` even when
+    the folder is missing.
+
+    Raises:
+        TypeError: It is neither a ``str`` nor ``None``.
+        ValueError: It is empty or holds anything but ASCII letters and digits.
+    """
+    account = check_optional_text("account_number", account_number)
+    return None if account is None else check_account_number(account)
 
 
 def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list[str]]:

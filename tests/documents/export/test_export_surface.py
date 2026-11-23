@@ -50,6 +50,7 @@ PACKAGE = Path(_export.__file__).parent
 # returns its order or currency-pair pages unbuilt, so the export reads those pages itself
 # through paginate and builds only what it writes.
 PROVIDERS = {
+    "greenrobin_stocks._accounts",
     "greenrobin_stocks._stock_orders",
     "greenrobin_stocks._option_orders",
     "greenrobin_stocks._crypto",

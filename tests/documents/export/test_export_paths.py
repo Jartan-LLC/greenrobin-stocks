@@ -383,3 +383,15 @@ def test_an_account_number_that_isnt_letters_and_digits_raises_before_any_reques
 
     assert http.calls == []
     assert files_under(tmp_path) == []
+
+
+@pytest.mark.parametrize("kind", EXPORTS[:2])
+@pytest.mark.parametrize("account_number", ["", "12/34"], ids=["empty", "not-letters-and-digits"])
+def test_a_bad_account_number_raises_before_the_folder_is_checked(
+    client: Client, http: HttpMock, tmp_path: Path, kind: Export, account_number: str
+):
+    with pytest.raises(ValueError, match=r"^account_number must "):
+        export(client, kind, tmp_path / "missing", account_number=account_number)
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
