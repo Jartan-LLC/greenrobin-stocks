@@ -350,6 +350,26 @@ def test_a_failure_after_the_post_survives_pickle_and_copy_with_its_id(
     assert vars(again)["client_order_id"] == CLIENT_ORDER_ID
 
 
+@pytest.mark.parametrize("copied", [pickled, copy.copy, copy.deepcopy])
+def test_a_sent_error_built_directly_carries_its_client_order_id_through_pickle_and_copy(
+    copied: Callable[[Exception], Exception],
+):
+    error = CryptoApiOrderSentError("synthetic failure", client_order_id=CLIENT_ORDER_ID)
+
+    again = copied(error)
+
+    assert error.client_order_id == CLIENT_ORDER_ID
+    assert str(error) == "synthetic failure"
+    assert type(again) is CryptoApiOrderSentError
+    assert again.args == error.args
+    assert vars(again) == vars(error)
+
+
+def test_a_sent_error_cannot_be_built_without_a_client_order_id():
+    with pytest.raises(TypeError, match="client_order_id"):
+        CryptoApiOrderSentError("synthetic failure")  # pyright: ignore[reportCallIssue]
+
+
 def test_a_failure_after_the_post_carries_a_given_client_order_id(client: Client, http: HttpMock):
     given = "cccccccc-0000-4000-8000-000000000001"
     serve_pair(http)

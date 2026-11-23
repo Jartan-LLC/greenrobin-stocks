@@ -11,6 +11,7 @@ and the status.
 """
 
 from collections.abc import Callable
+from functools import partial
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
@@ -59,8 +60,7 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     before placing the order again, look for ``client_order_id`` among the orders
     ``get_all_crypto_api_orders()`` returns. Each exception raised after the POST is also the
     kind the library raises for that failure, so ``except RequestTimeoutError`` catches a
-    timeout as on any request. Only those kinds are raised, and they set ``client_order_id``:
-    this class is for ``except``, and one built directly has no ``client_order_id``.
+    timeout as on any request. Only those kinds are raised: this class is for ``except``.
 
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a
     timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
@@ -76,6 +76,25 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     """
 
     client_order_id: str
+
+    def __init__(self, message: str, *, client_order_id: str) -> None:
+        """Build the exception with its ``message`` and the POST's ``client_order_id``.
+
+        Args:
+            message: What failed, without the client order id.
+            client_order_id: The client order id the POST carried.
+        """
+        super().__init__(message)
+        self.client_order_id = client_order_id
+
+    def __reduce__(self) -> tuple[object, ...]:
+        """Rebuild with the client order id, so the exception pickles and copies.
+
+        The default rebuilds with ``cls(*args)``, which the keyword-only ``client_order_id``
+        refuses. Each subclass uses its request-path kind's ``__reduce__``, first in its MRO.
+        """
+        rebuild = partial(type(self), client_order_id=self.client_order_id)
+        return (rebuild, self.args, self.__dict__)
 
 
 # Said of a 2xx answer that can't be read: Robinhood answered with success.
