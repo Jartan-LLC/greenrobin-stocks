@@ -4,7 +4,7 @@ Each `Client` or `AsyncClient` holds its own login: two clients in one process c
 different users, or one can stay logged out. Each account needs its own session file, so give
 the clients of different accounts a different `session_name` or `session_path` (see
 [The session file](#the-session-file)).
-[Keys for the official Crypto Trading API](#keys-for-the-official-crypto-trading-api) says how
+[Keys for the official Crypto Trading API](project:#crypto-api-keys) says how
 to give a client keys for that API, which needs no login.
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
@@ -494,6 +494,8 @@ didn't act on it and the session is unchanged. What happens next depends on the 
 Any other failure raises `FullLoginRequiredError`, as any renewal does, and the request isn't
 sent. With the default, the first call of a run on a session older than 24 hours is where any of
 this can happen.
+
+(crypto-api-keys)=
 
 ## Keys for the official Crypto Trading API
 
