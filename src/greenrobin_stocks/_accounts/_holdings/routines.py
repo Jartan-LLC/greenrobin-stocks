@@ -19,8 +19,8 @@ from greenrobin_stocks._accounts._holdings.assembly import (
     HeldPosition,
     OpenPosition,
     asked_symbols,
+    build_holding,
     fundamentals_refs,
-    holding,
     keyed,
 )
 from greenrobin_stocks._accounts._holdings.models import Holding
@@ -157,7 +157,7 @@ def _assembled(
 ) -> Routine[list[tuple[HeldPosition, Holding]]]:
     """Read the positions' instruments, quotes, fundamentals and dividends; then each holding."""
     entries = yield from instruments_for_ids(state, [one.instrument_id for one in placed])
-    helds = [
+    held_positions = [
         HeldPosition(
             position=one.position,
             instrument_id=one.instrument_id,
@@ -166,13 +166,13 @@ def _assembled(
         )
         for one, entry in zip(placed, entries, strict=True)
     ]
-    symbols = asked_symbols(helds)
+    symbols = asked_symbols(held_positions)
     quotes: dict[str, StockQuote | UnknownSymbol] = {}
     fundamentals: dict[str, Fundamentals | UnknownSymbol] = {}
     if symbols:
         quoted = yield from quotes_for_symbols(state, symbols)
         quotes = dict(zip(symbols, quoted, strict=True))
-        refs = fundamentals_refs(helds, quotes)
+        refs = fundamentals_refs(held_positions, quotes)
         answered = yield from fundamentals_for_refs(state, refs)
         fundamentals = dict(zip((ref.id for ref in refs), answered, strict=True))
     dividends: dict[str, list[Dividend]] | None = None
@@ -180,6 +180,6 @@ def _assembled(
         numbers = dict.fromkeys(one.records.number for one in placed)
         dividends = yield from read_dividends_of(state, numbers)
     return [
-        (held, holding(held, quotes=quotes, fundamentals=fundamentals, dividends=dividends))
-        for held in helds
+        (held, build_holding(held, quotes=quotes, fundamentals=fundamentals, dividends=dividends))
+        for held in held_positions
     ]

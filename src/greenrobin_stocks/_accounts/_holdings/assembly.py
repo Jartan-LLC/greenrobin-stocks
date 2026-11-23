@@ -126,13 +126,13 @@ def _asked_symbol(held: HeldPosition) -> str | None:
     return normalize_symbol(symbol)
 
 
-def asked_symbols(helds: Iterable[HeldPosition]) -> list[str]:
+def asked_symbols(held_positions: Iterable[HeldPosition]) -> list[str]:
     """The distinct normalized symbols of the non-inactive holdings, first seen first.
 
     The quotes are asked for these symbols, in this order.
     """
     symbols: dict[str, None] = {}
-    for held in helds:
+    for held in held_positions:
         symbol = _asked_symbol(held)
         if symbol is not None:
             symbols.setdefault(symbol)
@@ -147,7 +147,7 @@ def _quoted_id(quote: StockQuote | UnknownSymbol | None) -> str | None:
 
 
 def fundamentals_refs(
-    helds: Iterable[HeldPosition], quotes: Mapping[str, StockQuote | UnknownSymbol]
+    held_positions: Iterable[HeldPosition], quotes: Mapping[str, StockQuote | UnknownSymbol]
 ) -> list[InstrumentRef]:
     """One instrument ref per quoted symbol whose fundamentals a holding of it can take.
 
@@ -157,7 +157,7 @@ def fundamentals_refs(
     answered for it would be that other instrument's, and would match no ref.
     """
     chosen: dict[str, HeldPosition] = {}
-    for held in helds:
+    for held in held_positions:
         symbol = _asked_symbol(held)
         if symbol is None:
             continue
@@ -189,7 +189,7 @@ def _price(quote: StockQuote | UnknownSymbol | None, held: HeldPosition) -> Deci
         return None
 
 
-def holding(
+def build_holding(
     held: HeldPosition,
     *,
     quotes: Mapping[str, StockQuote | UnknownSymbol],
