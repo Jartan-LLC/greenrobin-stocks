@@ -4,11 +4,15 @@ Every case runs on ``Client`` and ``AsyncClient`` through the harness and assert
 list of requests sent: their number, order, URLs and queries.
 """
 
+from collections.abc import Sequence
 from decimal import Decimal
 
 import pytest
 
 from greenrobin_stocks import Client, Holding, RequestRefusedError
+from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
+from greenrobin_stocks._market_data._lookups.instruments import INSTRUMENTS_BATCH
+from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from tests.accounts.holdings.support import (
     ABSENT,
     ACCOUNTS,
@@ -46,7 +50,10 @@ from tests.accounts.holdings.support import (
     portfolio_read,
     positions,
     positions_reads,
+    quote_for,
     sent,
+    symbols_query,
+    synthetic_record,
 )
 from tests.conftest import HttpMock
 
@@ -99,6 +106,64 @@ def test_3_positions_send_the_same_kinds_one_page_fewer(client: Client, http: Ht
 
     assert sent(http) == [LISTING, *positions_reads(A), portfolio_read(A), *market_reads(records)]
     assert len(sent(http)) == 7 - 1
+    assert_no_error_reply(http)
+
+
+# Past a batch limit, each batch's answers reach their own holdings
+
+
+def batches(values: Sequence[str], size: int) -> list[list[str]]:
+    return [list(values[start : start + size]) for start in range(0, len(values), size)]
+
+
+def test_holdings_past_the_batch_limits_each_get_their_own_records(client: Client, http: HttpMock):
+    count = max(INSTRUMENTS_BATCH, FUNDAMENTALS_BATCH) + 1
+    records = [
+        edited(synthetic_record(index), simple_name=f"Synthetic {index}")
+        for index in range(1, count + 1)
+    ]
+    by_id = {record["id"]: record for record in records}
+    symbols = [record["symbol"] for record in records]
+    quotes = {
+        record["symbol"]: edited(quote_for(record), last_trade_price=f"{index}.000000")
+        for index, record in enumerate(records, start=1)
+    }
+    fundamentals = {
+        record["symbol"]: edited(fundamentals_for(record), pe_ratio=f"{index}.50")
+        for index, record in enumerate(records, start=1)
+    }
+    id_batches = batches(list(by_id), INSTRUMENTS_BATCH)
+    quote_batches = batches(symbols, QUOTES_BATCH)
+    fundamentals_batches = batches(symbols, FUNDAMENTALS_BATCH)
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions(records))
+    answer_portfolio(http, A)
+    for ids in id_batches:
+        http.get(INSTRUMENTS, query=ids_query(ids), json=page([by_id[one] for one in ids]))
+    for batch in quote_batches:
+        http.get(QUOTES, query=symbols_query(batch), json=page([quotes[one] for one in batch]))
+    for batch in fundamentals_batches:
+        answer = [fundamentals[one] for one in batch]
+        http.get(FUNDAMENTALS, query=symbols_query(batch), json={"results": answer})
+
+    result = client.build_holdings()
+
+    assert len(id_batches) == len(fundamentals_batches) == 2
+    assert sent(http) == [
+        LISTING,
+        *positions_reads(A),
+        portfolio_read(A),
+        *(get(INSTRUMENTS, **ids_query(ids)) for ids in id_batches),
+        *(get(QUOTES, **symbols_query(batch)) for batch in quote_batches),
+        *(get(FUNDAMENTALS, **symbols_query(batch)) for batch in fundamentals_batches),
+    ]
+    assert list(result) == symbols
+    for record in records:
+        holding = result[record["symbol"]]
+        assert holding.id == record["id"]
+        assert holding.name == record["simple_name"]
+        assert holding.price == Decimal(quotes[record["symbol"]]["last_trade_price"])
+        assert holding.pe_ratio == Decimal(fundamentals[record["symbol"]]["pe_ratio"])
     assert_no_error_reply(http)
 
 
