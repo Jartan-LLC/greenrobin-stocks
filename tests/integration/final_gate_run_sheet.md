@@ -23,6 +23,11 @@ ones its step lines print, and an offline test checks them against the tool's st
   `python -m tests.integration.setup_session` from the checkout root, then approve the login
   in the Robinhood app, or enter the verification code it asks for. `.gitignore` keeps `.env`
   out of commits.
+- The live tests' official Crypto Trading API cases read the account only with a key file
+  saved beside the stored session; without one, they check only that Robinhood refuses
+  made-up keys.
+  [Keys for the official Crypto Trading API](../../docs/authentication.md#keys-for-the-official-crypto-trading-api)
+  says how to create the keys and save the file.
 - Start the tool from the checkout root, with the owner's stored session in place, in a
   terminal: it stops at its confirmation screen, before any order, when its input isn't a
   terminal.

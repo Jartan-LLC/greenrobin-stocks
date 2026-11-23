@@ -175,14 +175,16 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   both clients (#86): `get_crypto_api_account`, `get_crypto_api_trading_pairs`,
   `get_crypto_api_trading_pairs_by_symbols` and `get_crypto_api_holdings`, returning
   `CryptoApiAccount`, `CryptoApiTradingPair` and `CryptoApiHolding`, with `Decimal`
-  increments, sizes and quantities; every page is read, or the call raises. In these and the
+  increments, sizes and quantities; the by-symbols read gives an `UnknownSymbol` entry for a
+  symbol Robinhood leaves out; every page is read, or the call raises. In these and the
   other official-API models, a number Robinhood sends as a string reads exactly, and one it
   sends as a JSON number is read through a float, so a value with more than about 15
   significant digits is rounded.
 - Official Crypto Trading API best bid and ask and estimated prices on both clients (#86):
   `get_crypto_api_best_bid_ask` and `get_crypto_api_estimated_price`, returning
-  `CryptoApiBidAsk` and `CryptoApiEstimatedPrice`; the quantity is sent exactly as given,
-  and a bad symbol, quantity or side is refused before anything is sent.
+  `CryptoApiBidAsk`, with an `UnknownSymbol` entry for a symbol Robinhood leaves out, and
+  `CryptoApiEstimatedPrice`; the quantity is sent exactly as given, and a bad symbol, quantity
+  or side is refused before anything is sent.
 - Official Crypto Trading API crypto orders on both clients (#86): `order_crypto_api_market`,
   `order_crypto_api_limit`, `order_crypto_api_stop_loss` and `order_crypto_api_stop_limit`,
   returning `CryptoApiOrder`, market orders by quantity and the others by quantity or dollar

@@ -530,8 +530,9 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
     Raises:
         CancelAllError: At least one cancel raised a ``RequestFailedError`` other than
             ``CryptoApiKeysRefusedError``, or at least one open order was counted; it is
-            raised after the last cancel, chained to the first failure, or when none failed
-            to an ``UnexpectedResponseError`` for the read.
+            raised after the last cancel, chained to the first failed cancel, or, when none
+            failed, to an ``UnexpectedResponseError`` for the open orders that can't be
+            cancelled.
     """
     unique: dict[str, CryptoApiOrder] = {}
     uncancelled = 0
