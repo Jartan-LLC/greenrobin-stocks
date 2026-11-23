@@ -436,6 +436,31 @@ def test_one_instrument_under_two_tickers_across_accounts_is_asked_once(
     assert symbols_asked(http, FUNDAMENTALS) == [active["symbol"]]
 
 
+def test_a_second_ticker_whose_quote_names_another_instrument_has_no_pe_ratio(
+    client: Client, http: HttpMock
+):
+    active = by_state("active")[0]
+    # Another stock took the ticker the second position still reports.
+    taker = edited(synthetic_record(1), symbol="NEW")
+    answer_listing(http, accounts())
+    answer_positions(http, A, [position(active), position(active, symbol="NEW")])
+    answer_portfolio(http, A, portfolio(A, equity="1000.00", extended_hours_equity=None))
+    answer_instruments(http, [active])
+    http.get(
+        QUOTES,
+        query=symbols_query([active["symbol"], "NEW"]),
+        json=page([quote_for(active), quote_for(taker)]),
+    )
+    record = edited(fundamentals_for(active), pe_ratio="8.25")
+    http.get(FUNDAMENTALS, query=symbols_query([active["symbol"]]), json={"results": [record]})
+
+    result = client.build_holdings()
+
+    assert result[active["symbol"]].pe_ratio == Decimal("8.25")
+    assert result["NEW"].price is None
+    assert result["NEW"].pe_ratio is None
+
+
 # An unknown symbol in quotes or fundamentals is absorbed on that holding only
 
 

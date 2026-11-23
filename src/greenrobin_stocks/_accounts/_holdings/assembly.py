@@ -226,7 +226,8 @@ def build_holding(
     """
     asked = _asked_symbol(held)
     quote = None if asked is None else quotes.get(asked)
-    answer = None if asked is None else fundamentals.get(held.instrument_id)
+    names_other = _quoted_id(quote) not in (None, held.instrument_id)
+    answer = None if asked is None or names_other else fundamentals.get(held.instrument_id)
     account_dividends = None if dividends is None else dividends[held.records.number]
     position, account, portfolio = held.position, held.records.account, held.records.portfolio
     record = _record(held)
