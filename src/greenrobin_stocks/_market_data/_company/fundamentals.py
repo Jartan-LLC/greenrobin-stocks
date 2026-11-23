@@ -3,8 +3,7 @@
 A fundamentals record carries no ``symbol``, only its ``instrument`` URL, so records are
 matched to the symbols sent by the instrument id in that URL, never by position.
 ``fundamentals_for_refs`` serves callers that already hold each symbol's instrument;
-``fundamentals_for_symbols`` reads the instruments first, from the quotes. Neither
-remembers anything.
+``fundamentals_for_symbols`` reads the instruments first, from the quotes.
 """
 
 from collections.abc import Callable, Mapping, Sequence

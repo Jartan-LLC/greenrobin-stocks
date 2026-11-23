@@ -1,7 +1,7 @@
 """Instrument lookups: the routines behind the instrument methods, and operations for other areas.
 
-Each routine checks its inputs before its first request and remembers nothing. Requests go
-through the request path, whose exceptions reach the caller unchanged.
+Each routine checks its inputs before its first request. Requests go through the request
+path, whose exceptions reach the caller unchanged.
 """
 
 from collections.abc import Iterable, Mapping

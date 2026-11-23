@@ -3,8 +3,8 @@
 Ratings, events and splits are read by instrument id, so each looks the symbol up first,
 and that lookup raises for an unknown symbol. Robinhood answers earnings and news for a
 symbol it doesn't know with nothing, as for a stock with nothing to report, so an empty
-answer is followed by one lookup to tell the two apart. Nothing is remembered, and request
-failures reach the caller unchanged.
+answer is followed by one lookup to tell the two apart. Request failures reach the caller
+unchanged.
 """
 
 from greenrobin_stocks._core import ClientState, Routine

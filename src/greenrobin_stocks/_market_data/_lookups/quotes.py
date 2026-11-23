@@ -1,8 +1,8 @@
 """Quote lookups: the routines behind the quote and price methods, and operations for other areas.
 
-Each routine checks its inputs before its first request and remembers nothing. Requests go
-through the request path, whose exceptions reach the caller unchanged except where the
-batched read marks the inactive-instruments 400.
+Each routine checks its inputs before its first request. Requests go through the request
+path, whose exceptions reach the caller unchanged except where the batched read marks the
+inactive-instruments 400.
 """
 
 from collections.abc import Mapping
