@@ -75,7 +75,7 @@ class SyncMethods(SyncCore):
                 ``documents/`` in ``url``, the document's id. A name holding folders lands in
                 them under ``dirpath``. One with a root, a drive or a part that is ``..`` is
                 refused, so the file never lands outside ``dirpath``, and so is one ending in
-                a separator.
+                a separator or in ``.pdf`` alone, which would save a hidden ``.pdf``.
             dirpath: The directory to save in, with or without a trailing separator.
                 ``None`` saves in ``robin_documents`` in the current directory.
 
@@ -87,8 +87,8 @@ class SyncMethods(SyncCore):
             ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``url`` isn't ``https``
                 on ``robinhood.com`` or a subdomain, ``name`` is ``None`` and ``url`` has no
                 path segment after ``documents/``, or the file's name, given or taken from
-                ``url``, ends in a separator or has a root, a drive or a part that is ``..``;
-                nothing is sent.
+                ``url``, ends in a separator or in ``.pdf`` alone, or has a root, a drive or
+                a part that is ``..``; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -215,7 +215,7 @@ class AsyncMethods(AsyncCore):
                 ``documents/`` in ``url``, the document's id. A name holding folders lands in
                 them under ``dirpath``. One with a root, a drive or a part that is ``..`` is
                 refused, so the file never lands outside ``dirpath``, and so is one ending in
-                a separator.
+                a separator or in ``.pdf`` alone, which would save a hidden ``.pdf``.
             dirpath: The directory to save in, with or without a trailing separator.
                 ``None`` saves in ``robin_documents`` in the current directory.
 
@@ -227,8 +227,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``url`` isn't ``https``
                 on ``robinhood.com`` or a subdomain, ``name`` is ``None`` and ``url`` has no
                 path segment after ``documents/``, or the file's name, given or taken from
-                ``url``, ends in a separator or has a root, a drive or a part that is ``..``;
-                nothing is sent.
+                ``url``, ends in a separator or in ``.pdf`` alone, or has a root, a drive or
+                a part that is ``..``; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or

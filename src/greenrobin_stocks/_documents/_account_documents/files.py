@@ -12,10 +12,9 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from greenrobin_stocks._documents._paths import check_inside
+from greenrobin_stocks._documents._paths import check_file_end, check_inside
 
 DEFAULT_DIRECTORY = "robin_documents"
-_SEPARATORS = tuple(separator for separator in (os.sep, os.altsep) if separator)
 
 
 def directory_or_default(dirpath: str | os.PathLike[str] | None) -> Path:
@@ -33,12 +32,11 @@ def pdf_file(parameter: str, name: str) -> Path:
     otherwise. The message names ``parameter`` and doesn't echo the name.
 
     Raises:
-        ValueError: ``name`` ends in a separator, which would save a file named ``.pdf`` in
-            a folder, or has a root, a drive or a ``..`` part (``check_inside``).
+        ValueError: ``name`` ends in a separator or in ``.pdf`` alone, either of which would
+            save a hidden file named ``.pdf`` (``check_file_end``), or has a root, a drive
+            or a ``..`` part (``check_inside``).
     """
-    if name.endswith(_SEPARATORS):
-        msg = f"{parameter} must end in a file name, not a separator"
-        raise ValueError(msg)
+    check_file_end(parameter, name, ".pdf")
     path = Path(name if name[-4:].lower() == ".pdf" else f"{name}.pdf")
     check_inside(parameter, path)
     return path

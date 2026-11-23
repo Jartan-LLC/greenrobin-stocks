@@ -37,8 +37,9 @@ class SyncMethods(SyncCore):
         ``None`` or ``""``, ``stock_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
         ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
         exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
-        outside ``dir_path``. A file already there is replaced, and a write that fails
-        part-way, on a full disk say, leaves it partial.
+        outside ``dir_path``, and so is one with no name to put ``.csv`` on. A file already
+        there is replaced, and a write that fails part-way, on a full disk say, leaves it
+        partial.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. In history order, a ``filled`` order with no
@@ -66,8 +67,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
-                sent.
+                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one
+                ending in a separator; nothing is sent.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
                 nothing is sent and nothing is created.
             OSError: The file couldn't be written.
@@ -124,8 +125,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
-                sent.
+                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one
+                ending in a separator; nothing is sent.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
                 nothing is sent and nothing is created.
             OSError: The file couldn't be written.
@@ -174,7 +175,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
-                ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is sent.
+                ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one ending
+                in a separator; nothing is sent.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
                 nothing is sent and nothing is created.
             OSError: The file couldn't be written.
@@ -210,8 +212,9 @@ class AsyncMethods(AsyncCore):
         ``None`` or ``""``, ``stock_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
         ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
         exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
-        outside ``dir_path``. A file already there is replaced, and a write that fails
-        part-way, on a full disk say, leaves it partial.
+        outside ``dir_path``, and so is one with no name to put ``.csv`` on. A file already
+        there is replaced, and a write that fails part-way, on a full disk say, leaves it
+        partial.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. In history order, a ``filled`` order with no
@@ -239,8 +242,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
-                sent.
+                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one
+                ending in a separator; nothing is sent.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
                 nothing is sent and nothing is created.
             OSError: The file couldn't be written.
@@ -297,8 +300,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
-                sent.
+                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one
+                ending in a separator; nothing is sent.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
                 nothing is sent and nothing is created.
             OSError: The file couldn't be written.
@@ -347,7 +350,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
-                ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is sent.
+                ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` or one ending
+                in a separator; nothing is sent.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
                 nothing is sent and nothing is created.
             OSError: The file couldn't be written.

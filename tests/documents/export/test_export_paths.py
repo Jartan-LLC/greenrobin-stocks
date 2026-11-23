@@ -313,6 +313,25 @@ def test_a_missing_folder_raises_before_any_request(  # noqa: PLR0913, PLR0917 -
             id="file_name-bytes-path",
         ),
         pytest.param({"file_name": "."}, ValueError, "empty name", id="file_name-no-stem"),
+        pytest.param(
+            {"file_name": "reports/"},
+            ValueError,
+            r"^file_name must end in a file name, not a separator$",
+            id="file_name-ending-in-a-separator",
+        ),
+        *(
+            pytest.param(
+                {"file_name": name},
+                ValueError,
+                r"^file_name must end in a file name, not just '\.csv'$",
+                id=f"file_name-{label}",
+            )
+            for name, label in [
+                (".csv", "suffix-only"),
+                (".CSV", "suffix-only-upper-case"),
+                ("2026/.csv", "folder-and-suffix-only"),
+            ]
+        ),
     ],
 )
 def test_a_refused_input_raises_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures

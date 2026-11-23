@@ -36,7 +36,7 @@ from greenrobin_stocks._documents._export.rows import (
     stock_rows,
 )
 from greenrobin_stocks._documents._keys import read_key
-from greenrobin_stocks._documents._paths import check_directory
+from greenrobin_stocks._documents._paths import check_directory, check_optional_text
 from greenrobin_stocks._market_data import (
     StockInstrument,
     instruments_for_ids,
@@ -61,12 +61,12 @@ def stock_export(
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds anything but
             ASCII letters and digits, or ``file_name`` would place the file outside it or has
-            no name to put ``.csv`` on; nothing is sent.
+            no name to put ``.csv`` on, such as one ending in a separator; nothing is sent.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
-    account = _check_account_number_type(account_number)
+    account = check_optional_text("account_number", account_number)
     target = yield from blocking(csv_locator(directory, name))
     items = yield from list_order_items(state, account_number=account)
     kept: list[tuple[StockOrder, StockKind]] = [
@@ -97,12 +97,12 @@ def option_export(
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds anything but
             ASCII letters and digits, or ``file_name`` would place the file outside it or has
-            no name to put ``.csv`` on; nothing is sent.
+            no name to put ``.csv`` on, such as one ending in a separator; nothing is sent.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
-    account = _check_account_number_type(account_number)
+    account = check_optional_text("account_number", account_number)
     target = yield from blocking(csv_locator(directory, name))
     items = yield from list_option_order_items(state, account_number=account)
     orders = [build(OptionOrder, item) for item in items if is_written_option(item)]
@@ -116,7 +116,7 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: ``dir_path`` is empty, or ``file_name`` would place the file outside it or
-            has no name to put ``.csv`` on; nothing is sent.
+            has no name to put ``.csv`` on, such as one ending in a separator; nothing is sent.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
@@ -197,15 +197,3 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
             raise UnknownCryptoPairError(crypto_id=pair_id)
         symbols.append(asset + quote)
     return symbols
-
-
-def _check_account_number_type(value: object) -> str | None:
-    """Return ``value`` typed ``str | None`` for the order slots' reads, which check its text.
-
-    Raises:
-        TypeError: ``value`` is neither a ``str`` nor ``None``.
-    """
-    if value is not None and not isinstance(value, str):
-        msg = f"account_number must be a str or None, not {type(value).__name__}"
-        raise TypeError(msg)
-    return value

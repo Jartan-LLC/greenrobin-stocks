@@ -1,4 +1,4 @@
-"""The input checks the slot's sub-packages share: a non-empty text, a directory, a file name.
+"""The input checks the slot's sub-packages share: a text, a directory, a file name.
 
 The document downloads and the CSV export each save under a directory the caller names. They
 check that directory, and any name the caller gives or a download URL holds, before their first
@@ -9,6 +9,8 @@ from the listed documents after the list read, before any download.
 import os
 from pathlib import PurePath
 from typing import cast
+
+_SEPARATORS = tuple(separator for separator in (os.sep, os.altsep) if separator)
 
 
 def check_text(parameter: str, value: object) -> str:
@@ -27,6 +29,29 @@ def check_text(parameter: str, value: object) -> str:
     return value
 
 
+def check_optional_text(parameter: str, value: object) -> str | None:
+    """Return ``value`` when it is a ``str`` or ``None``.
+
+    Raises:
+        TypeError: ``value`` is neither.
+    """
+    if value is not None and not isinstance(value, str):
+        msg = f"{parameter} must be a str or None, not {type(value).__name__}"
+        raise TypeError(msg)
+    return value
+
+
+def path_text(value: object) -> str | None:
+    """Return the text ``value`` names: itself as a ``str``, or an ``os.PathLike``'s ``str``.
+
+    ``None`` when it is neither, an ``os.PathLike`` of ``bytes`` included.
+    """
+    path = value
+    if isinstance(value, os.PathLike):
+        path = cast("os.PathLike[str]", value).__fspath__()
+    return path if isinstance(path, str) else None
+
+
 def check_directory(parameter: str, value: object) -> str | os.PathLike[str]:
     """Return ``value`` when it is a non-empty ``str``, or an ``os.PathLike`` of one.
 
@@ -34,12 +59,9 @@ def check_directory(parameter: str, value: object) -> str | os.PathLike[str]:
         TypeError: ``value`` is neither, an ``os.PathLike`` of ``bytes`` included.
         ValueError: ``value`` is empty.
     """
-    kind = type(value).__name__
-    path = value
-    if isinstance(value, os.PathLike):
-        path = cast("os.PathLike[str]", value).__fspath__()
-    if not isinstance(path, str):
-        msg = f"{parameter} must be a str or an os.PathLike of str, not {kind}"
+    path = path_text(value)
+    if path is None:
+        msg = f"{parameter} must be a str or an os.PathLike of str, not {type(value).__name__}"
         raise TypeError(msg)
     if not path:
         msg = f"{parameter} must not be empty"
@@ -66,4 +88,21 @@ def check_inside(parameter: str, name: PurePath) -> None:
     """
     if not is_inside(name):
         msg = f"{parameter} must name a file inside the directory: no root, drive or '..' part"
+        raise ValueError(msg)
+
+
+def check_file_end(parameter: str, name: str, suffix: str) -> None:
+    """Refuse a name with no file name before ``suffix``. The message doesn't echo the name.
+
+    That is a name ending in a separator, or whose last part is ``suffix`` alone in any
+    letter case, such as ``.pdf``: neither names the file the caller means.
+
+    Raises:
+        ValueError: ``name`` ends in a separator, or its last part is ``suffix``.
+    """
+    if name.endswith(_SEPARATORS):
+        msg = f"{parameter} must end in a file name, not a separator"
+        raise ValueError(msg)
+    if PurePath(name).name.lower() == suffix:
+        msg = f"{parameter} must end in a file name, not just '{suffix}'"
         raise ValueError(msg)

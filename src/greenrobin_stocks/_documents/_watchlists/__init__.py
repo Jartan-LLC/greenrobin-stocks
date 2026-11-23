@@ -129,8 +129,10 @@ class SyncMethods(SyncCore):
             ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing
                 is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnknownWatchlistError: No list has the name; nothing is posted.
-            AmbiguousWatchlistError: Several lists have the name; nothing is posted.
+            UnknownWatchlistError: No list has the name; nothing is posted. Not checked
+                when ``input_symbols`` is empty.
+            AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
@@ -170,8 +172,10 @@ class SyncMethods(SyncCore):
             ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing
                 is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnknownWatchlistError: No list has the name; nothing is posted.
-            AmbiguousWatchlistError: Several lists have the name; nothing is posted.
+            UnknownWatchlistError: No list has the name; nothing is posted. Not checked
+                when ``input_symbols`` is empty.
+            AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
@@ -219,7 +223,8 @@ class SyncMethods(SyncCore):
         """Rename the watchlist named ``name`` to ``new_name``.
 
         Reads the lists, then sends one PATCH of the one list whose ``display_name`` is
-        exactly ``name``, with ``new_name`` as its display name.
+        exactly ``name``, with ``new_name`` as its display name. The method doesn't check for
+        another list named ``new_name``; whether Robinhood accepts a duplicate isn't known.
 
         Args:
             name: The list's name, matched exactly against its ``display_name``.
@@ -355,8 +360,10 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing
                 is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnknownWatchlistError: No list has the name; nothing is posted.
-            AmbiguousWatchlistError: Several lists have the name; nothing is posted.
+            UnknownWatchlistError: No list has the name; nothing is posted. Not checked
+                when ``input_symbols`` is empty.
+            AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
@@ -398,8 +405,10 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming, or ``name`` is empty; nothing
                 is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnknownWatchlistError: No list has the name; nothing is posted.
-            AmbiguousWatchlistError: Several lists have the name; nothing is posted.
+            UnknownWatchlistError: No list has the name; nothing is posted. Not checked
+                when ``input_symbols`` is empty.
+            AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
@@ -449,7 +458,8 @@ class AsyncMethods(AsyncCore):
         """Rename the watchlist named ``name`` to ``new_name``.
 
         Reads the lists, then sends one PATCH of the one list whose ``display_name`` is
-        exactly ``name``, with ``new_name`` as its display name.
+        exactly ``name``, with ``new_name`` as its display name. The method doesn't check for
+        another list named ``new_name``; whether Robinhood accepts a duplicate isn't known.
 
         Args:
             name: The list's name, matched exactly against its ``display_name``.

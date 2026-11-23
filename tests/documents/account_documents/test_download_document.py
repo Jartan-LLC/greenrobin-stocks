@@ -268,6 +268,36 @@ def test_a_name_ending_in_a_separator_raises_before_any_request(
     assert files_under(tmp_path) == []
 
 
+@pytest.mark.parametrize(
+    "name", [".pdf", ".PDF", "2026/.pdf"], ids=["suffix-only", "upper-case", "folder"]
+)
+def test_a_name_that_is_only_the_suffix_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path, name: str
+):
+    http.get(URL, body=CONTENT)
+
+    with pytest.raises(ValueError, match=r"^name must end in a file name, not just '\.pdf'$"):
+        client.download_document(URL, name=name, dirpath=tmp_path / "d")
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
+
+
+def test_a_url_segment_that_is_only_the_suffix_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    url = f"{API}/documents/.pdf/download/"
+    http.get(url, body=CONTENT)
+
+    with pytest.raises(
+        ValueError, match=r"^the name taken from url must end in a file name, not just '\.pdf'$"
+    ):
+        client.download_document(url, dirpath=tmp_path / "d")
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
+
+
 @pytest.mark.parametrize("off_host", OFF_HOST_URLS)
 def test_a_url_off_robinhoods_hosts_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path, off_host: str

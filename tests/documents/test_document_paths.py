@@ -4,6 +4,9 @@ from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 import pytest
 
+from greenrobin_stocks._documents import _paths
+from greenrobin_stocks._documents._account_documents.files import pdf_file
+from greenrobin_stocks._documents._export.files import csv_name
 from greenrobin_stocks._documents._paths import check_inside, check_text
 
 pytestmark = pytest.mark.unit
@@ -78,3 +81,14 @@ def test_a_name_leaving_the_directory_raises_without_echoing_it(name: PurePath):
         check_inside("name", name)
 
     assert "out.pdf" not in str(raised.value)
+
+
+# Windows's separators, patched in so that the refusal of a name ending in a backslash runs
+# on every platform.
+def test_a_name_ending_in_a_windows_separator_raises(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(_paths, "_SEPARATORS", ("\\", "/"))
+
+    with pytest.raises(ValueError, match=r"^name must end in a file name, not a separator$"):
+        pdf_file("name", "2026\\")
+    with pytest.raises(ValueError, match=r"^file_name must end in a file name, not a separator$"):
+        csv_name("stock", "reports\\", 0.0)

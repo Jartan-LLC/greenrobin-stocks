@@ -25,7 +25,12 @@ from greenrobin_stocks._documents._account_documents.files import (
 )
 from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._documents._keys import read_key
-from greenrobin_stocks._documents._paths import check_directory, check_text, is_inside
+from greenrobin_stocks._documents._paths import (
+    check_directory,
+    check_optional_text,
+    check_text,
+    is_inside,
+)
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     IncompleteResponseError,
@@ -91,7 +96,8 @@ def download_one(
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: An empty input, a ``url`` that isn't ``https`` on a Robinhood host, no
             ``name`` and nothing in ``url`` to name the file from, or a name ending in a
-            separator or with a root, a drive or a ``..`` part; nothing is sent.
+            separator or in ``.pdf`` alone, or with a root, a drive or a ``..`` part; nothing
+            is sent.
     """
     check_text("url", url)
     _check_robinhood_url(url)
@@ -135,21 +141,21 @@ def download_all(
     folder = directory_or_default(dirpath)
     listed = yield from _account_items(state, account_number)
     saved: list[Path] = []
-    for item in _saveable(listed, doctype):
+    for item in _downloads_to_save(listed, doctype):
         content = yield from read_document(state, item.download_url)
         saved.append((yield from blocking(saver(folder / item.name, content))))
     return saved
 
 
 @dataclass(frozen=True)
-class _Saveable:
+class _Download:
     """A checked document's download URL and the file name it is saved under."""
 
     download_url: str
     name: Path
 
 
-def _saveable(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[_Saveable]:
+def _downloads_to_save(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[_Download]:
     """Build and check every kept document before the first download, and return them in order.
 
     Given ``doctype``, each record's ``type`` is read by ``Document``'s rule and only the
@@ -161,19 +167,19 @@ def _saveable(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[
     Raises:
         UnreadableFieldError: A record's ``type`` can't be read, or a kept record holds a
             value a field can't read.
-        IncompleteResponseError: As ``_checked`` raises it, for the first kept document
+        IncompleteResponseError: As ``_to_download`` raises it, for the first kept document
             that fails.
-        UnexpectedResponseError: As ``_checked`` raises it.
+        UnexpectedResponseError: As ``_to_download`` raises it.
     """
     kept = [
         (position, build(Document, item))
         for position, item in listed
         if doctype is None or read_key(Document, item, "type") == doctype
     ]
-    return [_checked(position, document) for position, document in kept]
+    return [_to_download(position, document) for position, document in kept]
 
 
-def _checked(position: int, document: Document) -> _Saveable:
+def _to_download(position: int, document: Document) -> _Download:
     """Return ``document``'s download URL and file name, checking the fields they need in order.
 
     Raises:
@@ -200,7 +206,7 @@ def _checked(position: int, document: Document) -> _Saveable:
     name = Path(all_documents_name(document.created_at.date(), document.type, document.id))
     if not is_inside(name):
         raise _bad_record(document, "a document's type gives a file name with a '..' part")
-    return _Saveable(document.download_url, name)
+    return _Download(document.download_url, name)
 
 
 def _bad_record(document: Document, detail: str) -> UnexpectedResponseError:
@@ -241,20 +247,14 @@ def _check_robinhood_url(url: str) -> None:
         raise ValueError(msg)
 
 
-def _check_optional_text(parameter: str, value: object) -> None:
-    if value is not None and not isinstance(value, str):
-        msg = f"{parameter} must be a str or None, not {type(value).__name__}"
-        raise TypeError(msg)
-
-
 def _check_account_number(account_number: object) -> None:
-    _check_optional_text("account_number", account_number)
+    check_optional_text("account_number", account_number)
     if account_number is not None:
         check_account_number(account_number)
 
 
 def _check_optional_name(parameter: str, value: object) -> None:
-    _check_optional_text(parameter, value)
+    check_optional_text(parameter, value)
     if value is not None:
         check_text(parameter, value)
 
