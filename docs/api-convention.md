@@ -422,6 +422,11 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   - Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
     response) still raises for the whole call.
 - A response value the library can't convert raises an exception that names the field.
+- A record missing a field the call needs, in a response otherwise of the shape the call
+  expects (an instrument or a crypto pair with no id), raises `IncompleteResponseError`, which
+  names the field, unless the call puts a `NoPrice` entry in its place as above. It is a
+  `GreenrobinStocksError`, not a `RequestFailedError`: it has no status to carry, and
+  `except RequestFailedError` doesn't catch it.
 - The reply to a POST that places or cancels an order is the exception, since Robinhood may
   have acted on the POST:
   - A reply with a body that can't be read as an order, or has no order ID, raises
