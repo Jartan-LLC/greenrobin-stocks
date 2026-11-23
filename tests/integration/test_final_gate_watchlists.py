@@ -312,6 +312,7 @@ def test_an_accepted_duplicate_leaves_both_lists_for_the_owner_and_skips_the_res
     assert [method for method, _ in ran.writes()] == ["POST", "POST"]
     assert len(server.lists) == 2
     assert ran.outside[-1] == f"still open: {CREATE}, {DUPLICATE}"
+    assert ran.code == 0
 
 
 def test_a_declined_create_sends_nothing_and_skips_the_rest(

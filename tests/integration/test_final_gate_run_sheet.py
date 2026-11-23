@@ -1,8 +1,9 @@
 """The final-gate run sheet, offline: its steps against the tool's step table, and its content.
 
 The tool reads nothing from the run sheet, so only its ``## Steps`` section is compared, up to
-the next ``##`` heading: a section appended after it changes no step. The file is
-read inside each test, never at import.
+the next ``##`` heading: a section appended after it changes no step. The pick thresholds it
+gives are compared with the constants that hold them. The file is read inside each test,
+never at import.
 """
 
 import re
@@ -11,6 +12,8 @@ from pathlib import Path
 import pytest
 
 from tests.integration.final_gate.command import parse_arguments
+from tests.integration.final_gate.picks import COST_CAP, DAYS_OUT, MIN_BID
+from tests.integration.final_gate.safeguards import STOP_TICKS
 from tests.integration.final_gate.steps import (
     DEPOSIT,
     PRODUCT_ORDER,
@@ -123,6 +126,19 @@ def test_each_step_has_its_purpose_safeguard_session_and_expected_answer(step: S
     for label in NESTED_LABELS:
         nested_line = rf"  - {re.escape(label)}(?: |$)"
         assert any(re.match(nested_line, line) for line in nested), label
+
+
+@pytest.mark.parametrize(
+    "threshold",
+    [
+        f"at least {DAYS_OUT} days out (`DAYS_OUT`)",
+        f"at least ${MIN_BID} (`MIN_BID`)",
+        f"at most ${COST_CAP} (`COST_CAP`)",
+        f"at least {STOP_TICKS} ticks above the ask (`STOP_TICKS`)",
+    ],
+)
+def test_the_run_sheet_gives_each_pick_threshold_as_its_constant_holds_it(threshold: str) -> None:
+    assert threshold in " ".join(read_run_sheet().split())
 
 
 @pytest.mark.parametrize("term", NAMED_TERMS)

@@ -204,11 +204,14 @@ def test_armed_without_resend_passes_the_approved_request_once_and_refuses_its_r
 
 
 def test_armed_keeps_its_identical_resend_by_default() -> None:
-    gate = Gate(io.StringIO(APPROVE), io.StringIO())
+    stdout = io.StringIO()
+    gate = Gate(io.StringIO(APPROVE), stdout)
 
     with gate.armed(deposit_screen()):
         gate.check(deposit_post())
         gate.check(deposit_post())
+
+    assert stdout.getvalue().splitlines().count(SCREEN_OPEN) == 1
 
 
 def test_a_401_resend_of_the_deposit_is_refused_and_nothing_more_is_sent(

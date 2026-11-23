@@ -308,7 +308,9 @@ def run(
 
     Returns:
         0 when the run went through, the XSP buy limit's 4xx rejection included; :data:`STOP_EXIT`
-        when it stopped, or ended with a round trip unfinished or a step failed.
+        when it stopped, or ended with a round trip unfinished or a step failed. A watchlist
+        left still open, such as both lists after an accepted duplicate, doesn't fail the run:
+        the owner deletes it in the app, and the steps it skipped keep the passing tag in place.
 
     Raises:
         BaseException: A Ctrl-C, or an error the run doesn't handle, raised again after the

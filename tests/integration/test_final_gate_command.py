@@ -201,6 +201,7 @@ def test_with_no_session_file_launch_stops_with_the_setup_message_and_sends_noth
         client=client,
         gate=gate,
         clock=FakeClock(),
+        git=no_git,
     )
 
     assert stdout.getvalue().splitlines() == [SETUP_MESSAGE]
@@ -223,6 +224,7 @@ def test_a_full_login_required_stops_with_the_setup_message_and_sends_nothing(
         gate=setup.gate,
         clock=setup.clock,
         login=full_login_required,
+        git=no_git,
     )
 
     assert setup.stdout.getvalue().splitlines() == [SETUP_MESSAGE]
