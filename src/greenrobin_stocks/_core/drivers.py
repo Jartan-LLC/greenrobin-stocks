@@ -137,8 +137,10 @@ def run_sync(state: ClientState, routine: Routine[_T]) -> _T:
     failure: Exception | None = None
     # A thread lock acquired for the routine stays here until the routine is resumed with
     # it: an interrupt in between (Ctrl-C in a REPL) finds it here and releases it, as no
-    # ``finally`` of the routine holds it yet. A signal can still land between ``acquire``
-    # returning and the append.
+    # ``finally`` of the routine holds it yet. A signal can still leave it held in two
+    # windows: between ``acquire`` returning and the append, and between the ``clear``
+    # that hands it over and the routine's ``try``. Clearing after the resume instead would
+    # release it a second time once the routine's ``finally`` has.
     unsent: list[threading.Lock] = []
     try:
         while True:
