@@ -3,7 +3,7 @@ reply and a 401.
 
 On both clients and for each branch kind, each case answers the reads and fails the one POST;
 the method raises the request path's exception, sends that POST once and waits for no retry. A
-failure of the POST after it was sent, but a 4xx refusal, carries the note that the order may
+failure of the POST after it was sent, except a 4xx refusal, carries the note that the order may
 have been placed.
 Each runs inside the leak check with the listing's account numbers, their URLs and the lot ids
 planted, so neither the exception nor any record carries one. A 401 is the one exception: once

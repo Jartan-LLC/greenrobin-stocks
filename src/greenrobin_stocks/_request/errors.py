@@ -261,10 +261,10 @@ class CancelAllError(RequestFailedError):
     failed, they are the open-order read's, with no status, and ``body`` may hold the records
     of the open orders not cancelled.
     A cancel that timed out or got an answer the call can't read may still have gone through:
-    read the open orders to see what is left. The message gives how many cancels failed and the
-    kind of the first failure, and how many open orders weren't cancelled, never an order id. A
-    pickled or copied ``CancelAllError`` keeps its message and attributes but, like any
-    exception, not its ``__cause__``.
+    read the open orders, or for stock orders ``get_all_stock_orders``, to see what is left. The
+    message gives how many cancels failed and the kind of the first failure, and how many open
+    orders weren't cancelled, never an order id. A pickled or copied ``CancelAllError`` keeps its
+    message and attributes but, like any exception, not its ``__cause__``.
 
     Attributes:
         cancelled_ids: The ids of the orders whose cancel Robinhood accepted, in the order

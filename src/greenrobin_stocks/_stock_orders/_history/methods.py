@@ -29,7 +29,7 @@ class SyncMethods(SyncCore):
 
         With no ``account_number``, the history covers every account of the login; with
         one, only that account's orders. Each order's instrument, position and account are
-        its fields; none of them is read.
+        URLs on it; none is requested.
 
         Args:
             account_number: Only this account's orders.
@@ -142,7 +142,7 @@ class AsyncMethods(AsyncCore):
 
         With no ``account_number``, the history covers every account of the login; with
         one, only that account's orders. Each order's instrument, position and account are
-        its fields; none of them is read.
+        URLs on it; none is requested.
 
         Args:
             account_number: Only this account's orders.

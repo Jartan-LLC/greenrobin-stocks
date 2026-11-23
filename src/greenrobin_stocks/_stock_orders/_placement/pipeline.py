@@ -5,7 +5,7 @@ or one account GET), one instrument GET, one quotes GET, and one POST to ``ORDER
 The tick check runs after the instrument read and before the quote read. Nothing is caught:
 each provider's and the request path's exceptions reach the caller as raised, and a POST
 Robinhood refuses or that fails raises after that one POST. A failure of the POST after it
-was sent, but a 4xx refusal, carries a note that the order may have been placed
+was sent, except a 4xx refusal, carries a note that the order may have been placed
 (``post_noting_outcome``). A success reply to the POST is read with ``order_of_reply``: one
 that holds no order with an id raises ``UnexpectedResponseError``, since the order may have
 been placed.
@@ -33,7 +33,8 @@ from greenrobin_stocks._stock_orders._placement.checks import (
 
 # Ends the error an unreadable reply to the POST raises, and is the note on a failure after
 # the POST was sent: each order call draws a new ref_id, so placing it again without checking
-# could place a second order.
+# could place a second order. It repeats _crypto/placement.py's PLACED_NOTE_OUTCOME word for
+# word, and no test pins the two equal: a rewording must change both.
 _PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
@@ -109,7 +110,7 @@ def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockO
     Raises:
         RequestFailedError: Robinhood refused the order or the POST failed, after that one
             POST; ``RequestRefusedError`` carries the status and body. A failure after the POST
-            was sent, but a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
+            was sent, except a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
         UnexpectedResponseError: The success reply has no body, isn't a JSON object, holds a
             value a field can't read, or has no order id. Robinhood may have placed the
             order, so this is a ``RequestFailedError``, and ``body`` holds the reply.
