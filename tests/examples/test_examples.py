@@ -70,10 +70,10 @@ def _dedent(line: str, indent: int) -> str:
     return line[min(indent, leading) :]
 
 
-def python_blocks(markdown: str) -> list[str]:
-    """Return the body of every runnable block in ``markdown``, in file order."""
+def fenced_blocks(markdown: str) -> list[tuple[str, str]]:
+    """Return each fenced block in ``markdown`` as its info string's first word and its body."""
     lines = markdown.splitlines()
-    blocks: list[str] = []
+    blocks: list[tuple[str, str]] = []
     index = 0
     while index < len(lines):
         opening = opening_fence(lines[index])
@@ -87,9 +87,13 @@ def python_blocks(markdown: str) -> list[str]:
             index += 1
         index += 1
         words = info.split()
-        if words and words[0] == "python":
-            blocks.append("".join(body))
+        blocks.append((words[0] if words else "", "".join(body)))
     return blocks
+
+
+def python_blocks(markdown: str) -> list[str]:
+    """Return the body of every runnable block in ``markdown``, in file order."""
+    return [body for word, body in fenced_blocks(markdown) if word == "python"]
 
 
 def example_files(root: Path) -> list[Path]:
@@ -196,3 +200,18 @@ def test_every_replies_key_names_a_block() -> None:
             stale[path] = extra
 
     assert not stale, f"REPLIES keys with no block: {stale}"
+
+
+def test_no_published_python_block_is_left_unrun() -> None:
+    # Sphinx highlights these words as Python, so a block fenced with one looks like an example
+    # but doesn't run.
+    python_words = {"python", "py", "py3", "python3", "pycon", "python-console"}
+    unrun = [
+        f"{file.relative_to(PROJECT_ROOT).as_posix()} ({word})"
+        for file in example_files(PROJECT_ROOT)
+        if file.is_file()
+        for word, _ in fenced_blocks(file.read_text(encoding="utf-8"))
+        if word != "python" and word.lower() in python_words
+    ]
+
+    assert not unrun, f"Python blocks that don't run; fence them `python`: {unrun}"
