@@ -215,6 +215,19 @@ class StalledWrites(SyncStream):
         raise httpcore2.WriteTimeout("timed out")
 
 
+class FailingWrites(AsyncStream):
+    """An ``AsyncClient`` stream whose writes fail once ``failing`` is set; reads still wait."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.failing = False
+
+    async def write(self, buffer: bytes, timeout: float | None = None) -> None:  # noqa: ASYNC109 -- httpcore2's AsyncNetworkStream signature
+        if self.failing:
+            raise httpcore2.WriteError("synthetic")
+        await super().write(buffer, timeout)
+
+
 def peer(
     kind: Kind,
     *,
@@ -689,6 +702,42 @@ def test_closing_a_clients_connection_whose_peer_takes_no_writes_ends_at_the_wri
     run_sync(side.state, close_connection(connection, 1000, ""))
 
     assert stream.timeouts == [_write_bound(side.state)]
+    assert stream.closes >= 1
+
+
+@pytest.mark.parametrize("read_first", [True, False], ids=["while-a-read-waits", "before-any-read"])
+def test_an_async_send_that_fails_raises_and_so_does_the_next_wait(read_first: bool):
+    # GIVEN an AsyncClient connection whose peer sends nothing
+    stream = FailingWrites()
+    side = peer("async", stream=stream)
+
+    def routine() -> Routine[list[object]]:
+        connection = yield from opened(side.state)
+        if read_first:
+            # A wait that ends at its bound leaves httpx2's read pending.
+            assert (yield from receive_message(connection, BOUND)) is Quiet.SILENT
+        stream.failing = True
+        outcomes: list[object] = []
+        try:
+            # WHEN a send fails on the transport
+            try:
+                yield from send_message(connection, '{"type":"KEEPALIVE","channel":0}')
+            except WebSocketNetworkError as exc:
+                outcomes.append(type(exc))
+            try:
+                outcomes.append((yield from receive_message(connection, BOUND)))
+            except WebSocketNetworkError as exc:
+                outcomes.append(type(exc))
+        finally:
+            stream.failing = False
+            yield from close_connection(connection, 1000, "")
+        return outcomes
+
+    async def bounded() -> list[object]:
+        return await asyncio.wait_for(run_async(side.state, routine()), LIMIT)
+
+    # THEN the send raises, and so does the next wait, rather than waiting out its bound
+    assert asyncio.run(bounded()) == [WebSocketNetworkError, WebSocketNetworkError]
     assert stream.closes >= 1
 
 

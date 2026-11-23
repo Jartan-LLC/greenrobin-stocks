@@ -431,6 +431,8 @@ class AsyncConnection:
         self._inbox: asyncio.Queue[_Item] = asyncio.Queue(maxsize=1)
         self._stopped = asyncio.Event()
         self._failure: Exception | None = None
+        # A failed send's error, raised once the message the holder handed on is taken.
+        self._lost: WebSocketNetworkError | None = None
         self._closed = False
         self._holding = False
         self._holder = asyncio.get_running_loop().create_task(self._hold())
@@ -466,7 +468,7 @@ class AsyncConnection:
         if self._failure is not None:
             raise self._failure
         if self._inbox.empty():
-            return None
+            return None if self._lost is None else self._accept(self._lost)
         return self._accept(self._inbox.get_nowait())
 
     def _accept(self, item: _Item) -> str:
@@ -525,9 +527,18 @@ class AsyncConnection:
             raise
 
     async def send(self, message: str) -> None:
-        """Send ``message`` as one text frame."""
+        """Send ``message`` as one text frame.
+
+        Raises:
+            WebSocketNetworkError: The write failed, so httpx2 closed the session; every
+                later wait raises it too.
+        """
         try:
             await self._session.send_text(message)
+        except WebSocketNetworkError as exc:
+            # httpx2's reader reports the end only if its read had begun before the close.
+            self._lost = exc
+            raise
         except Exception:
             raise
         except BaseException:
