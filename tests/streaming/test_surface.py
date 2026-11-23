@@ -32,6 +32,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core import REMOVED_NAMES, ClientState
 from greenrobin_stocks._market_data import Symbols
+from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from greenrobin_stocks._models.base import Model, declared_fields
 from greenrobin_stocks._streaming.protocol import KEEPALIVE_EVERY, KEEPALIVE_TIMEOUT, SILENT_SECONDS
 from tests.convention import assert_follows_convention
@@ -258,10 +259,14 @@ def test_the_prose_repeats_the_protocols_bounds():
         return " ".join(text.split())
 
     stream_quotes = flat(inspect.getdoc(Client.stream_quotes) or "")
+    async_stream_quotes = flat(inspect.getdoc(AsyncClient.stream_quotes) or "")
     timeout = flat(inspect.getdoc(QuoteStreamTimeoutError) or "")
     page = flat(ERROR_HANDLING_PAGE.read_text(encoding="utf-8"))
 
     assert f"its own every {KEEPALIVE_EVERY} seconds" in stream_quotes
+    assert f"one quotes request per {QUOTES_BATCH} symbols" in stream_quotes
+    assert f"arrives for {SILENT_SECONDS} seconds" in stream_quotes
+    assert f"arrives for {SILENT_SECONDS} seconds" in async_stream_quotes
     assert f"a {KEEPALIVE_TIMEOUT}-second keepalive timeout" in timeout
     assert f"for `seconds` ({SILENT_SECONDS})" in page
     assert f"a {KEEPALIVE_TIMEOUT}-second keepalive timeout" in page
