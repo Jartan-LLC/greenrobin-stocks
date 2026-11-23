@@ -88,7 +88,7 @@ PRICE_RULE = (
 )
 SETTLEMENT_RULE = (
     "Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order "
-    "settles; no recorded answer confirms it."
+    "settles. No response from this endpoint has been checked yet."
 )
 
 

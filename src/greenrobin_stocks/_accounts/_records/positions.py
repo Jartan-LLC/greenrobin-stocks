@@ -82,7 +82,7 @@ class StockPosition(Model):
             program.
         validated_short_quantity: The validated short quantity.
         avg_cost_affected_reason: Why the average cost was affected: a list of strings, or
-            ``None`` when Robinhood sends null, as it does for most positions.
+            ``None`` when Robinhood sends null.
         has_selectable_lots: Whether the position has tax lots to choose from.
         custom_tax_lot_selection_eligible: Whether tax lots can be chosen when selling.
         is_primary_account: Whether the account is the login's primary account.
