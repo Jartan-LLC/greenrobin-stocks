@@ -577,11 +577,13 @@ tab with step 19's values, except Environment name `pypi`; this form has no proj
 It comes this late so that the first upload it allows is step 25's tag, behind step 11's
 reviewer.
 
-#### 25. Run the live tests and push the tag
+#### 25. Run the live tests, the drift check and the final gate, then push the tag
 
-Follow [Cut a release](#cut-a-release) step 6, the live tests, and step 7, the tag,
-for `v4.0.0`. Step 7's `<PR number>` is the pull request whose merge commit the passing dry run
-rehearsed, so the tag goes on that commit whether or not `main` has moved since.
+Follow [Cut a release](#cut-a-release) step 6, the live tests, the drift check and the
+final-gate run, and step 7, the tag, for `v4.0.0`. 4.0.0 changes order placement, transfers,
+login and the request path, so step 6's final-gate run applies to it. Step 7's `<PR number>`
+is the pull request whose merge commit the passing dry run rehearsed, so the tag goes on that
+commit whether or not `main` has moved since.
 
 #### 26. Approve the `pypi` deployment
 
