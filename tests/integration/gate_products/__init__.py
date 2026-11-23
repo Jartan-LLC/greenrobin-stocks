@@ -10,4 +10,7 @@ place one buy limit, re-read an order's state and cancel it. The tool owns the r
 the price, takes every safeguard, shows the request on the approval screen and confirms the
 cancel; a step adds no output of its own. Modules run in name order; with none, the tool's
 product step reads ``skipped, no product step``.
+
+4.0.0 ships no module here, since the library places no futures or event-contract order: its
+product step always skips, and enabling a product on the account changes nothing at the gate.
 """
