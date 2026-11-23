@@ -12,7 +12,7 @@ import queue
 import signal
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from types import FrameType
 from typing import Literal, TypeVar
@@ -42,6 +42,7 @@ from greenrobin_stocks._core import (
     send_message,
     set_clock,
 )
+from greenrobin_stocks._core import connection as connection_module
 from greenrobin_stocks._request.attempt import build_request
 from greenrobin_stocks._request.errors import RequestRefusedError
 from greenrobin_stocks._request.judge import json_result
@@ -337,6 +338,86 @@ def test_an_opening_answered_with_a_redirect_returns_it_and_sends_nothing_to_its
     # only to the stream's address
     assert run(kind, state, routine()) == 302
     assert [str(request.url) for request in sent] == [STREAM_URL]
+
+
+class Body(httpx2.SyncByteStream, httpx2.AsyncByteStream):
+    """A 101's body that counts its closes; a mock transport's own body arrives closed."""
+
+    def __init__(self) -> None:
+        self.closes = 0
+
+    def __iter__(self) -> Iterator[bytes]:
+        yield b""
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        yield b""
+
+    def close(self) -> None:
+        self.closes += 1
+
+    async def aclose(self) -> None:
+        self.closes += 1
+
+
+def opening_with_body(kind: Kind) -> tuple[ClientState, SyncStream | AsyncStream, Body]:
+    """A logged-in client of ``kind`` whose opening gets a 101 with a ``Body``."""
+    stream = SyncStream() if kind == "sync" else AsyncStream()
+    body = Body()
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(101, stream=body, extensions={"network_stream": stream})
+
+    client = build_client(Client if kind == "sync" else AsyncClient, handler=handler)
+    return client._state, stream, body
+
+
+def test_a_client_connection_that_fails_to_build_closes_the_101_and_its_receive_thread(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # GIVEN a 101 whose connection can't start its pump thread, as when threads run out,
+    # after httpx2's session has started its receive thread, which isn't a daemon
+    state, stream, body = opening_with_body("sync")
+    assert isinstance(stream, SyncStream)
+    started: list[threading.Thread] = []
+    start = threading.Thread.start
+
+    def refuse_the_pump(thread: threading.Thread) -> None:
+        if thread.name == "greenrobin-stocks-pump":
+            raise RuntimeError("can't start new thread")
+        started.append(thread)
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", refuse_the_pump)
+    try:
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            run("sync", state, opened(state))
+
+        # THEN the 101 is closed and the receive thread has ended
+        assert body.closes == 1
+        [receiver] = [thread for thread in started if "_background_receive" in thread.name]
+        assert not receiver.is_alive()
+    finally:
+        # Ends a read left blocked, so a failing run doesn't keep the process alive.
+        stream.close()
+
+
+def test_an_asyncclient_connection_that_fails_to_build_closes_the_101(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # GIVEN a 101 whose connection fails as it's built, before its holder task, which runs
+    # httpx2's receive, exists
+    state, _, body = opening_with_body("async")
+
+    def refuse(*args: object, **kwargs: object) -> object:
+        raise RuntimeError("no session")
+
+    monkeypatch.setattr(connection_module, "AsyncWebSocketSession", refuse)
+
+    with pytest.raises(RuntimeError, match="no session"):
+        run("async", state, opened(state))
+
+    # THEN the 101 is closed
+    assert body.closes == 1
 
 
 # Messages

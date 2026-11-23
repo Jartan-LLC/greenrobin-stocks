@@ -215,7 +215,12 @@ class SyncConnection:
             cast("Any", self._reads), response=response, keepalive_ping_interval_seconds=None
         )
         self._session.__enter__()
-        threading.Thread(target=self._pump, name="greenrobin-stocks-pump", daemon=True).start()
+        try:
+            threading.Thread(target=self._pump, name="greenrobin-stocks-pump", daemon=True).start()
+        except BaseException:
+            # The session's receive thread is running, and it isn't a daemon: closing ends it.
+            self.close(NORMAL_CLOSURE, "")
+            raise
 
     def _pump(self) -> None:
         while True:
@@ -513,10 +518,10 @@ def open_sync(
         return response
     try:
         stream = _network_stream(response, request)
+        return SyncConnection(cast("_SyncStream", stream), response)
     except BaseException:
         response.close()
         raise
-    return SyncConnection(cast("_SyncStream", stream), response)
 
 
 async def open_async(
@@ -537,7 +542,7 @@ async def open_async(
         return response
     try:
         stream = _network_stream(response, request)
+        return AsyncConnection(cast("_AsyncStream", stream), response)
     except BaseException:
         await response.aclose()
         raise
-    return AsyncConnection(cast("_AsyncStream", stream), response)
