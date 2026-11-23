@@ -34,7 +34,7 @@ from greenrobin_stocks._stock_orders._placement.checks import (
 # Ends the error an unreadable reply to the POST raises, and is the note on a failure after
 # the POST was sent: each order call draws a new ref_id, so placing it again without checking
 # could place a second order. It repeats _crypto/placement.py's PLACED_NOTE_OUTCOME word for
-# word, and no test pins the two equal: a rewording must change both.
+# word, and a test pins the two equal: a rewording must change both.
 _PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"

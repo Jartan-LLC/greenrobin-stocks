@@ -23,8 +23,10 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._crypto.placement import PLACED_NOTE_OUTCOME
 from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._stock_orders._history import ORDERS_URL
+from greenrobin_stocks._stock_orders._placement import pipeline
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.leak_check import leak_check
@@ -230,6 +232,10 @@ def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_place
     assert type(raised.value) is kind
     assert notes(raised.value) == [PLACED_NOTE]
     assert requests(http) == PLACEMENT_REQUESTS
+
+
+def test_the_placed_order_note_is_the_crypto_order_note():
+    assert pipeline._PLACED_OUTCOME == PLACED_NOTE_OUTCOME
 
 
 @pytest.mark.parametrize(("reply", "kind"), NOT_PLACED)
