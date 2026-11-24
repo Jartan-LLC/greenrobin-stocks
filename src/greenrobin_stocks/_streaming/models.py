@@ -69,19 +69,6 @@ class StockQuoteUpdate(Model):
     field can hold: it raises ``UnreadableFieldError`` and ends the stream. Every key of
     the event stays reachable through ``.raw``.
 
-    Example:
-        >>> from decimal import Decimal
-        >>> from greenrobin_stocks._streaming.models import update_from_event
-        >>> event = {"eventType": "Quote", "eventSymbol": "AAPL", "bidPrice": Decimal("150.1250"),
-        ...          "bidSize": 3, "askPrice": "NaN", "bidTime": 1700000000000}
-        >>> update = update_from_event(event)
-        >>> update.symbol, update.bid_price, update.bid_size, update.ask_price
-        ('AAPL', Decimal('150.1250'), 3, None)
-        >>> update.bid_time.isoformat()
-        '2023-11-14T22:13:20+00:00'
-        >>> update.raw is event
-        True
-
     Attributes:
         symbol: The ticker the update is for.
         bid_price: The best bid.
@@ -106,6 +93,19 @@ def update_from_event(event: Mapping[str, Any]) -> StockQuoteUpdate:
 
     The event is read through the model base under the model's field names, so conversion
     and its errors are the base's.
+
+    Example:
+        >>> from decimal import Decimal
+        >>> from greenrobin_stocks._streaming.models import update_from_event
+        >>> event = {"eventType": "Quote", "eventSymbol": "AAPL", "bidPrice": Decimal("150.1250"),
+        ...          "bidSize": 3, "askPrice": "NaN", "bidTime": 1700000000000}
+        >>> update = update_from_event(event)
+        >>> update.symbol, update.bid_price, update.bid_size, update.ask_price
+        ('AAPL', Decimal('150.1250'), 3, None)
+        >>> update.bid_time.isoformat()
+        '2023-11-14T22:13:20+00:00'
+        >>> update.raw is event
+        True
 
     Args:
         event: One event of a ``FEED_DATA`` message, as decoded.

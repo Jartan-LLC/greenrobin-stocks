@@ -781,7 +781,10 @@ def test_closing_a_clients_connection_whose_peer_went_silent_ends_httpx2s_read(
     connection = SyncConnection(stream, httpx2.Response(101), write_timeout=None)
     deadline = time.monotonic() + LIMIT
     while not _in_recv(stream):
-        assert time.monotonic() < deadline, "httpx2's read never reached the socket"
+        assert time.monotonic() < deadline, (
+            "no thread reached the .recv( line of httpcore2's SyncStream.read: either httpx2's"
+            " read never started, or httpcore2's read changed shape (see _in_recv)"
+        )
         time.sleep(0.01)
     holding = [t for t in threading.enumerate() if t not in before and not t.daemon]
     assert holding, "no thread that would hold the process at exit reads the stream"
