@@ -261,19 +261,30 @@ class Resubscriber:
     Each client has its own scripted stream and a ``HeldClock``, so a read after a pause
     ends only by a message, an end or a stop. A pause moves that clock by its length, as a
     real one passes, and the server meanwhile sends what ``during`` gives for it: a close
-    frame, one update, or nothing.
+    frame, one update, or nothing. The subscription at index ``opening_ends``, if any, gets
+    a close frame in place of the handshake, so its opening raises.
     """
 
-    def __init__(self, http: HttpMock, during: Callable[[int], str]) -> None:
+    def __init__(
+        self, http: HttpMock, during: Callable[[int], str], opening_ends: int | None = None
+    ) -> None:
         self._http = http
         self._during = during
+        self._opening_ends = opening_ends
         self.runs: list[Subscriber] = []
         self.sent_before_pause: list[str] = []
 
     def stream_quotes(self, input_symbols: str) -> QuoteStream:
         run = new_subscriber("Client", self._http)
+        ends = len(self.runs) == self._opening_ends
         self.runs.append(run)
-        run.prepare((input_symbols,))
+        if ends:
+            symbols = (input_symbols,)
+            run.http.get(messages.QUOTES_URL, json=messages.quotes_answer(symbols))
+            run.http.get(messages.TOKEN_URL, json=messages.token_answer())
+            run.stream.close(CLOSE_CODE)
+        else:
+            run.prepare((input_symbols,))
         run.subscribe(input_symbols)
         run.hold()
         return run.sync_quotes()
@@ -337,7 +348,10 @@ class ProbeRun(Protocol):
     """Runs the probe on a new stand-in; ``during`` says what the server does per pause."""
 
     def __call__(
-        self, during: Callable[[int], str], opening_seconds: float = 0.0
+        self,
+        during: Callable[[int], str],
+        opening_seconds: float = 0.0,
+        opening_ends: int | None = None,
     ) -> ProbeResult: ...
 
 
@@ -347,8 +361,12 @@ def probe(http: HttpMock, monkeypatch: pytest.MonkeyPatch) -> Iterator[ProbeRun]
     runs: list[Resubscriber] = []
     now = [0.0]
 
-    def run(during: Callable[[int], str], opening_seconds: float = 0.0) -> ProbeResult:
-        resubscriber = Resubscriber(http, during)
+    def run(
+        during: Callable[[int], str],
+        opening_seconds: float = 0.0,
+        opening_ends: int | None = None,
+    ) -> ProbeResult:
+        resubscriber = Resubscriber(http, during, opening_ends)
         runs.append(resubscriber)
 
         def subscribe(input_symbols: str) -> QuoteStream:
@@ -423,6 +441,21 @@ def test_the_probe_starts_no_pause_that_would_end_past_its_bound(probe: ProbeRun
     assert len(run.resubscriber.runs) == len(streaming.PROBE_PAUSES) - 1
     assert streaming.probe_lines(run.results)[-1] == (
         "quiet stream: longest survived 165 s; first ended none"
+    )
+
+
+def test_a_stream_ended_during_an_opening_is_that_pauses_end_and_the_probes_last(
+    probe: ProbeRun,
+):
+    # GIVEN a server that ends the third subscription during its opening
+    run = probe(lambda seconds: "update", opening_ends=2)
+
+    # THEN the pauses before it are reported, then its end, and no later pause ran
+    end = f"QuoteStreamEndedError robinhood {CLOSE_CODE} at the opening"
+    assert [(r.seconds, r.end) for r in run.results] == [(45, None), (75, None), (105, end)]
+    assert len(run.resubscriber.runs) == 3
+    assert streaming.probe_lines(run.results)[-1] == (
+        f"quiet stream: longest survived 75 s; first ended 105 s: {end}"
     )
 
 

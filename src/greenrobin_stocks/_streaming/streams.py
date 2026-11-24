@@ -155,12 +155,7 @@ class QuoteStream(Iterator[StockQuoteUpdate]):
     """
 
     def __init__(self, state: ClientState, subscription: Subscription) -> None:
-        """Hold an open subscription of the client whose state is ``state``.
-
-        Args:
-            state: The state of the client that opened it.
-            subscription: The open subscription.
-        """
+        """Hold the subscription ``Client.stream_quotes`` opened, with its client's state."""
         self._feed = _Feed(state, subscription)
 
     def __next__(self) -> StockQuoteUpdate:
@@ -226,12 +221,7 @@ class AsyncQuoteStream(AsyncIterator[StockQuoteUpdate]):
     """
 
     def __init__(self, state: ClientState, subscription: Subscription) -> None:
-        """Hold an open subscription of the client whose state is ``state``.
-
-        Args:
-            state: The state of the client that opened it.
-            subscription: The open subscription.
-        """
+        """Hold the subscription ``AsyncClient.stream_quotes`` opened, with its client's state."""
         self._feed = _Feed(state, subscription)
 
     async def __anext__(self) -> StockQuoteUpdate:

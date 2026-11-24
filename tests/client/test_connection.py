@@ -2,14 +2,16 @@
 
 Each opening goes through the client's own httpx2 client, the one ``http_client=`` passed
 in: a ``MockTransport`` answers 101 with a fake network stream that speaks WebSocket frames
-(wsproto, server side). No test opens a socket, and none waits on the wall clock for a
-bound: a bound runs on ``FakeClock``, whose waits end at once, or on ``HeldClock``, whose
-waits don't end, so that a wait ends only by a message, a stop or a cancellation.
+(wsproto, server side). No test waits on the wall clock for a bound: a bound runs on
+``FakeClock``, whose waits end at once, or on ``HeldClock``, whose waits don't end, so that
+a wait ends only by a message, a stop or a cancellation. One case opens a loopback socket,
+since what it shows, a read blocked on a socket that another thread closes, no fake has.
 """
 
 import asyncio
 import queue
 import signal
+import socket
 import threading
 import time
 from collections.abc import AsyncIterator, Iterator
@@ -128,6 +130,9 @@ class SyncStream(Script):
     def close(self) -> None:
         self.closes += 1
         self._reads.put(b"")
+
+    def get_extra_info(self, info: str) -> object:
+        return None
 
 
 class AsyncStream(Script):
@@ -727,6 +732,51 @@ def test_closing_a_clients_connection_whose_peer_takes_no_writes_ends_at_the_wri
 
     assert stream.timeouts == [_write_bound(side.state)]
     assert stream.closes >= 1
+
+
+@pytest.fixture
+def silent_peer() -> Iterator[tuple[str, int]]:
+    """A loopback server that accepts one connection, then neither reads nor closes.
+
+    Yields its address. It closes its end on teardown, which ends a read left blocked, so a
+    failing run doesn't keep the process alive.
+    """
+    listener = socket.create_server(("127.0.0.1", 0))
+    accepted: list[socket.socket] = []
+    server = threading.Thread(target=lambda: accepted.append(listener.accept()[0]), daemon=True)
+    server.start()
+    try:
+        yield "127.0.0.1", listener.getsockname()[1]
+    finally:
+        server.join(LIMIT)
+        for peer_end in accepted:
+            peer_end.close()
+        listener.close()
+
+
+def test_closing_a_clients_connection_whose_peer_went_silent_ends_httpx2s_read(
+    silent_peer: tuple[str, int],
+):
+    # GIVEN httpx2's read, on a thread that isn't a daemon, blocked on a peer that sends
+    # nothing, over httpcore2's own network stream: the suite's mock stands in for httpx2's
+    # transport, so the 101 that would carry the stream is built here
+    before = set(threading.enumerate())
+    stream = httpcore2.SyncBackend().connect_tcp(*silent_peer)
+    connection = SyncConnection(stream, httpx2.Response(101), write_timeout=None)
+    reads = connection._reads
+    with reads.changed:
+        assert reads.changed.wait_for(lambda: reads.reading, LIMIT)
+    # The read is marked just before it enters the socket: this lets it get there.
+    time.sleep(0.1)
+
+    # WHEN the connection is closed
+    connection.close(1000, "")
+
+    # THEN every thread it started that would hold the process at exit has ended
+    holding = [t for t in threading.enumerate() if t not in before and not t.daemon]
+    for thread in holding:
+        thread.join(LIMIT)
+    assert [thread.name for thread in holding if thread.is_alive()] == []
 
 
 def test_an_async_send_the_peer_never_takes_fails_at_the_write_bound_and_later_waits_raise():

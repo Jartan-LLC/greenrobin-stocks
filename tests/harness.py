@@ -174,6 +174,9 @@ class _SyncWire:
             self._unread.append(b"")
             self._changed.notify_all()
 
+    def get_extra_info(self, info: str) -> object:
+        return None
+
 
 class _AsyncWire:
     """An ``AsyncClient``'s network stream: each read awaits the script's next one."""

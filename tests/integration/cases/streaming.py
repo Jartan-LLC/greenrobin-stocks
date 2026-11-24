@@ -121,7 +121,8 @@ class PauseResult:
     Attributes:
         seconds: The pause, in which the client neither sent nor read.
         end: ``None`` when the stream survived it; else the exception's class name, with
-            ``how`` and the close code when it carries them.
+            ``how`` and the close code when it carries them, then ``at the opening`` when
+            the subscription's opening raised it, so the pause never ran.
     """
 
     seconds: int
@@ -162,7 +163,8 @@ def probe_quiet_stream(client: Client) -> list[PauseResult]:
 
     Returns:
         One result per pause run, shortest first; a pause that would end past
-        ``PROBE_BOUND_SECONDS`` from the start isn't run, nor any after it.
+        ``PROBE_BOUND_SECONDS`` from the start isn't run, nor any after it. A stream that
+        ends during its subscription's opening gives the last result.
 
     Raises:
         Exception: What a subscription's opening, or a read, raised other than the stream
@@ -173,7 +175,12 @@ def probe_quiet_stream(client: Client) -> list[PauseResult]:
     for seconds in PROBE_PAUSES:
         if elapsed() - started + seconds + PROBE_READ_SECONDS > PROBE_BOUND_SECONDS:
             break
-        with client.stream_quotes(LIVE_SYMBOL) as stream:
+        try:
+            stream = client.stream_quotes(LIVE_SYMBOL)
+        except QuoteStreamError as exc:
+            results.append(PauseResult(seconds, f"{_end(exc)} at the opening"))
+            break
+        with stream:
             pause(seconds)
             results.append(PauseResult(seconds, _read_after_pause(stream)))
     return results

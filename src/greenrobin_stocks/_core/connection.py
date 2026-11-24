@@ -29,8 +29,10 @@ on a clock whose waits end at once.
 import asyncio
 import base64
 import collections
+import contextlib
 import enum
 import secrets
+import socket
 import threading
 from collections.abc import Sequence
 from typing import Any, Protocol, TypeAlias, cast
@@ -128,6 +130,7 @@ class _SyncStream(Protocol):
     def read(self, max_bytes: int, timeout: float | None = None) -> bytes: ...
     def write(self, buffer: bytes, timeout: float | None = None) -> None: ...
     def close(self) -> None: ...
+    def get_extra_info(self, info: str) -> Any: ...
 
 
 class _AsyncStream(Protocol):
@@ -174,7 +177,17 @@ class _SyncReads:
             raise httpcore2.WriteError(str(exc)) from exc
 
     def close(self) -> None:
-        """Close the stream."""
+        """Shut the stream's socket down, then close the stream.
+
+        httpx2's session reads on a worker thread that isn't a daemon, so the interpreter
+        waits for it at exit, and closing a socket doesn't end a read another thread is
+        blocked in. Without the shutdown, a peer gone silent would hold that read, and the
+        process, until it sends or closes TCP. A socket already closed is left as it is.
+        """
+        sock = self._stream.get_extra_info("socket")
+        if isinstance(sock, socket.socket):
+            with contextlib.suppress(OSError):
+                sock.shutdown(socket.SHUT_RDWR)
         self._stream.close()
 
 
