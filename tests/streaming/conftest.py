@@ -9,8 +9,7 @@ read and close it, the ``AsyncClient`` side through this fixture's own ``asyncio
 registers the lookup's and the token read's answers and scripts the server's handshake.
 
 ``HeldClock`` holds every wait until the case releases it, so a wait ends only by a
-message, a stop or a cancellation: the concurrency cases use it. No harness or
-``tests/conftest.py`` edit.
+message, a stop or a cancellation: the concurrency cases use it.
 """
 
 import asyncio

@@ -201,6 +201,8 @@ def receive_message(connection: Connection, seconds: float) -> Routine[Received]
             (``closed_over_bound``). Each later wait raises it again.
         httpx2.websockets.WebSocketNetworkError: The transport failed; each later wait
             raises it again.
+        httpx2.websockets.WebSocketInvalidTypeReceived: The server sent a frame that isn't
+            text; each later wait raises it again.
     """
     answer = yield ReceiveEffect(connection, seconds)
     return cast("Received", answer)
