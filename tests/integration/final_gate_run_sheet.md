@@ -656,9 +656,13 @@ closing line:
   exception type, then its `how` and close code when it carries them:
   `QuoteStreamEndedError robinhood <code>` is Robinhood closing the stream with that close
   code, and `QuoteStreamTimeoutError` means no message of any kind arrived for 150 seconds.
+- `quiet stream: <n> s ended: <end> at the opening`: that subscription's opening raised, so
+  its pause never ran and the probe stops there.
 - `quiet stream: longest survived <n> s; first ended <n> s: <end>`, with `none` for either
   when no pause gives one. When every pause up to the longest survived and every later one
-  ended, Robinhood's cutoff for a quiet client lies between those two.
+  ended, Robinhood's cutoff for a quiet client lies between those two. An end at the opening
+  says nothing about the cutoff: with `first ended` at the opening, the cutoff is only known
+  to be past the longest pause that survived.
 
 During a pause the client neither sends nor reads, so SPY's messages back up unread: httpx2
 queues a bounded number, then stops reading the socket. An end after a long pause may therefore

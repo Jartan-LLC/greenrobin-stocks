@@ -9,9 +9,11 @@ since what it shows, a read blocked on a socket that another thread closes, no f
 """
 
 import asyncio
+import linecache
 import queue
 import signal
 import socket
+import sys
 import threading
 import time
 from collections.abc import AsyncIterator, Iterator
@@ -754,6 +756,20 @@ def silent_peer() -> Iterator[tuple[str, int]]:
         listener.close()
 
 
+def _in_recv(stream: httpcore2.NetworkStream) -> bool:
+    """Whether a thread is blocked in the ``recv`` call of httpcore2's sync ``stream``.
+
+    A thread whose innermost frame is on that line is inside the call: CPython hands the GIL
+    to another thread at calls and loop jumps, not between the loads before ``recv``, and
+    ``recv`` releases it while it waits.
+    """
+    read = type(stream).read.__code__
+    return any(
+        frame.f_code is read and ".recv(" in linecache.getline(read.co_filename, frame.f_lineno)
+        for frame in sys._current_frames().values()
+    )
+
+
 def test_closing_a_clients_connection_whose_peer_went_silent_ends_httpx2s_read(
     silent_peer: tuple[str, int],
 ):
@@ -763,17 +779,17 @@ def test_closing_a_clients_connection_whose_peer_went_silent_ends_httpx2s_read(
     before = set(threading.enumerate())
     stream = httpcore2.SyncBackend().connect_tcp(*silent_peer)
     connection = SyncConnection(stream, httpx2.Response(101), write_timeout=None)
-    reads = connection._reads
-    with reads.changed:
-        assert reads.changed.wait_for(lambda: reads.reading, LIMIT)
-    # The read is marked just before it enters the socket: this lets it get there.
-    time.sleep(0.1)
+    deadline = time.monotonic() + LIMIT
+    while not _in_recv(stream):
+        assert time.monotonic() < deadline, "httpx2's read never reached the socket"
+        time.sleep(0.01)
+    holding = [t for t in threading.enumerate() if t not in before and not t.daemon]
+    assert holding, "no thread that would hold the process at exit reads the stream"
 
     # WHEN the connection is closed
     connection.close(1000, "")
 
     # THEN every thread it started that would hold the process at exit has ended
-    holding = [t for t in threading.enumerate() if t not in before and not t.daemon]
     for thread in holding:
         thread.join(LIMIT)
     assert [thread.name for thread in holding if thread.is_alive()] == []
