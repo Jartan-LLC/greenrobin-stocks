@@ -236,7 +236,7 @@ def test_a_docstring_gives_a_pair_increment_too_long_to_write_to_the_data_error(
     assert "decimal places" not in value_error
     assert "increment with too many" not in value_error
     assert data_error.startswith(f"Robinhood's {named} data can't place the order")
-    assert name not in LIMIT or "no quote" not in raises
+    assert name not in LIMIT or "quote" not in raises
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

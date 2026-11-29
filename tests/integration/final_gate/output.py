@@ -92,6 +92,15 @@ class Screen:
     cancel_at_once: bool
     cancelled_by: str | None = None
 
+    def __post_init__(self) -> None:
+        """Refuse a screen that says both that the order is cancelled at once and left resting.
+
+        Raises:
+            ValueError: If ``cancel_at_once`` is true and ``cancelled_by`` names a step.
+        """
+        if self.cancel_at_once and self.cancelled_by is not None:
+            raise ValueError("a screen's order is cancelled at once or by a later step, not both")
+
 
 @dataclass(frozen=True)
 class OrderCall:
