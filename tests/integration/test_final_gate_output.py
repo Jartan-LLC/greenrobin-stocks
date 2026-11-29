@@ -307,6 +307,26 @@ def test_a_screen_cancelled_at_once_cant_also_name_a_later_step() -> None:
         Screen("s", "cash", ACCOUNT, None, cancel_at_once=True, cancelled_by="crypto API cancel")
 
 
+def test_request_screen_names_the_later_step_that_cancels_a_resting_order() -> None:
+    gate_screen = Screen(
+        step="crypto API limit buy",
+        account_type="cash",
+        account_number=ACCOUNT,
+        most_cost=Decimal("0.50"),
+        cancel_at_once=False,
+        cancelled_by="crypto API cancel",
+    )
+
+    lines = request_screen(order_request(), gate_screen)
+
+    assert lines[5:] == [
+        "most it can cost: 0.50",
+        "it rests until the crypto API cancel step cancels it",
+        PROMPT,
+        CLOSE,
+    ]
+
+
 @pytest.mark.parametrize(
     ("outcome", "expected"),
     [

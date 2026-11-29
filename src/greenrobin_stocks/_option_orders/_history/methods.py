@@ -136,7 +136,7 @@ class SyncMethods(SyncCore):
                 ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
                 session is renewed. A success reply that can't be read as an order, or is a
                 non-empty object with no order id, raises ``UnexpectedResponseError`` with the
-                status and the reply as ``body``. After that, or after a timeout, a dropped
+                status and the reply as ``body``. In that case, or after a timeout, a dropped
                 connection or a 5xx once the POST was sent, the cancel may have been accepted,
                 so re-read the order rather than cancel it again.
         """
@@ -314,7 +314,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
                 session is renewed. A success reply that can't be read as an order, or is a
                 non-empty object with no order id, raises ``UnexpectedResponseError`` with the
-                status and the reply as ``body``. After that, or after a timeout, a dropped
+                status and the reply as ``body``. In that case, or after a timeout, a dropped
                 connection or a 5xx once the POST was sent, the cancel may have been accepted,
                 so re-read the order rather than cancel it again.
         """
