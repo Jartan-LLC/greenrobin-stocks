@@ -448,7 +448,7 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             One entry per distinct symbol, in the order first asked: its pair, or
-            ``UnknownSymbol``.
+            ``UnknownSymbol``. ``[]``, with nothing sent, for an empty iterable.
 
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
