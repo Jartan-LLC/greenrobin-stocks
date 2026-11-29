@@ -37,8 +37,9 @@ class SyncMethods(SyncCore):
         a ``str`` or an ``int``, sent exactly as given, and must be greater than zero; a ``float``
         or a ``bool`` raises ``TypeError``.
 
-        A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
-        collar (``preset_percent_limit`` ``"0.05"``).
+        A market buy is sent as a limit order at the ask rounded up to its increment, with
+        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
+        doesn't raise the price itself.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close instead of resting and
@@ -116,8 +117,9 @@ class SyncMethods(SyncCore):
         a ``str`` or an ``int``, sent exactly as given, and must be greater than zero; a ``float``
         or a ``bool`` raises ``TypeError``.
 
-        A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
-        collar (``preset_percent_limit`` ``"0.05"``).
+        A market buy is sent as a limit order at the ask rounded up to its increment, with
+        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
+        doesn't raise the price itself.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close instead of resting and
@@ -197,8 +199,9 @@ class SyncMethods(SyncCore):
         exactly as given, and must be greater than zero; a ``float`` or a ``bool`` raises
         ``TypeError``.
 
-        A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
-        collar (``preset_percent_limit`` ``"0.05"``).
+        A market buy is sent as a limit order at the ask rounded up to its increment, with
+        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
+        doesn't raise the price itself.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close instead of resting and
@@ -1346,8 +1349,9 @@ class SyncMethods(SyncCore):
         or an ``int``, sent exactly as given, and must be greater than zero; a ``float`` or a
         ``bool`` raises ``TypeError``.
 
-        A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
-        collar (``preset_percent_limit`` ``"0.05"``).
+        A market buy is sent as a limit order at the ask rounded up to its increment, with
+        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
+        doesn't raise the price itself.
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
@@ -1448,8 +1452,9 @@ class AsyncMethods(AsyncCore):
         a ``str`` or an ``int``, sent exactly as given, and must be greater than zero; a ``float``
         or a ``bool`` raises ``TypeError``.
 
-        A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
-        collar (``preset_percent_limit`` ``"0.05"``).
+        A market buy is sent as a limit order at the ask rounded up to its increment, with
+        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
+        doesn't raise the price itself.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close instead of resting and
@@ -1527,8 +1532,9 @@ class AsyncMethods(AsyncCore):
         a ``str`` or an ``int``, sent exactly as given, and must be greater than zero; a ``float``
         or a ``bool`` raises ``TypeError``.
 
-        A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
-        collar (``preset_percent_limit`` ``"0.05"``).
+        A market buy is sent as a limit order at the ask rounded up to its increment, with
+        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
+        doesn't raise the price itself.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close instead of resting and
@@ -1608,8 +1614,9 @@ class AsyncMethods(AsyncCore):
         exactly as given, and must be greater than zero; a ``float`` or a ``bool`` raises
         ``TypeError``.
 
-        A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
-        collar (``preset_percent_limit`` ``"0.05"``).
+        A market buy is sent as a limit order at the ask rounded up to its increment, with
+        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
+        doesn't raise the price itself.
 
         ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
         cancelled), so a market order that hasn't filled expires at the close instead of resting and
@@ -2757,8 +2764,9 @@ class AsyncMethods(AsyncCore):
         or an ``int``, sent exactly as given, and must be greater than zero; a ``float`` or a
         ``bool`` raises ``TypeError``.
 
-        A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
-        collar (``preset_percent_limit`` ``"0.05"``).
+        A market buy is sent as a limit order at the ask rounded up to its increment, with
+        ``preset_percent_limit`` ``"0.05"``, which asks Robinhood for a 5% collar; the library
+        doesn't raise the price itself.
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
