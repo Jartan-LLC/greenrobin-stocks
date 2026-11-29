@@ -243,6 +243,7 @@ class CryptoTradingApiSection:
             lambda: self._client.order_crypto_api_limit(
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
+            cancelled_by=CRYPTO_API_CANCEL,
         )
         if not isinstance(placed, CryptoApiOrder):
             return placed
@@ -402,12 +403,25 @@ class CryptoTradingApiSection:
             self._run.skip(BUYING_POWER_SHORT)
 
     def _place(
-        self, step: Step, most: Decimal | None, call: Callable[[], CryptoApiOrder]
+        self,
+        step: Step,
+        most: Decimal | None,
+        call: Callable[[], CryptoApiOrder],
+        *,
+        cancelled_by: Step | None = None,
     ) -> CryptoApiOrder | Outcome:
-        """Send one order on approval: the order, or the outcome of one that didn't rest."""
+        """Send one order on approval: the order, or the outcome of one that didn't rest.
+
+        Its screen says it is cancelled at once, or, given ``cancelled_by``, names that step.
+        """
         self._run.check_terminal(step)
         screen = Screen(
-            step.name, self._run.account_type, self._run.account_number, most, cancel_at_once=True
+            step.name,
+            self._run.account_type,
+            self._run.account_number,
+            most,
+            cancel_at_once=cancelled_by is None,
+            cancelled_by=None if cancelled_by is None else cancelled_by.name,
         )
         window: Armed | None = None
         try:
