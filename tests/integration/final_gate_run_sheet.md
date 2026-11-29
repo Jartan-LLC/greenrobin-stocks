@@ -182,8 +182,9 @@ check sends no request.
 
 ## Steps
 
-Each resting order is placed at least 50% from the market and cancelled at once, and the cancel
-is confirmed before the next step. What each cancel answered is printed before the step's line
+Each resting order is placed at least 50% from the market and cancelled at once, except the
+crypto API limit buy, which rests until the `crypto API cancel` step; each cancel is confirmed
+before the run goes on. What each cancel answered is printed before the step's line
 as `cancel reply of <step>: <shape>`: `none` for no body or `{}`, or the model the library built
 and the fields it holds, such as `StockOrder, fields id, state, ...`, never a value. Before the
 cancel the tool re-reads the order: one that filled meanwhile stops the run as a round trip

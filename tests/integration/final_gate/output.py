@@ -81,8 +81,8 @@ class Screen:
         account_number: The gate account's number, which the screen masks as ``{id}``.
         most_cost: The most the buy can cost, or ``None`` for a sell.
         cancel_at_once: Whether the order is cancelled at once after it rests.
-        cancelled_by: The later step that cancels the order, for one left resting; ``None``
-            otherwise.
+        cancelled_by: The name of the later step that cancels the order, for one left resting;
+            ``None`` otherwise.
     """
 
     step: str
