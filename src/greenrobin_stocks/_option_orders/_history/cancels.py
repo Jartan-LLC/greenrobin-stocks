@@ -102,8 +102,7 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[OptionOrder | None
         RequestFailedError: The cancel failed; only a 401 resends it.
         UnexpectedResponseError: The success reply isn't a JSON object, holds a value a field
             can't read, or is a non-empty object with no order id. Robinhood may have
-            cancelled the order, so this is a ``RequestFailedError``, and ``body`` holds the
-            reply.
+            cancelled the order, and ``body`` holds the reply.
     """
     url = _cancel_url(order_id)
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)

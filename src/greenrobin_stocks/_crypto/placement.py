@@ -170,9 +170,10 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
         RequestFailedError: The POST failed. A failure after it was sent, except a 4xx refusal,
             carries ``PLACED_NOTE_OUTCOME`` as a note.
         UnexpectedResponseError: The reply can't be read as an order, or has no order id.
-            Robinhood may have placed it, so this is a ``RequestFailedError``, after which the
-            order methods tell a caller to read the open orders and the recent order history
-            before placing it again, and ``body`` holds the reply.
+            Robinhood may have placed it, and ``body`` holds the reply. It is a
+            ``RequestFailedError``, as every ``UnexpectedResponseError`` is, so the order
+            methods' advice for one applies: read the open orders and the recent order history
+            before placing it again.
     """
     answer = yield from post_noting_outcome(
         state, ORDERS_URL, json=body, outcome=PLACED_NOTE_OUTCOME
