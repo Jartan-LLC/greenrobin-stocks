@@ -155,8 +155,9 @@ When a cancel failed, the first failed cancel's exception is its `__cause__`, an
 except from `cancel_all_stock_orders`, where it holds the records of the open orders not
 cancelled. The message gives how many cancels failed and the first failure's kind, and how many
 open orders weren't cancelled, never an order id. Cancel those orders in the Robinhood app. A
-cancel that timed out or got an answer the call can't read may still have gone through: read
-the open orders to see what is left before cancelling again
+cancel that timed out, lost its connection or got a 5xx or an answer the call can't read after
+it was sent may still have gone through: read the open orders to see what is left before
+cancelling again
 ([`CancelAllError`](project:#greenrobin_stocks.CancelAllError)).
 
 From `cancel_all_crypto_api_orders`, an open order it couldn't read can be found with
