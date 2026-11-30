@@ -1042,8 +1042,8 @@ class SyncMethods(SyncCore):
 
         An open order the call can't read or name isn't cancelled, and ``CancelAllError``
         counts it in ``uncancelled``. Cancel such an order in the Robinhood app, or with
-        ``cancel_crypto_api_order`` by the id its placement returned; the ``CancelAllError``
-        entry of the Error handling page says how to find it with
+        ``cancel_crypto_api_order`` by the id its placement returned; "A crypto cancel-all
+        leaves an unreadable order" on the Troubleshooting page says how to find it with
         ``get_all_crypto_api_orders``. An ended order the model can't read is left out.
 
         Returns:
@@ -1516,8 +1516,8 @@ class AsyncMethods(AsyncCore):
 
         An open order the call can't read or name isn't cancelled, and ``CancelAllError``
         counts it in ``uncancelled``. Cancel such an order in the Robinhood app, or with
-        ``cancel_crypto_api_order`` by the id its placement returned; the ``CancelAllError``
-        entry of the Error handling page says how to find it with
+        ``cancel_crypto_api_order`` by the id its placement returned; "A crypto cancel-all
+        leaves an unreadable order" on the Troubleshooting page says how to find it with
         ``get_all_crypto_api_orders``. An ended order the model can't read is left out.
 
         Returns:
