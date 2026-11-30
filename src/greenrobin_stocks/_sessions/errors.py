@@ -42,11 +42,12 @@ class FullLoginRequiredError(GreenrobinStocksError):
     when the session has no refresh token or no device token to refresh with, or when its
     pair was already marked dead by an earlier failure.
 
-    Until a login, or until another sharer of the session file saves a new pair there, each
-    later call that needs the session raises this again without sending anything. A refresh
-    Robinhood answers 429 or 503 raises ``RetryLaterError`` instead, and one whose connection
-    was never made raises ``ConnectionFailedError``, or ``RequestTimeoutError`` when it timed
-    out before its connection was made; each leaves the session usable.
+    Until the client logs in again, or until another sharer of the session file saves a new
+    pair there, each later call that needs the session raises this again without sending
+    anything. A refresh Robinhood answers 429 or 503 raises ``RetryLaterError`` instead, and
+    one whose connection was never made raises ``ConnectionFailedError``, or
+    ``RequestTimeoutError`` when it timed out before its connection was made; each leaves the
+    session usable.
 
     The message is fixed text and holds no token. When Robinhood's answer or the lack of one
     is the reason, the request path's exception is the ``__cause__``.
