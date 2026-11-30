@@ -6,7 +6,6 @@ the convention, and the two clients' parity.
 
 import dataclasses
 import inspect
-import re
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -26,7 +25,7 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.crypto.support import ORDER_ID_A, on_client
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
 
@@ -192,11 +191,10 @@ def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str
 @pytest.mark.parametrize("mixin", MIXINS)
 @pytest.mark.parametrize("name", SENT)
 def test_each_cancel_says_a_refused_call_sends_nothing(mixin: type, name: str):
-    raises = doc_of(mixin, name).split(" Raises: ", maxsplit=1)[1]
+    found = entries(getattr(mixin, name))
 
     for error, sentence in SENT[name].items():
-        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
-        assert re.search(rf"\b{error}: [^:]*{re.escape(sentence)}", raises), error
+        assert sentence in found[error], error
 
 
 @pytest.mark.parametrize("mixin", MIXINS)

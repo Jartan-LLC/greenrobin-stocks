@@ -49,6 +49,7 @@ from tests.crypto_trading_api.orders_support import (
     order,
     serve_pair,
 )
+from tests.docstring_raises import entries
 
 pytestmark = pytest.mark.unit
 
@@ -336,12 +337,10 @@ SENT: dict[str, dict[str, tuple[str, ...]]] = {
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", SENT)
 def test_each_raises_entry_says_what_was_sent(cls: type[Client] | type[AsyncClient], name: str):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+    found = entries(getattr(cls, name))
 
     for error, sentences in SENT[name].items():
-        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
-        pattern = rf"\b{error}: " + "".join(rf"[^:]*{re.escape(s)}" for s in sentences)
-        assert re.search(pattern, raises), error
+        assert re.search(".*".join(map(re.escape, sentences)), found[error]), error
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

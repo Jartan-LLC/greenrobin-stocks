@@ -36,7 +36,7 @@ from greenrobin_stocks._crypto.order_errors import (
 )
 from tests.conftest import HttpMock
 from tests.crypto.support import DOGE_PAIR_ID, PLACED_NOTE, on_client
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
 
@@ -181,7 +181,7 @@ REFUSED_AFTER_READS: dict[str, tuple[str, ...]] = {
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
 def test_each_raises_entry_says_what_was_sent(cls: type, name: str):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+    found = entries(getattr(cls, name))
     sent = {
         "LoginRequiredError": ("; nothing is sent.",),
         "TypeError": ("; nothing is sent.",),
@@ -193,9 +193,7 @@ def test_each_raises_entry_says_what_was_sent(cls: type, name: str):
     }
 
     for error, sentences in sent.items():
-        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
-        pattern = rf"\b{error}: " + "".join(rf"[^:]*{re.escape(s)}" for s in sentences)
-        assert re.search(pattern, raises), error
+        assert re.search(".*".join(map(re.escape, sentences)), found[error]), error
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -203,12 +201,12 @@ def test_each_raises_entry_says_what_was_sent(cls: type, name: str):
 def test_each_docstring_states_which_post_failures_say_the_order_may_have_been_placed(
     cls: type, name: str
 ):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+    entry = entries(getattr(cls, name))["RequestFailedError"]
 
     assert (
         "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or "
         f'a dropped connection, carries the note "{PLACED_NOTE}" in ``__notes__``; a 4xx '
-        "refusal and a POST never sent, such as a refused connection, carry none." in raises
+        "refusal and a POST never sent, such as a refused connection, carry none." in entry
     )
 
 

@@ -8,7 +8,6 @@ and the two clients' parity with no edit.
 import importlib
 import inspect
 import pkgutil
-from collections.abc import Callable
 from types import ModuleType
 
 import pytest
@@ -24,7 +23,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._futures import _orders
 from greenrobin_stocks._futures._reads.errors import Product
-from tests.docstring_raises import ENTRY
+from tests.docstring_raises import entries
 from tests.integration import registry
 from tests.integration.cases import futures as futures_cases
 from tests.integration.registry import Kind, NeverCall
@@ -53,22 +52,6 @@ CANCEL_WARNINGS = (
 def _doc(cls: type, name: str) -> str:
     """The method's docstring with its line breaks and indents collapsed to single spaces."""
     return " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
-
-
-def _raises_entries(function: Callable[..., object]) -> dict[str, str]:
-    """Each ``Raises:`` entry's text by its name, whitespace collapsed."""
-    lines = (inspect.getdoc(function) or "").splitlines()
-    assert "Raises:" in lines, f"{function.__qualname__} has no Raises section"
-    entries: dict[str, list[str]] = {}
-    current: list[str] = []
-    for line in lines[lines.index("Raises:") + 1 :]:
-        if line and not line.startswith(" "):
-            break
-        entry = ENTRY.match(line)
-        if entry is not None:
-            current = entries.setdefault(entry.group(1), [])
-        current.append(line)
-    return {name: " ".join(" ".join(text).split()) for name, text in entries.items()}
 
 
 def _orders_modules() -> list[ModuleType]:
@@ -176,11 +159,11 @@ def test_the_cancel_docstring_names_what_it_raises(cls: type):
 
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_the_cancel_docstring_keeps_its_safety_sentences(cls: type[Client] | type[AsyncClient]):
-    entries = _raises_entries(cls.cancel_futures_order)
+    found = entries(cls.cancel_futures_order)
 
     for name, ending in REFUSED_BEFORE_SENDING.items():
-        assert entries[name].endswith(ending), name
-    assert "The cancel may have been accepted;" in entries["UnexpectedResponseError"]
+        assert found[name].endswith(ending), name
+    assert "The cancel may have been accepted;" in found["UnexpectedResponseError"]
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

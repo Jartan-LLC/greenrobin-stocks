@@ -37,9 +37,8 @@ from greenrobin_stocks._documents._watchlists.management import (
     WatchlistOwner,
     list_url,
 )
-from tests.banking.support import raises_entries
 from tests.conftest import API, HttpMock, sent
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.documents.watchlists.support import (
     LIST_2,
     LISTS_URL,
@@ -649,7 +648,7 @@ SAFETY_SENTENCES: dict[str, dict[str, list[str]]] = {
 )
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_each_raises_entry_states_what_was_sent(cls: type, name: str, exception: str):
-    entry = raises_entries(getattr(cls, name))[exception]
+    entry = entries(getattr(cls, name))[exception]
 
     for sentence in SAFETY_SENTENCES[name][exception]:
         assert sentence in entry, sentence

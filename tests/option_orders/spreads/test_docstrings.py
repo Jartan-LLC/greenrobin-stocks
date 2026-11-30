@@ -22,9 +22,8 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.option_orders.spreads.support import METHOD_NAMES
-from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 

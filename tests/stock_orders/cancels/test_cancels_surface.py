@@ -22,7 +22,7 @@ from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.stock_orders.cancels.support import (
     FULL_QUERY,
     ORDERS_URL,
@@ -31,7 +31,6 @@ from tests.stock_orders.cancels.support import (
     open_orders,
     page,
 )
-from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 

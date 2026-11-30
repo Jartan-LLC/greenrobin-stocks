@@ -28,8 +28,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._documents import _watchlists
 from greenrobin_stocks._documents._watchlists import lists
 from greenrobin_stocks._models.base import build
-from tests.banking.support import raises_entries
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
 
@@ -183,7 +182,7 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
 )
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_each_raises_entry_of_an_edit_states_what_was_sent(cls: type, name: str, exception: str):
-    entry = raises_entries(getattr(cls, name))[exception]
+    entry = entries(getattr(cls, name))[exception]
 
     for sentence in SAFETY_SENTENCES[name][exception]:
         assert sentence in entry, sentence

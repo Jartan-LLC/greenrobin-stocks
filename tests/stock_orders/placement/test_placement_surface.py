@@ -24,9 +24,8 @@ from greenrobin_stocks._stock_orders._placement import methods
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.harness import HarnessRun
-from tests.stock_orders.docstring_entries import entries
 from tests.stock_orders.placement.support import CALLS, METHODS, answer_placement
 
 pytestmark = pytest.mark.unit

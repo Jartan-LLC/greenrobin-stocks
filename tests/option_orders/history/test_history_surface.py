@@ -28,7 +28,7 @@ from greenrobin_stocks._option_orders._history import models
 from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
     OPTION_ORDERS_URL,
@@ -39,7 +39,6 @@ from tests.option_orders.history.fixtures import (
     two_pages,
 )
 from tests.request.leak_check import leak_check
-from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
