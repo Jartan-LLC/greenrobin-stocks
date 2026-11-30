@@ -80,11 +80,7 @@ def run(  # noqa: PLR0913 -- each seam is a keyword the tests replace
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the check on the current directory, with ``--ci`` the only option.
-
-    Returns:
-        The exit status.
-    """
+    """Run the check on the current directory, ``--ci`` the only option; return its exit status."""
     parser = argparse.ArgumentParser(
         prog="python -m tests.signature_check.check",
         description="Fail on a breaking public signature change outside a new major.",

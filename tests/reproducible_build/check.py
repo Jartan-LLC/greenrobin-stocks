@@ -224,11 +224,7 @@ def _copy_if_present(source_root: Path, target_root: Path, rel: str) -> bool:
 
 
 def main() -> int:
-    """Run the check on the current directory.
-
-    Returns:
-        The exit status.
-    """
+    """Run the check on the current directory and return its exit status."""
     return run(Path.cwd())
 
 
