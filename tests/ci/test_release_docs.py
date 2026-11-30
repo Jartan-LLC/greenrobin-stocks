@@ -113,13 +113,14 @@ def test_releasing_keeps_its_outline() -> None:
     assert headings(numbered(RELEASING)) == OUTLINE
 
 
-def test_cut_a_release_has_steps_1_to_7() -> None:
+@pytest.mark.parametrize(("heading", "last"), [("## Cut a release", 7), ("## After the tag", 5)])
+def test_a_cited_section_keeps_its_steps(heading: str, last: int) -> None:
     steps = [
         int(match.group(1))
-        for _, line in section(numbered(RELEASING), "## Cut a release")
+        for _, line in section(numbered(RELEASING), heading)
         if (match := _STEP.match(line))
     ]
-    assert steps == list(range(1, 8))
+    assert steps == list(range(1, last + 1))
 
 
 def test_no_section_rotates_a_stored_credential() -> None:
