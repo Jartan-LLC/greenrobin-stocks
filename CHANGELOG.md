@@ -16,9 +16,9 @@ Put a breaking change first under its heading, starting with "Breaking:".
 
 First release on PyPI, forked from robin_stocks 3.4.0; versions 3.4.1-3.4.16 were private
 builds. The entries below are the changes from robin_stocks 3.4.0. The breaking ones, under
-Changed and Removed, start with "Breaking:". To port code, follow the [migration guide]: it gives
-each breaking change as code to find and code to write, and lists every renamed and removed
-function and argument.
+Changed and Removed, start with "Breaking:". To port code, follow the [migration guide]: it says
+what to change for each breaking change, mostly as code to find and code to write, and lists
+every renamed and removed function and argument.
 
 If you installed one of the private builds: builds made before the package moved to
 `greenrobin_stocks` installed a top-level `robin_stocks` package, the same files as the public
