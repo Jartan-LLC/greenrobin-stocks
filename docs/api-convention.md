@@ -465,10 +465,9 @@ Robinhood has acted.
 **Applies to:** every public method.
 
 **Reason:** a caller has to tell "nothing there" from "the request failed", and a wrong symbol
-from an empty result, which 3.4.16 didn't allow: a failed request logged an error and returned
-`None` or a list holding `None`. Raising
-before a request costs nothing, but raising after Robinhood has acted would hide what it did, so
-the caller would lose tokens Robinhood issued or retry an order it already placed.
+from an empty result. Raising before a request costs nothing, but raising after Robinhood has
+acted would hide what it did, so the caller would lose tokens Robinhood issued or retry an order
+it already placed.
 
 **Mark:** Review
 
