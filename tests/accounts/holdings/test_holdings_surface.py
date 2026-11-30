@@ -6,6 +6,7 @@ Each test asserts this sub-package's own names only: other sub-packages add thei
 import dataclasses
 import importlib.util
 import inspect
+import re
 import sys
 from pathlib import Path
 
@@ -233,7 +234,7 @@ def test_the_page_documents_holding_and_its_fields(reference_page: dict[str, str
     model: type = Holding
 
     for field in dataclasses.fields(model):
-        assert field.name in section, field.name
+        assert re.search(rf"^   {field.name}$", section, re.MULTILINE), field.name
 
 
 @SPHINX
