@@ -89,14 +89,7 @@ class SessionRecord:
     username: str | None = field(repr=False)
 
     def same_pair(self, other: "SessionRecord") -> bool:
-        """Whether ``other`` holds the same access and refresh tokens as this record.
-
-        Args:
-            other: The record to compare with.
-
-        Returns:
-            True when both tokens are equal.
-        """
+        """Whether ``other`` holds the same access and refresh tokens as this record."""
         return (self.access_token, self.refresh_token) == (other.access_token, other.refresh_token)
 
     def authorization(self) -> str | None:

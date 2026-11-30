@@ -194,13 +194,11 @@ def make_private_dirs(directory: Path) -> None:
 def write_private(path: Path, data: bytes) -> None:
     """Replace the file at ``path`` whole with ``data``, leaving it ``0600``.
 
-    The directory rule of ``make_private_dirs`` applies to ``path``'s directory first. The
-    data goes to a new file in that directory, created exclusively and set to ``0600``, and
-    reaches the disk before the new file replaces ``path``. A reader, or the file after a
-    crash, holds the old content or the new, never part of it, and the new file's mode,
-    whatever the old one's was. On any failure the new file is removed. Except on Windows,
-    the directory is then synced too, so the replace itself survives a power loss; a
-    directory that can't be opened or synced leaves the new file in place, unsynced.
+    Missing directories are made as ``make_private_dirs`` makes them. A reader, or the file
+    after a crash, holds the old content or the new, never part of it, with the new file's
+    mode whatever the old one's was. On a failure ``path`` keeps its old content and no
+    temporary file is left. Except on Windows, the directory is synced too, where the file
+    system allows it, so the replace survives a power loss.
 
     Args:
         path: The file to write.
@@ -233,14 +231,7 @@ def write_private(path: Path, data: bytes) -> None:
 
 
 def lock_name(session_file: Path) -> str:
-    """Return the named lock's name for ``session_file``, one per file in the process.
-
-    Args:
-        session_file: The session file's absolute path.
-
-    Returns:
-        The lock name.
-    """
+    """Return the lock name for the absolute ``session_file``, one per file in the process."""
     return f"greenrobin_stocks._sessions:{session_file}"
 
 

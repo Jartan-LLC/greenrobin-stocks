@@ -15,9 +15,8 @@ class VerificationTimeoutError(GreenrobinStocksError):
     """A login's verification was not completed in time.
 
     Robinhood asked to verify the login (approve it in the app, or enter a code sent by SMS
-    or email), and one step of that verification ran out of time. The app approval step also
-    ends this way when no approval came and Robinhood's answer to the switch to SMS holds no
-    SMS challenge. The client stays logged out; log in again to start a new verification.
+    or email), and one step of that verification ran out of time. The client stays logged
+    out.
 
     Attributes:
         step: The step that ran out, such as ``"app approval"`` or ``"verification code"``; the
@@ -43,13 +42,11 @@ class FullLoginRequiredError(GreenrobinStocksError):
     when the session has no refresh token or no device token to refresh with, or when its
     pair was already marked dead by an earlier failure.
 
-    Call ``login()`` to log in again; it may need approval in the Robinhood app. Until then,
-    or until another sharer of the session file saves a new pair there, each later call
-    that needs the session raises this again without sending anything. A refresh Robinhood
-    answers 429 or 503 raises ``RetryLaterError`` instead, and one whose connection was never
-    made (refused, or a host name that doesn't resolve) raises ``ConnectionFailedError``, or
-    ``RequestTimeoutError`` when it timed out before its connection was made; each leaves the
-    session usable.
+    Until a login, or until another sharer of the session file saves a new pair there, each
+    later call that needs the session raises this again without sending anything. A refresh
+    Robinhood answers 429 or 503 raises ``RetryLaterError`` instead, and one whose connection
+    was never made raises ``ConnectionFailedError``, or ``RequestTimeoutError`` when it timed
+    out before its connection was made; each leaves the session usable.
 
     The message is fixed text and holds no token. When Robinhood's answer or the lack of one
     is the reason, the request path's exception is the ``__cause__``.
@@ -69,9 +66,7 @@ class SessionUsernameMismatchError(GreenrobinStocksError):
     with a username raises it too when a renewal finds in the file a pair another sharer
     saved for another username or for none. Either way the file is left as it is.
 
-    Each account needs its own session file, and so does a token login beside clients logged
-    in with a username, so build the other client with a different ``session_name`` or
-    ``session_path``. The message names the file and the remedy, and no username.
+    The message names the file and the remedy, and no username.
 
     Attributes:
         session_file: The session file.

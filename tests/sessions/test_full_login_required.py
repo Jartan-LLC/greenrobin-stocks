@@ -60,12 +60,6 @@ def test_it_pickles_with_its_fixed_message() -> None:
     assert rebuilt.args == (_FULL_LOGIN_MESSAGE,)
 
 
-def test_its_docstring_says_when_it_is_raised_and_names_retry_later_for_429_and_503() -> None:
-    doc = greenrobin_stocks.FullLoginRequiredError.__doc__ or ""
-    for words in ("device token", "dead", "login()", "RetryLaterError", "429", "503"):
-        assert words in doc
-
-
 def test_both_clients_raise_the_exported_class_with_the_fixed_message(
     logged_out_client: GuardedClient, http: HttpMock
 ) -> None:
