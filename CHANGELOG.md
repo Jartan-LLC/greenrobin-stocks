@@ -209,8 +209,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
   after a timeout, a dropped connection or an error status; the one resend is after a 401 that
   renewed the session (#45). When a stock, option or crypto order method raises a
-  `RequestFailedError` other than a `RequestRefusedError` whose `status` is below 500, the order
-  may have been placed: read the open orders and the recent order history
+  `RequestFailedError` other than a 4xx `RequestRefusedError`, the order may have been placed:
+  read the open orders and the recent order history
   (`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`) before placing it
   again, since an order that filled is no longer open. For a deposit or withdrawal, read the
   bank transfers. A failure after the request was sent, other than a 4xx refusal, says so in a

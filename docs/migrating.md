@@ -355,10 +355,10 @@ Every failure raises, where 3.4.0 returned `None`, `[None]`, a partial list or R
 rejection body: replace those checks with `try` and `except`. The order methods' `jsonify`
 argument is gone: drop it.
 
-An order whose `RequestRefusedError` has a `status` below 500 was refused and not placed. After
-any other `RequestFailedError` from an order method (a `status` of 500 or more, a timeout, a dropped
-connection or an unreadable reply), the order may have been placed: read the orders before placing
-it again, as
+An order whose `RequestRefusedError` has a 4xx `status` was refused and not placed. After any
+other `RequestFailedError` from an order method (another `status`, a timeout, a dropped connection
+or an unreadable reply), the order may have been placed: read the orders before placing it again,
+as
 [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again)
 says.
 
@@ -596,8 +596,8 @@ after a timeout, a dropped connection or an error status; the one resend is afte
 renewed the session. Replace a retry loop around an order with a look at the orders.
 
 After `RequestTimeoutError`, `ConnectionFailedError`, `UnexpectedResponseError` (an order whose
-POST went through but whose reply can't be read), or a `RequestRefusedError` whose `status` is
-500 or more, the order or transfer may have been made. Before placing it again, read the bank
+POST went through but whose reply can't be read), or a `RequestRefusedError` whose `status`
+isn't 4xx, the order or transfer may have been made. Before placing it again, read the bank
 transfers, or the open orders and the recent order history (`get_all_stock_orders`,
 `get_all_option_orders`, `get_all_crypto_orders`). An order that filled meanwhile is no longer
 open, so only the history shows it.
@@ -637,10 +637,10 @@ except (
 ```
 
 - From a stock, option or crypto order method, `RequestTimeoutError`, `ConnectionFailedError` and
-  a 5xx `RequestRefusedError` carry a note saying the order may have been placed, in `__notes__`
-  and printed with the traceback but not in `str(error)`. One raised before the POST was sent,
-  such as for a refused connection, carries none. An `UnexpectedResponseError` from an order
-  says so in its message.
+  a `RequestRefusedError` other than a 4xx carry a note saying the order may have been placed,
+  in `__notes__` and printed with the traceback but not in `str(error)`. One raised before the
+  POST was sent, such as for a refused connection, carries none. An `UnexpectedResponseError`
+  from an order says so in its message.
 - A crypto order-placement method returns `None` when Robinhood accepted the order with an empty
   reply: the order is placed, so read its id from the open orders, or from the order history once
   filled, and don't place it again.
