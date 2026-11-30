@@ -1092,9 +1092,9 @@ def final_gate_scenario(
     Every account, symbol, option contract and order has answers of its own, and the listing's
     default isn't its first account. Each order POST is answered by the step its body names, as
     ``final_gate_order_keys`` names it, so a test overrides one step's answer whatever the steps
-    before it did; the request is still recorded in ``http.calls``. By default two steps skip
-    with no screen: no bank link is listed, so the deposit skips, and the login has no crypto
-    account and the pair's quote no bid or ask, so the #90 check skips.
+    before it did; the request is still recorded in ``http.calls``. By default the deposit and
+    the #90 check skip with no screen: no bank link is listed, and the login has no crypto
+    account and the pair's quote no bid or ask.
     ``FinalGateScenarioFactory.__call__`` lists the keywords that override single answers.
     """
     answers_by_key: dict[str, object] = {}
