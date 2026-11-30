@@ -37,6 +37,7 @@ from greenrobin_stocks._documents._watchlists.management import (
     WatchlistOwner,
     list_url,
 )
+from tests.banking.support import raises_entries
 from tests.conftest import API, HttpMock, sent
 from tests.docstring_raises import raised
 from tests.documents.watchlists.support import (
@@ -615,6 +616,43 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
     names = {exception.__name__ for exception in raised(getattr(cls, name))}
 
     assert names == RAISES[name]
+
+
+# What each Raises entry says was sent: the safety sentences, exactly.
+INPUT_REFUSALS = {
+    exception: ["nothing is sent."]
+    for exception in ("TypeError", "ValueError", "LoginRequiredError")
+}
+LOOKUP_REFUSALS = ("UnknownWatchlistError", "AmbiguousWatchlistError", "IncompleteResponseError")
+SAFETY_SENTENCES: dict[str, dict[str, list[str]]] = {
+    "create_watchlist": {
+        **INPUT_REFUSALS,
+        "IncompleteResponseError": ["nothing is posted."],
+        "UnreadableFieldError": ["After the POST, the list may exist even though the call raised."],
+    },
+    "rename_watchlist": {
+        **INPUT_REFUSALS,
+        **{exception: ["nothing is changed."] for exception in LOOKUP_REFUSALS},
+        "UnreadableFieldError": ["nothing is changed.", "the list may have been renamed."],
+    },
+    "delete_watchlist": {
+        **INPUT_REFUSALS,
+        **{exception: ["nothing is deleted."] for exception in LOOKUP_REFUSALS},
+        "UnreadableFieldError": ["nothing is deleted.", "the list may have been deleted."],
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("name", "exception"),
+    [(name, exception) for name, entries in SAFETY_SENTENCES.items() for exception in entries],
+)
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_each_raises_entry_states_what_was_sent(cls: type, name: str, exception: str):
+    entry = raises_entries(getattr(cls, name))[exception]
+
+    for sentence in SAFETY_SENTENCES[name][exception]:
+        assert sentence in entry, sentence
 
 
 @pytest.mark.parametrize("name", METHODS)

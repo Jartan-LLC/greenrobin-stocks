@@ -28,6 +28,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._documents import _watchlists
 from greenrobin_stocks._documents._watchlists import lists
 from greenrobin_stocks._models.base import build
+from tests.banking.support import raises_entries
 from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
@@ -92,6 +93,32 @@ RAISES = {
     },
 }
 
+# What each Raises entry of a symbol edit says was sent: the safety sentences, exactly.
+EDIT_SENTENCES: dict[str, list[str]] = {
+    "TypeError": ["nothing is sent."],
+    "ValueError": ["nothing is sent."],
+    "LoginRequiredError": ["nothing is sent."],
+    "UnknownWatchlistError": ["nothing is posted."],
+    "AmbiguousWatchlistError": ["nothing is posted."],
+    "UnknownSymbolsError": ["nothing is posted, not even for the symbols it knows."],
+    "IncompleteResponseError": ["nothing is posted."],
+    "UnreadableFieldError": ["nothing is posted.", "that symbol was sent, and no later one is."],
+}
+SAFETY_SENTENCES: dict[str, dict[str, list[str]]] = {
+    "post_symbols_to_watchlist": {
+        **EDIT_SENTENCES,
+        "RequestFailedError": [
+            "no later symbol is sent, and the symbols already added stay added."
+        ],
+    },
+    "delete_symbols_from_watchlist": {
+        **EDIT_SENTENCES,
+        "RequestFailedError": [
+            "no later symbol is sent, and the symbols already removed stay removed."
+        ],
+    },
+}
+
 
 # The watchlists' exports, in their order in the sub-package's __all__.
 EXPORTS = [
@@ -148,6 +175,18 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
     names = {exception.__name__ for exception in raised(getattr(cls, name))}
 
     assert names == RAISES[name]
+
+
+@pytest.mark.parametrize(
+    ("name", "exception"),
+    [(name, exception) for name, entries in SAFETY_SENTENCES.items() for exception in entries],
+)
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_each_raises_entry_of_an_edit_states_what_was_sent(cls: type, name: str, exception: str):
+    entry = raises_entries(getattr(cls, name))[exception]
+
+    for sentence in SAFETY_SENTENCES[name][exception]:
+        assert sentence in entry, sentence
 
 
 @pytest.mark.parametrize("name", list(SIGNATURES))
