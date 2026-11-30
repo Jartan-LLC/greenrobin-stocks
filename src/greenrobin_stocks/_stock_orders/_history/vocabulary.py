@@ -102,8 +102,10 @@ def list_stock_orders(
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
-        UnreadableFieldError: An order holds a field the model can't read. Every other error
-            is ``list_order_items``'s.
+        TypeError: A filter of a type ``list_order_items`` refuses.
+        ValueError: A filter value ``list_order_items`` refuses.
+        RequestFailedError: A request failed.
+        UnreadableFieldError: An order holds a field the model can't read.
     """
     items = yield from list_order_items(state, account_number=account_number, start_date=start_date)
     return [build_stock_order(item) for item in items]
