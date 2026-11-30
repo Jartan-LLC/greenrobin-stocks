@@ -1,10 +1,12 @@
 # Migrating from robin_stocks 3.4.0
 
 <!--
-For later writers: add one entry or one rule section, and change no other.
+For later writers: add one list entry, or one rule section and its links in "Which rules
+apply", and change nothing else.
 
 A new breaking behaviour is one level-3 section under "Rules", placed after the other rules of
-its topic and linked from its topic's line in "Which rules apply". It leads with what to change,
+its topic and linked from the line of every topic whose calls it covers in "Which rules apply".
+It leads with what to change,
 shows a complete 3.4.0 snippet to find and a complete 4.0.0 snippet to write, each in a fenced
 python block, puts further detail after the snippets, and names every exception it mentions. Its
 heading is plain text, unique, with no vertical bar and no semicolon followed by a space.
