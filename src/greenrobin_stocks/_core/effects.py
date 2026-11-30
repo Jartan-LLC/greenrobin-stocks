@@ -181,8 +181,7 @@ def open_connection(
 ) -> Routine[Connection | httpx2.Response]:
     """Open a WebSocket with ``request``, offering ``subprotocols``; it stays open until closed.
 
-    An httpx2 failure, a timeout among them, is raised into the routine as ``send`` raises
-    it.
+    An httpx2 failure, a timeout among them, is raised into the routine as ``send`` raises it.
 
     Args:
         request: A GET built with the client's httpx2 client, as the request path builds it.
