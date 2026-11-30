@@ -892,8 +892,8 @@ class SyncMethods(SyncCore):
     ) -> list[CryptoApiOrder]:
         """Read every official-API crypto order, or those matching the filters you give.
 
-        Every page is read; the call returns every order, in Robinhood's order, or raises.
-        Each filter is sent only when given.
+        Every page is read, and the orders come back as Robinhood lists them. Each filter
+        is sent only when given.
 
         Each time bound takes a ``datetime`` with a time zone, sent in UTC; a
         ``datetime.date``, meaning midnight UTC that day; or an ISO 8601 string, sent as
@@ -1368,8 +1368,8 @@ class AsyncMethods(AsyncCore):
     ) -> list[CryptoApiOrder]:
         """Read every official-API crypto order, or those matching the filters you give.
 
-        Every page is read; the call returns every order, in Robinhood's order, or raises.
-        Each filter is sent only when given.
+        Every page is read, and the orders come back as Robinhood lists them. Each filter
+        is sent only when given.
 
         Each time bound takes a ``datetime`` with a time zone, sent in UTC; a
         ``datetime.date``, meaning midnight UTC that day; or an ISO 8601 string, sent as

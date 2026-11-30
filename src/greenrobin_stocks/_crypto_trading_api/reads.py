@@ -240,7 +240,7 @@ class SyncMethods(SyncCore):
     def get_crypto_api_trading_pairs(self) -> list[CryptoApiTradingPair]:
         """Read every trading pair the official API trades, with its increments and limits.
 
-        Every page is read; the call returns every pair, in Robinhood's order, or raises.
+        Every page is read, and the pairs come back as Robinhood lists them.
 
         Returns:
             The pairs; ``[]`` when there are none.
@@ -290,7 +290,7 @@ class SyncMethods(SyncCore):
     def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
         """Read every crypto asset the account holds, through the official API.
 
-        Every page is read; the call returns every holding, or raises.
+        Every page is read.
 
         Returns:
             The holdings, quantities as ``Decimal`` (``CryptoApiHolding`` says how exact);
@@ -405,7 +405,7 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_api_trading_pairs(self) -> list[CryptoApiTradingPair]:
         """Read every trading pair the official API trades, with its increments and limits.
 
-        Every page is read; the call returns every pair, in Robinhood's order, or raises.
+        Every page is read, and the pairs come back as Robinhood lists them.
 
         Returns:
             The pairs; ``[]`` when there are none.
@@ -455,7 +455,7 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
         """Read every crypto asset the account holds, through the official API.
 
-        Every page is read; the call returns every holding, or raises.
+        Every page is read.
 
         Returns:
             The holdings, quantities as ``Decimal`` (``CryptoApiHolding`` says how exact);
