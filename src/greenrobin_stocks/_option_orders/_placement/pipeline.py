@@ -90,7 +90,7 @@ def send_option_order(
         UnexpectedResponseError: The success reply has no body, isn't a JSON object, holds a
             value a field can't read, or has no order id. Robinhood may have placed the
             order, and ``body`` holds the reply. It is a ``RequestFailedError``, as every
-            ``UnexpectedResponseError`` is, which the order methods' docstrings cover.
+            ``UnexpectedResponseError`` is.
         RequestFailedError: The POST failed; only a 401 resends it. A failure after the POST
             was sent, except a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
     """

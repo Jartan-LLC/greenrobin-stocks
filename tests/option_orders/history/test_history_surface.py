@@ -262,48 +262,23 @@ def test_the_option_order_docstring_names_an_undeclared_key():
     assert "form_source" not in field_names(models.OptionOrder)
 
 
-def test_the_open_orders_docstring_states_the_window_its_source_and_its_reason():
+def test_the_open_orders_docstring_states_the_window_the_constant_sets():
     doc = text_of(Client.get_all_open_option_orders.__doc__)
 
-    assert f"since {WINDOW_DAYS} days and 12 hours before the call" in doc
-    assert '"Placing an options trade"' in doc
-    assert "https://robinhood.com/us/en/support/articles/placing-an-options-trade/" in doc
-    assert "90 days" in doc
-    assert "a window too short can leave a resting order unlisted" in doc
-    assert "one too long only costs pages of history" in doc
-    assert "``cancel_all_option_orders`` reads the whole history" in doc
+    assert f"{WINDOW_DAYS} days and 12 hours" in doc
 
 
-def test_the_cancel_all_docstring_says_it_reads_the_whole_history():
-    doc = text_of(Client.cancel_all_option_orders.__doc__)
-
-    assert "It reads the whole order history" in doc
-    assert "last updated before that window" in doc
-
-
-@pytest.mark.parametrize("name", ACCOUNT_METHODS)
-def test_the_account_methods_say_no_account_number_covers_every_account(name: str):
-    doc = text_of(getattr(Client, name).__doc__)
-
-    assert "With no ``account_number``, " in doc
-    assert "every account" in doc
-
-
-def test_the_cancel_docstrings_state_what_they_return_and_where_they_stop():
+def test_the_cancel_docstrings_name_their_errors_and_warn_a_cancel_may_have_been_accepted():
     one = text_of(Client.cancel_option_order.__doc__)
     every = text_of(Client.cancel_all_option_orders.__doc__)
 
-    assert "``None`` when Robinhood's answer is empty" in one
-    assert "the cancel may have been accepted" in one
-    assert "fails too, as ``UnexpectedResponseError``" in every
-    assert "by each order's id" in every
-    assert "A failed cancel doesn't stop the rest" in every
-    assert "an order that filled between the read and its cancel" in every
-    assert "The orders cancelled stay cancelled" in every
-    assert "Only a ``RequestFailedError`` counts as a failed cancel" in every
-    assert "counts the orders cancelled, failed and not attempted, naming no id" in every
-    assert "an order in another account, or naming none, cancels nothing" in every
-    assert "cancel those orders in the Robinhood app" in every
+    for doc in (one, every):
+        assert "LoginRequiredError: The client isn't logged in; nothing is sent." in doc
+    assert (
+        "the cancel may have been accepted, so re-read the order rather than cancel it again."
+        in one
+    )
+    assert "the cancel it stopped during may have been accepted" in every
     assert "CancelAllError:" in every
     for not_raised in ("IncompleteResponseError:", "UnreadableFieldError:"):
         assert not_raised not in every

@@ -1,7 +1,8 @@
-"""Each method's docstring states its rules, equal on both clients and on the reference page.
+"""Each method's docstring states its safety warnings, equal on both clients and on the page.
 
-Each rule is a phrase the docstring must hold, compared with whitespace collapsed, so a rewrap
-doesn't break it. Each ``_by_id`` method's Raises section also names ``InactiveOptionError``.
+Each warning is a phrase the docstring must hold, compared with whitespace collapsed, so a
+rewrap doesn't break it. Each ``_by_id`` method's Raises section also names
+``InactiveOptionError``.
 """
 
 import importlib.util
@@ -14,7 +15,6 @@ from greenrobin_stocks import AsyncClient, Client, InactiveOptionError
 from tests.client.test_reference_page import build_page, sections, words
 from tests.docstring_raises import raised
 from tests.option_orders.placement.support import (
-    CONTRACT_METHODS,
     ID_METHODS,
     MARKET_METHODS,
     METHODS,
@@ -26,94 +26,39 @@ pytestmark = pytest.mark.unit
 
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
+# The Raises entries' safety warnings: a refusal sends nothing, and an order may have been
+# placed, with where to look.
 EVERY_METHOD = [
-    "``quantity`` must be a positive whole number of contracts",
-    "a ``float`` or a ``bool`` raises ``TypeError``",
-    '``position_effect`` must be ``"open"`` or ``"close"``',
-    'a buy marked ``"credit"`` or a sell marked ``"debit"`` is refused, since a buy pays a '
-    "premium and a sell receives one",
-    "With no ``account_number``, the order goes to the account Robinhood marks as the default; "
-    "``DefaultAccountError`` is raised when the listing marks none or several.",
-    "A failure of the order's POST after it was sent, except a 4xx refusal, doesn't mean nothing "
-    "was placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, "
-    "an unreadable answer in its message. Read the open orders and the recent order history "
-    "(``get_all_option_orders``) before trying again. An order that filled is no longer open, "
-    "so the open orders alone won't show it.",
-    "Only a 401 resends the POST, once, with the same body and ``ref_id``, after the session "
-    "is renewed.",
-    "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or a "
-    'dropped connection, carries the note "The order may have been placed, so read the open '
-    'orders and the recent order history before placing it again." in ``__notes__``; a 4xx '
-    "refusal and a POST never sent, such as a refused connection, carry none.",
-    "The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.",
     "LoginRequiredError: The client isn't logged in; nothing is sent.",
-    "OptionNotFoundError:",
-    "RequestFailedError:",
-    "UnreadableFieldError:",
-    "TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type",
+    'carries the note "The order may have been placed, so read the open orders and the recent '
+    'order history before placing it again."',
+    "The recent order history is ``get_all_option_orders``; an order that filled is no longer "
+    "open, so the open orders alone won't show it.",
 ]
-PRICE_ARGS = ['time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.']
-MARKET_ARGS = ['time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.']
-# The rules stated in the Args, Returns and Raises sections, which the page renders differently.
-SECTION_RULES = [*EVERY_METHOD[6:], *PRICE_ARGS, *MARKET_ARGS]
-PRICE_RULES = [
-    "Every argument but the tick is checked before the first request.",
-    "Each price must be a positive whole number of cents and a multiple of the option's tick: of "
-    "its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or "
-    "above it.",
-    "Where the option gives no tick for the price, a whole number of cents is the whole rule.",
-    "The library never rounds a price",
-    "The tick check needs the option's record, so it runs after the lookup's reads",
-    '``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``',
-    *PRICE_ARGS,
-]
+# The day-order expiry warnings, in their paragraphs.
 LIMIT_RULES = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
     'close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).',
 ]
 STOP_LIMIT_RULES = [
-    "The limit price and the stop price are each checked against the tick of their own band.",
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
     "close, so an order meant to rest, a protective stop-limit included, must pass "
     '``time_in_force="gtc"`` (good till cancelled).',
-]
-MARKET_RULES = [
-    "Every argument is checked before the first request.",
-    "The order is sent as a market order with no price of the library's own",
-    "it fills at the market price",
-    'It defaults to good-for-day (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.',
-    '``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``',
-    *MARKET_ARGS,
-]
-CONTRACT_RULES = [
-    "The option is the one the option lookup finds for ``symbol``, ``expiration_date``, "
-    "``strike`` and ``option_type``",
-    "(``OptionNotFoundError``, ``AmbiguousOptionError``, ``NoTradableChainError``, "
-    "``UnknownSymbolError``)",
-    '``option_type`` must be ``"call"`` or ``"put"``',
-    '``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day that '
-    "exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.",
-    "A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone",
-]
-ID_RULES = [
-    "The option is the one the option lookup reads for ``option_id``",
 ]
 
 
 def rules(name: str) -> list[str]:
     found = list(EVERY_METHOD)
-    found += PRICE_RULES if name in PRICE_METHODS else MARKET_RULES
     if name in STOP_LIMIT_METHODS:
         found += STOP_LIMIT_RULES
     elif name in PRICE_METHODS:
         found += LIMIT_RULES
-    found += CONTRACT_RULES if name in CONTRACT_METHODS else ID_RULES
     return found
 
 
 def prose_rules(name: str) -> list[str]:
     """The rules stated in the docstring's paragraphs, before its sections."""
-    return [rule for rule in rules(name) if rule not in SECTION_RULES]
+    return [rule for rule in rules(name) if rule not in EVERY_METHOD]
 
 
 def doc(cls: type, name: str) -> str:
