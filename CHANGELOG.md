@@ -166,7 +166,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   - [limitations]: no sandbox, every order is real, and what is not yet proven against
     Robinhood;
   - a [comparison of order safety] with robin_stocks, robin_stocks_v2 and pyhood: how each
-    library handles the orders it sends, from its code as read on the date given;
+    library handles the orders it sends, from each library's code as read on the dates the page
+    gives;
   - the [public API convention], the [support contract] and the [logging standard];
   - [API changes]: what became of each name the private 3.4.16 build exported, with every
     4.0.0 method's signature.
