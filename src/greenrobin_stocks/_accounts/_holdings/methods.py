@@ -51,8 +51,8 @@ class SyncMethods(SyncCore):
 
         Every listed account is covered, deactivated ones included. Each holding names its
         account in ``account_number`` and is measured against that account's own portfolio and
-        cash; no total across accounts is computed. The requests grow with the accounts, and by
-        one past each page or batch.
+        cash; no total across accounts is computed. It sends a few requests, more with each
+        account and past a page or a batch.
 
         {absent_values}
 
@@ -118,8 +118,8 @@ class AsyncMethods(AsyncCore):
 
         Every listed account is covered, deactivated ones included. Each holding names its
         account in ``account_number`` and is measured against that account's own portfolio and
-        cash; no total across accounts is computed. The requests grow with the accounts, and by
-        one past each page or batch.
+        cash; no total across accounts is computed. It sends a few requests, more with each
+        account and past a page or a batch.
 
         {absent_values}
 
