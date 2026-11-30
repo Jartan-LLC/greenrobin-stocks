@@ -458,9 +458,9 @@ def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | 
 
     Raises:
         UnexpectedResponseError: The answer can't be decoded, is neither JSON nor
-            ``text/plain``, can't be read as an order, or is an object with no order ``id``
-            or another order's; the cancel may have been accepted. ``status`` and ``body``
-            hold the answer, or ``None`` when it can't be decoded.
+            ``text/plain``, can't be read as an order, or is a non-empty object with no
+            order ``id`` or another order's; the cancel may have been accepted. ``status``
+            and ``body`` hold the answer, or ``None`` when it can't be decoded.
     """
     # Robinhood's docs show v1 answering a cancel with a text/plain sentence (no live answer
     # confirms it yet), so only here a 2xx text/plain answer that isn't JSON is success, as
@@ -1015,8 +1015,9 @@ class SyncMethods(SyncCore):
                 filled or cancelled or an id it doesn't know, with its status and body.
             UnexpectedResponseError: Robinhood answered 2xx with a body that is neither JSON
                 nor ``text/plain``, such as a gateway's HTML page, or with JSON that can't be
-                read as an order or is an object with no order ``id`` or another order's;
-                the cancel may have been accepted. Its ``status`` and ``body`` hold the answer.
+                read as an order or is a non-empty object with no order ``id`` or another
+                order's; the cancel may have been accepted. Its ``status`` and ``body`` hold
+                the answer.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
         """
@@ -1490,8 +1491,9 @@ class AsyncMethods(AsyncCore):
                 filled or cancelled or an id it doesn't know, with its status and body.
             UnexpectedResponseError: Robinhood answered 2xx with a body that is neither JSON
                 nor ``text/plain``, such as a gateway's HTML page, or with JSON that can't be
-                read as an order or is an object with no order ``id`` or another order's;
-                the cancel may have been accepted. Its ``status`` and ``body`` hold the answer.
+                read as an order or is a non-empty object with no order ``id`` or another
+                order's; the cancel may have been accepted. Its ``status`` and ``body`` hold
+                the answer.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
         """
