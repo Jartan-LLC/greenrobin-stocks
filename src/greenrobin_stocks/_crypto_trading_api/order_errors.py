@@ -53,14 +53,14 @@ class CryptoApiPairUnusableError(GreenrobinStocksError):
 class CryptoApiOrderSentError(GreenrobinStocksError):
     """An official-API crypto order's POST went out, then the call failed.
 
-    Robinhood may have placed the order. A 401 (``CryptoApiOrderKeysRefusedError``) or a 4xx refusal
-    (``CryptoApiOrderRefusedError``) is taken as Robinhood refusing the order, which then wasn't
-    placed, but no live run has checked this (the Limitations page lists it), and an
-    intermediary's 4xx after the order reached Robinhood isn't ruled out. So after any of them,
-    before placing the order again, look for ``client_order_id`` among the orders
-    ``get_all_crypto_api_orders()`` returns. Each exception raised after the POST is also the
-    kind the library raises for that failure, so ``except RequestTimeoutError`` catches a
-    timeout as on any request. Only those kinds are raised: this class is for ``except``.
+    Robinhood may have placed the order, and the library never sends it again: before placing
+    it again, look for ``client_order_id`` among the orders ``get_all_crypto_api_orders()``
+    returns. That holds after a 401 (``CryptoApiOrderKeysRefusedError``) or a 4xx refusal
+    (``CryptoApiOrderRefusedError``) too. The library takes those as the order not placed, but
+    no live run has checked this (the Limitations page lists it), and an intermediary's 4xx
+    after the order reached Robinhood isn't ruled out. The exception raised is always a
+    subclass that is also the library's kind for that failure, so ``except
+    RequestTimeoutError`` catches a timeout as on any request.
 
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a
     timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
@@ -117,10 +117,9 @@ class CryptoApiOrderRefusedError(RequestRefusedError, CryptoApiOrderSentError):
     A ``RequestRefusedError`` (a 4xx other than 401 and 429, a 5xx other than 503, or a
     redirect, which isn't followed) carrying the client order id; ``status`` and ``body``
     hold Robinhood's answer. A 4xx with Robinhood's reason in ``body`` is taken as the order
-    not placed; no live run has checked this (the Limitations page lists it), and an
-    intermediary's 4xx after the order reached Robinhood isn't ruled out. After a 5xx or a redirect
-    the order may have been placed. Either way, look for ``client_order_id`` before placing the
-    order again.
+    not placed, and after a 5xx or a redirect the order may have been placed. Either way,
+    look for ``client_order_id`` before placing the order again, as
+    ``CryptoApiOrderSentError`` says.
     """
 
     def __init__(self, sent: RequestRefusedError, *, client_order_id: str) -> None:
@@ -152,12 +151,9 @@ class CryptoApiOrderRetryLaterError(RetryLaterError, CryptoApiOrderSentError):
 class CryptoApiOrderKeysRefusedError(CryptoApiKeysRefusedError, CryptoApiOrderSentError):
     """Robinhood refused the keys or the signature of an official-API crypto order (401).
 
-    A ``CryptoApiKeysRefusedError`` carrying the client order id; nothing is sent again. A
-    signed request has no session to renew, so a 401 is taken as Robinhood refusing the key
-    or the signature, and the order as not placed; no live run has checked this (the
-    Limitations page lists it), and an intermediary's 401 after the order reached Robinhood
-    isn't ruled out. Check the keys and the machine's clock, and look for ``client_order_id``
-    before placing the order again.
+    A ``CryptoApiKeysRefusedError`` carrying the client order id; nothing is sent again, and
+    the order is taken as not placed. Check the keys and the machine's clock, and look for
+    ``client_order_id`` before placing the order again, as ``CryptoApiOrderSentError`` says.
     """
 
     def __init__(self, sent: CryptoApiKeysRefusedError, *, client_order_id: str) -> None:

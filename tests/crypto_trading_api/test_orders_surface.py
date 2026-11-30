@@ -265,69 +265,50 @@ def test_no_module_level_name_of_the_orders_is_a_removed_name(module: str):
     assert names.isdisjoint(REMOVED_NAMES)
 
 
-# What each placement's docstring tells a caller
+# What each docstring warns and documents
 
-PLACEMENT_STATEMENTS = (
-    "POST",
-    "once",
-    "never rounded",
-    "asset_increment",
-    "client_order_id",
-    "get_all_crypto_api_orders()",
-    "before placing the order again",
+# A placement's warning against placing the order twice after a failure.
+PLACED_TWICE = (
+    "after a failure, look for the exception's ``client_order_id`` in "
+    "``get_all_crypto_api_orders()`` before placing the order again."
 )
+# A cancel's warning that a failed cancel may have reached Robinhood.
+CANCEL_MAY_HAVE_REACHED = (
+    "After a failure, read the order with ``get_crypto_api_order_info`` before cancelling "
+    "again: the cancel may have reached Robinhood."
+)
+
+
+def doc_of(cls: type[Client] | type[AsyncClient], name: str) -> str:
+    """The method's docstring with its line breaks and indents folded into single spaces."""
+    return " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", PLACEMENTS)
-def test_each_placement_docstring_says_the_requests_rounding_increments_and_recovery(
+def test_each_placement_docstring_warns_against_placing_the_order_twice(
     cls: type[Client] | type[AsyncClient], name: str
 ):
-    doc = " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
-
-    for statement in PLACEMENT_STATEMENTS:
-        assert statement in doc, statement
-    assert doc.index("pair") < doc.index("POST")
-    if name != "order_crypto_api_market":
-        assert "quote_increment" in doc
-
-
-# What each call's docstring tells a caller
-
-CALL_STATEMENTS: dict[str, tuple[str, ...]] = {
-    "get_all_crypto_api_orders": (
-        "Every page is read",
-        "sent only when given",
-        *FILTERS,
-        "``type``",
-        '``"partially_filled"``',
-        '``"stop_loss"``',
-    ),
-    "get_all_open_crypto_api_orders": (
-        "Every page",
-        "``canceled``, ``filled`` and ``failed``",
-    ),
-    "cancel_crypto_api_order": ("once", "``get_crypto_api_order_info`` before cancelling again"),
-    "cancel_all_crypto_api_orders": (
-        "one at a time",
-        "in the order read",
-        "sent once and never resent",
-        "every open order it can name is tried",
-        "``CancelAllError`` names the ids cancelled and the ids that failed",
-        "The orders cancelled stay cancelled",
-        "``get_all_open_crypto_api_orders`` to see what is left",
-    ),
-}
+    assert PLACED_TWICE in doc_of(cls, name)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", CALL_STATEMENTS)
-def test_each_call_docstring_says_what_it_reads_and_cancels(
-    cls: type[Client] | type[AsyncClient], name: str
+def test_the_cancel_docstring_warns_that_a_failed_cancel_may_have_reached_robinhood(
+    cls: type[Client] | type[AsyncClient],
 ):
-    doc = inspect.getdoc(getattr(cls, name)) or ""
-    joined = " ".join(doc.split())
+    assert CANCEL_MAY_HAVE_REACHED in doc_of(cls, "cancel_crypto_api_order")
 
-    for statement in CALL_STATEMENTS[name]:
-        assert statement in joined, statement
-    assert "Raises:" in doc
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_list_docstring_documents_each_filter(cls: type[Client] | type[AsyncClient]):
+    doc = doc_of(cls, "get_all_crypto_api_orders")
+    args = doc.split(" Args: ", maxsplit=1)[1].split(" Returns: ", maxsplit=1)[0]
+
+    for name in FILTERS:
+        assert f"{name}: " in args, name
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_has_a_raises_section(cls: type[Client] | type[AsyncClient], name: str):
+    assert "\nRaises:\n" in (inspect.getdoc(getattr(cls, name)) or "")

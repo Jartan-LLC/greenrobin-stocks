@@ -107,6 +107,8 @@ def trading_pairs_for_normalized_symbols(
 ) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
     """Read the v1 trading pairs of symbols already normalized, matched in their order.
 
+    Raises what ``signed_pages`` raises, and the errors below.
+
     Args:
         state: The client's state.
         symbols: The distinct symbols, trimmed and upper-cased; they are sent as given.
@@ -116,15 +118,9 @@ def trading_pairs_for_normalized_symbols(
         leaves it out. ``[]``, with nothing sent, for no symbols.
 
     Raises:
+        UnexpectedResponseError: A result isn't an object, or names no symbol, one not
+            asked, or one twice.
         UnreadableFieldError: A pair holds a value its model can't read.
-        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-        CryptoApiKeysRefusedError: Robinhood answered a page 401.
-        RequestRefusedError: Robinhood refused a page with another status.
-        UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
-            ``next`` link leaves the official host or repeats a page; or a result isn't an
-            object, or names no symbol, one not asked, or one twice.
-        RequestTimeoutError: A page got no answer in time.
-        ConnectionFailedError: A page couldn't reach Robinhood.
     """
     if not symbols:
         return []
@@ -135,21 +131,8 @@ def trading_pairs_for_normalized_symbols(
 def _account(state: ClientState) -> Routine[CryptoApiAccount]:
     """Read the v1 crypto trading account the client's keys belong to.
 
-    Args:
-        state: The client's state.
-
-    Returns:
-        The account.
-
-    Raises:
-        UnreadableFieldError: The answer isn't an object, or holds a value the model
-            can't read.
-        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-        CryptoApiKeysRefusedError: Robinhood answered 401.
-        RequestRefusedError: Robinhood refused the request with another status.
-        UnexpectedResponseError: The answer isn't JSON.
-        RequestTimeoutError: No answer came in time.
-        ConnectionFailedError: The request couldn't reach Robinhood.
+    Raises what ``signed_request`` raises, and ``UnreadableFieldError`` when the answer
+    isn't an object or holds a value the model can't read.
     """
     answer = yield from signed_request(state, "GET", ACCOUNT_PATH)
     return build(CryptoApiAccount, answer)
@@ -240,12 +223,10 @@ class SyncMethods(SyncCore):
         The request is signed with the keys the client holds; no app login is needed.
 
         Returns:
-            The account, with its buying power as a ``Decimal``: exact when Robinhood sends
-            it as a string, rounded past about 15 significant digits when it sends a JSON
-            number, which is read through a float.
+            The account; ``CryptoApiAccount`` says how exact its amounts are.
 
         Raises:
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status.
             UnreadableFieldError: The answer isn't an object, or holds a value the model
@@ -265,7 +246,7 @@ class SyncMethods(SyncCore):
             The pairs; ``[]`` when there are none.
 
         Raises:
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -292,9 +273,9 @@ class SyncMethods(SyncCore):
             sent, for an empty iterable.
 
         Raises:
-            TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            TypeError: ``input_symbols`` or one of its items isn't a ``str``.
+            ValueError: A symbol is empty after trimming.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -312,12 +293,11 @@ class SyncMethods(SyncCore):
         Every page is read; the call returns every holding, or raises.
 
         Returns:
-            The holdings, quantities as ``Decimal``; ``[]`` when there are none. A quantity
-            Robinhood sends as a string is exact; one it sends as a JSON number is read
-            through a float, so one with more than about 15 significant digits is rounded.
+            The holdings, quantities as ``Decimal`` (``CryptoApiHolding`` says how exact);
+            ``[]`` when there are none.
 
         Raises:
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -344,9 +324,9 @@ class SyncMethods(SyncCore):
             sent, for an empty iterable.
 
         Raises:
-            TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            TypeError: ``input_symbols`` or one of its items isn't a ``str``.
+            ValueError: A symbol is empty after trimming.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status.
             UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
@@ -364,7 +344,7 @@ class SyncMethods(SyncCore):
         """Read the estimated price of a quantity of one pair on one side of the book.
 
         The quantity is sent exactly as given, never rounded: ``Decimal("0.00012300")`` is
-        sent as ``0.00012300``. Every argument is checked before anything is sent.
+        sent as ``0.00012300``.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -378,13 +358,13 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
-                ``bool``, a ``float`` or another type; nothing is sent.
+                ``bool``, a ``float`` or another type.
             ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
                 decimal number greater than zero, or ``side`` is neither ``"bid"`` nor
-                ``"ask"``; nothing is sent.
+                ``"ask"``.
             IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
                 ``quantity``.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status, an
                 unknown symbol it refuses included.
@@ -403,13 +383,15 @@ class AsyncMethods(AsyncCore):
     """The official Crypto Trading API reads on ``AsyncClient``, as coroutines."""
 
     async def get_crypto_api_account(self) -> CryptoApiAccount:
-        """Read the crypto trading account your API keys belong to, as ``Client``'s does.
+        """Read the crypto trading account your API keys belong to, through the official API.
+
+        The request is signed with the keys the client holds; no app login is needed.
 
         Returns:
-            The account.
+            The account; ``CryptoApiAccount`` says how exact its amounts are.
 
         Raises:
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status.
             UnreadableFieldError: The answer isn't an object, or holds a value the model
@@ -421,13 +403,15 @@ class AsyncMethods(AsyncCore):
         return await self._run(_account(self._state))
 
     async def get_crypto_api_trading_pairs(self) -> list[CryptoApiTradingPair]:
-        """Read every trading pair the official API trades, as ``Client``'s does.
+        """Read every trading pair the official API trades, with its increments and limits.
+
+        Every page is read; the call returns every pair, in Robinhood's order, or raises.
 
         Returns:
             The pairs; ``[]`` when there are none.
 
         Raises:
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -441,19 +425,22 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_api_trading_pairs_by_symbols(
         self, input_symbols: Symbols
     ) -> list[CryptoApiTradingPair | UnknownSymbol]:
-        """Read the trading pairs of the symbols you name, as ``Client``'s does.
+        """Read the trading pairs of the symbols you name, such as ``"BTC-USD"``.
+
+        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol.
 
         Args:
             input_symbols: One pair symbol, or an iterable of them.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its pair, or
-            ``UnknownSymbol``. ``[]``, with nothing sent, for an empty iterable.
+            ``UnknownSymbol`` when Robinhood's answer leaves it out. ``[]``, with nothing
+            sent, for an empty iterable.
 
         Raises:
-            TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            TypeError: ``input_symbols`` or one of its items isn't a ``str``.
+            ValueError: A symbol is empty after trimming.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -466,13 +453,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(_trading_pairs_by_symbols(self._state, input_symbols))
 
     async def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
-        """Read every crypto asset the account holds, as ``Client``'s does.
+        """Read every crypto asset the account holds, through the official API.
+
+        Every page is read; the call returns every holding, or raises.
 
         Returns:
-            The holdings; ``[]`` when there are none.
+            The holdings, quantities as ``Decimal`` (``CryptoApiHolding`` says how exact);
+            ``[]`` when there are none.
 
         Raises:
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -486,19 +476,22 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_api_best_bid_ask(
         self, input_symbols: Symbols
     ) -> list[CryptoApiBidAsk | UnknownSymbol]:
-        """Read the best bid and ask of the pairs you name, as ``Client``'s does.
+        """Read the best bid and ask, with Robinhood's spreads, of the pairs you name.
+
+        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol.
 
         Args:
-            input_symbols: One pair symbol, or an iterable of them.
+            input_symbols: One pair symbol, such as ``"BTC-USD"``, or an iterable of them.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its prices, or
-            ``UnknownSymbol``.
+            ``UnknownSymbol`` when Robinhood's answer leaves it out. ``[]``, with nothing
+            sent, for an empty iterable.
 
         Raises:
-            TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            TypeError: ``input_symbols`` or one of its items isn't a ``str``.
+            ValueError: A symbol is empty after trimming.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status.
             UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
@@ -513,28 +506,30 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_api_estimated_price(
         self, symbol: str, quantity: Decimal | str | int, side: str
     ) -> CryptoApiEstimatedPrice:
-        """Read the estimated price of a quantity on one side, as ``Client``'s does.
+        """Read the estimated price of a quantity of one pair on one side of the book.
 
-        The quantity is sent exactly as given, never rounded.
+        The quantity is sent exactly as given, never rounded: ``Decimal("0.00012300")`` is
+        sent as ``0.00012300``.
 
         Args:
-            symbol: The pair's symbol, such as ``"BTC-USD"``.
+            symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
             quantity: The quantity, greater than zero, as a ``Decimal``, a ``str`` or an
                 ``int``.
-            side: ``"bid"`` or ``"ask"``.
+            side: ``"bid"`` for the price you would sell at, or ``"ask"`` for the price you
+                would buy at.
 
         Returns:
             The estimate for the symbol, side and quantity sent.
 
         Raises:
             TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
-                ``bool``, a ``float`` or another type; nothing is sent.
+                ``bool``, a ``float`` or another type.
             ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
                 decimal number greater than zero, or ``side`` is neither ``"bid"`` nor
-                ``"ask"``; nothing is sent.
+                ``"ask"``.
             IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
                 ``quantity``.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status, an
                 unknown symbol it refuses included.
