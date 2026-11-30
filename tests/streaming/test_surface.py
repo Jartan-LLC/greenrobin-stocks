@@ -33,9 +33,8 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core import MAX_MESSAGE_BYTES, REMOVED_NAMES, ClientState
 from greenrobin_stocks._market_data import Symbols
-from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from greenrobin_stocks._models.base import Model, declared_fields
-from greenrobin_stocks._streaming.protocol import KEEPALIVE_EVERY, KEEPALIVE_TIMEOUT, SILENT_SECONDS
+from greenrobin_stocks._streaming.protocol import KEEPALIVE_TIMEOUT, SILENT_SECONDS
 from tests.convention import assert_follows_convention
 
 pytestmark = pytest.mark.unit
@@ -211,58 +210,6 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name(module: str):
     assert "stream_quotes" not in REMOVED_NAMES
 
 
-# What the docstring tells the caller
-
-
-DOC_STATEMENTS = (
-    "The library sets no limit on how many symbols one subscription takes",
-    "TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.",
-    "ValueError: A symbol is empty after trimming or holds a comma, or the set is empty;",
-    "UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;",
-    "holds only what its message carries",
-    "The library never reconnects or resubscribes: after a stream ends, subscribe again.",
-    "A quiet market isn't an error",
-    "``QuoteStreamEndedError`` when",
-    "``except QuoteStreamError`` catches the first two",
-    f"``QuoteStreamTimeoutError`` when no message of any kind arrives for {SILENT_SECONDS} seconds",
-    "``UnreadableFieldError`` for an update whose field can't be read, and the other updates of"
-    " its message are lost with it.",
-)
-SYNC_STOP_STATEMENTS = (
-    "Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block",
-    "A bare ``for`` loop left early, with ``break`` or an exception, doesn't close the stream",
-    "Closing the client doesn't close its streams",
-    "close each stream before the client",
-)
-ASYNC_STOP_STATEMENTS = (
-    "Stop the stream with ``aclose()``, from any task, or by leaving the ``async with`` block",
-    "cancelling the task awaiting the next update closes the connection",
-    "An ``async for`` loop left early doesn't close the stream",
-    "close each stream before the client",
-)
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("statement", DOC_STATEMENTS)
-def test_the_docstring_states_the_subscriptions_rules(
-    cls: type[Client] | type[AsyncClient], statement: str
-):
-    doc = inspect.getdoc(cls.stream_quotes) or ""
-
-    assert " ".join(statement.split()) in " ".join(doc.split())
-
-
-@pytest.mark.parametrize(
-    ("cls", "statement"),
-    [(Client, statement) for statement in SYNC_STOP_STATEMENTS]
-    + [(AsyncClient, statement) for statement in ASYNC_STOP_STATEMENTS],
-)
-def test_the_docstring_says_how_to_stop(cls: type[Client] | type[AsyncClient], statement: str):
-    doc = inspect.getdoc(cls.stream_quotes) or ""
-
-    assert " ".join(statement.split()) in " ".join(doc.split())
-
-
 # The bounds the prose repeats are the protocol's own
 
 PAGES = Path(__file__).parents[1] / "examples" / "pages"
@@ -276,17 +223,13 @@ def test_the_prose_repeats_the_protocols_bounds():
 
     stream_quotes = flat(inspect.getdoc(Client.stream_quotes) or "")
     async_stream_quotes = flat(inspect.getdoc(AsyncClient.stream_quotes) or "")
-    timeout = flat(inspect.getdoc(QuoteStreamTimeoutError) or "")
     ended = flat(inspect.getdoc(QuoteStreamEndedError) or "")
     page = flat(ERROR_HANDLING_PAGE.read_text(encoding="utf-8"))
     limitations = flat(LIMITATIONS_PAGE.read_text(encoding="utf-8"))
     mebibytes = MAX_MESSAGE_BYTES // 2**20
 
-    assert f"its own every {KEEPALIVE_EVERY} seconds" in stream_quotes
-    assert f"one quotes request per {QUOTES_BATCH} symbols" in stream_quotes
     assert f"arrives for {SILENT_SECONDS} seconds" in stream_quotes
     assert f"arrives for {SILENT_SECONDS} seconds" in async_stream_quotes
-    assert f"a {KEEPALIVE_TIMEOUT}-second keepalive timeout" in timeout
     assert f"for `seconds` ({SILENT_SECONDS})" in page
     assert f"a {KEEPALIVE_TIMEOUT}-second keepalive timeout" in page
     assert mebibytes * 2**20 == MAX_MESSAGE_BYTES

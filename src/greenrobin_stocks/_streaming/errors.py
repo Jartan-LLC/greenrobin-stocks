@@ -64,27 +64,20 @@ _ERROR_TYPES = frozenset(
 class QuoteStreamError(GreenrobinStocksError):
     """A quote stream ended without the caller stopping it; catch it to handle both kinds.
 
-    An end raises one of its kinds: ``QuoteStreamEndedError`` when Robinhood ends the stream,
-    refuses a message or sends one the library can't read, or when the connection is lost
-    or the session ends it; ``QuoteStreamTimeoutError`` when the stream shows no sign of
-    life for too long. Either way the connection is closed, and the library never
-    reconnects: subscribe again. An update whose field can't be read ends the stream with
-    ``UnreadableFieldError`` instead, which isn't one.
-
-    While the stream is opening, only Robinhood's end, a refused message or one the library
-    can't read raises a ``QuoteStreamEndedError``; a connection lost or a handshake gone
-    silent raises ``ConnectionFailedError`` or ``RequestTimeoutError``, kinds of
-    ``RequestFailedError``, as ``stream_quotes`` says.
+    The kinds are ``QuoteStreamEndedError`` and ``QuoteStreamTimeoutError``. Either way the
+    connection is closed, and the library never reconnects. An update whose field can't be
+    read ends the stream with ``UnreadableFieldError`` instead, which isn't one, and a failure
+    while the stream opens can raise a ``RequestFailedError`` instead, as ``stream_quotes``
+    says.
     """
 
 
 class QuoteStreamEndedError(QuoteStreamError):
     """A quote stream ended without the caller stopping it; its connection is closed.
 
-    The library never reconnects or resubscribes: subscribe again to keep receiving
-    updates. The message says how the stream ended, with the close code and, for a refused
-    message, dxLink's error type; it never holds Robinhood's own text, which is in
-    ``reason``, with the client's access token and stream token masked.
+    The library never reconnects or resubscribes. The message says how the stream ended, with
+    the close code and, for a refused message, dxLink's error type; it never holds Robinhood's
+    own text, which is in ``reason``, with the client's access token and stream token masked.
 
     Example:
         >>> from greenrobin_stocks import QuoteStreamEndedError
@@ -134,11 +127,10 @@ class QuoteStreamEndedError(QuoteStreamError):
 class QuoteStreamTimeoutError(QuoteStreamError):
     """A quote stream showed no sign of life for too long; its connection is closed.
 
-    A quiet market is not an error: when observed, Robinhood's stream sent a keepalive
-    every few seconds when it had nothing else, and the client asks it for a 60-second
-    keepalive timeout. This is raised once no message of any kind has arrived for
-    ``seconds``: the stream is taken as dead. It is not a ``QuoteStreamEndedError``;
-    ``QuoteStreamError`` catches both. The library never reconnects: subscribe again.
+    Raised once no message of any kind, keepalives included, has arrived for ``seconds``; a
+    quiet market doesn't raise it while Robinhood's keepalives arrive. It is not a
+    ``QuoteStreamEndedError``; ``QuoteStreamError`` catches both. The library never
+    reconnects.
 
     Example:
         >>> from greenrobin_stocks import QuoteStreamTimeoutError
