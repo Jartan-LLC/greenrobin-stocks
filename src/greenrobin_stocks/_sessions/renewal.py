@@ -51,8 +51,8 @@ re-entrant.
 
 The session hook's two calls are ``before_request``, which renews a session that is stale, as
 its docstring defines it, or due for the keep-alive; and ``after_unauthorized``, which renews
-once when a request carrying the current pair is answered 401. Each reads the current session once, without a lock, and
-``renew`` checks it again under the lock.
+once when a request carrying the current pair is answered 401. Each reads the current session
+once, without a lock, and ``renew`` checks it again under the lock.
 
 Records go to this module's logger: an INFO when a renewal gives the client a new pair,
 rotated or adopted from the file, a WARNING when the renewed session can't be saved, and a
