@@ -165,6 +165,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   - [troubleshooting] for login approval, session renewal, rate limits, timeouts and logging;
   - [limitations]: no sandbox, every order is real, and what is not yet proven against
     Robinhood;
+  - a [comparison of order safety] with robin_stocks, robin_stocks_v2 and pyhood: how each
+    library handles the orders it sends, from its code as read on the date given;
   - the [public API convention], the [support contract] and the [logging standard];
   - [API changes]: what became of each name the private 3.4.16 build exported, with every
     4.0.0 method's signature.
@@ -524,6 +526,7 @@ what to change.
 [examples]: https://jartan-llc.github.io/greenrobin-stocks/examples.html
 [troubleshooting]: https://jartan-llc.github.io/greenrobin-stocks/troubleshooting.html
 [limitations]: https://jartan-llc.github.io/greenrobin-stocks/limitations.html
+[comparison of order safety]: https://jartan-llc.github.io/greenrobin-stocks/comparison.html
 [public API convention]: https://jartan-llc.github.io/greenrobin-stocks/api-convention.html
 [support contract]: https://jartan-llc.github.io/greenrobin-stocks/support.html
 [logging standard]: https://jartan-llc.github.io/greenrobin-stocks/logging.html
