@@ -82,7 +82,8 @@ class SyncMethods(SyncCore):
     def load_event_contract_profile(self) -> EventContractAccount | None:
         """Read the login's event-contract account.
 
-        A futures account doesn't count as one. Every call reads it again; nothing is remembered.
+        When Robinhood lists more than one, the first is returned. A futures account doesn't
+        count as one. Every call reads it again; nothing is remembered.
 
         Returns:
             The event-contract account, or ``None`` when the login has no event-contract account.
@@ -194,7 +195,8 @@ class AsyncMethods(AsyncCore):
     async def load_event_contract_profile(self) -> EventContractAccount | None:
         """Read the login's event-contract account.
 
-        A futures account doesn't count as one. Every call reads it again; nothing is remembered.
+        When Robinhood lists more than one, the first is returned. A futures account doesn't
+        count as one. Every call reads it again; nothing is remembered.
 
         Returns:
             The event-contract account, or ``None`` when the login has no event-contract account.

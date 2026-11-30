@@ -16,8 +16,8 @@ class SyncMethods(SyncCore):
         """Cancel one futures order of the login's futures account, by its id.
 
         The cancel acts on a real order: there is no sandbox. The POST is not sent again
-        after a timeout or a lost connection. When the call fails, read the orders with
-        ``get_all_futures_orders`` before cancelling again.
+        after a timeout, a lost connection or any error status but a 401. When the call
+        fails, read the orders with ``get_all_futures_orders`` before cancelling again.
 
         Args:
             order_id: The order's id, as a futures order's ``orderId`` gives it; surrounding
@@ -55,8 +55,8 @@ class AsyncMethods(AsyncCore):
         """Cancel one futures order of the login's futures account, by its id.
 
         The cancel acts on a real order: there is no sandbox. The POST is not sent again
-        after a timeout or a lost connection. When the call fails, read the orders with
-        ``get_all_futures_orders`` before cancelling again.
+        after a timeout, a lost connection or any error status but a 401. When the call
+        fails, read the orders with ``get_all_futures_orders`` before cancelling again.
 
         Args:
             order_id: The order's id, as a futures order's ``orderId`` gives it; surrounding
