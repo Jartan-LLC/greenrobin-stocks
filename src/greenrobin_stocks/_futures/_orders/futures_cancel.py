@@ -27,11 +27,6 @@ def futures_cancel_url(order_id: str) -> str:
 def send_futures_cancel(state: ClientState, order_id: object) -> Routine[FuturesOrder | None]:
     """Cancel the login's futures order ``order_id`` with a POST, resent only after a 401.
 
-    The id is checked before any request; the login's futures account is resolved next, and
-    the cancel goes to the URL built from the id, with the account's id in the body. As
-    ``request`` sends any hooked request, the POST is sent once more after a 401, and never
-    again after a timeout, a lost connection or any other answer.
-
     Returns:
         The order Robinhood sends back, its ``orderId`` not compared with ``order_id``, or
         ``None`` for an answer with no body or an empty object.

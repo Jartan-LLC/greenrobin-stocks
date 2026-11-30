@@ -125,16 +125,13 @@ def test_the_cancel_is_never_called_as_an_order_and_not_uncovered():
     assert set(CANCELS).isdisjoint(registry.uncovered(Client, registry.collect()))
 
 
-# What the docstring says
+# What the docstring names
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstring_warns_it_acts_on_a_real_order(cls: type):
+def test_the_cancel_docstring_names_what_it_raises(cls: type):
     doc = _doc(cls, "cancel_futures_order")
 
-    assert "real order" in doc
-    assert "after a 401" in doc
-    assert "``get_all_futures_orders``" in doc
     for raised in (
         "LoginRequiredError",
         "NoContractAccountError",

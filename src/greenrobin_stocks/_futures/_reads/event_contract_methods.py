@@ -38,19 +38,15 @@ class SyncMethods(SyncCore):
             The quote.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when the answer holds a quote for an id not
                 asked, or two quotes for one id.
             UnknownContractError: Robinhood answers 404, or with no quote for the id.
-            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_id`` isn't a ``str``.
+            ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
+                as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return self._run(read_event_contract_quote_by_id(self._state, contract_id))
 
@@ -60,9 +56,8 @@ class SyncMethods(SyncCore):
     ) -> list[EventContractQuote | UnknownContract]:
         """Read the quotes of several event contracts by id, in one request.
 
-        Each distinct id is sent once, lower-cased, and each quote is matched to its id by
-        the quote's ``instrument_id``, not by its place in the answer. A contract Robinhood
-        leaves out, or answers with ``null``, is reported, not raised for.
+        Each distinct id is sent once, lower-cased. A contract Robinhood leaves out, or answers
+        with ``null``, is reported, not raised for.
 
         Args:
             contract_ids: One event contract id, or several.
@@ -72,19 +67,14 @@ class SyncMethods(SyncCore):
             or an ``UnknownContract`` naming the id; ``[]`` for no ids, with nothing sent.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when the answer holds a quote for an id not
                 asked, or two quotes for one id.
-            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
-                is sent.
-            ValueError: An id is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
+            ValueError: An id is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 
@@ -92,19 +82,14 @@ class SyncMethods(SyncCore):
     def load_event_contract_profile(self) -> EventContractAccount | None:
         """Read the login's event-contract account.
 
-        It reads Robinhood's list of the login's Ceres accounts, every page, and takes the first
-        ``SWAP`` entry; a futures account isn't taken for one. Every call reads it again;
-        nothing is remembered.
+        A futures account doesn't count as one. Every call reads it again; nothing is remembered.
 
         Returns:
             The event-contract account, or ``None`` when the login has no event-contract account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when an account entry isn't an object.
         """
@@ -114,25 +99,19 @@ class SyncMethods(SyncCore):
     def get_all_event_contract_positions(self) -> list[EventContractPosition]:
         """Read the positions of the login's event-contract account.
 
-        It reads the event-contract account, then its positions. No quantity field is
-        modelled, and no position is left out: no recorded answer shows which field holds a
-        position's size, so no read of open positions alone is offered. Every call reads them
-        again.
+        It reads the event-contract account, then its positions. Every position Robinhood sends
+        is returned, none filtered out; only ``contractId`` is modelled, and every other key stays
+        in ``.raw``. Every call reads them again.
 
         Returns:
-            Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
-            nothing sent after the accounts read, when the login has no event-contract
-            account.
+            Every position, in Robinhood's order; ``[]`` when there is none, or when the login
+            has no event-contract account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The event-contract account has no id; nothing further
-                is sent.
+            IncompleteResponseError: The event-contract account has no id.
         """
         return self._run(read_login_event_contract_positions(self._state))
 
@@ -143,19 +122,14 @@ class SyncMethods(SyncCore):
         It reads the event-contract account, then its orders. Every call reads them again.
 
         Returns:
-            Every order, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
-            nothing sent after the accounts read, when the login has no event-contract
-            account.
+            Every order, in Robinhood's order; ``[]`` when there is none, or when the login has
+            no event-contract account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The event-contract account has no id; nothing further
-                is sent.
+            IncompleteResponseError: The event-contract account has no id.
         """
         return self._run(read_login_event_contract_orders(self._state))
 
@@ -176,19 +150,15 @@ class AsyncMethods(AsyncCore):
             The quote.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when the answer holds a quote for an id not
                 asked, or two quotes for one id.
             UnknownContractError: Robinhood answers 404, or with no quote for the id.
-            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_id`` isn't a ``str``.
+            ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
+                as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return await self._run(read_event_contract_quote_by_id(self._state, contract_id))
 
@@ -198,9 +168,8 @@ class AsyncMethods(AsyncCore):
     ) -> list[EventContractQuote | UnknownContract]:
         """Read the quotes of several event contracts by id, in one request.
 
-        Each distinct id is sent once, lower-cased, and each quote is matched to its id by
-        the quote's ``instrument_id``, not by its place in the answer. A contract Robinhood
-        leaves out, or answers with ``null``, is reported, not raised for.
+        Each distinct id is sent once, lower-cased. A contract Robinhood leaves out, or answers
+        with ``null``, is reported, not raised for.
 
         Args:
             contract_ids: One event contract id, or several.
@@ -210,19 +179,14 @@ class AsyncMethods(AsyncCore):
             or an ``UnknownContract`` naming the id; ``[]`` for no ids, with nothing sent.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when the answer holds a quote for an id not
                 asked, or two quotes for one id.
-            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
-                is sent.
-            ValueError: An id is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
+            ValueError: An id is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return await self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 
@@ -230,19 +194,14 @@ class AsyncMethods(AsyncCore):
     async def load_event_contract_profile(self) -> EventContractAccount | None:
         """Read the login's event-contract account.
 
-        It reads Robinhood's list of the login's Ceres accounts, every page, and takes the first
-        ``SWAP`` entry; a futures account isn't taken for one. Every call reads it again;
-        nothing is remembered.
+        A futures account doesn't count as one. Every call reads it again; nothing is remembered.
 
         Returns:
             The event-contract account, or ``None`` when the login has no event-contract account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when an account entry isn't an object.
         """
@@ -252,25 +211,19 @@ class AsyncMethods(AsyncCore):
     async def get_all_event_contract_positions(self) -> list[EventContractPosition]:
         """Read the positions of the login's event-contract account.
 
-        It reads the event-contract account, then its positions. No quantity field is
-        modelled, and no position is left out: no recorded answer shows which field holds a
-        position's size, so no read of open positions alone is offered. Every call reads them
-        again.
+        It reads the event-contract account, then its positions. Every position Robinhood sends
+        is returned, none filtered out; only ``contractId`` is modelled, and every other key stays
+        in ``.raw``. Every call reads them again.
 
         Returns:
-            Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
-            nothing sent after the accounts read, when the login has no event-contract
-            account.
+            Every position, in Robinhood's order; ``[]`` when there is none, or when the login
+            has no event-contract account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The event-contract account has no id; nothing further
-                is sent.
+            IncompleteResponseError: The event-contract account has no id.
         """
         return await self._run(read_login_event_contract_positions(self._state))
 
@@ -281,18 +234,13 @@ class AsyncMethods(AsyncCore):
         It reads the event-contract account, then its orders. Every call reads them again.
 
         Returns:
-            Every order, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
-            nothing sent after the accounts read, when the login has no event-contract
-            account.
+            Every order, in Robinhood's order; ``[]`` when there is none, or when the login has
+            no event-contract account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The event-contract account has no id; nothing further
-                is sent.
+            IncompleteResponseError: The event-contract account has no id.
         """
         return await self._run(read_login_event_contract_orders(self._state))
