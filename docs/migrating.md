@@ -78,9 +78,11 @@ Read the rules for the calls your code makes.
   [Put the symbol first in single-leg option orders](#put-the-symbol-first-in-single-leg-option-orders),
   [Put the symbol first in option spreads](#put-the-symbol-first-in-option-spreads),
   [Read option market data as a flat list](#read-option-market-data-as-a-flat-list).
-- **Crypto**: [Pass side after the amount to order_crypto](#pass-side-after-the-amount-to-order_crypto).
+- **Crypto**: [Pass side after the amount to order_crypto](#pass-side-after-the-amount-to-order_crypto),
+  [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again).
 - **Bank transfers**:
-  [Pass transfer amounts with two decimal places and the bank account URL](#pass-transfer-amounts-with-two-decimal-places-and-the-bank-account-url).
+  [Pass transfer amounts with two decimal places and the bank account URL](#pass-transfer-amounts-with-two-decimal-places-and-the-bank-account-url),
+  [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again).
 - **Market data, watchlists and files**:
   [Read stock historicals as one series per symbol](#read-stock-historicals-as-one-series-per-symbol),
   [Name the watchlist](#name-the-watchlist),
