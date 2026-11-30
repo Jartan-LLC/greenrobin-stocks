@@ -4,11 +4,11 @@ import datetime
 import math
 from typing import Final
 
+# Longer than the good-til-canceled lifetime ``get_all_open_option_orders`` states, from
 # Robinhood's "Placing an options trade" support article
-# (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says, as of November
-# 2026, that a good-til-canceled option order stays open for 90 days. The window is longer
-# because the errors are unequal: one too short can leave a resting order unlisted, one too
-# long only costs pages of history.
+# (https://robinhood.com/us/en/support/articles/placing-an-options-trade/), because the errors
+# are unequal: a window too short can leave a resting order unlisted, one too long only costs
+# pages of history.
 WINDOW_DAYS: Final = 365
 
 
