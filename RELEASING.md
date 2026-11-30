@@ -165,4 +165,6 @@ gh workflow run publish-pypi.yml --ref dry-run/<name>
 Start it only on a `dry-run/` branch: the `testpypi` environment admits no other branch, so a
 run on any other branch or on a tag fails before it uploads. Never push a `v*` tag to
 rehearse: a tag publishes to PyPI. The upload fails until the `testpypi` environment and
-TestPyPI's trusted publisher exist; they are set up once.
+TestPyPI's trusted publisher exist. The environment has the branch rule `dry-run/*`, no reviewer
+and no secret. The publisher, on TestPyPI's Publishing page, names the owner `Jartan-LLC`, the
+repository `greenrobin-stocks`, the workflow `publish-pypi.yml` and the environment `testpypi`.
