@@ -37,7 +37,7 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty after trimming.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
+            NoTradableChainError: The symbol has no tradable chain.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
                 its own symbol.
             UnexpectedResponseError: An answer isn't the record or page asked for.
@@ -89,8 +89,7 @@ class SyncMethods(SyncCore):
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
                 or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            NoTradableChainError: The symbol has no tradable chain; no option request is
-                sent.
+            NoTradableChainError: The symbol has no tradable chain.
             UnexpectedResponseError: An answer isn't the shape the call reads.
             IncompleteResponseError: An index's chain has no ``symbol``.
             UnreadableFieldError: A record can't be read: the symbol's instrument, an
@@ -140,8 +139,7 @@ class SyncMethods(SyncCore):
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
                 or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            NoTradableChainError: The symbol has no tradable chain; no option request is
-                sent.
+            NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches.
             AmbiguousOptionError: Several options match, in one chain or in two.
             UnexpectedResponseError: An answer isn't the shape the lookup reads.
@@ -202,7 +200,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty after trimming.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
+            NoTradableChainError: The symbol has no tradable chain.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
                 its own symbol.
             UnexpectedResponseError: An answer isn't the record or page asked for.
@@ -254,8 +252,7 @@ class AsyncMethods(AsyncCore):
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
                 or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            NoTradableChainError: The symbol has no tradable chain; no option request is
-                sent.
+            NoTradableChainError: The symbol has no tradable chain.
             UnexpectedResponseError: An answer isn't the shape the call reads.
             IncompleteResponseError: An index's chain has no ``symbol``.
             UnreadableFieldError: A record can't be read: the symbol's instrument, an
@@ -305,8 +302,7 @@ class AsyncMethods(AsyncCore):
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
                 or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            NoTradableChainError: The symbol has no tradable chain; no option request is
-                sent.
+            NoTradableChainError: The symbol has no tradable chain.
             OptionNotFoundError: No option matches.
             AmbiguousOptionError: Several options match, in one chain or in two.
             UnexpectedResponseError: An answer isn't the shape the lookup reads.
