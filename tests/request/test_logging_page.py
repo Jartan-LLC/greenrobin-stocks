@@ -25,10 +25,10 @@ pytestmark = [
 ]
 
 SECTIONS = (
+    "Configuring logging",
     "Loggers",
     "Levels",
     "What the request path logs",
-    "Configuring logging",
     "Never logged",
     "httpx2 and httpcore2",
     "Writing messages",
