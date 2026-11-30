@@ -7,8 +7,8 @@ from typing import Final
 # ``get_all_open_option_orders`` states the good-til-canceled lifetime from Robinhood's "Placing
 # an options trade" support article
 # (https://robinhood.com/us/en/support/articles/placing-an-options-trade/). The window is longer
-# because the errors are unequal: one too short can leave a resting order unlisted, one too long
-# only costs pages of history.
+# than that lifetime because the errors are unequal: one too short can leave a resting order
+# unlisted, one too long only costs pages of history.
 WINDOW_DAYS: Final = 365
 
 
