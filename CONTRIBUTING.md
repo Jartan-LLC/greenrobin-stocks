@@ -5,6 +5,12 @@
 Without write access to the repository, fork it and clone your fork. Make your change on
 a branch of the fork, then open a pull request against `main`.
 
+Developing needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which builds
+`.venv` on the Python in `.python-version` and fetches it if you don't have it. Some
+[pre-commit](https://pre-commit.com/) hooks also need Docker (actionlint, lychee) and Node
+(markdownlint). The dev container (`.devcontainer/`) has all of them, and creating it runs
+`make install`.
+
 ```bash
 make install
 ```
@@ -12,17 +18,11 @@ make install
 `make install` installs the project's dependencies and the gate tools into `.venv`, and
 wires the pre-commit hook; rerun it after dependencies change. Make targets find the
 environment themselves; activate `.venv` only if you want `pytest` directly on your
-shell's PATH.
+shell's PATH. `make help` lists the targets, and `make fix` applies ruff's safe fixes and
+formatting.
 
-Creating the dev container (`.devcontainer/`) runs `make install`, and the container has
-Python 3.13, uv and the GitHub CLI.
-
-Developing needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which builds
-`.venv` on the Python in `.python-version` and fetches it if you don't have it; the Python
-versions the library supports are in the [support contract](docs/support.md#python-versions).
-`make lint` runs the [pre-commit](https://pre-commit.com/) hooks; some need
-Docker (actionlint, lychee) and Node (markdownlint) — the devcontainer has both.
-`make fix` applies ruff's safe fixes and formatting.
+The Python versions the library supports are in the
+[support contract](docs/support.md#python-versions).
 
 ## Verify before opening a PR
 
@@ -33,26 +33,15 @@ make check
 Runs CI's lint, typecheck, test, build and docs checks: the pre-commit hooks, pyright,
 the unit suite, the check of public signatures against the last release tag, two builds
 compared byte for byte, `twine check` and the Sphinx build of `docs/` (`make docs`, which
-builds the site into `docs/_build/html`).
-It also runs the dependency audit, which is advisory. `make test` fails when the unit
-suite's total coverage is below the floor, `COVERAGE_FLOOR` in the `Makefile`.
+builds the site into `docs/_build/html`). It also runs the dependency audit, which is
+advisory. `make test` fails when the unit suite's total coverage is below `COVERAGE_FLOOR` in
+the `Makefile`.
 
-CI runs the unit suite on the lowest and highest supported Python, and builds the dev
-container when a change touches its inputs. `make test-versions` runs the unit suite,
-coverage floor included, on each [supported Python](docs/support.md#python-versions); uv
-fetches a version you don't have.
+CI runs the unit suite on the lowest and highest supported Python. `make test-versions` runs
+it, coverage floor included, on each supported Python; uv fetches a version you don't have.
 
-`make check` doesn't run the integration tests: they log in to a real Robinhood account.
-A PR doesn't need them run; a maintainer runs them (`make test-integration`) when a change
-calls for it, from a stored session: the run sheet's
-[Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says how to
-set one up. The official Crypto Trading API cases read the account only with a key file
-saved beside the stored session (see
-[Keys for the official Crypto Trading API](docs/authentication.md#keys-for-the-official-crypto-trading-api));
-without one, they check only that Robinhood refuses made-up keys. `make drift-check`, a
-read-only check of Robinhood's answers against the library's models, logs in from the same
-session; see the run sheet's
-[Drift check](tests/integration/final_gate_run_sheet.md#drift-check).
+`make check` doesn't run the integration tests: they log in to a real Robinhood account. A PR
+doesn't need them run; a maintainer runs them when a change calls for it.
 
 Don't run the integration tests, the drift check, the session setup
 (`python -m tests.integration.setup_session`), or any call that places, changes or cancels an
@@ -77,12 +66,13 @@ from mocked Robinhood endpoints.
   of `tests/signature_check/rule.py` says which); set the version for every one.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
-- `_RULES` in `tests/convention.py` restates each rule
-  [docs/api-convention.md](docs/api-convention.md) marks Checked. Marking a rule Checked or
-  Review, retitling a Checked rule or changing the parts it constrains (the list after
-  `constrains` on its Mark line) means adding, removing or updating its `_RULES` entry, which
-  the suite checks; changing what the rule requires or its Applies to line means updating its
-  check or `applies` predicate, which nothing checks.
+- `_RULES` in `tests/convention.py` has an entry for each rule
+  [docs/api-convention.md](docs/api-convention.md) marks Checked:
+  - When you mark a rule Checked or Review, retitle a Checked rule, or change the parts it
+    constrains (the list after `constrains` on its Mark line), add, remove or update its
+    `_RULES` entry. The suite checks this.
+  - When you change what a Checked rule requires or its Applies to line, update its check or
+    `applies` predicate. Nothing checks this.
 - A docs page with Python examples keeps its text in `tests/examples/pages/`, and its file
   under `docs/` only includes it, because the sdist ships `tests/` and not `docs/`. Every
   Python block there and in `README.md` runs in the unit suite against the mocked replies
@@ -95,3 +85,10 @@ from mocked Robinhood endpoints.
 ## Maintaining
 
 To cut a release, follow [RELEASING.md](RELEASING.md).
+
+The live tests (`make test-integration`) and the drift check (`make drift-check`) log in from a
+stored session; the final-gate run sheet's
+[Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says how to store
+one and how to give the official Crypto Trading API cases their key file, and its
+[Drift check](tests/integration/final_gate_run_sheet.md#drift-check) says how to read the drift
+check.
