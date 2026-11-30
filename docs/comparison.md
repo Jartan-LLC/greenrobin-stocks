@@ -2,7 +2,8 @@
 
 <!--
 The greenrobin-stocks column was first read on 2026-11-24. Its cells have no links into the code
-because 4.0.0 has no release commit to pin them to yet.
+until 4.0.0 has a release commit to pin them to; the release step that adds the links removes
+this comment.
 -->
 
 This page compares how four Python libraries for Robinhood handle the orders they send. The tables
@@ -60,28 +61,19 @@ or below the user's value threshold without asking. Its default time in force is
   `order_option_spread` in the wrong order, so the account number receives `'gtc'`
   ([orders.py][rs-spread]).
 - Single-leg option orders default `optionType` to `'both'` and take the first contract returned.
-- GET requests have no timeout ([helper.py][rs-get]).
 - `login(store_session=False)` prints that the login failed and returns `None` after a successful
   login ([authentication.py][rs-login]). The wait for approval in the app has no timeout.
-- After a JSON POST raises, the session keeps `Content-Type: application/json` for later
-  form-encoded posts ([helper.py][rs-ctype]).
-- `bid_ask_timestamp` is local time with no zone.
 
 ### robin_stocks_v2
 
 - Every order and transfer carries a fresh `ref_id`.
 - An unknown stock symbol, a missing quote or a non-numeric stock price raises before anything is
   sent. An order by dollar amount under $1 is refused.
-- It has an opt-in rate limiter, off by default ([helper.py][v2-rate]).
 - Its bundled MCP server is read-only by default: it refuses order, transfer and cancel tools unless
   `ROBIN_STOCKS_MCP_READ_ONLY=false` is set ([config.py][v2-mcp]).
 - Option orders send `override_day_trade_checks` and `override_dtbp_checks` as `False`.
 - Single-leg option orders default `optionType` to `'both'` and take the first contract returned.
-- GET requests have no timeout ([helper.py][v2-get]).
 - The wait for approval in the app has no timeout.
-- It installs under the same name as robin_stocks, `robin_stocks`, so the two can't be installed
-  side by side. It isn't on PyPI.
-- `bid_ask_timestamp` is local time with no zone.
 
 ### pyhood
 
@@ -97,8 +89,6 @@ or below the user's value threshold without asking. Its default time in force is
   `RUTW`).
 - An order by dollar amount rounds the share quantity up, so a sell can sell slightly more than the
   amount asked.
-- After a JSON POST raises, the session keeps `Content-Type: application/json` for later
-  form-encoded posts.
 - The spread order's docstring says its payload hasn't been verified against the live API.
 
 ### greenrobin-stocks 4.0.0
@@ -122,14 +112,16 @@ or below the user's value threshold without asking. Its default time in force is
 - The stock tick check is skipped when the instrument has no `min_tick_size`.
 - A 307 or 308 redirect sends an order POST on, with its body, to the URL the redirect names.
 - The tax-lot sell's form version and fee fields haven't been confirmed by a live order.
-- `bid_ask_timestamp` is local time with no zone.
 
 ## Not compared
 
-Clients for Robinhood's official Agentic Trading MCP server, such as robin-sdk and
-robinhood-mcp-wrapper, are left out: they place orders through Robinhood's own server, in the
-separate agentic account that Robinhood's Agentic Trading creates, not in the main brokerage
-account.
+Clients for Robinhood's official Agentic Trading MCP server, such as
+[robin-sdk](https://github.com/gordil/robin-python-SDK) 0.1.4 and
+[robinhood-mcp-wrapper](https://github.com/maks-emelyanov/robinhood-mcp-wrapper) 0.1.0, both read
+on 2026-11-29, are left out: they place orders through Robinhood's own server, in the separate
+agentic account that
+[Robinhood's Agentic Trading](https://robinhood.com/us/en/support/articles/trading-with-your-agent/)
+creates, not in the main brokerage account.
 
 ## Open questions
 
@@ -161,9 +153,7 @@ The code doesn't settle these for any library:
 [rs-session]: https://github.com/jmfernandes/robin_stocks/blob/8cef44a533aa485d30513f62c64f3c684bdccaa0/robin_stocks/robinhood/authentication.py#L213-L218
 [rs-transfer]: https://github.com/jmfernandes/robin_stocks/blob/8cef44a533aa485d30513f62c64f3c684bdccaa0/robin_stocks/robinhood/account.py#L299-L344
 [rs-spread]: https://github.com/jmfernandes/robin_stocks/blob/8cef44a533aa485d30513f62c64f3c684bdccaa0/robin_stocks/robinhood/orders.py#L915
-[rs-get]: https://github.com/jmfernandes/robin_stocks/blob/8cef44a533aa485d30513f62c64f3c684bdccaa0/robin_stocks/robinhood/helper.py#L275
 [rs-login]: https://github.com/jmfernandes/robin_stocks/blob/8cef44a533aa485d30513f62c64f3c684bdccaa0/robin_stocks/robinhood/authentication.py#L208-L224
-[rs-ctype]: https://github.com/jmfernandes/robin_stocks/blob/8cef44a533aa485d30513f62c64f3c684bdccaa0/robin_stocks/robinhood/helper.py#L345-L349
 [v2]: https://github.com/DhruvaBansal00/robin_stocks_v2
 [v2-commit]: https://github.com/DhruvaBansal00/robin_stocks_v2/tree/cd2f4f368fba60ae45d139095238a5aadb7a1daa
 [v2-1a]: https://github.com/DhruvaBansal00/robin_stocks_v2/blob/cd2f4f368fba60ae45d139095238a5aadb7a1daa/robin_stocks/robinhood/orders.py#L978-L993
@@ -178,9 +168,7 @@ The code doesn't settle these for any library:
 [v2-cancel]: https://github.com/DhruvaBansal00/robin_stocks_v2/blob/cd2f4f368fba60ae45d139095238a5aadb7a1daa/robin_stocks/robinhood/orders.py#L254-L307
 [v2-session]: https://github.com/DhruvaBansal00/robin_stocks_v2/blob/cd2f4f368fba60ae45d139095238a5aadb7a1daa/robin_stocks/robinhood/authentication.py#L236-L247
 [v2-transfer]: https://github.com/DhruvaBansal00/robin_stocks_v2/blob/cd2f4f368fba60ae45d139095238a5aadb7a1daa/robin_stocks/robinhood/account.py#L411-L445
-[v2-rate]: https://github.com/DhruvaBansal00/robin_stocks_v2/blob/cd2f4f368fba60ae45d139095238a5aadb7a1daa/robin_stocks/robinhood/helper.py#L306-L320
 [v2-mcp]: https://github.com/DhruvaBansal00/robin_stocks_v2/blob/cd2f4f368fba60ae45d139095238a5aadb7a1daa/robin_stocks_mcp/config.py#L26
-[v2-get]: https://github.com/DhruvaBansal00/robin_stocks_v2/blob/cd2f4f368fba60ae45d139095238a5aadb7a1daa/robin_stocks/robinhood/helper.py#L367
 [ph]: https://github.com/jamestford/pyhood
 [ph-1a]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/client.py#L1608-L1820
 [ph-1b]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/client.py#L1508-L1524
