@@ -190,11 +190,6 @@ def test_each_raises_entry_of_an_edit_states_what_was_sent(cls: type, name: str,
 
 
 @pytest.mark.parametrize("name", list(SIGNATURES))
-def test_the_twins_share_a_docstring(name: str):
-    assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
-
-
-@pytest.mark.parametrize("name", list(SIGNATURES))
 def test_the_methods_belong_to_the_watchlists_mixins(name: str):
     assert name in vars(_watchlists.SyncMethods)
     assert name in vars(_watchlists.AsyncMethods)

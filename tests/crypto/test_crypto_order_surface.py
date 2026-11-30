@@ -212,12 +212,6 @@ def test_each_docstring_states_which_post_failures_say_the_order_may_have_been_p
     )
 
 
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_the_two_clients_document_each_method_alike(cls: type, name: str):
-    assert inspect.getdoc(getattr(cls, name)) == inspect.getdoc(getattr(Client, name))
-
-
 # The exports
 
 

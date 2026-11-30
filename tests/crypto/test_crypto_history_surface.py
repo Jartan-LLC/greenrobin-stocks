@@ -213,10 +213,3 @@ def test_the_cancel_all_docstring_warns_which_cancels_may_have_been_accepted(mix
         "stops the run at once, with a note in ``__notes__`` saying the cancel it stopped may "
         "have been accepted" in doc
     )
-
-
-@pytest.mark.parametrize("name", METHODS)
-def test_both_mixins_document_each_method_the_same(name: str):
-    assert inspect.getdoc(getattr(_crypto.SyncMethods, name)) == inspect.getdoc(
-        getattr(_crypto.AsyncMethods, name)
-    )

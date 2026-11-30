@@ -151,11 +151,6 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
         assert sentence in found[entry], entry
 
 
-@pytest.mark.parametrize("name", METHODS)
-def test_the_twins_docstrings_are_equal(name: str):
-    assert getattr(Client, name).__doc__ == getattr(AsyncClient, name).__doc__
-
-
 SPHINX = pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",

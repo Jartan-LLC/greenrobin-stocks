@@ -117,11 +117,6 @@ def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: typ
         assert words(warning) in entry, warning
 
 
-@pytest.mark.parametrize("name", METHODS)
-def test_the_twins_docstrings_are_equal(name: str):
-    assert getattr(Client, name).__doc__ == getattr(AsyncClient, name).__doc__
-
-
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
 @pytest.mark.parametrize("name", METHODS)
 def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):

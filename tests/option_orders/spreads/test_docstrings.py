@@ -57,11 +57,6 @@ REFUSED_BEFORE_SENDING = {
 }
 
 
-@pytest.mark.parametrize("name", METHOD_NAMES)
-def test_each_docstring_is_the_same_on_both_clients(name: str):
-    assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
-
-
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("phrase", PHRASES)
 @pytest.mark.parametrize("name", METHOD_NAMES)

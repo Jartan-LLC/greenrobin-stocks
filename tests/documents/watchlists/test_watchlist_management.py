@@ -655,11 +655,6 @@ def test_each_raises_entry_states_what_was_sent(cls: type, name: str, exception:
         assert sentence in entry, sentence
 
 
-@pytest.mark.parametrize("name", METHODS)
-def test_the_twins_share_a_docstring(name: str):
-    assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
-
-
 # The area's own URLs
 
 

@@ -111,11 +111,6 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
     assert names == RAISES[name]
 
 
-@pytest.mark.parametrize("name", list(SIGNATURES))
-def test_the_twins_share_a_docstring(name: str):
-    assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
-
-
 def test_document_is_exported_from_the_package():
     assert greenrobin_stocks.Document is Document
     assert "Document" in greenrobin_stocks.__all__

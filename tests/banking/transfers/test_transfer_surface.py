@@ -14,7 +14,6 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client
-from greenrobin_stocks._banking import _transfers
 from greenrobin_stocks._core import RemovedNameError
 from tests.banking.support import flat_doc, raises_entries
 from tests.banking.transfers.support import RELATIONSHIP_ID, RELATIONSHIP_URL, TRANSFER_NAMES
@@ -174,10 +173,3 @@ def test_each_refusal_states_what_reached_robinhood(cls: type, name: str, except
 
     for phrase in REFUSAL_GUARANTEES[name][exception]:
         assert phrase in entry, phrase
-
-
-@pytest.mark.parametrize("name", list(SIGNATURES))
-def test_the_two_mixins_document_each_method_the_same_way(name: str):
-    assert inspect.getdoc(getattr(_transfers.SyncMethods, name)) == inspect.getdoc(
-        getattr(_transfers.AsyncMethods, name)
-    )

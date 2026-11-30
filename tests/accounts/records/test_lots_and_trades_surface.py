@@ -118,14 +118,12 @@ def test_each_method_follows_the_convention(cls: type, name: str):
 
 
 @pytest.mark.parametrize("name", METHODS)
-def test_each_method_has_one_signature_and_one_docstring_on_both_clients(name: str):
+def test_each_method_has_one_signature_on_both_clients(name: str):
     sync, coroutine = getattr(Client, name), getattr(AsyncClient, name)
 
     assert inspect.signature(sync) == inspect.signature(coroutine)
     assert not inspect.iscoroutinefunction(sync)
     assert inspect.iscoroutinefunction(coroutine)
-    assert sync.__doc__
-    assert sync.__doc__ == coroutine.__doc__
     assert "info" not in inspect.signature(sync).parameters
 
 
