@@ -168,8 +168,12 @@ failed.
   cancelled; `0` when it tried them all. Cancel those orders in the Robinhood app.
 
 A cancel that timed out, lost its connection or got a 5xx or an answer the call can't read after
-it was sent may still have gone through: read the open orders to see what is left before
-cancelling again. For `cancel_all_crypto_api_orders`,
+it was sent may still have gone through. Call the cancel-all again to cancel the rest, or read
+`get_all_stock_orders` or `get_all_option_orders`, whichever applies, for the orders that still
+have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order). The open stock and
+option orders reach back only about 365 days, while a cancel-all reads the whole order history.
+For a crypto cancel-all, the open orders cover the whole history: read them to see what is left.
+For `cancel_all_crypto_api_orders`,
 [A crypto cancel-all leaves an unreadable order](project:troubleshooting.md#a-crypto-cancel-all-leaves-an-unreadable-order)
 shows how to find that order.
 
