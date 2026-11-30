@@ -343,6 +343,10 @@ def test_the_cancel_docstrings_warn_a_cancel_may_have_been_accepted(
         in one
     )
     assert "the cancel it stopped during may have been accepted" in every
+    assert (
+        "A cancel whose reply can't be read counts as failed, though Robinhood may have accepted it."
+        in every
+    )
 
 
 # No records of the slot's own, and no leak of an account number or an order id

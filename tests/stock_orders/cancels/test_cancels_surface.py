@@ -175,6 +175,16 @@ def test_cancel_alls_docstring_warns_a_stopped_run_may_have_cancelled(cls: type)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
+def test_cancel_alls_docstring_warns_an_unread_cancel_may_have_been_accepted(cls: type):
+    text = doc(cls, "cancel_all_stock_orders")
+
+    assert (
+        "one whose reply can't be read counts as failed, though Robinhood may have accepted it"
+        in text
+    )
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
 def test_cancels_request_failed_entry_warns_the_cancel_may_have_been_accepted(
     cls: type[Client] | type[AsyncClient],
 ):
