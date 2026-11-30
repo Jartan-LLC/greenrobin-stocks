@@ -39,8 +39,7 @@ def find_orders(
     """Read the orders and keep, in order, those matching every filter.
 
     Every filter's name, every value but ``symbol``'s, and ``account_number`` are checked before
-    the first request, so a refusal sends nothing; a ``symbol`` is resolved with one request
-    before the list is read.
+    the first request; a ``symbol`` is resolved with one request before the list is read.
 
     Args:
         state: The client's state.
@@ -53,12 +52,11 @@ def find_orders(
 
     Raises:
         ValueError: A name is neither a ``StockOrder`` field nor ``symbol``, ``symbol`` is empty
-            after trimming or holds a comma, or ``account_number`` isn't ASCII letters and digits;
-            nothing is sent.
+            after trimming or holds a comma, or ``account_number`` isn't ASCII letters and digits.
         TypeError: A number field's value is a ``float``, a ``bool`` or another type the
             numeric-input rule refuses, another field's value is neither ``None`` nor of the
             field's declared type, a time field's ``datetime`` is naive, or ``symbol`` or
-            ``account_number`` isn't a ``str``; nothing is sent.
+            ``account_number`` isn't a ``str``.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The symbol's instrument has no id.
     """
