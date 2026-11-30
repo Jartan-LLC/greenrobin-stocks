@@ -214,14 +214,14 @@ gh issue list --state open --label broken-links
 The last command must list no issue. If it lists one, fix the links it names through a pull
 request and run the check again.
 
+Finish this step before step 17. The README is the project's description on PyPI, and 4.0.0's
+page can't change once it is uploaded, so the README's links must pass this check before the
+release pull request.
+
 ### 16. Remove the Actions-minutes paragraph from `docs/scaffold.md`
 
 Through a pull request, remove the paragraph in `docs/scaffold.md`'s CI section that starts
 "A private repository pays for Actions minutes", with the list of levers after it.
-
-Merge this pull request and step 15's before step 17. The README is the project's description
-on PyPI, and 4.0.0's page can't change once it is uploaded, so the README's links must pass
-step 15's check before the release pull request.
 
 ## First release
 
