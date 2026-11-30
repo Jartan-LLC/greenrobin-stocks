@@ -57,10 +57,10 @@ REFUSED_BEFORE_SENDING = {
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("phrase", DAY_ORDER_EXPIRY)
+@pytest.mark.parametrize("sentence", DAY_ORDER_EXPIRY)
 @pytest.mark.parametrize("name", METHOD_NAMES)
-def test_each_docstring_states_its_required_phrases(cls: type, name: str, phrase: str):
-    assert phrase in " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
+def test_each_docstring_states_its_day_order_expiry_warning(cls: type, name: str, sentence: str):
+    assert sentence in " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

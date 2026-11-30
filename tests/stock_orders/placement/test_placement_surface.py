@@ -116,11 +116,11 @@ def test_the_expiry_warnings_cover_every_method():
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
 @pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, name: str):
+def test_each_docstring_states_its_day_order_expiry_warning(cls: type, name: str):
     text = doc(cls, name)
 
-    for rule in DAY_ORDER_EXPIRY[name]:
-        assert words(rule) in text, rule
+    for sentence in DAY_ORDER_EXPIRY[name]:
+        assert words(sentence) in text, sentence
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
@@ -163,7 +163,7 @@ def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_reference_page_documents_each_method_with_its_rules_under_both_clients(
+def test_the_reference_page_states_each_day_order_expiry_warning_under_both_clients(
     page: dict[str, str], client: str
 ):
     section = page[f"greenrobin_stocks.{client}"]
@@ -173,8 +173,8 @@ def test_the_reference_page_documents_each_method_with_its_rules_under_both_clie
         begin = starts[name]
         end = min((start for start in starts.values() if start > begin), default=len(section))
         text = words(section[begin:end])
-        for rule in DAY_ORDER_EXPIRY[name]:
-            assert words(rule) in text, (name, rule)
+        for sentence in DAY_ORDER_EXPIRY[name]:
+            assert words(sentence) in text, (name, sentence)
 
 
 # No records of the sub-package's own, nothing remembered

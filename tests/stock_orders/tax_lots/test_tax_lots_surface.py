@@ -160,11 +160,11 @@ REFUSED_BEFORE_SENDING = {
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_docstring_states_each_rule_of_a_tax_lot_sell(cls: type):
+def test_the_docstring_states_the_day_order_expiry_warning(cls: type):
     text = words(inspect.getdoc(getattr(cls, NAME)) or "")
 
-    for rule in DAY_ORDER_EXPIRY:
-        assert words(rule) in text, rule
+    for sentence in DAY_ORDER_EXPIRY:
+        assert words(sentence) in text, sentence
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -211,7 +211,7 @@ def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_reference_page_documents_the_method_with_its_rules_under_both_clients(
+def test_the_reference_page_states_the_day_order_expiry_warning_under_both_clients(
     page: dict[str, str], client: str
 ):
     section = page[f"greenrobin_stocks.{client}"]
@@ -220,8 +220,8 @@ def test_the_reference_page_documents_the_method_with_its_rules_under_both_clien
     begin = starts[NAME]
     end = min((start for start in starts.values() if start > begin), default=len(section))
     text = words(section[begin:end])
-    for rule in DAY_ORDER_EXPIRY:
-        assert words(rule) in text, rule
+    for sentence in DAY_ORDER_EXPIRY:
+        assert words(sentence) in text, sentence
 
 
 # The slot's shape, nothing remembered, no record of its own
