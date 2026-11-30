@@ -21,6 +21,8 @@ from greenrobin_stocks import (
     LoginRequiredError,
     NoCryptoAccountError,
     RequestFailedError,
+    UnknownCryptoPairError,
+    UnreadableFieldError,
     UnusableCryptoDataError,
     _crypto,
 )
@@ -33,6 +35,7 @@ from greenrobin_stocks._crypto.order_errors import (
 )
 from tests.conftest import HttpMock
 from tests.crypto.support import DOGE_PAIR_ID, PLACED_NOTE, on_client
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -146,18 +149,16 @@ def test_each_docstring_warns_against_placing_the_order_twice(cls: type, name: s
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
 def test_each_docstring_names_every_error_it_raises(cls: type, name: str):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
-    for error in (
-        "LoginRequiredError",
-        "TypeError",
-        "ValueError",
-        "NoCryptoAccountError",
-        "UnknownCryptoPairError",
-        "UnusableCryptoDataError",
-        "RequestFailedError",
-        "UnreadableFieldError",
-    ):
-        assert f"{error}: " in raises
+    assert {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        NoCryptoAccountError,
+        UnknownCryptoPairError,
+        UnusableCryptoDataError,
+        RequestFailedError,
+        UnreadableFieldError,
+    } <= raised(getattr(cls, name))
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

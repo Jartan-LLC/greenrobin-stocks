@@ -13,9 +13,19 @@ from typing import Any, cast
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client, CryptoOrder, LoginRequiredError, _crypto
+from greenrobin_stocks import (
+    AsyncClient,
+    CancelAllError,
+    Client,
+    CryptoOrder,
+    LoginRequiredError,
+    RequestFailedError,
+    UnreadableFieldError,
+    _crypto,
+)
 from tests.conftest import HttpMock
 from tests.crypto.support import ORDER_ID_A, on_client
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -142,12 +152,12 @@ def doc_of(mixin: type, name: str) -> str:
 
 
 # The Raises entries each method has beyond the ones every method has.
-RAISED: dict[str, tuple[str, ...]] = {
-    "get_all_crypto_orders": (),
-    "get_all_open_crypto_orders": (),
-    "get_crypto_order_info": ("TypeError:", "ValueError:"),
-    "cancel_crypto_order": ("TypeError:", "ValueError:"),
-    "cancel_all_crypto_orders": ("CancelAllError:",),
+RAISED: dict[str, set[type[BaseException]]] = {
+    "get_all_crypto_orders": set(),
+    "get_all_open_crypto_orders": set(),
+    "get_crypto_order_info": {TypeError, ValueError},
+    "cancel_crypto_order": {TypeError, ValueError},
+    "cancel_all_crypto_orders": {CancelAllError},
 }
 # Each cancel's Raises entries for a call refused before anything is sent.
 REFUSED_BEFORE_SENDING: dict[str, tuple[str, ...]] = {
@@ -160,17 +170,14 @@ REFUSED_BEFORE_SENDING: dict[str, tuple[str, ...]] = {
 @pytest.mark.parametrize("name", METHODS)
 def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str):
     doc = doc_of(mixin, name)
+    errors = raised(getattr(mixin, name))
 
-    for section in ("Returns:", "Raises:"):
-        assert section in doc
-    for raised in ("LoginRequiredError:", "RequestFailedError:"):
-        assert raised in doc
+    assert "Returns:" in doc
+    assert {LoginRequiredError, RequestFailedError, *RAISED[name]} <= errors
     # A cancel's one answer is its POST's reply, which can't raise UnreadableFieldError, and
     # cancel-all counts an open order it can't read instead of raising.
     cancels = ("cancel_crypto_order", "cancel_all_crypto_orders")
-    assert ("UnreadableFieldError:" in doc) == (name not in cancels)
-    for raised in RAISED[name]:
-        assert raised in doc, raised
+    assert (UnreadableFieldError in errors) == (name not in cancels)
     assert ">>>" not in doc
 
 
