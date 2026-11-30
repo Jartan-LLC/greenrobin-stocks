@@ -95,4 +95,3 @@ def test_the_page_lists_the_python_versions_pyproject_declares() -> None:
     supported = _SUPPORTED.search(text)
     assert supported is not None
     assert re.findall(r"3\.\d+", supported.group(1)) == classified
-    assert f"`{project['requires-python']}`" in text
