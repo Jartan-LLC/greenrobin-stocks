@@ -100,7 +100,7 @@ def doc(cls: type, name: str) -> str:
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
-@pytest.mark.parametrize("name", METHODS)
+@pytest.mark.parametrize("name", PRICE_METHODS)
 def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, name: str):
     text = doc(cls, name)
 
