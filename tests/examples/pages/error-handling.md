@@ -170,12 +170,14 @@ failed.
 A cancel that timed out, lost its connection or got a 5xx or an answer the call can't read after
 it was sent may still have gone through. Call the cancel-all again to cancel the rest, or read
 `get_all_stock_orders` or `get_all_option_orders`, whichever applies, for the orders that still
-have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order). The open stock and
-option orders reach back only about 365 days, while a cancel-all reads the whole order history.
-For a crypto cancel-all, the open orders cover the whole history: read them to see what is left.
-For `cancel_all_crypto_api_orders`,
+have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order); that read raises
+`UnreadableFieldError` if any order in the history can't be read. Don't rely on
+`get_all_open_stock_orders` or `get_all_open_option_orders` here: they reach back only about 365
+days, while a cancel-all reads the whole order history. For a crypto cancel-all, the open orders
+cover the whole history: read `get_all_open_crypto_orders` or `get_all_open_crypto_api_orders` to
+see what is left. For an order `cancel_all_crypto_api_orders` couldn't read,
 [A crypto cancel-all leaves an unreadable order](project:troubleshooting.md#a-crypto-cancel-all-leaves-an-unreadable-order)
-shows how to find that order.
+shows how to find it.
 
 ## Login and session
 
