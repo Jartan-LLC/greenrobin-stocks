@@ -95,8 +95,8 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     carries its bound (``request_timeout``), so a redirect hop keeps it.
 
     A signed request carries no ``Authorization`` and no ``Cookie``, whatever the httpx2
-    client would add, and gets the signer's headers over the others, as ``signing.py``
-    describes.
+    client would add, as ``signing.py`` describes, and gets the signer's headers over the
+    others.
 
     Args:
         state: The client's state.
