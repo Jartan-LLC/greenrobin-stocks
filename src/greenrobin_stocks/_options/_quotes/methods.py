@@ -65,7 +65,7 @@ class SyncMethods(SyncCore):
 
         Each ticker's option is looked up as ``get_option_instrument_data`` looks it up; each
         ticker is trimmed, upper-cased and asked once. The indexes SPX, NDX, VIX, RUT and XSP
-        are taken too; a contract two of an index's chains list raises ``AmbiguousOptionError``.
+        are accepted too; a contract two of an index's chains list raises ``AmbiguousOptionError``.
         Nothing is remembered: every call asks Robinhood.
 
         Args:
@@ -114,7 +114,7 @@ class SyncMethods(SyncCore):
 
         Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
         only the expiration date and type asked; each ticker is trimmed, upper-cased and asked
-        once. The indexes SPX, NDX, VIX, RUT and XSP are taken too, with the options of every
+        once. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every
         chain an index lists. Nothing is remembered: every call asks Robinhood.
 
         Args:
@@ -200,7 +200,7 @@ class SyncMethods(SyncCore):
 
         Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
         only the expiration date, strike and type asked; each ticker is trimmed, upper-cased
-        and asked once. The indexes SPX, NDX, VIX, RUT and XSP are taken too, with the options
+        and asked once. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options
         of every chain an index lists. Nothing is remembered: every call asks Robinhood.
 
         Args:
@@ -246,7 +246,7 @@ class SyncMethods(SyncCore):
         only those that equal the filters given and whose chance of profit lies between the
         floor and the ceiling, both included. An option with no market data yet, or no chance
         of profit, is left out. Each ticker is trimmed, upper-cased and asked once. The
-        indexes SPX, NDX, VIX, RUT and XSP are taken too, with the options of every chain an
+        indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every chain an
         index lists. Nothing is remembered: every call asks Robinhood.
 
         Args:
@@ -330,7 +330,7 @@ class AsyncMethods(AsyncCore):
 
         Each ticker's option is looked up as ``get_option_instrument_data`` looks it up; each
         ticker is trimmed, upper-cased and asked once. The indexes SPX, NDX, VIX, RUT and XSP
-        are taken too; a contract two of an index's chains list raises ``AmbiguousOptionError``.
+        are accepted too; a contract two of an index's chains list raises ``AmbiguousOptionError``.
         Nothing is remembered: every call asks Robinhood.
 
         Args:
@@ -379,7 +379,7 @@ class AsyncMethods(AsyncCore):
 
         Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
         only the expiration date and type asked; each ticker is trimmed, upper-cased and asked
-        once. The indexes SPX, NDX, VIX, RUT and XSP are taken too, with the options of every
+        once. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every
         chain an index lists. Nothing is remembered: every call asks Robinhood.
 
         Args:
@@ -467,7 +467,7 @@ class AsyncMethods(AsyncCore):
 
         Each ticker's options are searched as ``find_tradable_options`` searches them, keeping
         only the expiration date, strike and type asked; each ticker is trimmed, upper-cased
-        and asked once. The indexes SPX, NDX, VIX, RUT and XSP are taken too, with the options
+        and asked once. The indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options
         of every chain an index lists. Nothing is remembered: every call asks Robinhood.
 
         Args:
@@ -513,7 +513,7 @@ class AsyncMethods(AsyncCore):
         only those that equal the filters given and whose chance of profit lies between the
         floor and the ceiling, both included. An option with no market data yet, or no chance
         of profit, is left out. Each ticker is trimmed, upper-cased and asked once. The
-        indexes SPX, NDX, VIX, RUT and XSP are taken too, with the options of every chain an
+        indexes SPX, NDX, VIX, RUT and XSP are accepted too, with the options of every chain an
         index lists. Nothing is remembered: every call asks Robinhood.
 
         Args:

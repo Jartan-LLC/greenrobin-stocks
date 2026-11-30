@@ -43,7 +43,8 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: An answer isn't the record or page asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
-            UnreadableFieldError: A record Robinhood sends can't be read.
+            UnreadableFieldError: The chain answer isn't an object, or a field the call reads
+                can't be read.
             RequestFailedError: A request failed.
         """
         return self._run(chain_for_symbol(self._state, symbol))
@@ -207,7 +208,8 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: An answer isn't the record or page asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
-            UnreadableFieldError: A record Robinhood sends can't be read.
+            UnreadableFieldError: The chain answer isn't an object, or a field the call reads
+                can't be read.
             RequestFailedError: A request failed.
         """
         return await self._run(chain_for_symbol(self._state, symbol))
