@@ -124,10 +124,10 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
     The whole history is read, every page, before the first cancel, with no open-order window.
     An open order the model can't read, with no id, or with an id ``check_order_id`` refuses is
     counted, not cancelled. Given an ``account_number``, every open order the model reads must
-    name that account, or nothing is cancelled. Any exception but a ``RequestFailedError``
-    stops the run; an ``Exception`` is raised with a note counting each outcome. Only an
-    ``Exception`` gets the note: a ``KeyboardInterrupt`` or a task cancellation mostly arrives
-    while a request is out, where the driver closes the routine.
+    name that account, or nothing is cancelled. A cancel that raises a ``RequestFailedError``
+    counts as failed; any other ``Exception`` from a cancel stops the run and propagates with
+    a note counting each outcome. A ``KeyboardInterrupt`` or a task cancellation gets no note:
+    it mostly arrives while a request is out, where the driver closes the routine.
 
     Args:
         state: The client's state.
