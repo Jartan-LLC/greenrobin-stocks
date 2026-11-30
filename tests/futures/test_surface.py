@@ -21,6 +21,7 @@ from greenrobin_stocks import (
     Client,
     GreenrobinStocksError,
     LoginRequiredError,
+    RequestFailedError,
     UnknownContract,
     UnknownContractError,
     _futures,
@@ -28,6 +29,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._futures._reads import checks, event_contract_routines, futures_routines
 from tests.conftest import HttpMock
+from tests.docstring_raises import raised
 from tests.futures.support import on_client
 
 pytestmark = pytest.mark.unit
@@ -164,11 +166,9 @@ def test_the_listing_criteria_are_keyword_only_and_optional(cls: type[Client] | 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
 def test_each_method_documents_what_it_raises(cls: type, name: str):
-    doc = inspect.getdoc(getattr(cls, name)) or ""
+    expected = {LoginRequiredError, RequestFailedError, TypeError, ValueError}
 
-    assert "\nRaises:\n" in doc
-    for raised in ("LoginRequiredError", "RequestFailedError", "TypeError", "ValueError"):
-        assert raised in doc
+    assert expected <= raised(getattr(cls, name))
 
 
 # The refused characters, as the check's docstring lists them, follow the check
@@ -205,11 +205,7 @@ def test_each_account_method_is_on_both_clients_with_no_parameter(name: str):
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
 def test_each_account_method_documents_what_it_raises(cls: type, name: str):
-    doc = inspect.getdoc(getattr(cls, name)) or ""
-
-    assert "\nRaises:\n" in doc
-    for raised in ("LoginRequiredError", "RequestFailedError"):
-        assert raised in doc
+    assert {LoginRequiredError, RequestFailedError} <= raised(getattr(cls, name))
 
 
 @pytest.mark.parametrize(
