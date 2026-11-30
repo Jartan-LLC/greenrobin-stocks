@@ -15,6 +15,7 @@ from tests.client.surface import handed_over, package_owned
 
 pytestmark = pytest.mark.unit
 
+# Each constructor's ``http_client`` names its own client's httpx2 class.
 METHODS = [name for name in handed_over(Client, owned=package_owned) if name != "__init__"]
 
 # The methods whose coroutine behaves differently, each with the opening words of the
