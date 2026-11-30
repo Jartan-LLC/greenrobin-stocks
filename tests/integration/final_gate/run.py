@@ -818,7 +818,13 @@ class _Run:
                 self.mark_closed(step)
                 self._write_rejection(step, exc)
                 raise _SectionEnd from None
-            raise self._record_failure(step, exc, possibly_open=not sent_nothing(exc)) from None
+            raise self._record_failure(
+                step,
+                exc,
+                possibly_open=window is not None
+                and window.approved is not None
+                and not sent_nothing(exc),
+            ) from None
         except BaseException:
             if window is None or window.approved is None:
                 self._write([step_line(step.name, NOT_SENT)])

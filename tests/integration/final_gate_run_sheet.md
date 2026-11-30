@@ -611,9 +611,9 @@ account, skips the step as `skipped, <read> not read, <exception type>, status <
     A rejection leaves the XSP orders unproved on this run, so the later ones count as not run
     and the passing tag stays where it is. Read the `reason:` line to tell an account
     restriction, such as index options not being enabled, from a malformed order, which is a
-    library bug to report. Any other failure, a 5xx answer included, stops the run with the
-    order still open. With an order open or a round trip unfinished,
-    `XSP buy limit: skipped, round trip unfinished or order open`.
+    library bug to report. Any other failure, a 5xx answer included, stops the run;
+    `## After a stop` says when the order stays listed still open. With an order open or a
+    round trip unfinished, `XSP buy limit: skipped, round trip unfinished or order open`.
 - XSP buy limit by contract — one contract of the `--xsp-option-id` contract, named by its
   symbol, expiration, strike and type through `order_buy_option_limit`, far below the market.
   - Purpose: the by-contract path of #83's index option orders: the lookup through the index's
