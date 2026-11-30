@@ -63,7 +63,9 @@ from mocked Robinhood endpoints.
 - After a release, the pull request that first breaks a public name or signature, a model field
   or another public class attribute included, also sets `__version__` to the next major version
   (`5.0.0` after `4.x`). CI's signature check catches only some of these breaks (the docstring
-  of `tests/signature_check/rule.py` says which); set the version for every one.
+  of `tests/signature_check/rule.py` says which); set the version for every one. The signature
+  check doesn't cover model fields, types or behaviour: treat a change to those as breaking
+  yourself.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
 - `_RULES` in `tests/convention.py` has an entry for each rule
