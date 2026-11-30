@@ -22,7 +22,7 @@ from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import entries, raised
+from tests.docstring_raises import entries, raised, text_at
 from tests.stock_orders.cancels.support import (
     FULL_QUERY,
     ORDERS_URL,
@@ -181,10 +181,8 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", MAY_HAVE_BEEN_ACCEPTED)
 def test_each_cancel_warns_a_cancel_may_have_been_accepted(cls: type, name: str):
-    found = entries(getattr(cls, name))
-
     for where, warnings in MAY_HAVE_BEEN_ACCEPTED[name].items():
-        text = doc(cls, name) if where == "docstring" else found[where]
+        text = text_at(getattr(cls, name), where)
         for warning in warnings:
             assert warning in text, warning
 

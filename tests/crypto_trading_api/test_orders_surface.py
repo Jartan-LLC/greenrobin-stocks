@@ -49,7 +49,7 @@ from tests.crypto_trading_api.orders_support import (
     order,
     serve_pair,
 )
-from tests.docstring_raises import entries
+from tests.docstring_raises import entries, text_at
 
 pytestmark = pytest.mark.unit
 
@@ -311,10 +311,8 @@ def test_each_placement_docstring_warns_against_placing_the_order_twice(
 def test_each_cancel_warns_a_cancel_may_have_been_accepted(
     cls: type[Client] | type[AsyncClient], name: str
 ):
-    found = entries(getattr(cls, name))
-
     for where, warnings in MAY_HAVE_BEEN_ACCEPTED[name].items():
-        text = doc_of(cls, name) if where == "docstring" else found[where]
+        text = text_at(getattr(cls, name), where)
         for warning in warnings:
             assert warning in text, warning
 

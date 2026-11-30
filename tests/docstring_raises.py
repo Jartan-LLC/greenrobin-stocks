@@ -1,7 +1,8 @@
 """Read a docstring's ``Raises:`` section: each entry's text, or the exceptions it names.
 
 ``raised`` serves the names-only structural checks; ``entries`` serves the exact pins of a
-safety sentence an entry states, such as "nothing is sent", and reads ``Args`` too.
+safety sentence an entry states, such as "nothing is sent", and reads ``Args`` too;
+``text_at`` serves a pin whose sentence stands in the docstring or in one entry.
 """
 
 import builtins
@@ -35,6 +36,16 @@ def entries(function: Callable[..., object], section: str = "Raises") -> dict[st
         elif name:
             found[name].append(line)
     return {name: " ".join(" ".join(parts).split()) for name, parts in found.items()}
+
+
+def text_at(function: Callable[..., object], where: str) -> str:
+    """``function``'s whole docstring if ``where`` is ``"docstring"``, else its entry ``where``.
+
+    Either comes on one line, as ``entries`` gives an entry.
+    """
+    if where == "docstring":
+        return " ".join((inspect.getdoc(function) or "").split())
+    return entries(function)[where]
 
 
 def raised(function: Callable[..., object]) -> set[type[BaseException]]:

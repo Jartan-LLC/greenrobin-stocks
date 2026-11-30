@@ -28,7 +28,7 @@ from greenrobin_stocks._option_orders._history import models
 from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import entries, raised
+from tests.docstring_raises import entries, raised, text_at
 from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
     OPTION_ORDERS_URL,
@@ -345,10 +345,8 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", MAY_HAVE_BEEN_ACCEPTED)
 def test_each_cancel_warns_a_cancel_may_have_been_accepted(cls: type, name: str):
-    found = entries(getattr(cls, name))
-
     for where, warnings in MAY_HAVE_BEEN_ACCEPTED[name].items():
-        text = text_of(getattr(cls, name).__doc__) if where == "docstring" else found[where]
+        text = text_at(getattr(cls, name), where)
         for warning in warnings:
             assert warning in text, warning
 
