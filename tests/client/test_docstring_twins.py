@@ -33,18 +33,20 @@ ASYNC_DIFFERENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 }
 
 
-def split_out(cls: type, name: str, openings: tuple[str, ...]) -> tuple[list[str], list[str]]:
-    """The method's paragraphs that open with none of ``openings``, and those that do.
+def marked(cls: type, name: str, openings: tuple[str, ...]) -> tuple[list[str], list[str]]:
+    """The method's paragraphs with each listed one replaced by its marker, and the listed ones.
 
-    Each opening must start exactly one paragraph.
+    Each opening must start exactly one paragraph. The marker of the ``i``-th opening's
+    paragraph is ``<listed i>``, so a listed paragraph keeps its place in a comparison.
     """
     paragraphs = (inspect.getdoc(getattr(cls, name)) or "").split("\n\n")
     listed: list[str] = []
-    for opening in openings:
-        found = [p for p in paragraphs if p.startswith(opening)]
+    for index, opening in enumerate(openings):
+        found = [i for i, paragraph in enumerate(paragraphs) if paragraph.startswith(opening)]
         assert len(found) == 1, f"{cls.__name__}.{name}: {opening!r} opens {len(found)} paragraphs"
-        listed.append(found[0])
-    return [p for p in paragraphs if p not in listed], listed
+        listed.append(paragraphs[found[0]])
+        paragraphs[found[0]] = f"<listed {index}>"
+    return paragraphs, listed
 
 
 @pytest.mark.parametrize("name", [name for name in METHODS if name not in ASYNC_DIFFERENCES])
@@ -59,13 +61,20 @@ def test_each_async_method_has_its_twins_docstring(name: str):
 def test_an_async_difference_is_only_in_its_listed_paragraphs(name: str):
     sync_openings, async_openings = ASYNC_DIFFERENCES[name]
 
-    sync_rest, sync_listed = split_out(Client, name, sync_openings)
-    async_rest, async_listed = split_out(AsyncClient, name, async_openings)
+    sync_marked, sync_listed = marked(Client, name, sync_openings)
+    async_marked, async_listed = marked(AsyncClient, name, async_openings)
+    # A paragraph only one client lists has no place on the other to be compared with, so
+    # its marker is left out. Were the paragraph on both, the unlisted ones would differ.
+    paired = min(len(sync_openings), len(async_openings))
+    unpaired = {
+        f"<listed {i}>" for i in range(paired, max(len(sync_openings), len(async_openings)))
+    }
 
     assert inspect.getdoc(getattr(Client, name)), f"Client.{name} has no docstring"
-    assert async_rest == sync_rest
-    # A listed pair that reads the same on both clients no longer needs the exception. A
-    # paragraph only one client lists has no pair; were it on both, the rest would differ.
+    assert [p for p in async_marked if p not in unpaired] == [
+        p for p in sync_marked if p not in unpaired
+    ]
+    # A listed pair that reads the same on both clients no longer needs the exception.
     for sync_paragraph, async_paragraph in zip(sync_listed, async_listed, strict=False):
         assert sync_paragraph != async_paragraph, f"{name}: {sync_paragraph[:40]!r} reads the same"
 
