@@ -104,6 +104,13 @@ same files. A tag whose upload hasn't succeeded by then gets no Release.
 Consumers move to the release by raising their `greenrobin-stocks` pin to the new version,
 then running `uv lock --upgrade-package greenrobin-stocks`.
 
+The `pypi` environment has a required reviewer, Allow administrators to bypass configured
+protection rules off, and a deployment policy that admits only `v*` tags. Prevent self-review
+stays off while there is only one reviewer: with it on, nobody could approve the run their own
+tag push starts. PyPI's trusted publisher, on the `greenrobin-stocks` project's Publishing page,
+names the owner `Jartan-LLC`, the repository `greenrobin-stocks`, the workflow
+`publish-pypi.yml` and the environment `pypi`.
+
 ### If a run fails
 
 Re-run only a run's failed jobs, on the same tag: `gh run rerun <run ID> --failed`. Never
