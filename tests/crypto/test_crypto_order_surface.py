@@ -6,6 +6,7 @@ exported class here against the convention, and the two clients' parity.
 
 import inspect
 import pickle
+import re
 from collections.abc import Callable
 from typing import Any
 from unittest import mock
@@ -159,6 +160,42 @@ def test_each_docstring_names_every_error_it_raises(cls: type, name: str):
         RequestFailedError,
         UnreadableFieldError,
     } <= raised(getattr(cls, name))
+
+
+# What each order method's Raises entries say was sent, in each entry's order. The
+# ``ValueError`` entry's later sentences are for a number refused after the reads.
+NO_ORDER_SENT = "; no order is sent."
+NO_QUOTE_OR_ORDER_SENT = "; no quote or order is sent."
+REFUSED_AFTER_READS: dict[str, tuple[str, ...]] = {
+    **{f"order_{side}_crypto_by_quantity": (NO_QUOTE_OR_ORDER_SENT,) for side in ("buy", "sell")},
+    **{f"order_{side}_crypto_by_price": (NO_ORDER_SENT,) for side in ("buy", "sell")},
+    **{f"order_{side}_crypto_limit": (NO_ORDER_SENT,) for side in ("buy", "sell")},
+    **{
+        f"order_{side}_crypto_limit_by_price": (NO_ORDER_SENT, NO_ORDER_SENT)
+        for side in ("buy", "sell")
+    },
+    "order_crypto": (NO_QUOTE_OR_ORDER_SENT, NO_ORDER_SENT),
+}
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_raises_entry_says_what_was_sent(cls: type, name: str):
+    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+    sent = {
+        "LoginRequiredError": ("; nothing is sent.",),
+        "TypeError": ("; nothing is sent.",),
+        "ValueError": ("; nothing is sent.", *REFUSED_AFTER_READS[name]),
+        "NoCryptoAccountError": ("; nothing else is sent.",),
+        "UnknownCryptoPairError": (NO_ORDER_SENT,),
+        "UnusableCryptoDataError": (NO_ORDER_SENT,),
+        "UnreadableFieldError": (NO_ORDER_SENT,),
+    }
+
+    for error, sentences in sent.items():
+        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
+        pattern = rf"\b{error}: " + "".join(rf"[^:]*{re.escape(s)}" for s in sentences)
+        assert re.search(pattern, raises), error
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

@@ -8,6 +8,7 @@ convention and the clients' parity.
 import datetime
 import importlib
 import inspect
+import re
 from decimal import Decimal
 
 import pytest
@@ -297,6 +298,66 @@ def test_the_cancel_docstring_warns_that_a_failed_cancel_may_have_reached_robinh
     cls: type[Client] | type[AsyncClient],
 ):
     assert CANCEL_MAY_HAVE_REACHED in doc_of(cls, "cancel_crypto_api_order")
+
+
+# What each order method's Raises entries say was sent or may have been accepted, in each
+# entry's order.
+NOTHING_SENT = "; nothing is sent."
+NO_ORDER_SENT = "; no order is sent."
+NO_CANCEL_SENT = "; no cancel is sent."
+PLACEMENT_SENT = {
+    "TypeError": (NOTHING_SENT,),
+    "ValueError": (", and nothing is sent; or", ", and only the pair was read."),
+    "UnknownCryptoPairError": (NO_ORDER_SENT,),
+    "UnreadableFieldError": (NO_ORDER_SENT,),
+    "CryptoApiPairUnusableError": (NO_ORDER_SENT,),
+    "CryptoApiKeysMissingError": (NOTHING_SENT,),
+    "RequestFailedError": ("The pair read failed; no order is sent.",),
+}
+SENT: dict[str, dict[str, tuple[str, ...]]] = {
+    **dict.fromkeys(PLACEMENTS, PLACEMENT_SENT),
+    "cancel_crypto_api_order": {
+        "TypeError": (NOTHING_SENT,),
+        "ValueError": (NOTHING_SENT,),
+        "CryptoApiKeysMissingError": (NOTHING_SENT,),
+        "UnexpectedResponseError": ("; the cancel may have been accepted.",),
+    },
+    "cancel_all_crypto_api_orders": {
+        "UnexpectedResponseError": (NO_CANCEL_SENT,),
+        "CryptoApiKeysMissingError": (NOTHING_SENT,),
+        "CryptoApiKeysRefusedError": ("on the read, and no cancel is sent,",),
+        "RequestRefusedError": (NO_CANCEL_SENT,),
+        "RequestTimeoutError": (NO_CANCEL_SENT,),
+        "ConnectionFailedError": (NO_CANCEL_SENT,),
+    },
+}
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", SENT)
+def test_each_raises_entry_says_what_was_sent(cls: type[Client] | type[AsyncClient], name: str):
+    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+
+    for error, sentences in SENT[name].items():
+        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
+        pattern = rf"\b{error}: " + "".join(rf"[^:]*{re.escape(s)}" for s in sentences)
+        assert re.search(pattern, raises), error
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_cancel_all_docstring_warns_which_cancels_may_have_been_accepted(
+    cls: type[Client] | type[AsyncClient],
+):
+    doc = doc_of(cls, "cancel_all_crypto_api_orders")
+
+    assert (
+        "A cancel answer ``cancel_crypto_api_order`` raises ``UnexpectedResponseError`` for "
+        "counts as failed, though Robinhood may have cancelled the order." in doc
+    )
+    assert (
+        "Any other exception that isn't a ``RequestFailedError`` stops it the same way, and the "
+        "cancel it stopped may have been accepted." in doc
+    )
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

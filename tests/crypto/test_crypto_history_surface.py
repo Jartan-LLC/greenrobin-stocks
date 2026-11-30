@@ -159,10 +159,17 @@ RAISED: dict[str, set[type[BaseException]]] = {
     "cancel_crypto_order": {TypeError, ValueError},
     "cancel_all_crypto_orders": {CancelAllError},
 }
-# Each cancel's Raises entries for a call refused before anything is sent.
-REFUSED_BEFORE_SENDING: dict[str, tuple[str, ...]] = {
-    "cancel_crypto_order": ("LoginRequiredError", "TypeError", "ValueError"),
-    "cancel_all_crypto_orders": ("LoginRequiredError",),
+# What each cancel's Raises entries say was sent, for a call refused before its cancel.
+SENT: dict[str, dict[str, str]] = {
+    "cancel_crypto_order": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+    },
+    "cancel_all_crypto_orders": {
+        "LoginRequiredError": "; nothing is sent.",
+        "RequestFailedError": "The history read failed; no cancel is sent.",
+    },
 }
 
 
@@ -182,18 +189,29 @@ def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
-@pytest.mark.parametrize("name", REFUSED_BEFORE_SENDING)
+@pytest.mark.parametrize("name", SENT)
 def test_each_cancel_says_a_refused_call_sends_nothing(mixin: type, name: str):
     raises = doc_of(mixin, name).split(" Raises: ", maxsplit=1)[1]
 
-    for error in REFUSED_BEFORE_SENDING[name]:
+    for error, sentence in SENT[name].items():
         # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
-        assert re.search(rf"\b{error}: [^:]*; nothing is sent\.", raises), error
+        assert re.search(rf"\b{error}: [^:]*{re.escape(sentence)}", raises), error
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
 def test_the_cancel_docstring_warns_that_robinhood_may_have_cancelled_the_order(mixin: type):
     assert "Robinhood may have cancelled the order" in doc_of(mixin, "cancel_crypto_order")
+
+
+@pytest.mark.parametrize("mixin", MIXINS)
+def test_the_cancel_all_docstring_warns_which_cancels_may_have_been_accepted(mixin: type):
+    doc = doc_of(mixin, "cancel_all_crypto_orders")
+
+    assert "or for an answer it can't read, though Robinhood may have cancelled the order." in doc
+    assert (
+        "stops the run at once, with a note in ``__notes__`` saying the cancel it stopped may "
+        "have been accepted" in doc
+    )
 
 
 @pytest.mark.parametrize("name", METHODS)
