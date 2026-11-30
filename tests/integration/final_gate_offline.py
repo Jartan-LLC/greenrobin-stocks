@@ -465,6 +465,7 @@ class FinalGateScenarioFactory(Protocol):
         """Register the scenario.
 
         A crypto order's answers, re-reads and cancel are keyed by ``FINAL_GATE_CRYPTO_KEYS``.
+        The keywords Args leaves out each set what they name.
 
         Args:
             quotes: A symbol's bid and ask, or a refusal for its quote reads.
@@ -484,8 +485,6 @@ class FinalGateScenarioFactory(Protocol):
             transfers: The bank transfer listing, which the confirmation screen and the
                 withdrawal's read-back read; by default the withdrawal's record, made before
                 the fake clock's day.
-
-        The other keywords each set what they name.
         """
         ...
 
