@@ -1,4 +1,4 @@
-"""The three methods' docstrings: their safety warnings, never the whole text.
+"""The three methods' docstrings: their safety warnings and section names, never the whole text.
 
 Whitespace is collapsed and only the warnings are checked, so a rewrap doesn't break the
 test. Each method's Raises section also names ``InactiveOptionError``.
@@ -24,9 +24,11 @@ from greenrobin_stocks import (
 )
 from tests.docstring_raises import raised
 from tests.option_orders.spreads.support import METHOD_NAMES
+from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
+CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 # A refusal sends nothing, an order may have been placed, and a day order expires.
 PHRASES = [
     "LoginRequiredError: The client isn't logged in; nothing is sent.",
@@ -75,6 +77,12 @@ def test_each_raises_section_names_each_error_a_spread_raises(cls: type, name: s
     }
 
 
-@pytest.mark.parametrize("name", ["order_option_credit_spread", "order_option_debit_spread"])
-def test_each_wrapper_lists_no_direction_argument(name: str):
-    assert "direction:" not in (inspect.getdoc(getattr(Client, name)) or "")
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_each_args_section_names_each_argument_in_order(cls: type, name: str):
+    method = getattr(cls, name)
+    arguments = [
+        argument for argument in inspect.signature(method).parameters if argument != "self"
+    ]
+
+    assert list(entries(method, "Args")) == arguments

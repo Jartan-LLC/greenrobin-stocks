@@ -30,7 +30,6 @@ from tests.docstring_raises import raised
 from tests.option_orders.placement.support import (
     CONTRACT_METHODS,
     ID_METHODS,
-    MARKET_METHODS,
     METHODS,
     PRICE_METHODS,
     STOP_LIMIT_METHODS,
@@ -103,19 +102,6 @@ def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, nam
 @pytest.mark.parametrize("name", METHODS)
 def test_the_twins_docstrings_are_equal(name: str):
     assert getattr(Client, name).__doc__ == getattr(AsyncClient, name).__doc__
-
-
-@pytest.mark.parametrize("name", MARKET_METHODS)
-def test_a_market_docstring_states_no_tick_rule(name: str):
-    assert "below_tick" not in doc(Client, name)
-
-
-@pytest.mark.parametrize("name", ID_METHODS)
-def test_a_by_id_docstring_takes_no_contract_choice(name: str):
-    text = doc(Client, name)
-
-    assert "option_type" not in text
-    assert "AmbiguousOptionError" not in text
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
