@@ -93,7 +93,7 @@ READ = {"LoginRequiredError", "RequestFailedError", "UnreadableFieldError"}
 RAISES: dict[str, set[str]] = {
     "get_all_accounts": {*READ, "UnexpectedResponseError"},
     **{
-        name: {*READ, "TypeError", "ValueError", "DefaultAccountError"}
+        name: {*READ, "TypeError", "ValueError", "DefaultAccountError", "RequestRefusedError"}
         for name in ("load_account_profile", "load_portfolio_profile")
     },
 }

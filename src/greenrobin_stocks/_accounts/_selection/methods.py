@@ -57,6 +57,7 @@ class SyncMethods(SyncCore):
                 or, without ``account_number``, a listed entry isn't a JSON object or has an
                 ``is_default`` that can't be read.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(choose_account(self._state, account_number))
@@ -80,6 +81,7 @@ class SyncMethods(SyncCore):
                 without ``account_number``, the listing or the default account can't be read,
                 as for ``load_account_profile``.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(portfolio_profile(self._state, account_number))
@@ -130,6 +132,7 @@ class AsyncMethods(AsyncCore):
                 or, without ``account_number``, a listed entry isn't a JSON object or has an
                 ``is_default`` that can't be read.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(choose_account(self._state, account_number))
@@ -153,6 +156,7 @@ class AsyncMethods(AsyncCore):
                 without ``account_number``, the listing or the default account can't be read,
                 as for ``load_account_profile``.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(portfolio_profile(self._state, account_number))

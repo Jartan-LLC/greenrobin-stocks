@@ -26,6 +26,7 @@ from greenrobin_stocks import (
     BankTransfer,
     Client,
     RequestFailedError,
+    RequestRefusedError,
     UnifiedTransfer,
     UnreadableFieldError,
 )
@@ -66,7 +67,7 @@ READ_RAISES: set[type[BaseException]] = {
 }
 RAISES: dict[str, set[type[BaseException]]] = {
     "get_linked_bank_accounts": READ_RAISES,
-    "get_bank_account_info": {*READ_RAISES, TypeError, ValueError},
+    "get_bank_account_info": {*READ_RAISES, TypeError, ValueError, RequestRefusedError},
     "get_bank_transfers": {*READ_RAISES, ValueError},
     "get_unified_transfers": READ_RAISES,
 }

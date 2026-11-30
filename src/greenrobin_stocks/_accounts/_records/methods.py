@@ -247,6 +247,7 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A value can't be read, the account's record has no number
                 or one that isn't ASCII letters and digits, or a dividend names no account.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(account_summary(self._state, account_number))
@@ -269,6 +270,7 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A value can't be read, or, without ``account_number``, the
                 default account has no number or one that isn't ASCII letters and digits.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_day_trades(self._state, account_number))
@@ -599,6 +601,7 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A value can't be read, the account's record has no number
                 or one that isn't ASCII letters and digits, or a dividend names no account.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(account_summary(self._state, account_number))
@@ -621,6 +624,7 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A value can't be read, or, without ``account_number``, the
                 default account has no number or one that isn't ASCII letters and digits.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_day_trades(self._state, account_number))

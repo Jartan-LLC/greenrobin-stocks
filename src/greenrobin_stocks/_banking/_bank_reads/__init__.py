@@ -60,6 +60,7 @@ class SyncMethods(SyncCore):
             TypeError: ``bank_id`` isn't a ``str``.
             ValueError: ``bank_id`` isn't ASCII letters, digits and hyphens.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for a ``bank_id`` it doesn't know.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_bank_account(self._state, bank_id))
@@ -141,6 +142,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``bank_id`` isn't a ``str``.
             ValueError: ``bank_id`` isn't ASCII letters, digits and hyphens.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for a ``bank_id`` it doesn't know.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_bank_account(self._state, bank_id))

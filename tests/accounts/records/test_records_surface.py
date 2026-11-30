@@ -199,7 +199,13 @@ RAISES: dict[str, set[str]] = {
     **dict.fromkeys(PROFILES, READ),
     **dict.fromkeys(ACCOUNT_READS, ACCOUNT_READ),
     "get_dividends_by_instrument": {"LoginRequiredError", "TypeError", "UnreadableFieldError"},
-    "build_user_profile": {*READ, "TypeError", "ValueError", "DefaultAccountError"},
+    "build_user_profile": {
+        *READ,
+        "TypeError",
+        "ValueError",
+        "DefaultAccountError",
+        "RequestRefusedError",
+    },
 }
 
 
