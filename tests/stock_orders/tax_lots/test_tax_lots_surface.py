@@ -35,6 +35,7 @@ from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised
 from tests.harness import HarnessRun
+from tests.stock_orders.docstring_entries import entries
 from tests.stock_orders.tax_lots.support import LOTS, SYMBOL, WHOLE_LOTS, answer_sale
 
 pytestmark = pytest.mark.unit
@@ -140,12 +141,22 @@ PROSE = [
 ]
 # The Raises entries' safety warnings, which Sphinx renders in its own layout.
 SECTIONS = [
-    "LoginRequiredError: The client isn't logged in; nothing is sent.",
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is get_all_stock_orders; an order that filled is no longer open, "
     "so the open orders alone won't show it.",
 ]
+
+# Each Raises entry refused before the order is sent, with the sentence saying so.
+REFUSED_BEFORE_SENDING = {
+    "LoginRequiredError": "; nothing is sent.",
+    "TypeError": "; nothing is sent.",
+    "ValueError": "; no order is sent.",
+    "DefaultAccountError": "; no order is sent.",
+    "UnknownSymbolError": "; no order is sent.",
+    "IncompleteResponseError": "; no order is sent.",
+    "UnreadableFieldError": "; no order is sent.",
+}
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -168,6 +179,14 @@ def test_the_raises_section_names_each_error_a_tax_lot_sell_raises(cls: type):
         RequestFailedError,
         UnreadableFieldError,
     }
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type):
+    found = entries(getattr(cls, NAME))
+
+    for entry, sentence in REFUSED_BEFORE_SENDING.items():
+        assert sentence in found[entry], entry
 
 
 def test_the_twins_docstrings_are_equal():

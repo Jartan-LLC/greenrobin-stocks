@@ -13,11 +13,13 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import (
     AsyncClient,
+    CancelAllError,
     Client,
     LoginRequiredError,
     OptionOrder,
     RequestFailedError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import Model
@@ -37,6 +39,7 @@ from tests.option_orders.history.fixtures import (
     two_pages,
 )
 from tests.request.leak_check import leak_check
+from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
@@ -285,20 +288,61 @@ def test_get_option_order_infos_raises_section_names_each_error_it_raises(
     }
 
 
-def test_the_cancel_docstrings_name_their_errors_and_warn_a_cancel_may_have_been_accepted():
-    one = text_of(Client.cancel_option_order.__doc__)
-    every = text_of(Client.cancel_all_option_orders.__doc__)
+CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
+CANCEL_RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    RequestFailedError,
+}
+RAISES = {
+    "cancel_option_order": CANCEL_RAISES,
+    "cancel_all_option_orders": CANCEL_RAISES | {UnexpectedResponseError, CancelAllError},
+}
+# Each Raises entry refused before a cancel is sent, with the sentence saying so.
+REFUSED_BEFORE_SENDING = {
+    "cancel_option_order": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+    },
+    "cancel_all_option_orders": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+        "UnexpectedResponseError": "; no cancel is sent,",
+        "RequestFailedError": "; no cancel is sent.",
+    },
+}
 
-    for doc in (one, every):
-        assert "LoginRequiredError: The client isn't logged in; nothing is sent." in doc
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", RAISES)
+def test_each_cancels_raises_section_names_each_error_it_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == RAISES[name]
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", REFUSED_BEFORE_SENDING)
+def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):
+    found = entries(getattr(cls, name))
+
+    for entry, sentence in REFUSED_BEFORE_SENDING[name].items():
+        assert sentence in found[entry], entry
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_cancel_docstrings_warn_a_cancel_may_have_been_accepted(
+    cls: type[Client] | type[AsyncClient],
+):
+    one = text_of(cls.cancel_option_order.__doc__)
+    every = text_of(cls.cancel_all_option_orders.__doc__)
+
     assert (
         "the cancel may have been accepted, so re-read the order rather than cancel it again."
         in one
     )
     assert "the cancel it stopped during may have been accepted" in every
-    assert "CancelAllError:" in every
-    for not_raised in ("IncompleteResponseError:", "UnreadableFieldError:"):
-        assert not_raised not in every
 
 
 # No records of the slot's own, and no leak of an account number or an order id

@@ -1,8 +1,8 @@
 """Each method's docstring states its safety warnings, equal on both clients and on the page.
 
 Each warning is a phrase the docstring must hold, compared with whitespace collapsed, so a
-rewrap doesn't break it. Each ``_by_id`` method's Raises section also names
-``InactiveOptionError``.
+rewrap doesn't break it. Each Raises section names the exceptions its method raises, each
+``_by_id`` method's ``InactiveOptionError`` included.
 """
 
 import importlib.util
@@ -30,19 +30,19 @@ from tests.docstring_raises import raised
 from tests.option_orders.placement.support import (
     CONTRACT_METHODS,
     ID_METHODS,
+    MARKET_METHODS,
     METHODS,
     PRICE_METHODS,
     STOP_LIMIT_METHODS,
 )
+from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
-# The Raises entries' safety warnings: a refusal sends nothing, and an order may have been
-# placed, with where to look.
+# The Raises entries' safety warning: an order may have been placed, with where to look.
 EVERY_METHOD = [
-    "LoginRequiredError: The client isn't logged in; nothing is sent.",
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is ``get_all_option_orders``; an order that filled is no longer "
@@ -70,6 +70,8 @@ EVERY_RAISES: set[type[BaseException]] = {
 }
 CONTRACT_RAISES = EVERY_RAISES | {AmbiguousOptionError, NoTradableChainError, UnknownSymbolError}
 ID_RAISES = EVERY_RAISES | {InactiveOptionError}
+NOTHING_SENT = "; nothing is sent."
+NO_ORDER_SENT = "; no order is sent."
 
 
 def rules(name: str) -> list[str]:
@@ -78,6 +80,17 @@ def rules(name: str) -> list[str]:
         found += STOP_LIMIT_RULES
     elif name in PRICE_METHODS:
         found += LIMIT_RULES
+    return found
+
+
+def refused_before_sending(name: str) -> dict[str, str]:
+    """Each Raises entry refused before the order is sent, with the sentence saying so."""
+    raises = CONTRACT_RAISES if name in CONTRACT_METHODS else ID_RAISES
+    found = {error.__name__: NO_ORDER_SENT for error in raises - {RequestFailedError}}
+    found["LoginRequiredError"] = NOTHING_SENT
+    found["TypeError"] = NOTHING_SENT
+    if name in MARKET_METHODS:
+        found["ValueError"] = NOTHING_SENT
     return found
 
 
@@ -102,6 +115,15 @@ def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, nam
 @pytest.mark.parametrize("name", METHODS)
 def test_the_twins_docstrings_are_equal(name: str):
     assert getattr(Client, name).__doc__ == getattr(AsyncClient, name).__doc__
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):
+    found = entries(getattr(cls, name))
+
+    for entry, sentence in refused_before_sending(name).items():
+        assert sentence in found[entry], entry
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])

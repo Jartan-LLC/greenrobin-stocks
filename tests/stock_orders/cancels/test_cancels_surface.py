@@ -7,13 +7,22 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, LoginRequiredError, StockOrder
+from greenrobin_stocks import (
+    AsyncClient,
+    CancelAllError,
+    Client,
+    LoginRequiredError,
+    RequestFailedError,
+    StockOrder,
+    UnexpectedResponseError,
+)
 from greenrobin_stocks._stock_orders import _cancels
 from greenrobin_stocks._stock_orders._cancels.window import LOOKBACK_SECONDS
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 from tests.stock_orders.cancels.support import (
     FULL_QUERY,
     ORDERS_URL,
@@ -22,6 +31,7 @@ from tests.stock_orders.cancels.support import (
     open_orders,
     page,
 )
+from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
@@ -35,11 +45,37 @@ CALLS = [
 CANCELS_DIR = Path(_cancels.__file__).parent
 OWN_MODULES = sorted(CANCELS_DIR.rglob("*.py"))
 SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
+CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
+CANCEL_RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    RequestFailedError,
+}
+RAISES = {
+    "cancel_stock_order": CANCEL_RAISES,
+    "cancel_all_stock_orders": CANCEL_RAISES | {UnexpectedResponseError, CancelAllError},
+}
+# Each Raises entry refused before a cancel is sent, with the sentence saying so.
+REFUSED_BEFORE_SENDING = {
+    "cancel_stock_order": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+    },
+    "cancel_all_stock_orders": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+        "UnexpectedResponseError": "; no cancel is sent,",
+        "RequestFailedError": "; no cancel is sent.",
+    },
+}
 
 
-def doc(name: str) -> str:
+def doc(cls: type, name: str) -> str:
     """The method's docstring with its line breaks and indents collapsed to single spaces."""
-    return " ".join((getattr(Client, name).__doc__ or "").split())
+    return " ".join((getattr(cls, name).__doc__ or "").split())
 
 
 # The login guard
@@ -113,29 +149,37 @@ def test_no_function_of_cancels_silences_a_size_rule():
 
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
 def test_the_docstring_states_the_window_the_constant_sets(name: str):
-    assert f"the last {LOOKBACK_SECONDS // 86_400} days" in doc(name)
+    assert f"the last {LOOKBACK_SECONDS // 86_400} days" in doc(Client, name)
 
 
-def test_cancel_alls_docstring_names_its_errors_and_warns_a_stopped_run_may_have_cancelled():
-    text = doc("cancel_all_stock_orders")
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", RAISES)
+def test_each_cancels_raises_section_names_each_error_it_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == RAISES[name]
 
-    assert "CancelAllError:" in text
-    for name in ("IncompleteResponseError", "UnreadableFieldError"):
-        assert f"{name}:" not in text, name
-    assert "LoginRequiredError: The client isn't logged in; nothing is sent." in text
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", REFUSED_BEFORE_SENDING)
+def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):
+    found = entries(getattr(cls, name))
+
+    for entry, sentence in REFUSED_BEFORE_SENDING[name].items():
+        assert sentence in found[entry], entry
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_cancel_alls_docstring_warns_a_stopped_run_may_have_cancelled(cls: type):
+    text = doc(cls, "cancel_all_stock_orders")
+
     assert "the cancel it stopped during may have been accepted" in text
     assert "read ``get_all_stock_orders`` for the orders that still have a ``cancel`` URL" in text
 
 
-def test_cancels_docstring_names_its_errors_and_warns_the_cancel_may_have_been_accepted():
-    text = doc("cancel_stock_order")
-
-    for name in ("LoginRequiredError", "TypeError", "ValueError", "RequestFailedError"):
-        assert f"{name}:" in text, name
-    assert "LoginRequiredError: The client isn't logged in; nothing is sent." in text
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_cancels_docstring_warns_the_cancel_may_have_been_accepted(cls: type):
     assert (
         "the cancel may have been accepted, so re-read the order rather than cancel it again."
-        in text
+        in doc(cls, "cancel_stock_order")
     )
 
 

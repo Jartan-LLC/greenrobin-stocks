@@ -26,6 +26,7 @@ from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
 from tests.docstring_raises import raised
 from tests.harness import HarnessRun
+from tests.stock_orders.docstring_entries import entries
 from tests.stock_orders.placement.support import CALLS, METHODS, answer_placement
 
 pytestmark = pytest.mark.unit
@@ -34,10 +35,8 @@ PLACEMENT_DIR = Path(_placement.__file__).parent
 MODULES = sorted(PLACEMENT_DIR.glob("*.py"))
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
-# The safety warnings every docstring states: the may-have-been-placed note with where to look,
-# and that a refusal sends nothing.
+# The safety warning every docstring states: the may-have-been-placed note with where to look.
 EVERY_METHOD = [
-    "LoginRequiredError: The client isn't logged in; nothing is sent.",
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is get_all_stock_orders; an order that filled is no longer open, "
@@ -85,6 +84,17 @@ RAISES: set[type[BaseException]] = {
     UnreadableFieldError,
 }
 
+# Each Raises entry refused before the order is sent, with the sentence saying so.
+REFUSED_BEFORE_SENDING = {
+    "LoginRequiredError": "; nothing is sent.",
+    "TypeError": "; nothing is sent.",
+    "ValueError": "; no order is sent.",
+    "DefaultAccountError": "; no order is sent.",
+    "UnknownSymbolError": "; no order is sent.",
+    "IncompleteResponseError": "; no order is sent.",
+    "UnreadableFieldError": "; no order is sent.",
+}
+
 
 def doc(cls: type, name: str) -> str:
     return words(inspect.getdoc(getattr(cls, name)) or "")
@@ -107,6 +117,15 @@ def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, nam
 @pytest.mark.parametrize("name", METHODS)
 def test_each_raises_section_names_each_error_a_placement_raises(cls: type, name: str):
     assert raised(getattr(cls, name)) == RAISES
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):
+    found = entries(getattr(cls, name))
+
+    for entry, sentence in REFUSED_BEFORE_SENDING.items():
+        assert sentence in found[entry], entry
 
 
 @pytest.mark.parametrize("name", METHODS)
