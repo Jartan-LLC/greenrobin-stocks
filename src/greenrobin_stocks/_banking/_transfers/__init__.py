@@ -70,7 +70,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again.
+                read the bank transfers before calling again. A success reply that isn't a
+                JSON object, holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                transfer may have been made.
             UnreadableFieldError: The account listing holds a value a field can't read; no
                 money has moved.
         """
@@ -130,7 +133,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again.
+                read the bank transfers before calling again. A success reply that isn't a
+                JSON object, holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                transfer may have been made.
             UnreadableFieldError: The account listing holds a value a field can't read; no
                 money has moved.
         """
@@ -228,7 +234,10 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again.
+                read the bank transfers before calling again. A success reply that isn't a
+                JSON object, holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                transfer may have been made.
             UnreadableFieldError: The account listing holds a value a field can't read; no
                 money has moved.
         """
@@ -288,7 +297,10 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again.
+                read the bank transfers before calling again. A success reply that isn't a
+                JSON object, holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                transfer may have been made.
             UnreadableFieldError: The account listing holds a value a field can't read; no
                 money has moved.
         """
