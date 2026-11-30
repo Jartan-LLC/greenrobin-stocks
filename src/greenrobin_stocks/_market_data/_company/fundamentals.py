@@ -60,8 +60,8 @@ def fundamentals_for_refs(
 ) -> Routine[list[Fundamentals | UnknownSymbol]]:
     """Read the fundamentals of several instruments, ``FUNDAMENTALS_BATCH`` per request.
 
-    Each instrument is sent once, under the first symbol whose ref names it, so refs that
-    share an instrument id share one record and count once toward a request's limit.
+    Each instrument id is sent once: refs that share one count once toward a request's limit,
+    and each gets that instrument's entry under its own symbol.
 
     Args:
         state: The client's state.
@@ -71,9 +71,7 @@ def fundamentals_for_refs(
     Returns:
         One entry per distinct ref symbol, in order: its ``Fundamentals``, whose ``symbol``
         is the ref's, or ``UnknownSymbol`` for a ``null`` item and for every symbol of a
-        request Robinhood answers with its all-inactive 400. Symbols whose refs share an
-        instrument id each get that instrument's entry, under their own symbol. ``[]`` with
-        no request for no refs.
+        request Robinhood answers with its all-inactive 400. ``[]`` with no request for no refs.
 
     Raises:
         TypeError: ``refs`` isn't a sequence of ``InstrumentRef``; nothing is sent.
@@ -108,10 +106,8 @@ def fundamentals_for_symbols(
 ) -> Routine[list[Fundamentals | UnknownSymbol]]:
     """Read the fundamentals of several symbols: ``get_fundamentals``'s routine.
 
-    Quotes requests of ``QUOTES_BATCH`` symbols read each symbol's instrument, then
-    fundamentals requests of ``FUNDAMENTALS_BATCH`` instruments read the known ones, one
-    after another: two requests for up to ``FUNDAMENTALS_BATCH`` symbols, one when none is
-    known, and one more per further batch of either.
+    The quotes give each symbol's instrument, then ``fundamentals_for_refs`` reads the known
+    ones; ``get_fundamentals`` states the request counts.
 
     Args:
         state: The client's state.
@@ -119,9 +115,8 @@ def fundamentals_for_symbols(
 
     Returns:
         One entry per distinct symbol, in the order first asked: its ``Fundamentals``, or
-        ``UnknownSymbol`` when either request reports it unknown. Symbols the quotes put on
-        one instrument each get that instrument's entry, under their own symbol. ``[]`` with
-        no request for no symbols.
+        ``UnknownSymbol`` when either request reports it unknown. ``[]`` with no request for
+        no symbols.
 
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
