@@ -43,6 +43,11 @@ REFUSED_BEFORE_SENDING = {
     "UnreadableFieldError": "no cancel is sent.",
     "IncompleteResponseError": "no cancel is sent.",
 }
+# The cancel's warnings before its sections: a real order, and read before cancelling again.
+CANCEL_WARNINGS = (
+    "acts on a real order: there is no sandbox.",
+    "read the orders with ``get_all_futures_orders`` before cancelling again.",
+)
 
 
 def _doc(cls: type, name: str) -> str:
@@ -175,3 +180,13 @@ def test_the_cancel_docstring_keeps_its_safety_sentences(cls: type[Client] | typ
     for name, ending in REFUSED_BEFORE_SENDING.items():
         assert entries[name].endswith(ending), name
     assert "The cancel may have been accepted;" in entries["UnexpectedResponseError"]
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_cancel_docstring_warns_of_a_real_order_and_reading_before_cancelling_again(
+    cls: type[Client] | type[AsyncClient],
+):
+    doc = _doc(cls, "cancel_futures_order")
+
+    for warning in CANCEL_WARNINGS:
+        assert warning in doc, warning
