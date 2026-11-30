@@ -2,7 +2,7 @@
 
 The misspelt withdrawal name is gone, the three methods take the arguments 3.4.16 took
 minus ``info``, declare their returns, follow the convention, match across the clients, and
-state their money and unlink warnings.
+state their money and unlink warnings and what each refusal has sent.
 """
 
 import inspect
@@ -16,7 +16,7 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client
 from greenrobin_stocks._banking import _transfers
 from greenrobin_stocks._core import RemovedNameError
-from tests.banking.support import flat_doc
+from tests.banking.support import flat_doc, raises_entries
 from tests.banking.transfers.support import RELATIONSHIP_ID, RELATIONSHIP_URL, TRANSFER_NAMES
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -71,6 +71,23 @@ UNLINK_PHRASES = [
     "an ``AsyncClient`` call cancelled once its request was sent",
     "the ``CancelledError`` carries no note",
 ]
+
+INPUT_CHECKS = {
+    "LoginRequiredError": ["nothing is sent"],
+    "TypeError": ["nothing is sent"],
+    "ValueError": ["nothing is sent"],
+}
+REFUSAL_GUARANTEES: dict[str, dict[str, list[str]]] = {
+    **{
+        name: {
+            **INPUT_CHECKS,
+            "ValueError": ["nothing is sent", "only the listing was read"],
+            "UnreadableFieldError": ["no money has moved"],
+        }
+        for name in TRANSFER_NAMES
+    },
+    "unlink_bank_account": INPUT_CHECKS,
+}
 
 
 def test_the_misspelt_withdrawal_name_is_on_neither_client(client: Client):
@@ -145,6 +162,18 @@ def test_each_transfer_docstring_states_the_money_warnings(cls: type, name: str,
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
 def test_the_unlink_docstring_states_the_unlink_warnings(cls: type, phrase: str):
     assert phrase in flat_doc(getattr(cls, "unlink_bank_account"))  # noqa: B009 -- cls is a bare type
+
+
+@pytest.mark.parametrize(
+    ("name", "exception"),
+    [(name, exception) for name, entries in REFUSAL_GUARANTEES.items() for exception in entries],
+)
+@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
+def test_each_refusal_states_what_reached_robinhood(cls: type, name: str, exception: str):
+    entry = raises_entries(getattr(cls, name))[exception]
+
+    for phrase in REFUSAL_GUARANTEES[name][exception]:
+        assert phrase in entry, phrase
 
 
 @pytest.mark.parametrize("name", list(SIGNATURES))
