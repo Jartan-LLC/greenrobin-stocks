@@ -9,12 +9,14 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client
+from greenrobin_stocks import Client, InactiveOptionError, OptionOrder
 from tests.conftest import HttpMock, posts
 from tests.option_orders.spreads.support import (
     FOREIGN_ID,
     INSTRUMENT_READ,
+    METHOD_NAMES,
     OPTION_ID,
+    SECOND_ID,
     SECOND_STRIKE,
     STRIKE,
     account_reads,
@@ -28,6 +30,7 @@ from tests.option_orders.spreads.support import (
     id_leg,
     requests,
     search,
+    second_record,
 )
 
 pytestmark = pytest.mark.unit
@@ -258,3 +261,47 @@ def test_an_id_leg_of_another_symbol_is_refused_after_the_lookups(
     assert requests(http) == [INSTRUMENT_READ, search(STRIKE), by_id_read(FOREIGN_ID)]
     assert account_reads(http) == []
     assert posts(http) == []
+
+
+def answer_expired_second_leg(http: HttpMock) -> None:
+    """Serve the contract lookups, the second option's record as expired, the listing, the POST.
+
+    The state is synthetic: every captured option record is "active".
+    """
+    answer_contract_lookups(http)
+    answer_by_id(http, SECOND_ID, json={**second_record(), "state": "expired"})
+    answer_listing(http)
+    answer_post(http)
+
+
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_a_spread_with_an_inactive_opening_id_leg_sends_no_account_read_and_no_post(
+    client: Client, http: HttpMock, name: str
+):
+    answer_expired_second_leg(http)
+
+    with pytest.raises(InactiveOptionError):
+        place(
+            client, name, spread=[contract_leg(), id_leg(SECOND_ID, action="sell", effect="open")]
+        )
+
+    assert requests(http) == [INSTRUMENT_READ, search(STRIKE), by_id_read(SECOND_ID)]
+    assert account_reads(http) == []
+    assert posts(http) == []
+
+
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_a_spread_with_an_inactive_closing_id_leg_sends_its_post(
+    client: Client, http: HttpMock, name: str
+):
+    answer_expired_second_leg(http)
+
+    order = place(
+        client, name, spread=[contract_leg(), id_leg(SECOND_ID, action="sell", effect="close")]
+    )
+
+    assert isinstance(order, OptionOrder)
+    sent = posts(http)
+    assert len(sent) == 1
+    _, _, body = sent[0]
+    assert body["legs"][1]["position_effect"] == "close"

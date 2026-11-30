@@ -21,6 +21,10 @@ meanwhile.
   Until a live check shows otherwise, a price there takes at most 4 decimal places, the rule for
   every price below $1; a price with more is refused with `ValueError`, never rounded
   ([`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit) states the rule).
+- **A close on an option that isn't active.** Whether Robinhood accepts an order that closes
+  a position on an option whose `state` isn't `"active"` is unknown. The library sends such a
+  close when the order names the option by its id
+  ([#152](https://github.com/Jartan-LLC/greenrobin-stocks/issues/152)).
 - **Crypto orders.** Crypto orders are not yet proven against Robinhood. That includes refusing
   a price or quantity off the pair's increment
   ([#70](https://github.com/Jartan-LLC/greenrobin-stocks/issues/70)) and raising

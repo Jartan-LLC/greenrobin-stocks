@@ -4,6 +4,7 @@ The resolver runs through the harness client's ``_run`` on both drivers over the
 lookups; nothing is stubbed.
 """
 
+import dataclasses
 import logging
 from typing import Any
 
@@ -13,6 +14,7 @@ import pytest
 from greenrobin_stocks import (
     Client,
     ConnectionFailedError,
+    InactiveOptionError,
     IncompleteResponseError,
     OptionInstrument,
     OptionNotFoundError,
@@ -49,6 +51,7 @@ from tests.option_orders.spreads.support import (
     option_record,
     requests,
     search,
+    second_record,
 )
 
 pytestmark = pytest.mark.unit
@@ -214,6 +217,81 @@ def test_a_later_legs_search_failure_stops_after_its_request(client: Client, htt
         resolve(client, contract_legs())
 
     assert requests(http) == CONTRACT_LOOKUPS
+
+
+# An opening leg by id on an option that isn't active. The states other than "active" are
+# synthetic: every captured option record is "active".
+
+MIXED_READS = [INSTRUMENT_READ, search(STRIKE), by_id_read(SECOND_ID)]
+
+
+def opening_mixed_legs() -> list[dict[str, object]]:
+    """A contract leg, then a leg by id that opens a position on the second option."""
+    return [contract_leg(), id_leg(SECOND_ID, action="sell", effect="open")]
+
+
+def test_an_inactive_first_opening_id_leg_stops_before_the_second_legs_read(
+    client: Client, http: HttpMock
+):
+    answer_by_id(http, OPTION_ID, json={**option_record(), "state": "inactive"})
+    answer_by_id(http, SECOND_ID)
+
+    with pytest.raises(InactiveOptionError) as raised:
+        resolve(client, [id_leg(effect="open"), id_leg(SECOND_ID, action="sell", effect="open")])
+
+    assert raised.value.option_id == OPTION_ID
+    assert requests(http) == [by_id_read(OPTION_ID)]
+
+
+def test_an_inactive_opening_id_leg_after_a_contract_leg_is_refused_after_its_read(
+    client: Client, http: HttpMock
+):
+    answer_contract_lookups(http)
+    answer_by_id(http, SECOND_ID, json={**second_record(), "state": "expired"})
+
+    with pytest.raises(InactiveOptionError) as raised:
+        resolve(client, opening_mixed_legs())
+
+    assert raised.value.option_id == SECOND_ID
+    assert requests(http) == MIXED_READS
+
+
+def test_an_opening_id_leg_without_state_raises_incomplete_response(client: Client, http: HttpMock):
+    record = {name: value for name, value in second_record().items() if name != "state"}
+    answer_contract_lookups(http)
+    answer_by_id(http, SECOND_ID, json=record)
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        resolve(client, opening_mixed_legs())
+
+    assert raised.value.field == "state"
+    assert requests(http) == MIXED_READS
+
+
+def test_an_inactive_closing_id_leg_is_resolved(client: Client, http: HttpMock):
+    answer_contract_lookups(http)
+    answer_by_id(http, SECOND_ID, json={**second_record(), "state": "expired"})
+
+    found = resolve(client, [contract_leg(), id_leg(SECOND_ID, action="sell", effect="close")])
+
+    assert [option.id for option in found] == [OPTION_ID, SECOND_ID]
+    assert requests(http) == MIXED_READS
+
+
+def test_an_id_leg_with_an_effect_other_than_close_gets_the_opening_rule(
+    client: Client, http: HttpMock
+):
+    # "OPEN" is neither "open" nor "close": spread_order refuses it, so only legs built in
+    # code carry it.
+    legs = legs_of(mixed_legs())
+    legs = (legs[0], dataclasses.replace(legs[1], position_effect="OPEN"))
+    answer_contract_lookups(http)
+    answer_by_id(http, SECOND_ID, json={**second_record(), "state": "inactive"})
+
+    with pytest.raises(InactiveOptionError):
+        client._run(resolve_spread_legs(client._state, legs))
+
+    assert requests(http) == MIXED_READS
 
 
 # The found-option checks

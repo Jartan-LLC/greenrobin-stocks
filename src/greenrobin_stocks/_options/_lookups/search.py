@@ -78,6 +78,18 @@ def fits(option: OptionInstrument, filters: OptionFilters) -> bool:
     )
 
 
+def is_active(option: OptionInstrument) -> bool:
+    """Say whether the option's ``state`` is ``"active"``.
+
+    Args:
+        option: An option record.
+
+    Returns:
+        Whether the option is active.
+    """
+    return option.state == _ACTIVE
+
+
 def matches(option: OptionInstrument, chain: ChainRef, contract: CheckedContract) -> bool:
     """Say whether ``option`` is the active contract asked on ``chain``.
 
@@ -96,7 +108,7 @@ def matches(option: OptionInstrument, chain: ChainRef, contract: CheckedContract
         fits(option, contract)
         and option.chain_id is not None
         and option.chain_id.lower() == chain.id.lower()
-        and option.state == _ACTIVE
+        and is_active(option)
     )
 
 

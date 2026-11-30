@@ -252,6 +252,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `NoTradableChainError`: exception
 - `OptionNotFoundError`: exception
 - `AmbiguousOptionError`: exception
+- `InactiveOptionError`: exception
 - `OptionQuote`: model
 - `QuotedOption`: type
 - `ProfitabilityKeywords`: type

@@ -5,6 +5,7 @@ No client and no request: each name is called directly.
 
 import dataclasses
 import datetime
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
@@ -13,6 +14,7 @@ import pytest
 from greenrobin_stocks import (
     AmbiguousOptionError,
     GreenrobinStocksError,
+    InactiveOptionError,
     NoTradableChainError,
     OptionNotFoundError,
 )
@@ -30,6 +32,7 @@ from greenrobin_stocks._options._lookups import (
     option_instrument_url,
     pick_chain,
 )
+from tests.client.test_exceptions import ROUND_TRIPS
 from tests.options.lookups.fixtures import CHAIN_ID, OPTION_ID, OTHER_CHAIN_ID, option
 
 pytestmark = pytest.mark.unit
@@ -270,7 +273,9 @@ def test_the_chain_reference_and_the_filters_are_frozen():
 # Exceptions
 
 
-@pytest.mark.parametrize("cls", [NoTradableChainError, OptionNotFoundError, AmbiguousOptionError])
+@pytest.mark.parametrize(
+    "cls", [NoTradableChainError, OptionNotFoundError, AmbiguousOptionError, InactiveOptionError]
+)
 def test_each_exception_derives_from_the_library_base(cls: type[Exception]):
     assert issubclass(cls, GreenrobinStocksError)
 
@@ -354,3 +359,29 @@ def test_an_ambiguous_match_over_two_chains_names_the_symbol_and_each_chain():
         f"several candidates match symbol='SPX': '{TWO_IDS[0]}' ('SPX'), "
         f"'{TWO_IDS[1]}' (no chain symbol)",
     )
+
+
+def test_an_inactive_option_names_its_id_and_state():
+    # "expired" is synthetic: every captured option record is "active".
+    error = InactiveOptionError(OPTION_ID, "expired")
+    assert error.option_id == OPTION_ID
+    assert error.state == "expired"
+    assert error.args == (
+        f"option_id='{OPTION_ID}' names an option that isn't active; "
+        "an order that opens a position on it is not sent",
+    )
+    assert "expired" not in str(error)
+
+
+@pytest.mark.parametrize("round_trip", ROUND_TRIPS)
+def test_an_inactive_option_comes_back_whole(
+    round_trip: Callable[[BaseException], BaseException],
+):
+    error = InactiveOptionError(OPTION_ID, "expired")  # a synthetic state
+
+    rebuilt = round_trip(error)
+
+    assert type(rebuilt) is type(error)
+    assert rebuilt.args == error.args
+    assert str(rebuilt) == str(error)
+    assert vars(rebuilt) == vars(error)

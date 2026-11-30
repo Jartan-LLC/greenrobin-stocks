@@ -1,7 +1,7 @@
 """Each method's docstring states its rules, equal on both clients and on the reference page.
 
 Each rule is a phrase the docstring must hold, compared with whitespace collapsed, so a rewrap
-doesn't break it.
+doesn't break it. Each ``_by_id`` method's Raises section also names ``InactiveOptionError``.
 """
 
 import importlib.util
@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import AsyncClient, Client, InactiveOptionError
 from tests.client.test_reference_page import build_page, sections, words
 from tests.option_orders.placement.support import (
     CONTRACT_METHODS,
@@ -20,6 +20,7 @@ from tests.option_orders.placement.support import (
     PRICE_METHODS,
     STOP_LIMIT_METHODS,
 )
+from tests.sessions.test_renewal_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -144,6 +145,12 @@ def test_a_by_id_docstring_takes_no_contract_choice(name: str):
 
     assert "option_type" not in text
     assert "AmbiguousOptionError" not in text
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", ID_METHODS)
+def test_each_by_id_method_names_inactive_option_error_in_raises(cls: type, name: str):
+    assert InactiveOptionError in raised(getattr(cls, name))
 
 
 SPHINX = pytest.mark.skipif(

@@ -41,8 +41,10 @@ class SyncMethods(SyncCore):
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
         and so is any other key. Each leg's option comes from the option lookup, by contract or
-        by id, and a leg named by id must be an option of ``symbol``. Without
-        ``account_number``, the order goes to the account Robinhood marks as the default.
+        by id, and a leg named by id must be an option of ``symbol``. A leg named by id with
+        ``effect`` ``"close"`` is taken whatever its option's ``state``, for Robinhood to accept or
+        refuse the order. Without ``account_number``, the order goes to the account Robinhood marks
+        as the default.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
         is accepted when its option is on one of the chains the index lists, whatever its
@@ -98,11 +100,14 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
+            InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
+                active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
+                option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
@@ -157,8 +162,10 @@ class SyncMethods(SyncCore):
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
         and so is any other key. Each leg's option comes from the option lookup, by contract or
-        by id, and a leg named by id must be an option of ``symbol``. Without
-        ``account_number``, the order goes to the account Robinhood marks as the default.
+        by id, and a leg named by id must be an option of ``symbol``. A leg named by id with
+        ``effect`` ``"close"`` is taken whatever its option's ``state``, for Robinhood to accept or
+        refuse the order. Without ``account_number``, the order goes to the account Robinhood marks
+        as the default.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
         is accepted when its option is on one of the chains the index lists, whatever its
@@ -213,11 +220,14 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
+            InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
+                active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
+                option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
@@ -272,8 +282,10 @@ class SyncMethods(SyncCore):
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
         and so is any other key. Each leg's option comes from the option lookup, by contract or
-        by id, and a leg named by id must be an option of ``symbol``. Without
-        ``account_number``, the order goes to the account Robinhood marks as the default.
+        by id, and a leg named by id must be an option of ``symbol``. A leg named by id with
+        ``effect`` ``"close"`` is taken whatever its option's ``state``, for Robinhood to accept or
+        refuse the order. Without ``account_number``, the order goes to the account Robinhood marks
+        as the default.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
         is accepted when its option is on one of the chains the index lists, whatever its
@@ -328,11 +340,14 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
+            InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
+                active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
+                option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
@@ -390,8 +405,10 @@ class AsyncMethods(AsyncCore):
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
         and so is any other key. Each leg's option comes from the option lookup, by contract or
-        by id, and a leg named by id must be an option of ``symbol``. Without
-        ``account_number``, the order goes to the account Robinhood marks as the default.
+        by id, and a leg named by id must be an option of ``symbol``. A leg named by id with
+        ``effect`` ``"close"`` is taken whatever its option's ``state``, for Robinhood to accept or
+        refuse the order. Without ``account_number``, the order goes to the account Robinhood marks
+        as the default.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
         is accepted when its option is on one of the chains the index lists, whatever its
@@ -447,11 +464,14 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
+            InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
+                active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
+                option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
@@ -506,8 +526,10 @@ class AsyncMethods(AsyncCore):
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
         and so is any other key. Each leg's option comes from the option lookup, by contract or
-        by id, and a leg named by id must be an option of ``symbol``. Without
-        ``account_number``, the order goes to the account Robinhood marks as the default.
+        by id, and a leg named by id must be an option of ``symbol``. A leg named by id with
+        ``effect`` ``"close"`` is taken whatever its option's ``state``, for Robinhood to accept or
+        refuse the order. Without ``account_number``, the order goes to the account Robinhood marks
+        as the default.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
         is accepted when its option is on one of the chains the index lists, whatever its
@@ -562,11 +584,14 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
+            InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
+                active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
+                option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,
@@ -621,8 +646,10 @@ class AsyncMethods(AsyncCore):
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
         and so is any other key. Each leg's option comes from the option lookup, by contract or
-        by id, and a leg named by id must be an option of ``symbol``. Without
-        ``account_number``, the order goes to the account Robinhood marks as the default.
+        by id, and a leg named by id must be an option of ``symbol``. A leg named by id with
+        ``effect`` ``"close"`` is taken whatever its option's ``state``, for Robinhood to accept or
+        refuse the order. Without ``account_number``, the order goes to the account Robinhood marks
+        as the default.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
         is accepted when its option is on one of the chains the index lists, whatever its
@@ -677,11 +704,14 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
+            InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
+                active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
+                option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A failure of the order POST after it was sent,

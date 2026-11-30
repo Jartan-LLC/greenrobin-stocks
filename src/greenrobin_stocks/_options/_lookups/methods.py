@@ -169,7 +169,7 @@ class SyncMethods(SyncCore):
             option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
 
         Returns:
-            The option, with its ``id`` and ``url``.
+            The option, with its ``id`` and ``url``, whatever its ``state``.
 
         Raises:
             TypeError: ``option_id`` isn't a ``str``; nothing is sent.

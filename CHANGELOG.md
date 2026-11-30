@@ -85,7 +85,7 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `SessionUsernameMismatchError`;
   `UnknownSymbolError`, `UnknownSymbolsError` and `IncompleteResponseError`;
   `UnknownMarketError`; `DefaultAccountError`;
-  `NoTradableChainError`, `OptionNotFoundError` and `AmbiguousOptionError`;
+  `NoTradableChainError`, `OptionNotFoundError`, `AmbiguousOptionError` and `InactiveOptionError`;
   `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
   `UnknownWatchlistError` and `AmbiguousWatchlistError`; `UnknownContractError` and
   `NoContractAccountError`.
@@ -105,7 +105,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     `_by_id` twins of every single-leg option order method, which name the option by its id:
     `order_buy_option_limit_by_id`, `order_buy_option_market_by_id`,
     `order_buy_option_stop_limit_by_id`, `order_sell_option_limit_by_id`,
-    `order_sell_option_market_by_id` and `order_sell_option_stop_limit_by_id` (#74).
+    `order_sell_option_market_by_id` and `order_sell_option_stop_limit_by_id`. An order that
+    opens a position on an option that isn't active raises `InactiveOptionError` before it is
+    sent; a close is sent, for Robinhood to accept or refuse (#74, #152).
   - `order_trailing_stop(symbol, quantity, side, trail_amount, *, trail_type, ...)`, with
     `trail_type` required.
 - `account_number` on `build_holdings`, `deposit_funds_to_robinhood_account`,
@@ -435,8 +437,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Breaking: option spreads take `symbol, quantity, direction, price` (`symbol, quantity,
   price` for the credit and debit spreads), with `spread` keyword-only. A leg's keys are
   `expiration_date`, `strike`, `option_type`, `effect`, `action` and `ratio_quantity`, or
-  `option_id` in place of the contract; `expirationDate` and `optionType` are refused. The net
-  price must be a positive whole number of cents.
+  `option_id` in place of the contract; `expirationDate` and `optionType` are refused. An
+  `option_id` on an opening leg must name an active option, or `InactiveOptionError` is raised
+  and no order is sent. The net price must be a positive whole number of cents.
 - Breaking: `order_crypto(symbol, quantity_or_price, side, *, amount_in, limit_price,
   time_in_force)` takes `side` after the amount, so a 3.4.0 positional call fails instead of
   placing another order.

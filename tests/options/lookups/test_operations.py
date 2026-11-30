@@ -1,4 +1,4 @@
-"""The option operations other areas call, run on both drivers.
+"""The option operations other areas call, and the read by id behind them, run on both drivers.
 
 Each operation runs through the harness client's ``_run``, so on the ``AsyncClient`` run
 the awaiting driver runs it. None carries the login guard, so each runs on a client not
@@ -13,19 +13,23 @@ import pytest
 from greenrobin_stocks import (
     AmbiguousOptionError,
     Client,
+    InactiveOptionError,
+    IncompleteResponseError,
     NoTradableChainError,
     OptionChain,
     OptionNotFoundError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._options import (
     chain_for_symbol,
     option_for_contract,
-    option_for_id,
+    option_for_order_by_id,
     tradable_options,
 )
+from greenrobin_stocks._options._lookups import option_for_id
 from tests.conftest import HttpMock
 from tests.options.lookups.fixtures import (
     CHAIN_ID,
@@ -37,6 +41,7 @@ from tests.options.lookups.fixtures import (
     OPTION_ID,
     OPTION_INSTRUMENTS,
     OPTION_URL,
+    OTHER_OPTION_ID,
     PAGE_2,
     SEARCH_QUERY,
     answer_instrument,
@@ -208,6 +213,118 @@ def test_option_for_id_failure_propagates_unchanged(logged_out_client: Client, h
     assert raised.value.status == 403
 
 
+# The read by id for an order. The states other than "active" are synthetic: every
+# captured option record is "active".
+
+
+def without(record: dict[str, Any], field: str) -> dict[str, Any]:
+    return {name: value for name, value in record.items() if name != field}
+
+
+def test_an_opening_read_by_id_returns_an_active_option_after_one_request(
+    logged_out_client: Client, http: HttpMock
+):
+    http.get(OPTION_URL, json=option())
+
+    found = run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=True)
+
+    assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
+    assert sent(http) == [("GET", OPTION_URL, {})]
+
+
+@pytest.mark.parametrize("value", ["inactive", "expired"])
+def test_an_opening_read_by_id_refuses_an_inactive_option_after_one_request(
+    logged_out_client: Client, http: HttpMock, value: str
+):
+    http.get(OPTION_URL, json={**option(), "state": value})
+
+    with pytest.raises(InactiveOptionError) as raised:
+        run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=True)
+    assert (raised.value.option_id, raised.value.state) == (OPTION_ID, value)
+    assert sent(http) == [("GET", OPTION_URL, {})]
+
+
+def test_an_opening_read_by_id_names_the_id_lower_cased(logged_out_client: Client, http: HttpMock):
+    http.get(OPTION_URL, json={**option(), "state": "inactive"})
+
+    with pytest.raises(InactiveOptionError) as raised:
+        run(logged_out_client, option_for_order_by_id, OPTION_ID.upper(), opening=True)
+    assert raised.value.option_id == OPTION_ID
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        pytest.param(lambda: without(option(), "state"), id="removed"),
+        pytest.param(lambda: {**option(), "state": None}, id="null"),
+        pytest.param(lambda: {**option(), "state": ""}, id="empty"),
+    ],
+)
+def test_an_opening_read_by_id_refuses_a_record_without_state(
+    logged_out_client: Client, http: HttpMock, record: Callable[[], dict[str, Any]]
+):
+    http.get(OPTION_URL, json=record())
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=True)
+    assert (raised.value.field, raised.value.subject) == ("state", OPTION_ID)
+    assert sent(http) == [("GET", OPTION_URL, {})]
+
+
+@pytest.mark.parametrize(
+    ("record", "state"),
+    [
+        pytest.param(lambda: {**option(), "state": "inactive"}, "inactive", id="inactive"),
+        pytest.param(lambda: {**option(), "state": "expired"}, "expired", id="expired"),
+        pytest.param(lambda: without(option(), "state"), None, id="removed"),
+    ],
+)
+def test_a_closing_read_by_id_returns_the_option_whatever_its_state(
+    logged_out_client: Client,
+    http: HttpMock,
+    record: Callable[[], dict[str, Any]],
+    state: str | None,
+):
+    http.get(OPTION_URL, json=record())
+
+    found = run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=False)
+
+    assert (found.id, found.state) == (OPTION_ID, state)
+    assert sent(http) == [("GET", OPTION_URL, {})]
+
+
+# Each read check, with an inactive state where the record has one, and what it raises.
+READ_CHECKS: dict[str, tuple[int, Callable[[], dict[str, Any]], type[Exception]]] = {
+    "not-found": (404, lambda: {"detail": "Not found."}, OptionNotFoundError),
+    "another-option": (
+        200,
+        lambda: {**option(), "id": OTHER_OPTION_ID, "state": "inactive"},
+        UnexpectedResponseError,
+    ),
+    "no-url": (
+        200,
+        lambda: {**without(option(), "url"), "state": "inactive"},
+        IncompleteResponseError,
+    ),
+}
+
+
+@pytest.mark.parametrize("opening", [True, False])
+@pytest.mark.parametrize("case", READ_CHECKS)
+def test_an_order_read_by_id_raises_the_read_checks_first(
+    logged_out_client: Client, http: HttpMock, case: str, opening: bool
+):
+    status, record, error = READ_CHECKS[case]
+    http.get(OPTION_URL, status=status, json=record())
+
+    with pytest.raises(error) as raised:
+        run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=opening)
+    if isinstance(raised.value, OptionNotFoundError):
+        assert raised.value.option_id == OPTION_ID
+    if isinstance(raised.value, IncompleteResponseError):
+        assert raised.value.field == "url"
+
+
 # Refusals before any request
 
 
@@ -240,6 +357,10 @@ REFUSED: dict[str, tuple[Operation, str]] = {
         "expiration_date",
     ),
     "id": (lambda state: option_for_id(state, "not-an-id"), "option_id"),
+    "order-id": (
+        lambda state: option_for_order_by_id(state, "not-an-id", opening=True),
+        "option_id",
+    ),
 }
 
 

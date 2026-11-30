@@ -13,6 +13,7 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    InactiveOptionError,
     NoTradableChainError,
     OptionInstrument,
     RequestRefusedError,
@@ -187,6 +188,27 @@ def test_the_index_record_s_errors_reach_the_caller_with_no_order_sent(
     assert requests(http) == [by_id_read(SPXW_CALL), by_id_read(SPXW_CALL_2), index_read("SPX")]
     assert account_reads(http) == []
     assert order_posts(http) == []
+
+
+def test_an_inactive_opening_id_leg_on_an_index_spread_sends_no_index_read(
+    client: Client, http: HttpMock
+):
+    # A synthetic state: every captured option record is "active".
+    answer_by_id(http, SPXW_CALL, json=by_id_record(SPXW_CALL, state="inactive"))
+    answer_by_id(http, SPXW_CALL_2)
+    answer_index(http, "SPX", [SPX_CHAIN, SPXW_CHAIN])
+    answer_placement(http)
+
+    with pytest.raises(InactiveOptionError):
+        client.order_option_spread(
+            "SPX",
+            2,
+            "debit",
+            "0.35",
+            spread=[id_leg(SPXW_CALL, effect="open"), id_leg(SPXW_CALL_2, "sell", effect="open")],
+        )
+
+    assert requests(http) == [by_id_read(SPXW_CALL)]
 
 
 # The rule itself

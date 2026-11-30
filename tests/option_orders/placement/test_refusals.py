@@ -1,27 +1,36 @@
-"""A refused argument sends nothing, and an off-tick price stops after the lookup's reads.
+"""A refused argument sends nothing; an off-tick price or an inactive option stops after the lookup.
 
 Every case runs on both clients through the methods. A refused-argument case serves every read
 and the POST and asserts ``http.calls == []``, so only the refusal keeps the transport empty. A
 tick case serves the same, then asserts the requests are the lookup's alone: no account read, no
-POST. Each refusal is shown on every method that takes the argument; the ``_by_id`` twins take
-all but ``option_type`` and ``strike``.
+POST. An inactive option stops only an opening order; a closing order on it is sent. Each
+refusal is shown on every method that takes the argument; the ``_by_id`` twins take all but
+``option_type`` and ``strike``.
 """
 
+from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client
+from greenrobin_stocks import Client, InactiveOptionError, IncompleteResponseError, OptionOrder
 from tests.conftest import HttpMock
 from tests.option_orders.placement.support import (
     COMMITTED_TICKS,
     CONTRACT_METHODS,
+    ID_LOOKUP,
+    ID_METHODS,
+    LISTING,
     MARKET_METHODS,
     METHODS,
+    OPTION_ID,
+    ORDERS_URL,
     PRICE_METHODS,
     PRICE_NAMES,
     SPLIT_TICKS,
     STOP_LIMIT_METHODS,
+    answer_id_lookup,
     answer_listing,
     answer_lookup,
     answer_placement,
@@ -29,6 +38,7 @@ from tests.option_orders.placement.support import (
     exactly,
     kind_of,
     lookup_requests,
+    option_record,
     place,
     requests,
 )
@@ -476,3 +486,71 @@ def test_each_stop_limit_price_is_checked_against_its_own_band(  # noqa: PLR0913
         place(client, name, limit_price=limit_price, stop_price=stop_price)
 
     assert requests(http) == lookup_requests(name)
+
+
+# An opening order on an option that isn't active, after the by-id read. The states other
+# than "active" are synthetic: every captured option record is "active".
+
+
+def without_state() -> dict[str, Any]:
+    """The captured option record, without its ``state``."""
+    return {name: value for name, value in option_record().items() if name != "state"}
+
+
+def answer_inactive(http: HttpMock, record: dict[str, Any]) -> None:
+    """Serve the by-id read of ``record``, the account listing and the POST."""
+    answer_id_lookup(http, record)
+    answer_listing(http)
+    answer_post(http)
+
+
+@pytest.mark.parametrize("value", ["inactive", "expired"])
+@pytest.mark.parametrize("name", ID_METHODS)
+def test_an_opening_order_by_id_on_an_inactive_option_is_refused_after_its_read(
+    client: Client, http: HttpMock, name: str, value: str
+):
+    answer_inactive(http, {**option_record(), "state": value})
+
+    with pytest.raises(InactiveOptionError) as raised:
+        place(client, name, position_effect="open")
+
+    assert (raised.value.option_id, raised.value.state) == (OPTION_ID, value)
+    assert requests(http) == ID_LOOKUP
+
+
+@pytest.mark.parametrize("name", ID_METHODS)
+def test_an_opening_order_by_id_on_a_record_without_state_is_refused_after_its_read(
+    client: Client, http: HttpMock, name: str
+):
+    answer_inactive(http, without_state())
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        place(client, name, position_effect="open")
+
+    assert raised.value.field == "state"
+    assert requests(http) == ID_LOOKUP
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        pytest.param(lambda: {**option_record(), "state": "inactive"}, id="inactive"),
+        pytest.param(lambda: {**option_record(), "state": "expired"}, id="expired"),
+        pytest.param(without_state, id="no-state"),
+    ],
+)
+@pytest.mark.parametrize("name", ID_METHODS)
+def test_a_closing_order_by_id_on_an_inactive_option_sends_its_post(
+    client: Client, http: HttpMock, name: str, record: Callable[[], dict[str, Any]]
+):
+    # A buy keeps its "debit", which the side rule accepts with a close.
+    answer_inactive(http, record())
+
+    order = place(client, name, position_effect="close")
+
+    assert isinstance(order, OptionOrder)
+    sent = requests(http)
+    assert sent[:-1] == [*ID_LOOKUP, LISTING]
+    method, url, _, body = sent[-1]
+    assert (method, url) == ("POST", ORDERS_URL)
+    assert body["legs"][0]["position_effect"] == "close"
