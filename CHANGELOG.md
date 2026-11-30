@@ -448,8 +448,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   - `dataType` of `load_account_profile`: list the accounts with `get_all_accounts()`.
   - `cardType` of `get_card_transactions` and `priceType` of
     `order_sell_fractional_by_quantity`: neither had any effect.
-  - `mfa_code` of `login`: Robinhood no longer offers TOTP login; passing it raises
-    `TypeError` and sends nothing.
+  - `mfa_code` of `login`: passing it raises `TypeError` and sends nothing. Users of the
+    upstream robin_stocks library report that Robinhood has dropped authenticator apps (TOTP);
+    greenrobin-stocks hasn't checked this against Robinhood.
 
 ### Fixed
 

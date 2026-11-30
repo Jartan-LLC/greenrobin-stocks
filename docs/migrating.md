@@ -208,8 +208,10 @@ rh.login("<username>", "<password>")
 
 ### Log in without mfa_code
 
-Drop `mfa_code` from `login`, and the TOTP secret and `pyotp` code that produced it: Robinhood
-no longer offers TOTP login, and passing `mfa_code` raises `TypeError` and sends nothing.
+Drop `mfa_code` from `login`, and the TOTP secret and `pyotp` code that produced it: passing
+`mfa_code` raises `TypeError` and sends nothing. Users of the upstream robin_stocks library report
+that Robinhood has dropped authenticator apps (TOTP); greenrobin-stocks hasn't checked this
+against Robinhood.
 
 Find:
 
@@ -1357,9 +1359,10 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   `UserProfile` it returns.
 - `login`, argument `expiresIn`: removed; pass `expires_in` to the client instead:
   `greenrobin_stocks.Client(expires_in=86400)`.
-- `login`, argument `mfa_code`: removed; Robinhood no longer offers TOTP login, and passing it
-  raises `TypeError`. Drop it: approve the login in the Robinhood app, or type the SMS code when
-  `login` asks for it.
+- `login`, argument `mfa_code`: removed; passing it raises `TypeError`. Users of the upstream
+  robin_stocks library report that Robinhood has dropped authenticator apps (TOTP);
+  greenrobin-stocks hasn't checked this against Robinhood. Drop it: approve the login in the
+  Robinhood app, or type the SMS code when `login` asks for it.
 - `login`, argument `pickle_name`: removed; pass it as `session_name` to the client instead:
   `greenrobin_stocks.Client(session_name="-work")`.
 - `login`, argument `pickle_path`: removed; pass the directory as `session_path` to the client
