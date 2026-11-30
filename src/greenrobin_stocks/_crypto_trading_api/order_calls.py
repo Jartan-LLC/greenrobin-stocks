@@ -643,11 +643,9 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed: Robinhood
-                refused it, answered something that isn't an order, timed out or couldn't
-                be reached. It is also that failure's kind, such as
-                ``RequestTimeoutError``, and carries the ``client_order_id`` sent. A
-                success answer that isn't a readable order raises
+            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
@@ -1119,11 +1117,9 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed: Robinhood
-                refused it, answered something that isn't an order, timed out or couldn't
-                be reached. It is also that failure's kind, such as
-                ``RequestTimeoutError``, and carries the ``client_order_id`` sent. A
-                success answer that isn't a readable order raises
+            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
