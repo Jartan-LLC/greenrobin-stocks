@@ -57,7 +57,7 @@ record is the one the call asked for (the page's URL in a paginated read), redac
 |---|---|---|
 | DEBUG | `Sent %s %s: status %d` | Once per send that got an answer: method, URL and the final status, after any redirect |
 | DEBUG | `Sent %s %s: %s` | Once per send that failed: method, URL and the failure's kind, "timed out", "connection failed" or "unexpected answer" |
-| INFO | `Retrying %s %s after status %d: waiting %g s before send %d` | Before each retry of a GET answered 429 or 503: method, URL, the status, the wait in seconds (0 when there is none) and the number of the send about to go out |
+| INFO | `Retrying %s %s after status %d: waiting %g s before send %d` | Before each retry of a GET answered 429 or 503: method, URL, the status, the wait in seconds (what `Retry-After` asks, or without a readable one the backoff [`Client`](project:#greenrobin_stocks.Client) states) and the number of the send about to go out |
 | INFO | `Sending %s %s once more after the session hook` | Before the one resend after a 401, once the session hook has run: method and URL |
 
 Each send, retries and the resend after a 401 included, gets exactly one DEBUG record. For
@@ -104,8 +104,9 @@ inspect.
 httpx2 logs one INFO line for each answer it receives, `HTTP Request: <method> <url> ...`, on
 the `httpx2` logger. For the library's own requests, that line carries the redacted URL: a
 filter the library adds to the `httpx2` logger when it is imported rewrites the URL while the
-library sends. The filter drops no record. If you enable INFO on `httpx2`, you see that line
-beside the library's own records.
+library sends. The quote stream's opening is the one exception: its line shows the stream's
+fixed address as httpx2 writes it, which holds no query and no ID. The filter drops no record.
+If you enable INFO on `httpx2`, you see that line beside the library's own records.
 
 **Warning:** the filter only touches records emitted while the library sends. A request you
 send yourself on any httpx2 client, including one you pass as `http_client=`, keeps httpx2's

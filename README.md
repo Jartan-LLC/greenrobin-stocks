@@ -35,7 +35,8 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 - Crypto data and orders through Robinhood's official Crypto Trading API, with your own API keys
   and no login
   ([setting up the keys](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#keys-for-the-official-crypto-trading-api)).
-- Results are typed models, and every number in them is an exact `Decimal`.
+- Results are typed models: prices and other amounts are exact `Decimal` values, and counts, such
+  as volumes, are `int`.
 
 ## Installation
 

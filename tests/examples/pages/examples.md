@@ -151,8 +151,8 @@ asyncio.run(main())
 ## Cancel an open order
 
 The cancel is real: it cancels the order in your account. Replace the placeholder id with the
-`id` of the open order. `cancel_stock_order` sends one cancel and returns `None` when Robinhood
-accepts it; look the order up afterwards to read its state
+`id` of the open order. `cancel_stock_order` sends one cancel and returns `None`, or the order
+Robinhood sends back, when Robinhood accepts it; look the order up afterwards to read its state
 ([`cancel_stock_order`](project:#greenrobin_stocks.Client.cancel_stock_order)).
 
 ```python

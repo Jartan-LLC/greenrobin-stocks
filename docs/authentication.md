@@ -85,6 +85,8 @@ A login that fails raises, and the client stays logged out with no session file 
 - Another `RequestFailedError`, such as `RequestTimeoutError` or `ConnectionFailedError`, when
   a request of the login fails; `UnexpectedResponseError` when Robinhood's answer is one the
   login can't use.
+- `EOFError` when standard input ends while `login` asks for the username, the password or a
+  code, as it does at once in a job with nothing on standard input.
 
 Every login first ends the client's current login, so a client that was logged in is logged
 out when a new login fails.
@@ -362,7 +364,8 @@ systemd timer or the Windows Task Scheduler) that logs in from the session file 
 
 Log in once yourself before you schedule the job. With no usable session in the file, `login()`
 goes on to a full login, which asks on the terminal for your username and password, and a job
-with no one at the terminal can't complete it.
+with no one at the terminal can't complete it: the job's `login()` raises `EOFError`. When that
+happens, run `login()` yourself again to give the job a session.
 
 ```python
 import greenrobin_stocks

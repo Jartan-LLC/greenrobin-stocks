@@ -1,6 +1,7 @@
 <!-- markdownlint-disable-next-line MD041 -->
 This page lists each exception greenrobin-stocks raises: when it is raised and what to do.
-Each entry links its reference entry, which lists the exception's attributes and message.
+The entry of each exception the library exports links its reference entry, which lists the
+exception's attributes and message.
 [Troubleshooting](project:troubleshooting.md) starts from a symptom instead.
 
 Two rules hold for every method. An argument the library refuses raises before anything is
@@ -117,14 +118,19 @@ cases. `status` and `body` hold that answer when there is one. It points to a ch
 Robinhood's side: report it with the method and URL from the message.
 
 From a cancel, it means the cancel may have been accepted. Read the order back before cancelling
-again:
+again, with the order lookup of its kind:
 
-- after [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), with
-  [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders)
-  ([Limitations](project:limitations.md#futures-and-event-contracts));
+- after `cancel_stock_order`, `cancel_option_order` or `cancel_crypto_order`, with
+  [`get_stock_order_info`](project:#greenrobin_stocks.Client.get_stock_order_info),
+  [`get_option_order_info`](project:#greenrobin_stocks.Client.get_option_order_info) or
+  [`get_crypto_order_info`](project:#greenrobin_stocks.Client.get_crypto_order_info);
 - after `cancel_crypto_api_order`, or as the cause of `cancel_all_crypto_api_orders`'s
   `CancelAllError`, with
-  [`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info).
+  [`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info);
+- after [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), with
+  [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders), since
+  futures orders have no lookup by id
+  ([Limitations](project:limitations.md#futures-and-event-contracts)).
 
 ### RequestTimeoutError
 
@@ -199,8 +205,9 @@ username's pair in the file; [`login`](project:#greenrobin_stocks.Client.login) 
 left as it is, and a login that raises it leaves the client logged out. `session_file` names the
 file.
 
-Give each account its own session file, and also a token login that runs beside clients logged in
-with a username: build the other client with a different `session_name` or `session_path`.
+Give each account its own session file. A token login that runs beside clients logged in with a
+username needs its own file too: build its client with a different `session_name` or
+`session_path`.
 
 ### VerificationTimeoutError
 
