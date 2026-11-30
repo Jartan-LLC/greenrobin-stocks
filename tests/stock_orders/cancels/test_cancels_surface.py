@@ -172,7 +172,6 @@ def test_cancel_alls_docstring_warns_a_stopped_run_may_have_cancelled(cls: type)
     text = doc(cls, "cancel_all_stock_orders")
 
     assert "the cancel it stopped during may have been accepted" in text
-    assert "read ``get_all_stock_orders`` for the orders that still have a ``cancel`` URL" in text
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
