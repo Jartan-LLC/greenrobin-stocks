@@ -15,8 +15,10 @@ from tests.client.surface import handed_over, package_owned
 
 pytestmark = pytest.mark.unit
 
-# Each constructor's ``http_client`` names its own client's httpx2 class.
+# The constructors are compared on their own, below.
 METHODS = [name for name in handed_over(Client, owned=package_owned) if name != "__init__"]
+# Each constructor's ``http_client`` entry names its own client's httpx2 class.
+HTTPX2_CLASS = {Client: "httpx2.Client", AsyncClient: "httpx2.AsyncClient"}
 
 # The methods whose coroutine behaves differently, each with the opening words of the
 # paragraphs that say how: Client's, then AsyncClient's, the two at one position read as a
@@ -77,6 +79,16 @@ def test_an_async_difference_is_only_in_its_listed_paragraphs(name: str):
     # A listed pair that reads the same on both clients no longer needs the exception.
     for sync_paragraph, async_paragraph in zip(sync_listed, async_listed, strict=False):
         assert sync_paragraph != async_paragraph, f"{name}: {sync_paragraph[:40]!r} reads the same"
+
+
+def test_the_constructors_differ_only_in_their_httpx2_class():
+    sync, coroutine = (
+        (inspect.getdoc(cls.__init__) or "").replace(HTTPX2_CLASS[cls], "<httpx2 class>")
+        for cls in (Client, AsyncClient)
+    )
+
+    assert sync, "Client.__init__ has no docstring"
+    assert coroutine == sync
 
 
 def test_each_listed_difference_is_a_public_method():
