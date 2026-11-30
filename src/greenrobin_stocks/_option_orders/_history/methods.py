@@ -143,14 +143,15 @@ class SyncMethods(SyncCore):
         Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
         stopped during may have been accepted: call this again to cancel the rest, or read
-        ``get_all_option_orders`` for the orders that still have a ``cancel_url``.
+        ``get_all_option_orders`` for the orders that still have a ``cancel_url``, though that read
+        raises ``UnreadableFieldError`` if any order in the history can't be read.
 
         Args:
             account_number: Only this account's open orders.
 
         Returns:
-            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
-            when none is open, and then no cancel is sent.
+            The open orders, as read before cancelling, when every cancel succeeded and every
+            open order could be named; ``[]`` when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -294,14 +295,15 @@ class AsyncMethods(AsyncCore):
         Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
         stopped during may have been accepted: call this again to cancel the rest, or read
-        ``get_all_option_orders`` for the orders that still have a ``cancel_url``.
+        ``get_all_option_orders`` for the orders that still have a ``cancel_url``, though that read
+        raises ``UnreadableFieldError`` if any order in the history can't be read.
 
         Args:
             account_number: Only this account's open orders.
 
         Returns:
-            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
-            when none is open, and then no cancel is sent.
+            The open orders, as read before cancelling, when every cancel succeeded and every
+            open order could be named; ``[]`` when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.

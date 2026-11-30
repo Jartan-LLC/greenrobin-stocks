@@ -97,7 +97,8 @@ class SyncMethods(SyncCore):
         once and sends none of the rest; an ``Exception`` carries a note counting the orders of
         each outcome. The orders cancelled stay cancelled, and the cancel it stopped during may
         have been accepted: call this again to cancel the rest, or read ``get_all_stock_orders`` for
-        the orders that still have a ``cancel`` URL.
+        the orders that still have a ``cancel`` URL, though that read raises
+        ``UnreadableFieldError`` if any order in the history can't be read.
 
         Args:
             account_number: Only this account's open orders.
@@ -209,7 +210,8 @@ class AsyncMethods(AsyncCore):
         once and sends none of the rest; an ``Exception`` carries a note counting the orders of
         each outcome. The orders cancelled stay cancelled, and the cancel it stopped during may
         have been accepted: call this again to cancel the rest, or read ``get_all_stock_orders`` for
-        the orders that still have a ``cancel`` URL.
+        the orders that still have a ``cancel`` URL, though that read raises
+        ``UnreadableFieldError`` if any order in the history can't be read.
 
         Args:
             account_number: Only this account's open orders.
