@@ -1,4 +1,7 @@
 <!-- markdownlint-disable-next-line MD041 -->
+This page installs greenrobin-stocks and runs a first program, on `Client` and then on
+`AsyncClient`.
+
 ## Install
 
 greenrobin-stocks is on PyPI and requires Python 3.11 or later:
@@ -9,23 +12,20 @@ pip install greenrobin-stocks
 
 ## A first program on Client
 
-The program below takes four steps, in order:
+The program below places a real order: there is no sandbox, so the order is placed in your
+account and buys the share if it fills ([Limitations](project:limitations.md#no-sandbox)). It
+takes four steps:
 
-1. It configures logging, so you see the library's messages: progress, errors, and a request
-   to approve the login in the Robinhood app. The library logs on the `greenrobin_stocks`
-   logger; [Logging](project:logging.md) lists its records.
-2. It builds a `Client` in a `with` block, which closes the client's connections when the
-   block ends but not its quote streams: close each stream before the client, as
-   [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) says. Then it logs in
-   with your Robinhood username and password. If Robinhood asks to verify the login, approve
-   it in the app, or enter the code it sends by SMS or email;
-   [Logging in](project:authentication.md#logging-in) describes each. The client keeps the
-   session in a file and reuses it on the next login, as
-   [The session file](project:authentication.md#the-session-file) says.
+1. It configures logging, so you see the library's messages: progress, errors, and a request to
+   approve the login in the Robinhood app. [Logging](project:logging.md) lists the records.
+2. It builds a `Client` in a `with` block, which closes the client's connections when the block
+   ends, and logs in with your Robinhood username and password. If Robinhood asks to verify the
+   login, approve it in the app, or enter the code it sends by SMS or email
+   ([Logging in](project:authentication.md#logging-in)). The client keeps the session in a file
+   and reuses it on the next login ([The session file](project:authentication.md#the-session-file)).
 3. It reads the latest price of one stock.
-4. It places a limit order to buy one share and prints the order's id and state. The order is
-   real: it is placed in your account and buys the share if it fills. Optional arguments,
-   such as `time_in_force`, are keyword-only.
+4. It places a limit order to buy one share and prints the order's id and state. Optional
+   arguments, such as `time_in_force`, are keyword-only.
 
 ```python
 import logging
@@ -46,9 +46,9 @@ with greenrobin_stocks.Client() as rh:
 
 ## The same program on AsyncClient
 
-`AsyncClient` has the same methods, with the same names and arguments, as coroutines: await
-each call inside a coroutine and run it with `asyncio.run`. Used with `async with`, the client
-closes its connections when the block ends.
+`AsyncClient` has the same methods, with the same names and arguments, as coroutines: await each
+call inside a coroutine and run it with `asyncio.run`. Used with `async with`, the client closes
+its connections when the block ends. This program also places a real order.
 
 ```python
 import asyncio
@@ -72,14 +72,14 @@ asyncio.run(main())
 
 ## Next steps
 
-- [Limitations](project:limitations.md): there is no sandbox, and what is not yet proven
-  against Robinhood.
-- [Authentication](project:authentication.md): logging in without approval, stored sessions
-  and keeping a session alive.
-- [Migrating from robin_stocks 3.4.0](project:migrating.md): for robin_stocks users, the
-  changes to make to an existing program.
+- [Limitations](project:limitations.md): there is no sandbox, and what is not yet proven against
+  Robinhood.
+- [Authentication](project:authentication.md): logging in without approval, stored sessions and
+  keeping a session alive.
+- [Migrating from robin_stocks 3.4.0](project:migrating.md): for robin_stocks users, the changes
+  to make to an existing program.
 - [Examples](project:examples.md): programs for common tasks on both clients.
 - [Error handling](project:error-handling.md): what each exception means and what to do.
-- [Troubleshooting](project:troubleshooting.md): login approval, session renewal, rate
-  limits, timeouts and logging.
+- [Troubleshooting](project:troubleshooting.md): login approval, session renewal, rate limits,
+  timeouts and logging.
 - [Reference](project:reference.md): every method of `Client` and `AsyncClient`.

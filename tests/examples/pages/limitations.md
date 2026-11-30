@@ -1,85 +1,130 @@
 <!-- markdownlint-disable-next-line MD041 -->
+This page lists what greenrobin-stocks doesn't do and what is not yet proven against Robinhood.
+The [notice](project:index.md#disclaimer) on the landing page covers affiliation, Robinhood's
+private API and the risk of account restriction.
+
+## No sandbox
+
 greenrobin-stocks has no sandbox or paper-trading mode. Every order it places is a real order on
 your Robinhood account, and a filled order is a real trade. Try a new script with small orders
 you are willing to have filled.
 
-The library never reconnects a quote stream. A stream that raises has ended, and you subscribe
-again; [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) lists what it raises.
+## Quote streams don't reconnect
 
-Affiliation, Robinhood's private API and the risk of account restriction are covered by the
-[notice](project:index.md#disclaimer) on the landing page.
+The library never reconnects a quote stream. A stream that raises has ended: subscribe again.
+[`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) lists what it raises.
 
 ## Not yet proven against Robinhood
 
-The items below are not yet proven against Robinhood. Each says what the library does
-meanwhile.
+Each item below says what the library does until a live check settles it.
 
-- **Response fields come from one account's answers.** A field that other accounts receive may
-  be missing from a model. Every model keeps the payload it was read from, unchanged, in its
-  [`.raw`](project:#greenrobin_stocks.StockQuote.raw), so such a field is still reachable there.
-- **Prices at or below $0.01.** Which increments Robinhood accepts for these prices is unknown.
-  Until a live check shows otherwise, a price there takes at most 4 decimal places, the rule for
-  every price below $1; a price with more is refused with `ValueError`, never rounded
-  ([`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit) states the rule).
-- **A close on an option that isn't active.** Whether Robinhood accepts an order that closes
-  a position on an option whose `state` isn't `"active"` is unknown. The library sends such a
-  close when the order names the option by its id.
-- **Crypto orders.** Crypto orders are not yet proven against Robinhood. That includes refusing
-  a price or quantity off the pair's increment
-  ([#70](https://github.com/Jartan-LLC/greenrobin-stocks/issues/70)) and raising
-  [`NoCryptoAccountError`](project:#greenrobin_stocks.NoCryptoAccountError) for a login with no
-  crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)). The
-  answers recorded for the tests come from a login with no crypto account, so none of them
-  answers an accepted crypto order: the tests mock those answers.
-- **Futures and event contracts.** The futures and event-contract reads, and
-  [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), which
-  acts on a real order, are built from public evidence and have been tested mostly against
-  mocked answers: one live read of a contract, on 2026-11-23, found the shape of its
-  settlement start time. A cancel that returns `None` tells you only that Robinhood accepted the
-  request, and one whose answer raises `UnexpectedResponseError` because it isn't an order may
-  have been accepted: either way, read the order back with
-  [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
-  cancelling again.
-- **Quote streams.** A read-only capture of Robinhood's quote stream confirmed its address, its
-  handshake, the shape of its quote events and its keepalives, but
-  [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) itself has been tested only
-  against a scripted WebSocket. These are unknown:
-  - How many symbols one subscription may take, as the library sets no limit.
-  - How large Robinhood's messages for a large subscription get, while a message over 1 MiB
-    ends the stream as `oversized`.
-  - Whether Robinhood sends a quote field as `Infinity`, or a fractional `bidSize` or
-    `askSize`, either of which raises `UnreadableFieldError` and ends the stream.
-  - Whether Robinhood sends a `bidTime` or `askTime` of 0, which reads as 1970-01-01 00:00:00
-    UTC.
-  - Whether Robinhood answers a share-class symbol such as `BRK.B` under another spelling. The
-    library then drops its events, so that symbol's stream gives no update and, while
-    Robinhood's keepalives arrive, raises no `QuoteStreamTimeoutError` either.
-  - Whether Robinhood ends a stream while your code spends a minute or more on one update,
-    since the library sends its keepalive only while the loop waits for the next one.
-- **The official Crypto Trading API.** The `crypto_api` methods, their keys, reads and orders, are
-  not yet proven against Robinhood, as of 4.0.0: they have been tested only against Robinhood's
-  published request and answer shapes, with mocked answers ([Keys for the official Crypto Trading
-  API](project:authentication.md#keys-for-the-official-crypto-trading-api) says how to start).
-  Unchecked until a live run:
-  - Keys and endpoints: that creating an API credential on Robinhood's website works as that
-    section describes, and that the v1 endpoints are still served.
-  - Orders: that v1 takes an order's numbers as the decimal strings the library sends, where its
-    schema shows JSON numbers; that a limit order is placed without a time in force, which v1's
-    [published schema](https://docs.robinhood.com/crypto/trading/#tag/Trading/operation/api_v1_post_crypto_trading_order)
-    leaves out of `limit_order_config`; that stop orders take each of `gtc` (the library's
-    default), `gfd`, `gfw` and `gfm`, the times in force v1's schema lists for them;
-    what quantity Robinhood buys or sells for an order by dollar amount, which the library sends
-    as given, because v1's docs give `quote_amount` no step; that v1 takes a `client_order_id`
-    that isn't a UUID (if it doesn't, such an id is refused only once the order is sent); that
-    v1 refuses a second order with a `client_order_id` already used; and that a 401 or 4xx
-    answer to an order's POST always means Robinhood refused the order and didn't place it, as
-    [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it. Until then,
-    after any failure, look for the order's `client_order_id` before placing it again.
-  - Cancels and the order list: that a cancel is answered with a `text/plain` sentence, not JSON
-    (the cancel then returns `None`); that the order list's `state` filter returns the orders in
-    that state; and that an order that has ended is always `canceled`, `filled` or `failed`,
-    since cancel-all and `get_all_open_crypto_api_orders` count an order in any other state as
-    open.
-- **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
-  [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
-  and how to change it or turn the keep-alive off.
+### Response fields
+
+The models' fields come from one account's answers, so a field other accounts receive may be
+missing from a model. Every model keeps the payload it was read from, unchanged, in its
+[`.raw`](project:#greenrobin_stocks.StockQuote.raw), so such a field is still reachable there.
+
+### Prices at or below $0.01
+
+Which increments Robinhood accepts for these prices is unknown. Until a live check shows
+otherwise, a price there takes at most 4 decimal places, the rule for every price below $1; a
+price with more is refused with `ValueError`, never rounded
+([`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit) states the rule).
+
+### Option spread prices
+
+A spread's net price is checked only to be a positive whole number of cents, with no leg tick
+applied. Whether Robinhood takes a net price that is off the tick its legs' `min_ticks` give is
+unknown ([#151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)); if it doesn't, the
+order raises
+[`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) after the POST.
+Meanwhile, price a spread on its legs' tick.
+
+### A close on an option that isn't active
+
+Whether Robinhood accepts an order that closes a position on an option whose `state` isn't
+`"active"` is unknown. The library sends such a close when the order names the option by its id.
+
+### Crypto orders
+
+Crypto orders are not yet proven against Robinhood. That includes refusing a price or quantity
+off the pair's increment ([#70](https://github.com/Jartan-LLC/greenrobin-stocks/issues/70)) and
+raising [`NoCryptoAccountError`](project:#greenrobin_stocks.NoCryptoAccountError) for a login
+with no crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)).
+
+### Futures and event contracts
+
+The futures and event-contract reads, and
+[`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), which acts on a
+real order, have been tested mostly against mocked answers.
+
+After `cancel_futures_order`, read the order back with
+[`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
+cancelling again. A cancel that returns `None` tells you only that Robinhood accepted the request,
+and one that raises `UnexpectedResponseError` because its answer isn't an order may have been
+accepted.
+
+### Quote streams
+
+A read-only capture of Robinhood's quote stream confirmed its address, its handshake, the shape
+of its quote events and its keepalives, but
+[`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) itself has been tested only
+against a scripted WebSocket. These are unknown:
+
+- How many symbols one subscription may take; the library sets no limit.
+- How large Robinhood's messages for a large subscription get; a message over 1 MiB ends the
+  stream as `oversized`.
+- Whether Robinhood sends a quote field as `Infinity`, or a fractional `bidSize` or `askSize`;
+  either raises `UnreadableFieldError` and ends the stream.
+- Whether Robinhood sends a `bidTime` or `askTime` of 0, which reads as 1970-01-01 00:00:00 UTC.
+- Whether Robinhood answers a share-class symbol such as `BRK.B` under another spelling. The
+  library then drops its events, so that symbol gets no update and, while Robinhood's keepalives
+  arrive, raises no `QuoteStreamTimeoutError` either.
+- Whether Robinhood ends a stream while your code spends a minute or more on one update; the
+  library sends its keepalive only while the loop waits for the next one.
+
+### The official Crypto Trading API
+
+The `crypto_api` methods, their keys, reads and orders, have been tested only against Robinhood's
+published request and answer shapes, with mocked answers.
+[Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
+says how to start. After any failure of an order, look for its `client_order_id` before placing it
+again, as [`CryptoApiOrderSentError`](project:error-handling.md#cryptoapiordersenterror) says.
+
+Unchecked until a live run, for keys and endpoints:
+
+- that creating an API credential on Robinhood's website works as
+  [Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
+  describes;
+- that the v1 endpoints are still served.
+
+For orders:
+
+- that v1 takes an order's numbers as the decimal strings the library sends, where its schema
+  shows JSON numbers;
+- that a limit order is placed without a time in force, which v1's
+  [published schema](https://docs.robinhood.com/crypto/trading/#tag/Trading/operation/api_v1_post_crypto_trading_order)
+  leaves out of `limit_order_config`;
+- that stop orders take each of `gtc` (the library's default), `gfd`, `gfw` and `gfm`, the times
+  in force v1's schema lists for them;
+- what quantity Robinhood buys or sells for an order by dollar amount, which the library sends as
+  given, because v1's docs give `quote_amount` no step;
+- that v1 takes a `client_order_id` that isn't a UUID; if it doesn't, such an id is refused only
+  once the order is sent;
+- that v1 refuses a second order with a `client_order_id` already used;
+- that a 401 or 4xx answer to an order's POST always means Robinhood refused the order and didn't
+  place it, as [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it.
+
+For cancels and the order list:
+
+- that a cancel is answered with a `text/plain` sentence, not JSON (the cancel then returns
+  `None`);
+- that the order list's `state` filter returns the orders in that state;
+- that an order that has ended is always `canceled`, `filled` or `failed`: cancel-all and
+  `get_all_open_crypto_api_orders` count an order in any other state as open.
+
+### How long a session lasts
+
+How long a session lasts is unknown, so the keep-alive's default age is not proven.
+[Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
+and how to change it or turn the keep-alive off.
