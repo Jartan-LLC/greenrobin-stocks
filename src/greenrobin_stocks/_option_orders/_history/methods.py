@@ -131,7 +131,7 @@ class SyncMethods(SyncCore):
         reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
         account's, and if any open order it can read names another account or none, nothing is
-        cancelled.
+        cancelled. An order the history lists more than once is cancelled once.
 
         Each order is cancelled as ``cancel_option_order`` cancels it. A cancel that raises
         ``RequestFailedError`` doesn't stop the rest: every open order with an id is tried, then
@@ -284,7 +284,7 @@ class AsyncMethods(AsyncCore):
         reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
         account's, and if any open order it can read names another account or none, nothing is
-        cancelled.
+        cancelled. An order the history lists more than once is cancelled once.
 
         Each order is cancelled as ``cancel_option_order`` cancels it. A cancel that raises
         ``RequestFailedError`` doesn't stop the rest: every open order with an id is tried, then
