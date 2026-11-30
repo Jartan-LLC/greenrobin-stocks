@@ -179,12 +179,10 @@ def lock(name: str) -> Routine[LockHandle]:
 def open_connection(
     request: httpx2.Request, subprotocols: Sequence[str]
 ) -> Routine[Connection | httpx2.Response]:
-    """Open a WebSocket that stays open until closed, with ``request``, on the client's client.
+    """Open a WebSocket with ``request``, offering ``subprotocols``; it stays open until closed.
 
-    The driver sets the WebSocket handshake headers over the request's own, ``subprotocols``
-    in ``Sec-WebSocket-Protocol``, and sends it on the client's httpx2 client, with the
-    request's own headers and bound. An httpx2 failure, a timeout among them, is raised
-    into the routine as ``send`` raises it.
+    An httpx2 failure, a timeout among them, is raised into the routine as ``send`` raises
+    it.
 
     Args:
         request: A GET built with the client's httpx2 client, as the request path builds it.
@@ -201,11 +199,12 @@ def open_connection(
 def receive_message(connection: Connection, seconds: float) -> Routine[Received]:
     """Wait for ``connection``'s next text message, at most ``seconds`` on the client's clock.
 
-    Messages come one at a time, in the order received; a negative wait is no wait.
+    Messages come one at a time, in the order received; a negative wait is no wait. Once a
+    wait raises, each later wait raises the same error.
 
     Args:
         connection: A connection this client's driver opened.
-        seconds: The bound, measured on the client's clock.
+        seconds: The bound.
 
     Returns:
         The message; ``Quiet.SILENT`` once the bound has passed with none; or
@@ -215,11 +214,10 @@ def receive_message(connection: Connection, seconds: float) -> Routine[Received]
     Raises:
         httpx2.websockets.WebSocketDisconnect: The server closed the connection, ``code``
             and ``reason`` its own, or httpx2 did for a message over the bound
-            (``closed_over_bound``). Each later wait raises it again.
-        httpx2.websockets.WebSocketNetworkError: The transport failed; each later wait
-            raises it again.
+            (``closed_over_bound``).
+        httpx2.websockets.WebSocketNetworkError: The transport failed.
         httpx2.websockets.WebSocketInvalidTypeReceived: The server sent a frame that isn't
-            text; each later wait raises it again.
+            text.
     """
     answer = yield ReceiveEffect(connection, seconds)
     return cast("Received", answer)

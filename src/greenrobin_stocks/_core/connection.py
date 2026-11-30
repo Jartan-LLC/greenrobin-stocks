@@ -546,8 +546,6 @@ class AsyncConnection:
     async def receive(self, seconds: float, clock: Clock) -> Received:
         """Wait for the next message, at most ``seconds`` on ``clock`` once the wire is quiet.
 
-        It never blocks the event loop.
-
         Raises:
             WebSocketDisconnect: The server closed the connection, or httpx2 did for a
                 message over ``MAX_MESSAGE_BYTES``.
