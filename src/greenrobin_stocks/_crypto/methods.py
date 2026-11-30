@@ -996,7 +996,8 @@ class SyncMethods(SyncCore):
         order it can't name or read isn't cancelled but counted; cancel such an order in the
         Robinhood app. Any other exception, such as a session that can't be renewed, stops the run
         at once, with a note in ``__notes__`` saying the cancel it stopped may have been accepted
-        and counting the orders cancelled, failed, not attempted and not cancellable.
+        and counting the orders cancelled, failed, not attempted and not cancellable; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note.
 
         The orders cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is
         left.
@@ -1973,7 +1974,8 @@ class AsyncMethods(AsyncCore):
         order it can't name or read isn't cancelled but counted; cancel such an order in the
         Robinhood app. Any other exception, such as a session that can't be renewed, stops the run
         at once, with a note in ``__notes__`` saying the cancel it stopped may have been accepted
-        and counting the orders cancelled, failed, not attempted and not cancellable.
+        and counting the orders cancelled, failed, not attempted and not cancellable; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note.
 
         The orders cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is
         left.

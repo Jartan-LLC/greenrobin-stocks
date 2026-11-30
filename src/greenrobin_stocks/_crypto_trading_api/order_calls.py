@@ -1036,9 +1036,9 @@ class SyncMethods(SyncCore):
         cancel left would be refused too, and the cancels left aren't sent. Any other
         exception that isn't a ``RequestFailedError`` stops it the same way, and the cancel
         it stopped may have been accepted. Either carries a note counting the orders
-        cancelled, failed, not attempted and not cancellable. The orders cancelled stay
-        cancelled: read the open orders again with ``get_all_open_crypto_api_orders`` to see
-        what is left.
+        cancelled, failed, not attempted and not cancellable; a ``KeyboardInterrupt`` or a
+        task cancellation carries no such note. The orders cancelled stay cancelled: read the
+        open orders again with ``get_all_open_crypto_api_orders`` to see what is left.
 
         An open order the call can't read or name isn't cancelled, and ``CancelAllError``
         counts it in ``uncancelled``. Cancel such an order in the Robinhood app, or with
@@ -1510,9 +1510,9 @@ class AsyncMethods(AsyncCore):
         cancel left would be refused too, and the cancels left aren't sent. Any other
         exception that isn't a ``RequestFailedError`` stops it the same way, and the cancel
         it stopped may have been accepted. Either carries a note counting the orders
-        cancelled, failed, not attempted and not cancellable. The orders cancelled stay
-        cancelled: read the open orders again with ``get_all_open_crypto_api_orders`` to see
-        what is left.
+        cancelled, failed, not attempted and not cancellable; a ``KeyboardInterrupt`` or a
+        task cancellation carries no such note. The orders cancelled stay cancelled: read the
+        open orders again with ``get_all_open_crypto_api_orders`` to see what is left.
 
         An open order the call can't read or name isn't cancelled, and ``CancelAllError``
         counts it in ``uncancelled``. Cancel such an order in the Robinhood app, or with
