@@ -64,8 +64,10 @@ from mocked Robinhood endpoints.
   or another public class attribute included, also sets `__version__` to the next major version
   (`5.0.0` after `4.x`). CI's signature check catches only some of these breaks (the docstring
   of `tests/signature_check/rule.py` says which); set the version for every one. The signature
-  check doesn't cover model fields, types or behaviour: treat a change to those as breaking
-  yourself.
+  check doesn't read model fields or other class attributes and doesn't compare types or
+  behaviour, so judge a change to those yourself: a type-only change follows
+  [Type-only changes](docs/support.md#type-only-changes), and a behaviour change is judged by
+  its runtime effect.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
 - `_RULES` in `tests/convention.py` has an entry for each rule
