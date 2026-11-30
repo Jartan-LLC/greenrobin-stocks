@@ -162,7 +162,8 @@ def transfer(
     }
     if number is not None:
         yield from check_transfer_account(state, number)
-        # Robinhood's transfer records name the account by account_id.
+        # It isn't confirmed that Robinhood reads account_id; the deposit and withdrawal
+        # docstrings say what happens if it doesn't.
         form["account_id"] = number
     answer = yield from post(state, TRANSFERS_URL, form, outcome=TRANSFER_OUTCOME)
     return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
