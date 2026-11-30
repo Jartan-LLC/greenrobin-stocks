@@ -8,7 +8,20 @@ import inspect
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, InactiveOptionError
+from greenrobin_stocks import (
+    AmbiguousOptionError,
+    AsyncClient,
+    Client,
+    DefaultAccountError,
+    InactiveOptionError,
+    IncompleteResponseError,
+    LoginRequiredError,
+    NoTradableChainError,
+    OptionNotFoundError,
+    RequestFailedError,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
 from tests.docstring_raises import raised
 from tests.option_orders.spreads.support import METHOD_NAMES
 
@@ -41,6 +54,25 @@ def test_each_docstring_states_its_required_phrases(name: str, phrase: str):
 @pytest.mark.parametrize("name", METHOD_NAMES)
 def test_each_spread_method_names_inactive_option_error_in_raises(cls: type, name: str):
     assert InactiveOptionError in raised(getattr(cls, name))
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_each_raises_section_names_each_error_a_spread_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        OptionNotFoundError,
+        AmbiguousOptionError,
+        InactiveOptionError,
+        NoTradableChainError,
+        UnknownSymbolError,
+        DefaultAccountError,
+        IncompleteResponseError,
+        RequestFailedError,
+        UnreadableFieldError,
+    }
 
 
 @pytest.mark.parametrize("name", ["order_option_credit_spread", "order_option_debit_spread"])

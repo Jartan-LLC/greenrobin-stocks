@@ -9,6 +9,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, LoginRequiredError, StockOrder
 from greenrobin_stocks._stock_orders import _cancels
+from greenrobin_stocks._stock_orders._cancels.window import LOOKBACK_SECONDS
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
@@ -108,6 +109,11 @@ def test_no_function_of_cancels_silences_a_size_rule():
 
 
 # The docstrings
+
+
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_the_docstring_states_the_window_the_constant_sets(name: str):
+    assert f"the last {LOOKBACK_SECONDS // 86_400} days" in doc(name)
 
 
 def test_cancel_alls_docstring_names_its_errors_and_warns_a_stopped_run_may_have_cancelled():

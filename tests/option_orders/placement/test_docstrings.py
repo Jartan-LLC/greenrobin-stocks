@@ -11,10 +11,24 @@ import re
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, InactiveOptionError
+from greenrobin_stocks import (
+    AmbiguousOptionError,
+    AsyncClient,
+    Client,
+    DefaultAccountError,
+    InactiveOptionError,
+    IncompleteResponseError,
+    LoginRequiredError,
+    NoTradableChainError,
+    OptionNotFoundError,
+    RequestFailedError,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
 from tests.client.test_reference_page import build_page, sections, words
 from tests.docstring_raises import raised
 from tests.option_orders.placement.support import (
+    CONTRACT_METHODS,
     ID_METHODS,
     MARKET_METHODS,
     METHODS,
@@ -45,6 +59,18 @@ STOP_LIMIT_RULES = [
     "close, so an order meant to rest, a protective stop-limit included, must pass "
     '``time_in_force="gtc"`` (good till cancelled).',
 ]
+EVERY_RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    OptionNotFoundError,
+    DefaultAccountError,
+    IncompleteResponseError,
+    RequestFailedError,
+    UnreadableFieldError,
+}
+CONTRACT_RAISES = EVERY_RAISES | {AmbiguousOptionError, NoTradableChainError, UnknownSymbolError}
+ID_RAISES = EVERY_RAISES | {InactiveOptionError}
 
 
 def rules(name: str) -> list[str]:
@@ -96,6 +122,14 @@ def test_a_by_id_docstring_takes_no_contract_choice(name: str):
 @pytest.mark.parametrize("name", ID_METHODS)
 def test_each_by_id_method_names_inactive_option_error_in_raises(cls: type, name: str):
     assert InactiveOptionError in raised(getattr(cls, name))
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_raises_section_names_each_error_its_method_raises(cls: type, name: str):
+    expected = CONTRACT_RAISES if name in CONTRACT_METHODS else ID_RAISES
+
+    assert raised(getattr(cls, name)) == expected
 
 
 SPHINX = pytest.mark.skipif(

@@ -8,12 +8,21 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client, LoginRequiredError
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    IncompleteResponseError,
+    LoginRequiredError,
+    RequestFailedError,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._models.base import Model, declared_fields
 from greenrobin_stocks._stock_orders import _history
 from greenrobin_stocks._stock_orders._history import models
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 from tests.stock_orders.history.fixtures import ACCOUNT_1, ORDERS_URL, register_list
 
 pytestmark = pytest.mark.unit
@@ -121,6 +130,21 @@ def test_each_models_docstring_lists_its_fields_and_raw(model: type[Model]):
 def test_the_stock_order_docstring_names_an_undeclared_key():
     assert "order_form_type" in (models.StockOrder.__doc__ or "")
     assert "order_form_type" not in declared_fields(models.StockOrder)
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_find_stock_orders_raises_section_names_each_error_it_raises(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert raised(cls.find_stock_orders) == {
+        LoginRequiredError,
+        ValueError,
+        TypeError,
+        UnknownSymbolError,
+        IncompleteResponseError,
+        RequestFailedError,
+        UnreadableFieldError,
+    }
 
 
 # No records of the slot's own

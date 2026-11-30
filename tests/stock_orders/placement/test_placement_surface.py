@@ -8,13 +8,23 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    DefaultAccountError,
+    IncompleteResponseError,
+    LoginRequiredError,
+    RequestFailedError,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._core import REMOVED_NAMES, AsyncCore, SyncCore
 from greenrobin_stocks._stock_orders import _placement
 from greenrobin_stocks._stock_orders._placement import methods
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
+from tests.docstring_raises import raised
 from tests.harness import HarnessRun
 from tests.stock_orders.placement.support import CALLS, METHODS, answer_placement
 
@@ -64,6 +74,16 @@ RULES: dict[str, list[str]] = {
     "order_trailing_stop": STOP_EXPIRY,
     "order": STOP_EXPIRY,
 }
+RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    DefaultAccountError,
+    UnknownSymbolError,
+    IncompleteResponseError,
+    RequestFailedError,
+    UnreadableFieldError,
+}
 
 
 def doc(cls: type, name: str) -> str:
@@ -81,6 +101,12 @@ def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, nam
 
     for rule in [*EVERY_METHOD, *RULES[name]]:
         assert words(rule) in text, rule
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_raises_section_names_each_error_a_placement_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == RAISES
 
 
 @pytest.mark.parametrize("name", METHODS)

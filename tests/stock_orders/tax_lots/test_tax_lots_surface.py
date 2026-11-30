@@ -15,7 +15,17 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, StockOrder
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    DefaultAccountError,
+    IncompleteResponseError,
+    LoginRequiredError,
+    RequestFailedError,
+    StockOrder,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._core import REMOVED_NAMES, AsyncCore, SyncCore
 from greenrobin_stocks._stock_orders import _tax_lots
 from greenrobin_stocks._stock_orders._tax_lots import methods
@@ -23,6 +33,7 @@ from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 from tests.harness import HarnessRun
 from tests.stock_orders.tax_lots.support import LOTS, SYMBOL, WHOLE_LOTS, answer_sale
 
@@ -143,6 +154,20 @@ def test_the_docstring_states_each_rule_of_a_tax_lot_sell(cls: type):
 
     for rule in [*PROSE, *SECTIONS]:
         assert words(rule) in text, rule
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_raises_section_names_each_error_a_tax_lot_sell_raises(cls: type):
+    assert raised(getattr(cls, NAME)) == {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        DefaultAccountError,
+        UnknownSymbolError,
+        IncompleteResponseError,
+        RequestFailedError,
+        UnreadableFieldError,
+    }
 
 
 def test_the_twins_docstrings_are_equal():
