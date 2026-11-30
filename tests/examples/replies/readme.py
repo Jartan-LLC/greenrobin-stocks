@@ -1,6 +1,6 @@
-"""Replies for ``README.md``'s quick start: both blocks send the same requests.
+"""Replies for ``README.md``'s quick start.
 
-Each block logs in with a password, reads one latest price and places one limit buy, so
+Its block logs in with a password, reads one latest price and places one limit buy, so
 it is answered by the token POST, the quote read, then the order's account listing,
 instrument and quote reads and the order POST. Every value is made up, taken from the
 suite's synthetic token answer and the stock placement tests' scrubbed fixtures.
@@ -34,5 +34,4 @@ def answer_first_program(http: HttpMock) -> None:
 
 REPLIES: Mapping[int, Callable[[HttpMock], None]] = {
     1: answer_first_program,
-    2: answer_first_program,
 }
