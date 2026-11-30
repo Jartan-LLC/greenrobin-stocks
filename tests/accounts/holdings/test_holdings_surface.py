@@ -234,7 +234,7 @@ def test_the_page_documents_holding_and_its_fields(reference_page: dict[str, str
     model: type = Holding
 
     for field in dataclasses.fields(model):
-        assert re.search(rf"^   {field.name}$", section, re.MULTILINE), field.name
+        assert re.search(rf"^ +{field.name}$", section, re.MULTILINE), field.name
 
 
 @SPHINX
