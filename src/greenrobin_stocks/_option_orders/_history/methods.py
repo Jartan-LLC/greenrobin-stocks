@@ -161,8 +161,8 @@ class SyncMethods(SyncCore):
                 account or names none; no cancel is sent, ``body`` holds the order, and the
                 message names no account.
             CancelAllError: After every cancel was tried, at least one had failed or an open order
-                couldn't be cancelled by id. Its ``cancelled_ids``, ``failed_ids`` and
-                ``uncancelled`` say which.
+                couldn't be named. Its ``cancelled_ids``, ``failed_ids`` and ``uncancelled`` say
+                which.
             RequestFailedError: The history read failed; no cancel is sent.
         """
         return self._run(cancel_open_option_orders(self._state, account_number=account_number))
@@ -314,8 +314,8 @@ class AsyncMethods(AsyncCore):
                 account or names none; no cancel is sent, ``body`` holds the order, and the
                 message names no account.
             CancelAllError: After every cancel was tried, at least one had failed or an open order
-                couldn't be cancelled by id. Its ``cancelled_ids``, ``failed_ids`` and
-                ``uncancelled`` say which.
+                couldn't be named. Its ``cancelled_ids``, ``failed_ids`` and ``uncancelled`` say
+                which.
             RequestFailedError: The history read failed; no cancel is sent.
         """
         return await self._run(
