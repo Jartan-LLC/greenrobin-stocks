@@ -8,7 +8,7 @@ needs no data, before any request; then, after the pair's read, each quantity an
 the pair's increment, exactly, never rounding. The POST carries the caller's client order id, or
 a fresh one, and goes out once; every failure after it carries that id (``order_errors``).
 
-The order list reads every page, with the filters given, or raises; the open orders are the
+The order list reads every page, with the filters given; the open orders are the
 unfiltered list's orders in every state not in ``ENDED_STATES``. For the cancels,
 ``_send_cancel`` says what a cancel's answer means, ``_cancel_all`` how cancel-all runs and
 when it stops, and the client methods' docstrings what a caller sees.
