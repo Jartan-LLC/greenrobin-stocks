@@ -107,7 +107,8 @@ class QuotedOption:
 
     ``.raw`` is the option's record updated with its market-data entry, so
     ``result.raw["ask_price"]`` reads the entry's ask price; where both have a key, such as
-    ``state``, the market data's wins. ``.option`` and ``.quote`` each keep their own ``.raw``.
+    ``state``, the market data's wins. With no quote, ``.raw`` is the option's record only.
+    ``.option`` and ``.quote`` each keep their own ``.raw``.
 
     Attributes:
         option: The option, as the search answered it.
