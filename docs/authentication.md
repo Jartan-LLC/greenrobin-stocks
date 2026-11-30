@@ -208,8 +208,10 @@ The file is `<session_path>/robinhood<session_name>.session.json`, so by default
 
 The file holds the account's access and refresh tokens, the device token, and the username of
 the full login that wrote it. Anyone who reads it can act on the account as you. Never share
-it, never copy it into a repository, and never commit it: add `*.session.json` to your
-`.gitignore`.
+it, never copy it into a repository, and never commit it. Add two entries to your `.gitignore`:
+`*.session.json`, and `.*.session.json.*.tmp`, the temporary file a save writes first. A save
+cut off before it finished, by a power loss or a killed process, can leave that file beside the
+session file, holding the tokens, until the next save removes it.
 
 Every write leaves the file mode `0600`, readable and writable by you only. A directory the
 library creates for it, such as `~/.tokens`, is mode `0700`; a directory that already exists
@@ -222,10 +224,6 @@ chmod 600 <directory>/robinhood.session.json
 
 On Windows, the file modes don't apply: the file relies on your user profile being private to
 you, as your home directory is by default.
-
-A save cut off before it finished, by a power loss or a killed process, can leave beside the
-session file a file named after it, with a leading dot and `.tmp` at the end. It holds the
-session.
 
 A `<session file>.lock` file beside the session file lets clients and processes that share the
 file take turns. A login or renewal waits for its turn with no time limit.
