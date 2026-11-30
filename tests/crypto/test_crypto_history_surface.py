@@ -184,7 +184,8 @@ def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str
 
     assert "Returns:" in doc
     assert raised(getattr(mixin, name)) == {
-        *(LoginRequiredError, RequestFailedError),
+        LoginRequiredError,
+        RequestFailedError,
         *RAISED[name],
         *unreadable,
     }
