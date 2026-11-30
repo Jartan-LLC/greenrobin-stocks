@@ -29,6 +29,10 @@ what Robinhood does with it.
 | Crypto price and quantity increments | Not checked. The caller's price and quantity are sent unrounded; prices and quantities the library computes are rounded to 2, 4 or 6 decimals by size ([orders.py][rs-6], [helper.py][rs-round]). | Not checked. The caller's price and quantity are sent unrounded; prices and quantities the library computes are rounded to 2, 4 or 6 decimals by size ([orders.py][v2-6], [helper.py][v2-round]). | Not checked. Nothing is rounded: the caller's order is sent as given ([crypto/client.py][ph-6]). | Checked: a price or quantity off the pair's increments is refused (a dollar amount isn't checked). The caller's values are never rounded; values the library computes are rounded onto the increments. |
 | Stock price below $1 | Rounded to 4 decimals below $1, and to 6 at or below $0.01. Not checked against the tick ([helper.py][rs-round]). | Rounded to 4 decimals below $1, and to 6 at or below $0.01. Not checked against the tick ([helper.py][v2-round]). | Not rounded and not checked against the tick: the caller's price is sent as given ([client.py][ph-7]). | Not rounded. Checked: at most 4 decimals below $1 and 2 at $1 or more, and a multiple of the instrument's tick when it has one. Anything else is refused. |
 
+Robinhood refuses an order sent with `extended_hours=True` and `market_hours=regular_hours`,
+answering "Extended hours and market hours mismatch."
+([issue 46](https://github.com/Jartan-LLC/greenrobin-stocks/issues/46)).
+
 The pyhood column describes its library, `PyhoodClient` and `CryptoClient`. Its `pyhood`
 command-line tool adds checks before it calls the library. It refuses a zero, negative or
 non-numeric quantity, price, stop or trail ([onboarding.py][ph-cli-positive]), and it places an
@@ -135,8 +139,8 @@ The code doesn't settle these for any library:
   on the Crypto Trading API), and whether it deduplicates a transfer sent with no id. Whether the
   resends above can place a second order depends on it.
 - Whether Robinhood applies `preset_percent_limit` 0.05 as a collar.
-- How Robinhood treats `extended_hours` and `market_hours` values that disagree, or `extended_hours`
-  sent without `market_hours`.
+- How Robinhood treats `extended_hours=False` sent with a `market_hours` other than
+  `regular_hours`, or `extended_hours` sent without `market_hours`.
 - How Robinhood answers an order with an invalid value: a zero or negative quantity, a limit order
   with no price, or an option leg that names no option.
 - Whether Robinhood accepts an order that closes a position on an inactive option, placed by the
