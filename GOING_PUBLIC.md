@@ -399,10 +399,11 @@ reviewer.
 ### 25. Run the live tests, the drift check and the final gate, then push the tag
 
 Follow [Cut a release](RELEASING.md#cut-a-release) step 6, the live tests, the drift check and
-the final-gate run, and its step 7, the tag, for `v4.0.0`. 4.0.0 changes order placement,
-transfers, login and the request path, so the final-gate run applies to it. The tag step's
-`<PR number>` is the pull request whose merge commit the passing dry run rehearsed, so the tag
-goes on that commit whether or not `main` has moved since.
+the final-gate run, its step 7, the comparison page's links, and its step 8, the tag, for
+`v4.0.0`. 4.0.0 changes order placement, transfers, login and the request path, so the
+final-gate run applies to it. The tag step's `<PR number>` is the pull request whose merge
+commit the passing dry run rehearsed, so the tag goes on that commit whether or not `main` has
+moved since.
 
 ### 26. Approve the `pypi` deployment
 
@@ -450,7 +451,7 @@ says how.
 
 In Settings > Collaborators and teams, add the person, or change their role, to Admin. Check
 first that they have 2FA on, since the organization doesn't require it. Only an admin may create
-`v*` tags ([Cut a release](RELEASING.md#cut-a-release) step 7) or change the settings this file
+`v*` tags ([Cut a release](RELEASING.md#cut-a-release) step 8) or change the settings this file
 sets. Once there are two, add them to the `pypi` environment's reviewers (step 11); Prevent
 self-review can then be turned on.
 

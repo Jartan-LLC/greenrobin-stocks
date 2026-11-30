@@ -113,7 +113,7 @@ def test_releasing_keeps_its_outline() -> None:
     assert headings(numbered(RELEASING)) == OUTLINE
 
 
-@pytest.mark.parametrize(("heading", "last"), [("## Cut a release", 7), ("## After the tag", 5)])
+@pytest.mark.parametrize(("heading", "last"), [("## Cut a release", 8), ("## After the tag", 5)])
 def test_a_cited_section_keeps_its_steps(heading: str, last: int) -> None:
     steps = [
         int(match.group(1))

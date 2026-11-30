@@ -58,7 +58,21 @@ once.
      with the owner present, following
      [the final-gate run sheet](tests/integration/final_gate_run_sheet.md). Its confirmation
      screen lists the sections it chose, and the paths that chose each, before any order.
-7. Tag that commit and push the tag, with git, from an account that has the repository's admin
+7. If the greenrobin-stocks row of `docs/comparison.md`'s version table reads
+   `X.Y.Z, before its release`, update that column for the commit steps 5 and 6 checked,
+   through a pull request merged before the tag:
+
+   - Re-check each greenrobin-stocks cell against the code at that commit, and correct any cell
+     the code no longer matches.
+   - Give each cell a link to the lines it describes at that commit, as a reference link like
+     the other columns' links, in the form
+     `https://github.com/Jartan-LLC/greenrobin-stocks/blob/<commit SHA>/src/greenrobin_stocks/<file>.py#L<first>-L<last>`.
+   - Change the row's version to `X.Y.Z`, and its Read on date to the day of the re-check.
+   - Delete the HTML comment at the top of the page.
+
+   The tag still goes on the commit steps 5 and 6 checked, which the links name: step 8's
+   `<PR number>` is the release pull request's, not this one's.
+8. Tag that commit and push the tag, with git, from an account that has the repository's admin
    role: the `v*` tag ruleset lets only that role create release tags.
 
    ```bash
