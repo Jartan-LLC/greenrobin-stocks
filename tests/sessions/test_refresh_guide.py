@@ -3,6 +3,7 @@ section, states each required term, names only what exists, and holds no credent
 no ``docs/``, so the module is skipped there.
 """
 
+import builtins
 import inspect
 
 import pytest
@@ -45,6 +46,8 @@ NAMES = (
     "ConnectionFailedError",
     "RequestTimeoutError",
 )
+# Python built-in exceptions the section names, such as what an unattended login raises.
+BUILTIN_EXCEPTIONS = ("EOFError",)
 # Code spans that are values or Python keywords, not names.
 VALUES = {"None", "async with"}
 
@@ -78,6 +81,11 @@ def test_every_named_method_and_exception_exists(name: str):
     assert exists(name)
 
 
+@pytest.mark.parametrize("name", BUILTIN_EXCEPTIONS)
+def test_every_named_builtin_exception_is_one(name: str):
+    assert issubclass(getattr(builtins, name), BaseException)
+
+
 def test_refresh_token_is_a_method_of_both_clients_taking_no_argument():
     for cls in (Client, AsyncClient):
         assert list(inspect.signature(cls.refresh_token).parameters) == ["self"]
@@ -93,7 +101,7 @@ def test_every_code_span_and_block_name_in_the_section_is_checked():
     text = section_text()
     spans = {span.removesuffix("()") for span in code_spans(text)}
 
-    unchecked = (spans | block_names(text)) - VALUES - set(NAMES)
+    unchecked = (spans | block_names(text)) - VALUES - set(NAMES) - set(BUILTIN_EXCEPTIONS)
 
     assert set(NAMES) <= spans | block_names(text)
     assert not unchecked
