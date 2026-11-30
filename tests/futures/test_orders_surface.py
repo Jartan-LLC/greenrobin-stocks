@@ -17,13 +17,17 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     GreenrobinStocksError,
+    IncompleteResponseError,
+    LoginRequiredError,
     NoContractAccountError,
     RequestFailedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._futures import _orders
 from greenrobin_stocks._futures._reads.errors import Product
-from tests.docstring_raises import entries
+from tests.docstring_raises import entries, raised
 from tests.integration import registry
 from tests.integration.cases import futures as futures_cases
 from tests.integration.registry import Kind, NeverCall
@@ -144,17 +148,17 @@ def test_the_cancel_is_never_called_as_an_order_and_not_uncovered():
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstring_names_what_it_raises(cls: type):
-    doc = _doc(cls, "cancel_futures_order")
-
-    for raised in (
-        "LoginRequiredError",
-        "NoContractAccountError",
-        "TypeError",
-        "ValueError",
-        "RequestFailedError",
-    ):
-        assert f"{raised}:" in doc
+def test_the_cancel_docstring_names_what_it_raises(cls: type[Client] | type[AsyncClient]):
+    assert raised(cls.cancel_futures_order) == {
+        LoginRequiredError,
+        NoContractAccountError,
+        TypeError,
+        ValueError,
+        UnreadableFieldError,
+        IncompleteResponseError,
+        UnexpectedResponseError,
+        RequestFailedError,
+    }
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

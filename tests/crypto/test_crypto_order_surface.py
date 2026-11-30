@@ -159,7 +159,7 @@ def test_each_docstring_names_every_error_it_raises(cls: type, name: str):
         UnusableCryptoDataError,
         RequestFailedError,
         UnreadableFieldError,
-    } <= raised(getattr(cls, name))
+    } == raised(getattr(cls, name))
 
 
 # What each order method's Raises entries say was sent, in each entry's order. The
