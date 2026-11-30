@@ -396,7 +396,7 @@ tab with step 19's values, except Environment name `pypi`; this form has no proj
 Don't register it earlier: the first upload it allows must be step 25's tag, behind step 11's
 reviewer.
 
-### 25. Run the live tests, the drift check and the final gate, then push the tag
+### 25. Run the live tests, the drift check and the final gate, link the comparison page, then push the tag
 
 Follow [Cut a release](RELEASING.md#cut-a-release) step 6, the live tests, the drift check and
 the final-gate run, its step 7, the comparison page's links, and its step 8, the tag, for
