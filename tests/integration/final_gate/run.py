@@ -275,18 +275,10 @@ def run_ended(
 ) -> Ended:
     """Run the final gate's steps as :func:`run` does, and say which steps didn't run.
 
-    Args:
-        arguments: The instruments and the gate account.
-        client: A logged-in client whose HTTP client passes each request to ``gate``.
-        gate: The approval gate, as :func:`run` takes it.
-        clock: The clock every wait reads and advances.
-        product_steps: The product steps to run.
+    Takes and raises what :func:`run` does.
 
     Returns:
         The exit code and the steps of the chosen sections that didn't run.
-
-    Raises:
-        BaseException: As :func:`run` raises it.
     """
     ran = _Run(arguments, client=client, gate=gate, clock=clock, product_steps=product_steps)
     code = ran.run()

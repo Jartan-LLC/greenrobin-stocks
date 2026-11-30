@@ -108,14 +108,10 @@ def _stored_session_client(
 def final_gate_setup(http: HttpMock, tmp_path: Path) -> Iterator[FinalGateFactory]:
     """Build the tool's collaborators on the suite mock, every request through the gate.
 
-    The factory takes the scripted answer lines, whether the input reports itself a
-    terminal, and the confirmation screen's answer to put first, if any; the client is the
-    harness client whose handler is ``gate.guard(http.handle)``, so ``http`` records only
-    what the gate let out. Given a ``session_dir``, the client is logged in from a stored
-    session written there (``tests.sessions.support``'s synthetic tokens), through the gate,
-    so a 401 renews it; otherwise it is marked logged in with no session to renew, and keeps
-    its files in ``FINAL_GATE_SESSION_DIR`` under ``tmp_path``. Either way a key file loaded
-    from its default place is looked for there, never in the owner's ``~/.tokens``.
+    The client's handler is ``gate.guard(http.handle)``, so ``http`` records only what the
+    gate let out. Without a ``session_dir`` the client is marked logged in with no session to
+    renew and keeps its files in ``FINAL_GATE_SESSION_DIR`` under ``tmp_path``. Either way its
+    key file is looked for in its own session directory, never in the owner's ``~/.tokens``.
     """
     clients: list[Client] = []
 
@@ -466,7 +462,29 @@ class FinalGateScenarioFactory(Protocol):
         crypto_pair: Mapping[str, object] | None = None,
         transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
     ) -> FinalGateScenario:
-        """Register the scenario."""
+        """Register the scenario.
+
+        Args:
+            quotes: A symbol's bid and ask, or a refusal for its quote reads.
+            option_deltas: The delta of an option's market-data entry; null without one.
+            answers: An order step's answer, by its key. A crypto order's answers, re-reads
+                and cancel are keyed by ``FINAL_GATE_CRYPTO_KEYS``.
+            rereads: A resting order's re-reads after the first, which answers it open.
+            before_cancel: The fields of a resting order's first re-read, the one before its
+                cancel, by its key.
+            bank_links: The linked-bank listing; empty by default, so the deposit skips.
+            deposit_reply: Replaces the deposit's answer, by default a record whose
+                ``account_id`` is the gate account's number.
+            withdrawal_reply: Replaces the withdrawal's answer, likewise.
+            crypto_account: Whether the login has a crypto account, or a refusal of its read.
+            crypto_quote: The crypto pair's bid and ask, or a refusal.
+            crypto_pair: Fields that change the crypto pair's.
+            transfers: The bank transfer listing, which the confirmation screen and the
+                withdrawal's read-back read; by default the withdrawal's record, made before
+                the fake clock's day.
+
+        The other keywords each replace the answer they name.
+        """
         ...
 
 
@@ -1070,34 +1088,13 @@ def final_gate_scenario(
 ) -> FinalGateScenarioFactory:
     """Register the replies of a whole final-gate run on the suite mock, every value planted.
 
-    The listing's default isn't its first account, and each account has its own type,
-    cash, day trades, position and lot; every symbol has its instrument and quote, or a
-    refusal in ``quotes`` for its quote reads; every option contract its instrument and
-    market data, the market its hours by the fake clock's start, and every order its answer,
-    its re-reads and its cancel.
-    A resting order's first re-read, the one before its cancel, answers it open, with
-    ``before_cancel``'s fields for its key; ``rereads`` answer the later ones. Each order POST
-    is answered by the step its body names, so a test overrides one step's answer whatever
-    the steps before it did; the request is still recorded in ``http.calls``. The linked-bank
-    listing is ``bank_links``, empty by default, so a run skips the deposit unless a test
-    lists a link. A transfer POST is answered by its direction: the deposit's with a record
-    whose ``account_id`` is the gate account's number, unless ``deposit_reply`` replaces it,
-    the withdrawal's likewise with ``withdrawal_reply``. The bank transfer listing, which the
-    confirmation screen and the withdrawal's read-back read, is ``transfers``; by default it
-    holds the withdrawal's record, made before the fake clock's day. The login has no crypto
-    account and the crypto pair's quote no bid or ask, so a run's #90 check skips with no
-    screen, unless ``crypto_account`` or ``crypto_quote`` says otherwise; ``crypto_pair``
-    changes the pair's fields, and a crypto order's answers, re-reads and cancel are keyed
-    by ``FINAL_GATE_CRYPTO_KEYS``.
-
-    The XSP contracts sit on one XSP chain, which its index record lists, beside
-    the ``FINAL_GATE_XSP_OTHER_IDS`` options of the same expiration and type. A market-data
-    read is answered with an entry for each option asked that has a quote, and an option
-    search with the XSP records fitting the filters it sends, both as the request arrives; an
-    entry's delta is ``option_deltas``' for its option, null without one.
-    The XSP buy limit by contract sends the body of the buy limit by option id, so the
-    second order request with that body is answered as the by-contract order's. The
-    account-filter check's reads answer two orders of each listed account.
+    Every account, symbol, option contract and order has answers of its own, and the listing's
+    default isn't its first account. Each order POST is answered by the step its body names, as
+    ``final_gate_order_keys`` names it, so a test overrides one step's answer whatever the steps
+    before it did; the request is still recorded in ``http.calls``. By default two steps skip
+    with no screen: no bank link is listed, so the deposit skips, and the login has no crypto
+    account and the pair's quote no bid or ask, so the #90 check skips.
+    ``FinalGateScenarioFactory.__call__`` lists the keywords that override single answers.
     """
     answers_by_key: dict[str, object] = {}
     transfer_answers: dict[str, FinalGateDepositReply] = {}

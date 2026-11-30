@@ -164,12 +164,6 @@ class TransferSkip:
 def transfer_link(client: Client, account_number: str) -> str | TransferSkip:
     """Read the bank links and give the one a transfer with the gate account goes through.
 
-    The deposit and the withdrawal both call it, so they go through the same link checks.
-
-    Args:
-        client: The run's client.
-        account_number: The gate account's number.
-
     Returns:
         The ``url`` of the one usable link (:func:`usable_link`) when it is linked to another
         account; otherwise why the transfer is skipped: :data:`LINKS_NOT_READ`,

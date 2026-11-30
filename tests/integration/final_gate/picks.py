@@ -99,58 +99,24 @@ class Pick:
 
 
 def given(role: str, value: str, flag: str) -> Pick:
-    """Pick what the owner named with ``flag``.
-
-    Args:
-        role: The role.
-        value: What the owner named.
-        flag: The command's option that named it.
-
-    Returns:
-        The pick, shown as named.
-    """
+    """Pick ``value``, which the owner named with ``flag``: shown as named, ``given by <flag>``."""
     return Pick(role, value, value, f"given by {flag}")
 
 
 def default(role: str, value: str, why: str) -> Pick:
-    """Pick a default that needs no read.
-
-    Args:
-        role: The role.
-        value: The default.
-        why: Why it is the default.
-
-    Returns:
-        The pick, shown as its value.
-    """
+    """Pick the default ``value``, which needs no read, shown as itself, for reason ``why``."""
     return Pick(role, value, value, why)
 
 
 def unusable(role: str, reason: str) -> Pick:
-    """Pick nothing for an option role, with the reason.
-
-    Args:
-        role: The role.
-        reason: Why no contract is usable.
-
-    Returns:
-        The pick with no value, its reason ``no usable contract: <reason>``.
-    """
+    """Pick nothing for an option role, its reason ``no usable contract: <reason>``."""
     return Pick(role, None, NONE_SHOWN, f"{NO_USABLE_CONTRACT}: {reason}")
 
 
 def nearest_expiration(
     dates: Iterable[datetime.date], today: datetime.date
 ) -> datetime.date | None:
-    """Choose the nearest expiration at least :data:`DAYS_OUT` days after ``today``.
-
-    Args:
-        dates: The chain's expiration dates.
-        today: Today's date.
-
-    Returns:
-        The earliest date on or after ``today`` plus :data:`DAYS_OUT` days, or ``None``.
-    """
+    """The earliest of ``dates`` at least :data:`DAYS_OUT` days after ``today``, or ``None``."""
     earliest = today + datetime.timedelta(days=DAYS_OUT)
     return min((date for date in dates if date >= earliest), default=None)
 

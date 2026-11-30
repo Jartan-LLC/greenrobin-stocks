@@ -139,14 +139,7 @@ class Selection:
 
 
 def in_order(sections: Iterable[GateSection]) -> list[GateSection]:
-    """List ``sections`` in the order :class:`GateSection` declares them.
-
-    Args:
-        sections: The sections.
-
-    Returns:
-        Each once, in declaration order.
-    """
+    """List ``sections`` once each, in the order :class:`GateSection` declares them."""
     found = set(sections)
     return [section for section in GateSection if section in found]
 

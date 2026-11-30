@@ -104,13 +104,9 @@ class Screen:
 
 @dataclass(frozen=True)
 class OrderCall:
-    """An order method call shown in place of a request, for the no-crypto-account check.
+    """A ``Client`` order method's name and arguments, shown in place of a request.
 
-    Attributes:
-        method: The ``Client`` method's name.
-        pair: The crypto pair it is called with.
-        quantity: The quantity it is called with.
-        limit_price: The limit price it is called with.
+    The no-crypto-account check shows it, because that call builds no request.
     """
 
     method: str
@@ -329,10 +325,6 @@ def request_screen(request: httpx2.Request, screen: Screen) -> list[str]:
 
 def call_screen(call: OrderCall, screen: Screen) -> list[str]:
     """Build the no-crypto-account check's approval screen, for a call that builds no request.
-
-    Args:
-        call: The order method and its arguments.
-        screen: The step and the gate account.
 
     Returns:
         The screen's lines, opening and closing with the fixed lines.

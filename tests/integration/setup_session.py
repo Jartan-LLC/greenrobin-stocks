@@ -109,8 +109,7 @@ def _write(out: TextIO, line: str) -> None:
 def main() -> int:
     """Run the setup from the checkout-root ``.env`` into the default session file.
 
-    Returns:
-        The setup's exit code.
+    It returns the setup's exit code.
     """
     return run_setup(
         CHECKOUT_ROOT / ".env",
