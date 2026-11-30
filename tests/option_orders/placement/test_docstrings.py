@@ -41,7 +41,8 @@ pytestmark = pytest.mark.unit
 
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
-# The Raises entries' safety warning: an order may have been placed, with where to look.
+# The RequestFailedError entry's safety warning: an order may have been placed, with where to
+# look.
 EVERY_METHOD = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
@@ -74,13 +75,13 @@ NOTHING_SENT = "; nothing is sent."
 NO_ORDER_SENT = "; no order is sent."
 
 
-def rules(name: str) -> list[str]:
-    found = list(EVERY_METHOD)
+def prose_rules(name: str) -> list[str]:
+    """The rules stated in the docstring's paragraphs, before its sections."""
     if name in STOP_LIMIT_METHODS:
-        found += STOP_LIMIT_RULES
-    elif name in PRICE_METHODS:
-        found += LIMIT_RULES
-    return found
+        return STOP_LIMIT_RULES
+    if name in PRICE_METHODS:
+        return LIMIT_RULES
+    return []
 
 
 def refused_before_sending(name: str) -> dict[str, str]:
@@ -94,11 +95,6 @@ def refused_before_sending(name: str) -> dict[str, str]:
     return found
 
 
-def prose_rules(name: str) -> list[str]:
-    """The rules stated in the docstring's paragraphs, before its sections."""
-    return [rule for rule in rules(name) if rule not in EVERY_METHOD]
-
-
 def doc(cls: type, name: str) -> str:
     return words(inspect.getdoc(getattr(cls, name)) or "")
 
@@ -108,8 +104,17 @@ def doc(cls: type, name: str) -> str:
 def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, name: str):
     text = doc(cls, name)
 
-    for rule in rules(name):
+    for rule in prose_rules(name):
         assert words(rule) in text, rule
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
+    entry = words(entries(getattr(cls, name))["RequestFailedError"])
+
+    for warning in EVERY_METHOD:
+        assert words(warning) in entry, warning
 
 
 @pytest.mark.parametrize("name", METHODS)

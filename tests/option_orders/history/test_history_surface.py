@@ -335,7 +335,7 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 def test_the_cancel_docstrings_warn_a_cancel_may_have_been_accepted(
     cls: type[Client] | type[AsyncClient],
 ):
-    one = text_of(cls.cancel_option_order.__doc__)
+    one = entries(cls.cancel_option_order)["RequestFailedError"]
     every = text_of(cls.cancel_all_option_orders.__doc__)
 
     assert (

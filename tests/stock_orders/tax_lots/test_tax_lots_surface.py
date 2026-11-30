@@ -139,7 +139,7 @@ def test_an_option_passed_by_position_raises_type_error_and_sends_nothing(
 PROSE = [
     "With gfd a limit sell that hasn't filled expires at the close; pass gtc to keep it open.",
 ]
-# The Raises entries' safety warnings, which Sphinx renders in its own layout.
+# The RequestFailedError entry's safety warning, which Sphinx renders in its own layout.
 SECTIONS = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
@@ -163,8 +163,16 @@ REFUSED_BEFORE_SENDING = {
 def test_the_docstring_states_each_rule_of_a_tax_lot_sell(cls: type):
     text = words(inspect.getdoc(getattr(cls, NAME)) or "")
 
-    for rule in [*PROSE, *SECTIONS]:
+    for rule in PROSE:
         assert words(rule) in text, rule
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_request_failed_entry_warns_the_order_may_have_been_placed(cls: type):
+    entry = words(entries(getattr(cls, NAME))["RequestFailedError"])
+
+    for warning in SECTIONS:
+        assert words(warning) in entry, warning
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

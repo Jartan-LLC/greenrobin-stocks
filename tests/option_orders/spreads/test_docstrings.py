@@ -29,12 +29,15 @@ from tests.stock_orders.docstring_entries import entries
 pytestmark = pytest.mark.unit
 
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
-# An order may have been placed, and a day order expires.
-PHRASES = [
+# The RequestFailedError entry's warning: an order may have been placed, with where to look.
+PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is ``get_all_option_orders``; an order that filled is no longer "
     "open, so the open orders alone won't show it.",
+]
+# A day order expires.
+PHRASES = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
     'close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).',
 ]
@@ -64,6 +67,15 @@ def test_each_docstring_is_the_same_on_both_clients(name: str):
 @pytest.mark.parametrize("name", METHOD_NAMES)
 def test_each_docstring_states_its_required_phrases(cls: type, name: str, phrase: str):
     assert phrase in " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
+    entry = entries(getattr(cls, name))["RequestFailedError"]
+
+    for warning in PLACED:
+        assert warning in entry, warning
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

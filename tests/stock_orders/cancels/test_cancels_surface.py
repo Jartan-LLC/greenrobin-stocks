@@ -176,10 +176,12 @@ def test_cancel_alls_docstring_warns_a_stopped_run_may_have_cancelled(cls: type)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_cancels_docstring_warns_the_cancel_may_have_been_accepted(cls: type):
+def test_cancels_request_failed_entry_warns_the_cancel_may_have_been_accepted(
+    cls: type[Client] | type[AsyncClient],
+):
     assert (
         "the cancel may have been accepted, so re-read the order rather than cancel it again."
-        in doc(cls, "cancel_stock_order")
+        in entries(cls.cancel_stock_order)["RequestFailedError"]
     )
 
 

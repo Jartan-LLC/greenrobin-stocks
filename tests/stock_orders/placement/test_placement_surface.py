@@ -35,7 +35,8 @@ PLACEMENT_DIR = Path(_placement.__file__).parent
 MODULES = sorted(PLACEMENT_DIR.glob("*.py"))
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
-# The safety warning every docstring states: the may-have-been-placed note with where to look.
+# The safety warning every RequestFailedError entry states: the may-have-been-placed note with
+# where to look.
 EVERY_METHOD = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
@@ -119,8 +120,17 @@ def test_the_rules_cover_every_method():
 def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, name: str):
     text = doc(cls, name)
 
-    for rule in [*EVERY_METHOD, *RULES[name]]:
+    for rule in RULES[name]:
         assert words(rule) in text, rule
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
+    entry = words(entries(getattr(cls, name))["RequestFailedError"])
+
+    for warning in EVERY_METHOD:
+        assert words(warning) in entry, warning
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
