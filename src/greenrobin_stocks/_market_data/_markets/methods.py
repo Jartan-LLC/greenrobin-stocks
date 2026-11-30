@@ -105,10 +105,11 @@ class SyncMethods(SyncCore):
                 digits, or ``date`` is a string not written ``YYYY-MM-DD`` or naming no calendar
                 day.
             UnreadableFieldError: A field of an answer can't be read.
+            RequestRefusedError: Robinhood answered with an error status, such as 404 for a
+                market it doesn't know; ``status`` and ``body`` hold its answer. This read
+                sends the MIC without reading the markets list, so it never raises
+                ``UnknownMarketError``.
             RequestFailedError: A request failed.
-            RequestRefusedError: Also when Robinhood doesn't know the market, with its
-                status, such as 404: this read sends the MIC without reading the markets
-                list, so it never raises ``UnknownMarketError``.
         """
         return self._run(market_hours(self._state, market, date))
 
@@ -136,10 +137,11 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The hours have no ``next_open_hours`` link, or one off
                 Robinhood's HTTPS hosts; it isn't requested.
             UnreadableFieldError: A field of an answer can't be read.
+            RequestRefusedError: Robinhood answered with an error status, such as 404 for a
+                market it doesn't know; ``status`` and ``body`` hold its answer. This read
+                sends the MIC without reading the markets list, so it never raises
+                ``UnknownMarketError``.
             RequestFailedError: A request failed.
-            RequestRefusedError: Also when Robinhood doesn't know the market, with its
-                status, such as 404: this read sends the MIC without reading the markets
-                list, so it never raises ``UnknownMarketError``.
         """
         return self._run(next_open_hours_after_date(self._state, market, date))
 
@@ -254,10 +256,11 @@ class AsyncMethods(AsyncCore):
                 digits, or ``date`` is a string not written ``YYYY-MM-DD`` or naming no calendar
                 day.
             UnreadableFieldError: A field of an answer can't be read.
+            RequestRefusedError: Robinhood answered with an error status, such as 404 for a
+                market it doesn't know; ``status`` and ``body`` hold its answer. This read
+                sends the MIC without reading the markets list, so it never raises
+                ``UnknownMarketError``.
             RequestFailedError: A request failed.
-            RequestRefusedError: Also when Robinhood doesn't know the market, with its
-                status, such as 404: this read sends the MIC without reading the markets
-                list, so it never raises ``UnknownMarketError``.
         """
         return await self._run(market_hours(self._state, market, date))
 
@@ -285,10 +288,11 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The hours have no ``next_open_hours`` link, or one off
                 Robinhood's HTTPS hosts; it isn't requested.
             UnreadableFieldError: A field of an answer can't be read.
+            RequestRefusedError: Robinhood answered with an error status, such as 404 for a
+                market it doesn't know; ``status`` and ``body`` hold its answer. This read
+                sends the MIC without reading the markets list, so it never raises
+                ``UnknownMarketError``.
             RequestFailedError: A request failed.
-            RequestRefusedError: Also when Robinhood doesn't know the market, with its
-                status, such as 404: this read sends the MIC without reading the markets
-                list, so it never raises ``UnknownMarketError``.
         """
         return await self._run(next_open_hours_after_date(self._state, market, date))
 
