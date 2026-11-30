@@ -158,7 +158,8 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             UnexpectedResponseError: Given an ``account_number``, an open order is in another
-                account or names none; no cancel is sent, and ``body`` holds the order.
+                account or names none; no cancel is sent, ``body`` holds the order, and the
+                message names no account.
             CancelAllError: After every cancel was tried, at least one had failed or an open order
                 couldn't be cancelled by id. Its ``cancelled_ids``, ``failed_ids`` and
                 ``uncancelled`` say which.
@@ -310,7 +311,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             UnexpectedResponseError: Given an ``account_number``, an open order is in another
-                account or names none; no cancel is sent, and ``body`` holds the order.
+                account or names none; no cancel is sent, ``body`` holds the order, and the
+                message names no account.
             CancelAllError: After every cancel was tried, at least one had failed or an open order
                 couldn't be cancelled by id. Its ``cancelled_ids``, ``failed_ids`` and
                 ``uncancelled`` say which.
