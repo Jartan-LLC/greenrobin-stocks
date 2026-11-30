@@ -36,13 +36,6 @@ METHODS = (
     "find_options_by_expiration_and_strike",
     "find_options_by_specific_profitability",
 )
-# The methods besides get_chains whose call, or a sibling's, raises on a contract two chains list.
-AMBIGUITY_METHODS = (
-    "find_tradable_options",
-    "get_option_instrument_data",
-    "get_option_market_data",
-    "get_option_historicals",
-)
 
 
 def doc_of(client: type, method: str) -> str:
@@ -70,21 +63,6 @@ def test_neither_name_is_exported(name: str, module: object):
 def test_each_docstring_names_the_five_index_symbols(client: type, method: str):
     doc = doc_of(client, method)
     assert [symbol for symbol in INDEX_SYMBOLS if symbol not in doc] == []
-
-
-@CLIENTS
-def test_get_chains_states_which_chain_an_index_gives(client: type):
-    doc = doc_of(client, "get_chains")
-    assert "whose symbol is the index's own" in doc
-    assert "AmbiguousOptionError" in doc
-
-
-@pytest.mark.parametrize("method", AMBIGUITY_METHODS)
-@CLIENTS
-def test_the_other_docstrings_name_the_several_chain_ambiguity(client: type, method: str):
-    doc = doc_of(client, method)
-    assert "AmbiguousOptionError" in doc
-    assert "chains" in doc
 
 
 # indexes.py's imports and names

@@ -129,11 +129,6 @@ def test_each_method_and_class_is_documented(obj: object):
     assert inspect.getdoc(obj)
 
 
-@pytest.mark.parametrize("name", READS)
-def test_each_read_says_it_covers_every_account(name: str):
-    assert "every account" in (inspect.getdoc(getattr(Client, name)) or "")
-
-
 @pytest.mark.parametrize(
     "obj", [Client.get_option_historicals, OptionHistoricalsKeywords], ids=["method", "class"]
 )

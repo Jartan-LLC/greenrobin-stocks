@@ -17,14 +17,12 @@ class SyncMethods(SyncCore):
     """The option chain and option lookups on ``Client``."""
 
     def get_chains(self, symbol: str) -> OptionChain:
-        """Read a ticker's option chain; for a stock, two requests: the instrument, then the chain.
+        """Read a ticker's option chain.
 
-        SPX, NDX, VIX, RUT and XSP are accepted too, read through Robinhood's index record
-        and one request per chain it lists. For an index listing several chains, the chain
-        returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
+        SPX, NDX, VIX, RUT and XSP are accepted too. For an index listing several chains, the
+        chain returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
         ``SPXW``); when none or several are, ``AmbiguousOptionError`` names every listed
-        chain. Only the returned chain is read into a model, so another listed chain with a
-        value a field can't read doesn't stop the call.
+        chain.
 
         The symbol is trimmed and upper-cased. Nothing is remembered: every call asks
         Robinhood.
@@ -36,19 +34,16 @@ class SyncMethods(SyncCore):
             The chain.
 
         Raises:
-            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            TypeError: ``symbol`` isn't a ``str``.
+            ValueError: ``symbol`` is empty after trimming.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
                 its own symbol.
-            UnexpectedResponseError: The chain answer, or an index's record or chain page,
-                isn't the one asked for.
+            UnexpectedResponseError: An answer isn't the record or page asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
-            UnreadableFieldError: The chain answer isn't an object; or the symbol's
-                instrument, an index's record, the returned chain, or the ``symbol`` of a
-                chain an index lists can't be read.
+            UnreadableFieldError: A record Robinhood sends can't be read.
             RequestFailedError: A request failed.
         """
         return self._run(chain_for_symbol(self._state, symbol))
@@ -87,11 +82,11 @@ class SyncMethods(SyncCore):
             when none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included; nothing is sent.
-            ValueError: A blank symbol, a malformed date, a strike that isn't a finite
-                number, or a type other than call or put; nothing is sent.
+                ``float`` or ``bool`` strike included.
+            ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
+                or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
@@ -99,7 +94,7 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: An index's chain has no ``symbol``.
             UnreadableFieldError: A record can't be read: the symbol's instrument, an
                 index's record or chain, or a search result.
-            RequestFailedError: A request failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return self._run(
             tradable_options(
@@ -120,10 +115,9 @@ class SyncMethods(SyncCore):
     ) -> OptionInstrument:
         """Read the one active option of a ticker, expiration date, strike and type.
 
-        For a stock, one instrument request, then the option search, every page of it,
-        and nothing else. A result is returned only if its expiration date, strike, type
-        and chain all equal what was asked. The symbol is trimmed and upper-cased.
-        Nothing is remembered: every call asks Robinhood.
+        A result is returned only if its expiration date, strike, type and chain all equal
+        what was asked. The symbol is trimmed and upper-cased. Nothing is remembered: every
+        call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain the index's
         record lists; a contract two of those chains list raises ``AmbiguousOptionError``
@@ -141,9 +135,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included; nothing is sent.
-            ValueError: A blank symbol, a malformed date, a strike that isn't a finite
-                number, or a type other than call or put; nothing is sent.
+                ``float`` or ``bool`` strike included.
+            ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
+                or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
@@ -172,13 +166,13 @@ class SyncMethods(SyncCore):
             The option, with its ``id`` and ``url``, whatever its ``state``.
 
         Raises:
-            TypeError: ``option_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``option_id`` isn't an id; nothing is sent.
+            TypeError: ``option_id`` isn't a ``str``.
+            ValueError: ``option_id`` isn't an id.
             OptionNotFoundError: Robinhood has no option of that id.
             UnexpectedResponseError: The answer is the record of another option.
             IncompleteResponseError: The record has no ``id`` or no ``url``.
             UnreadableFieldError: The answer isn't an object, or a field can't be read.
-            RequestFailedError: Any other request failure.
+            RequestFailedError: A request failed.
         """
         return self._run(option_for_id(self._state, option_id))
 
@@ -187,14 +181,15 @@ class AsyncMethods(AsyncCore):
     """The option chain and option lookups on ``AsyncClient``, as coroutines."""
 
     async def get_chains(self, symbol: str) -> OptionChain:
-        """Read a ticker's option chain, as ``Client.get_chains`` does.
+        """Read a ticker's option chain.
 
-        SPX, NDX, VIX, RUT and XSP are accepted too, read through Robinhood's index record
-        and one request per chain it lists. For an index listing several chains, the chain
-        returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
+        SPX, NDX, VIX, RUT and XSP are accepted too. For an index listing several chains, the
+        chain returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
         ``SPXW``); when none or several are, ``AmbiguousOptionError`` names every listed
-        chain. Only the returned chain is read into a model, so another listed chain with a
-        value a field can't read doesn't stop the call.
+        chain.
+
+        The symbol is trimmed and upper-cased. Nothing is remembered: every call asks
+        Robinhood.
 
         Args:
             symbol: The ticker.
@@ -203,19 +198,16 @@ class AsyncMethods(AsyncCore):
             The chain.
 
         Raises:
-            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            TypeError: ``symbol`` isn't a ``str``.
+            ValueError: ``symbol`` is empty after trimming.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
                 its own symbol.
-            UnexpectedResponseError: The chain answer, or an index's record or chain page,
-                isn't the one asked for.
+            UnexpectedResponseError: An answer isn't the record or page asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
-            UnreadableFieldError: The chain answer isn't an object; or the symbol's
-                instrument, an index's record, the returned chain, or the ``symbol`` of a
-                chain an index lists can't be read.
+            UnreadableFieldError: A record Robinhood sends can't be read.
             RequestFailedError: A request failed.
         """
         return await self._run(chain_for_symbol(self._state, symbol))
@@ -229,7 +221,13 @@ class AsyncMethods(AsyncCore):
         strike_price: Decimal | str | int | None = None,
         option_type: str | None = None,
     ) -> list[OptionInstrument]:
-        """List a ticker's active options, as ``Client.find_tradable_options`` does.
+        """List a ticker's active options, from every page, narrowed by the filters given.
+
+        The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. A filter
+        given is also checked on each option Robinhood answers: an option of another
+        expiration date, strike or type, or lacking that field, is dropped. Strikes
+        compare as numbers, so ``"122.50"`` matches ``122.5``. Nothing is remembered:
+        every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
         chain its record lists, in listed order, each with its ``chain_id`` and
@@ -248,11 +246,11 @@ class AsyncMethods(AsyncCore):
             when none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included; nothing is sent.
-            ValueError: A blank symbol, a malformed date, a strike that isn't a finite
-                number, or a type other than call or put; nothing is sent.
+                ``float`` or ``bool`` strike included.
+            ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
+                or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
@@ -260,7 +258,7 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: An index's chain has no ``symbol``.
             UnreadableFieldError: A record can't be read: the symbol's instrument, an
                 index's record or chain, or a search result.
-            RequestFailedError: A request failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return await self._run(
             tradable_options(
@@ -279,7 +277,11 @@ class AsyncMethods(AsyncCore):
         strike_price: Decimal | str | int,
         option_type: str,
     ) -> OptionInstrument:
-        """Read the one active option of a contract, as ``Client.get_option_instrument_data`` does.
+        """Read the one active option of a ticker, expiration date, strike and type.
+
+        A result is returned only if its expiration date, strike, type and chain all equal
+        what was asked. The symbol is trimmed and upper-cased. Nothing is remembered: every
+        call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain the index's
         record lists; a contract two of those chains list raises ``AmbiguousOptionError``
@@ -297,9 +299,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
-                ``float`` or ``bool`` strike included; nothing is sent.
-            ValueError: A blank symbol, a malformed date, a strike that isn't a finite
-                number, or a type other than call or put; nothing is sent.
+                ``float`` or ``bool`` strike included.
+            ValueError: A blank symbol, a malformed date, a strike that isn't a finite number,
+                or a type other than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
@@ -317,7 +319,9 @@ class AsyncMethods(AsyncCore):
         )
 
     async def get_option_instrument_data_by_id(self, option_id: str) -> OptionInstrument:
-        """Read one option by its id, as ``Client.get_option_instrument_data_by_id`` does.
+        """Read one option by its id, with one request.
+
+        Nothing is remembered: every call asks Robinhood.
 
         Args:
             option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
@@ -326,12 +330,12 @@ class AsyncMethods(AsyncCore):
             The option, with its ``id`` and ``url``, whatever its ``state``.
 
         Raises:
-            TypeError: ``option_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``option_id`` isn't an id; nothing is sent.
+            TypeError: ``option_id`` isn't a ``str``.
+            ValueError: ``option_id`` isn't an id.
             OptionNotFoundError: Robinhood has no option of that id.
             UnexpectedResponseError: The answer is the record of another option.
             IncompleteResponseError: The record has no ``id`` or no ``url``.
             UnreadableFieldError: The answer isn't an object, or a field can't be read.
-            RequestFailedError: Any other request failure.
+            RequestFailedError: A request failed.
         """
         return await self._run(option_for_id(self._state, option_id))

@@ -23,17 +23,10 @@ from greenrobin_stocks._request import IncompleteResponseError
 
 
 def refuse_none(value: object, argument: str) -> object:
-    """Refuse ``None`` for an argument a finder requires, as the lookups' input rules do.
-
-    Args:
-        value: The caller's value.
-        argument: The argument's name, for the message.
-
-    Returns:
-        ``value``, for the filter check.
+    """Return ``value``, refusing ``None`` for an argument a finder requires.
 
     Raises:
-        TypeError: ``value`` is ``None``.
+        TypeError: ``value`` is ``None``; the message names ``argument``.
     """
     if value is None:
         msg = f"{argument} is required, not None"
@@ -108,6 +101,8 @@ def options_by_expiration(
 ) -> Routine[list[QuotedOption | UnknownSymbol]]:
     """Find each ticker's options of one expiration date, with their market data.
 
+    Raises what ``find_quoted`` raises, and the input errors below.
+
     Args:
         state: The client's state.
         input_symbols: One ticker or several.
@@ -120,12 +115,6 @@ def options_by_expiration(
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
-        NoTradableChainError: As ``find_quoted`` raises it.
-        UnexpectedResponseError: As ``find_quoted`` raises it.
-        IncompleteResponseError: As ``find_quoted`` raises it.
-        OptionNotFoundError: As ``find_quoted`` raises it.
-        UnreadableFieldError: As ``find_quoted`` raises it.
-        RequestFailedError: As ``find_quoted`` raises it.
     """
     symbols = normalize_symbols(input_symbols)
     filters = check_filters(
@@ -138,6 +127,8 @@ def options_by_strike(
     state: ClientState, input_symbols: object, strike_price: object, option_type: object
 ) -> Routine[list[QuotedOption | UnknownSymbol]]:
     """Find each ticker's options of one strike, with their market data.
+
+    Raises what ``find_quoted`` raises, and the input errors below.
 
     Args:
         state: The client's state.
@@ -152,12 +143,6 @@ def options_by_strike(
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
-        NoTradableChainError: As ``find_quoted`` raises it.
-        UnexpectedResponseError: As ``find_quoted`` raises it.
-        IncompleteResponseError: As ``find_quoted`` raises it.
-        OptionNotFoundError: As ``find_quoted`` raises it.
-        UnreadableFieldError: As ``find_quoted`` raises it.
-        RequestFailedError: As ``find_quoted`` raises it.
     """
     symbols = normalize_symbols(input_symbols)
     filters = check_filters(
@@ -175,6 +160,8 @@ def options_by_expiration_and_strike(
 ) -> Routine[list[QuotedOption | UnknownSymbol]]:
     """Find each ticker's options of one expiration date and strike, with their market data.
 
+    Raises what ``find_quoted`` raises, and the input errors below.
+
     Args:
         state: The client's state.
         input_symbols: One ticker or several.
@@ -188,12 +175,6 @@ def options_by_expiration_and_strike(
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
-        NoTradableChainError: As ``find_quoted`` raises it.
-        UnexpectedResponseError: As ``find_quoted`` raises it.
-        IncompleteResponseError: As ``find_quoted`` raises it.
-        OptionNotFoundError: As ``find_quoted`` raises it.
-        UnreadableFieldError: As ``find_quoted`` raises it.
-        RequestFailedError: As ``find_quoted`` raises it.
     """
     symbols = normalize_symbols(input_symbols)
     filters = check_filters(

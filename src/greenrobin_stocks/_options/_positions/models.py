@@ -17,47 +17,44 @@ from greenrobin_stocks._models.base import (
 
 
 class OptionPosition(Model):
-    """One option contract position in an account, with exact quantities and prices.
+    """One option contract position in an account.
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``, the entry as received.
 
     Attributes:
-        id: The position's id, as text.
-        option_id: The id of the option the position holds, as text.
-        chain_id: The id of the option's chain, as text.
+        id: The position's id.
+        option_id: The id of the option the position holds.
+        chain_id: The id of the option's chain.
         account: The URL of the account the position is in.
-        account_number: The number of the account the position is in, as text.
-        account_number_rhs: The account number Robinhood also sends, as text.
+        account_number: The number of the account the position is in.
+        account_number_rhs: The account number Robinhood also sends.
         option: The URL of the option the position holds.
         url: The position's URL.
-        chain_symbol: The option chain's symbol, as text.
-        type: The position's side, as text, such as ``"long"`` or ``"short"``.
-        clearing_direction: The cleared position's direction, as text.
-        clearing_intraday_direction: The direction of today's cleared change, as text.
-        average_price: The average price paid, an exact ``Decimal``.
-        quantity: The number of contracts held, an exact ``Decimal``.
-        intraday_quantity: The contracts traded today, an exact ``Decimal``.
-        intraday_average_open_price: Today's average opening price, an exact ``Decimal``.
-        trade_value_multiplier: The contract multiplier, an exact ``Decimal``.
-        pending_assignment_quantity: Contracts pending assignment, an exact ``Decimal``.
-        pending_buy_quantity: Contracts pending a buy, an exact ``Decimal``.
-        pending_exercise_quantity: Contracts pending exercise, an exact ``Decimal``.
-        pending_expiration_quantity: Contracts pending expiration, an exact ``Decimal``.
-        pending_expired_quantity: Contracts pending removal as expired, an exact
-            ``Decimal``.
-        pending_sell_quantity: Contracts pending a sell, an exact ``Decimal``.
-        clearing_running_quantity: The cleared quantity, an exact ``Decimal``.
-        clearing_cost_basis: The cleared cost basis, an exact ``Decimal``.
-        clearing_intraday_running_quantity: Today's cleared quantity change, an exact
-            ``Decimal``.
-        clearing_intraday_cost_basis: Today's cleared cost basis change, an exact
-            ``Decimal``.
+        chain_symbol: The option chain's symbol.
+        type: The position's side, such as ``"long"`` or ``"short"``.
+        clearing_direction: The cleared position's direction.
+        clearing_intraday_direction: The direction of today's cleared change.
+        average_price: The average price paid.
+        quantity: The number of contracts held.
+        intraday_quantity: The contracts traded today.
+        intraday_average_open_price: Today's average opening price.
+        trade_value_multiplier: The contract multiplier.
+        pending_assignment_quantity: Contracts pending assignment.
+        pending_buy_quantity: Contracts pending a buy.
+        pending_exercise_quantity: Contracts pending exercise.
+        pending_expiration_quantity: Contracts pending expiration.
+        pending_expired_quantity: Contracts pending removal as expired.
+        pending_sell_quantity: Contracts pending a sell.
+        clearing_running_quantity: The cleared quantity.
+        clearing_cost_basis: The cleared cost basis.
+        clearing_intraday_running_quantity: Today's cleared quantity change.
+        clearing_intraday_cost_basis: Today's cleared cost basis change.
         expiration_date: The option's expiration date.
-        created_at: When the position was created, a timezone-aware timestamp.
-        updated_at: When the position last changed, a timezone-aware timestamp.
-        opened_at: When the position was opened, a timezone-aware timestamp.
-        last_acquired_at: When contracts were last added, a timezone-aware timestamp.
+        created_at: When the position was created, timezone-aware.
+        updated_at: When the position last changed, timezone-aware.
+        opened_at: When the position was opened, timezone-aware.
+        last_acquired_at: When contracts were last added, timezone-aware.
     """
 
     id: str | None = id_field()
@@ -101,19 +98,18 @@ class OptionAggregatePositionLeg(Model):
     Fields not listed here stay reachable through ``.raw``, the leg as received.
 
     Attributes:
-        id: The leg's id, as text.
-        option_id: The id of the leg's option, as text.
+        id: The leg's id.
+        option_id: The id of the leg's option.
         position: The URL of the leg's option position.
-        position_type: The leg's side, as text, such as ``"long"`` or ``"short"``.
+        position_type: The leg's side, such as ``"long"`` or ``"short"``.
         option: The URL of the leg's option.
-        option_type: ``"call"`` or ``"put"``, as text.
-        clearing_direction: The cleared leg's direction, as text.
+        option_type: ``"call"`` or ``"put"``.
+        clearing_direction: The cleared leg's direction.
         expiration_date: The option's expiration date.
-        strike_price: The option's strike, an exact ``Decimal``.
-        clearing_cost_basis_in_strategy: The leg's cleared cost basis in the strategy, an
-            exact ``Decimal``.
-        settle_on_open: Whether the option settles on the open, a boolean.
-        ratio_quantity: The contracts of this leg in one strategy, an ``int``.
+        strike_price: The option's strike.
+        clearing_cost_basis_in_strategy: The leg's cleared cost basis in the strategy.
+        settle_on_open: Whether the option settles on the open.
+        ratio_quantity: The contracts of this leg in one strategy.
     """
 
     id: str | None = id_field()
@@ -131,39 +127,37 @@ class OptionAggregatePositionLeg(Model):
 
 
 class OptionAggregatePosition(Model):
-    """One option strategy in an account, its legs grouped, with exact quantities and prices.
+    """One option strategy in an account, its legs grouped.
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``, the entry as received.
 
     Attributes:
-        id: The strategy's id, as text.
+        id: The strategy's id.
         chain: The URL of the strategy's option chain.
         account: The URL of the account the strategy is in.
-        account_number: The number of the account the strategy is in, as text.
-        account_number_rhs: The account number Robinhood also sends, as text.
-        symbol: The underlying symbol, as text.
-        strategy: The strategy's kind, as text, such as ``"long_call"``.
-        strategy_code: Robinhood's code for the strategy, as text.
-        direction: The strategy's direction, as text, such as ``"debit"``.
-        intraday_direction: The direction of today's change, as text.
-        clearing_direction: The cleared strategy's direction, as text.
-        clearing_intraday_direction: The direction of today's cleared change, as text.
-        underlying_type: The underlying's kind, as text, such as ``"equity"``.
-        detail_display_name: The name Robinhood shows for the strategy, as text.
-        average_open_price: The average opening price, an exact ``Decimal``.
-        quantity: The number of strategies held, an exact ``Decimal``.
-        intraday_average_open_price: Today's average opening price, an exact ``Decimal``.
-        intraday_quantity: The strategies traded today, an exact ``Decimal``.
-        trade_value_multiplier: The contract multiplier, an exact ``Decimal``.
-        clearing_running_quantity: The cleared quantity, an exact ``Decimal``.
-        clearing_cost_basis: The cleared cost basis, an exact ``Decimal``.
-        clearing_intraday_running_quantity: Today's cleared quantity change, an exact
-            ``Decimal``.
-        clearing_intraday_cost_basis: Today's cleared cost basis change, an exact
-            ``Decimal``.
-        created_at: When the strategy was created, a timezone-aware timestamp.
-        updated_at: When the strategy last changed, a timezone-aware timestamp.
+        account_number: The number of the account the strategy is in.
+        account_number_rhs: The account number Robinhood also sends.
+        symbol: The underlying symbol.
+        strategy: The strategy's kind, such as ``"long_call"``.
+        strategy_code: Robinhood's code for the strategy.
+        direction: The strategy's direction, such as ``"debit"``.
+        intraday_direction: The direction of today's change.
+        clearing_direction: The cleared strategy's direction.
+        clearing_intraday_direction: The direction of today's cleared change.
+        underlying_type: The underlying's kind, such as ``"equity"``.
+        detail_display_name: The name Robinhood shows for the strategy.
+        average_open_price: The average opening price.
+        quantity: The number of strategies held.
+        intraday_average_open_price: Today's average opening price.
+        intraday_quantity: The strategies traded today.
+        trade_value_multiplier: The contract multiplier.
+        clearing_running_quantity: The cleared quantity.
+        clearing_cost_basis: The cleared cost basis.
+        clearing_intraday_running_quantity: Today's cleared quantity change.
+        clearing_intraday_cost_basis: Today's cleared cost basis change.
+        created_at: When the strategy was created, timezone-aware.
+        updated_at: When the strategy last changed, timezone-aware.
         legs: The strategy's legs, each with its own ``.raw``.
     """
 
@@ -196,22 +190,23 @@ class OptionAggregatePosition(Model):
 
 
 class OptionHistoricalBar(Model):
-    """One bar of an option's price history. Its ``.raw`` is the data point as received.
+    """One bar of an option's price history.
 
     Every field except ``symbol`` is ``None`` when Robinhood leaves it out, sends ``null``
-    or sends ``""``. Fields not listed here stay reachable through ``.raw``.
+    or sends ``""``. Fields not listed here stay reachable through ``.raw``, the data point
+    as received.
 
     Attributes:
-        begins_at: When the bar begins, a timezone-aware timestamp.
-        open_price: The price at the bar's open, an exact ``Decimal``.
-        close_price: The price at the bar's close, an exact ``Decimal``.
-        high_price: The bar's highest price, an exact ``Decimal``.
-        low_price: The bar's lowest price, an exact ``Decimal``.
-        volume: The contracts traded in the bar, an ``int``.
-        session: The trading session of the bar, as text.
-        interpolated: Whether Robinhood filled the bar in, a boolean.
-        symbol: The ticker asked, trimmed and upper-cased, such as ``"AAPL"``; it
-            comes from the call, not from the data point.
+        begins_at: When the bar begins, timezone-aware.
+        open_price: The price at the bar's open.
+        close_price: The price at the bar's close.
+        high_price: The bar's highest price.
+        low_price: The bar's lowest price.
+        volume: The contracts traded in the bar.
+        session: The trading session of the bar.
+        interpolated: Whether Robinhood filled the bar in.
+        symbol: The ticker asked, trimmed and upper-cased, such as ``"AAPL"``; it comes
+            from the call, not from the data point.
     """
 
     begins_at: datetime.datetime | None = timestamp_field()

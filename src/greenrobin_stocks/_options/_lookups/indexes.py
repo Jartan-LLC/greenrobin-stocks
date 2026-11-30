@@ -120,8 +120,9 @@ def listed_chains(
 ) -> Routine[list[tuple[ChainRef, Mapping[str, object]]]]:
     """Read an index's listed chains unbuilt: its record, then one ``options/chains/`` read per id.
 
-    Of each chain only ``symbol`` is read, as ``OptionChain`` reads it, so the caller builds
-    only the chains it keeps.
+    Of each chain only ``symbol`` is read, so the caller builds only the chains it keeps. A
+    chain that raises stops the reads: no later chain is read. Everything
+    ``index_chain_ids`` raises, and any failed request, passes unchanged.
 
     Args:
         state: The client's state.
@@ -133,16 +134,9 @@ def listed_chains(
 
     Raises:
         UnexpectedResponseError: A listed chain's answer isn't a page of results, or
-            doesn't hold exactly one chain of that id, its ``body`` then the page's records;
-            no later chain is read. Also as ``index_chain_ids`` raises it.
-        IncompleteResponseError: A listed chain has no ``symbol``; no later chain is read.
-        UnreadableFieldError: A listed chain's ``symbol`` isn't a string; no later chain is
-            read. Also as ``index_chain_ids`` raises it.
-        TypeError: As ``index_chain_ids`` raises it.
-        ValueError: As ``index_chain_ids`` raises it.
-        UnknownSymbolError: As ``index_chain_ids`` raises it.
-        NoTradableChainError: As ``index_chain_ids`` raises it.
-        RequestFailedError: A request failed.
+            doesn't hold exactly one chain of that id, its ``body`` then the page's records.
+        IncompleteResponseError: A listed chain has no ``symbol``.
+        UnreadableFieldError: A listed chain's ``symbol`` isn't a string.
     """
     asked = normalize_symbol(symbol)
     chain_ids = yield from index_chain_ids(state, asked)
@@ -161,6 +155,8 @@ def listed_chains(
 def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
     """Read an index's listed chains, as ``listed_chains`` reads them, and build each one.
 
+    Everything ``listed_chains`` raises passes unchanged.
+
     Args:
         state: The client's state.
         symbol: SPX, NDX, VIX, RUT or XSP; trimmed and upper-cased before it is sent.
@@ -170,15 +166,7 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
         symbol and the chain.
 
     Raises:
-        UnreadableFieldError: A chain can't be read, once every chain is read; also as
-            ``listed_chains`` raises it.
-        UnexpectedResponseError: As ``listed_chains`` raises it.
-        IncompleteResponseError: As ``listed_chains`` raises it.
-        TypeError: As ``listed_chains`` raises it.
-        ValueError: As ``listed_chains`` raises it.
-        UnknownSymbolError: As ``listed_chains`` raises it.
-        NoTradableChainError: As ``listed_chains`` raises it.
-        RequestFailedError: A request failed.
+        UnreadableFieldError: A chain can't be read, raised once every chain is read.
     """
     listed = yield from listed_chains(state, symbol)
     return [replace(ref, record=build(OptionChain, record)) for ref, record in listed]

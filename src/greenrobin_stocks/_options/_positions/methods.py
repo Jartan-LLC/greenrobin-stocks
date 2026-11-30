@@ -41,13 +41,12 @@ class SyncMethods(SyncCore):
             The positions, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
-                sent.
-            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
-                and digits; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` is neither ``None`` nor a ``str``.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
+                digits.
             UnreadableFieldError: A position can't be read.
-            RequestFailedError: A page failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return self._run(
             position_list(
@@ -76,13 +75,12 @@ class SyncMethods(SyncCore):
             The open positions, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
-                sent.
-            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
-                and digits; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` is neither ``None`` nor a ``str``.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
+                digits.
             UnreadableFieldError: A position can't be read.
-            RequestFailedError: A page failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return self._run(
             position_list(
@@ -110,13 +108,12 @@ class SyncMethods(SyncCore):
             The strategies, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
-                sent.
-            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
-                and digits; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` is neither ``None`` nor a ``str``.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
+                digits.
             UnreadableFieldError: A strategy or a leg can't be read.
-            RequestFailedError: A page failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return self._run(
             position_list(
@@ -145,13 +142,12 @@ class SyncMethods(SyncCore):
             The open strategies, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
-                sent.
-            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
-                and digits; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` is neither ``None`` nor a ``str``.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
+                digits.
             UnreadableFieldError: A strategy or a leg can't be read.
-            RequestFailedError: A page failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return self._run(
             position_list(
@@ -173,10 +169,9 @@ class SyncMethods(SyncCore):
     ) -> list[OptionHistoricalBar]:
         """Read one option's price history as bars.
 
-        The keywords are checked first, then the option is looked up as
-        ``get_option_instrument_data`` does, then its history is read with one request.
-        Each bar carries the symbol asked, trimmed and upper-cased. Nothing is remembered:
-        every call asks Robinhood.
+        The option is looked up as ``get_option_instrument_data`` does. Each bar carries the
+        symbol asked, trimmed and upper-cased. Nothing is remembered: every call asks
+        Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, looked up on every chain the index's
         record lists; a contract two of those chains list raises ``AmbiguousOptionError``
@@ -202,12 +197,12 @@ class SyncMethods(SyncCore):
             One bar per data point, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an
-                argument of the wrong type, a ``datetime`` expiration date or a ``float``
-                or ``bool`` strike included; nothing is sent.
+            TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an argument
+                of the wrong type, a ``datetime`` expiration date or a ``float`` or ``bool``
+                strike included.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
-                symbol, a malformed date, a strike that isn't a finite number, or a type
-                other than call or put; nothing is sent.
+                symbol, a malformed date, a strike that isn't a finite number, or a type other
+                than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no history is
                 requested.
@@ -236,10 +231,10 @@ class AsyncMethods(AsyncCore):
     async def get_all_option_positions(
         self, *, account_number: str | None = None
     ) -> list[OptionPosition]:
-        """Read every option position, as ``Client.get_all_option_positions``.
+        """Read every option position, zero quantities included, from every page.
 
         With no ``account_number`` the read covers every account; with one, that account
-        only.
+        only. Nothing is remembered: every call asks Robinhood.
 
         Args:
             account_number: The account to read, or ``None`` for every account.
@@ -248,13 +243,12 @@ class AsyncMethods(AsyncCore):
             The positions, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
-                sent.
-            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
-                and digits; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` is neither ``None`` nor a ``str``.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
+                digits.
             UnreadableFieldError: A position can't be read.
-            RequestFailedError: A page failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return await self._run(
             position_list(
@@ -270,10 +264,11 @@ class AsyncMethods(AsyncCore):
     async def get_open_option_positions(
         self, *, account_number: str | None = None
     ) -> list[OptionPosition]:
-        """Read the open option positions, as ``Client.get_open_option_positions``.
+        """Read the option positions with a non-zero quantity, from every page.
 
-        With no ``account_number`` the read covers every account; with one, that account
-        only.
+        Robinhood is asked for non-zero positions only, and every position it answers is
+        returned. With no ``account_number`` the read covers every account; with one, that
+        account only. Nothing is remembered: every call asks Robinhood.
 
         Args:
             account_number: The account to read, or ``None`` for every account.
@@ -282,13 +277,12 @@ class AsyncMethods(AsyncCore):
             The open positions, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
-                sent.
-            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
-                and digits; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` is neither ``None`` nor a ``str``.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
+                digits.
             UnreadableFieldError: A position can't be read.
-            RequestFailedError: A page failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return await self._run(
             position_list(
@@ -304,10 +298,10 @@ class AsyncMethods(AsyncCore):
     async def get_aggregate_positions(
         self, *, account_number: str | None = None
     ) -> list[OptionAggregatePosition]:
-        """Read every option strategy, as ``Client.get_aggregate_positions``.
+        """Read every option strategy, its legs grouped, zero quantities included.
 
         With no ``account_number`` the read covers every account; with one, that account
-        only.
+        only. Nothing is remembered: every call asks Robinhood.
 
         Args:
             account_number: The account to read, or ``None`` for every account.
@@ -316,13 +310,12 @@ class AsyncMethods(AsyncCore):
             The strategies, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
-                sent.
-            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
-                and digits; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` is neither ``None`` nor a ``str``.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
+                digits.
             UnreadableFieldError: A strategy or a leg can't be read.
-            RequestFailedError: A page failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return await self._run(
             position_list(
@@ -338,10 +331,11 @@ class AsyncMethods(AsyncCore):
     async def get_aggregate_open_positions(
         self, *, account_number: str | None = None
     ) -> list[OptionAggregatePosition]:
-        """Read the open option strategies, as ``Client.get_aggregate_open_positions``.
+        """Read the option strategies with a non-zero quantity, their legs grouped.
 
-        With no ``account_number`` the read covers every account; with one, that account
-        only.
+        Robinhood is asked for non-zero strategies only, and every strategy it answers is
+        returned. With no ``account_number`` the read covers every account; with one, that
+        account only. Nothing is remembered: every call asks Robinhood.
 
         Args:
             account_number: The account to read, or ``None`` for every account.
@@ -350,13 +344,12 @@ class AsyncMethods(AsyncCore):
             The open strategies, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is
-                sent.
-            ValueError: ``account_number`` is empty, or holds anything but ASCII letters
-                and digits; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` is neither ``None`` nor a ``str``.
+            ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
+                digits.
             UnreadableFieldError: A strategy or a leg can't be read.
-            RequestFailedError: A page failed; no partial list is returned.
+            RequestFailedError: A request failed.
         """
         return await self._run(
             position_list(
@@ -376,7 +369,11 @@ class AsyncMethods(AsyncCore):
         option_type: str,
         **options: Unpack[OptionHistoricalsKeywords],
     ) -> list[OptionHistoricalBar]:
-        """Read one option's price history, as ``Client.get_option_historicals``.
+        """Read one option's price history as bars.
+
+        The option is looked up as ``get_option_instrument_data`` does. Each bar carries the
+        symbol asked, trimmed and upper-cased. Nothing is remembered: every call asks
+        Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, looked up on every chain the index's
         record lists; a contract two of those chains list raises ``AmbiguousOptionError``
@@ -402,12 +399,12 @@ class AsyncMethods(AsyncCore):
             One bar per data point, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an
-                argument of the wrong type, a ``datetime`` expiration date or a ``float``
-                or ``bool`` strike included; nothing is sent.
+            TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an argument
+                of the wrong type, a ``datetime`` expiration date or a ``float`` or ``bool``
+                strike included.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
-                symbol, a malformed date, a strike that isn't a finite number, or a type
-                other than call or put; nothing is sent.
+                symbol, a malformed date, a strike that isn't a finite number, or a type other
+                than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no history is
                 requested.
