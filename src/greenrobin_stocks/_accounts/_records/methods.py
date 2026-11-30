@@ -111,11 +111,9 @@ class SyncMethods(SyncCore):
     def get_all_positions(self, *, account_number: str | None = None) -> list[StockPosition]:
         """Read every stock position, zero-quantity ones included, reading every page.
 
-        With no ``account_number``, it covers every account Robinhood returns positions for,
-        and with one, that account only.
-
         Args:
-            account_number: The account to read, or ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account Robinhood
+                returns positions for.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none.
@@ -135,11 +133,9 @@ class SyncMethods(SyncCore):
     def get_open_stock_positions(self, *, account_number: str | None = None) -> list[StockPosition]:
         """Read every open stock position (a non-zero quantity), reading every page.
 
-        With no ``account_number``, it covers every account Robinhood returns positions for,
-        and with one, that account only.
-
         Args:
-            account_number: The account to read, or ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account Robinhood
+                returns positions for.
 
         Returns:
             Every open position, in Robinhood's order; ``[]`` when there is none.
@@ -463,11 +459,9 @@ class AsyncMethods(AsyncCore):
     async def get_all_positions(self, *, account_number: str | None = None) -> list[StockPosition]:
         """Read every stock position, zero-quantity ones included, reading every page.
 
-        With no ``account_number``, it covers every account Robinhood returns positions for,
-        and with one, that account only.
-
         Args:
-            account_number: The account to read, or ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account Robinhood
+                returns positions for.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none.
@@ -489,11 +483,9 @@ class AsyncMethods(AsyncCore):
     ) -> list[StockPosition]:
         """Read every open stock position (a non-zero quantity), reading every page.
 
-        With no ``account_number``, it covers every account Robinhood returns positions for,
-        and with one, that account only.
-
         Args:
-            account_number: The account to read, or ``None`` for every account.
+            account_number: The account to read, or ``None`` for every account Robinhood
+                returns positions for.
 
         Returns:
             Every open position, in Robinhood's order; ``[]`` when there is none.
