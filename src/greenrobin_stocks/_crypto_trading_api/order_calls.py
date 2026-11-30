@@ -1028,9 +1028,9 @@ class SyncMethods(SyncCore):
         is cancelled once, in the order read, and never resent; an order listed twice is
         cancelled once. A failed cancel doesn't stop the rest: every open order the call can
         name is tried, then ``CancelAllError`` names the ids cancelled and the ids that
-        failed, such as an order that filled between the read and its cancel. A cancel answer
-        ``cancel_crypto_api_order`` raises ``UnexpectedResponseError`` for counts as failed,
-        though Robinhood may have cancelled the order.
+        failed, such as an order that filled between the read and its cancel. A cancel whose
+        answer makes ``cancel_crypto_api_order`` raise ``UnexpectedResponseError`` counts as
+        failed, though Robinhood may have cancelled the order.
 
         A cancel answered 401 (``CryptoApiKeysRefusedError``) stops the run, since every
         cancel left would be refused too, and the cancels left aren't sent. Any other
@@ -1502,9 +1502,9 @@ class AsyncMethods(AsyncCore):
         is cancelled once, in the order read, and never resent; an order listed twice is
         cancelled once. A failed cancel doesn't stop the rest: every open order the call can
         name is tried, then ``CancelAllError`` names the ids cancelled and the ids that
-        failed, such as an order that filled between the read and its cancel. A cancel answer
-        ``cancel_crypto_api_order`` raises ``UnexpectedResponseError`` for counts as failed,
-        though Robinhood may have cancelled the order.
+        failed, such as an order that filled between the read and its cancel. A cancel whose
+        answer makes ``cancel_crypto_api_order`` raise ``UnexpectedResponseError`` counts as
+        failed, though Robinhood may have cancelled the order.
 
         A cancel answered 401 (``CryptoApiKeysRefusedError``) stops the run, since every
         cancel left would be refused too, and the cancels left aren't sent. Any other

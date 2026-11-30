@@ -351,7 +351,7 @@ def test_the_cancel_all_docstring_warns_which_cancels_may_have_been_accepted(
     doc = doc_of(cls, "cancel_all_crypto_api_orders")
 
     assert (
-        "A cancel answer ``cancel_crypto_api_order`` raises ``UnexpectedResponseError`` for "
+        "A cancel whose answer makes ``cancel_crypto_api_order`` raise ``UnexpectedResponseError`` "
         "counts as failed, though Robinhood may have cancelled the order." in doc
     )
     assert (
