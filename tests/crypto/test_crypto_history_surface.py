@@ -201,7 +201,7 @@ def test_each_cancel_says_a_refused_call_sends_nothing(mixin: type, name: str):
         assert sentence in found[error], error
 
 
-# Each cancel's warnings that a cancel may have been accepted, all in its paragraphs.
+# Each cancel's warnings that a cancel may have been accepted, anywhere in its docstring.
 MAY_HAVE_BEEN_ACCEPTED = {
     "cancel_crypto_order": ["Robinhood may have cancelled the order"],
     "cancel_all_crypto_orders": [

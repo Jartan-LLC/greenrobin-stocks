@@ -1,4 +1,4 @@
-"""Each method's docstring states its safety warnings, equal on both clients and on the page.
+"""Each method's docstring states its safety warnings, on both clients and on the page.
 
 Each warning is a phrase the docstring must hold, compared with whitespace collapsed, so a
 rewrap doesn't break it. Each Raises section names the exceptions its method raises, each

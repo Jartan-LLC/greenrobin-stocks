@@ -1,7 +1,7 @@
 """Each public ``AsyncClient`` method's docstring equals its ``Client`` twin's.
 
-The two are written out in full, so an edit to one leaves the other behind unless this
-fails. The methods are read from ``Client`` when the test runs, so a method an area adds
+The two are written out in full, so an edit to one can leave the other behind; this test
+catches it. The methods are read from ``Client`` when the test runs, so a method an area adds
 is held to its twin with no edit here; ``tests/client/test_surface.py`` checks that both
 clients have the same methods.
 """
@@ -66,7 +66,8 @@ def test_an_async_difference_is_only_in_its_listed_paragraphs(name: str):
     sync_marked, sync_listed = marked(Client, name, sync_openings)
     async_marked, async_listed = marked(AsyncClient, name, async_openings)
     # A paragraph only one client lists has no place on the other to be compared with, so
-    # its marker is left out. Were the paragraph on both, the unlisted ones would differ.
+    # its marker is left out. Should the other client gain that text, its unlisted paragraphs
+    # would no longer match, and the equality check below fails.
     paired = min(len(sync_openings), len(async_openings))
     unpaired = {
         f"<listed {i}>" for i in range(paired, max(len(sync_openings), len(async_openings)))
