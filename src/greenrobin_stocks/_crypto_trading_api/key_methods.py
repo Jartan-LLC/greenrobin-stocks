@@ -61,7 +61,7 @@ class SyncMethods(SyncCore):
         self._run(save_keys(self._state, path=path))
 
     def load_crypto_api_keys(self, *, path: str | os.PathLike[str] | None = None) -> None:
-        """Load the keys from a key file ``save_crypto_api_keys`` wrote, from either client.
+        """Load the keys from a key file ``save_crypto_api_keys`` wrote on either client.
 
         The client then holds the file's keys, replacing any it held; a load that raises
         keeps the keys held before. By default the file is the one
@@ -135,7 +135,7 @@ class AsyncMethods(AsyncCore):
         await self._run(save_keys(self._state, path=path))
 
     async def load_crypto_api_keys(self, *, path: str | os.PathLike[str] | None = None) -> None:
-        """Load the keys from a key file ``save_crypto_api_keys`` wrote, from either client.
+        """Load the keys from a key file ``save_crypto_api_keys`` wrote on either client.
 
         The client then holds the file's keys, replacing any it held; a load that raises
         keeps the keys held before. By default the file is the one
