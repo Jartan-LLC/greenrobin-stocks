@@ -1,10 +1,10 @@
 """Tests for the release documents' outline and the publish path, read as text.
 
-`RELEASING.md` keeps a fixed outline, so `GOING_PUBLIC.md` can cite its steps by section
-and number. The publish path (both release workflows, `ci/`, `RELEASING.md` and
-`docs/scaffold.md`'s Publishing section) names no private index: only `GOING_PUBLIC.md`
-may, to retire it. Every figure in minutes the documents state in a sentence naming
-`release.yml` or a wait is the release job's ``WAIT_SECONDS``.
+`RELEASING.md` keeps a fixed outline, so other documents can cite its steps by section and
+number. The publish path (both release workflows, `ci/`, `RELEASING.md` and
+`docs/scaffold.md`'s Publishing section) names no private index. Every figure in minutes the
+documents state in a sentence naming `release.yml` or a wait is the release job's
+``WAIT_SECONDS``.
 """
 
 import re

@@ -469,7 +469,8 @@ class FinalGateScenarioFactory(Protocol):
             option_deltas: The delta of an option's market-data entry; null without one.
             answers: An order step's answer, by its key. A crypto order's answers, re-reads
                 and cancel are keyed by ``FINAL_GATE_CRYPTO_KEYS``.
-            rereads: A resting order's re-reads after the first, which answers it open.
+            rereads: An order's re-reads, by its key. A resting order's come after its first
+                re-read, which answers it open unless ``before_cancel`` says otherwise.
             before_cancel: The fields of a resting order's first re-read, the one before its
                 cancel, by its key.
             bank_links: The linked-bank listing; empty by default, so the deposit skips.
