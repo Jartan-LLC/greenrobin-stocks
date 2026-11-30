@@ -22,9 +22,10 @@ class SyncMethods(SyncCore):
 
         An order is open when it has a ``cancel`` URL. Only the orders updated in about the last
         365 days, counted in US Eastern Time, are read, so an older order that is still open is not
-        returned. As of 2026-11, Robinhood's glossary
+        returned. As of November 2026, Robinhood's glossary
         (https://robinhood.com/us/en/support/articles/360001215323/) gives stop-loss, stop-limit and
-        trailing-stop orders no expiry, so a good-til-canceled stop can be one.
+        trailing-stop orders no expiry, so an older order that is still open can be a
+        good-til-canceled stop.
         ``cancel_all_stock_orders`` reads the whole history.
 
         With no ``account_number``, the open orders of every account are read; with one,
@@ -131,9 +132,10 @@ class AsyncMethods(AsyncCore):
 
         An order is open when it has a ``cancel`` URL. Only the orders updated in about the last
         365 days, counted in US Eastern Time, are read, so an older order that is still open is not
-        returned. As of 2026-11, Robinhood's glossary
+        returned. As of November 2026, Robinhood's glossary
         (https://robinhood.com/us/en/support/articles/360001215323/) gives stop-loss, stop-limit and
-        trailing-stop orders no expiry, so a good-til-canceled stop can be one.
+        trailing-stop orders no expiry, so an older order that is still open can be a
+        good-til-canceled stop.
         ``cancel_all_stock_orders`` reads the whole history.
 
         With no ``account_number``, the open orders of every account are read; with one,
