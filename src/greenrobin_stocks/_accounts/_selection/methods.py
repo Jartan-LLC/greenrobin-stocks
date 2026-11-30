@@ -40,7 +40,7 @@ class SyncMethods(SyncCore):
         """Read the account a call acts on: the default account, or the one asked for.
 
         With no ``account_number``, this is the account Robinhood marks as the default; with
-        one, it is that account. The listing is read again on every call.
+        one, it is that account. Without one, the listing is read again on every call.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -115,7 +115,7 @@ class AsyncMethods(AsyncCore):
         """Read the account a call acts on: the default account, or the one asked for.
 
         With no ``account_number``, this is the account Robinhood marks as the default; with
-        one, it is that account. The listing is read again on every call.
+        one, it is that account. Without one, the listing is read again on every call.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
