@@ -78,14 +78,11 @@ def check_amount(amount: object) -> Decimal:
 
 
 def check_transfer_account(state: ClientState, account_number: str) -> Routine[None]:
-    """Return once the listing shows ``account_number`` isn't an IRA, or raise.
+    """Return once a fresh read of the listing shows ``account_number`` isn't an IRA, or raise.
 
-    The listing is read afresh; the number passes only when it is listed and every listed
-    account holding it has a type that isn't an IRA. An account Robinhood sends no type for,
-    or a number the listing doesn't hold, is refused too, since neither can be shown not to
-    be an IRA. Only the accounts holding the number are read into models. Every entry's
-    ``account_number`` is read strictly, so an entry that isn't an object or whose number
-    isn't a string raises rather than being skipped unread.
+    The number passes only when it is listed and every account holding it has a type that
+    isn't an IRA; an untyped or unlisted account can't be shown not to be one. Only the
+    accounts holding the number are built.
 
     Args:
         state: The client's state.
@@ -165,6 +162,7 @@ def transfer(
     }
     if number is not None:
         yield from check_transfer_account(state, number)
+        # Robinhood's transfer records name the account by account_id.
         form["account_id"] = number
     answer = yield from post(state, TRANSFERS_URL, form, outcome=TRANSFER_OUTCOME)
     return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
@@ -237,11 +235,10 @@ def record_of_reply(
 ) -> _Record | None:
     """Read the success reply to a transfer's or an unlink's POST as a record with an id.
 
-    Robinhood may have acted on the POST, so a reply that isn't one is a request failure,
-    which a caller handling ``RequestFailedError`` already checks before trying again, and
-    not an ``UnreadableFieldError``. A JSON object with no id, such as an error message sent
-    with a success status, reads as a record whose fields are all ``None``; it isn't one, so
-    it is refused too.
+    Robinhood may have acted on the POST, so an unreadable reply raises
+    ``UnexpectedResponseError``, a ``RequestFailedError`` that callers already check before
+    trying again, rather than ``UnreadableFieldError``. A JSON object with no id, such as an
+    error message sent with a success status, is refused too.
 
     Args:
         model: ``BankTransfer`` or ``BankAccount``.

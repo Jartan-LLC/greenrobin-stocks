@@ -2,7 +2,7 @@
 
 The misspelt withdrawal name is gone, the three methods take the arguments 3.4.16 took
 minus ``info``, declare their returns, follow the convention, match across the clients, and
-document their amount and failure rules and their returns.
+state their money and unlink warnings.
 """
 
 import inspect
@@ -47,11 +47,6 @@ ANNOTATIONS = {
 
 TRANSFER_PHRASES = [
     "moves real money",
-    "``Decimal``, ``str`` or ``int``",
-    "greater than zero",
-    "at most two decimal places",
-    "in fixed-point notation",
-    "never rounded",
     "never sent twice",
     "may have been made",
     "read the bank transfers before calling again",
@@ -60,16 +55,13 @@ TRANSFER_PHRASES = [
     "a 5xx",
     "an unreadable reply",
     "a ``None`` result",
-    "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
     "every failure of it except a 4xx refusal carries a note saying the transfer may have been made",
     "a 5xx, a read or write timeout and a dropped connection among them",
     "an ``AsyncClient`` call cancelled once its request was sent",
     "the ``CancelledError`` carries no note",
 ]
 UNLINK_PHRASES = [
-    "the record Robinhood sends back",
-    "``None`` when Robinhood sends none",
-    "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
+    "even though the account was unlinked",
     "may have been unlinked",
     "every failure of it except a 4xx refusal carries a note saying the account may have been unlinked",
     "a 5xx, a read or write timeout and a dropped connection among them",
@@ -142,15 +134,13 @@ def test_the_models_are_exported_from_the_package(model: type):
 @pytest.mark.parametrize("phrase", TRANSFER_PHRASES)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_each_transfer_docstring_states_the_money_amount_and_failure_rules(
-    cls: type, name: str, phrase: str
-):
+def test_each_transfer_docstring_states_the_money_warnings(cls: type, name: str, phrase: str):
     assert phrase in flat_doc(getattr(cls, name))
 
 
 @pytest.mark.parametrize("phrase", UNLINK_PHRASES)
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_the_unlink_docstring_states_what_it_returns(cls: type, phrase: str):
+def test_the_unlink_docstring_states_the_unlink_warnings(cls: type, phrase: str):
     assert phrase in flat_doc(getattr(cls, "unlink_bank_account"))  # noqa: B009 -- cls is a bare type
 
 

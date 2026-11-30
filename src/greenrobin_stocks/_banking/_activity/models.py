@@ -23,14 +23,14 @@ class CardTransaction(Model):
     Every field may be ``None`` when Robinhood leaves it out or sends it empty.
 
     Attributes:
-        id: The transaction's id, as text.
-        description: What the transaction was for, as text.
-        category: The transaction's category, as text.
-        direction: The transaction's direction, as text.
-        state: The transaction's state, as text.
-        amount: The amount, an exact ``Decimal``.
-        initiated_at: When it was initiated, a timezone-aware ``datetime``.
-        completed_at: When it completed, a timezone-aware ``datetime``.
+        id: The transaction's id.
+        description: What the transaction was for.
+        category: The transaction's category.
+        direction: The transaction's direction.
+        state: The transaction's state.
+        amount: The amount.
+        initiated_at: When it was initiated, timezone-aware.
+        completed_at: When it completed, timezone-aware.
 
     Every other field Robinhood sends is in ``raw``.
     """
@@ -57,8 +57,8 @@ class InterestPaymentAmount(Model):
     """The amount of one interest payment.
 
     Attributes:
-        amount: The amount, an exact ``Decimal``.
-        currency_code: The currency's code, as text.
+        amount: The amount.
+        currency_code: The currency's code.
         currency_id: The currency's id, a UUID.
 
     Every other field Robinhood sends is in ``raw``.
@@ -76,15 +76,14 @@ class InterestPayment(Model):
 
     Attributes:
         id: The payment's id, a UUID.
-        account_number: The number of the account it was paid to, as text.
-        direction: ``credit``, or another direction as text.
-        payout_type: The kind of payout, as text.
-        reason: Why it was paid, as text.
-        pay_date: When it was paid, a timezone-aware ``datetime``.
-        pay_period_start: When the period it pays for began, a timezone-aware
-            ``datetime``.
-        pay_period_end: When that period ended, a timezone-aware ``datetime``.
-        amount: The amount, an ``InterestPaymentAmount``.
+        account_number: The number of the account it was paid to.
+        direction: The payment's direction, such as ``credit``.
+        payout_type: The kind of payout.
+        reason: Why it was paid.
+        pay_date: When it was paid, timezone-aware.
+        pay_period_start: When the period it pays for began, timezone-aware.
+        pay_period_end: When that period ended, timezone-aware.
+        amount: The amount.
 
     Every other field Robinhood sends is in ``raw``.
     """
@@ -112,9 +111,9 @@ class SubscriptionFeeRefund(Model):
     """One refund of a subscription fee.
 
     Attributes:
-        amount: The amount refunded, an exact ``Decimal``.
-        created_at: When it was made, a timezone-aware ``datetime``.
-        name: The refund's name, as text.
+        amount: The amount refunded.
+        created_at: When it was made, timezone-aware.
+        name: The refund's name.
 
     Every other field Robinhood sends is in ``raw``.
     """
@@ -131,17 +130,16 @@ class SubscriptionFee(Model):
 
     Attributes:
         id: The fee's id, a UUID.
-        url: The fee's record URL, as text.
-        subscription: The URL of the subscription it was charged for, as text.
-        state: The fee's state, such as ``posted``, as text.
-        account_number: The number of the account it was charged to, as text.
-        amount: The amount charged, an exact ``Decimal``.
-        credit: The credit applied to it, an exact ``Decimal``.
-        carry_forward_credit: The credit carried to the next fee, an exact ``Decimal``.
-        date: The day it was charged, a ``datetime.date``.
-        created_at: When it was created, a timezone-aware ``datetime``.
-        refunds: Its refunds, a list of ``SubscriptionFeeRefund``; ``[]`` when there is
-            none.
+        url: The fee's record URL.
+        subscription: The URL of the subscription it was charged for.
+        state: The fee's state, such as ``posted``.
+        account_number: The number of the account it was charged to.
+        amount: The amount charged.
+        credit: The credit applied to it.
+        carry_forward_credit: The credit carried to the next fee.
+        date: The day it was charged.
+        created_at: When it was created, timezone-aware.
+        refunds: Its refunds; ``[]`` when there is none.
 
     Every other field Robinhood sends is in ``raw``.
     """
@@ -166,17 +164,17 @@ class ReferralRewardStock(Model):
     for a reward not yet granted.
 
     Attributes:
-        symbol: The stock's ticker, as text.
-        state: The reward's state, such as ``granted`` or ``pending``, as text.
-        state_description: What the state means, as text.
-        instrument_url: The stock's instrument URL, as text.
-        quantity: The number of shares, an exact ``Decimal``.
-        cost_basis: The cost basis of the shares, an exact ``Decimal``.
-        claimable: Whether the reward can be claimed, a ``bool``.
-        random: Whether the stock was picked at random, a ``bool``.
+        symbol: The stock's ticker.
+        state: The reward's state, such as ``granted`` or ``pending``.
+        state_description: What the state means.
+        instrument_url: The stock's instrument URL.
+        quantity: The number of shares.
+        cost_basis: The cost basis of the shares.
+        claimable: Whether the reward can be claimed.
+        random: Whether the stock was picked at random.
         instrument_uuid: The stock's instrument id, a UUID.
         uuid: The reward's id, a UUID.
-        received_at: When it was received, a timezone-aware ``datetime``.
+        received_at: When it was received, timezone-aware.
 
     Every other field Robinhood sends is in ``raw``.
     """
@@ -198,7 +196,7 @@ class ReferralReward(Model):
     """The reward of one referral.
 
     Attributes:
-        stocks: The stocks given, a list of ``ReferralRewardStock``.
+        stocks: The stocks given.
 
     Every other field Robinhood sends, the cash reward included, is in ``raw``.
     """
@@ -213,19 +211,18 @@ class Referral(Model):
 
     Attributes:
         id: The referral's id, a UUID.
-        campaign: The referral campaign, as text.
-        experiment: The experiment it belongs to, as text.
-        direction: ``from`` or ``to``, as text.
-        state: The referral's state, such as ``received`` or ``pending``, as text.
-        state_description: What the state means, as text.
+        campaign: The referral campaign.
+        experiment: The experiment it belongs to.
+        direction: ``from`` or ``to``.
+        state: The referral's state, such as ``received`` or ``pending``.
+        state_description: What the state means.
         url: The referral's record URL, exactly as Robinhood sends it.
-        remind_url: The URL that sends the other person a reminder, as text.
-        can_remind: Whether a reminder can be sent, a ``bool``.
-        created_at: When it was created, a timezone-aware ``datetime``.
-        updated_at: When it last changed, a timezone-aware ``datetime``.
-        to_state_received_at: When it reached the received state, a timezone-aware
-            ``datetime``.
-        reward: Its reward, a ``ReferralReward``.
+        remind_url: The URL that sends the other person a reminder.
+        can_remind: Whether a reminder can be sent.
+        created_at: When it was created, timezone-aware.
+        updated_at: When it last changed, timezone-aware.
+        to_state_received_at: When it reached the received state, timezone-aware.
+        reward: Its reward.
 
     Every other field Robinhood sends is in ``raw``, the other person's name
     (``other_user``) included.
@@ -251,9 +248,9 @@ class NotificationDevice(Model):
 
     Attributes:
         id: The device's id, a UUID.
-        identifier: The device's identifier, as text.
-        type: The kind of device, such as ``ios_release``, as text.
-        url: The device's record URL, as text.
+        identifier: The device's identifier.
+        type: The kind of device, such as ``ios_release``.
+        url: The device's record URL.
 
     Every other field Robinhood sends is in ``raw``. The push ``token`` and ``arn``, which
     address pushes to the device, are in ``raw`` only, so no ``repr`` or debug print shows

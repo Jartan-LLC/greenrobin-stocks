@@ -41,23 +41,17 @@ class SyncMethods(SyncCore):
         ``CancelledError`` carries no note.
 
         Args:
-            ach_relationship: A linked bank account's ``url``
-                (``BankAccount.url``), exactly as Robinhood gives it.
-            amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
-                zero and with at most two decimal places as written. It is sent as the
-                same number in fixed-point notation, its trailing zeros kept and never
-                rounded: ``"1e2"`` is sent as ``100`` and ``"10.50"`` as ``10.50``;
-                ``"10.500"`` is refused.
-            account_number: The brokerage account to move the money into, its
-                ``Account.account_number``. Omitted or ``None``, the request names no
-                account, and Robinhood chooses the account. Given, the call reads the
-                account listing first, and refuses an IRA, an account whose type Robinhood
-                didn't send and a number the listing doesn't hold before the transfer is
-                sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. It isn't confirmed
-                that Robinhood reads that field on a deposit. If it ignores it, the money
-                moves into the account Robinhood chooses, as with no ``account_number``,
-                and the IRA check guarded the account named here, not that one.
+            ach_relationship: A linked bank account's ``url`` (``BankAccount.url``), exactly
+                as Robinhood gives it.
+            amount: The amount in dollars, greater than zero, with at most two decimal places
+                as written. It is never rounded: ``"10.500"`` is refused.
+            account_number: The brokerage account to move the money into
+                (``Account.account_number``). ``None`` names no account, and Robinhood chooses.
+                Given, the call first reads the account listing and refuses an IRA, an account
+                whose type Robinhood didn't send and an unlisted number, then sends the number
+                as ``account_id``. It isn't confirmed that Robinhood reads ``account_id`` on a
+                deposit; if it doesn't, the money moves into the account Robinhood chooses,
+                which the IRA check didn't cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -66,30 +60,19 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``ach_relationship`` or ``account_number`` isn't a ``str``, or
-                ``amount`` is a ``float``, a ``bool`` or another type the amount can't be;
-                nothing is sent.
+                ``amount`` isn't a ``Decimal``, ``str`` or ``int``, or is a ``bool``; nothing
+                is sent.
             ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
-                ``amount`` isn't a finite number greater than zero with at most two
-                decimal places, or ``account_number`` is empty or holds anything but
-                ASCII letters and digits; nothing is sent. Or ``account_number`` names an
-                IRA, an account whose type Robinhood didn't send or a number the listing
-                doesn't hold; only the listing was read.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. Once the transfer's request was sent, every failure
-                of it except a 4xx refusal carries a note saying the transfer may have been
-                made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again. A success reply that isn't a
-                JSON object, holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says
-                the transfer may have been made. A failure of the account listing's read,
-                a timeout included, raises with no note before any money moves.
-            UnreadableFieldError: The account listing holds a value a field can't read.
-                Only the account ``account_number`` names is read, so another account with
-                such a value doesn't stop the transfer; an entry that isn't an object or
-                whose ``account_number`` isn't a string raises. Either way, before any
-                money moves.
+                ``amount`` isn't a finite number greater than zero with at most two decimal
+                places, or ``account_number`` isn't ASCII letters and digits; nothing is sent.
+                Also when ``account_number`` names an IRA, an account whose type Robinhood
+                didn't send or an unlisted number; only the listing was read.
+            RequestFailedError: A request failed. Once the transfer's request was sent, every
+                failure of it except a 4xx refusal carries a note saying the transfer may have
+                been made, a 5xx, a read or write timeout and a dropped connection among them:
+                read the bank transfers before calling again.
+            UnreadableFieldError: The account listing holds a value a field can't read; no
+                money has moved.
         """
         return self._run(
             transfer(
@@ -118,23 +101,17 @@ class SyncMethods(SyncCore):
         ``CancelledError`` carries no note.
 
         Args:
-            ach_relationship: A linked bank account's ``url``
-                (``BankAccount.url``), exactly as Robinhood gives it.
-            amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
-                zero and with at most two decimal places as written. It is sent as the
-                same number in fixed-point notation, its trailing zeros kept and never
-                rounded: ``"1e2"`` is sent as ``100`` and ``"10.50"`` as ``10.50``;
-                ``"10.500"`` is refused.
-            account_number: The brokerage account to move the money from, its
-                ``Account.account_number``. Omitted or ``None``, the request names no
-                account, and Robinhood chooses the account. Given, the call reads the
-                account listing first, and refuses an IRA, an account whose type Robinhood
-                didn't send and a number the listing doesn't hold before the transfer is
-                sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. It isn't confirmed
-                that Robinhood reads that field on a withdrawal. If it ignores it, the money
-                moves out of the account Robinhood chooses, as with no ``account_number``,
-                and the IRA check guarded the account named here, not that one.
+            ach_relationship: A linked bank account's ``url`` (``BankAccount.url``), exactly
+                as Robinhood gives it.
+            amount: The amount in dollars, greater than zero, with at most two decimal places
+                as written. It is never rounded: ``"10.500"`` is refused.
+            account_number: The brokerage account to move the money from
+                (``Account.account_number``). ``None`` names no account, and Robinhood chooses.
+                Given, the call first reads the account listing and refuses an IRA, an account
+                whose type Robinhood didn't send and an unlisted number, then sends the number
+                as ``account_id``. It isn't confirmed that Robinhood reads ``account_id`` on a
+                withdrawal; if it doesn't, the money moves out of the account Robinhood chooses,
+                which the IRA check didn't cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -143,30 +120,19 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``ach_relationship`` or ``account_number`` isn't a ``str``, or
-                ``amount`` is a ``float``, a ``bool`` or another type the amount can't be;
-                nothing is sent.
+                ``amount`` isn't a ``Decimal``, ``str`` or ``int``, or is a ``bool``; nothing
+                is sent.
             ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
-                ``amount`` isn't a finite number greater than zero with at most two
-                decimal places, or ``account_number`` is empty or holds anything but
-                ASCII letters and digits; nothing is sent. Or ``account_number`` names an
-                IRA, an account whose type Robinhood didn't send or a number the listing
-                doesn't hold; only the listing was read.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. Once the transfer's request was sent, every failure
-                of it except a 4xx refusal carries a note saying the transfer may have been
-                made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again. A success reply that isn't a
-                JSON object, holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says
-                the transfer may have been made. A failure of the account listing's read,
-                a timeout included, raises with no note before any money moves.
-            UnreadableFieldError: The account listing holds a value a field can't read.
-                Only the account ``account_number`` names is read, so another account with
-                such a value doesn't stop the transfer; an entry that isn't an object or
-                whose ``account_number`` isn't a string raises. Either way, before any
-                money moves.
+                ``amount`` isn't a finite number greater than zero with at most two decimal
+                places, or ``account_number`` isn't ASCII letters and digits; nothing is sent.
+                Also when ``account_number`` names an IRA, an account whose type Robinhood
+                didn't send or an unlisted number; only the listing was read.
+            RequestFailedError: A request failed. Once the transfer's request was sent, every
+                failure of it except a 4xx refusal carries a note saying the transfer may have
+                been made, a 5xx, a read or write timeout and a dropped connection among them:
+                read the bank transfers before calling again.
+            UnreadableFieldError: The account listing holds a value a field can't read; no
+                money has moved.
         """
         return self._run(
             transfer(
@@ -201,16 +167,10 @@ class SyncMethods(SyncCore):
             TypeError: ``bank_id`` isn't a ``str``; nothing is sent.
             ValueError: ``bank_id`` holds anything but ASCII letters, digits and hyphens;
                 nothing is sent.
-            RequestFailedError: The request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. Once the request was sent, every failure of it
-                except a 4xx refusal carries a note saying the account may have been
-                unlinked, a 5xx, a read or write timeout and a dropped connection among
-                them: read the linked bank accounts before calling again. A success reply
-                that isn't a JSON object, holds a value a field can't read or has no
-                ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``; its
-                message says the account may have been unlinked.
+            RequestFailedError: A request failed. Once the request was sent, every failure of
+                it except a 4xx refusal carries a note saying the account may have been
+                unlinked, a 5xx, a read or write timeout and a dropped connection among them:
+                read the linked bank accounts before calling again.
         """
         return self._run(unlink(self._state, bank_id))
 
@@ -239,23 +199,17 @@ class AsyncMethods(AsyncCore):
         ``CancelledError`` carries no note.
 
         Args:
-            ach_relationship: A linked bank account's ``url``
-                (``BankAccount.url``), exactly as Robinhood gives it.
-            amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
-                zero and with at most two decimal places as written. It is sent as the
-                same number in fixed-point notation, its trailing zeros kept and never
-                rounded: ``"1e2"`` is sent as ``100`` and ``"10.50"`` as ``10.50``;
-                ``"10.500"`` is refused.
-            account_number: The brokerage account to move the money into, its
-                ``Account.account_number``. Omitted or ``None``, the request names no
-                account, and Robinhood chooses the account. Given, the call reads the
-                account listing first, and refuses an IRA, an account whose type Robinhood
-                didn't send and a number the listing doesn't hold before the transfer is
-                sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. It isn't confirmed
-                that Robinhood reads that field on a deposit. If it ignores it, the money
-                moves into the account Robinhood chooses, as with no ``account_number``,
-                and the IRA check guarded the account named here, not that one.
+            ach_relationship: A linked bank account's ``url`` (``BankAccount.url``), exactly
+                as Robinhood gives it.
+            amount: The amount in dollars, greater than zero, with at most two decimal places
+                as written. It is never rounded: ``"10.500"`` is refused.
+            account_number: The brokerage account to move the money into
+                (``Account.account_number``). ``None`` names no account, and Robinhood chooses.
+                Given, the call first reads the account listing and refuses an IRA, an account
+                whose type Robinhood didn't send and an unlisted number, then sends the number
+                as ``account_id``. It isn't confirmed that Robinhood reads ``account_id`` on a
+                deposit; if it doesn't, the money moves into the account Robinhood chooses,
+                which the IRA check didn't cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -264,30 +218,19 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``ach_relationship`` or ``account_number`` isn't a ``str``, or
-                ``amount`` is a ``float``, a ``bool`` or another type the amount can't be;
-                nothing is sent.
+                ``amount`` isn't a ``Decimal``, ``str`` or ``int``, or is a ``bool``; nothing
+                is sent.
             ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
-                ``amount`` isn't a finite number greater than zero with at most two
-                decimal places, or ``account_number`` is empty or holds anything but
-                ASCII letters and digits; nothing is sent. Or ``account_number`` names an
-                IRA, an account whose type Robinhood didn't send or a number the listing
-                doesn't hold; only the listing was read.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. Once the transfer's request was sent, every failure
-                of it except a 4xx refusal carries a note saying the transfer may have been
-                made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again. A success reply that isn't a
-                JSON object, holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says
-                the transfer may have been made. A failure of the account listing's read,
-                a timeout included, raises with no note before any money moves.
-            UnreadableFieldError: The account listing holds a value a field can't read.
-                Only the account ``account_number`` names is read, so another account with
-                such a value doesn't stop the transfer; an entry that isn't an object or
-                whose ``account_number`` isn't a string raises. Either way, before any
-                money moves.
+                ``amount`` isn't a finite number greater than zero with at most two decimal
+                places, or ``account_number`` isn't ASCII letters and digits; nothing is sent.
+                Also when ``account_number`` names an IRA, an account whose type Robinhood
+                didn't send or an unlisted number; only the listing was read.
+            RequestFailedError: A request failed. Once the transfer's request was sent, every
+                failure of it except a 4xx refusal carries a note saying the transfer may have
+                been made, a 5xx, a read or write timeout and a dropped connection among them:
+                read the bank transfers before calling again.
+            UnreadableFieldError: The account listing holds a value a field can't read; no
+                money has moved.
         """
         return await self._run(
             transfer(
@@ -316,23 +259,17 @@ class AsyncMethods(AsyncCore):
         ``CancelledError`` carries no note.
 
         Args:
-            ach_relationship: A linked bank account's ``url``
-                (``BankAccount.url``), exactly as Robinhood gives it.
-            amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
-                zero and with at most two decimal places as written. It is sent as the
-                same number in fixed-point notation, its trailing zeros kept and never
-                rounded: ``"1e2"`` is sent as ``100`` and ``"10.50"`` as ``10.50``;
-                ``"10.500"`` is refused.
-            account_number: The brokerage account to move the money from, its
-                ``Account.account_number``. Omitted or ``None``, the request names no
-                account, and Robinhood chooses the account. Given, the call reads the
-                account listing first, and refuses an IRA, an account whose type Robinhood
-                didn't send and a number the listing doesn't hold before the transfer is
-                sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. It isn't confirmed
-                that Robinhood reads that field on a withdrawal. If it ignores it, the money
-                moves out of the account Robinhood chooses, as with no ``account_number``,
-                and the IRA check guarded the account named here, not that one.
+            ach_relationship: A linked bank account's ``url`` (``BankAccount.url``), exactly
+                as Robinhood gives it.
+            amount: The amount in dollars, greater than zero, with at most two decimal places
+                as written. It is never rounded: ``"10.500"`` is refused.
+            account_number: The brokerage account to move the money from
+                (``Account.account_number``). ``None`` names no account, and Robinhood chooses.
+                Given, the call first reads the account listing and refuses an IRA, an account
+                whose type Robinhood didn't send and an unlisted number, then sends the number
+                as ``account_id``. It isn't confirmed that Robinhood reads ``account_id`` on a
+                withdrawal; if it doesn't, the money moves out of the account Robinhood chooses,
+                which the IRA check didn't cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -341,30 +278,19 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``ach_relationship`` or ``account_number`` isn't a ``str``, or
-                ``amount`` is a ``float``, a ``bool`` or another type the amount can't be;
-                nothing is sent.
+                ``amount`` isn't a ``Decimal``, ``str`` or ``int``, or is a ``bool``; nothing
+                is sent.
             ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
-                ``amount`` isn't a finite number greater than zero with at most two
-                decimal places, or ``account_number`` is empty or holds anything but
-                ASCII letters and digits; nothing is sent. Or ``account_number`` names an
-                IRA, an account whose type Robinhood didn't send or a number the listing
-                doesn't hold; only the listing was read.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. Once the transfer's request was sent, every failure
-                of it except a 4xx refusal carries a note saying the transfer may have been
-                made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again. A success reply that isn't a
-                JSON object, holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says
-                the transfer may have been made. A failure of the account listing's read,
-                a timeout included, raises with no note before any money moves.
-            UnreadableFieldError: The account listing holds a value a field can't read.
-                Only the account ``account_number`` names is read, so another account with
-                such a value doesn't stop the transfer; an entry that isn't an object or
-                whose ``account_number`` isn't a string raises. Either way, before any
-                money moves.
+                ``amount`` isn't a finite number greater than zero with at most two decimal
+                places, or ``account_number`` isn't ASCII letters and digits; nothing is sent.
+                Also when ``account_number`` names an IRA, an account whose type Robinhood
+                didn't send or an unlisted number; only the listing was read.
+            RequestFailedError: A request failed. Once the transfer's request was sent, every
+                failure of it except a 4xx refusal carries a note saying the transfer may have
+                been made, a 5xx, a read or write timeout and a dropped connection among them:
+                read the bank transfers before calling again.
+            UnreadableFieldError: The account listing holds a value a field can't read; no
+                money has moved.
         """
         return await self._run(
             transfer(
@@ -399,15 +325,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``bank_id`` isn't a ``str``; nothing is sent.
             ValueError: ``bank_id`` holds anything but ASCII letters, digits and hyphens;
                 nothing is sent.
-            RequestFailedError: The request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. Once the request was sent, every failure of it
-                except a 4xx refusal carries a note saying the account may have been
-                unlinked, a 5xx, a read or write timeout and a dropped connection among
-                them: read the linked bank accounts before calling again. A success reply
-                that isn't a JSON object, holds a value a field can't read or has no
-                ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``; its
-                message says the account may have been unlinked.
+            RequestFailedError: A request failed. Once the request was sent, every failure of
+                it except a 4xx refusal carries a note saying the account may have been
+                unlinked, a 5xx, a read or write timeout and a dropped connection among them:
+                read the linked bank accounts before calling again.
         """
         return await self._run(unlink(self._state, bank_id))

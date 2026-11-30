@@ -39,11 +39,8 @@ class SyncMethods(SyncCore):
             Every ``BankAccount``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_linked_bank_accounts(self._state))
@@ -53,20 +50,16 @@ class SyncMethods(SyncCore):
         """Read one linked bank account by its id.
 
         Args:
-            bank_id: The bank account's id (``BankAccount.id``): one or more ASCII letters,
-                digits and hyphens. Any other value raises and nothing is sent.
+            bank_id: The bank account's id (``BankAccount.id``).
 
         Returns:
             The ``BankAccount``.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``bank_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``bank_id`` isn't ASCII letters, digits and hyphens; nothing is
-                sent.
-            RequestFailedError: The request failed or its answer can't be read, for an id
-                Robinhood doesn't know too: its kind, such as ``RequestRefusedError`` for an
-                error status, says how.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``bank_id`` isn't a ``str``.
+            ValueError: ``bank_id`` isn't ASCII letters, digits and hyphens.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_bank_account(self._state, bank_id))
@@ -77,26 +70,17 @@ class SyncMethods(SyncCore):
     ) -> list[BankTransfer]:
         """List the bank transfers, from every page.
 
-        With ``direction`` left ``None``, the list holds the deposits and withdrawals made
-        from Robinhood; with ``"received"``, the transfers Robinhood received. Each
-        ``BankTransfer`` names its bank account in ``ach_relationship``, the linked bank
-        account's ``url``.
-
         Args:
-            direction: ``None`` or ``"received"``. Any other value raises and nothing is
-                sent.
+            direction: ``None`` for the deposits and withdrawals made from Robinhood, or
+                ``"received"`` for the transfers Robinhood received.
 
         Returns:
             Every ``BankTransfer``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            ValueError: ``direction`` is neither ``None`` nor ``"received"``; nothing is
-                sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            ValueError: ``direction`` is neither ``None`` nor ``"received"``.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_bank_transfers(self._state, direction))
@@ -113,11 +97,8 @@ class SyncMethods(SyncCore):
             Every ``UnifiedTransfer``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_unified_transfers(self._state))
@@ -139,11 +120,8 @@ class AsyncMethods(AsyncCore):
             Every ``BankAccount``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_linked_bank_accounts(self._state))
@@ -153,20 +131,16 @@ class AsyncMethods(AsyncCore):
         """Read one linked bank account by its id.
 
         Args:
-            bank_id: The bank account's id (``BankAccount.id``): one or more ASCII letters,
-                digits and hyphens. Any other value raises and nothing is sent.
+            bank_id: The bank account's id (``BankAccount.id``).
 
         Returns:
             The ``BankAccount``.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``bank_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``bank_id`` isn't ASCII letters, digits and hyphens; nothing is
-                sent.
-            RequestFailedError: The request failed or its answer can't be read, for an id
-                Robinhood doesn't know too: its kind, such as ``RequestRefusedError`` for an
-                error status, says how.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``bank_id`` isn't a ``str``.
+            ValueError: ``bank_id`` isn't ASCII letters, digits and hyphens.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_bank_account(self._state, bank_id))
@@ -177,26 +151,17 @@ class AsyncMethods(AsyncCore):
     ) -> list[BankTransfer]:
         """List the bank transfers, from every page.
 
-        With ``direction`` left ``None``, the list holds the deposits and withdrawals made
-        from Robinhood; with ``"received"``, the transfers Robinhood received. Each
-        ``BankTransfer`` names its bank account in ``ach_relationship``, the linked bank
-        account's ``url``.
-
         Args:
-            direction: ``None`` or ``"received"``. Any other value raises and nothing is
-                sent.
+            direction: ``None`` for the deposits and withdrawals made from Robinhood, or
+                ``"received"`` for the transfers Robinhood received.
 
         Returns:
             Every ``BankTransfer``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            ValueError: ``direction`` is neither ``None`` nor ``"received"``; nothing is
-                sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            ValueError: ``direction`` is neither ``None`` nor ``"received"``.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_bank_transfers(self._state, direction))
@@ -213,11 +178,8 @@ class AsyncMethods(AsyncCore):
             Every ``UnifiedTransfer``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_unified_transfers(self._state))

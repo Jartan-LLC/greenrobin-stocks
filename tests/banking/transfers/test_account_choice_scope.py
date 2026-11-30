@@ -2,19 +2,18 @@
 
 A transfer with ``account_number`` and each of its refusals leak no account number into a
 log record or an exception; the slot logs nothing of its own; the account-choice routine and
-messages are package-private and none is a 3.4.16 name; both clients' docstrings say what the
-parameter does and when it is refused.
+messages are package-private and none is a 3.4.16 name.
 """
 
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, BankTransfer, Client
+from greenrobin_stocks import BankTransfer, Client
 from greenrobin_stocks import _banking as banking_slot
 from greenrobin_stocks._banking import _transfers
 from greenrobin_stocks._banking._transfers import routines
 from greenrobin_stocks._core import REMOVED_NAMES
-from tests.banking.support import flat_doc, package_records, watch_logs
+from tests.banking.support import package_records, watch_logs
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTED_NUMBERS,
@@ -38,17 +37,6 @@ pytestmark = pytest.mark.unit
 
 PLANTED = [*LISTED_NUMBERS, UNLISTED_NUMBER]
 NEW_NAMES = ["check_transfer_account", "UNLISTED_MESSAGE", "IRA_MESSAGE", "UNTYPED_MESSAGE"]
-
-ACCOUNT_PHRASES = [
-    "``account_number``",
-    "the request names no account",
-    "reads the account listing first",
-    "an IRA",
-    "an account whose type Robinhood didn't send",
-    "a number the listing doesn't hold",
-    "before the transfer is sent",
-    "before any money moves",
-]
 
 
 # The leak check: no planted number in a record or an exception
@@ -137,10 +125,3 @@ def test_no_module_level_name_of_the_routines_is_a_removed_name():
 
     assert set(NEW_NAMES) <= names
     assert names & REMOVED_NAMES == set()
-
-
-@pytest.mark.parametrize("phrase", ACCOUNT_PHRASES)
-@pytest.mark.parametrize("name", TRANSFER_NAMES)
-@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=lambda c: c.__name__)
-def test_each_transfer_docstring_says_what_account_number_does(cls: type, name: str, phrase: str):
-    assert phrase in flat_doc(getattr(cls, name))

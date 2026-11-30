@@ -36,10 +36,10 @@ class BankTransfer(Model):
     """One deposit or withdrawal between a linked bank account and the brokerage account.
 
     Attributes:
-        id: The transfer's id, as Robinhood sends it.
-        state: The transfer's state, as text.
-        amount: The amount, an exact ``Decimal``.
-        direction: The transfer's direction, as text.
+        id: The transfer's id.
+        state: The transfer's state.
+        amount: The amount.
+        direction: The transfer's direction.
         ach_relationship: The URL of the linked bank account the money moves through.
         ref_id: The reference id the request carried.
 
@@ -55,32 +55,30 @@ class BankTransfer(Model):
 
 
 class BankAccount(Model):
-    """One bank account linked to the login, as Robinhood calls it an ACH relationship.
+    """One bank account linked to the login, which Robinhood calls an ACH relationship.
 
     Attributes:
         id: The relationship's id, a UUID.
         url: The relationship's URL, which a deposit or withdrawal takes as
             ``ach_relationship``.
         account: The URL of the brokerage account the bank account is linked to.
-        state: The relationship's state, as text.
-        unlinked_at: When it was unlinked, a timezone-aware ``datetime``.
-        unlink: The URL that unlinks it, as text.
-        verification_method: How the bank account was verified, as text.
-        bank_account_nickname: The bank account's nickname, as text.
-        bank_account_number: The bank account's number as Robinhood sends it, as text, so
-            a leading zero is kept.
-        bank_account_type: The bank account's type, as text.
-        bank_account_holder_name: The name of the bank account's holder, as text.
-        bank_routing_number: The bank's routing number, as text, so a leading zero is
-            kept.
-        source_type: Where the link came from, as text.
-        verified: Whether the bank account is verified, true or false.
-        has_outgoing_wire_details: Whether it holds details for outgoing wires, true or
-            false.
-        initial_deposit: The deposit made when it was linked, a decimal number (an exact
-            ``Decimal``).
-        created_at: When it was linked, a timezone-aware ``datetime``.
-        first_created_at: When it was first linked, a timezone-aware ``datetime``.
+        state: The relationship's state.
+        unlinked_at: When it was unlinked, timezone-aware.
+        unlink: The URL that unlinks it.
+        verification_method: How the bank account was verified.
+        bank_account_nickname: The bank account's nickname.
+        bank_account_number: The bank account's number as Robinhood sends it, kept as
+            text so a leading zero survives.
+        bank_account_type: The bank account's type.
+        bank_account_holder_name: The name of the bank account's holder.
+        bank_routing_number: The bank's routing number, kept as text so a leading zero
+            survives.
+        source_type: Where the link came from.
+        verified: Whether the bank account is verified.
+        has_outgoing_wire_details: Whether it holds details for outgoing wires.
+        initial_deposit: The deposit made when it was linked.
+        created_at: When it was linked, timezone-aware.
+        first_created_at: When it was first linked, timezone-aware.
 
     Every other field Robinhood sends is in ``raw``.
     """

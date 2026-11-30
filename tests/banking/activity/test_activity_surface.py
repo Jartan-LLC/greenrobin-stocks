@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import AsyncClient, Client, RequestFailedError, UnreadableFieldError
 from greenrobin_stocks._banking import _activity
 from greenrobin_stocks._banking._activity import models, reads
 from greenrobin_stocks._core import (
@@ -28,10 +28,10 @@ from greenrobin_stocks._core import (
     SyncCore,
 )
 from tests.banking.activity.support import READ_NAMES, READS, call
-from tests.banking.support import flat_doc
 from tests.client.test_core_imports import imported, within
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -50,20 +50,6 @@ MODELS = [
     "Referral",
     "NotificationDevice",
 ]
-EVERY_READ_PHRASES = [
-    "every page",
-    "``[]``",
-    "LoginRequiredError",
-    "RequestFailedError",
-    "UnreadableFieldError",
-]
-READ_PHRASES = {
-    "get_card_transactions": ["debit card's transactions", "no filter"],
-    "get_stock_loan_payments": ["reachable through ``raw``"],
-    "get_margin_interest": ["reachable through ``raw``"],
-    "get_subscription_fees": ["names its account (``account_number``)"],
-    "get_notifications": ["returns devices, not notifications"],
-}
 ALLOWED_IMPORTS = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
@@ -132,22 +118,14 @@ def test_each_model_is_exported_from_the_package(name: str):
 # What the docstrings say
 
 
-@pytest.mark.parametrize("phrase", EVERY_READ_PHRASES)
 @pytest.mark.parametrize("name", READ_NAMES)
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_each_read_docstring_states_every_page_empty_and_its_failures(
-    cls: type, name: str, phrase: str
-):
-    assert phrase in flat_doc(getattr(cls, name))
-
-
-@pytest.mark.parametrize(
-    ("name", "phrase"),
-    [(name, phrase) for name, phrases in READ_PHRASES.items() for phrase in phrases],
-)
-@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_each_read_docstring_states_its_own_phrases(cls: type, name: str, phrase: str):
-    assert phrase in flat_doc(getattr(cls, name))
+def test_each_read_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == {
+        LoginRequiredError,
+        RequestFailedError,
+        UnreadableFieldError,
+    }
 
 
 @pytest.mark.parametrize("name", READ_NAMES)
