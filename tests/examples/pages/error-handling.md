@@ -49,8 +49,8 @@ transfer's POST fails after it was sent, other than by a 4xx refusal, the except
 saying what to read before sending it again. The note is in `__notes__` and printed with the
 traceback, not in the message.
 
-An order refused with a 4xx status and Robinhood's reason in `body` was not placed: read the
-reason, fix the request, and send it again if you still want it.
+An order refused with a 4xx status was not placed; [`RequestRefusedError`](#requestrefusederror)
+says what to do.
 
 For an official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
 instead.
