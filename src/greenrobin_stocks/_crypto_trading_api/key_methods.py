@@ -65,7 +65,7 @@ class SyncMethods(SyncCore):
 
         The client then holds the file's keys, replacing any it held; a load that raises
         keeps the keys held before. By default the file is the one
-        ``save_crypto_api_keys`` writes by default, beside the session file. On Windows the
+        ``save_crypto_api_keys`` writes, beside the session file. On Windows the
         file sits in your user profile, and the library writes it without POSIX modes. The
         file's mode isn't checked on load: a key file other users can read loads without a
         warning, so keep it ``0600``, as ``save_crypto_api_keys`` leaves it.
@@ -139,7 +139,7 @@ class AsyncMethods(AsyncCore):
 
         The client then holds the file's keys, replacing any it held; a load that raises
         keeps the keys held before. By default the file is the one
-        ``save_crypto_api_keys`` writes by default, beside the session file. On Windows the
+        ``save_crypto_api_keys`` writes, beside the session file. On Windows the
         file sits in your user profile, and the library writes it without POSIX modes. The
         file's mode isn't checked on load: a key file other users can read loads without a
         warning, so keep it ``0600``, as ``save_crypto_api_keys`` leaves it.
