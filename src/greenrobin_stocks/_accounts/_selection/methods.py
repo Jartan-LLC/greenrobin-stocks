@@ -79,7 +79,8 @@ class SyncMethods(SyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: The portfolio holds a value its model can't read or,
                 without ``account_number``, the listing or the default account can't be read,
-                as for ``load_account_profile``.
+                as for ``load_account_profile``, or the default account has no number or one
+                that isn't ASCII letters and digits.
             RequestFailedError: A request failed.
             RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
@@ -154,7 +155,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: The portfolio holds a value its model can't read or,
                 without ``account_number``, the listing or the default account can't be read,
-                as for ``load_account_profile``.
+                as for ``load_account_profile``, or the default account has no number or one
+                that isn't ASCII letters and digits.
             RequestFailedError: A request failed.
             RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
