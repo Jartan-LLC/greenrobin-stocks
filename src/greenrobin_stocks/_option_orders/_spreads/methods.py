@@ -70,10 +70,10 @@ class SyncMethods(SyncCore):
                 ``bool`` or ``float`` number, a ``spread`` that is a ``str`` or a mapping, a leg
                 that isn't a mapping, or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument or leg is refused, such as fewer than two legs, an unknown leg
-                key, a leg giving both ``option_id`` and its contract, or a price that isn't a whole
-                number of cents; nothing is sent. After the lookups, with no order sent: two legs
-                whose lookups found the same option, or a leg by id whose option is of another
-                symbol (on an index spread, not on a chain the index lists).
+                key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
+                number of cents, two legs whose lookups found the same option, or a leg by id whose
+                option is of another symbol (on an index spread, not on a chain the index lists); no
+                order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -147,10 +147,10 @@ class SyncMethods(SyncCore):
                 ``bool`` or ``float`` number, a ``spread`` that is a ``str`` or a mapping, a leg
                 that isn't a mapping, or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument or leg is refused, such as fewer than two legs, an unknown leg
-                key, a leg giving both ``option_id`` and its contract, or a price that isn't a whole
-                number of cents; nothing is sent. After the lookups, with no order sent: two legs
-                whose lookups found the same option, or a leg by id whose option is of another
-                symbol (on an index spread, not on a chain the index lists).
+                key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
+                number of cents, two legs whose lookups found the same option, or a leg by id whose
+                option is of another symbol (on an index spread, not on a chain the index lists); no
+                order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -224,10 +224,10 @@ class SyncMethods(SyncCore):
                 ``bool`` or ``float`` number, a ``spread`` that is a ``str`` or a mapping, a leg
                 that isn't a mapping, or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument or leg is refused, such as fewer than two legs, an unknown leg
-                key, a leg giving both ``option_id`` and its contract, or a price that isn't a whole
-                number of cents; nothing is sent. After the lookups, with no order sent: two legs
-                whose lookups found the same option, or a leg by id whose option is of another
-                symbol (on an index spread, not on a chain the index lists).
+                key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
+                number of cents, two legs whose lookups found the same option, or a leg by id whose
+                option is of another symbol (on an index spread, not on a chain the index lists); no
+                order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -320,10 +320,10 @@ class AsyncMethods(AsyncCore):
                 ``bool`` or ``float`` number, a ``spread`` that is a ``str`` or a mapping, a leg
                 that isn't a mapping, or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument or leg is refused, such as fewer than two legs, an unknown leg
-                key, a leg giving both ``option_id`` and its contract, or a price that isn't a whole
-                number of cents; nothing is sent. After the lookups, with no order sent: two legs
-                whose lookups found the same option, or a leg by id whose option is of another
-                symbol (on an index spread, not on a chain the index lists).
+                key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
+                number of cents, two legs whose lookups found the same option, or a leg by id whose
+                option is of another symbol (on an index spread, not on a chain the index lists); no
+                order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -397,10 +397,10 @@ class AsyncMethods(AsyncCore):
                 ``bool`` or ``float`` number, a ``spread`` that is a ``str`` or a mapping, a leg
                 that isn't a mapping, or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument or leg is refused, such as fewer than two legs, an unknown leg
-                key, a leg giving both ``option_id`` and its contract, or a price that isn't a whole
-                number of cents; nothing is sent. After the lookups, with no order sent: two legs
-                whose lookups found the same option, or a leg by id whose option is of another
-                symbol (on an index spread, not on a chain the index lists).
+                key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
+                number of cents, two legs whose lookups found the same option, or a leg by id whose
+                option is of another symbol (on an index spread, not on a chain the index lists); no
+                order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -474,10 +474,10 @@ class AsyncMethods(AsyncCore):
                 ``bool`` or ``float`` number, a ``spread`` that is a ``str`` or a mapping, a leg
                 that isn't a mapping, or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument or leg is refused, such as fewer than two legs, an unknown leg
-                key, a leg giving both ``option_id`` and its contract, or a price that isn't a whole
-                number of cents; nothing is sent. After the lookups, with no order sent: two legs
-                whose lookups found the same option, or a leg by id whose option is of another
-                symbol (on an index spread, not on a chain the index lists).
+                key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
+                number of cents, two legs whose lookups found the same option, or a leg by id whose
+                option is of another symbol (on an index spread, not on a chain the index lists); no
+                order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
