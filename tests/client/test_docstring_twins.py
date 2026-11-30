@@ -61,7 +61,7 @@ def test_an_async_difference_is_only_in_its_listed_paragraphs(name: str):
     sync_rest, sync_listed = split_out(Client, name, sync_openings)
     async_rest, async_listed = split_out(AsyncClient, name, async_openings)
 
-    assert sync_rest[0], f"Client.{name} has no docstring"
+    assert inspect.getdoc(getattr(Client, name)), f"Client.{name} has no docstring"
     assert async_rest == sync_rest
     # A listed pair that reads the same on both clients no longer needs the exception. A
     # paragraph only one client lists has no pair; were it on both, the rest would differ.
