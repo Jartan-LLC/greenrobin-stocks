@@ -278,10 +278,7 @@ MAY_HAVE_BEEN_PLACED = (
 # the docstring, or in one Raises entry.
 MAY_HAVE_BEEN_ACCEPTED = {
     "cancel_crypto_api_order": {
-        "docstring": [
-            "After a failure, read the order with ``get_crypto_api_order_info`` before "
-            "cancelling again: the cancel may have reached Robinhood."
-        ],
+        "docstring": ["the cancel may have reached Robinhood."],
         "UnexpectedResponseError": ["; the cancel may have been accepted."],
     },
     "cancel_all_crypto_api_orders": {

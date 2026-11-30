@@ -74,9 +74,7 @@ REFUSED_BEFORE_SENDING = {
 # the docstring, or in one Raises entry.
 MAY_HAVE_BEEN_ACCEPTED = {
     "cancel_stock_order": {
-        "RequestFailedError": [
-            "the cancel may have been accepted, so re-read the order rather than cancel it again."
-        ],
+        "RequestFailedError": ["the cancel may have been accepted"],
     },
     "cancel_all_stock_orders": {
         "docstring": [
