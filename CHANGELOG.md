@@ -209,8 +209,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
   after a timeout, a dropped connection or an error status; the one resend is after a 401 that
   renewed the session (#45). When a stock, option or crypto order method raises a
-  `RequestFailedError` other than a 4xx `RequestRefusedError`, the order may have been placed:
-  read the open orders and the recent order history
+  `RequestFailedError` other than a `RequestRefusedError` with a 4xx `status` or none, the order
+  may have been placed: read the open orders and the recent order history
   (`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`) before placing it
   again, since an order that filled is no longer open. For a deposit or withdrawal, read the
   bank transfers. A failure after the request was sent, other than a 4xx refusal, says so in a
@@ -336,9 +336,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
   account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
   `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. After a
-  failure other than a 4xx refusal, the transfer may have been made: read the bank transfers
-  before trying again. After such a failure of `unlink_bank_account`, read the linked bank
-  accounts.
+  failure other than a `RequestRefusedError` with a 4xx `status` or none, the transfer may have
+  been made: read the bank transfers before trying again. After such a failure of
+  `unlink_bank_account`, read the linked bank accounts.
 - Breaking: `get_bank_transfers(direction="received")` takes `direction` by keyword, and any
   value but `None` or `"received"` raises `ValueError` instead of reading the other list.
 - Breaking: `get_stock_historicals` returns one `StockHistoricalSeries` per symbol, its bars in
