@@ -464,11 +464,12 @@ class FinalGateScenarioFactory(Protocol):
     ) -> FinalGateScenario:
         """Register the scenario.
 
+        A crypto order's answers, re-reads and cancel are keyed by ``FINAL_GATE_CRYPTO_KEYS``.
+
         Args:
             quotes: A symbol's bid and ask, or a refusal for its quote reads.
             option_deltas: The delta of an option's market-data entry; null without one.
-            answers: An order step's answer, by its key. A crypto order's answers, re-reads
-                and cancel are keyed by ``FINAL_GATE_CRYPTO_KEYS``.
+            answers: An order step's answer, by its key.
             rereads: An order's re-reads, by its key. A resting order's come after its first
                 re-read, which answers it open unless ``before_cancel`` says otherwise.
             before_cancel: The fields of a resting order's first re-read, the one before its
@@ -484,7 +485,7 @@ class FinalGateScenarioFactory(Protocol):
                 withdrawal's read-back read; by default the withdrawal's record, made before
                 the fake clock's day.
 
-        The other keywords each replace the answer they name.
+        The other keywords each set what they name.
         """
         ...
 
