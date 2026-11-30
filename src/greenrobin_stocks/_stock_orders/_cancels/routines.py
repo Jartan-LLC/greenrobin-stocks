@@ -50,9 +50,9 @@ def open_orders(state: ClientState, account_number: str | None) -> Routine[list[
         The orders whose ``cancel`` is set, in the order read; ``[]`` for none.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        RequestFailedError: A page's request failed; no partial list is returned.
+        TypeError: ``account_number`` isn't a ``str``.
+        ValueError: ``account_number`` isn't ASCII letters and digits.
+        RequestFailedError: A request failed.
         UnreadableFieldError: An open order holds a field the model can't read.
     """
     start = window_start(state.clock.now())
