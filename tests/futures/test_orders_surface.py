@@ -58,6 +58,7 @@ def _doc(cls: type, name: str) -> str:
 def _raises_entries(function: Callable[..., object]) -> dict[str, str]:
     """Each ``Raises:`` entry's text by its name, whitespace collapsed."""
     lines = (inspect.getdoc(function) or "").splitlines()
+    assert "Raises:" in lines, f"{function.__qualname__} has no Raises section"
     entries: dict[str, list[str]] = {}
     current: list[str] = []
     for line in lines[lines.index("Raises:") + 1 :]:
