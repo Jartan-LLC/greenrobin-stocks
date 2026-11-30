@@ -94,6 +94,16 @@ REFUSED_BEFORE_SENDING = {
     "IncompleteResponseError": "; no order is sent.",
     "UnreadableFieldError": "; no order is sent.",
 }
+# These refuse every value before the first request; the others can refuse a price off the
+# instrument's tick, which is read first.
+CHECKED_BEFORE_ANY_REQUEST = [
+    "order_buy_market",
+    "order_sell_market",
+    "order_buy_fractional_by_quantity",
+    "order_sell_fractional_by_quantity",
+    "order_buy_fractional_by_price",
+    "order_sell_fractional_by_price",
+]
 
 
 def doc(cls: type, name: str) -> str:
@@ -123,8 +133,11 @@ def test_each_raises_section_names_each_error_a_placement_raises(cls: type, name
 @pytest.mark.parametrize("name", METHODS)
 def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):
     found = entries(getattr(cls, name))
+    expected = dict(REFUSED_BEFORE_SENDING)
+    if name in CHECKED_BEFORE_ANY_REQUEST:
+        expected["ValueError"] = "; nothing is sent."
 
-    for entry, sentence in REFUSED_BEFORE_SENDING.items():
+    for entry, sentence in expected.items():
         assert sentence in found[entry], entry
 
 

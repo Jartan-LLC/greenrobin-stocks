@@ -60,7 +60,7 @@ class SyncMethods(SyncCore):
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
-                ``"regular_hours"``; no order is sent.
+                ``"regular_hours"``; nothing is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -121,7 +121,7 @@ class SyncMethods(SyncCore):
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
-                ``"regular_hours"``; no order is sent.
+                ``"regular_hours"``; nothing is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -183,8 +183,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
-                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; no order
-                is sent.
+                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
+                sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -523,7 +523,7 @@ class SyncMethods(SyncCore):
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
-                ``"regular_hours"``; no order is sent.
+                ``"regular_hours"``; nothing is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -579,7 +579,7 @@ class SyncMethods(SyncCore):
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
-                ``"regular_hours"``; no order is sent.
+                ``"regular_hours"``; nothing is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -639,8 +639,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
-                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; no order
-                is sent.
+                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
+                sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1153,7 +1153,7 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
-                ``"regular_hours"``; no order is sent.
+                ``"regular_hours"``; nothing is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1214,7 +1214,7 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
-                ``"regular_hours"``; no order is sent.
+                ``"regular_hours"``; nothing is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1276,8 +1276,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
-                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; no order
-                is sent.
+                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
+                sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1616,7 +1616,7 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
-                ``"regular_hours"``; no order is sent.
+                ``"regular_hours"``; nothing is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1672,7 +1672,7 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
-                ``"regular_hours"``; no order is sent.
+                ``"regular_hours"``; nothing is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1732,8 +1732,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
                 nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
-                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; no order
-                is sent.
+                ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
+                sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
