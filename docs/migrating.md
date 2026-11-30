@@ -823,7 +823,12 @@ except CancelAllError as error:
   cancel: one with no id, an id that can't name an order, or a record the library can't read.
   [CancelAllError](error-handling.md#cancelallerror) gives the rest of what it carries.
 - Any other exception, such as a session that can't be renewed, stops the run at once, and the
-  orders cancelled before it stay cancelled: read the open orders to see what is left.
+  orders cancelled before it stay cancelled. Call the cancel-all again to cancel the rest, or read
+  `get_all_stock_orders` or `get_all_option_orders`, whichever applies, for the orders that still
+  have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order): the open stock
+  and option orders reach back only about 365 days, while a cancel-all reads the whole order
+  history. For `cancel_all_crypto_orders`, the open orders cover the whole history: read them to
+  see what is left.
 - Given an `account_number`, `cancel_all_stock_orders` and `cancel_all_option_orders` raise
   `UnexpectedResponseError` before any cancel when an open order they read is in another account
   or names no account.
