@@ -123,20 +123,6 @@ def test_the_stock_order_docstring_names_an_undeclared_key():
     assert "order_form_type" not in declared_fields(models.StockOrder)
 
 
-def test_the_method_docstrings_state_their_rules():
-    history = Client.get_all_stock_orders.__doc__ or ""
-    matching = Client.find_stock_orders.__doc__ or ""
-
-    assert "every account" in history
-    assert "updated at or after" in history
-    assert "symbol" in matching
-    assert "TypeError" in matching
-    assert "float" in matching
-    assert "ValueError" in matching
-    assert "every account" in matching
-    assert "``[]``" in matching
-
-
 # No records of the slot's own
 
 

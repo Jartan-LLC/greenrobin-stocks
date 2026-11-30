@@ -96,20 +96,10 @@ class OrderSpec:
 
 
 def check_symbol(value: object) -> str:
-    """Check a symbol and return it as it is sent.
+    """Check a symbol and return it as it is sent, trimmed and upper-cased.
 
-    It is ``normalize_symbol`` under this module's name, so the tax-lot sell takes every
-    stage-1 check from this module.
-
-    Args:
-        value: The caller's ``symbol``.
-
-    Returns:
-        The symbol, trimmed and upper-cased.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty after trimming or holds a comma.
+    It is ``normalize_symbol``, which says what it raises, under this module's name, so the
+    tax-lot sell takes every stage-1 check from this module.
     """
     return normalize_symbol(value)
 

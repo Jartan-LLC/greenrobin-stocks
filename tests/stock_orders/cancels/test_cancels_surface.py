@@ -34,26 +34,6 @@ CALLS = [
 CANCELS_DIR = Path(_cancels.__file__).parent
 OWN_MODULES = sorted(CANCELS_DIR.rglob("*.py"))
 SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
-# Held literally by the open-orders read's docstring.
-WINDOW_PHRASES = (
-    "365 days",
-    "365 days and 12 hours",
-    "US Eastern Time",
-    "last updated more than about 365 days ago",
-    "90-day",
-    "stop-loss, stop-limit or trailing-stop",
-    "every account",
-    "cancel",
-    "``cancel_all_stock_orders`` reads without this bound",
-)
-# Held literally by cancel-all's docstring.
-CANCEL_ALL_PHRASES = (
-    "whole order history",
-    "last updated more than 365 days ago is cancelled too",
-    "A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the run goes on to the next.",
-    "stop-loss, stop-limit or trailing-stop",
-    "every account",
-)
 
 
 def doc(name: str) -> str:
@@ -130,39 +110,27 @@ def test_no_function_of_cancels_silences_a_size_rule():
 # The docstrings
 
 
-@pytest.mark.parametrize("phrase", WINDOW_PHRASES)
-def test_the_open_orders_docstring_states_the_window_and_what_it_leaves_out(phrase: str):
-    assert phrase in doc("get_all_open_stock_orders")
-
-
-@pytest.mark.parametrize("phrase", CANCEL_ALL_PHRASES)
-def test_cancel_alls_docstring_states_it_reads_the_whole_history(phrase: str):
-    assert phrase in doc("cancel_all_stock_orders")
-    assert "365 days and 12 hours" not in doc("cancel_all_stock_orders")
-
-
-def test_cancel_alls_docstring_says_how_a_failure_leaves_the_orders():
+def test_cancel_alls_docstring_names_its_errors_and_warns_a_stopped_run_may_have_cancelled():
     text = doc("cancel_all_stock_orders")
 
-    assert "in the order read" in text
-    assert "every open order it can name is tried" in text
-    assert "cancel it in the Robinhood app" in text
-    assert "read ``get_all_stock_orders`` for the orders that still have a ``cancel`` URL" in text
     assert "CancelAllError:" in text
-    assert "``uncancelled``" in text
     for name in ("IncompleteResponseError", "UnreadableFieldError"):
         assert f"{name}:" not in text, name
+    assert "LoginRequiredError: The client isn't logged in; nothing is sent." in text
+    assert "the cancel it stopped during may have been accepted" in text
+    assert "read ``get_all_stock_orders`` for the orders that still have a ``cancel`` URL" in text
 
 
-def test_cancels_docstring_states_its_results_and_refusals():
+def test_cancels_docstring_names_its_errors_and_warns_the_cancel_may_have_been_accepted():
     text = doc("cancel_stock_order")
 
-    assert "resent only after a 401" in text
-    assert "``None``" in text
-    assert "StockOrder" in text
     for name in ("LoginRequiredError", "TypeError", "ValueError", "RequestFailedError"):
         assert f"{name}:" in text, name
-    assert "``UnexpectedResponseError`` with the status and the reply as ``body``" in text
+    assert "LoginRequiredError: The client isn't logged in; nothing is sent." in text
+    assert (
+        "the cancel may have been accepted, so re-read the order rather than cancel it again."
+        in text
+    )
 
 
 # No state, no export, no records

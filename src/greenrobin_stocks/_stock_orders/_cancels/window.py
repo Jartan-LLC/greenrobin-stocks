@@ -8,6 +8,9 @@ import datetime
 import math
 from typing import Final
 
+# 12 hours past 365 days: Eastern Time is four or five hours behind UTC, so a daylight-saving
+# change moves the Eastern day by an hour at most, and this instant stays between 365 and 366
+# Eastern days back on either side of a change.
 LOOKBACK_SECONDS: Final = 365 * 86_400 + 12 * 3_600
 
 
@@ -15,10 +18,7 @@ def window_start(now: float) -> str:
     """Return the start of the open-order window for a call made at ``now``.
 
     The window is the 365 calendar days before the call, counted in US Eastern Time, and may
-    reach back up to one day further, never less. Eastern Time is four or five hours behind
-    UTC, so a daylight-saving change between the two moments moves the Eastern day by one
-    hour at most. The UTC instant 365 days and 12 hours before ``now`` is therefore no later
-    than 365 and no earlier than 366 Eastern days back, on either side of a change.
+    reach back up to one day further, never less.
 
     Example:
         >>> window_start(1_700_000_000.0)

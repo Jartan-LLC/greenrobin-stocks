@@ -71,8 +71,7 @@ def places(value: Decimal) -> int:
         value: A finite value.
 
     Returns:
-        The number of digits after the point once trailing zeros are dropped: ``0.38000``
-        has 2, ``1.0000`` and ``1E+3`` have 0.
+        The number of digits after the point once trailing zeros are dropped.
 
     Raises:
         ValueError: ``value`` isn't finite.
@@ -103,14 +102,7 @@ def band_places(value: Decimal) -> int:
 
 
 def on_band(value: Decimal) -> bool:
-    """Tell whether a price has no more decimal places than its band takes.
-
-    Args:
-        value: A finite price.
-
-    Returns:
-        ``True`` when ``places(value) <= band_places(value)``.
-    """
+    """Tell whether a price has no more decimal places than its band takes."""
     return places(value) <= band_places(value)
 
 

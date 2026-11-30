@@ -121,20 +121,13 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]
 def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
     """Cancel every open order it can name, in the order read, each once, whatever the others do.
 
-    The orders are read from the whole history, every page before the first cancel, with no
-    open-order window, so an open order last updated before the window starts is cancelled too.
-    Only the orders :func:`is_open` finds open are built into models. An open order the model
-    can't read, with no id, or with an id that fails ``check_order_id`` can't be named in a
-    cancel: it is counted, not cancelled, and the run goes on with the rest. Given an
-    ``account_number``, every open order the model reads, one with no usable id included, must
-    then name that account, or nothing is cancelled. An order the history lists more than once
-    is cancelled, counted and returned once. Each cancel is sent with :func:`send_cancel`, so a
-    failed request and a success reply that holds no order with an id both count as a failed
-    cancel. Any other exception stops the run at once and propagates with a note saying the
-    cancel it stopped may have been accepted and counting the orders cancelled, failed, not
-    attempted and not cancellable. Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task
-    cancellation mostly arrives while a request is out, where the driver sees it and closes the
-    routine, so it carries no note.
+    The whole history is read, every page, before the first cancel, with no open-order window.
+    An open order the model can't read, with no id, or with an id ``check_order_id`` refuses is
+    counted, not cancelled. Given an ``account_number``, every open order the model reads must
+    name that account, or nothing is cancelled. Any exception but a ``RequestFailedError``
+    stops the run; an ``Exception`` is raised with a note counting each outcome. Only an
+    ``Exception`` gets the note: a ``KeyboardInterrupt`` or a task cancellation mostly arrives
+    while a request is out, where the driver closes the routine.
 
     Args:
         state: The client's state.
@@ -149,11 +142,10 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
             isn't that account's URL; ``body`` holds the order, and nothing is cancelled.
-        CancelAllError: At least one cancel raised a ``RequestFailedError``, an
-            ``UnexpectedResponseError`` for a reply that holds no order with an id included,
-            or an open order wasn't cancelled because its id or record can't be read; it is
-            raised after the last cancel, chained to the first failed cancel, or with none,
-            to an ``UnexpectedResponseError`` whose ``body`` holds the records not cancelled.
+        CancelAllError: A cancel raised a ``RequestFailedError``, or an open order couldn't be
+            named; raised after the last cancel, chained to the first failed cancel, or with
+            none, to an ``UnexpectedResponseError`` whose ``body`` holds the records not
+            cancelled.
         RequestFailedError: A page's request failed; nothing is cancelled.
     """
     items = yield from list_order_items(state, account_number=account_number)

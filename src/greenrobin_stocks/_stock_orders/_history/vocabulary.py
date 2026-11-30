@@ -96,21 +96,14 @@ def list_stock_orders(
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
-        start_date: Only orders updated at or after it, a point in time sent as
-            ``check_instant`` writes it.
+        start_date: Only orders updated at or after it, as ``list_order_items`` takes it.
 
     Returns:
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a naive
-            ``datetime`` or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing is
-            sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
-            an empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC;
-            nothing is sent.
-        RequestFailedError: A page's request failed; no partial list is returned.
-        UnreadableFieldError: An order holds a field the model can't read.
+        UnreadableFieldError: An order holds a field the model can't read. Every other error
+            is ``list_order_items``'s.
     """
     items = yield from list_order_items(state, account_number=account_number, start_date=start_date)
     return [build_stock_order(item) for item in items]
