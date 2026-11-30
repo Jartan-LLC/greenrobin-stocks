@@ -16,14 +16,19 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     GreenrobinStocksError,
+    IncompleteResponseError,
     LoginRequiredError,
+    RequestFailedError,
+    UnexpectedResponseError,
     UnknownCryptoPairError,
+    UnreadableFieldError,
     _crypto,
 )
 from greenrobin_stocks._core import ClientState
 from greenrobin_stocks._core import seam as core_seam
 from tests.conftest import HttpMock
 from tests.crypto.support import DOGE_PAIR_ID, on_client
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -149,14 +154,29 @@ def test_the_series_model_is_not_exported():
     assert not hasattr(greenrobin_stocks, "CryptoHistoricalSeries")
 
 
+# The Raises entries each read has beyond the ones every read has.
+EVERY_READ_RAISES = {LoginRequiredError, RequestFailedError, UnreadableFieldError}
+RAISED: dict[str, set[type[BaseException]]] = {
+    "load_crypto_profile": set(),
+    "get_crypto_currency_pairs": set(),
+    "get_crypto_info": {TypeError, ValueError, UnknownCryptoPairError},
+    "get_crypto_info_by_id": {TypeError, UnknownCryptoPairError},
+    "get_crypto_id": {TypeError, ValueError, UnknownCryptoPairError, IncompleteResponseError},
+    "get_crypto_quote": {TypeError, ValueError, UnknownCryptoPairError, IncompleteResponseError},
+    "get_crypto_quote_from_id": {TypeError, ValueError},
+    "get_crypto_historicals": {
+        *(TypeError, ValueError, UnknownCryptoPairError),
+        *(IncompleteResponseError, UnexpectedResponseError),
+    },
+    "get_crypto_positions": set(),
+    "get_open_crypto_positions": set(),
+}
+
+
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
 def test_each_method_documents_what_it_raises(cls: type, name: str):
-    doc = inspect.getdoc(getattr(cls, name)) or ""
-
-    assert "\nRaises:\n" in doc
-    assert "LoginRequiredError" in doc
-    assert "RequestFailedError" in doc
+    assert raised(getattr(cls, name)) == EVERY_READ_RAISES | RAISED[name]
 
 
 @pytest.mark.parametrize("name", METHODS)
