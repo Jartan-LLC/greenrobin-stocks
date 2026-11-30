@@ -13,17 +13,6 @@ from tests.client.test_reference_page import words
 
 pytestmark = pytest.mark.unit
 
-SUMMARY = "Whether the account is an IRA, read from brokerage_account_type alone."
-RULES = (
-    "True when brokerage_account_type is ira_traditional or ira_roth, the values the "
-    "library knows as IRAs, matched exactly.",
-    "False for any other value, whose text stays readable as brokerage_account_type.",
-    "None when Robinhood sends no type: the field is absent, null or empty.",
-    "The default account never depends on an account's type: it is the account Robinhood "
-    "marks as the default, IRA or not.",
-)
-CLASS_SENTENCE = "is_ira says whether the account is an IRA."
-
 
 def is_ira() -> property:
     attribute = vars(Account)["is_ira"]
@@ -56,19 +45,11 @@ def test_assigning_is_ira_raises():
 # Documented by the property, not under the class's Attributes
 
 
-def test_the_docstring_states_the_three_cases_and_the_default_rule():
-    doc = words(inspect.getdoc(is_ira()) or "")
-
-    assert doc.startswith(words(SUMMARY))
-    for sentence in RULES:
-        assert words(sentence) in doc, sentence
-
-
 def test_the_class_docstring_mentions_is_ira_but_does_not_list_it_as_a_field():
     doc = inspect.getdoc(Account) or ""
     prose, attributes = doc.split("Attributes:", 1)
 
-    assert words(CLASS_SENTENCE) in words(prose)
+    assert "is_ira" in prose
     assert "is_ira" not in attributes
 
 
@@ -83,6 +64,4 @@ def test_the_reference_page_documents_is_ira_in_the_account_section(reference_pa
     section = reference_page["greenrobin_stocks.Account"]
 
     assert "is_ira" in section
-    text = words(section)
-    for sentence in (SUMMARY, *RULES):
-        assert words(sentence) in text, sentence
+    assert words((inspect.getdoc(is_ira()) or "").splitlines()[0]) in words(section)

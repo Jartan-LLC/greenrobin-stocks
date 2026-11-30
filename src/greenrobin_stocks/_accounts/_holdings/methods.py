@@ -15,17 +15,9 @@ class SyncMethods(SyncCore):
     def build_holdings(
         self, *, account_number: str | None = None, with_dividends: bool = False
     ) -> dict[str, Holding]:
-        """Build one account's holdings in a few requests, more past a page or a batch.
+        """Build one account's holdings, each measured against that account's portfolio and cash.
 
-        With no ``account_number``, the call builds the holdings of the account Robinhood marks as
-        the default, wherever it is listed, and raises ``DefaultAccountError`` when none or several
-        are marked. With one, it builds that account's holdings. The holdings are those of one
-        account, each measured against that account's own portfolio and cash: the account is
-        resolved once, then its positions, its portfolio and their instruments are read, one
-        instruments request per 75 ids. The quotes follow, one request per 500 symbols, when a
-        holding that isn't inactive has a symbol, then the fundamentals, one request per 100
-        symbols, unless every quote names an instrument no holding has, and the dividends when
-        asked.
+        It sends a few requests, more past a page or a batch.
 
         {absent_values}
 
@@ -36,23 +28,20 @@ class SyncMethods(SyncCore):
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
-            with no symbol (a blank one, or one holding a comma, is none), or with one an
-            earlier holding has, is keyed by its instrument id.
-            ``{{}}`` when the account holds no open position.
+            with no symbol, or whose symbol an earlier holding has, is keyed by its instrument
+            id. ``{{}}`` when the account holds no open position.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
-                as the default; nothing more is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+                as the default.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
-            RequestFailedError: A request failed, a 404 for an unknown number included; no
-                holding is returned.
-            UnreadableFieldError: A value can't be read, the account's record has no number
-                or one that isn't ASCII letters and digits, even with ``account_number`` given
-                (nothing more is sent), a position has no instrument id, or two positions in
-                one instrument would be keyed alike.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            UnreadableFieldError: A value can't be read, the account's record has no number or
+                one that isn't ASCII letters and digits, a position has no instrument id, or two
+                positions in one instrument would be keyed alike.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(holdings_of_account(self._state, account_number, with_dividends))
 
@@ -60,14 +49,10 @@ class SyncMethods(SyncCore):
     def build_all_holdings(self, *, with_dividends: bool = False) -> list[Holding]:
         """Build the holdings of every account, in one call.
 
-        Every account the listing returns is covered, deactivated ones included. Each holding names
-        its account in ``account_number`` and is measured against that account's own portfolio and
-        cash. No total across accounts is computed. The listing is read, then each account's
-        positions and, for each account holding a position, its portfolio; then their
-        instruments, one request per 75 ids. The quotes follow, one request per 500 symbols,
-        when a holding that isn't inactive has a symbol, then the fundamentals, one request per
-        100 symbols, unless every quote names an instrument no holding has, and the dividends
-        once when asked.
+        Every listed account is covered, deactivated ones included. Each holding names its
+        account in ``account_number`` and is measured against that account's own portfolio and
+        cash; no total across accounts is computed. The requests grow with the accounts, and by
+        one past each page or batch.
 
         {absent_values}
 
@@ -82,11 +67,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
-            RequestFailedError: A request failed; no holding is returned.
+            RequestFailedError: A request failed.
             UnreadableFieldError: A value can't be read, a listed account has no number or one
-                that isn't ASCII letters and digits (its positions aren't read), or a
-                position has no instrument id.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                that isn't ASCII letters and digits, or a position has no instrument id.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(holdings_of_every_account(self._state, with_dividends))
 
@@ -98,17 +82,9 @@ class AsyncMethods(AsyncCore):
     async def build_holdings(
         self, *, account_number: str | None = None, with_dividends: bool = False
     ) -> dict[str, Holding]:
-        """Build one account's holdings in a few requests, more past a page or a batch.
+        """Build one account's holdings, each measured against that account's portfolio and cash.
 
-        With no ``account_number``, the call builds the holdings of the account Robinhood marks as
-        the default, wherever it is listed, and raises ``DefaultAccountError`` when none or several
-        are marked. With one, it builds that account's holdings. The holdings are those of one
-        account, each measured against that account's own portfolio and cash: the account is
-        resolved once, then its positions, its portfolio and their instruments are read, one
-        instruments request per 75 ids. The quotes follow, one request per 500 symbols, when a
-        holding that isn't inactive has a symbol, then the fundamentals, one request per 100
-        symbols, unless every quote names an instrument no holding has, and the dividends when
-        asked.
+        It sends a few requests, more past a page or a batch.
 
         {absent_values}
 
@@ -119,23 +95,20 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
-            with no symbol (a blank one, or one holding a comma, is none), or with one an
-            earlier holding has, is keyed by its instrument id.
-            ``{{}}`` when the account holds no open position.
+            with no symbol, or whose symbol an earlier holding has, is keyed by its instrument
+            id. ``{{}}`` when the account holds no open position.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
-                as the default; nothing more is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+                as the default.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
-            RequestFailedError: A request failed, a 404 for an unknown number included; no
-                holding is returned.
-            UnreadableFieldError: A value can't be read, the account's record has no number
-                or one that isn't ASCII letters and digits, even with ``account_number`` given
-                (nothing more is sent), a position has no instrument id, or two positions in
-                one instrument would be keyed alike.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            UnreadableFieldError: A value can't be read, the account's record has no number or
+                one that isn't ASCII letters and digits, a position has no instrument id, or two
+                positions in one instrument would be keyed alike.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(holdings_of_account(self._state, account_number, with_dividends))
 
@@ -143,14 +116,10 @@ class AsyncMethods(AsyncCore):
     async def build_all_holdings(self, *, with_dividends: bool = False) -> list[Holding]:
         """Build the holdings of every account, in one call.
 
-        Every account the listing returns is covered, deactivated ones included. Each holding names
-        its account in ``account_number`` and is measured against that account's own portfolio and
-        cash. No total across accounts is computed. The listing is read, then each account's
-        positions and, for each account holding a position, its portfolio; then their
-        instruments, one request per 75 ids. The quotes follow, one request per 500 symbols,
-        when a holding that isn't inactive has a symbol, then the fundamentals, one request per
-        100 symbols, unless every quote names an instrument no holding has, and the dividends
-        once when asked.
+        Every listed account is covered, deactivated ones included. Each holding names its
+        account in ``account_number`` and is measured against that account's own portfolio and
+        cash; no total across accounts is computed. The requests grow with the accounts, and by
+        one past each page or batch.
 
         {absent_values}
 
@@ -165,11 +134,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
-            RequestFailedError: A request failed; no holding is returned.
+            RequestFailedError: A request failed.
             UnreadableFieldError: A value can't be read, a listed account has no number or one
-                that isn't ASCII letters and digits (its positions aren't read), or a
-                position has no instrument id.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                that isn't ASCII letters and digits, or a position has no instrument id.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(holdings_of_every_account(self._state, with_dividends))
 

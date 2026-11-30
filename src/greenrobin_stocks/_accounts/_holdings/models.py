@@ -38,17 +38,17 @@ def write_absent_values(owner: object) -> None:
 class Holding(Model):
     """One holding of one account: a position joined with its instrument and market data.
 
-    The library computes it, from the position, its instrument, its quote and
-    fundamentals, and its own account's portfolio and cash. Its ``.raw`` holds the
-    holding's values under the field names below, numbers as written decimal strings, and
-    no key for an absent value. Every field may be ``None``.
+    The library computes it from the position, its instrument, its quote and fundamentals,
+    and its own account's portfolio and cash. Its ``.raw`` holds the values under the field
+    names below, numbers as written decimal strings, with no key for an absent value. Every
+    field may be ``None``.
 
     {absent_values}
 
     Attributes:
         symbol: The stock's ticker, as the position or its instrument gives it; ``None``
-            when neither gives one that isn't blank and holds no comma, and the holding is
-            keyed by its instrument id.
+            when neither gives one that is non-blank and comma-free, and the holding is
+            then keyed by its instrument id.
         account_number: The number of the account the holding belongs to, as the
             account's record gives it.
         instrument_state: The instrument's state, such as ``"active"`` or ``"unlisted"``;
@@ -62,10 +62,9 @@ class Holding(Model):
         equity: The holding's value: ``quantity`` times ``price``.
         equity_change: The gain or loss: ``equity`` less ``quantity`` times
             ``average_buy_price``.
-        percent_change: The price change against ``average_buy_price``, in percent;
-            ``None`` when ``average_buy_price`` is ``0``.
+        percent_change: The price change against ``average_buy_price``, in percent.
         intraday_percent_change: The price change against the average price paid today,
-            in percent; ``None`` when that price is ``0``.
+            in percent.
         percentage: The holding's ``equity`` as a percentage of its account's total equity
             less cash. Total equity is the larger of the portfolio's ``equity`` and
             ``extended_hours_equity``; cash is the account's ``cash`` plus its

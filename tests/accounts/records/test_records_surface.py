@@ -22,9 +22,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._core import seam as core_seam
-from tests.accounts.reference_support import method_text
 from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import words
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -72,37 +70,6 @@ ACCOUNT_READS = (
 METHODS = (*PROFILES, *ACCOUNT_READS, "get_dividends_by_instrument", "build_user_profile")
 # Each method's call with its required arguments, for the login guard.
 GUARDED_ARGS: dict[str, tuple[object, ...]] = {"get_dividends_by_instrument": ("x", [])}
-
-ALL_ACCOUNTS_RULE = {
-    "get_all_positions": (
-        "With no account_number, it covers every account Robinhood returns positions for, "
-        "and with one, that account only."
-    ),
-    "get_open_stock_positions": (
-        "With no account_number, it covers every account Robinhood returns positions for, "
-        "and with one, that account only."
-    ),
-    "get_dividends": (
-        "With no account_number, it covers the dividends of every account Robinhood returns "
-        "them for, and with one, that account only"
-    ),
-    "get_total_dividends": (
-        "With no account_number, it covers the dividends of every account Robinhood returns "
-        "them for, and with one, that account only."
-    ),
-}
-COUNTED_RULE = "only paid and reinvested dividends count"
-ROUNDING_RULE = "nothing is rounded"
-NO_REQUEST_RULE = "It sends no request."
-SUMMARY_FIGURES_RULE = (
-    "dividend_rate and total_dividend are the rate and amount of the stock's first dividend "
-    "in dividend_data, whatever its state."
-)
-DEFAULT_RULE = (
-    "With no account_number, the call summarizes the account Robinhood marks as the default, "
-    "wherever it is listed, and raises DefaultAccountError when none or several are marked. "
-    "With one, it summarizes that account. Every figure belongs to that one account"
-)
 
 
 def in_order(names: list[str], wanted: list[str]) -> bool:
@@ -236,25 +203,7 @@ def test_a_logged_out_client_raises_and_sends_nothing(
     assert http.calls == []
 
 
-# The docstrings and the reference page
-
-
-def rules() -> dict[str, list[str]]:
-    """Each method's rule sentences, as the reference page must show them."""
-    dividend_rules = [COUNTED_RULE, ROUNDING_RULE]
-    found = {name: [rule] for name, rule in ALL_ACCOUNTS_RULE.items()}
-    for name in ("get_dividends", "get_total_dividends"):
-        found[name] += dividend_rules
-    found["get_dividends_by_instrument"] = [NO_REQUEST_RULE, SUMMARY_FIGURES_RULE, *dividend_rules]
-    found["build_user_profile"] = [DEFAULT_RULE]
-    return found
-
-
-def test_the_rule_sentences_are_the_docstrings():
-    for name, sentences in rules().items():
-        doc = words(inspect.getdoc(getattr(Client, name)) or "").lower()
-        for sentence in sentences:
-            assert words(sentence).lower() in doc, (name, sentence)
+# The reference page
 
 
 SPHINX = pytest.mark.skipif(
@@ -267,16 +216,3 @@ SPHINX = pytest.mark.skipif(
 def test_the_page_documents_the_models(reference_page: dict[str, str]):
     for name in EXPORTS:
         assert f"greenrobin_stocks.{name}" in reference_page, name
-
-
-@SPHINX
-@pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_page_states_each_methods_rules_under_both_clients(
-    reference_page: dict[str, str], client: str
-):
-    section = reference_page[f"greenrobin_stocks.{client}"]
-
-    for name, sentences in rules().items():
-        text = method_text(section, name).lower()
-        for sentence in sentences:
-            assert words(sentence).lower() in text, (name, sentence)

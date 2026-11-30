@@ -57,8 +57,8 @@ class SyncMethods(SyncCore):
         Raises:
             UnreadableFieldError: The answer isn't an object, or holds a value the model
                 can't read.
-            RequestFailedError: The request failed.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_profile(self._state, USER, UserProfile))
 
@@ -72,8 +72,8 @@ class SyncMethods(SyncCore):
         Raises:
             UnreadableFieldError: The answer isn't an object, or holds a value the model
                 can't read.
-            RequestFailedError: The request failed.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_profile(self._state, BASIC_INFO, BasicProfile))
 
@@ -87,8 +87,8 @@ class SyncMethods(SyncCore):
         Raises:
             UnreadableFieldError: The answer isn't an object, or holds a value the model
                 can't read.
-            RequestFailedError: The request failed.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_profile(self._state, INVESTMENT_PROFILE, InvestmentProfile))
 
@@ -102,8 +102,8 @@ class SyncMethods(SyncCore):
         Raises:
             UnreadableFieldError: The answer isn't an object, or holds a value the model
                 can't read.
-            RequestFailedError: The request failed.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_profile(self._state, ADDITIONAL_INFO, SecurityProfile))
 
@@ -121,14 +121,13 @@ class SyncMethods(SyncCore):
             Every position, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A position holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A page's request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_all_positions(self._state, account_number))
 
@@ -146,14 +145,13 @@ class SyncMethods(SyncCore):
             Every open position, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A position holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A page's request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_open_positions(self._state, account_number))
 
@@ -161,64 +159,50 @@ class SyncMethods(SyncCore):
     def get_dividends(self, *, account_number: str | None = None) -> list[Dividend]:
         """Read every dividend, of every state, reading every page.
 
-        With no ``account_number``, it covers the dividends of every account Robinhood
-        returns them for, and with one, that account only, told by each dividend's own
-        account: another account's dividend holding a value its model can't read doesn't
-        fail the call, but one whose account can't be told does. Every state is returned;
-        only paid and reinvested dividends count toward a total, and nothing is rounded.
-
         Args:
-            account_number: The account to keep, or ``None`` for every account.
+            account_number: The account to keep, or ``None`` for every account. It isn't
+                checked against the account listing and is matched exactly, letter case
+                included, so a mistyped number gives ``[]`` rather than an error.
 
         Returns:
-            The dividends, in Robinhood's order; ``[]`` when there is none. A well-formed
-            ``account_number`` that no dividend names, a mistyped one included, also gives
-            ``[]``: the number isn't checked against the account listing. It is matched
-            exactly, so one in another letter case than Robinhood writes it names no dividend.
+            The dividends, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A dividend returned holds a value its model can't read
                 or, with ``account_number``, any dividend names no account.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A page's request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(account_dividends(self._state, account_number))
 
     @requires_login
     def get_total_dividends(self, *, account_number: str | None = None) -> Decimal:
-        """Add up the dividends paid, exactly, reading every page.
+        """Add up the paid and reinvested dividends, exactly, reading every page.
 
-        With no ``account_number``, it covers the dividends of every account Robinhood
-        returns them for, and with one, that account only. Only paid and reinvested
-        dividends count, and nothing is rounded: the total is the exact sum of their
-        amounts. With one, another account's dividend holding a value its model can't read
-        doesn't fail the call, but one whose account can't be told does.
+        Other states, such as ``"pending"``, don't count, and nothing is rounded.
 
         Args:
-            account_number: The account to total, or ``None`` for every account.
+            account_number: The account to total, or ``None`` for every account. It isn't
+                checked against the account listing and is matched exactly, letter case
+                included, so a mistyped number gives ``Decimal(0)`` rather than an error.
 
         Returns:
-            The exact total; ``Decimal(0)`` when no dividend counts. A well-formed
-            ``account_number`` that no dividend names, a mistyped one included, also gives
-            ``Decimal(0)``: the number isn't checked against the account listing. It is matched
-            exactly, so one in another letter case than Robinhood writes it names no dividend.
+            The exact total; ``Decimal(0)`` when no dividend counts.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A dividend totalled holds a value its model can't read, a
                 paid or reinvested one has no amount or, with ``account_number``, any
                 dividend names no account.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A page's request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(account_dividend_total(self._state, account_number))
 
@@ -228,10 +212,7 @@ class SyncMethods(SyncCore):
     ) -> DividendSummary | None:
         """Compute one stock's dividend figures from the dividends ``get_dividends`` read.
 
-        It sends no request. ``dividend_rate`` and ``total_dividend`` are the rate and
-        amount of the stock's first dividend in ``dividend_data``, whatever its state.
-        ``amount_paid_to_date`` is the sum of the stock's dividends: only paid and
-        reinvested dividends count, and nothing is rounded.
+        It sends no request. ``DividendSummary`` says how each figure is computed.
 
         Args:
             instrument: The stock's instrument URL.
@@ -252,40 +233,27 @@ class SyncMethods(SyncCore):
     def build_user_profile(self, *, account_number: str | None = None) -> AccountSummary:
         """Summarize one account: its equity, cash and dividend total.
 
-        With no ``account_number``, the call summarizes the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it summarizes that account. Every figure belongs to
-        that one account: the account is resolved once, then its portfolio and dividends are
-        read. Only paid and reinvested dividends count, and nothing is rounded.
-
         Args:
             account_number: The account's number, or ``None`` for the default account.
 
         Returns:
-            The account's summary.
+            The account's summary; ``AccountSummary`` says where each figure comes from.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; nothing more is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+                marked as the default.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A value can't be read, the account's record has no number
-                or one that isn't ASCII letters and digits, even with ``account_number``
-                given (nothing more is sent), or a dividend names no account.
-            RequestFailedError: A request failed, a 404 for an unknown number included.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                or one that isn't ASCII letters and digits, or a dividend names no account.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(account_summary(self._state, account_number))
 
     @requires_login
     def get_day_trades(self, *, account_number: str | None = None) -> DayTradeHistory:
         """Read one account's recent day trades, stocks and options apart.
-
-        With no ``account_number``, the call reads the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account. The account is resolved once,
-        then its day trades are read with one request.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -295,15 +263,13 @@ class SyncMethods(SyncCore):
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no day-trade request is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+                marked as the default.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A value can't be read, or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits; no
-                day-trade request is sent for that.
-            RequestFailedError: A request failed, a 404 for an unknown number included.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                default account has no number or one that isn't ASCII letters and digits.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_day_trades(self._state, account_number))
 
@@ -311,8 +277,7 @@ class SyncMethods(SyncCore):
     def get_margin_calls(self, *, symbol: str | None = None) -> list[MarginCall]:
         """Read every margin call, or one stock's, reading every page.
 
-        It covers every account. With a symbol, the symbol is looked up once, and the call
-        raises ``UnknownSymbolError`` for an unknown symbol, sending no margin-call request.
+        It covers every account.
 
         Args:
             symbol: The stock's symbol, or ``None`` for every stock; trimmed and
@@ -322,15 +287,14 @@ class SyncMethods(SyncCore):
             Every margin call, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            UnknownSymbolError: Robinhood doesn't know ``symbol``; no margin-call request
-                is sent.
-            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know ``symbol``.
+            TypeError: ``symbol`` isn't a ``str``.
+            ValueError: ``symbol`` is empty after trimming.
             UnreadableFieldError: A margin call isn't an object.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_margin_calls(self._state, symbol))
 
@@ -338,12 +302,8 @@ class SyncMethods(SyncCore):
     def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
         """Read one stock's open tax lots in one account, reading every page.
 
-        With no ``account_number``, the call reads the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account. It sends the stock's latest
-        price, which Robinhood requires: written with 2 decimal places at or above $1 and 4
-        below, rounded half up. The account is resolved, then the symbol's instrument and
-        latest price are read, then the lots.
+        It reads the stock's latest price before the lots, as Robinhood requires the price
+        with the lots request.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -354,20 +314,19 @@ class SyncMethods(SyncCore):
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no tax-lot request is sent.
-            UnknownSymbolError: Robinhood doesn't know ``symbol``; no tax-lot request is
-                sent.
-            IncompleteResponseError: The quote has no price; no tax-lot request is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
+                marked as the default.
+            UnknownSymbolError: Robinhood doesn't know ``symbol``.
+            IncompleteResponseError: The quote has no price.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``.
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
-                ASCII letters and digits only; nothing is sent.
+                ASCII letters and digits only.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits; no tax-lot request is sent for that.
+                letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_open_lots(self._state, symbol, account_number))
 
@@ -376,10 +335,6 @@ class SyncMethods(SyncCore):
         self, order_id: str, *, account_number: str | None = None
     ) -> list[SelectedTaxLot]:
         """Read the tax lots one sell order selected, reading every page.
-
-        With no ``account_number``, the call reads the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account.
 
         Args:
             order_id: The order's id.
@@ -390,18 +345,18 @@ class SyncMethods(SyncCore):
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no tax-lot request is sent.
-            TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
+                marked as the default.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
-                digits only; nothing is sent.
+                digits only.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits; no tax-lot request is sent for that.
+                letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_order_lots(self._state, order_id, account_number, SelectedTaxLot))
 
@@ -411,11 +366,8 @@ class SyncMethods(SyncCore):
     ) -> list[ClosedTaxLot]:
         """Read the tax lots one sell order closed, reading every page.
 
-        With no ``account_number``, the call reads the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account. Upstream robin_stocks PR 1648
-        reports that the closed lots are empty until the order settles. No response from
-        this endpoint has been checked yet.
+        Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
+        settles. No response from this endpoint has been checked yet.
 
         Args:
             order_id: The order's id.
@@ -426,18 +378,18 @@ class SyncMethods(SyncCore):
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no tax-lot request is sent.
-            TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
+                marked as the default.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
-                digits only; nothing is sent.
+                digits only.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits; no tax-lot request is sent for that.
+                letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))
 
@@ -455,8 +407,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             UnreadableFieldError: The answer isn't an object, or holds a value the model
                 can't read.
-            RequestFailedError: The request failed.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_profile(self._state, USER, UserProfile))
 
@@ -470,8 +422,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             UnreadableFieldError: The answer isn't an object, or holds a value the model
                 can't read.
-            RequestFailedError: The request failed.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_profile(self._state, BASIC_INFO, BasicProfile))
 
@@ -485,8 +437,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             UnreadableFieldError: The answer isn't an object, or holds a value the model
                 can't read.
-            RequestFailedError: The request failed.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_profile(self._state, INVESTMENT_PROFILE, InvestmentProfile))
 
@@ -500,8 +452,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             UnreadableFieldError: The answer isn't an object, or holds a value the model
                 can't read.
-            RequestFailedError: The request failed.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_profile(self._state, ADDITIONAL_INFO, SecurityProfile))
 
@@ -519,14 +471,13 @@ class AsyncMethods(AsyncCore):
             Every position, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A position holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A page's request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_all_positions(self._state, account_number))
 
@@ -546,14 +497,13 @@ class AsyncMethods(AsyncCore):
             Every open position, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A position holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A page's request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_open_positions(self._state, account_number))
 
@@ -561,64 +511,50 @@ class AsyncMethods(AsyncCore):
     async def get_dividends(self, *, account_number: str | None = None) -> list[Dividend]:
         """Read every dividend, of every state, reading every page.
 
-        With no ``account_number``, it covers the dividends of every account Robinhood
-        returns them for, and with one, that account only, told by each dividend's own
-        account: another account's dividend holding a value its model can't read doesn't
-        fail the call, but one whose account can't be told does. Every state is returned;
-        only paid and reinvested dividends count toward a total, and nothing is rounded.
-
         Args:
-            account_number: The account to keep, or ``None`` for every account.
+            account_number: The account to keep, or ``None`` for every account. It isn't
+                checked against the account listing and is matched exactly, letter case
+                included, so a mistyped number gives ``[]`` rather than an error.
 
         Returns:
-            The dividends, in Robinhood's order; ``[]`` when there is none. A well-formed
-            ``account_number`` that no dividend names, a mistyped one included, also gives
-            ``[]``: the number isn't checked against the account listing. It is matched
-            exactly, so one in another letter case than Robinhood writes it names no dividend.
+            The dividends, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A dividend returned holds a value its model can't read
                 or, with ``account_number``, any dividend names no account.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A page's request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(account_dividends(self._state, account_number))
 
     @requires_login
     async def get_total_dividends(self, *, account_number: str | None = None) -> Decimal:
-        """Add up the dividends paid, exactly, reading every page.
+        """Add up the paid and reinvested dividends, exactly, reading every page.
 
-        With no ``account_number``, it covers the dividends of every account Robinhood
-        returns them for, and with one, that account only. Only paid and reinvested
-        dividends count, and nothing is rounded: the total is the exact sum of their
-        amounts. With one, another account's dividend holding a value its model can't read
-        doesn't fail the call, but one whose account can't be told does.
+        Other states, such as ``"pending"``, don't count, and nothing is rounded.
 
         Args:
-            account_number: The account to total, or ``None`` for every account.
+            account_number: The account to total, or ``None`` for every account. It isn't
+                checked against the account listing and is matched exactly, letter case
+                included, so a mistyped number gives ``Decimal(0)`` rather than an error.
 
         Returns:
-            The exact total; ``Decimal(0)`` when no dividend counts. A well-formed
-            ``account_number`` that no dividend names, a mistyped one included, also gives
-            ``Decimal(0)``: the number isn't checked against the account listing. It is matched
-            exactly, so one in another letter case than Robinhood writes it names no dividend.
+            The exact total; ``Decimal(0)`` when no dividend counts.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A dividend totalled holds a value its model can't read, a
                 paid or reinvested one has no amount or, with ``account_number``, any
                 dividend names no account.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A page's request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(account_dividend_total(self._state, account_number))
 
@@ -628,10 +564,7 @@ class AsyncMethods(AsyncCore):
     ) -> DividendSummary | None:
         """Compute one stock's dividend figures from the dividends ``get_dividends`` read.
 
-        It sends no request. ``dividend_rate`` and ``total_dividend`` are the rate and
-        amount of the stock's first dividend in ``dividend_data``, whatever its state.
-        ``amount_paid_to_date`` is the sum of the stock's dividends: only paid and
-        reinvested dividends count, and nothing is rounded.
+        It sends no request. ``DividendSummary`` says how each figure is computed.
 
         Args:
             instrument: The stock's instrument URL.
@@ -652,40 +585,27 @@ class AsyncMethods(AsyncCore):
     async def build_user_profile(self, *, account_number: str | None = None) -> AccountSummary:
         """Summarize one account: its equity, cash and dividend total.
 
-        With no ``account_number``, the call summarizes the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it summarizes that account. Every figure belongs to
-        that one account: the account is resolved once, then its portfolio and dividends are
-        read. Only paid and reinvested dividends count, and nothing is rounded.
-
         Args:
             account_number: The account's number, or ``None`` for the default account.
 
         Returns:
-            The account's summary.
+            The account's summary; ``AccountSummary`` says where each figure comes from.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; nothing more is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+                marked as the default.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A value can't be read, the account's record has no number
-                or one that isn't ASCII letters and digits, even with ``account_number``
-                given (nothing more is sent), or a dividend names no account.
-            RequestFailedError: A request failed, a 404 for an unknown number included.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                or one that isn't ASCII letters and digits, or a dividend names no account.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(account_summary(self._state, account_number))
 
     @requires_login
     async def get_day_trades(self, *, account_number: str | None = None) -> DayTradeHistory:
         """Read one account's recent day trades, stocks and options apart.
-
-        With no ``account_number``, the call reads the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account. The account is resolved once,
-        then its day trades are read with one request.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -695,15 +615,13 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no day-trade request is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
-                sent.
+                marked as the default.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A value can't be read, or, without ``account_number``, the
-                default account has no number or one that isn't ASCII letters and digits; no
-                day-trade request is sent for that.
-            RequestFailedError: A request failed, a 404 for an unknown number included.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                default account has no number or one that isn't ASCII letters and digits.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_day_trades(self._state, account_number))
 
@@ -711,8 +629,7 @@ class AsyncMethods(AsyncCore):
     async def get_margin_calls(self, *, symbol: str | None = None) -> list[MarginCall]:
         """Read every margin call, or one stock's, reading every page.
 
-        It covers every account. With a symbol, the symbol is looked up once, and the call
-        raises ``UnknownSymbolError`` for an unknown symbol, sending no margin-call request.
+        It covers every account.
 
         Args:
             symbol: The stock's symbol, or ``None`` for every stock; trimmed and
@@ -722,15 +639,14 @@ class AsyncMethods(AsyncCore):
             Every margin call, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            UnknownSymbolError: Robinhood doesn't know ``symbol``; no margin-call request
-                is sent.
-            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know ``symbol``.
+            TypeError: ``symbol`` isn't a ``str``.
+            ValueError: ``symbol`` is empty after trimming.
             UnreadableFieldError: A margin call isn't an object.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_margin_calls(self._state, symbol))
 
@@ -738,12 +654,8 @@ class AsyncMethods(AsyncCore):
     async def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
         """Read one stock's open tax lots in one account, reading every page.
 
-        With no ``account_number``, the call reads the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account. It sends the stock's latest
-        price, which Robinhood requires: written with 2 decimal places at or above $1 and 4
-        below, rounded half up. The account is resolved, then the symbol's instrument and
-        latest price are read, then the lots.
+        It reads the stock's latest price before the lots, as Robinhood requires the price
+        with the lots request.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -754,20 +666,19 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no tax-lot request is sent.
-            UnknownSymbolError: Robinhood doesn't know ``symbol``; no tax-lot request is
-                sent.
-            IncompleteResponseError: The quote has no price; no tax-lot request is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
+                marked as the default.
+            UnknownSymbolError: Robinhood doesn't know ``symbol``.
+            IncompleteResponseError: The quote has no price.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``.
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
-                ASCII letters and digits only; nothing is sent.
+                ASCII letters and digits only.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits; no tax-lot request is sent for that.
+                letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_open_lots(self._state, symbol, account_number))
 
@@ -776,10 +687,6 @@ class AsyncMethods(AsyncCore):
         self, order_id: str, *, account_number: str | None = None
     ) -> list[SelectedTaxLot]:
         """Read the tax lots one sell order selected, reading every page.
-
-        With no ``account_number``, the call reads the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account.
 
         Args:
             order_id: The order's id.
@@ -790,18 +697,18 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no tax-lot request is sent.
-            TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
+                marked as the default.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
-                digits only; nothing is sent.
+                digits only.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits; no tax-lot request is sent for that.
+                letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(
             read_order_lots(self._state, order_id, account_number, SelectedTaxLot)
@@ -813,11 +720,8 @@ class AsyncMethods(AsyncCore):
     ) -> list[ClosedTaxLot]:
         """Read the tax lots one sell order closed, reading every page.
 
-        With no ``account_number``, the call reads the account Robinhood marks as the
-        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account. Upstream robin_stocks PR 1648
-        reports that the closed lots are empty until the order settles. No response from
-        this endpoint has been checked yet.
+        Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
+        settles. No response from this endpoint has been checked yet.
 
         Args:
             order_id: The order's id.
@@ -828,17 +732,17 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no tax-lot request is sent.
-            TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
+                marked as the default.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
-                digits only; nothing is sent.
+                digits only.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits; no tax-lot request is sent for that.
+                letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; no partial list is returned.
-            RequestFailedError: A request failed; no partial list is returned.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))

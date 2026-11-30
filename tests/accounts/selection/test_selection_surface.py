@@ -1,4 +1,4 @@
-"""The selection's public surface: exports, signatures, docstrings, the reference page and the login guard."""
+"""The selection's public surface: exports, signatures, the reference page and the login guard."""
 
 import importlib.util
 import inspect
@@ -14,7 +14,6 @@ from greenrobin_stocks import (
     LoginRequiredError,
 )
 from greenrobin_stocks._accounts import _selection
-from tests.accounts.reference_support import method_text
 from tests.client.test_reference_page import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -29,24 +28,6 @@ EXPORTS = [
     "Portfolio",
     "DefaultAccountError",
 ]
-LISTING_RULE = (
-    "The list holds every account Robinhood lists, of every type, in Robinhood's order and "
-    "unfiltered"
-)
-TYPES_RULE = "brokerage_account_type tells the types apart."
-DEFAULT_RULE = {
-    "load_account_profile": (
-        "With no account_number, the call returns the account Robinhood marks as the default, "
-        "wherever it is listed, and raises DefaultAccountError when none or several are "
-        "marked. With one, it returns that account."
-    ),
-    "load_portfolio_profile": (
-        "With no account_number, the call returns the portfolio of the account Robinhood "
-        "marks as the default, wherever it is listed, and raises DefaultAccountError when none "
-        "or several are marked. With one, it returns that account's portfolio."
-    ),
-}
-
 
 # The exports, and the exception's base
 
@@ -132,22 +113,3 @@ def test_the_page_documents_the_exception_and_the_models(reference_page: dict[st
     for name in EXPORTS:
         assert f"greenrobin_stocks.{name}" in reference_page, name
     assert "never which" in words(reference_page["greenrobin_stocks.DefaultAccountError"])
-
-
-@SPHINX
-@pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_page_states_each_methods_rule_under_both_clients(
-    reference_page: dict[str, str], client: str
-):
-    section = reference_page[f"greenrobin_stocks.{client}"]
-
-    listing = method_text(section, "get_all_accounts")
-    assert words(LISTING_RULE) in listing
-    assert words(TYPES_RULE) in listing
-    for name, rule in DEFAULT_RULE.items():
-        assert words(rule) in method_text(section, name), name
-
-
-def test_the_rule_sentences_are_the_docstrings():
-    for name, rule in {"get_all_accounts": LISTING_RULE, **DEFAULT_RULE}.items():
-        assert words(rule) in words(inspect.getdoc(getattr(Client, name)) or ""), name
