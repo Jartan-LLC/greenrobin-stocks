@@ -946,6 +946,7 @@ class SyncMethods(SyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
                 a digit or ``-``.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an order id it doesn't know.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_order(self._state, order_id))
@@ -1921,6 +1922,7 @@ class AsyncMethods(AsyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
                 a digit or ``-``.
             RequestFailedError: A request failed.
+            RequestRefusedError: Robinhood answers 404 for an order id it doesn't know.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_order(self._state, order_id))

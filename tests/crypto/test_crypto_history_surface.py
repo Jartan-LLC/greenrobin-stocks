@@ -20,6 +20,7 @@ from greenrobin_stocks import (
     CryptoOrder,
     LoginRequiredError,
     RequestFailedError,
+    RequestRefusedError,
     UnreadableFieldError,
     _crypto,
 )
@@ -155,7 +156,7 @@ def doc_of(mixin: type, name: str) -> str:
 RAISED: dict[str, set[type[BaseException]]] = {
     "get_all_crypto_orders": set(),
     "get_all_open_crypto_orders": set(),
-    "get_crypto_order_info": {TypeError, ValueError},
+    "get_crypto_order_info": {TypeError, ValueError, RequestRefusedError},
     "cancel_crypto_order": {TypeError, ValueError},
     "cancel_all_crypto_orders": {CancelAllError},
 }
