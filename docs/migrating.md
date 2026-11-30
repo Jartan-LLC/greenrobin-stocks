@@ -79,7 +79,10 @@ Read the rules for the calls your code makes.
   [Put the symbol first in option spreads](#put-the-symbol-first-in-option-spreads),
   [Read option market data as a flat list](#read-option-market-data-as-a-flat-list).
 - **Crypto**: [Pass side after the amount to order_crypto](#pass-side-after-the-amount-to-order_crypto),
-  [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again).
+  [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again),
+  [Pass gtc to keep an order open after the close](#pass-gtc-to-keep-an-order-open-after-the-close),
+  [Decide what to do with a price or quantity off its increment](#decide-what-to-do-with-a-price-or-quantity-off-its-increment),
+  [Expect open-order reads to cover 365 days and cancel-all to try every open order](#expect-open-order-reads-to-cover-365-days-and-cancel-all-to-try-every-open-order).
 - **Bank transfers**:
   [Pass transfer amounts with two decimal places and the bank account URL](#pass-transfer-amounts-with-two-decimal-places-and-the-bank-account-url),
   [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again).
