@@ -246,8 +246,11 @@ class CancelAllError(RequestFailedError):
     record can't be read isn't cancelled but counted in ``uncancelled``, and the others are
     still cancelled: cancel it in the Robinhood app. A cancel that timed out, lost its
     connection or got a 5xx or an answer the call can't read after it was sent may still have
-    gone through: read the open orders, or for stock orders ``get_all_stock_orders``, to see
-    what is left.
+    gone through: call the cancel-all again to cancel the rest, or read ``get_all_stock_orders``
+    or ``get_all_option_orders`` for the orders that still have a cancel URL (``cancel`` on a
+    stock order, ``cancel_url`` on an option order); that read raises ``UnreadableFieldError``
+    if any order in the history can't be read. For a crypto cancel-all, read the open orders,
+    which cover the whole history.
 
     When a cancel failed, the exception the first failed cancel raised is the ``__cause__``,
     and ``method``, ``url``, ``status`` and ``body`` are its: the cancel's own, or the session
