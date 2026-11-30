@@ -6,6 +6,7 @@ the convention, and the two clients' parity.
 
 import dataclasses
 import inspect
+import re
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -140,7 +141,7 @@ def doc_of(mixin: type, name: str) -> str:
     return " ".join((inspect.getdoc(getattr(mixin, name)) or "").split())
 
 
-# The Raises entries each method has beyond the two every method has.
+# The Raises entries each method has beyond the ones every method has.
 RAISED: dict[str, tuple[str, ...]] = {
     "get_all_crypto_orders": (),
     "get_all_open_crypto_orders": (),
@@ -148,9 +149,11 @@ RAISED: dict[str, tuple[str, ...]] = {
     "cancel_crypto_order": ("TypeError:", "ValueError:"),
     "cancel_all_crypto_orders": ("CancelAllError:",),
 }
-# The cancel's warnings: a refused input sends nothing, and an unreadable reply may follow a
-# cancel Robinhood accepted.
-CANCEL_WARNINGS = ("nothing is sent", "Robinhood may have cancelled the order")
+# Each cancel's Raises entries for a call refused before anything is sent.
+REFUSED_BEFORE_SENDING: dict[str, tuple[str, ...]] = {
+    "cancel_crypto_order": ("LoginRequiredError", "TypeError", "ValueError"),
+    "cancel_all_crypto_orders": ("LoginRequiredError",),
+}
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
@@ -172,11 +175,18 @@ def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
-def test_the_cancel_docstring_keeps_its_warnings(mixin: type):
-    doc = doc_of(mixin, "cancel_crypto_order")
+@pytest.mark.parametrize("name", REFUSED_BEFORE_SENDING)
+def test_each_cancel_says_a_refused_call_sends_nothing(mixin: type, name: str):
+    raises = doc_of(mixin, name).split(" Raises: ", maxsplit=1)[1]
 
-    for warning in CANCEL_WARNINGS:
-        assert warning in doc, warning
+    for error in REFUSED_BEFORE_SENDING[name]:
+        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
+        assert re.search(rf"\b{error}: [^:]*; nothing is sent\.", raises), error
+
+
+@pytest.mark.parametrize("mixin", MIXINS)
+def test_the_cancel_docstring_warns_that_robinhood_may_have_cancelled_the_order(mixin: type):
+    assert "Robinhood may have cancelled the order" in doc_of(mixin, "cancel_crypto_order")
 
 
 @pytest.mark.parametrize("name", METHODS)
