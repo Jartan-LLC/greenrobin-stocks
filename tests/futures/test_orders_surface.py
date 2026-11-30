@@ -46,6 +46,8 @@ REFUSED_BEFORE_SENDING = {
     "UnreadableFieldError": "no cancel is sent.",
     "IncompleteResponseError": "no cancel is sent.",
 }
+# The cancel's warning, in its UnexpectedResponseError entry, that the cancel may have been accepted.
+MAY_HAVE_BEEN_ACCEPTED = "The cancel may have been accepted;"
 # The cancel's warnings before its sections: a real order, and read before cancelling again.
 CANCEL_WARNINGS = (
     "acts on a real order: there is no sandbox.",
@@ -167,7 +169,7 @@ def test_the_cancel_docstring_keeps_its_safety_sentences(cls: type[Client] | typ
 
     for name, ending in REFUSED_BEFORE_SENDING.items():
         assert found[name].endswith(ending), name
-    assert "The cancel may have been accepted;" in found["UnexpectedResponseError"]
+    assert MAY_HAVE_BEEN_ACCEPTED in found["UnexpectedResponseError"]
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
