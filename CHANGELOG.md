@@ -214,7 +214,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   (`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`) before placing it
   again, since an order that filled is no longer open. For a deposit or withdrawal, read the
   bank transfers. A failure after the request was sent, other than a 4xx refusal, says so in a
-  note (`__notes__`, printed with the traceback) or in its message.
+  note (`__notes__`, printed with the traceback) or in its message. The migration guide's rule
+  [look before sending an order or transfer again] gives the check as code.
 - Breaking: a call that looks up what you name raises when nothing matches:
   `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
   option, `NoTradableChainError` for a symbol without an option chain,
@@ -517,6 +518,7 @@ what to change.
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main
 [migration guide]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html
 [renamed and removed names]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html#renamed-and-removed-names
+[look before sending an order or transfer again]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html#look-before-sending-an-order-or-transfer-again
 [authentication guide]: https://jartan-llc.github.io/greenrobin-stocks/authentication.html
 [error handling]: https://jartan-llc.github.io/greenrobin-stocks/error-handling.html
 [examples]: https://jartan-llc.github.io/greenrobin-stocks/examples.html
