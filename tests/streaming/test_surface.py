@@ -22,13 +22,18 @@ from greenrobin_stocks import (
     AsyncQuoteStream,
     Client,
     GreenrobinStocksError,
+    IncompleteResponseError,
+    LoginRequiredError,
     QuoteStream,
     QuoteStreamEndedError,
     QuoteStreamError,
     QuoteStreamTimeoutError,
+    RequestFailedError,
     StockQuoteUpdate,
+    UnexpectedResponseError,
     UnknownQuoteSymbolsError,
     UnknownSymbolError,
+    UnreadableFieldError,
     _streaming,
 )
 from greenrobin_stocks._core import MAX_MESSAGE_BYTES, REMOVED_NAMES, ClientState
@@ -36,6 +41,7 @@ from greenrobin_stocks._market_data import Symbols
 from greenrobin_stocks._models.base import Model, declared_fields
 from greenrobin_stocks._streaming.protocol import KEEPALIVE_TIMEOUT, SILENT_SECONDS
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -208,6 +214,28 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name(module: str):
     assert defined.isdisjoint(REMOVED_NAMES)
     assert set(EXPORTS).isdisjoint(REMOVED_NAMES)
     assert "stream_quotes" not in REMOVED_NAMES
+
+
+# The Raises section names what the call raises, by entry name only
+
+STREAM_QUOTES_RAISES = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    UnknownQuoteSymbolsError,
+    IncompleteResponseError,
+    UnreadableFieldError,
+    UnexpectedResponseError,
+    RequestFailedError,
+    QuoteStreamEndedError,
+}
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_raises_section_names_each_exception_the_call_raises(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert raised(cls.stream_quotes) == STREAM_QUOTES_RAISES
 
 
 # The bounds the prose repeats are the protocol's own
