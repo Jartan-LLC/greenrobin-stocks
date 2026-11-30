@@ -118,8 +118,10 @@ class SyncMethods(SyncCore):
             ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
                 empty; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnknownWatchlistError: No list has the name; nothing is posted.
-            AmbiguousWatchlistError: Several lists have the name; nothing is posted.
+            UnknownWatchlistError: No list has the name; nothing is posted. Not checked
+                when ``input_symbols`` is empty.
+            AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
@@ -156,8 +158,10 @@ class SyncMethods(SyncCore):
             ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
                 empty; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnknownWatchlistError: No list has the name; nothing is posted.
-            AmbiguousWatchlistError: Several lists have the name; nothing is posted.
+            UnknownWatchlistError: No list has the name; nothing is posted. Not checked
+                when ``input_symbols`` is empty.
+            AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
@@ -318,8 +322,10 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
                 empty; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnknownWatchlistError: No list has the name; nothing is posted.
-            AmbiguousWatchlistError: Several lists have the name; nothing is posted.
+            UnknownWatchlistError: No list has the name; nothing is posted. Not checked
+                when ``input_symbols`` is empty.
+            AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
@@ -358,8 +364,10 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming or holds a comma, or ``name`` is
                 empty; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnknownWatchlistError: No list has the name; nothing is posted.
-            AmbiguousWatchlistError: Several lists have the name; nothing is posted.
+            UnknownWatchlistError: No list has the name; nothing is posted. Not checked
+                when ``input_symbols`` is empty.
+            AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
             IncompleteResponseError: The list has no ``id``, or a symbol's quote no
