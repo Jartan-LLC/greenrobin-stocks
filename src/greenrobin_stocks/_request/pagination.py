@@ -24,19 +24,12 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``url`` on, following each page's ``next`` as a link or a cursor.
 
-    By default the first request carries ``params`` and each later one goes to its link as
-    given. A link is followed only to ``https`` on ``robinhood.com`` or one of its
-    subdomains, and never back to a page already read, whatever the order of its query: the
-    first page is ``url`` with ``params`` merged into its query, so a link to ``url`` alone
-    is a different page. In cursor mode no link is followed: each later request goes to
-    ``url`` again, with ``params`` and ``cursor_param`` set to the previous page's ``next``,
-    and a ``next`` that would ask again for a page already read is refused. The two modes
-    run in one loop because they share the set of pages read and its repeat refusal.
-
-    A signed read (``signer`` given) sends each page as ``request`` sends a signed request,
-    each signed over its own path and query; its ``next`` link is followed only to
-    ``SIGNED_PAGE_HOST`` over https on the default port, with no userinfo, and any other is
-    refused before another request is sent.
+    As a link (the default), ``next`` is followed only to ``https`` on ``robinhood.com`` or
+    one of its subdomains, or to ``SIGNED_PAGE_HOST`` alone for a signed read, and never back
+    to a page already read, whatever the order of its query. As a cursor (``cursor_param``
+    given), each later request goes to ``url`` again with ``params`` and ``cursor_param`` set
+    to the previous page's ``next``. A signed read (``signer`` given) signs each page's
+    request over its own path and query. Raises what ``request`` raises, for any page.
 
     Args:
         state: The client's state.
@@ -56,13 +49,7 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
         UnexpectedResponseError: A page isn't an object with a ``results`` list, its
             ``next`` link is refused, its ``next`` link or cursor would ask again for a page
             already read, or in cursor mode its ``next`` is neither ``None`` nor a non-empty
-            string; also as ``request`` raises it.
-        RetryLaterError: As ``request`` raises it, for any page.
-        RequestRefusedError: As ``request`` raises it, for any page.
-        RequestTimeoutError: As ``request`` raises it, for any page.
-        ConnectionFailedError: As ``request`` raises it, for any page.
-        httpx2.InvalidURL: As ``request`` raises it.
-        ValueError: As ``request`` raises it; nothing is sent.
+            string.
     """
     items: list[JSONValue] = []
     read: set[httpx2.URL] = set()

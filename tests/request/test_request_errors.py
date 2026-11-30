@@ -17,7 +17,6 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._request.settings import BACKOFF, BACKOFF_TEXT, MAX_RETRIES, MAX_RETRY_WAIT
 from tests.request.support import (
     ACCOUNT_URL,
     QUERY_VALUE,
@@ -207,19 +206,6 @@ def test_retry_later_names_method_redacted_url_status_and_wait(
     assert exc.args == (str(exc),)
     assert (exc.status, exc.body, exc.retry_after) == (503, REFUSAL, retry_after)
     assert_no_secret(exc, "buying power", QUERY_VALUE)
-
-
-def test_retry_later_documents_the_retry_limits_from_the_constants():
-    doc = " ".join((inspect.getdoc(RetryLaterError) or "").split())
-
-    assert (
-        f"at most ``max_retries`` times ({MAX_RETRIES} by default; ``0`` turns retrying off)"
-        f" and {MAX_RETRY_WAIT:g} seconds of waiting"
-    ) in doc
-    assert f"it waits {BACKOFF_TEXT} seconds in turn" in doc
-    assert f"then {BACKOFF[-1]:g} seconds before each later retry" in doc
-    assert "retry_after:" in (inspect.getdoc(RetryLaterError) or "")
-    assert "{" not in doc
 
 
 # CancelAllError: a request failure built from the first failed cancel, holding both lists

@@ -80,12 +80,10 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
 ) -> Routine[Answer]:
     """Send one hooked POST; a failure Robinhood may have acted on carries ``outcome`` as a note.
 
-    A failure of the POST after it was sent gets ``outcome`` as a note, capitalised and
-    ended with a full stop: a 5xx, a read or write timeout, a dropped connection, a success
-    status with a body that isn't JSON. A refusal with a 4xx status gets none, and nor does
-    a failure before the connection was made or a failure of a request the session hook
-    sends, such as a session renewal: the POST either wasn't sent yet or was answered 401.
-    The error is otherwise the one ``request`` raises: its kind, message and attributes.
+    The note goes on any failure of this POST once sent, except a 4xx refusal. A failure
+    before the connection was made, or of a request the session hook sends, such as a
+    session renewal, gets none: the POST wasn't sent yet or was answered 401. The note is
+    ``outcome`` capitalised, with a full stop.
 
     Args:
         state: The client's state.
@@ -149,16 +147,13 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
             or ``User-Agent``, in any letter case.
         signer: Signs each send, for the signed mode; ``None``, the default, sends the
             request with the client's login.
-        plain_text_ok: ``True`` takes a 2xx ``text/plain`` answer whose body isn't JSON,
-            an empty one included, as success and returns ``None``, as a POST answered with
-            no body does; a JSON body is still decoded, a body of another type that isn't
-            JSON still raises ``UnexpectedResponseError``, and a status outside 200 to 299
-            still raises. ``False``, the default, raises ``UnexpectedResponseError`` for any
-            body that isn't JSON.
+        plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON, an empty one
+            included, as success and return ``None``; any other body that isn't JSON still
+            raises ``UnexpectedResponseError``.
 
     Returns:
-        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body,
-        and for a 2xx ``text/plain`` answer whose body isn't JSON when ``plain_text_ok``.
+        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body, or
+        as ``plain_text_ok`` says.
 
     Raises:
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
