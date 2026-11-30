@@ -25,8 +25,7 @@ class SyncMethods(SyncCore):
         returned. As of November 2026, Robinhood's glossary
         (https://robinhood.com/us/en/support/articles/360001215323/) gives stop-loss, stop-limit and
         trailing-stop orders no expiry, so an older order that is still open can be a
-        good-til-canceled stop.
-        ``cancel_all_stock_orders`` reads the whole history.
+        good-til-canceled stop. ``cancel_all_stock_orders`` reads the whole history.
 
         With no ``account_number``, the open orders of every account are read; with one,
         only that account's.
@@ -136,8 +135,7 @@ class AsyncMethods(AsyncCore):
         returned. As of November 2026, Robinhood's glossary
         (https://robinhood.com/us/en/support/articles/360001215323/) gives stop-loss, stop-limit and
         trailing-stop orders no expiry, so an older order that is still open can be a
-        good-til-canceled stop.
-        ``cancel_all_stock_orders`` reads the whole history.
+        good-til-canceled stop. ``cancel_all_stock_orders`` reads the whole history.
 
         With no ``account_number``, the open orders of every account are read; with one,
         only that account's.
