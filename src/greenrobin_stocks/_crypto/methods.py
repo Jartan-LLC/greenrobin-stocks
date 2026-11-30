@@ -824,7 +824,7 @@ class SyncMethods(SyncCore):
         A limit order sends its limit price as written. A market order's price is, for a buy, the
         ask rounded up to the pair's price increment, and for a sell, the bid rounded down to the
         pair's price increment, so the price sent never makes the order stricter than the quote;
-        Robinhood sets the fill price. A limit price or quantity you give is sent exactly as
+        Robinhood sets the fill price. A quantity or limit price you give is sent exactly as
         written: one off the pair's increment (``min_order_price_increment`` or
         ``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
@@ -1802,7 +1802,7 @@ class AsyncMethods(AsyncCore):
         A limit order sends its limit price as written. A market order's price is, for a buy, the
         ask rounded up to the pair's price increment, and for a sell, the bid rounded down to the
         pair's price increment, so the price sent never makes the order stricter than the quote;
-        Robinhood sets the fill price. A limit price or quantity you give is sent exactly as
+        Robinhood sets the fill price. A quantity or limit price you give is sent exactly as
         written: one off the pair's increment (``min_order_price_increment`` or
         ``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 

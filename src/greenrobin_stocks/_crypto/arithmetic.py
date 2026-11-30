@@ -111,8 +111,8 @@ def by_dollar_quantity(amount: Decimal, reference: Decimal, step: Decimal) -> De
 
     Raises:
         ValueError: An operand is not finite, or outside the range above.
-        ArithmeticError: The result failed its exact check of being at least ``amount``
-            and less than one step over it, a library defect.
+        ArithmeticError: The result failed its exact check against ``amount`` at
+            ``reference``, a library defect.
 
     >>> by_dollar_quantity(
     ...     Decimal("1"), Decimal("0.05555555"), Decimal("0.100000000000000000")
