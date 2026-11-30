@@ -141,6 +141,7 @@ with `_`. Every other name is private. Callers import public names from `greenro
 - The base class of the models is private. Callers use the attributes each model documents,
   `.raw` included.
 - Dunder names such as `__version__` keep their usual Python meaning.
+- [Public names (#60)](#public-names-60) says which of 3.4.16's functions are public in 4.0.0.
 
 **Applies to:** every name in the package.
 
