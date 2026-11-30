@@ -465,5 +465,5 @@ Open a pull request that adds their GitHub login to `.github/CODEOWNERS`'s `*` l
 ### 32. Delete this file
 
 Once 4.0.0 is out and steps 29 to 31 are done or set aside, delete this file through a pull
-request, with RELEASING.md's opening paragraph that points to it: every step in it is done
-once.
+request, with the paragraph at the top of RELEASING.md that points to it. None of this file's
+steps recurs.
