@@ -80,10 +80,7 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     limit_required: bool,
     time_in_force: object,
 ) -> CheckedOrder:
-    """Check an order's arguments, before any request, in the order the refusals name.
-
-    ``check_number`` on the amount, then on the limit price when one is given or required;
-    each number greater than zero; ``side``; ``amount_in``; ``symbol``; ``time_in_force``.
+    """Check an order's arguments before any request, raising for the first one refused.
 
     Args:
         symbol: The symbol, as the caller gave it.

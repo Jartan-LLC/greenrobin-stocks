@@ -163,17 +163,15 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
 
     Returns:
         The order as Robinhood answered it, or ``None`` when Robinhood accepted the order
-        with a reply that has no body: the order is placed, and its id is read from the open
-        orders, or from the order history once it has filled, so it must not be placed again.
+        with a reply that has no body: the order is placed, so it must not be placed again.
 
     Raises:
         RequestFailedError: The POST failed. A failure after it was sent, except a 4xx refusal,
             carries ``PLACED_NOTE_OUTCOME`` as a note.
-        UnexpectedResponseError: The reply can't be read as an order, or has no order id.
+        UnexpectedResponseError: The reply can't be read as an order, or has no order id;
             Robinhood may have placed it, and ``body`` holds the reply. It is a
-            ``RequestFailedError``, as every ``UnexpectedResponseError`` is, so the order
-            methods' advice for one applies: read the open orders and the recent order history
-            before placing it again.
+            ``RequestFailedError``, so the order methods' advice for one applies: read the
+            open orders and the recent order history before placing it again.
     """
     answer = yield from post_noting_outcome(
         state, ORDERS_URL, json=body, outcome=PLACED_NOTE_OUTCOME
@@ -233,16 +231,7 @@ def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
 ) -> Routine[CryptoOrder | None]:
     """Place one crypto order: check, read the account, pair and (market) quote, then POST.
 
-    Args:
-        state: The client's state.
-        symbol: The symbol, as the caller gave it.
-        amount: The quantity or dollar amount, as given.
-        side: The side, as given.
-        amount_name: The amount's argument name in the method called.
-        amount_in: ``"quantity"`` or ``"price"``, as given or fixed by the method.
-        limit_price: The limit price, as given; ``None`` for a market order.
-        limit_required: Whether the method requires a limit price.
-        time_in_force: The time in force, as given.
+    Takes the client's ``state``, then ``check_order``'s arguments.
 
     Returns:
         Robinhood's reply as a ``CryptoOrder``, or ``None`` for a reply with no body.

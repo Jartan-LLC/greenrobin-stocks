@@ -202,8 +202,7 @@ class CryptoOrder(Model):
             ``CurrencyPair``'s ``id``.
         side: The order's side, as text: ``"buy"`` or ``"sell"``.
         type: The order's type, as text: ``"market"`` or ``"limit"``.
-        state: The order's state, as text, such as ``"queued"`` or ``"filled"``, two of the
-            states 3.4.16's crypto order docstrings list.
+        state: The order's state, as text, such as ``"queued"`` or ``"filled"``.
         time_in_force: The order's time in force, as text, such as ``"gtc"``.
         price: The order's price, an exact ``Decimal``.
         quantity: The quantity ordered, an exact ``Decimal``.
@@ -211,8 +210,7 @@ class CryptoOrder(Model):
         created_at: When the order was placed, a timezone-aware timestamp.
         updated_at: When the order last changed, a timezone-aware timestamp.
         cancel_url: The URL Robinhood gives for cancelling the order, as text. The library
-            takes an order with a ``cancel_url`` as open, whatever its ``state``; the URL is
-            never used to build a request.
+            takes an order with a ``cancel_url`` as open, whatever its ``state``.
         average_price: The average price the order filled at, an exact ``Decimal``.
         fees: The fees the order cost, an exact ``Decimal``.
         last_transaction_at: When the order last filled, a timezone-aware timestamp.
