@@ -12,9 +12,12 @@ once.
    pre-release as `4.0.0-rc.1`. [Pre-releases](#pre-releases) says what one publishes.
 2. On a branch from `main`, move the entries under `## [Unreleased]` in `CHANGELOG.md` to a new
    section below it, headed `## [X.Y.Z] - YYYY-MM-DD`, breaking entries first under each
-   heading. That section becomes the release notes. Then replace the `[Unreleased]` link and add
-   a link for the new version. Keep all link definitions at the end of the file, after a blank
-   line: one written straight after an entry becomes part of that entry's text.
+   heading. That section becomes the release notes. Consumers move to the release by raising
+   their `greenrobin-stocks` pin to the new version, then running
+   `uv lock --upgrade-package greenrobin-stocks`; the notes say what else they must do, if
+   anything. Then replace the `[Unreleased]` link and add a link for the new version. Keep all
+   link definitions at the end of the file, after a blank line: one written straight after an
+   entry becomes part of that entry's text.
 
    ```markdown
    [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/compare/vX.Y.Z...HEAD
@@ -114,9 +117,6 @@ same files. A tag whose upload hasn't succeeded by then gets no Release.
 4. Check that the version's page on PyPI, under <https://pypi.org/project/greenrobin-stocks/>,
    lists its wheel and sdist.
 5. Check that `gh release view vX.Y.Z` lists the same two files, under the same names.
-
-Consumers move to the release by raising their `greenrobin-stocks` pin to the new version,
-then running `uv lock --upgrade-package greenrobin-stocks`.
 
 The `pypi` environment has a required reviewer, Allow administrators to bypass configured
 protection rules off, and a deployment policy that admits only `v*` tags. Prevent self-review
