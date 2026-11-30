@@ -292,11 +292,11 @@ name. `candidate_ids` lists the matches, beside the values asked for. Narrow the
 
 ### InactiveOptionError
 
-Derives from `GreenrobinStocksError`. An order, or a spread leg, that opens a position names by
-id an option whose `state` isn't `"active"`; no order is sent. `option_id` holds the id,
-lower-cased, and `state` the state Robinhood sent. An order by id that closes a position on
-such an option is sent, for Robinhood to accept or refuse. Open the position on an active
-option, such as one `find_tradable_options` returns
+Derives from `GreenrobinStocksError`. Raised when an order or spread leg that names its option
+by id would open a position on an option whose `state` isn't `"active"`; no order is sent.
+`option_id` holds the id, lower-cased, and `state` the state Robinhood sent. An order by id that
+closes a position on such an option is sent, for Robinhood to accept or refuse. Open the
+position on an active option, such as one `find_tradable_options` returns
 ([`InactiveOptionError`](project:#greenrobin_stocks.InactiveOptionError)).
 
 ### NoCryptoAccountError

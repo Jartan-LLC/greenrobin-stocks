@@ -133,8 +133,11 @@ def test_find_option_by_id_sends_only_the_by_id_read(client: Client, http: HttpM
     assert requests(http) == ID_LOOKUP
 
 
+# An option by id that isn't active. The state is synthetic: every captured option record is
+# "active".
+
+
 def test_find_option_by_id_refuses_an_inactive_option_when_opening(client: Client, http: HttpMock):
-    # A synthetic state: every captured option record is "active".
     answer_id_lookup(http, {**option_record(), "state": "inactive"})
 
     with pytest.raises(InactiveOptionError):
@@ -144,7 +147,6 @@ def test_find_option_by_id_refuses_an_inactive_option_when_opening(client: Clien
 
 
 def test_find_option_by_id_returns_an_inactive_option_when_closing(client: Client, http: HttpMock):
-    # A synthetic state: every captured option record is "active".
     answer_id_lookup(http, {**option_record(), "state": "inactive"})
 
     found = client._run(find_option(client._state, IdTarget(OPTION_ID), opening=False))
