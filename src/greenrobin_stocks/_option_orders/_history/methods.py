@@ -133,14 +133,14 @@ class SyncMethods(SyncCore):
         account's, and if any open order it can read names another account or none, nothing is
         cancelled.
 
-        Each order is cancelled as ``cancel_option_order`` cancels it. A failed cancel doesn't
-        stop the rest: every open order with an id is tried, then ``CancelAllError`` names the ids
-        cancelled and the ids that failed, such as an order that filled between the read and its
-        cancel. A cancel whose reply can't be read counts as failed, though Robinhood may have
-        accepted it. An open order with no id, or whose record can't be read, is counted in
-        ``uncancelled``, not cancelled: cancel it in the Robinhood app.
+        Each order is cancelled as ``cancel_option_order`` cancels it. A cancel that raises
+        ``RequestFailedError`` doesn't stop the rest: every open order with an id is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order that
+        filled between the read and its cancel. A cancel whose reply can't be read counts as
+        failed, though Robinhood may have accepted it. An open order with no id, or whose record
+        can't be read, is counted in ``uncancelled``, not cancelled: cancel it in the Robinhood app.
 
-        Any other exception, such as a failed session renewal before a cancel, stops the run at
+        Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
         stopped during may have been accepted: re-read the open orders
         (``get_all_open_option_orders``) to see what is left.
@@ -284,14 +284,14 @@ class AsyncMethods(AsyncCore):
         account's, and if any open order it can read names another account or none, nothing is
         cancelled.
 
-        Each order is cancelled as ``cancel_option_order`` cancels it. A failed cancel doesn't
-        stop the rest: every open order with an id is tried, then ``CancelAllError`` names the ids
-        cancelled and the ids that failed, such as an order that filled between the read and its
-        cancel. A cancel whose reply can't be read counts as failed, though Robinhood may have
-        accepted it. An open order with no id, or whose record can't be read, is counted in
-        ``uncancelled``, not cancelled: cancel it in the Robinhood app.
+        Each order is cancelled as ``cancel_option_order`` cancels it. A cancel that raises
+        ``RequestFailedError`` doesn't stop the rest: every open order with an id is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order that
+        filled between the read and its cancel. A cancel whose reply can't be read counts as
+        failed, though Robinhood may have accepted it. An open order with no id, or whose record
+        can't be read, is counted in ``uncancelled``, not cancelled: cancel it in the Robinhood app.
 
-        Any other exception, such as a failed session renewal before a cancel, stops the run at
+        Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
         stopped during may have been accepted: re-read the open orders
         (``get_all_open_option_orders``) to see what is left.
