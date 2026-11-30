@@ -14,6 +14,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     LoginRequiredError,
     RequestFailedError,
+    RequestRefusedError,
     UnknownSymbolError,
     UnreadableFieldError,
 )
@@ -143,6 +144,20 @@ def test_find_stock_orders_raises_section_names_each_error_it_raises(
         UnknownSymbolError,
         IncompleteResponseError,
         RequestFailedError,
+        UnreadableFieldError,
+    }
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_get_stock_order_infos_raises_section_names_each_error_it_raises(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert raised(cls.get_stock_order_info) == {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        RequestFailedError,
+        RequestRefusedError,
         UnreadableFieldError,
     }
 

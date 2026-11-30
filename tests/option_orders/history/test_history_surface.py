@@ -16,7 +16,9 @@ from greenrobin_stocks import (
     Client,
     LoginRequiredError,
     OptionOrder,
+    RequestFailedError,
     RequestRefusedError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import Model
 from greenrobin_stocks._option_orders import _history
@@ -24,6 +26,7 @@ from greenrobin_stocks._option_orders._history import models
 from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
     OPTION_ORDERS_URL,
@@ -266,6 +269,20 @@ def test_the_open_orders_docstring_states_the_window_the_constant_sets():
     doc = text_of(Client.get_all_open_option_orders.__doc__)
 
     assert f"{WINDOW_DAYS} days and 12 hours" in doc
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_get_option_order_infos_raises_section_names_each_error_it_raises(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert raised(cls.get_option_order_info) == {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        RequestFailedError,
+        RequestRefusedError,
+        UnreadableFieldError,
+    }
 
 
 def test_the_cancel_docstrings_name_their_errors_and_warn_a_cancel_may_have_been_accepted():

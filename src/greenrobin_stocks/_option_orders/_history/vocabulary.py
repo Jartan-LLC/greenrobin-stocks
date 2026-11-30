@@ -126,9 +126,9 @@ def list_option_orders(
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
-        TypeError: A filter of a type ``filter_params`` refuses; nothing is sent.
-        ValueError: A filter value ``filter_params`` refuses; nothing is sent.
-        RequestFailedError: A page's request failed; no partial list is returned.
+        TypeError: A filter of a type ``filter_params`` refuses.
+        ValueError: A filter value ``filter_params`` refuses.
+        RequestFailedError: A request failed.
         UnreadableFieldError: An order holds a field the model can't read.
     """
     items = yield from list_option_order_items(
@@ -176,10 +176,11 @@ def read_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder]
         The order's model.
 
     Raises:
-        TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+        TypeError: ``order_id`` isn't a ``str``.
         ValueError: ``order_id`` is empty or holds a character other than an ASCII letter, a
-            digit or ``-``; nothing is sent.
-        RequestFailedError: The request failed, a 404 included.
+            digit or ``-``.
+        RequestFailedError: A request failed.
+        RequestRefusedError: No order has that id (a 404).
         UnreadableFieldError: The order holds a field the model can't read.
     """
     checked = check_order_id(order_id)

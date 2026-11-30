@@ -67,7 +67,8 @@ class SyncMethods(SyncCore):
             TypeError: ``order_id`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``.
-            RequestFailedError: A request failed, a 404 for an unknown order included.
+            RequestFailedError: A request failed.
+            RequestRefusedError: No order has that id (a 404).
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_stock_order(self._state, order_id))
@@ -165,7 +166,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``order_id`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``.
-            RequestFailedError: A request failed, a 404 for an unknown order included.
+            RequestFailedError: A request failed.
+            RequestRefusedError: No order has that id (a 404).
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_stock_order(self._state, order_id))

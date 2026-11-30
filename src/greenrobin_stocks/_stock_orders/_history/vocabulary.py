@@ -158,10 +158,11 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
         The order's model.
 
     Raises:
-        TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+        TypeError: ``order_id`` isn't a ``str``.
         ValueError: ``order_id`` is empty or holds a character other than an ASCII
-            letter, a digit or ``-``; nothing is sent.
-        RequestFailedError: The request failed, a 404 included.
+            letter, a digit or ``-``.
+        RequestFailedError: A request failed.
+        RequestRefusedError: No order has that id (a 404).
         UnreadableFieldError: The order holds a field the model can't read.
     """
     checked = check_order_id(order_id)
