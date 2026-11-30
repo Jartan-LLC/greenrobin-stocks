@@ -85,11 +85,10 @@ class SyncMethods(SyncCore):
                 ``float`` or ``bool`` strike included.
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite number,
                 or a type other than call or put.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
                 data for an option found.
-            AmbiguousOptionError: Several options match on a ticker, in one chain or in two;
-                no market data is read.
+            AmbiguousOptionError: Several options match on a ticker, in one chain or in two.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An answer lacks a field the call needs.
@@ -132,7 +131,7 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date included.
             ValueError: A blank ticker, a malformed date or a type other than call or put.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -176,7 +175,7 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike included.
             ValueError: A blank ticker, a strike that isn't a finite number or a type other than
                 call or put.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -221,7 +220,7 @@ class SyncMethods(SyncCore):
                 ``float`` or ``bool`` strike included.
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite number or
                 a type other than call or put.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -279,7 +278,7 @@ class SyncMethods(SyncCore):
             ValueError: A blank ticker, a malformed date, a strike or bound that isn't a finite
                 number, a floor above the ceiling, a type other than call or put, or another
                 ``type_profit``.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -350,11 +349,10 @@ class AsyncMethods(AsyncCore):
                 ``float`` or ``bool`` strike included.
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite number,
                 or a type other than call or put.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
                 data for an option found.
-            AmbiguousOptionError: Several options match on a ticker, in one chain or in two;
-                no market data is read.
+            AmbiguousOptionError: Several options match on a ticker, in one chain or in two.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An answer lacks a field the call needs.
@@ -397,7 +395,7 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             TypeError: An argument of the wrong type, a ``datetime`` expiration date included.
             ValueError: A blank ticker, a malformed date or a type other than call or put.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -441,7 +439,7 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike included.
             ValueError: A blank ticker, a strike that isn't a finite number or a type other than
                 call or put.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -488,7 +486,7 @@ class AsyncMethods(AsyncCore):
                 ``float`` or ``bool`` strike included.
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite number or
                 a type other than call or put.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
@@ -546,7 +544,7 @@ class AsyncMethods(AsyncCore):
             ValueError: A blank ticker, a malformed date, a strike or bound that isn't a finite
                 number, a floor above the ceiling, a type other than call or put, or another
                 ``type_profit``.
-            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            NoTradableChainError: A ticker has no tradable chain.
             OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.

@@ -48,7 +48,7 @@ class SyncMethods(SyncCore):
             TypeError: ``market`` isn't a ``str``.
             ValueError: ``market`` is empty after trimming, or holds anything but letters and
                 digits.
-            UnknownMarketError: No listed market has the MIC; no hours are requested.
+            UnknownMarketError: No listed market has the MIC.
             IncompleteResponseError: The market has no ``todays_hours`` link, or one off
                 Robinhood's HTTPS hosts; it isn't requested.
             UnreadableFieldError: A listed item isn't an object or its ``mic`` can't be read,
@@ -74,7 +74,7 @@ class SyncMethods(SyncCore):
             TypeError: ``market`` isn't a ``str``.
             ValueError: ``market`` is empty after trimming, or holds anything but letters and
                 digits.
-            UnknownMarketError: No listed market has the MIC; no hours are requested.
+            UnknownMarketError: No listed market has the MIC.
             IncompleteResponseError: The market has no ``todays_hours`` link, or the hours
                 no ``next_open_hours`` link, or one is off Robinhood's HTTPS hosts; it
                 isn't requested.
@@ -199,7 +199,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``market`` isn't a ``str``.
             ValueError: ``market`` is empty after trimming, or holds anything but letters and
                 digits.
-            UnknownMarketError: No listed market has the MIC; no hours are requested.
+            UnknownMarketError: No listed market has the MIC.
             IncompleteResponseError: The market has no ``todays_hours`` link, or one off
                 Robinhood's HTTPS hosts; it isn't requested.
             UnreadableFieldError: A listed item isn't an object or its ``mic`` can't be read,
@@ -225,7 +225,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``market`` isn't a ``str``.
             ValueError: ``market`` is empty after trimming, or holds anything but letters and
                 digits.
-            UnknownMarketError: No listed market has the MIC; no hours are requested.
+            UnknownMarketError: No listed market has the MIC.
             IncompleteResponseError: The market has no ``todays_hours`` link, or the hours
                 no ``next_open_hours`` link, or one is off Robinhood's HTTPS hosts; it
                 isn't requested.

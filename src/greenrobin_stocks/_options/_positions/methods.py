@@ -204,11 +204,9 @@ class SyncMethods(SyncCore):
                 symbol, a malformed date, a strike that isn't a finite number, or a type other
                 than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            NoTradableChainError: The symbol has no tradable chain; no history is
-                requested.
-            OptionNotFoundError: No option matches the contract; no history is requested.
-            AmbiguousOptionError: Several options match, in one chain or in two; no
-                history is requested.
+            NoTradableChainError: The symbol has no tradable chain.
+            OptionNotFoundError: No option matches the contract.
+            AmbiguousOptionError: Several options match, in one chain or in two.
             UnexpectedResponseError: An answer of the lookup isn't the shape it reads.
             IncompleteResponseError: The option found has no ``id`` or no ``url``, an
                 index's chain has no ``symbol``, or the history answer has no
@@ -406,11 +404,9 @@ class AsyncMethods(AsyncCore):
                 symbol, a malformed date, a strike that isn't a finite number, or a type other
                 than call or put.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            NoTradableChainError: The symbol has no tradable chain; no history is
-                requested.
-            OptionNotFoundError: No option matches the contract; no history is requested.
-            AmbiguousOptionError: Several options match, in one chain or in two; no
-                history is requested.
+            NoTradableChainError: The symbol has no tradable chain.
+            OptionNotFoundError: No option matches the contract.
+            AmbiguousOptionError: Several options match, in one chain or in two.
             UnexpectedResponseError: An answer of the lookup isn't the shape it reads.
             IncompleteResponseError: The option found has no ``id`` or no ``url``, an
                 index's chain has no ``symbol``, or the history answer has no
