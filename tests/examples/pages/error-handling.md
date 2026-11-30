@@ -33,24 +33,25 @@ raised, unless it is an httpx2 timeout, transport, redirect or decoding error: f
 
 A request that changes something, such as an order or a bank transfer, may have reached
 Robinhood even though the call raised. The library sends such a POST, PATCH or DELETE once; only
-a 401 sends it again, once, with the same body (an order's `ref_id` included) after the session is
-renewed. A failure never sends it again. A call may have acted after:
+a 401 sends it again, once, with the same body (an order's `ref_id` included) and the session's
+current tokens. A failure never sends it again. A call may have acted after:
 
 - [`RequestTimeoutError`](#requesttimeouterror) or [`ConnectionFailedError`](#connectionfailederror);
 - [`RequestRefusedError`](#requestrefusederror) with a 5xx status, such as 500, 502 or 504;
-- [`RetryLaterError`](#retrylatererror) for a POST, PATCH or DELETE;
-- [`UnexpectedResponseError`](#unexpectedresponseerror) for an order's POST.
+- [`RetryLaterError`](#retrylatererror) with status 503 for a POST, PATCH or DELETE;
+- [`UnexpectedResponseError`](#unexpectedresponseerror) for an order's or a transfer's POST.
 
 Look the order up before placing it again, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
 crypto counterparts: an order that filled in the meantime is no longer open. When an order's or a
-transfer's POST fails after it was sent, other than by a 4xx refusal, the exception carries a note
-saying what to read before sending it again. The note is in `__notes__` and printed with the
-traceback, not in the message.
+transfer's POST fails after it was sent, other than by a 4xx refusal, the exception says it may
+have acted. When the success reply's body can't be read as the order or the transfer, the
+exception's message says so. Any other such failure, such as a timeout, a 5xx or a body that isn't
+JSON, says so in a note in `__notes__`, printed with the traceback.
 
-An order refused with a 4xx status was not placed; [`RequestRefusedError`](#requestrefusederror)
-says what to do.
+An order refused with a 4xx status, a 429 included, was not placed;
+[`RequestRefusedError`](#requestrefusederror) says what to do.
 
 For an official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
 instead.
@@ -97,8 +98,8 @@ PATCH or DELETE got that answer and is never sent again.
 [`retry_after`](project:#greenrobin_stocks.RetryLaterError.retry_after) holds the seconds
 Robinhood asked to wait, or `None`.
 
-Wait before calling again, at least `retry_after` when it is set. For a POST, first check that it
-didn't take effect.
+Wait before calling again, at least `retry_after` when it is set. After a 503 to a POST, first
+check that it didn't take effect; a 429 to a POST was refused, like any 4xx.
 [Robinhood is rate-limiting requests](project:troubleshooting.md#robinhood-is-rate-limiting-requests)
 says which requests are retried.
 
