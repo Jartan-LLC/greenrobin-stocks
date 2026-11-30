@@ -294,8 +294,9 @@ it, with the same refresh, so a long-running job keeps working across token expi
   seconds of it, the next request first renews the session and is then sent with the new
   access token. A session whose `expires_in` is 60 seconds or less renews before every request,
   and a session with no access token yet renews before its first request.
-- **On a 401.** When Robinhood answers a request `401`, the client renews the session once and
-  sends the request once more. A second `401` raises `RequestRefusedError` with `status` 401. A
+- **On a 401.** When Robinhood answers a request `401`, the client sends the request once more
+  with the renewed session, renewing it first unless it was renewed after the request went out.
+  A second `401` raises `RequestRefusedError` with `status` 401. A
   session that records no `expires_in`, such as one from `login_with_tokens`, renews only this
   way until its first renewal records one.
 
