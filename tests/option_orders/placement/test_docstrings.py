@@ -12,6 +12,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, InactiveOptionError
 from tests.client.test_reference_page import build_page, sections, words
+from tests.docstring_raises import raised
 from tests.option_orders.placement.support import (
     CONTRACT_METHODS,
     ID_METHODS,
@@ -20,7 +21,6 @@ from tests.option_orders.placement.support import (
     PRICE_METHODS,
     STOP_LIMIT_METHODS,
 )
-from tests.sessions.test_renewal_raises import raised
 
 pytestmark = pytest.mark.unit
 

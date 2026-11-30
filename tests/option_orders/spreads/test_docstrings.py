@@ -10,8 +10,8 @@ import inspect
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, InactiveOptionError
+from tests.docstring_raises import raised
 from tests.option_orders.spreads.support import METHOD_NAMES
-from tests.sessions.test_renewal_raises import raised
 
 pytestmark = pytest.mark.unit
 

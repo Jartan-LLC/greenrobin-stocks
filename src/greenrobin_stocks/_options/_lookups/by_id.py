@@ -35,9 +35,6 @@ def _read(state: ClientState, url: str) -> Routine[tuple[bool, JSONValue | None]
 def option_for_id(state: ClientState, option_id: str) -> Routine[OptionInstrument]:
     """Read one option by its id, with one request.
 
-    Order code reads an option through ``option_for_order_by_id``, which refuses an inactive
-    option for an opening order.
-
     Args:
         state: The client's state.
         option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case; sent

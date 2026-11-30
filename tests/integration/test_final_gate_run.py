@@ -1014,6 +1014,24 @@ def test_a_refusal_before_the_approval_lists_nothing_still_open(
     assert ran.code == STOP_EXIT
 
 
+def test_a_failure_that_isnt_a_refusal_before_the_approval_lists_nothing_still_open(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    # GIVEN the XSP buy limit's option has no state: its opening order fails on the record
+    # after its by-id read, before the POST the approval screen guards
+    ran = start(final_gate_setup, final_gate_scenario, options={FINAL_GATE_XSP_ID: {"state": None}})
+
+    # THEN the run stops at that step with nothing listed still open
+    assert ran.outside[-2:] == [
+        "XSP buy limit: rejected, IncompleteResponseError, no status",
+        "stopped at XSP buy limit: IncompleteResponseError, no status",
+    ]
+    assert not any(line.startswith("still open:") for line in ran.outside)
+    # AND no approval screen was shown for it
+    assert "step: XSP buy limit" not in ran.lines
+    assert ran.code == STOP_EXIT
+
+
 @pytest.mark.parametrize(
     ("answers", "rereads", "cause", "lists"),
     [
