@@ -140,47 +140,17 @@ def doc_of(mixin: type, name: str) -> str:
     return " ".join((inspect.getdoc(getattr(mixin, name)) or "").split())
 
 
-PHRASES: dict[str, tuple[str, ...]] = {
-    "get_all_crypto_orders": ("``[]``", "the whole order history"),
-    "get_all_open_crypto_orders": (
-        "``[]``",
-        "the whole order history",
-        "``cancel_url`` is set, whatever its ``state``",
-    ),
-    "get_crypto_order_info": (
-        "TypeError:",
-        "ValueError:",
-        "a character other than an ASCII letter, a digit or ``-``",
-        "nothing is sent",
-    ),
-    "cancel_crypto_order": (
-        "TypeError:",
-        "ValueError:",
-        "a character other than an ASCII letter, a digit or ``-``",
-        "nothing is sent",
-        "never resent after a timeout, a lost connection or any answer but a 401",
-        "``None``",
-        "isn't an order object",
-        "raises ``UnexpectedResponseError``",
-        "Robinhood may have cancelled the order",
-    ),
-    "cancel_all_crypto_orders": (
-        "``[]``",
-        "the whole order history",
-        "``cancel_url`` is set, whatever its ``state``",
-        "resent only after a 401",
-        "any other exception, such as a session that can't be renewed, stops the run at once",
-        "``CancelAllError``",
-        "every open order it can name is tried",
-        "isn't cancelled but counted",
-        "in the Robinhood app",
-        "``uncancelled``",
-        "CancelAllError:",
-        "stay cancelled",
-        "never to the received ``cancel_url``",
-        "``get_all_open_crypto_orders``",
-    ),
+# The Raises entries each method has beyond the two every method has.
+RAISED: dict[str, tuple[str, ...]] = {
+    "get_all_crypto_orders": (),
+    "get_all_open_crypto_orders": (),
+    "get_crypto_order_info": ("TypeError:", "ValueError:"),
+    "cancel_crypto_order": ("TypeError:", "ValueError:"),
+    "cancel_all_crypto_orders": ("CancelAllError:",),
 }
+# The cancel's warnings: a refused input sends nothing, and an unreadable reply may follow a
+# cancel Robinhood accepted.
+CANCEL_WARNINGS = ("nothing is sent", "Robinhood may have cancelled the order")
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
@@ -196,9 +166,17 @@ def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str
     # cancel-all counts an open order it can't read instead of raising.
     cancels = ("cancel_crypto_order", "cancel_all_crypto_orders")
     assert ("UnreadableFieldError:" in doc) == (name not in cancels)
-    for phrase in PHRASES[name]:
-        assert phrase in doc, phrase
+    for raised in RAISED[name]:
+        assert raised in doc, raised
     assert ">>>" not in doc
+
+
+@pytest.mark.parametrize("mixin", MIXINS)
+def test_the_cancel_docstring_keeps_its_warnings(mixin: type):
+    doc = doc_of(mixin, "cancel_crypto_order")
+
+    for warning in CANCEL_WARNINGS:
+        assert warning in doc, warning
 
 
 @pytest.mark.parametrize("name", METHODS)
