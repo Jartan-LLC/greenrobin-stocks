@@ -11,12 +11,13 @@ import pytest
 
 import greenrobin_stocks
 import greenrobin_stocks._options as slot
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import AmbiguousOptionError, AsyncClient, Client
 from greenrobin_stocks._core.removed import REMOVED_NAMES
 from greenrobin_stocks._options import _lookups, _quotes
 from greenrobin_stocks._options._lookups import indexes
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
+from tests.docstring_raises import raised
 from tests.options.index.payloads import INDEX_SYMBOLS
 
 pytestmark = pytest.mark.unit
@@ -35,6 +36,13 @@ METHODS = (
     "find_options_by_strike",
     "find_options_by_expiration_and_strike",
     "find_options_by_specific_profitability",
+)
+# The methods that raise on an index's several chains or on a contract two of them list.
+AMBIGUITY_METHODS = (
+    "get_chains",
+    "get_option_instrument_data",
+    "get_option_market_data",
+    "get_option_historicals",
 )
 
 
@@ -63,6 +71,12 @@ def test_neither_name_is_exported(name: str, module: object):
 def test_each_docstring_names_the_five_index_symbols(client: type, method: str):
     doc = doc_of(client, method)
     assert [symbol for symbol in INDEX_SYMBOLS if symbol not in doc] == []
+
+
+@pytest.mark.parametrize("method", AMBIGUITY_METHODS)
+@CLIENTS
+def test_each_ambiguity_raiser_names_ambiguous_option_error_in_raises(client: type, method: str):
+    assert AmbiguousOptionError in raised(getattr(client, method))
 
 
 # indexes.py's imports and names
