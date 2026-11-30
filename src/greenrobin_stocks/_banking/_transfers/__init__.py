@@ -74,8 +74,9 @@ class SyncMethods(SyncCore):
                 JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
-            UnreadableFieldError: The account listing holds a value a field can't read; no
-                money has moved.
+            UnreadableFieldError: A listed entry isn't an object or its ``account_number``
+                isn't a string, or an account holding ``account_number`` holds a value a
+                field can't read; no money has moved.
         """
         return self._run(
             transfer(
@@ -137,8 +138,9 @@ class SyncMethods(SyncCore):
                 JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
-            UnreadableFieldError: The account listing holds a value a field can't read; no
-                money has moved.
+            UnreadableFieldError: A listed entry isn't an object or its ``account_number``
+                isn't a string, or an account holding ``account_number`` holds a value a
+                field can't read; no money has moved.
         """
         return self._run(
             transfer(
@@ -238,8 +240,9 @@ class AsyncMethods(AsyncCore):
                 JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
-            UnreadableFieldError: The account listing holds a value a field can't read; no
-                money has moved.
+            UnreadableFieldError: A listed entry isn't an object or its ``account_number``
+                isn't a string, or an account holding ``account_number`` holds a value a
+                field can't read; no money has moved.
         """
         return await self._run(
             transfer(
@@ -301,8 +304,9 @@ class AsyncMethods(AsyncCore):
                 JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
-            UnreadableFieldError: The account listing holds a value a field can't read; no
-                money has moved.
+            UnreadableFieldError: A listed entry isn't an object or its ``account_number``
+                isn't a string, or an account holding ``account_number`` holds a value a
+                field can't read; no money has moved.
         """
         return await self._run(
             transfer(
