@@ -311,6 +311,22 @@ REFUSED_BEFORE_SENDING = {
         "RequestFailedError": "; no cancel is sent.",
     },
 }
+# Each cancel's warnings that a cancel may have been accepted, by where each stands: anywhere in
+# the docstring, or in one Raises entry.
+MAY_HAVE_BEEN_ACCEPTED = {
+    "cancel_option_order": {
+        "RequestFailedError": [
+            "the cancel may have been accepted, so re-read the order rather than cancel it again."
+        ],
+    },
+    "cancel_all_option_orders": {
+        "docstring": [
+            "the cancel it stopped during may have been accepted",
+            "A cancel whose reply can't be read counts as failed, though Robinhood may have "
+            "accepted it.",
+        ],
+    },
+}
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -329,21 +345,14 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstrings_warn_a_cancel_may_have_been_accepted(
-    cls: type[Client] | type[AsyncClient],
-):
-    one = entries(cls.cancel_option_order)["RequestFailedError"]
-    every = text_of(cls.cancel_all_option_orders.__doc__)
+@pytest.mark.parametrize("name", MAY_HAVE_BEEN_ACCEPTED)
+def test_each_cancel_warns_a_cancel_may_have_been_accepted(cls: type, name: str):
+    found = entries(getattr(cls, name))
 
-    assert (
-        "the cancel may have been accepted, so re-read the order rather than cancel it again."
-        in one
-    )
-    assert "the cancel it stopped during may have been accepted" in every
-    assert (
-        "A cancel whose reply can't be read counts as failed, though Robinhood may have accepted it."
-        in every
-    )
+    for where, warnings in MAY_HAVE_BEEN_ACCEPTED[name].items():
+        text = text_of(getattr(cls, name).__doc__) if where == "docstring" else found[where]
+        for warning in warnings:
+            assert warning in text, warning
 
 
 # No records of the slot's own, and no leak of an account number or an order id

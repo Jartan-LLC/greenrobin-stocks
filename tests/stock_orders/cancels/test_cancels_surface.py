@@ -70,6 +70,21 @@ REFUSED_BEFORE_SENDING = {
         "RequestFailedError": "; no cancel is sent.",
     },
 }
+# Each cancel's warnings that a cancel may have been accepted, by where each stands: anywhere in
+# the docstring, or in one Raises entry.
+MAY_HAVE_BEEN_ACCEPTED = {
+    "cancel_stock_order": {
+        "RequestFailedError": [
+            "the cancel may have been accepted, so re-read the order rather than cancel it again."
+        ],
+    },
+    "cancel_all_stock_orders": {
+        "docstring": [
+            "the cancel it stopped during may have been accepted",
+            "one whose reply can't be read counts as failed, though Robinhood may have accepted it",
+        ],
+    },
+}
 
 
 def doc(cls: type, name: str) -> str:
@@ -166,30 +181,14 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_cancel_alls_docstring_warns_a_stopped_run_may_have_cancelled(cls: type):
-    text = doc(cls, "cancel_all_stock_orders")
+@pytest.mark.parametrize("name", MAY_HAVE_BEEN_ACCEPTED)
+def test_each_cancel_warns_a_cancel_may_have_been_accepted(cls: type, name: str):
+    found = entries(getattr(cls, name))
 
-    assert "the cancel it stopped during may have been accepted" in text
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-def test_cancel_alls_docstring_warns_an_unread_cancel_may_have_been_accepted(cls: type):
-    text = doc(cls, "cancel_all_stock_orders")
-
-    assert (
-        "one whose reply can't be read counts as failed, though Robinhood may have accepted it"
-        in text
-    )
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-def test_cancels_request_failed_entry_warns_the_cancel_may_have_been_accepted(
-    cls: type[Client] | type[AsyncClient],
-):
-    assert (
-        "the cancel may have been accepted, so re-read the order rather than cancel it again."
-        in entries(cls.cancel_stock_order)["RequestFailedError"]
-    )
+    for where, warnings in MAY_HAVE_BEEN_ACCEPTED[name].items():
+        text = doc(cls, name) if where == "docstring" else found[where]
+        for warning in warnings:
+            assert warning in text, warning
 
 
 # No state, no export, no records

@@ -135,11 +135,12 @@ def test_an_option_passed_by_position_raises_type_error_and_sends_nothing(
 # The docstring
 
 # The day-order expiry warning, in its paragraph.
-PROSE = [
+DAY_ORDER_EXPIRY = [
     "With gfd a limit sell that hasn't filled expires at the close; pass gtc to keep it open.",
 ]
-# The RequestFailedError entry's safety warning, which Sphinx renders in its own layout.
-SECTIONS = [
+# The RequestFailedError entry's may-have-been-placed warning, which Sphinx renders in its own
+# layout.
+MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is get_all_stock_orders; an order that filled is no longer open, "
@@ -162,7 +163,7 @@ REFUSED_BEFORE_SENDING = {
 def test_the_docstring_states_each_rule_of_a_tax_lot_sell(cls: type):
     text = words(inspect.getdoc(getattr(cls, NAME)) or "")
 
-    for rule in PROSE:
+    for rule in DAY_ORDER_EXPIRY:
         assert words(rule) in text, rule
 
 
@@ -170,7 +171,7 @@ def test_the_docstring_states_each_rule_of_a_tax_lot_sell(cls: type):
 def test_the_request_failed_entry_warns_the_order_may_have_been_placed(cls: type):
     entry = words(entries(getattr(cls, NAME))["RequestFailedError"])
 
-    for warning in SECTIONS:
+    for warning in MAY_HAVE_BEEN_PLACED:
         assert words(warning) in entry, warning
 
 
@@ -219,7 +220,7 @@ def test_the_reference_page_documents_the_method_with_its_rules_under_both_clien
     begin = starts[NAME]
     end = min((start for start in starts.values() if start > begin), default=len(section))
     text = words(section[begin:end])
-    for rule in PROSE:
+    for rule in DAY_ORDER_EXPIRY:
         assert words(rule) in text, rule
 
 
