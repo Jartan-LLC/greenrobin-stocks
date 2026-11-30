@@ -27,6 +27,7 @@ from tests.client.test_core_imports import imported, within
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -176,6 +177,35 @@ def test_the_tax_lot_reads_take_their_subject_by_position(name: str, subject: st
 @pytest.mark.parametrize("name", METHODS)
 def test_the_return_annotation(name: str):
     assert inspect.signature(getattr(Client, name)).return_annotation == RETURNS[name]
+
+
+# The Raises sections
+
+READ = {
+    "LoginRequiredError",
+    "RequestFailedError",
+    "UnreadableFieldError",
+    "TypeError",
+    "ValueError",
+    "UnexpectedResponseError",
+}
+RAISES: dict[str, set[str]] = {
+    "get_day_trades": {*READ - {"UnexpectedResponseError"}, "DefaultAccountError"},
+    "get_margin_calls": {*READ, "UnknownSymbolError"},
+    "get_tax_lots": {
+        *READ,
+        "DefaultAccountError",
+        "UnknownSymbolError",
+        "IncompleteResponseError",
+    },
+    **{name: {*READ, "DefaultAccountError"} for name in ORDER_LOT_READS},
+}
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    assert {exception.__name__ for exception in raised(getattr(cls, name))} == RAISES[name]
 
 
 # A logged-out client sends nothing

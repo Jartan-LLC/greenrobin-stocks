@@ -17,6 +17,7 @@ from greenrobin_stocks._accounts import _selection
 from tests.client.test_reference_page import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -84,6 +85,24 @@ def test_the_account_number_is_keyword_only_and_defaults_to_none(name: str):
     assert list(parameters) == ["self", "account_number"]
     assert parameters["account_number"].kind is inspect.Parameter.KEYWORD_ONLY
     assert parameters["account_number"].default is None
+
+
+# The Raises sections
+
+READ = {"LoginRequiredError", "RequestFailedError", "UnreadableFieldError"}
+RAISES: dict[str, set[str]] = {
+    "get_all_accounts": {*READ, "UnexpectedResponseError"},
+    **{
+        name: {*READ, "TypeError", "ValueError", "DefaultAccountError"}
+        for name in ("load_account_profile", "load_portfolio_profile")
+    },
+}
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    assert {exception.__name__ for exception in raised(getattr(cls, name))} == RAISES[name]
 
 
 # A logged-out client sends nothing

@@ -28,6 +28,7 @@ from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -161,6 +162,26 @@ def test_build_all_holdings_takes_no_account_number():
     assert parameters["with_dividends"].kind is inspect.Parameter.KEYWORD_ONLY
     assert parameters["with_dividends"].default is False
     assert signature.return_annotation == list[Holding]
+
+
+# The Raises sections
+
+READ = {
+    "LoginRequiredError",
+    "RequestFailedError",
+    "UnreadableFieldError",
+    "UnexpectedResponseError",
+}
+RAISES: dict[str, set[str]] = {
+    "build_holdings": {*READ, "TypeError", "ValueError", "DefaultAccountError"},
+    "build_all_holdings": READ,
+}
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    assert {exception.__name__ for exception in raised(getattr(cls, name))} == RAISES[name]
 
 
 # A logged-out client sends nothing

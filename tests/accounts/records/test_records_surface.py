@@ -26,6 +26,7 @@ from tests.client.test_core_imports import imported, within
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -188,6 +189,24 @@ def test_the_instrument_summary_takes_its_two_arguments_by_position():
     for name in ("instrument", "dividend_data"):
         assert parameters[name].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
         assert parameters[name].default is inspect.Parameter.empty
+
+
+# The Raises sections
+
+READ = {"LoginRequiredError", "RequestFailedError", "UnreadableFieldError"}
+ACCOUNT_READ = {*READ, "TypeError", "ValueError", "UnexpectedResponseError"}
+RAISES: dict[str, set[str]] = {
+    **dict.fromkeys(PROFILES, READ),
+    **dict.fromkeys(ACCOUNT_READS, ACCOUNT_READ),
+    "get_dividends_by_instrument": {"LoginRequiredError", "TypeError", "UnreadableFieldError"},
+    "build_user_profile": {*READ, "TypeError", "ValueError", "DefaultAccountError"},
+}
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    assert {exception.__name__ for exception in raised(getattr(cls, name))} == RAISES[name]
 
 
 # A logged-out client sends nothing
