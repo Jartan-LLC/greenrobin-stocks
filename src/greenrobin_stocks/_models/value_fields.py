@@ -248,17 +248,14 @@ def timestamp_field() -> datetime.datetime | None:
 
 
 def converted_field(convert: Callable[[Any], _T]) -> _T | None:
-    """Declare a field an area reads with its own conversion.
+    """Declare a field read by the area's own conversion, for a value no other kind reads.
 
-    For a field no other kind reads, an area writes the conversion in its own files: a
-    callable that takes the present value as received and returns the field's value, or
-    raises any ``Exception`` for a value it can't read. The field's annotation names the
-    callable's result type with ``None``. The base applies the same rules as to every kind:
-    a field missing, ``null`` or ``""`` reads ``None`` without calling it, and a value it
-    can't read raises ``UnreadableFieldError`` naming the field
-    (``expected a value <callable> accepts``), without the value or the callable's own
-    error. A bug in the callable, such as an ``AttributeError``, is reported the same way,
-    so test the callable on its own.
+    ``convert`` takes the present value as received and returns the field's value, or
+    raises any ``Exception`` for a value it can't read; a missing, ``null`` or ``""`` value
+    reads ``None`` without calling it. A value it can't read raises
+    ``UnreadableFieldError`` (``expected a value <callable> accepts``). A bug in
+    ``convert``, such as an ``AttributeError``, is reported the same way, so test the
+    callable on its own.
 
     Args:
         convert: The area's conversion. Its ``__qualname__``, else its type's, names it in

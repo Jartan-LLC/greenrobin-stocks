@@ -74,15 +74,11 @@ _COUNT = FieldKind("a whole number", _read_count)
 def number_field() -> Decimal | None:
     """Declare a number field, read as an exact ``Decimal`` with every digit as written.
 
-    Reads a decimal string (``"123.4500"``, ``"-0.38"``, ``"1E-7"``), an ``int``, a finite
-    ``float`` through its written decimal form (``0.1`` reads ``Decimal("0.1")``, never the
-    float's binary value) or a finite ``Decimal``, kept as is, each with its exponent in
-    scientific notation from -1000 to 1000 (``"9.9E+1000"``, ``"1E-1000"``). The bound is on
-    the exponent, not the digit count: a long fractional value, or one long only in trailing
-    zeros, reads, while a whole number has at most 1001 digits. Anything else can't be read
-    (``expected a decimal number``): a malformed string (``"1,000"``, ``" 5 "``), ``NaN`` or
-    an infinity, a number with an exponent past that (``"1E+1001"``, ``"1E-1001"``), a
-    boolean, an object or a list.
+    Reads a decimal string such as ``"123.4500"`` or ``"1E-7"``, an ``int``, a finite
+    ``Decimal``, or a finite ``float`` by its written form, so ``0.1`` reads
+    ``Decimal("0.1")``, never the float's binary value. The exponent, in scientific
+    notation, must be from -1000 to 1000. Any other value, such as ``"1,000"``, ``NaN`` or a
+    boolean, can't be read (``expected a decimal number``).
 
     Returns:
         The field's declaration, for a class attribute annotated ``Decimal | None``.
