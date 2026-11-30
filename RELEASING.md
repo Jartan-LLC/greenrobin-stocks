@@ -12,10 +12,9 @@ once.
    pre-release as `4.0.0-rc.1`. [Pre-releases](#pre-releases) says what one publishes.
 2. On a branch from `main`, move the entries under `## [Unreleased]` in `CHANGELOG.md` to a new
    section below it, headed `## [X.Y.Z] - YYYY-MM-DD`, breaking entries first under each
-   heading. That section becomes the release notes. Then replace the `[Unreleased]` link, which
-   before the first release points at `commits/main`, and add a link for the new version. Keep
-   all link definitions at the end of the file, after a blank line: one written straight after
-   an entry becomes part of that entry's text.
+   heading. That section becomes the release notes. Then replace the `[Unreleased]` link and add
+   a link for the new version. Keep all link definitions at the end of the file, after a blank
+   line: one written straight after an entry becomes part of that entry's text.
 
    ```markdown
    [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/compare/vX.Y.Z...HEAD

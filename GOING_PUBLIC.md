@@ -219,16 +219,18 @@ request and run the check again.
 Through a pull request, remove the paragraph in `docs/scaffold.md`'s CI section that starts
 "A private repository pays for Actions minutes", with the list of levers after it.
 
-Merge this pull request and step 15's before step 17: the README is the project's description
-on PyPI, and 4.0.0's page can't change once it is uploaded.
+Merge this pull request and step 15's before step 17. The README is the project's description
+on PyPI, and 4.0.0's page can't change once it is uploaded, so the README's links must pass
+step 15's check before the release pull request.
 
 ## First release
 
 ### 17. Open and merge the release pull request
 
 Follow [Cut a release](RELEASING.md#cut-a-release) steps 1 to 5 for version 4.0.0, and stop
-there. The pull request's merge commit, on which that section's step 5 saw CI pass, is the
-commit to tag; keep the pull request's number for steps 20 and 25.
+there. At its step 2, the `[Unreleased]` link to replace points at `commits/main`. The pull
+request's merge commit, on which that section's step 5 saw CI pass, is the commit to tag; keep
+the pull request's number, which steps 20, 21, 23 and 25 use as `<PR number>`.
 
 ### 18. Create the `testpypi` environment
 
