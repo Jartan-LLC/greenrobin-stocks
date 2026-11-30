@@ -1,10 +1,8 @@
 # Order safety in Python libraries for Robinhood
 
 <!--
-The greenrobin-stocks column was read at commit fcf08d9 (2026-11-24) and re-checked at 0c7c75a
-(2026-11-30), before the 4.0.0 release. Its cells have no links because the repository is private
-until then. At the release commit, check each greenrobin-stocks cell against the code and give it
-a permalink there.
+The greenrobin-stocks column was read on 2026-11-24 and re-checked on 2026-11-30, before the
+4.0.0 release. Its cells have no links because the repository is private until then.
 -->
 
 This page compares how four Python libraries for Robinhood handle the orders they send. Each
