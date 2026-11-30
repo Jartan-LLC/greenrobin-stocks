@@ -18,7 +18,8 @@ pytestmark = pytest.mark.unit
 METHODS = [name for name in handed_over(Client, owned=package_owned) if name != "__init__"]
 
 # The methods whose coroutine behaves differently, each with the opening words of the
-# paragraphs that say how: Client's, then AsyncClient's. Every other paragraph is equal.
+# paragraphs that say how: Client's, then AsyncClient's, the two at one position read as a
+# pair. Every other paragraph is equal.
 ASYNC_DIFFERENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     # A terminal prompt waits in a worker thread, which cancelling the coroutine can't stop.
     "login": ((), ("A terminal prompt",)),
@@ -62,8 +63,10 @@ def test_an_async_difference_is_only_in_its_listed_paragraphs(name: str):
 
     assert sync_rest[0], f"Client.{name} has no docstring"
     assert async_rest == sync_rest
-    # Listed paragraphs that read the same on both clients no longer need the exception.
-    assert async_listed != sync_listed
+    # A listed pair that reads the same on both clients no longer needs the exception. A
+    # paragraph only one client lists has no pair; were it on both, the rest would differ.
+    for sync_paragraph, async_paragraph in zip(sync_listed, async_listed, strict=False):
+        assert sync_paragraph != async_paragraph, f"{name}: {sync_paragraph[:40]!r} reads the same"
 
 
 def test_each_listed_difference_is_a_public_method():
