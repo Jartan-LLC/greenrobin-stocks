@@ -17,6 +17,7 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, Document, _documents
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._documents import _account_documents, _export, _watchlists
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -46,29 +47,33 @@ SIGNATURES = {
     ),
 }
 
-# What each method's docstring must say.
-DOCSTRING_WORDS = {
-    "get_documents": ["account_number", "[]", "LoginRequiredError", "RequestFailedError"],
-    "download_document": [
-        "robin_documents",
-        ".pdf",
-        "replaced",
-        "absolute",
-        "ValueError",
+# The exceptions each method's Raises section names.
+RAISES = {
+    "get_documents": {
         "LoginRequiredError",
         "RequestFailedError",
-    ],
-    "download_all_documents": [
-        "robin_documents",
-        ".pdf",
-        "replaced",
-        "absolute",
+        "TypeError",
+        "UnexpectedResponseError",
+        "UnreadableFieldError",
         "ValueError",
+    },
+    "download_document": {
         "LoginRequiredError",
+        "OSError",
         "RequestFailedError",
-        "stay",
-        "[]",
-    ],
+        "TypeError",
+        "ValueError",
+    },
+    "download_all_documents": {
+        "IncompleteResponseError",
+        "LoginRequiredError",
+        "OSError",
+        "RequestFailedError",
+        "TypeError",
+        "UnexpectedResponseError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
 }
 
 PACKAGE = Path(_documents.__file__).parent
@@ -100,13 +105,11 @@ def test_each_method_has_its_signature(cls: type, name: str):
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", list(DOCSTRING_WORDS))
-def test_each_docstring_says_what_the_caller_needs(cls: type, name: str):
-    docstring = inspect.getdoc(getattr(cls, name)) or ""
+@pytest.mark.parametrize("name", list(RAISES))
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    names = {exception.__name__ for exception in raised(getattr(cls, name))}
 
-    missing = [word for word in DOCSTRING_WORDS[name] if word not in docstring]
-
-    assert missing == []
+    assert names == RAISES[name]
 
 
 @pytest.mark.parametrize("name", list(SIGNATURES))

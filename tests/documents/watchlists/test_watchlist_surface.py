@@ -28,6 +28,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._documents import _watchlists
 from greenrobin_stocks._documents._watchlists import lists
 from greenrobin_stocks._models.base import build
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -51,41 +52,47 @@ SIGNATURES: dict[str, tuple[list[Parameter], object]] = {
     "delete_symbols_from_watchlist": (EDIT_PARAMETERS, list[WatchlistEdit | None]),
 }
 
-EDIT_DOCSTRING_WORDS = [
-    "one POST per symbol",
-    "UnknownWatchlistError",
-    "AmbiguousWatchlistError",
-    "UnknownSymbolsError",
-    "TypeError",
-    "ValueError",
-    "LoginRequiredError",
-    "RequestFailedError",
-    "stay",
-    "None",
-    "[]",
-]
-
-# What each method's docstring must say.
-DOCSTRING_WORDS = {
-    "get_all_watchlists": [
+# The exceptions each method's Raises section names.
+RAISES = {
+    "get_all_watchlists": {
         "LoginRequiredError",
         "RequestFailedError",
         "UnreadableFieldError",
-        "[]",
-    ],
-    "get_watchlist_by_name": [
-        "exactly",
-        "UnknownWatchlistError",
+    },
+    "get_watchlist_by_name": {
         "AmbiguousWatchlistError",
-        "TypeError",
-        "ValueError",
+        "IncompleteResponseError",
         "LoginRequiredError",
         "RequestFailedError",
-        "[]",
-    ],
-    "post_symbols_to_watchlist": EDIT_DOCSTRING_WORDS,
-    "delete_symbols_from_watchlist": EDIT_DOCSTRING_WORDS,
+        "TypeError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
+    "post_symbols_to_watchlist": {
+        "AmbiguousWatchlistError",
+        "IncompleteResponseError",
+        "LoginRequiredError",
+        "RequestFailedError",
+        "TypeError",
+        "UnknownSymbolsError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
+    "delete_symbols_from_watchlist": {
+        "AmbiguousWatchlistError",
+        "IncompleteResponseError",
+        "LoginRequiredError",
+        "RequestFailedError",
+        "TypeError",
+        "UnknownSymbolsError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
 }
+
 
 # The watchlists' exports, in their order in the sub-package's __all__.
 EXPORTS = [
@@ -137,13 +144,11 @@ def test_each_method_has_its_signature(cls: type, name: str):
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", list(DOCSTRING_WORDS))
-def test_each_docstring_says_what_the_caller_needs(cls: type, name: str):
-    docstring = inspect.getdoc(getattr(cls, name)) or ""
+@pytest.mark.parametrize("name", list(RAISES))
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    names = {exception.__name__ for exception in raised(getattr(cls, name))}
 
-    missing = [word for word in DOCSTRING_WORDS[name] if word not in docstring]
-
-    assert missing == []
+    assert names == RAISES[name]
 
 
 @pytest.mark.parametrize("name", list(SIGNATURES))

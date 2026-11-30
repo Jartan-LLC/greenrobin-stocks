@@ -180,9 +180,8 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
     """Return each order's symbol, its pair's asset code then quote code, from one pairs read.
 
     Nothing is sent when ``orders`` is empty. Of pairs sharing an id, the first is used.
-    Each pair's ``id`` is read by ``CurrencyPair``'s rule, and only the pairs the orders
-    name are built, so another pair stops nothing; a pair whose ``id`` can't be read
-    raises rather than drop out.
+    Only ``id`` is read from a pair before it is kept (see ``_keys``); an unreadable ``id``
+    raises.
 
     Raises:
         IncompleteResponseError: An order has no ``currency_pair_id``.

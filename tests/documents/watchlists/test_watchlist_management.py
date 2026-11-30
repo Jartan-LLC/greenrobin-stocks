@@ -38,6 +38,7 @@ from greenrobin_stocks._documents._watchlists.management import (
     list_url,
 )
 from tests.conftest import API, HttpMock, sent
+from tests.docstring_raises import raised
 from tests.documents.watchlists.support import (
     LIST_2,
     LISTS_URL,
@@ -576,53 +577,45 @@ def test_the_methods_belong_to_the_watchlists_mixins(name: str):
     assert name in vars(_watchlists.AsyncMethods)
 
 
-# What each docstring must say, the same on both twins
-
-DOCSTRING_WORDS = {
-    "create_watchlist": [
-        "user/",
-        "POST",
-        "midlands/lists/",
-        "TypeError",
-        "ValueError",
-        "LoginRequiredError",
-        "RequestFailedError",
+# The exceptions each method's Raises section names.
+RAISES = {
+    "create_watchlist": {
         "IncompleteResponseError",
+        "LoginRequiredError",
+        "RequestFailedError",
+        "TypeError",
         "UnreadableFieldError",
-        "exist",
-    ],
-    "rename_watchlist": [
-        "PATCH",
-        "UnknownWatchlistError",
-        "AmbiguousWatchlistError",
-        "TypeError",
         "ValueError",
-        "new_name",
+    },
+    "rename_watchlist": {
+        "AmbiguousWatchlistError",
+        "IncompleteResponseError",
         "LoginRequiredError",
         "RequestFailedError",
-        "None",
-    ],
-    "delete_watchlist": [
-        "DELETE",
-        "UnknownWatchlistError",
-        "AmbiguousWatchlistError",
         "TypeError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
         "ValueError",
+    },
+    "delete_watchlist": {
+        "AmbiguousWatchlistError",
+        "IncompleteResponseError",
         "LoginRequiredError",
         "RequestFailedError",
-        "None",
-    ],
+        "TypeError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
 }
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_says_what_the_caller_needs(cls: type, name: str):
-    docstring = inspect.getdoc(getattr(cls, name)) or ""
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    names = {exception.__name__ for exception in raised(getattr(cls, name))}
 
-    missing = [word for word in DOCSTRING_WORDS[name] if word not in docstring]
-
-    assert missing == []
+    assert names == RAISES[name]
 
 
 @pytest.mark.parametrize("name", METHODS)

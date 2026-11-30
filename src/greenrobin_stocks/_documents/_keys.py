@@ -50,18 +50,6 @@ def read_keys(model: type[Model], item: JSONValue, *keys: str) -> dict[str, str 
 def read_key(model: type[Model], item: JSONValue, key: str) -> str | None:
     """Read only ``key`` of ``item``, as :func:`read_keys` reads it, and return its value.
 
-    Args:
-        model: The model the list's records are read into.
-        item: One record, as parsed from JSON.
-        key: The field to read, a text field of ``model``.
-
-    Returns:
-        The key's value: ``None`` when it is absent, ``null`` or ``""``.
-
-    Raises:
-        UnreadableFieldError: ``item`` isn't an object, or the key's value can't be read.
-        TypeError: The key names a field of ``model`` whose value isn't text.
-
     Example:
         >>> from greenrobin_stocks._models.base import Model, text_field
         >>> class Order(Model):

@@ -58,12 +58,9 @@ def watchlist(list_id: str = LIST_1, name: str = "Tech", **overrides: Any) -> di
 
 
 def item(item_id: str = ITEM_1, list_id: str = LIST_1, **overrides: Any) -> dict[str, Any]:
-    """The committed first item with a synthetic id and list id, and any field overridden.
+    """The committed first item with ``item_id`` and ``list_id`` set, then ``overrides``.
 
-    Args:
-        item_id: The item's id.
-        list_id: The id of the list it belongs to.
-        **overrides: Fields to set; ``REMOVED`` leaves one out.
+    An override of ``REMOVED`` leaves that field out.
     """
     entry: dict[str, Any] = copy.deepcopy(load("get_watchlist_by_name", 2)["results"][0])
     entry["id"] = item_id
