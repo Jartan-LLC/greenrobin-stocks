@@ -142,8 +142,8 @@ class SyncMethods(SyncCore):
 
         Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
-        stopped during may have been accepted: re-read the open orders
-        (``get_all_open_option_orders``) to see what is left.
+        stopped during may have been accepted: call this again to cancel the rest, or read
+        ``get_all_option_orders`` for the orders that still have a ``cancel_url``.
 
         Args:
             account_number: Only this account's open orders.
@@ -293,8 +293,8 @@ class AsyncMethods(AsyncCore):
 
         Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
-        stopped during may have been accepted: re-read the open orders
-        (``get_all_open_option_orders``) to see what is left.
+        stopped during may have been accepted: call this again to cancel the rest, or read
+        ``get_all_option_orders`` for the orders that still have a ``cancel_url``.
 
         Args:
             account_number: Only this account's open orders.
