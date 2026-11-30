@@ -35,14 +35,13 @@ matches that file.
 
 The `devcontainer` job's build inputs are listed in `_DEVCONTAINER_INPUTS` in `ci/changes.py`.
 `pyproject.toml` and `uv.lock` are not among them; `ci/requirements.txt` is, because
-`post-create.sh` reads uv's pin from it. Scheduled runs, and manual runs without `wider_legs`,
-run every job but `wider`, so a `pyproject.toml` or `uv.lock` change that breaks only the dev
-container build shows at the weekly run, not on its PR.
+`post-create.sh` reads uv's pin from it. A `pyproject.toml` or `uv.lock` change that breaks
+only the dev container build therefore shows at the weekly run, not on its PR.
 
 The `wider` job runs macOS and Windows on the highest supported Python and the lowest
 dependencies on the lowest, without the coverage floor or the docs group, so the tests that
-build pages with Sphinx skip there too. It costs more minutes than the other jobs, macOS above
-all, so no push, PR or weekly run starts it. It stays out of `check`'s `needs`, so asking for
+build pages with Sphinx skip there too. It runs only when asked for because it costs more
+minutes than the other jobs, macOS above all. It stays out of `check`'s `needs`, so asking for
 the wider legs never changes a run's `check` result.
 
 These workflows run outside the `check` gate:
