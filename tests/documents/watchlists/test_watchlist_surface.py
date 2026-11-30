@@ -52,7 +52,6 @@ SIGNATURES: dict[str, tuple[list[Parameter], object]] = {
     "delete_symbols_from_watchlist": (EDIT_PARAMETERS, list[WatchlistEdit | None]),
 }
 
-# The exceptions each method's Raises section names.
 RAISES = {
     "get_all_watchlists": {
         "LoginRequiredError",

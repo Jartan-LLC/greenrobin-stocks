@@ -47,7 +47,6 @@ SIGNATURES = {
     ),
 }
 
-# The exceptions each method's Raises section names.
 RAISES = {
     "get_documents": {
         "LoginRequiredError",

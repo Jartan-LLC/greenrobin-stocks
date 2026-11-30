@@ -577,7 +577,6 @@ def test_the_methods_belong_to_the_watchlists_mixins(name: str):
     assert name in vars(_watchlists.AsyncMethods)
 
 
-# The exceptions each method's Raises section names.
 RAISES = {
     "create_watchlist": {
         "IncompleteResponseError",

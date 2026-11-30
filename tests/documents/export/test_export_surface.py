@@ -34,7 +34,6 @@ SIGNATURES = {
     "export_completed_option_orders": [DIR_PATH, FILE_NAME, ACCOUNT_NUMBER],
     "export_completed_crypto_orders": [DIR_PATH, FILE_NAME],
 }
-# The exceptions each method's Raises section names.
 RAISES = {
     "export_completed_stock_orders": {
         "FileNotFoundError",
