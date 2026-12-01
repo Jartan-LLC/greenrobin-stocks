@@ -8,9 +8,9 @@ Releases that exist and a publish run that succeeded.
 from pathlib import Path
 
 import pytest
-from release_step import Given, run_step
+from release_step import Given, posix_shell, run_step
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, posix_shell]
 
 
 def created_and_output(tmp_path: Path, tag: str, releases: list[str]) -> tuple[list[str], str]:

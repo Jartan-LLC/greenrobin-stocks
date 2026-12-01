@@ -9,11 +9,19 @@ exits 2. Nothing reaches the network.
 
 import os
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 from workflow_text import step_script
+
+# A test file that runs a workflow step under bash puts this marker in its pytestmark. On
+# Windows a bare "bash" starts the WSL launcher, not Git Bash, and the steps run only on a
+# Linux runner.
+posix_shell = pytest.mark.skipif(
+    sys.platform == "win32", reason="runs a Linux-runner workflow step under bash"
+)
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 WHEEL = "greenrobin_stocks-4.0.0-py3-none-any.whl"
