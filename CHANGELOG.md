@@ -118,6 +118,7 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     product_ids=None)`, `get_futures_quote(symbol)`, `get_futures_quote_by_id(contract_id)`,
     `get_futures_quotes_by_id(contract_ids)`, `get_event_contract_quote_by_id(contract_id)` and
     `get_event_contract_quotes_by_id(contract_ids)`, with prices as `Decimal`.
+    `get_futures_contracts` takes exactly one of its two filters.
   - Futures account: `load_futures_profile()`, `get_all_futures_positions()`,
     `get_all_futures_orders()` and `get_futures_pnl()`.
   - Event-contract account: `load_event_contract_profile()`,
