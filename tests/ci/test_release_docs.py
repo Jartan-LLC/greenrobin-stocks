@@ -93,7 +93,11 @@ def publish_path() -> list[str]:
         if path.is_file() and "__pycache__" not in path.parts
     )
     parts = [workflows / "publish-pypi.yml", workflows / "release.yml", *ci]
-    return [*(str(path.relative_to(ROOT)) for path in parts), "RELEASING.md", "docs/scaffold.md"]
+    return [
+        *(path.relative_to(ROOT).as_posix() for path in parts),
+        "RELEASING.md",
+        "docs/scaffold.md",
+    ]
 
 
 def part_lines(name: str) -> Lines:
