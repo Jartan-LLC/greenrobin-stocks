@@ -380,18 +380,6 @@ def test_the_listing_by_contract_ids_sends_them_comma_separated(client: Client, 
     assert sent_header(http, HEADER[0]) == [HEADER[1]]
 
 
-def test_the_listing_by_both_criteria_sends_both(client: Client, http: HttpMock):
-    http.get(
-        CONTRACTS_URL,
-        query={"contractIds": CONTRACT_ID, "productIds": PRODUCT_ID},
-        json=contracts_page(contract()),
-    )
-
-    found = client.get_futures_contracts(contract_ids=CONTRACT_ID, product_ids=[PRODUCT_ID])
-
-    assert [c.id for c in found] == [CONTRACT_ID]
-
-
 def test_the_listing_reads_every_page_in_order(client: Client, http: HttpMock):
     link = f"{CONTRACTS_URL}?productIds={PRODUCT_ID}&cursor=2"
     http.get(
@@ -418,22 +406,42 @@ def test_criteria_nothing_matches_return_an_empty_list(client: Client, http: Htt
     assert len(http.calls) == 1
 
 
-def test_criteria_holding_no_id_return_an_empty_list_and_send_nothing(
-    client: Client, http: HttpMock
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param({"contract_ids": []}, id="contract-ids"),
+        pytest.param({"product_ids": ()}, id="product-ids"),
+    ],
+)
+def test_a_criterion_holding_no_id_returns_an_empty_list_and_sends_nothing(
+    client: Client, http: HttpMock, arguments: dict[str, Any]
 ):
-    assert client.get_futures_contracts(contract_ids=[], product_ids=()) == []
+    assert client.get_futures_contracts(**arguments) == []
     assert http.calls == []
 
 
-def test_an_empty_criterion_beside_another_is_left_out(client: Client, http: HttpMock):
-    http.get(CONTRACTS_URL, query={"productIds": PRODUCT_ID}, json=contracts_page(contract()))
-
-    assert len(client.get_futures_contracts(contract_ids=[], product_ids=PRODUCT_ID)) == 1
+# The listing takes exactly one criterion; an empty one counts as given
 
 
-def test_the_listing_needs_a_criterion(client: Client, http: HttpMock):
-    with pytest.raises(TypeError, match=r"^give contract_ids, product_ids or both$"):
-        client.get_futures_contracts()
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param({}, id="neither"),
+        pytest.param({"contract_ids": CONTRACT_ID, "product_ids": [PRODUCT_ID]}, id="both"),
+        pytest.param({"contract_ids": [], "product_ids": PRODUCT_ID}, id="empty-contract-ids"),
+        pytest.param({"contract_ids": CONTRACT_ID, "product_ids": ()}, id="empty-product-ids"),
+        pytest.param({"contract_ids": [], "product_ids": ()}, id="both-empty"),
+        pytest.param({"contract_ids": 5, "product_ids": PRODUCT_ID}, id="both-one-malformed"),
+    ],
+)
+def test_the_listing_refuses_anything_but_one_criterion_before_sending(
+    client: Client, http: HttpMock, arguments: dict[str, Any]
+):
+    # Served, so a call that sends gets an answer and only the refusal raises.
+    http.get(CONTRACTS_URL, json=contracts_page(contract()))
+
+    with pytest.raises(TypeError, match=r"^give exactly one of contract_ids and product_ids$"):
+        client.get_futures_contracts(**arguments)
 
     assert http.calls == []
 

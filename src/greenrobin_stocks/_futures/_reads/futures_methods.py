@@ -93,12 +93,11 @@ class SyncMethods(SyncCore):
         contract_ids: str | Iterable[str] | None = None,
         product_ids: str | Iterable[str] | None = None,
     ) -> list[FuturesContract]:
-        """List the futures contracts by contract ids, product ids or both.
+        """List the futures contracts by contract ids or by product ids.
 
-        Give either criterion or both; each is one id or several, sent in one request.
-        Whether Robinhood answers with the contracts matching either criterion or only
-        those matching both is unconfirmed. A criterion given with no id is left out, and
-        the other is sent alone. Every page is read.
+        Give one criterion, not both; a criterion counts as given when it isn't ``None``,
+        even when it holds no id. A criterion is one id or several, sent in one request.
+        Every page is read.
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
@@ -106,15 +105,15 @@ class SyncMethods(SyncCore):
 
         Returns:
             The contracts Robinhood answers with, in its order, from every page; ``[]`` when
-            none matches, or when each criterion given holds no id, in which case nothing is
+            none matches, or when the criterion given holds no id, in which case nothing is
             sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            TypeError: Neither criterion is given, or one isn't a ``str`` or an iterable of
-                ``str``.
+            TypeError: Neither or both criteria are given, or the one given isn't a ``str``
+                or an iterable of ``str``.
             ValueError: An id is empty once trimmed, or can't be sent as given, such as
                 ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
@@ -342,12 +341,11 @@ class AsyncMethods(AsyncCore):
         contract_ids: str | Iterable[str] | None = None,
         product_ids: str | Iterable[str] | None = None,
     ) -> list[FuturesContract]:
-        """List the futures contracts by contract ids, product ids or both.
+        """List the futures contracts by contract ids or by product ids.
 
-        Give either criterion or both; each is one id or several, sent in one request.
-        Whether Robinhood answers with the contracts matching either criterion or only
-        those matching both is unconfirmed. A criterion given with no id is left out, and
-        the other is sent alone. Every page is read.
+        Give one criterion, not both; a criterion counts as given when it isn't ``None``,
+        even when it holds no id. A criterion is one id or several, sent in one request.
+        Every page is read.
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
@@ -355,15 +353,15 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             The contracts Robinhood answers with, in its order, from every page; ``[]`` when
-            none matches, or when each criterion given holds no id, in which case nothing is
+            none matches, or when the criterion given holds no id, in which case nothing is
             sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            TypeError: Neither criterion is given, or one isn't a ``str`` or an iterable of
-                ``str``.
+            TypeError: Neither or both criteria are given, or the one given isn't a ``str``
+                or an iterable of ``str``.
             ValueError: An id is empty once trimmed, or can't be sent as given, such as
                 ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """

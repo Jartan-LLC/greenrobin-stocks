@@ -129,31 +129,27 @@ def read_futures_contract_by_id(
 def read_futures_contracts(
     state: ClientState, *, contract_ids: object = None, product_ids: object = None
 ) -> Routine[list[FuturesContract]]:
-    """Read the contracts by ``contract_ids``, ``product_ids`` or both, in one request.
+    """Read the contracts by ``contract_ids`` or by ``product_ids``, in one request.
 
-    Each given criterion goes as Robinhood's comma-separated ``contractIds`` or
-    ``productIds``; how Robinhood combines the two is unconfirmed. Every page is read. A
-    criterion given with no id is not sent, so with no other criterion the answer is ``[]``
-    and nothing is sent.
+    The criterion that isn't ``None`` goes as Robinhood's comma-separated ``contractIds`` or
+    ``productIds``. Every page is read. A criterion holding no id gives ``[]``, and nothing
+    is sent.
 
     Raises:
-        TypeError: Both criteria are ``None``, or one isn't a ``str`` or an iterable of
-            ``str``; nothing is sent.
+        TypeError: Neither or both criteria are given, or the one given isn't a ``str`` or
+            an iterable of ``str``; nothing is sent.
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
     """
-    if contract_ids is None and product_ids is None:
-        msg = "give contract_ids, product_ids or both"
+    if (contract_ids is None) == (product_ids is None):
+        msg = "give exactly one of contract_ids and product_ids"
         raise TypeError(msg)
-    params: dict[str, str] = {}
-    for key, argument, value in (
-        ("contractIds", "contract_ids", contract_ids),
-        ("productIds", "product_ids", product_ids),
-    ):
-        ids = None if value is None else checked_contract_ids(value, argument)
-        if ids:
-            params[key] = ",".join(ids)
-    if not params:
+    if contract_ids is not None:
+        key, ids = "contractIds", checked_contract_ids(contract_ids, "contract_ids")
+    else:
+        key, ids = "productIds", checked_contract_ids(product_ids, "product_ids")
+    if not ids:
         return []
+    params = {key: ",".join(ids)}
     items = yield from paginate(state, CONTRACTS_URL, params=params, headers=HEADERS)
     return [build(FuturesContract, item) for item in items]
 
