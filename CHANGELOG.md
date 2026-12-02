@@ -229,8 +229,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   option, `NoTradableChainError` for a symbol without an option chain,
   `UnknownCryptoPairError`, `UnknownMarketError`, `UnknownWatchlistError` or
   `AmbiguousWatchlistError`. A read for several symbols gives an `UnknownSymbol` entry in the
-  place of each symbol Robinhood doesn't know, in the order asked, instead of dropping it. A
-  search that filters, such as the `find_options_*` methods, returns `[]` when nothing matches.
+  place of each symbol Robinhood doesn't know, in the order asked, instead of dropping it; the
+  official Crypto Trading API's symbol reads are the exception, since Robinhood refuses the
+  whole request for a symbol it doesn't list, which raises `RequestRefusedError`. A search that
+  filters, such as the `find_options_*` methods, returns `[]` when nothing matches.
 - Breaking: arguments are checked before anything is sent. A number sent to Robinhood (a
   price, quantity, amount, strike or trail) takes a `Decimal`, a `str` or an `int`; a `float`
   or a `bool` raises `TypeError` saying how to pass it, and zero or a negative number raises

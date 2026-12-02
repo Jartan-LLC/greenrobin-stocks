@@ -13,6 +13,7 @@ from greenrobin_stocks import (
     Client,
     CryptoApiTradingPair,
     RequestFailedError,
+    RequestRefusedError,
     UnexpectedResponseError,
     UnknownSymbol,
 )
@@ -302,3 +303,19 @@ def test_a_duplicate_across_pages_raises_unexpected_response(client: Client, htt
 
     with pytest.raises(UnexpectedResponseError, match=r"two results have the same symbol$"):
         keyed(client).get_crypto_api_trading_pairs_by_symbols("BTC-USD")
+
+
+# Robinhood refuses the whole request, as it answers live, for a symbol it doesn't list; its
+# detail (synthetic here) doesn't name the symbol
+
+
+def test_a_symbol_robinhood_doesnt_list_refuses_the_whole_request(client: Client, http: HttpMock):
+    body = {"type": "validation_error", "errors": [{"attr": "symbol", "detail": "synthetic"}]}
+    http.get(PAIRS, query={"symbol": ["BTC-USD", "ZZZQ-USD"]}, status=400, json=body)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        keyed(client).get_crypto_api_trading_pairs_by_symbols(["BTC-USD", "ZZZQ-USD"])
+
+    assert type(raised.value) is RequestRefusedError
+    assert (raised.value.status, raised.value.body) == (400, body)
+    assert len(http.calls) == 1

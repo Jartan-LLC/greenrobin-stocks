@@ -294,3 +294,21 @@ def test_a_quantity_that_differs_within_float_precision_doesnt_match(
 
     with pytest.raises(UnexpectedResponseError):
         keyed(client).get_crypto_api_estimated_price("BTC-USD", Decimal("0.123456789012"), "ask")
+
+
+# Robinhood answers 500 for a symbol it doesn't list or won't quote, as it does live
+
+
+@pytest.mark.parametrize("symbol", ["ZZZQ-USD", "DAI-USD"])
+def test_a_symbol_robinhood_doesnt_list_or_quote_raises_its_500(
+    client: Client, http: HttpMock, symbol: str
+):
+    body = {"type": "server_error", "errors": [{"attr": None, "detail": "synthetic"}]}
+    http.get(ESTIMATE, status=500, json=body)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        keyed(client).get_crypto_api_estimated_price(symbol, "1", "ask")
+
+    assert type(raised.value) is RequestRefusedError
+    assert (raised.value.status, raised.value.body) == (500, body)
+    assert len(http.calls) == 1

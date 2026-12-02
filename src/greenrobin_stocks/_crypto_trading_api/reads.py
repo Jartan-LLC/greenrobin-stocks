@@ -4,10 +4,12 @@ Every read sends only signed GETs to the v1 endpoints, through ``signed_request`
 ``signed_pages``; none falls back to the app's private crypto endpoints or the session's
 request path. A paginated read follows every ``next`` link and returns every page's results, or
 raises. Several symbols go in the path's query, the ``symbol`` key repeated once per symbol, and
-come back matched by their ``symbol`` field, in the order asked, an unknown one marked
-``UnknownSymbol`` in its place. A list read raises ``UnexpectedResponseError`` for a page or
-answer with no ``results`` list, a ``next`` link off the official host or back to a page already
-read, or results it can't match to what it asked for.
+come back matched by their ``symbol`` field, in the order asked, one the answer leaves out
+marked ``UnknownSymbol`` in its place. Robinhood refuses the whole request for a symbol it
+doesn't list, and best bid/ask also for one it doesn't quote, rather than leave it out; the mark
+is there in case an answer leaves a symbol out anyway. A list read raises
+``UnexpectedResponseError`` for a page or answer with no ``results`` list, a ``next`` link off
+the official host or back to a page already read, or results it can't match to what it asked for.
 Every other answer or result is built into its model, which raises ``UnreadableFieldError`` for
 one that isn't an object or holds a value it can't read, and reads a missing field as ``None``.
 Only the estimated price checks its fields, raising ``IncompleteResponseError`` for an estimate
@@ -50,6 +52,9 @@ _M = TypeVar("_M", bound=Model)
 ACCOUNT_PATH = "/api/v1/crypto/trading/accounts/"
 TRADING_PAIRS_PATH = "/api/v1/crypto/trading/trading_pairs/"
 HOLDINGS_PATH = "/api/v1/crypto/trading/holdings/"
+# Robinhood refuses more than 100 symbols in one best bid/ask request, and every symbol asked
+# goes in one request. Once the pairs read lists more than 100 tradable pairs, asking for all
+# of them is refused whole: split the request into requests of at most 100 then.
 BEST_BID_ASK_PATH = "/api/v1/crypto/marketdata/best_bid_ask/"
 ESTIMATED_PRICE_PATH = "/api/v1/crypto/marketdata/estimated_price/"
 
@@ -277,7 +282,8 @@ class SyncMethods(SyncCore):
             ValueError: A symbol is empty after trimming.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a page with another status.
+            RequestRefusedError: Robinhood refused a page with another status, such as 400 for a
+                symbol it doesn't list.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host or repeats a page; or a result isn't
                 an object, or names no symbol, one not asked, or one twice.
@@ -328,7 +334,9 @@ class SyncMethods(SyncCore):
             ValueError: A symbol is empty after trimming.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the request with another status.
+            RequestRefusedError: Robinhood refused the request with another status, such as 400
+                for a symbol it doesn't list or won't quote, or for more than 100 distinct
+                symbols.
             UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
                 result isn't an object, or names no symbol, one not asked, or one twice;
                 ``status`` is ``None`` unless the answer isn't JSON.
@@ -366,8 +374,8 @@ class SyncMethods(SyncCore):
                 ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the request with another status, an
-                unknown symbol it refuses included.
+            RequestRefusedError: Robinhood refused the request with another status, such as 500
+                for a symbol it doesn't list or won't quote.
             UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or
                 doesn't hold exactly one estimate for the symbol, side and quantity sent, a
                 symbol Robinhood leaves out included; ``status`` is ``None`` unless the answer
@@ -442,7 +450,8 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a page with another status.
+            RequestRefusedError: Robinhood refused a page with another status, such as 400 for a
+                symbol it doesn't list.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host or repeats a page; or a result isn't
                 an object, or names no symbol, one not asked, or one twice.
@@ -493,7 +502,9 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the request with another status.
+            RequestRefusedError: Robinhood refused the request with another status, such as 400
+                for a symbol it doesn't list or won't quote, or for more than 100 distinct
+                symbols.
             UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
                 result isn't an object, or names no symbol, one not asked, or one twice;
                 ``status`` is ``None`` unless the answer isn't JSON.
@@ -531,8 +542,8 @@ class AsyncMethods(AsyncCore):
                 ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the request with another status, an
-                unknown symbol it refuses included.
+            RequestRefusedError: Robinhood refused the request with another status, such as 500
+                for a symbol it doesn't list or won't quote.
             UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or
                 doesn't hold exactly one estimate for the symbol, side and quantity sent, a
                 symbol Robinhood leaves out included; ``status`` is ``None`` unless the answer

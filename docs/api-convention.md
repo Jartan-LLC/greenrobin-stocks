@@ -423,7 +423,11 @@ Robinhood has acted.
   - A method that takes `input_symbols` (instruments, quotes, fundamentals and the like) instead
     returns one entry per symbol, in the order asked, even for one ticker. For a symbol Robinhood
     doesn't know, that entry is an `UnknownSymbol` naming the symbol, so none goes missing
-    silently.
+    silently. The official Crypto Trading API's symbol reads are an exception: Robinhood refuses
+    the whole request for a symbol it doesn't list, so `get_crypto_api_trading_pairs_by_symbols`
+    and `get_crypto_api_best_bid_ask` raise `RequestRefusedError` rather than give an
+    `UnknownSymbol` entry, and `get_crypto_api_estimated_price` raises `RequestRefusedError`
+    naming no symbol.
   - `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
     place of a symbol Robinhood knows whose quote has no value for the price it reads.
   - Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
