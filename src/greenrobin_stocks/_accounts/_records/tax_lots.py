@@ -1,24 +1,17 @@
 """Tax lots as response models: a stock's open lots, and the lots an order selected or closed.
 
 Each read resolves its account once, then reads every page of its lots. The open-lot read
-also sends the stock's latest price, which Robinhood requires, written as ``lot_price``
-writes it.
+looks up the stock's instrument after the account and before the lots.
 """
 
-import decimal
 import re
 from decimal import Decimal
 from typing import TypeVar
 
-from greenrobin_stocks._accounts._records.figures import written
 from greenrobin_stocks._accounts._records.urls import OrderLotKind, open_lots_url, order_lots_url
 from greenrobin_stocks._accounts._selection import resolve_account_number
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import (
-    instrument_id_for_symbol,
-    latest_price_for_symbol,
-    normalize_symbol,
-)
+from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_symbol
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -163,34 +156,13 @@ def check_order_id(value: object) -> str:
     return value
 
 
-def lot_price(price: Decimal) -> str:
-    """Write the price the open-lot read sends: rounded half up, to 2 places from $1, else 4.
-
-    The threshold applies to the unrounded price, so ``0.99995`` is written ``1.0000``. The
-    rounding runs in a context of its own, so the caller's ``decimal`` context changes no
-    digit.
-
-    Args:
-        price: The stock's latest price.
-
-    Returns:
-        The price as a plain decimal string.
-
-    >>> [lot_price(Decimal(p)) for p in ("12.345678", "0.38125", "1", "0.99995")]
-    ['12.35', '0.3813', '1.00', '1.0000']
-    """
-    with decimal.localcontext(decimal.Context(prec=decimal.MAX_PREC)):
-        step = Decimal("0.01") if price >= 1 else Decimal("0.0001")
-        return written(price.quantize(step, rounding=decimal.ROUND_HALF_UP))
-
-
 def read_open_lots(
     state: ClientState, symbol: str, account_number: str | None
 ) -> Routine[list[TaxLot]]:
     """Read one stock's open tax lots in one account, every page.
 
-    The account is resolved, then the symbol's instrument and its latest price are read,
-    then the lots; a failure at any step stops the call before the tax-lot request.
+    The account is resolved, then the symbol's instrument is read, then the lots; a failure
+    at any step stops the call before the tax-lot request.
 
     Args:
         state: The client's state.
@@ -208,23 +180,17 @@ def read_open_lots(
             letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnknownSymbolError: Robinhood doesn't know the symbol.
-        IncompleteResponseError: The quote has no price.
+        IncompleteResponseError: The instrument has no id.
         UnreadableFieldError: A lot holds a value its model can't read, or the default
             account has no number or one that isn't ASCII letters and digits.
     """
     sent = normalize_symbol(symbol)
     number = yield from resolve_account_number(state, account_number)
     instrument_id = yield from instrument_id_for_symbol(state, sent)
-    price = yield from latest_price_for_symbol(state, sent)
     entries = yield from paginate(
         state,
         open_lots_url(number, instrument_id),
-        params={
-            "sort_type": "date",
-            "sort_direction": "DESC",
-            "fetch_max_abs_values": "true",
-            "price": lot_price(price),
-        },
+        params={"sort_type": "date", "sort_direction": "DESC", "fetch_max_abs_values": "true"},
     )
     return [build(TaxLot, entry) for entry in entries]
 

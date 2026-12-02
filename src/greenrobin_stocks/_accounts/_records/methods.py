@@ -300,9 +300,6 @@ class SyncMethods(SyncCore):
     def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
         """Read one stock's open tax lots in one account, reading every page.
 
-        It reads the stock's latest price before the lots, as Robinhood requires the price
-        with the lots request.
-
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             account_number: The account's number, or ``None`` for the default account.
@@ -314,7 +311,7 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default.
             UnknownSymbolError: Robinhood doesn't know ``symbol``.
-            IncompleteResponseError: The quote has no price.
+            IncompleteResponseError: The instrument has no id.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``.
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
                 ASCII letters and digits only.
@@ -650,9 +647,6 @@ class AsyncMethods(AsyncCore):
     async def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
         """Read one stock's open tax lots in one account, reading every page.
 
-        It reads the stock's latest price before the lots, as Robinhood requires the price
-        with the lots request.
-
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             account_number: The account's number, or ``None`` for the default account.
@@ -664,7 +658,7 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default.
             UnknownSymbolError: Robinhood doesn't know ``symbol``.
-            IncompleteResponseError: The quote has no price.
+            IncompleteResponseError: The instrument has no id.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``.
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
                 ASCII letters and digits only.

@@ -220,39 +220,6 @@ def quote_for_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
     return entry
 
 
-def latest_price_for_symbol(
-    state: ClientState,
-    symbol: str,
-    *,
-    price_type: PriceType | None = None,
-    include_extended_hours: bool = True,
-) -> Routine[Decimal]:
-    """Read one symbol's latest price, bid or ask, with one quotes request.
-
-    Args:
-        state: The client's state.
-        symbol: The symbol; trimmed and upper-cased before it is sent.
-        price_type: ``"ask_price"`` or ``"bid_price"`` for that price; ``None`` for the
-            latest trade, as ``select_price`` picks it.
-        include_extended_hours: Whether a trade outside regular hours counts.
-
-    Returns:
-        The price.
-
-    Raises:
-        ValueError: ``price_type`` isn't one of the values accepted, or ``symbol`` is empty
-            after trimming or holds a comma; nothing is sent.
-        TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        UnknownSymbolError: Robinhood has no quote for the symbol.
-        IncompleteResponseError: The quote has no such price, naming the field.
-        UnexpectedResponseError: The answer doesn't match the symbol.
-        RequestFailedError: Any other request failure.
-    """
-    asked = _check_price_type(price_type)
-    quote = yield from quote_for_symbol(state, symbol)
-    return select_price(quote, price_type=asked, include_extended_hours=include_extended_hours)
-
-
 def _price_or_marker(
     symbol: str, quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
 ) -> Decimal | NoPrice:

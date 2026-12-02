@@ -1,10 +1,9 @@
 """A stock's open tax lots, and the lots a sell order selected or closed (GitHub issue 73).
 
 Every public case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the
-exact requests sent, in order; ``lot_price`` and ``check_order_id`` are called directly.
+exact requests sent, in order; ``check_order_id`` is called directly.
 """
 
-import decimal
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -26,15 +25,14 @@ from greenrobin_stocks import (
     _accounts,
 )
 from greenrobin_stocks._accounts import _records
-from greenrobin_stocks._accounts._records.tax_lots import check_order_id, lot_price
+from greenrobin_stocks._accounts._records.tax_lots import check_order_id
 from tests.accounts.records.lot_support import (
     INSTRUMENT_ID,
     INSTRUMENT_REQUEST,
+    OPEN_LOT_QUERY,
     ORDER_ID,
-    QUOTE_REQUEST,
     SYMBOL,
     answer_instrument,
-    answer_quote,
     closed_lot,
     open_lot,
     open_lots_request,
@@ -104,48 +102,38 @@ ORDER_READS = [
 OrderRead = tuple[str, str]
 
 
-def answer_lookups(http: HttpMock, price: str = "12.345678") -> None:
-    answer_instrument(http)
-    answer_quote(http, price)
-
-
 # The open lots
 
 
-def test_open_lots_resolve_look_up_quote_then_send_the_price(client: Client, http: HttpMock):
+def test_open_lots_resolve_look_up_the_instrument_then_read_the_lots(
+    client: Client, http: HttpMock
+):
     lots = [open_lot(1), open_lot(2)]
     answer_listing(http, default_last())
-    answer_lookups(http)
-    answer_pages(http, open_lots_url(FIRST), lots, **open_lots_request(FIRST, "12.35")[2])
+    answer_instrument(http)
+    answer_pages(http, open_lots_url(FIRST), lots, **OPEN_LOT_QUERY)
 
     result = client.get_tax_lots(SYMBOL)
 
     assert all(isinstance(lot, TaxLot) for lot in result)
     assert [lot.raw for lot in result] == lots
-    assert sent(http) == [
-        LISTING_REQUEST,
-        INSTRUMENT_REQUEST,
-        QUOTE_REQUEST,
-        open_lots_request(FIRST, "12.35"),
-    ]
+    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, open_lots_request(FIRST)]
 
 
 def test_a_given_number_goes_in_the_path_with_no_listing(client: Client, http: HttpMock):
-    answer_lookups(http)
-    answer_pages(
-        http, open_lots_url(SECOND), [open_lot(1, SECOND)], **open_lots_request(SECOND, "12.35")[2]
-    )
+    answer_instrument(http)
+    answer_pages(http, open_lots_url(SECOND), [open_lot(1, SECOND)], **OPEN_LOT_QUERY)
 
     result = client.get_tax_lots(" abcd ", account_number=SECOND)
 
     assert [lot.account_number for lot in result] == [SECOND]
-    assert sent(http) == [INSTRUMENT_REQUEST, QUOTE_REQUEST, open_lots_request(SECOND, "12.35")]
+    assert sent(http) == [INSTRUMENT_REQUEST, open_lots_request(SECOND)]
 
 
 def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
     entry = open_lot(1)
-    answer_lookups(http)
-    answer_pages(http, open_lots_url(FIRST), [entry], **open_lots_request(FIRST, "12.35")[2])
+    answer_instrument(http)
+    answer_pages(http, open_lots_url(FIRST), [entry], **OPEN_LOT_QUERY)
 
     [lot] = client.get_tax_lots(SYMBOL, account_number=FIRST)
 
@@ -168,44 +156,6 @@ def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
         assert getattr(lot, name) == entry[name], name
     assert lot.open_date == "2026-01-02"
     assert lot.raw == entry
-
-
-# The price sent, half up to 2 places from $1, else 4
-
-
-@pytest.mark.parametrize(
-    ("latest", "written"),
-    [("0.38125", "0.3813"), ("1", "1.00"), ("0.99995", "1.0000")],
-)
-def test_the_latest_price_is_sent_as_written(
-    client: Client, http: HttpMock, latest: str, written: str
-):
-    answer_lookups(http, latest)
-    answer_pages(http, open_lots_url(SECOND), [], **open_lots_request(SECOND, written)[2])
-
-    assert client.get_tax_lots(SYMBOL, account_number=SECOND) == []
-    assert sent(http)[-1] == open_lots_request(SECOND, written)
-
-
-LOT_PRICES = [
-    ("12.345678", "12.35"),
-    ("0.38125", "0.3813"),
-    ("1", "1.00"),
-    ("0.99995", "1.0000"),
-    ("0.00005", "0.0001"),
-    ("100", "100.00"),
-]
-
-
-@pytest.mark.parametrize(("latest", "written"), LOT_PRICES)
-def test_lot_price_rounds_half_up_by_the_unrounded_price(latest: str, written: str):
-    assert lot_price(Decimal(latest)) == written
-
-
-@pytest.mark.parametrize(("latest", "written"), LOT_PRICES)
-def test_lot_price_ignores_the_callers_decimal_context(latest: str, written: str):
-    with decimal.localcontext(prec=2, rounding=decimal.ROUND_DOWN):
-        assert lot_price(Decimal(latest)) == written
 
 
 # Every refusal stops before the tax-lot request
@@ -272,14 +222,14 @@ def test_a_bad_symbol_raises_before_any_request(
     assert http.calls == []
 
 
-def test_a_quote_with_no_price_raises_with_no_tax_lot_request(client: Client, http: HttpMock):
-    answer_instrument(http)
-    answer_quote(http, None)
+def test_an_instrument_with_no_id_raises_with_no_tax_lot_request(client: Client, http: HttpMock):
+    answer_instrument(http, with_id=False)
 
-    with pytest.raises(IncompleteResponseError, match="last_trade_price"):
+    with pytest.raises(IncompleteResponseError) as raised:
         client.get_tax_lots(SYMBOL, account_number=SECOND)
 
-    assert sent(http) == [INSTRUMENT_REQUEST, QUOTE_REQUEST]
+    assert (raised.value.field, raised.value.subject) == ("id", SYMBOL)
+    assert sent(http) == [INSTRUMENT_REQUEST]
 
 
 # The lots an order selected or closed
@@ -435,20 +385,19 @@ class LotRead:
 
     def prepare(self, http: HttpMock) -> None:
         if self.first_requests:
-            answer_lookups(http)
+            answer_instrument(http)
 
 
-OPEN_QUERY = open_lots_request(SECOND, "12.35")[2]
 LOT_READS = [
     pytest.param(
         LotRead(
             "get_tax_lots",
             (SYMBOL,),
             open_lots_url(SECOND),
-            OPEN_QUERY,
+            OPEN_LOT_QUERY,
             open_lot,
             TaxLot,
-            (INSTRUMENT_REQUEST, QUOTE_REQUEST),
+            (INSTRUMENT_REQUEST,),
         ),
         id="open",
     ),
@@ -541,8 +490,8 @@ def test_an_unreadable_quantity_raises_naming_the_model_and_field(
 
 def test_the_open_lot_read_leaks_no_account_number(client: Client, http: HttpMock):
     answer_listing(http, default_last())
-    answer_lookups(http)
-    answer_pages(http, open_lots_url(FIRST), [open_lot(1)], **OPEN_QUERY)
+    answer_instrument(http)
+    answer_pages(http, open_lots_url(FIRST), [open_lot(1)], **OPEN_LOT_QUERY)
 
     with leak_check(FIRST) as check:
         client.get_tax_lots(SYMBOL)

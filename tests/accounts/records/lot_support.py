@@ -1,8 +1,7 @@
 """The trading-record tests' lookups, URLs and synthetic tax lots.
 
-The instrument and quote answers are the captured ones, copied once and reduced to one
-synthetic symbol, ``ABCD``, and one synthetic instrument id; the quote's two extended-hours
-prices are null, so the latest price is its ``last_trade_price``, which each case sets.
+The instrument answer is the captured one, copied once and reduced to one synthetic symbol,
+``ABCD``, and one synthetic instrument id.
 No tax-lot payload was captured, so the lots are synthetic, with the keys reported in
 upstream robin_stocks PR 1648 (never seen in an answer here) and the captured pages'
 encodings: decimal strings for amounts and quantities, JSON booleans, UUIDs for the
@@ -19,12 +18,9 @@ INSTRUMENT_ID = "0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b"
 ORDER_ID = "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 
 INSTRUMENTS = f"{API}/instruments/"
-QUOTES = f"{API}/quotes/"
 MARGIN_CALLS = f"{API}/margin/calls/"
 
 INSTRUMENT_REQUEST = get(INSTRUMENTS, symbol=SYMBOL)
-QUOTE_REQUEST = get(QUOTES, symbols=SYMBOL)
-# The open-lot query, but for the price each case computes.
 OPEN_LOT_QUERY = {"sort_type": "date", "sort_direction": "DESC", "fetch_max_abs_values": "true"}
 
 
@@ -44,27 +40,25 @@ def order_lot_query(number: str) -> dict[str, str]:
     return {"account_number": number, "fetch_max_abs_values": "true"}
 
 
-def open_lots_request(number: str, price: str) -> Request:
-    return get(open_lots_url(number), **OPEN_LOT_QUERY, price=price)
+def open_lots_request(number: str) -> Request:
+    return get(open_lots_url(number), **OPEN_LOT_QUERY)
 
 
 def order_lots_request(kind: str, number: str) -> Request:
     return get(order_lots_url(kind), **order_lot_query(number))
 
 
-def answer_instrument(http: HttpMock, *, known: bool = True) -> None:
-    """Answer ``ABCD``'s instrument lookup: its instrument, or no result when not ``known``."""
+def answer_instrument(http: HttpMock, *, known: bool = True, with_id: bool = True) -> None:
+    """Answer ``ABCD``'s instrument lookup: its instrument, or no result when not ``known``.
+
+    Without ``with_id``, the instrument's ``id`` is null.
+    """
     answer = load("instrument")
     if not known:
         answer["results"] = []
+    elif not with_id:
+        answer["results"][0]["id"] = None
     http.get(INSTRUMENTS, query={"symbol": SYMBOL}, json=answer)
-
-
-def answer_quote(http: HttpMock, price: str | None) -> None:
-    """Answer ``ABCD``'s quote, whose latest price is ``price`` (none when ``None``)."""
-    answer = load("quote")
-    answer["results"][0]["last_trade_price"] = price
-    http.get(QUOTES, query={"symbols": SYMBOL}, json=answer)
 
 
 def lot_uuid(n: int) -> str:

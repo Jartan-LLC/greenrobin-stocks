@@ -507,8 +507,7 @@ def test_an_order_without_the_quote_its_check_needs_is_skipped_and_the_run_goes_
         ),
         pytest.param(
             GATE.held,
-            # The library reads the quote to read the lots.
-            {**dict.fromkeys(HELD_ON_SYMBOL, "stock quote"), "tax-lot limit sell": "tax lots"},
+            dict.fromkeys(HELD_ON_SYMBOL, "stock quote"),
             "stop-limit buy",
             id="held-stock",
         ),
