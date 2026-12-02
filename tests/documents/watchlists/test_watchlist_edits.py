@@ -215,8 +215,8 @@ def test_an_options_watchlist_raises_and_posts_nothing(client: Client, http: Htt
     with pytest.raises(WatchlistKindError) as excinfo:
         edit(client, method, ["AAPL"], name="L")
 
-    assert (excinfo.value.name, excinfo.value.options, excinfo.value.edit) == ("L", True, True)
-    assert "get_option_watchlist_by_name" not in str(excinfo.value)
+    assert (excinfo.value.name, excinfo.value.options) == ("L", True)
+    assert str(excinfo.value) == str(WatchlistKindError("L", options=True))
     assert requests_sent(http) == [LISTS_GET]
 
 

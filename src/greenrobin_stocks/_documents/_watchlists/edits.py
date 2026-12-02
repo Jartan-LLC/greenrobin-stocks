@@ -48,7 +48,7 @@ def edit_symbols(
         return []
     list_id, match = yield from resolve_list(state, list_name)
     if is_option_watchlist(match):
-        raise WatchlistKindError(list_name, options=True, edit=True)
+        raise WatchlistKindError(list_name, options=True)
     refs = yield from instrument_refs_for_symbols(state, symbols)
     unknown = [ref.symbol for ref in refs if isinstance(ref, UnknownSymbol)]
     if unknown:

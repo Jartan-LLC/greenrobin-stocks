@@ -256,23 +256,19 @@ def test_each_name_error_carries_the_name(
     assert not issubclass(AmbiguousWatchlistError, UnknownWatchlistError)
 
 
-# The kind error: one message for each way it is raised
+# The kind error: one message for each kind of list, whichever method raised it
 
 KIND_MESSAGES = [
     pytest.param(
         {"options": True},
-        "the watchlist 'L' is an options watchlist; read it with get_option_watchlist_by_name",
-        id="items-read",
+        "the watchlist 'L' is an options watchlist; read it with get_option_watchlist_by_name"
+        " (the library doesn't edit its items)",
+        id="options-watchlist",
     ),
     pytest.param(
         {"options": False},
         "the watchlist 'L' isn't an options watchlist; read it with get_watchlist_by_name",
-        id="options-read",
-    ),
-    pytest.param(
-        {"options": True, "edit": True},
-        "the watchlist 'L' is an options watchlist, whose items the library doesn't edit",
-        id="edit",
+        id="other-kind",
     ),
 ]
 
@@ -283,20 +279,16 @@ def test_the_kind_error_carries_the_name_and_says_what_the_list_is(
 ):
     error = WatchlistKindError("L", **flags)
 
-    assert (error.name, error.options, error.edit) == (
-        "L",
-        flags["options"],
-        flags.get("edit", False),
-    )
+    assert vars(error) == {"name": "L", "options": flags["options"]}
     assert str(error) == message
     assert error.args == (message,)
     assert isinstance(error, GreenrobinStocksError)
     assert not issubclass(WatchlistKindError, (UnknownWatchlistError, AmbiguousWatchlistError))
 
 
-def test_the_kind_error_refuses_an_edit_on_a_list_that_isnt_an_options_watchlist():
-    with pytest.raises(ValueError, match=r"^edit is True only with options True$"):
-        WatchlistKindError("L", options=False, edit=True)
+def test_the_kind_error_takes_no_edit_flag():
+    with pytest.raises(TypeError, match="unexpected keyword argument 'edit'"):
+        WatchlistKindError("L", options=True, edit=True)  # pyright: ignore[reportCallIssue] -- the removed argument under test
 
 
 def pickled(error: WatchlistKindError) -> WatchlistKindError:
@@ -318,7 +310,7 @@ def test_the_kind_error_comes_back_whole(
 
     assert type(rebuilt) is WatchlistKindError
     assert str(rebuilt) == message
-    assert (rebuilt.name, rebuilt.options, rebuilt.edit) == (error.name, error.options, error.edit)
+    assert vars(rebuilt) == vars(error)
 
 
 @pytest.mark.parametrize(

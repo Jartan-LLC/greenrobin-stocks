@@ -72,39 +72,28 @@ class WatchlistKindError(GreenrobinStocksError):
     Example:
         >>> from greenrobin_stocks import WatchlistKindError
         >>> print(WatchlistKindError("Opts", options=True))
-        the watchlist 'Opts' is an options watchlist; read it with get_option_watchlist_by_name
+        the watchlist 'Opts' is an options watchlist; read it with get_option_watchlist_by_name (the library doesn't edit its items)
         >>> print(WatchlistKindError("Tech", options=False))
         the watchlist 'Tech' isn't an options watchlist; read it with get_watchlist_by_name
-        >>> print(WatchlistKindError("Opts", options=True, edit=True))
-        the watchlist 'Opts' is an options watchlist, whose items the library doesn't edit
 
     Attributes:
         name: The name asked for.
         options: Whether the list named is an options watchlist.
-        edit: Whether a symbol edit raised it.
     """
 
-    def __init__(self, name: str, *, options: bool, edit: bool = False) -> None:
+    def __init__(self, name: str, *, options: bool) -> None:
         """Build the exception for the list named ``name``.
 
         Args:
             name: The name asked for.
             options: Whether the list named is an options watchlist.
-            edit: Whether a symbol edit raised it; ``True`` only with ``options``.
-
-        Raises:
-            ValueError: ``edit`` is ``True`` and ``options`` isn't.
         """
-        if edit and not options:
-            msg = "edit is True only with options True"
-            raise ValueError(msg)
         self.name = name
         self.options = options
-        self.edit = edit
-        if edit:
-            ending = ", whose items the library doesn't edit"
-        elif options:
-            ending = "; read it with get_option_watchlist_by_name"
+        if options:
+            ending = (
+                "; read it with get_option_watchlist_by_name (the library doesn't edit its items)"
+            )
         else:
             ending = "; read it with get_watchlist_by_name"
         kind = "is" if options else "isn't"

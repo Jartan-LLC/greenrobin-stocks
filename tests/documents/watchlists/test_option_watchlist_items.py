@@ -139,7 +139,7 @@ def test_the_options_read_refuses_a_list_of_another_kind(client: Client, http: H
     with pytest.raises(WatchlistKindError) as raised:
         client.get_option_watchlist_by_name("Tech")
 
-    assert (raised.value.name, raised.value.options, raised.value.edit) == ("Tech", False, False)
+    assert (raised.value.name, raised.value.options) == ("Tech", False)
     assert "get_watchlist_by_name" in str(raised.value)
     assert sent(http) == [f"GET {LISTS_URL}"]
 
@@ -152,7 +152,7 @@ def test_the_items_read_refuses_an_options_watchlist(client: Client, http: HttpM
     with pytest.raises(WatchlistKindError) as raised:
         client.get_watchlist_by_name("Options")
 
-    assert (raised.value.name, raised.value.options, raised.value.edit) == ("Options", True, False)
+    assert (raised.value.name, raised.value.options) == ("Options", True)
     assert "get_option_watchlist_by_name" in str(raised.value)
     assert sent(http) == [f"GET {LISTS_URL}"]
 
