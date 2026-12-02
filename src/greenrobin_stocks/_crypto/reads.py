@@ -302,7 +302,8 @@ def _set_series_symbol(series: CryptoHistoricalSeries) -> list[CryptoHistoricalB
 
 
 def read_positions(state: ClientState) -> Routine[list[CryptoPosition]]:
-    """Read every crypto position, in Robinhood's order."""
+    """Read the crypto account listing, then every crypto position, in Robinhood's order."""
+    yield from read_account_entries(state)
     holdings = yield from paginate(state, HOLDINGS_URL)
     return [build(CryptoPosition, item) for item in holdings]
 
@@ -313,6 +314,7 @@ def read_open_positions(state: ClientState) -> Routine[list[CryptoPosition]]:
     A position whose quantity is zero or absent is also left out here, in case Robinhood
     ignores the parameter.
     """
+    yield from read_account_entries(state)
     holdings = yield from paginate(state, HOLDINGS_URL, params={"nonzero": "true"})
     positions = [build(CryptoPosition, item) for item in holdings]
     return [p for p in positions if p.quantity is not None and p.quantity != 0]

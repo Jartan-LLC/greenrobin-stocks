@@ -233,6 +233,8 @@ class SyncMethods(SyncCore):
     def get_crypto_positions(self) -> list[CryptoPosition]:
         """Read every crypto position, zero quantities included.
 
+        It reads the crypto account listing before the positions.
+
         Returns:
             Every position, in Robinhood's order, from every page; ``[]`` when there are
             none.
@@ -241,12 +243,17 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return self._run(read_positions(self._state))
 
     @requires_login
     def get_open_crypto_positions(self) -> list[CryptoPosition]:
         """Read the crypto positions still held: those with a non-zero quantity.
+
+        It reads the crypto account listing before the positions.
 
         A position whose quantity is absent is left out too.
 
@@ -258,6 +265,9 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return self._run(read_open_positions(self._state))
 
@@ -958,6 +968,8 @@ class SyncMethods(SyncCore):
     def get_all_crypto_orders(self) -> list[CryptoOrder]:
         """Read every crypto order: the whole order history, from every page.
 
+        It reads the crypto account listing before the order history.
+
         It includes the orders placed through the official Crypto Trading API (the
         ``crypto_api`` methods, such as ``order_crypto_api_limit``): Robinhood keeps them in
         the same order history.
@@ -969,12 +981,17 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return self._run(read_orders(self._state))
 
     @requires_login
     def get_all_open_crypto_orders(self) -> list[CryptoOrder]:
         """Read the open crypto orders.
+
+        It reads the crypto account listing before the order history.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
         whole order history, from every page; a closed order with a value a field can't read
@@ -990,6 +1007,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: An open order holds a value a field can't read, its
                 ``cancel_url`` included, or a history item isn't a JSON object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return self._run(read_open_orders(self._state))
 
@@ -1046,6 +1066,8 @@ class SyncMethods(SyncCore):
     def cancel_all_crypto_orders(self) -> list[CryptoOrder]:
         """Cancel every open crypto order, one at a time, in Robinhood's order.
 
+        It reads the crypto account listing before the order history.
+
         An order is open when its ``cancel_url`` is set, whatever its ``state``; it reads the whole
         order history to find them, and cancels an order the history lists twice once. Each cancel
         is sent as ``cancel_crypto_order`` sends it, resent only after a 401, to the URL built from
@@ -1076,7 +1098,12 @@ class SyncMethods(SyncCore):
             CancelAllError: At least one cancel failed, or at least one open order couldn't be
                 named or read, after every other cancel was sent; ``uncancelled`` counts the open
                 orders not cancelled.
-            RequestFailedError: The history read failed; no cancel is sent.
+            RequestFailedError: The crypto account read or the history read failed; no cancel is
+                sent.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no cancel is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login;
+                no cancel is sent.
         """
         return self._run(cancel_open_orders(self._state))
 
@@ -1276,6 +1303,8 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_positions(self) -> list[CryptoPosition]:
         """Read every crypto position, zero quantities included.
 
+        It reads the crypto account listing before the positions.
+
         Returns:
             Every position, in Robinhood's order, from every page; ``[]`` when there are
             none.
@@ -1284,12 +1313,17 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return await self._run(read_positions(self._state))
 
     @requires_login
     async def get_open_crypto_positions(self) -> list[CryptoPosition]:
         """Read the crypto positions still held: those with a non-zero quantity.
+
+        It reads the crypto account listing before the positions.
 
         A position whose quantity is absent is left out too.
 
@@ -1301,6 +1335,9 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return await self._run(read_open_positions(self._state))
 
@@ -2001,6 +2038,8 @@ class AsyncMethods(AsyncCore):
     async def get_all_crypto_orders(self) -> list[CryptoOrder]:
         """Read every crypto order: the whole order history, from every page.
 
+        It reads the crypto account listing before the order history.
+
         It includes the orders placed through the official Crypto Trading API (the
         ``crypto_api`` methods, such as ``order_crypto_api_limit``): Robinhood keeps them in
         the same order history.
@@ -2012,12 +2051,17 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return await self._run(read_orders(self._state))
 
     @requires_login
     async def get_all_open_crypto_orders(self) -> list[CryptoOrder]:
         """Read the open crypto orders.
+
+        It reads the crypto account listing before the order history.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
         whole order history, from every page; a closed order with a value a field can't read
@@ -2033,6 +2077,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: An open order holds a value a field can't read, its
                 ``cancel_url`` included, or a history item isn't a JSON object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return await self._run(read_open_orders(self._state))
 
@@ -2089,6 +2136,8 @@ class AsyncMethods(AsyncCore):
     async def cancel_all_crypto_orders(self) -> list[CryptoOrder]:
         """Cancel every open crypto order, one at a time, in Robinhood's order.
 
+        It reads the crypto account listing before the order history.
+
         An order is open when its ``cancel_url`` is set, whatever its ``state``; it reads the whole
         order history to find them, and cancels an order the history lists twice once. Each cancel
         is sent as ``cancel_crypto_order`` sends it, resent only after a 401, to the URL built from
@@ -2119,6 +2168,11 @@ class AsyncMethods(AsyncCore):
             CancelAllError: At least one cancel failed, or at least one open order couldn't be
                 named or read, after every other cancel was sent; ``uncancelled`` counts the open
                 orders not cancelled.
-            RequestFailedError: The history read failed; no cancel is sent.
+            RequestFailedError: The crypto account read or the history read failed; no cancel is
+                sent.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no cancel is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login;
+                no cancel is sent.
         """
         return await self._run(cancel_open_orders(self._state))

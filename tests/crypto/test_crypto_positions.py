@@ -20,6 +20,7 @@ from greenrobin_stocks import (
 from tests.conftest import HttpMock
 from tests.crypto.support import (
     ACCOUNT_ID,
+    ACCOUNTS_URL,
     CURRENCY_ID,
     HOLDINGS_URL,
     PAGE_FAILURES,
@@ -30,6 +31,7 @@ from tests.crypto.support import (
     on_client,
     page,
     position,
+    register_crypto_account,
     register_pages,
     sent_query,
     sent_requests,
@@ -37,6 +39,16 @@ from tests.crypto.support import (
 )
 
 pytestmark = pytest.mark.unit
+
+# The crypto account listing, which every read here sends first.
+LISTING = ("GET", ACCOUNTS_URL)
+
+
+@pytest.fixture(autouse=True)
+def one_crypto_account(http: HttpMock) -> None:
+    """The login's one crypto account, in the listing every crypto read here reads first."""
+    register_crypto_account(http)
+
 
 ALL: dict[str, str] = {}
 NONZERO = {"nonzero": "true"}
@@ -81,7 +93,7 @@ def test_positions_read_as_models(client: Client, http: HttpMock):
     assert first.currency.raw == sent[0]["currency"]
     assert first.created_at == datetime(2026, 1, 2, 3, 4, 5, tzinfo=timezone(timedelta(hours=-4)))
     assert first.updated_at == datetime(2026, 2, 3, 4, 5, 6, tzinfo=UTC)
-    assert sent_requests(http) == [("GET", HOLDINGS_URL)]
+    assert sent_requests(http) == [LISTING, ("GET", HOLDINGS_URL)]
 
 
 # No holdings read []
@@ -107,7 +119,7 @@ def test_the_positions_of_every_page_are_read(client: Client, http: HttpMock, re
     positions = call(client)
 
     assert [p.raw for p in positions] == sent
-    assert len(http.calls) == 3
+    assert len(http.calls) == 4
 
 
 @pytest.mark.parametrize("reader", READERS)
@@ -140,7 +152,7 @@ def test_a_failing_later_page_raises(client: Client, http: HttpMock, reader: Rea
     with pytest.raises(RequestRefusedError):
         call(client)
 
-    assert len(http.calls) == 2
+    assert len(http.calls) == 3
 
 
 # Open positions ask with nonzero=true and keep only a non-zero quantity

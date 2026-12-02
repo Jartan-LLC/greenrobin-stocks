@@ -174,8 +174,8 @@ RAISED: dict[str, set[type[BaseException]]] = {
         *(TypeError, ValueError, UnknownCryptoPairError),
         *(IncompleteResponseError, UnexpectedResponseError),
     },
-    "get_crypto_positions": set(),
-    "get_open_crypto_positions": set(),
+    "get_crypto_positions": {UnexpectedResponseError, MultipleProductAccountsError},
+    "get_open_crypto_positions": {UnexpectedResponseError, MultipleProductAccountsError},
 }
 
 

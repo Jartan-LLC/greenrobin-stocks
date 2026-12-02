@@ -227,6 +227,11 @@ def next_link(url: str, query: dict[str, str], cursor: int) -> str:
     return f"{url}?{urlencode({**query, 'cursor': str(cursor)})}"
 
 
+def register_crypto_account(http: HttpMock) -> None:
+    """Answer the crypto account listing with one account, the listing the reads send first."""
+    http.get(ACCOUNTS_URL, query={}, json=page(account()))
+
+
 def register_pages(
     http: HttpMock, url: str, items: list[Any], *, per_page: int, query: dict[str, str]
 ) -> None:

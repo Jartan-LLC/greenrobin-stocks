@@ -3,7 +3,8 @@
 Each is a routine over a client's ``ClientState``, in this order: the input checks and the
 file name, before any effect; the CSV's location, with the check that its folder exists,
 before any request; for the stock and option exports, the account listing, which names the
-accounts to read; the order history, every page, as Robinhood sent it; the orders it
+accounts to read; for the crypto export, the crypto account listing, which refuses a login with
+several crypto accounts; the order history, every page, as Robinhood sent it; the orders it
 writes, the only ones built, each checked to be of an account asked for, the stock export's
 grouped by account before the lookups; the lookups those orders need, only when one is
 written; the rows, as text in memory; then one ``blocking`` write. Every read precedes the
@@ -25,7 +26,7 @@ from greenrobin_stocks._accounts import (
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import CryptoOrder, CurrencyPair, UnknownCryptoPairError
 from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
-from greenrobin_stocks._crypto.reads import CURRENCY_PAIRS_URL
+from greenrobin_stocks._crypto.reads import CURRENCY_PAIRS_URL, read_account_entries
 from greenrobin_stocks._documents._export.files import (
     check_file_name,
     csv_locator,
@@ -173,6 +174,7 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     directory = check_directory("dir_path", dir_path)
     name = csv_name("crypto", check_file_name(file_name), state.clock.now())
     target = yield from blocking(csv_locator(directory, name))
+    yield from read_account_entries(state)
     items = yield from paginate(state, CRYPTO_ORDERS_URL)
     written = [build(CryptoOrder, item) for item in items if is_written_crypto(item)]
     symbols = yield from _pair_symbols(state, written)
