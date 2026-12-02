@@ -75,8 +75,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `UnknownMarketError`; `DefaultAccountError`;
   `NoTradableChainError`, `OptionNotFoundError`, `AmbiguousOptionError` and `InactiveOptionError`;
   `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
-  `UnknownWatchlistError` and `AmbiguousWatchlistError`; `UnknownContractError` and
-  `NoContractAccountError`.
+  `UnknownWatchlistError`, `AmbiguousWatchlistError` and `WatchlistKindError`;
+  `UnknownContractError` and `NoContractAccountError`.
 - Methods with no 3.4.0 export, on both clients:
   - `build_all_holdings(*, with_dividends=False)`: the holdings of every listed account, each
     holding naming its account (#89).
@@ -85,6 +85,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     included (#38).
   - `get_crypto_id(symbol)` and `get_crypto_info_by_id(crypto_id)`.
   - `get_open_crypto_positions()`: the crypto positions with a quantity (#74).
+  - `get_option_watchlist_by_name(name)`: an options watchlist's items, as `OptionWatchlistItem`
+    models whose prices are `OptionWatchlistPrice` models. Given a list of another kind, it
+    raises `WatchlistKindError`.
   - `get_tax_lots(symbol)`, `get_selected_tax_lots(order_id)` and
     `get_closed_tax_lots(order_id)`, and `order_sell_tax_lot(symbol, lots, ...)`, which sells
     the open lots you choose, as a market sell or, with `limit_price`, a limit sell (#73).
@@ -381,7 +384,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `ValueError` before sending, and compares number fields as numbers.
 - Breaking: `get_all_watchlists()` returns a list of `Watchlist` models; drop the
   `["results"]`. `get_watchlist_by_name(name)` requires `name` and returns `WatchlistItem`
-  models. `post_symbols_to_watchlist` and `delete_symbols_from_watchlist` raise
+  models. For an options watchlist, it and both symbol edits raise `WatchlistKindError` after
+  reading the lists, before the items are read or any symbol is posted.
+  `post_symbols_to_watchlist` and `delete_symbols_from_watchlist` raise
   `UnknownSymbolsError` naming each unknown symbol before anything is sent. They send one
   request per symbol: a failed one raises, the edits before it stay, and the symbols after it
   aren't sent.

@@ -46,8 +46,13 @@ _DOCUMENTS = [
     build(Document, {"type": "account_statement", "download_url": _DOC_3}),
     build(Document, {"download_url": _DOC_3}),
 ]
+# An options watchlist first, so the stock-list case must pass over it, and a stock list
+# between the two options watchlists, so the options case must take the first.
+_OPTIONS = {"allowed_object_types": ["option_strategy"]}
 _WATCHLISTS = [
-    build(Watchlist, {"display_name": "Planted list"}),
+    build(Watchlist, {"display_name": "Planted options", **_OPTIONS}),
+    build(Watchlist, {"display_name": "Planted list", "allowed_object_types": ["instrument"]}),
+    build(Watchlist, {"display_name": "Second options", **_OPTIONS}),
     build(Watchlist, {"display_name": "Second list"}),
 ]
 
@@ -96,6 +101,10 @@ EXPECTED: dict[str, Expected] = {
     "export_completed_option_orders": (None, call.export_completed_option_orders),
     "export_completed_crypto_orders": (None, call.export_completed_crypto_orders),
     "get_watchlist_by_name": (_WATCHLISTS, lambda _: call.get_watchlist_by_name("Planted list")),
+    "get_option_watchlist_by_name": (
+        _WATCHLISTS,
+        lambda _: call.get_option_watchlist_by_name("Planted options"),
+    ),
 }
 
 SOURCES = {
@@ -106,6 +115,7 @@ SOURCES = {
     "download_document": "get_documents",
     "download_all_documents": "get_documents",
     "get_watchlist_by_name": "get_all_watchlists",
+    "get_option_watchlist_by_name": "get_all_watchlists",
 }
 
 FILE_SAVING = (
@@ -226,6 +236,40 @@ def test_download_all_documents_skips_on_a_source_with_no_typed_document(tmp_pat
     assert case.skip_on == (documents.NoTypedDocument,)
     with pytest.raises(documents.NoTypedDocument, match="no document has a type"):
         case.call(CaseContext(stand_in, [build(Document, {"download_url": _DOC_1})], tmp_path))
+    assert stand_in.method_calls == []
+
+
+def _watchlist_case(method: str) -> ReadCase:
+    return documents.CASES[[c.method for c in documents.CASES].index(method)]
+
+
+def test_get_watchlist_by_name_skips_when_every_list_is_an_options_watchlist(
+    tmp_path: Path,
+) -> None:
+    # GIVEN only options watchlists
+    case = _watchlist_case("get_watchlist_by_name")
+    stand_in = _stand_in()
+    source = [w for w in _WATCHLISTS if w.raw.get("allowed_object_types") == ["option_strategy"]]
+
+    # THEN the case skips on its own exception, calling nothing
+    assert case.skip_on == (documents.OnlyOptionWatchlists,)
+    with pytest.raises(documents.OnlyOptionWatchlists):
+        case.call(CaseContext(stand_in, source, tmp_path))
+    assert stand_in.method_calls == []
+
+
+def test_get_option_watchlist_by_name_fails_when_no_list_is_an_options_watchlist(
+    tmp_path: Path,
+) -> None:
+    # GIVEN no options watchlist
+    case = _watchlist_case("get_option_watchlist_by_name")
+    stand_in = _stand_in()
+    source = [w for w in _WATCHLISTS if w.raw.get("allowed_object_types") != ["option_strategy"]]
+
+    # THEN the case fails, calling nothing: it has no skip
+    assert case.skip_on == ()
+    with pytest.raises(TypeError, match=r"^the source holds no options watchlist$"):
+        case.call(CaseContext(stand_in, source, tmp_path))
     assert stand_in.method_calls == []
 
 

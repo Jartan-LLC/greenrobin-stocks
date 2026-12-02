@@ -5,9 +5,11 @@ exported classes against the convention, and the two clients' parity, with no ed
 """
 
 import ast
+import copy
 import inspect
+import pickle
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pytest
@@ -18,11 +20,13 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     GreenrobinStocksError,
+    OptionWatchlistItem,
     UnknownSymbolsError,
     UnknownWatchlistError,
     Watchlist,
     WatchlistEdit,
     WatchlistItem,
+    WatchlistKindError,
     _documents,
 )
 from greenrobin_stocks._documents import _watchlists
@@ -48,6 +52,10 @@ SIGNATURES: dict[str, tuple[list[Parameter], object]] = {
         [("name", POSITIONAL, inspect.Parameter.empty, str)],
         list[WatchlistItem],
     ),
+    "get_option_watchlist_by_name": (
+        [("name", POSITIONAL, inspect.Parameter.empty, str)],
+        list[OptionWatchlistItem],
+    ),
     "post_symbols_to_watchlist": (EDIT_PARAMETERS, list[WatchlistEdit | None]),
     "delete_symbols_from_watchlist": (EDIT_PARAMETERS, list[WatchlistEdit | None]),
 }
@@ -58,15 +66,19 @@ RAISES = {
         "RequestFailedError",
         "UnreadableFieldError",
     },
-    "get_watchlist_by_name": {
-        "AmbiguousWatchlistError",
-        "IncompleteResponseError",
-        "LoginRequiredError",
-        "RequestFailedError",
-        "TypeError",
-        "UnknownWatchlistError",
-        "UnreadableFieldError",
-        "ValueError",
+    **{
+        name: {
+            "AmbiguousWatchlistError",
+            "IncompleteResponseError",
+            "LoginRequiredError",
+            "RequestFailedError",
+            "TypeError",
+            "UnknownWatchlistError",
+            "UnreadableFieldError",
+            "ValueError",
+            "WatchlistKindError",
+        }
+        for name in ("get_watchlist_by_name", "get_option_watchlist_by_name")
     },
     "post_symbols_to_watchlist": {
         "AmbiguousWatchlistError",
@@ -78,6 +90,7 @@ RAISES = {
         "UnknownWatchlistError",
         "UnreadableFieldError",
         "ValueError",
+        "WatchlistKindError",
     },
     "delete_symbols_from_watchlist": {
         "AmbiguousWatchlistError",
@@ -89,6 +102,7 @@ RAISES = {
         "UnknownWatchlistError",
         "UnreadableFieldError",
         "ValueError",
+        "WatchlistKindError",
     },
 }
 
@@ -99,6 +113,7 @@ EDIT_SENTENCES: dict[str, list[str]] = {
     "LoginRequiredError": ["nothing is sent."],
     "UnknownWatchlistError": ["nothing is posted."],
     "AmbiguousWatchlistError": ["nothing is posted."],
+    "WatchlistKindError": ["nothing is posted."],
     "UnknownSymbolsError": ["nothing is posted, not even for the symbols it knows."],
     "IncompleteResponseError": ["nothing is posted."],
     "UnreadableFieldError": ["nothing is posted.", "that symbol was sent, and no later one is."],
@@ -123,9 +138,12 @@ SAFETY_SENTENCES: dict[str, dict[str, list[str]]] = {
 EXPORTS = [
     "Watchlist",
     "WatchlistItem",
+    "OptionWatchlistItem",
+    "OptionWatchlistPrice",
     "WatchlistEdit",
     "UnknownWatchlistError",
     "AmbiguousWatchlistError",
+    "WatchlistKindError",
     "UnknownSymbolsError",
 ]
 
@@ -134,7 +152,10 @@ SHARED_NAMES = [
     "LISTS_URL",
     "ITEMS_URL",
     "read_watchlists",
+    "resolve_list",
     "resolve_list_id",
+    "resolve_list_id_of_kind",
+    "is_option_watchlist",
 ]
 
 PACKAGE = Path(_watchlists.__file__).parent
@@ -233,6 +254,71 @@ def test_each_name_error_carries_the_name(
     assert isinstance(error, GreenrobinStocksError)
     assert not issubclass(UnknownWatchlistError, AmbiguousWatchlistError)
     assert not issubclass(AmbiguousWatchlistError, UnknownWatchlistError)
+
+
+# The kind error: one message for each way it is raised
+
+KIND_MESSAGES = [
+    pytest.param(
+        {"options": True},
+        "the watchlist 'L' is an options watchlist; read it with get_option_watchlist_by_name",
+        id="items-read",
+    ),
+    pytest.param(
+        {"options": False},
+        "the watchlist 'L' isn't an options watchlist; read it with get_watchlist_by_name",
+        id="options-read",
+    ),
+    pytest.param(
+        {"options": True, "edit": True},
+        "the watchlist 'L' is an options watchlist, whose items the library doesn't edit",
+        id="edit",
+    ),
+]
+
+
+@pytest.mark.parametrize(("flags", "message"), KIND_MESSAGES)
+def test_the_kind_error_carries_the_name_and_says_what_the_list_is(
+    flags: dict[str, bool], message: str
+):
+    error = WatchlistKindError("L", **flags)
+
+    assert (error.name, error.options, error.edit) == (
+        "L",
+        flags["options"],
+        flags.get("edit", False),
+    )
+    assert str(error) == message
+    assert error.args == (message,)
+    assert isinstance(error, GreenrobinStocksError)
+    assert not issubclass(WatchlistKindError, (UnknownWatchlistError, AmbiguousWatchlistError))
+
+
+def test_the_kind_error_refuses_an_edit_on_a_list_that_isnt_an_options_watchlist():
+    with pytest.raises(ValueError, match=r"^edit is True only with options True$"):
+        WatchlistKindError("L", options=False, edit=True)
+
+
+def pickled(error: WatchlistKindError) -> WatchlistKindError:
+    return pickle.loads(pickle.dumps(error))  # noqa: S301 -- loads only what it dumped
+
+
+@pytest.mark.parametrize(
+    "round_trip", [pickled, copy.copy, copy.deepcopy], ids=["pickle", "copy", "deepcopy"]
+)
+@pytest.mark.parametrize(("flags", "message"), KIND_MESSAGES)
+def test_the_kind_error_comes_back_whole(
+    round_trip: Callable[[WatchlistKindError], WatchlistKindError],
+    flags: dict[str, bool],
+    message: str,
+):
+    error = WatchlistKindError("L", **flags)
+
+    rebuilt = round_trip(error)
+
+    assert type(rebuilt) is WatchlistKindError
+    assert str(rebuilt) == message
+    assert (rebuilt.name, rebuilt.options, rebuilt.edit) == (error.name, error.options, error.edit)
 
 
 @pytest.mark.parametrize(

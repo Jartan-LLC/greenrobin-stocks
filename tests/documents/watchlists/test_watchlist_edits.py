@@ -24,6 +24,7 @@ from greenrobin_stocks import (
     UnknownWatchlistError,
     UnreadableFieldError,
     WatchlistEdit,
+    WatchlistKindError,
 )
 from tests.conftest import HttpMock, posts
 from tests.documents.watchlists.support import (
@@ -36,6 +37,7 @@ from tests.documents.watchlists.support import (
     QUOTES_URL,
     edit_body,
     edit_reply,
+    option_watchlist,
     quote,
     register_lists,
     register_quotes,
@@ -202,6 +204,31 @@ def test_a_shared_list_name_raises_and_posts_nothing(client: Client, http: HttpM
 
     assert excinfo.value.name == "L"
     assert requests_sent(http) == [LISTS_GET]
+
+
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_an_options_watchlist_raises_and_posts_nothing(client: Client, http: HttpMock, method: str):
+    register_lists(http, [watchlist(LIST_2, "Other"), option_watchlist(LIST_1, "L")])
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    with pytest.raises(WatchlistKindError) as excinfo:
+        edit(client, method, ["AAPL"], name="L")
+
+    assert (excinfo.value.name, excinfo.value.options, excinfo.value.edit) == ("L", True, True)
+    assert "get_option_watchlist_by_name" not in str(excinfo.value)
+    assert requests_sent(http) == [LISTS_GET]
+
+
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_no_symbols_for_an_options_watchlist_sends_nothing(
+    client: Client, http: HttpMock, method: str
+):
+    register_lists(http, [option_watchlist(LIST_1, "L")])
+    edit_replies(http)
+
+    assert edit(client, method, [], name="L") == []
+    assert http.calls == []
 
 
 # Unknown symbols raise, naming every one, and nothing is posted, not even AAPL

@@ -1126,11 +1126,13 @@ rh.post_symbols_to_watchlist(["AAPL", "MSFT"], name="My First List")
 
 - `get_watchlist_by_name` returns `WatchlistItem` models. A name no list has raises
   `UnknownWatchlistError`, and one two lists share `AmbiguousWatchlistError`, before anything is
-  sent.
+  sent. An options watchlist raises `WatchlistKindError`; read it with
+  `get_option_watchlist_by_name`.
 - `post_symbols_to_watchlist` and `delete_symbols_from_watchlist` resolve the list and every
   symbol before sending: an unknown symbol raises `UnknownSymbolsError` naming each one, and
-  nothing is sent. They send one request per symbol; a failed one raises, the edits before it
-  stay, and the symbols after it aren't sent.
+  nothing is sent. An options watchlist raises `WatchlistKindError`, and nothing is posted. They
+  send one request per symbol; a failed one raises, the edits before it stay, and the symbols
+  after it aren't sent.
 
 ### Use the path a download or export returns
 

@@ -26,12 +26,21 @@ from greenrobin_stocks._documents._watchlists.errors import (
 from greenrobin_stocks._documents._watchlists.errors import (
     UnknownWatchlistError as UnknownWatchlistError,
 )
-from greenrobin_stocks._documents._watchlists.items import watchlist_items
+from greenrobin_stocks._documents._watchlists.errors import (
+    WatchlistKindError as WatchlistKindError,
+)
+from greenrobin_stocks._documents._watchlists.items import option_watchlist_items, watchlist_items
 from greenrobin_stocks._documents._watchlists.lists import read_watchlists
 from greenrobin_stocks._documents._watchlists.management import (
     create_list,
     delete_list,
     rename_list,
+)
+from greenrobin_stocks._documents._watchlists.models import (
+    OptionWatchlistItem as OptionWatchlistItem,
+)
+from greenrobin_stocks._documents._watchlists.models import (
+    OptionWatchlistPrice as OptionWatchlistPrice,
 )
 from greenrobin_stocks._documents._watchlists.models import Watchlist as Watchlist
 from greenrobin_stocks._documents._watchlists.models import WatchlistEdit as WatchlistEdit
@@ -41,9 +50,12 @@ from greenrobin_stocks._documents._watchlists.models import WatchlistItem as Wat
 __all__: list[str] = [  # noqa: RUF022
     "Watchlist",
     "WatchlistItem",
+    "OptionWatchlistItem",
+    "OptionWatchlistPrice",
     "WatchlistEdit",
     "UnknownWatchlistError",
     "AmbiguousWatchlistError",
+    "WatchlistKindError",
     "UnknownSymbolsError",
 ]
 
@@ -74,6 +86,8 @@ class SyncMethods(SyncCore):
         """Read the items of the watchlist named ``name``, from every page.
 
         The list's ``display_name`` must be exactly ``name``, letter case and spaces included.
+        An options watchlist is a ``Watchlist`` from ``get_all_watchlists`` whose
+        ``.raw["allowed_object_types"]`` is exactly ``["option_strategy"]``.
 
         Args:
             name: The list's name.
@@ -87,12 +101,41 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             UnknownWatchlistError: No list has the name.
             AmbiguousWatchlistError: Several lists have the name.
+            WatchlistKindError: The list is an options watchlist.
             IncompleteResponseError: The matched list has no ``id``.
             RequestFailedError: A request failed.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list or an item holds a value a field can't read.
         """
         return self._run(watchlist_items(self._state, name))
+
+    @requires_login
+    def get_option_watchlist_by_name(self, name: str) -> list[OptionWatchlistItem]:
+        """Read the items of the options watchlist named ``name``, from every page.
+
+        The list's ``display_name`` must be exactly ``name``, letter case and spaces included.
+        An options watchlist is a ``Watchlist`` from ``get_all_watchlists`` whose
+        ``.raw["allowed_object_types"]`` is exactly ``["option_strategy"]``.
+
+        Args:
+            name: The list's name.
+
+        Returns:
+            The list's items, in Robinhood's order; ``[]`` when the list is empty.
+
+        Raises:
+            TypeError: ``name`` isn't a ``str``.
+            ValueError: ``name`` is empty.
+            LoginRequiredError: The client isn't logged in.
+            UnknownWatchlistError: No list has the name.
+            AmbiguousWatchlistError: Several lists have the name.
+            WatchlistKindError: The list isn't an options watchlist.
+            IncompleteResponseError: The matched list has no ``id``.
+            RequestFailedError: A request failed.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list or an item holds a value a field can't read.
+        """
+        return self._run(option_watchlist_items(self._state, name))
 
     @requires_login
     def post_symbols_to_watchlist(
@@ -121,6 +164,8 @@ class SyncMethods(SyncCore):
             UnknownWatchlistError: No list has the name; nothing is posted. Not checked
                 when ``input_symbols`` is empty.
             AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
+            WatchlistKindError: The list is an options watchlist; nothing is posted. Not
                 checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
@@ -161,6 +206,8 @@ class SyncMethods(SyncCore):
             UnknownWatchlistError: No list has the name; nothing is posted. Not checked
                 when ``input_symbols`` is empty.
             AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
+            WatchlistKindError: The list is an options watchlist; nothing is posted. Not
                 checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
@@ -278,6 +325,8 @@ class AsyncMethods(AsyncCore):
         """Read the items of the watchlist named ``name``, from every page.
 
         The list's ``display_name`` must be exactly ``name``, letter case and spaces included.
+        An options watchlist is a ``Watchlist`` from ``get_all_watchlists`` whose
+        ``.raw["allowed_object_types"]`` is exactly ``["option_strategy"]``.
 
         Args:
             name: The list's name.
@@ -291,12 +340,41 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             UnknownWatchlistError: No list has the name.
             AmbiguousWatchlistError: Several lists have the name.
+            WatchlistKindError: The list is an options watchlist.
             IncompleteResponseError: The matched list has no ``id``.
             RequestFailedError: A request failed.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list or an item holds a value a field can't read.
         """
         return await self._run(watchlist_items(self._state, name))
+
+    @requires_login
+    async def get_option_watchlist_by_name(self, name: str) -> list[OptionWatchlistItem]:
+        """Read the items of the options watchlist named ``name``, from every page.
+
+        The list's ``display_name`` must be exactly ``name``, letter case and spaces included.
+        An options watchlist is a ``Watchlist`` from ``get_all_watchlists`` whose
+        ``.raw["allowed_object_types"]`` is exactly ``["option_strategy"]``.
+
+        Args:
+            name: The list's name.
+
+        Returns:
+            The list's items, in Robinhood's order; ``[]`` when the list is empty.
+
+        Raises:
+            TypeError: ``name`` isn't a ``str``.
+            ValueError: ``name`` is empty.
+            LoginRequiredError: The client isn't logged in.
+            UnknownWatchlistError: No list has the name.
+            AmbiguousWatchlistError: Several lists have the name.
+            WatchlistKindError: The list isn't an options watchlist.
+            IncompleteResponseError: The matched list has no ``id``.
+            RequestFailedError: A request failed.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list or an item holds a value a field can't read.
+        """
+        return await self._run(option_watchlist_items(self._state, name))
 
     @requires_login
     async def post_symbols_to_watchlist(
@@ -325,6 +403,8 @@ class AsyncMethods(AsyncCore):
             UnknownWatchlistError: No list has the name; nothing is posted. Not checked
                 when ``input_symbols`` is empty.
             AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
+            WatchlistKindError: The list is an options watchlist; nothing is posted. Not
                 checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
@@ -367,6 +447,8 @@ class AsyncMethods(AsyncCore):
             UnknownWatchlistError: No list has the name; nothing is posted. Not checked
                 when ``input_symbols`` is empty.
             AmbiguousWatchlistError: Several lists have the name; nothing is posted. Not
+                checked when ``input_symbols`` is empty.
+            WatchlistKindError: The list is an options watchlist; nothing is posted. Not
                 checked when ``input_symbols`` is empty.
             UnknownSymbolsError: Robinhood doesn't know some symbols, which it names;
                 nothing is posted, not even for the symbols it knows.
