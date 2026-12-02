@@ -46,8 +46,8 @@ class SyncMethods(SyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -61,8 +61,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
@@ -107,8 +107,8 @@ class SyncMethods(SyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -122,8 +122,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
@@ -170,8 +170,8 @@ class SyncMethods(SyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             amount_in_dollars: The amount to buy, in dollars; at least $1.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -185,8 +185,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
                 ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
                 sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
@@ -233,8 +233,8 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             limit_price: The limit price.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
@@ -248,8 +248,8 @@ class SyncMethods(SyncCore):
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, or a price off its increment or the instrument's tick; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -301,8 +301,8 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             stop_price: The stop price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -317,8 +317,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -372,8 +372,8 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             limit_price: The limit price.
             stop_price: The stop price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -388,8 +388,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -445,8 +445,8 @@ class SyncMethods(SyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
                 ``"amount"``, for a trail of ``trail_amount`` dollars.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -461,8 +461,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, or a rounded stop price not above the last trade
                 price, as a trail under one increment can make it; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its last trade price isn't
@@ -509,8 +509,8 @@ class SyncMethods(SyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -524,8 +524,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -565,8 +565,8 @@ class SyncMethods(SyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -580,8 +580,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -626,8 +626,8 @@ class SyncMethods(SyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             amount_in_dollars: The amount to sell, in dollars; at least $1.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -641,8 +641,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
                 ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
                 sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its bid is zero or negative; no
@@ -693,8 +693,8 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             limit_price: The limit price.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
@@ -708,8 +708,8 @@ class SyncMethods(SyncCore):
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, or a price off its increment or the instrument's tick; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -761,8 +761,8 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             stop_price: The stop price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -777,8 +777,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -832,8 +832,8 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             limit_price: The limit price.
             stop_price: The stop price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -848,8 +848,8 @@ class SyncMethods(SyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -904,8 +904,8 @@ class SyncMethods(SyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
                 ``"amount"``, for a trail of ``trail_amount`` dollars.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -921,8 +921,8 @@ class SyncMethods(SyncCore):
                 other than ``"regular_hours"``, a stop price at or below zero, or a rounded stop
                 price not below the last trade price, as a trail under one increment can make it; no
                 order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its last trade price isn't
@@ -981,8 +981,8 @@ class SyncMethods(SyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
                 ``"amount"``, for a trail of ``trail_amount`` dollars.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -998,8 +998,8 @@ class SyncMethods(SyncCore):
                 other than ``"regular_hours"``, a sell's stop price at or below zero, or a rounded
                 stop price not below the last trade price for a sell or above it for a buy, as a
                 trail under one increment can make it; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its last trade price isn't
@@ -1066,8 +1066,8 @@ class SyncMethods(SyncCore):
             side: ``"buy"`` or ``"sell"``.
             limit_price: The limit price, or ``None``.
             stop_price: The stop price that triggers the order, or ``None``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
@@ -1083,8 +1083,8 @@ class SyncMethods(SyncCore):
                 but a market order, a price off its increment or the instrument's tick,
                 ``time_in_force`` ``"gtc"`` on a market order, or a session other than
                 ``"regular_hours"`` on any kind but a limit order; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its ask is zero or negative on
@@ -1139,8 +1139,8 @@ class AsyncMethods(AsyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -1154,8 +1154,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
@@ -1200,8 +1200,8 @@ class AsyncMethods(AsyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -1215,8 +1215,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
@@ -1263,8 +1263,8 @@ class AsyncMethods(AsyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             amount_in_dollars: The amount to buy, in dollars; at least $1.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -1278,8 +1278,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
                 ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
                 sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
@@ -1326,8 +1326,8 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             limit_price: The limit price.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
@@ -1341,8 +1341,8 @@ class AsyncMethods(AsyncCore):
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, or a price off its increment or the instrument's tick; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -1394,8 +1394,8 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             stop_price: The stop price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -1410,8 +1410,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -1465,8 +1465,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             limit_price: The limit price.
             stop_price: The stop price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -1481,8 +1481,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -1538,8 +1538,8 @@ class AsyncMethods(AsyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
                 ``"amount"``, for a trail of ``trail_amount`` dollars.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -1554,8 +1554,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, or a rounded stop price not above the last trade
                 price, as a trail under one increment can make it; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its last trade price isn't
@@ -1602,8 +1602,8 @@ class AsyncMethods(AsyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -1617,8 +1617,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -1658,8 +1658,8 @@ class AsyncMethods(AsyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -1673,8 +1673,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -1719,8 +1719,8 @@ class AsyncMethods(AsyncCore):
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             amount_in_dollars: The amount to sell, in dollars; at least $1.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
 
@@ -1734,8 +1734,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
                 ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
                 sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its bid is zero or negative; no
@@ -1786,8 +1786,8 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             limit_price: The limit price.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
@@ -1801,8 +1801,8 @@ class AsyncMethods(AsyncCore):
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, or a price off its increment or the instrument's tick; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -1854,8 +1854,8 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             stop_price: The stop price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -1870,8 +1870,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -1925,8 +1925,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             limit_price: The limit price.
             stop_price: The stop price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -1941,8 +1941,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -1997,8 +1997,8 @@ class AsyncMethods(AsyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
                 ``"amount"``, for a trail of ``trail_amount`` dollars.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -2014,8 +2014,8 @@ class AsyncMethods(AsyncCore):
                 other than ``"regular_hours"``, a stop price at or below zero, or a rounded stop
                 price not below the last trade price, as a trail under one increment can make it; no
                 order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its last trade price isn't
@@ -2074,8 +2074,8 @@ class AsyncMethods(AsyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
                 ``"amount"``, for a trail of ``trail_amount`` dollars.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"`` only; outside regular hours, place a limit order.
@@ -2091,8 +2091,8 @@ class AsyncMethods(AsyncCore):
                 other than ``"regular_hours"``, a sell's stop price at or below zero, or a rounded
                 stop price not below the last trade price for a sell or above it for a buy, as a
                 trail under one increment can make it; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its last trade price isn't
@@ -2159,8 +2159,8 @@ class AsyncMethods(AsyncCore):
             side: ``"buy"`` or ``"sell"``.
             limit_price: The limit price, or ``None``.
             stop_price: The stop price that triggers the order, or ``None``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
                 cancelled).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
@@ -2176,8 +2176,8 @@ class AsyncMethods(AsyncCore):
                 but a market order, a price off its increment or the instrument's tick,
                 ``time_in_force`` ``"gtc"`` on a market order, or a session other than
                 ``"regular_hours"`` on any kind but a limit order; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs, or its ask is zero or negative on

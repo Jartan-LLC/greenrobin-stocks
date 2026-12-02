@@ -53,7 +53,7 @@ def prepare_order(
     Args:
         state: The client's state.
         spec: The checked order.
-        account_number: The account to act on, or ``None`` for the marked default.
+        account_number: The account to act on, or ``None`` for the default account.
         order_form_version: The ``order_form_version`` the body sends, unless the order is
             a trailing stop.
 
@@ -67,7 +67,8 @@ def prepare_order(
             price would be at or below zero; a trailing stop's rounded stop price isn't below
             the last trade price for a sell or above it for a buy; or ``spec`` lacks a value
             its kind sends.
-        DefaultAccountError: Without a number, none or several accounts are marked.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
+            marks none or several as the default.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The instrument has no ``url`` or has a ``min_tick_size``
             not above zero, or the quote lacks a price the order needs or holds a zero or
@@ -125,7 +126,7 @@ def place_order(
     Args:
         state: The client's state.
         spec: The checked order.
-        account_number: The account to act on, or ``None`` for the marked default.
+        account_number: The account to act on, or ``None`` for the default account.
 
     Returns:
         The order Robinhood answered with.

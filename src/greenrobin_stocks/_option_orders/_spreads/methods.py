@@ -62,8 +62,8 @@ class SyncMethods(SyncCore):
             direction: ``"credit"`` or ``"debit"``.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -85,8 +85,8 @@ class SyncMethods(SyncCore):
                 active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
-            DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
-                the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
                 option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -139,8 +139,8 @@ class SyncMethods(SyncCore):
             quantity: The number of spreads, a positive whole number.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -162,8 +162,8 @@ class SyncMethods(SyncCore):
                 active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
-            DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
-                the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
                 option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -216,8 +216,8 @@ class SyncMethods(SyncCore):
             quantity: The number of spreads, a positive whole number.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -239,8 +239,8 @@ class SyncMethods(SyncCore):
                 active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
-            DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
-                the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
                 option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -317,8 +317,8 @@ class AsyncMethods(AsyncCore):
             direction: ``"credit"`` or ``"debit"``.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -340,8 +340,8 @@ class AsyncMethods(AsyncCore):
                 active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
-            DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
-                the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
                 option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -394,8 +394,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of spreads, a positive whole number.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -417,8 +417,8 @@ class AsyncMethods(AsyncCore):
                 active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
-            DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
-                the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
                 option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -471,8 +471,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of spreads, a positive whole number.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -494,8 +494,8 @@ class AsyncMethods(AsyncCore):
                 active; no order is sent.
             NoTradableChainError: ``symbol`` has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
-            DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
-                the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: A found option has no ``id`` or ``url``, or an opening leg's
                 option read by id has no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a

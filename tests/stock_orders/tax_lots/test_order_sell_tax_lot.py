@@ -225,11 +225,16 @@ def test_a_malformed_number_raises_the_selections_refusal_and_sends_nothing(
 # Every refusal through the method sends nothing
 
 REFUSALS: list[Any] = [
-    pytest.param({"lots": lot("1")}, TypeError, r"^lots must be a list or tuple", id="mapping"),
-    pytest.param({"lots": "lot"}, TypeError, r"^lots must be a list or tuple", id="str"),
-    pytest.param({"lots": None}, TypeError, r"^lots must be a list or tuple", id="None"),
     pytest.param(
-        {"lots": iter([lot("1")])}, TypeError, r"^lots must be a list or tuple", id="iterator"
+        {"lots": lot("1")}, TypeError, r"^lots must be a sequence of mappings", id="mapping"
+    ),
+    pytest.param({"lots": "lot"}, TypeError, r"^lots must be a sequence of mappings", id="str"),
+    pytest.param({"lots": None}, TypeError, r"^lots must be a sequence of mappings", id="None"),
+    pytest.param(
+        {"lots": iter([lot("1")])},
+        TypeError,
+        r"^lots must be a sequence of mappings",
+        id="iterator",
     ),
     pytest.param({"lots": [lot("1"), "x"]}, TypeError, r"^lots\[1\] must be a mapping", id="entry"),
     pytest.param({"lots": []}, ValueError, r"^lots is empty", id="empty"),

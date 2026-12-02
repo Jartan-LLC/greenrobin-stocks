@@ -34,7 +34,7 @@ class AccountSummary(Model):
 
 
 def account_summary(state: ClientState, account_number: str | None) -> Routine[AccountSummary]:
-    """Summarize one account, resolved once: the one given, or the marked default.
+    """Summarize one account, resolved once: the one given, or the default account.
 
     The account is resolved first, then its portfolio and the dividends are read, so every
     figure is that one account's.
@@ -50,7 +50,8 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        DefaultAccountError: Without a number, none or several accounts are marked.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
+            marks none or several as the default.
         UnreadableFieldError: A value can't be read, the account has no number or one that
             isn't ASCII letters and digits, or a dividend can't be attributed to an account.
     """

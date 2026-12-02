@@ -32,7 +32,7 @@ class DayTradeHistory(Model):
 
 
 def read_day_trades(state: ClientState, account_number: str | None) -> Routine[DayTradeHistory]:
-    """Read one account's recent day trades: the one given, or the marked default.
+    """Read one account's recent day trades: the one given, or the default account.
 
     Args:
         state: The client's state.
@@ -45,8 +45,8 @@ def read_day_trades(state: ClientState, account_number: str | None) -> Routine[D
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        DefaultAccountError: Without a number, none or several accounts are marked; no
-            day-trade request is sent.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
+            marks none or several as the default; no day-trade request is sent.
         UnreadableFieldError: A value can't be read, or the default account has no number or
             one that isn't ASCII letters and digits; no day-trade request is sent for that.
     """

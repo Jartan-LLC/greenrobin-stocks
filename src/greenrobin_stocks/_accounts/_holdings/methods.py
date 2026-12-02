@@ -32,8 +32,8 @@ class SyncMethods(SyncCore):
             id. ``{{}}`` when the account holds no open position.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are marked
-                as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
             ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
@@ -99,8 +99,8 @@ class AsyncMethods(AsyncCore):
             id. ``{{}}`` when the account holds no open position.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are marked
-                as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
             ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnexpectedResponseError: An answer doesn't match what was asked one to one.

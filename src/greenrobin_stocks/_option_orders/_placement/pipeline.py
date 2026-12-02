@@ -114,7 +114,8 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
     Raises:
         ValueError: A price is off the found option's tick; nothing more is sent.
         IncompleteResponseError: The option has no ``url``.
-        DefaultAccountError: Without an account number, no single default is marked.
+        DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
+            and marks none or several as the default.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
         RequestFailedError: A request failed, or the reply to the POST holds no order with an
             id (``UnexpectedResponseError``).

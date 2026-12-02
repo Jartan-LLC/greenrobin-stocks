@@ -55,14 +55,15 @@ def holdings_of_account(
 
     Args:
         state: The client's state.
-        account_number: The account's number, or ``None`` for the marked default.
+        account_number: The account's number, or ``None`` for the default account.
         with_dividends: Whether to read the account's dividends too.
 
     Returns:
         The holdings, keyed as ``keyed`` keys them; ``{}`` with no open position.
 
     Raises:
-        DefaultAccountError: Without ``account_number``, none or several accounts are marked.
+        DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+            several and marks none or several as the default.
         TypeError: ``account_number`` isn't a ``str``.
         ValueError: ``account_number`` isn't ASCII letters and digits.
         UnexpectedResponseError: An answer doesn't match what was asked one to one.

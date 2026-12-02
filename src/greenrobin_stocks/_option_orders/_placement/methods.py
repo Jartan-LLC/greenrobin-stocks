@@ -65,8 +65,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -82,8 +82,8 @@ class SyncMethods(SyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -155,8 +155,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -172,8 +172,8 @@ class SyncMethods(SyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -248,8 +248,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -265,8 +265,8 @@ class SyncMethods(SyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -342,8 +342,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -359,8 +359,8 @@ class SyncMethods(SyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -426,8 +426,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -443,8 +443,8 @@ class SyncMethods(SyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -508,8 +508,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -525,8 +525,8 @@ class SyncMethods(SyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -589,8 +589,8 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
             price: The limit price per share of the option.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -605,8 +605,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -671,8 +671,8 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
             price: The limit price per share of the option.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -687,8 +687,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -756,8 +756,8 @@ class SyncMethods(SyncCore):
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -772,8 +772,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -842,8 +842,8 @@ class SyncMethods(SyncCore):
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -858,8 +858,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -918,8 +918,8 @@ class SyncMethods(SyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -934,8 +934,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -992,8 +992,8 @@ class SyncMethods(SyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1008,8 +1008,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1085,8 +1085,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1102,8 +1102,8 @@ class AsyncMethods(AsyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -1175,8 +1175,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1192,8 +1192,8 @@ class AsyncMethods(AsyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -1268,8 +1268,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1285,8 +1285,8 @@ class AsyncMethods(AsyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -1362,8 +1362,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1379,8 +1379,8 @@ class AsyncMethods(AsyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -1446,8 +1446,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1463,8 +1463,8 @@ class AsyncMethods(AsyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -1528,8 +1528,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1545,8 +1545,8 @@ class AsyncMethods(AsyncCore):
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
@@ -1609,8 +1609,8 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
             price: The limit price per share of the option.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1625,8 +1625,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1691,8 +1691,8 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
             price: The limit price per share of the option.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1707,8 +1707,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1776,8 +1776,8 @@ class AsyncMethods(AsyncCore):
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1792,8 +1792,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1862,8 +1862,8 @@ class AsyncMethods(AsyncCore):
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1878,8 +1878,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1938,8 +1938,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1954,8 +1954,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -2012,8 +2012,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -2028,8 +2028,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a

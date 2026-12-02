@@ -58,8 +58,8 @@ class SyncMethods(SyncCore):
             lots: The lots to sell, each ``{"open_lot_id": ..., "quantity": ...}``; each id is sent
                 trimmed.
             limit_price: The limit price; a market sell when ``None``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``; a market
                 sell takes ``"regular_hours"`` only, so outside regular hours pass ``limit_price``.
@@ -76,8 +76,8 @@ class SyncMethods(SyncCore):
                 ``time_in_force`` ``"gtc"`` or a session other than ``"regular_hours"`` without
                 ``limit_price``, or a price off its increment or the instrument's tick; no order is
                 sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.
@@ -144,8 +144,8 @@ class AsyncMethods(AsyncCore):
             lots: The lots to sell, each ``{"open_lot_id": ..., "quantity": ...}``; each id is sent
                 trimmed.
             limit_price: The limit price; a market sell when ``None``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``; a market
                 sell takes ``"regular_hours"`` only, so outside regular hours pass ``limit_price``.
@@ -162,8 +162,8 @@ class AsyncMethods(AsyncCore):
                 ``time_in_force`` ``"gtc"`` or a session other than ``"regular_hours"`` without
                 ``limit_price``, or a price off its increment or the instrument's tick; no order is
                 sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
                 zero, or the quote lacks a price the order needs; no order is sent.

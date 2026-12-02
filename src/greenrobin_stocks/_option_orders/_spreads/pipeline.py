@@ -40,7 +40,8 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
             an index spread, not on a chain the index lists); no account read and no POST
             follow.
         IncompleteResponseError: A found option has no ``id`` or ``url``.
-        DefaultAccountError: Without an account number, no single default is marked.
+        DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
+            and marks none or several as the default.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
         RequestFailedError: A request failed, or the reply to the POST holds no order with an
             id (``UnexpectedResponseError``).

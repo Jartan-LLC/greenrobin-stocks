@@ -173,7 +173,8 @@ def read_open_lots(
         TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't ASCII
             letters and digits; nothing is sent.
-        DefaultAccountError: Without a number, none or several accounts are marked.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
+            marks none or several as the default.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The instrument has no id.
         UnreadableFieldError: A lot holds a value its model can't read, or the default
@@ -212,7 +213,8 @@ def read_order_lots(
         TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``order_id`` breaks the order-id rule, or ``account_number`` isn't
             ASCII letters and digits; nothing is sent.
-        DefaultAccountError: Without a number, none or several accounts are marked.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
+            marks none or several as the default.
         UnreadableFieldError: A lot holds a value its model can't read, or the default
             account has no number or one that isn't ASCII letters and digits.
     """

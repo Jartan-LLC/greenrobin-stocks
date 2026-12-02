@@ -236,8 +236,8 @@ class SyncMethods(SyncCore):
             The account's summary; ``AccountSummary`` says where each figure comes from.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
             ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A value can't be read, the account's record has no number
@@ -259,8 +259,8 @@ class SyncMethods(SyncCore):
             The account's recent day trades.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
             ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A value can't be read, or, without ``account_number``, the
@@ -308,8 +308,8 @@ class SyncMethods(SyncCore):
             Every open lot, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             UnknownSymbolError: Robinhood doesn't know ``symbol``.
             IncompleteResponseError: The instrument has no id.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``.
@@ -342,8 +342,8 @@ class SyncMethods(SyncCore):
             Every lot the order selected, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
@@ -380,8 +380,8 @@ class SyncMethods(SyncCore):
             Every lot the order closed, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
@@ -593,8 +593,8 @@ class AsyncMethods(AsyncCore):
             The account's summary; ``AccountSummary`` says where each figure comes from.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
             ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A value can't be read, the account's record has no number
@@ -616,8 +616,8 @@ class AsyncMethods(AsyncCore):
             The account's recent day trades.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
             ValueError: ``account_number`` isn't ASCII letters and digits only.
             UnreadableFieldError: A value can't be read, or, without ``account_number``, the
@@ -665,8 +665,8 @@ class AsyncMethods(AsyncCore):
             Every open lot, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             UnknownSymbolError: Robinhood doesn't know ``symbol``.
             IncompleteResponseError: The instrument has no id.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``.
@@ -699,8 +699,8 @@ class AsyncMethods(AsyncCore):
             Every lot the order selected, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
@@ -739,8 +739,8 @@ class AsyncMethods(AsyncCore):
             Every lot the order closed, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and

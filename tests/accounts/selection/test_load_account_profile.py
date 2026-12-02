@@ -69,6 +69,8 @@ UNREADABLE = [
 
 
 def message(listed: int, count: int) -> str:
+    if listed == 0:
+        return "No default account: Robinhood lists no account for this login"
     return (
         f"No single default account: Robinhood listed {listed} account(s) and marked {count} "
         "as the default; pass account_number to choose one"
@@ -127,6 +129,18 @@ def test_no_single_marked_account_raises_with_the_counts_and_sends_nothing_more(
     assert (raised.value.listed, raised.value.marked) == (count_listed, count_marked)
     assert str(raised.value) == message(count_listed, count_marked)
     assert raised.value.args == (message(count_listed, count_marked),)
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize("marker", [False, None, ABSENT], ids=["false", "null", "absent"])
+def test_the_only_listed_account_is_the_default_marked_or_not(
+    client: Client, http: HttpMock, marker: object
+):
+    answer_listing(http, [edited(entries()[2], is_default=marker)])
+
+    account = client.load_account_profile()
+
+    assert (account.account_number, account.url) == (THIRD, URLS[2])
     assert sent(http) == [LISTING_REQUEST]
 
 
