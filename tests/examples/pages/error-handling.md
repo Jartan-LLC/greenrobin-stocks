@@ -4,10 +4,10 @@ The entry of each exception the library exports links its reference entry, which
 exception's attributes and message.
 [Troubleshooting](project:troubleshooting.md) starts from a symptom instead.
 
-Two rules hold for every method. An argument the library refuses raises before anything is
-sent; a check that needs Robinhood's data, such as a price off the instrument's tick, raises
-after the reads it needs and before the order is sent. A read that fails on any of its pages
-raises and returns nothing, never the pages it got.
+Two rules hold for every method. An argument the library refuses raises before anything is sent; a
+check that needs Robinhood's data, such as the account listing or a price off the instrument's tick,
+raises after the reads it needs and before the request it guards. A read that fails on any of its
+pages raises and returns nothing, never the pages it got.
 
 ## Which exception to catch
 
@@ -266,8 +266,10 @@ request was sent. `get_markets` lists the valid ones.
 ### DefaultAccountError
 
 [`DefaultAccountError`](project:#greenrobin_stocks.DefaultAccountError) derives from
-`GreenrobinStocksError`. A call given no `account_number` found no single account marked as the
-default in Robinhood's listing, so it acted on no account. Pass `account_number` to choose one.
+`GreenrobinStocksError`. A call given no `account_number` found no default account in Robinhood's
+listing, so it read or acted on no account. The only listed account is the default, marked or
+not. When several accounts are listed and none or several are marked, pass `account_number` to
+choose one; when the login lists no account, there is none to choose.
 
 ### NoTradableChainError
 
@@ -523,12 +525,13 @@ argument, the types it takes and, for a `float`, how to pass the number exactly.
 
 ### ValueError
 
-The built-in `ValueError`, which doesn't derive from `GreenrobinStocksError`. A public method
-raises it for a value it refuses, such as an empty symbol, a number that isn't greater than zero,
-or a price or quantity off the increment Robinhood accepts, which is never rounded. It raises
-before anything is sent, except for a check that needs Robinhood's data, which raises before the
-order is sent. Fix the value the message names and call again. Each method's `Raises:` section
-lists its cases, as [`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)'s does.
+The built-in `ValueError`, which doesn't derive from `GreenrobinStocksError`. A public method raises
+it for a value it refuses, such as an empty symbol, a number that isn't greater than zero, or a
+price or quantity off the increment Robinhood accepts, which is never rounded. It raises before
+anything is sent, except for a check that needs Robinhood's data, such as the account listing or an
+option's tick, which raises before the request it guards. Fix the value the message names and call
+again. Each method's `Raises:` section lists its cases, as
+[`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)'s does.
 
 ## Removed names
 

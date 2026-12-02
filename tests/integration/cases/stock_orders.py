@@ -1,7 +1,8 @@
 """Read cases of the stock-orders area, and its order methods the live suite never calls.
 
-``find_stock_orders`` asks for filled sell orders, the only kind with closed and selected
-tax lots, so it is also the source of the accounts area's tax-lot reads of one order.
+``find_stock_orders`` asks for filled sell orders, the source of the accounts area's tax-lot reads
+of one order: they read only a sell whose lots were chosen (its ``tax_lot_selection_type`` neither
+``"fifo"`` nor ``None``) and skip when the login has none.
 """
 
 from greenrobin_stocks import StockOrder

@@ -49,6 +49,34 @@ compared. On every span of the default account, each point's
 `dollar_value_for_rate_of_return.amount` matched its `dollar_value.amount` to the cent. Whether
 the amounts include event-contract positions is unknown.
 
+### Reads of several accounts
+
+A read of several accounts is sent:
+
+- for stock orders, in requests of up to 12 accounts;
+- for documents and option events, once, kept to the accounts asked for;
+- for every other family, once per account.
+
+Each request except the documents and option-event reads has its records checked against the
+accounts it named: a record of any other account raises `UnexpectedResponseError`, so a request
+Robinhood answers with another account's records fails rather than returning them, or returning
+them twice. Within one stock order request, an account whose orders are missing from the answer
+can't be told apart from one with no orders.
+
+Not yet confirmed:
+
+- Whether Robinhood's option-order, option-position and dividend reads route several accounts in
+  one request; the library reads them one account at a time.
+- Whether Robinhood's events read covers every account, and the form of an event's `account`: no
+  option event has been read from a live login yet. If the read covers only the default account,
+  another account's events are missing from the result, with no error. An event whose `account`
+  isn't an account URL raises `UnexpectedResponseError`.
+- `get_tax_lots` given an IRA that doesn't hold the stock: if Robinhood refuses that read, the
+  whole call raises. Pass only the accounts that hold the stock to avoid it.
+
+A number the account listing doesn't hold is refused, even if Robinhood still keeps records for
+it, such as a closed account's.
+
 ### Prices at or below $0.01
 
 Which increments Robinhood accepts for these prices is unknown. Until a live check shows

@@ -49,6 +49,7 @@ HISTORY_DIR = Path(_history.__file__).parent
 # The slot root and _history only: each sibling sub-package's own tests check its modules.
 OWN_MODULES = sorted([HISTORY_DIR.parent / "__init__.py", *HISTORY_DIR.rglob("*.py")])
 SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
+LIMITATIONS = Path(__file__).resolve().parents[2] / "examples" / "pages" / "limitations.md"
 
 
 @pytest.mark.parametrize(("name", "arguments"), CALLS)
@@ -201,6 +202,12 @@ def test_the_history_docstring_states_the_accounts_per_request_the_constant_sets
     text = " ".join((cls.get_all_stock_orders.__doc__ or "").split())
 
     assert f"up to {ACCOUNTS_PER_REQUEST} accounts are read with one request" in text
+
+
+def test_the_limitations_page_states_the_accounts_per_request_the_constant_sets():
+    text = " ".join(LIMITATIONS.read_text(encoding="utf-8").split())
+
+    assert f"for stock orders, in requests of up to {ACCOUNTS_PER_REQUEST} accounts" in text
 
 
 # No records of the slot's own
