@@ -1,8 +1,9 @@
 """The account-selection operations, the ones other areas call included, and their URLs.
 
 Each operation checks its input's form before its first request and remembers nothing: each
-call that needs the listing reads it again. Requests go through the request path, whose
-exceptions reach the caller unchanged, a 404 included.
+call that needs the account reads the listing again, with or without a number, and a given
+number is matched against it. Requests go through the request path, whose exceptions reach
+the caller unchanged.
 """
 
 from greenrobin_stocks._accounts._selection.models import Account, Portfolio
@@ -57,28 +58,11 @@ def list_account_entries(state: ClientState) -> Routine[list[JSONValue]]:
     return (yield from paginate(state, ACCOUNTS_URL, params=LISTING_PARAMS))
 
 
-def read_account(state: ClientState, account_number: str) -> Routine[Account]:
-    """Read one account's record, with one request.
-
-    Args:
-        state: The client's state.
-        account_number: The account's number; checked before anything is sent.
-
-    Returns:
-        The account.
-
-    Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        UnreadableFieldError: The record holds a value its model can't read.
-    """
-    number = check_account_number(account_number)
-    value = yield from request(state, "GET", f"{ACCOUNTS_URL}{number}/")
-    return build(Account, value)
-
-
 def choose_account(state: ClientState, account_number: str | None = None) -> Routine[Account]:
-    """Read the account a call acts on: the one given, or the default account, as sent.
+    """Build the account a call acts on, the one given or the default, from one listing read.
+
+    Only the chosen entry is built, so an unreadable value in another account doesn't fail
+    the call.
 
     Args:
         state: The client's state.
@@ -89,14 +73,18 @@ def choose_account(state: ClientState, account_number: str | None = None) -> Rou
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; or
+            it isn't one of the listed accounts, or matches two of them only when letter
+            case is ignored.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
-        UnreadableFieldError: A value can't be read.
+        UnexpectedResponseError: A page of the account listing isn't a page of results,
+            or links off Robinhood's hosts.
+        UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
+            ``account_number`` isn't a string; without one, an entry's ``is_default`` can't
+            be read; or the account's entry holds a value its model can't read.
     """
-    if account_number is None:
-        return build(Account, default_entry((yield from list_account_entries(state))))
-    return (yield from read_account(state, account_number))
+    return build(Account, (yield from listed_account_entry(state, account_number)))
 
 
 def resolve_account(state: ClientState, account_number: str | None = None) -> Routine[OrderAccount]:
@@ -110,37 +98,14 @@ def resolve_account(state: ClientState, account_number: str | None = None) -> Ro
         The account, with its checked number and its URL.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
-            marks none or several as the default.
-        UnreadableFieldError: A value can't be read, or the account has no URL or no number,
-            or a number that isn't ASCII letters and digits.
+        TypeError: As ``choose_account`` raises it.
+        ValueError: As ``choose_account`` raises it.
+        DefaultAccountError: As ``choose_account`` raises it.
+        UnexpectedResponseError: As ``choose_account`` raises it.
+        UnreadableFieldError: As ``choose_account`` raises it, or the account has no URL, no
+            number, or a number that isn't ASCII letters and digits.
     """
     return order_account((yield from choose_account(state, account_number)))
-
-
-def resolve_account_number(state: ClientState, account_number: str | None = None) -> Routine[str]:
-    """Resolve the number of the account a call acts on, reading no record when given one.
-
-    Args:
-        state: The client's state.
-        account_number: The account's number, or ``None`` for the default's.
-
-    Returns:
-        ``account_number`` itself when given, with nothing sent; else the default's number.
-
-    Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
-            marks none or several as the default.
-        UnreadableFieldError: A value can't be read, or the default has no number, or one
-            that isn't ASCII letters and digits.
-    """
-    if account_number is not None:
-        return check_account_number(account_number)
-    return entry_number(default_entry((yield from list_account_entries(state))))
 
 
 def listed_account_number(state: ClientState, account_number: object = None) -> Routine[str]:
@@ -285,12 +250,12 @@ def portfolio_profile(state: ClientState, account_number: str | None) -> Routine
         The portfolio.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
-            marks none or several as the default.
-        UnreadableFieldError: A value can't be read, or the default has no number, or one
-            that isn't ASCII letters and digits.
+        TypeError: As ``listed_account_number`` raises it.
+        ValueError: As ``listed_account_number`` raises it.
+        DefaultAccountError: As ``listed_account_number`` raises it.
+        UnexpectedResponseError: As ``listed_account_number`` raises it.
+        UnreadableFieldError: As ``listed_account_number`` raises it, or the portfolio holds a
+            value its model can't read.
     """
-    number = yield from resolve_account_number(state, account_number)
+    number = yield from listed_account_number(state, account_number)
     return (yield from read_portfolio(state, number))

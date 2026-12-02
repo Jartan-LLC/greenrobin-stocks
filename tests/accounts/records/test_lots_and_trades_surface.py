@@ -188,11 +188,7 @@ READ = {
     "UnexpectedResponseError",
 }
 RAISES: dict[str, set[str]] = {
-    "get_day_trades": {
-        *READ - {"UnexpectedResponseError"},
-        "DefaultAccountError",
-        "RequestRefusedError",
-    },
+    "get_day_trades": {*READ, "DefaultAccountError"},
     "get_margin_calls": {*READ, "UnknownSymbolError"},
     "get_tax_lots": {
         *READ,

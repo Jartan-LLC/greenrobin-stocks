@@ -65,12 +65,16 @@ def holdings_of_account(
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
             several and marks none or several as the default.
         TypeError: ``account_number`` isn't a ``str``.
-        ValueError: ``account_number`` isn't ASCII letters and digits.
-        UnexpectedResponseError: An answer doesn't match what was asked one to one.
+        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; or
+            it isn't one of the listed accounts, or matches two of them only when letter
+            case is ignored.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or an answer doesn't match what was asked one to one.
         RequestFailedError: A request failed.
-        UnreadableFieldError: A value can't be read, the account's record has no number or
-            one that isn't ASCII letters and digits, a position has no instrument id, or two
-            positions in one instrument would be keyed alike.
+        UnreadableFieldError: A value can't be read, ``choose_account``'s cases included, a
+            position has no instrument id, or two positions in one instrument would be keyed
+            alike; or, without ``account_number``, the default account has no number or one
+            that isn't ASCII letters and digits.
     """
     account = yield from choose_account(state, account_number)
     number = account_number_of(account)
@@ -96,7 +100,8 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
         no open position in any.
 
     Raises:
-        UnexpectedResponseError: An answer doesn't match what was asked one to one.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or an answer doesn't match what was asked one to one.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, a listed account has no number or one
             that isn't ASCII letters and digits, or a position has no instrument id.

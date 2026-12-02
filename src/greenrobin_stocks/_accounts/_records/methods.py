@@ -239,11 +239,17 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only.
-            UnreadableFieldError: A value can't be read, the account's record has no number
-                or one that isn't ASCII letters and digits, or a dividend names no account.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: A value can't be read, or a dividend names no account; or a
+                listed entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
+                default account has no number or one that isn't ASCII letters and digits; or
+                the account's entry holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
             RequestFailedError: A request failed.
-            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(account_summary(self._state, account_number))
@@ -262,11 +268,16 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only.
-            UnreadableFieldError: A value can't be read, or, without ``account_number``, the
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: The day-trade record holds a value its model can't read; or a
+                listed entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
                 default account has no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts.
             RequestFailedError: A request failed.
-            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_day_trades(self._state, account_number))
@@ -347,10 +358,13 @@ class SyncMethods(SyncCore):
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
-                digits only.
-            UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+                digits only, isn't one of the listed accounts, or matches two of them only
+                when letter case is ignored.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
+                can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no
+                number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -385,10 +399,13 @@ class SyncMethods(SyncCore):
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
-                digits only.
-            UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+                digits only, isn't one of the listed accounts, or matches two of them only
+                when letter case is ignored.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
+                can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no
+                number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -596,11 +613,17 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only.
-            UnreadableFieldError: A value can't be read, the account's record has no number
-                or one that isn't ASCII letters and digits, or a dividend names no account.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: A value can't be read, or a dividend names no account; or a
+                listed entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
+                default account has no number or one that isn't ASCII letters and digits; or
+                the account's entry holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
             RequestFailedError: A request failed.
-            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(account_summary(self._state, account_number))
@@ -619,11 +642,16 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only.
-            UnreadableFieldError: A value can't be read, or, without ``account_number``, the
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: The day-trade record holds a value its model can't read; or a
+                listed entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
                 default account has no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts.
             RequestFailedError: A request failed.
-            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_day_trades(self._state, account_number))
@@ -704,10 +732,13 @@ class AsyncMethods(AsyncCore):
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
-                digits only.
-            UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+                digits only, isn't one of the listed accounts, or matches two of them only
+                when letter case is ignored.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
+                can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no
+                number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -744,10 +775,13 @@ class AsyncMethods(AsyncCore):
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
-                digits only.
-            UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+                digits only, isn't one of the listed accounts, or matches two of them only
+                when letter case is ignored.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
+                can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no
+                number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.

@@ -80,8 +80,9 @@ def send_option_order(
     Args:
         state: The client's state.
         body: The order's body.
-        account_number: The caller's checked account number, sent as ``account_numbers``
-            in the query; ``None`` sends no query.
+        account_number: The number of the listing entry the caller's account number
+            matched, in the listing's spelling, sent as ``account_numbers`` in the query;
+            ``None`` sends no query.
 
     Returns:
         The order Robinhood sends back, with ``.raw``.
@@ -138,4 +139,5 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
         price=None if spec.limit_price is None else spec.limit_price.value,
         stop_price=None if spec.stop_price is None else spec.stop_price.value,
     )
-    return (yield from send_option_order(state, body, account_number=spec.account_number))
+    number = None if spec.account_number is None else account.number
+    return (yield from send_option_order(state, body, account_number=number))

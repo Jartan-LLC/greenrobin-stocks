@@ -75,7 +75,8 @@ class SyncMethods(SyncCore):
                 ``open_lot_id`` in two entries, a fractional lot quantity on a limit sell,
                 ``time_in_force`` ``"gtc"`` or a session other than ``"regular_hours"`` without
                 ``limit_price``, or a price off its increment or the instrument's tick; no order is
-                sent.
+                sent. ``account_number`` isn't one of the listed accounts, or matches two of them
+                only when letter case is ignored; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -88,8 +89,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_stock_orders``; an order that filled is no longer open, so the open orders
                 alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         sale = tax_lot_sale(
             symbol,
@@ -161,7 +170,8 @@ class AsyncMethods(AsyncCore):
                 ``open_lot_id`` in two entries, a fractional lot quantity on a limit sell,
                 ``time_in_force`` ``"gtc"`` or a session other than ``"regular_hours"`` without
                 ``limit_price``, or a price off its increment or the instrument's tick; no order is
-                sent.
+                sent. ``account_number`` isn't one of the listed accounts, or matches two of them
+                only when letter case is ignored; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
                 several and marks none or several as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -174,8 +184,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_stock_orders``; an order that filled is no longer open, so the open orders
                 alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         sale = tax_lot_sale(
             symbol,

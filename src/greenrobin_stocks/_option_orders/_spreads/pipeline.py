@@ -69,4 +69,5 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
         quantity=spec.quantity,
         price=spec.price,
     )
-    return (yield from send_option_order(state, body, account_number=spec.account_number))
+    number = None if spec.account_number is None else account.number
+    return (yield from send_option_order(state, body, account_number=number))

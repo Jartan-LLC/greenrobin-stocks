@@ -38,16 +38,12 @@ from greenrobin_stocks._accounts._selection.operations import (
 from greenrobin_stocks._accounts._selection.operations import (
     listed_account_number as listed_account_number,
 )
-from greenrobin_stocks._accounts._selection.operations import read_account as read_account
 from greenrobin_stocks._accounts._selection.operations import (
     read_accounts_asked as read_accounts_asked,
 )
 from greenrobin_stocks._accounts._selection.operations import read_portfolio as read_portfolio
 from greenrobin_stocks._accounts._selection.operations import (
     resolve_account as resolve_account,
-)
-from greenrobin_stocks._accounts._selection.operations import (
-    resolve_account_number as resolve_account_number,
 )
 from greenrobin_stocks._accounts._selection.rules import AccountsAsked as AccountsAsked
 from greenrobin_stocks._accounts._selection.rules import (

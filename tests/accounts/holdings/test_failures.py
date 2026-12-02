@@ -32,7 +32,6 @@ from tests.accounts.holdings.support import (
     B,
     C,
     account,
-    account_url,
     accounts,
     answer_dividends,
     answer_fundamentals,
@@ -131,15 +130,27 @@ def test_a_failure_at_each_step_raises_with_nothing_after(
 
 
 @pytest.mark.parametrize(("reply", "error"), FAILURES)
-def test_a_failed_account_record_raises_with_nothing_after(
+def test_a_failed_listing_read_with_a_number_raises_with_nothing_after(
     client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
 ):
-    http.get(account_url(A), query={}, **reply)
+    http.get(ACCOUNTS, query=LISTING_QUERY, **reply)
 
     with pytest.raises(error):
         client.build_holdings(account_number=A)
 
-    assert sent(http) == [("GET", account_url(A), {})]
+    assert sent(http) == [LISTING]
+
+
+def test_an_unlisted_number_raises_value_error_after_the_listing_only(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, accounts())
+
+    with pytest.raises(ValueError, match=r"^account_number isn't one of the accounts") as raised:
+        client.build_holdings(account_number="900000009")
+
+    assert "900000009" not in str(raised.value)
+    assert sent(http) == [LISTING]
 
 
 def test_a_quotes_answer_of_another_length_raises_and_is_not_absorbed(

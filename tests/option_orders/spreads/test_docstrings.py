@@ -19,10 +19,17 @@ from greenrobin_stocks import (
     NoTradableChainError,
     OptionNotFoundError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from tests.docstring_raises import entries, raised
+from tests.docstring_raises import (
+    PLACEMENT_UNEXPECTED_RESPONSE,
+    PLACEMENT_UNLISTED_NUMBER,
+    PLACEMENT_UNREADABLE_FIELD,
+    entries,
+    raised,
+)
 from tests.option_orders.spreads.support import METHOD_NAMES
 
 pytestmark = pytest.mark.unit
@@ -52,6 +59,7 @@ REFUSED_BEFORE_SENDING = {
     "UnknownSymbolError": "; no order is sent.",
     "DefaultAccountError": "; no order is sent.",
     "IncompleteResponseError": "; no order is sent.",
+    "UnexpectedResponseError": "; no order is sent.",
     "UnreadableFieldError": "; no order is sent.",
 }
 
@@ -102,8 +110,19 @@ def test_each_raises_section_names_each_error_a_spread_raises(cls: type, name: s
         DefaultAccountError,
         IncompleteResponseError,
         RequestFailedError,
+        UnexpectedResponseError,
         UnreadableFieldError,
     }
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_each_docstring_states_the_account_entries(cls: type, name: str):
+    found = entries(getattr(cls, name))
+
+    assert found["ValueError"].endswith(PLACEMENT_UNLISTED_NUMBER)
+    assert found["UnexpectedResponseError"] == PLACEMENT_UNEXPECTED_RESPONSE
+    assert found["UnreadableFieldError"] == PLACEMENT_UNREADABLE_FIELD
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

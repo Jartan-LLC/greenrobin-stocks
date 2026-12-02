@@ -81,12 +81,7 @@
     ]
   },
   "28": {
-    "send": [
-      {
-        "method": "GET",
-        "url": "https://api.robinhood.com/accounts/5RX00007/"
-      }
-    ]
+    "send": []
   },
   "31": {
     "send": [

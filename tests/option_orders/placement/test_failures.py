@@ -39,13 +39,12 @@ from tests.option_orders.placement.support import (
     ORDERS_URL,
     PRICE_METHODS,
     SECOND,
-    account_read,
-    answer_account,
     answer_listing,
     answer_lookup,
     answer_placement,
     answer_post,
     call,
+    entries,
     lookup_requests,
     order_answer,
     order_post,
@@ -190,7 +189,7 @@ def test_a_post_to_a_given_account_that_fails_after_it_was_sent_carries_the_note
     client: Client, http: HttpMock, name: str
 ):
     answer_lookup(http, name)
-    answer_account(http, SECOND)
+    answer_listing(http, entries())
     answer_post(http, SECOND, status=502, body="synthetic gateway page")
 
     with pytest.raises(RequestRefusedError) as raised, leak_check(*PLANTED):
@@ -305,13 +304,13 @@ def test_a_refused_post_to_a_given_account_leaks_neither_its_number_nor_its_url(
     client: Client, http: HttpMock, name: str
 ):
     answer_lookup(http, name)
-    answer_account(http, SECOND)
+    answer_listing(http, entries())
     answer_post(http, SECOND, status=400, json={"detail": "synthetic: order not accepted"})
 
     with pytest.raises(RequestRefusedError), leak_check(*PLANTED):
         place(client, name, account_number=SECOND)
 
-    assert requests(http)[-2] == account_read(SECOND)
+    assert requests(http)[-2] == LISTING
 
 
 @pytest.mark.parametrize("name", PRICE_METHODS)
@@ -319,7 +318,7 @@ def test_an_off_tick_refusal_with_a_given_account_leaks_nothing(
     client: Client, http: HttpMock, name: str
 ):
     answer_lookup(http, name, COMMITTED_TICKS)
-    answer_account(http, SECOND)
+    answer_listing(http, entries())
     answer_post(http, SECOND)
     price = "limit_price" if "_stop_limit" in name else "price"
 

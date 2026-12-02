@@ -30,7 +30,6 @@ from tests.option_orders.spreads.support import (
     NUMBERS,
     ORDERS_URL,
     SECOND,
-    answer_account,
     answer_by_id,
     answer_contract_lookups,
     answer_listing,
@@ -38,6 +37,7 @@ from tests.option_orders.spreads.support import (
     answer_spread,
     contract_leg,
     contract_legs,
+    entries,
     id_leg,
     order_answer,
 )
@@ -251,7 +251,7 @@ PLANTED = (*NUMBERS, *ACCOUNT_URLS)
 
 def test_a_refused_post_for_a_given_account_leaks_no_account_number(client: Client, http: HttpMock):
     answer_contract_lookups(http)
-    answer_account(http, SECOND)
+    answer_listing(http, entries())
     answer_post(http, SECOND, status=400, json={"detail": "synthetic refusal"})
 
     with pytest.raises(RequestRefusedError), leak_check(*PLANTED):
@@ -261,7 +261,7 @@ def test_a_refused_post_for_a_given_account_leaks_no_account_number(client: Clie
 def test_a_rule_refusal_leaks_no_account_number(client: Client, http: HttpMock):
     answer_contract_lookups(http)
     answer_by_id(http, FOREIGN_ID)
-    answer_account(http, SECOND)
+    answer_listing(http, entries())
     legs = [contract_leg(), id_leg(FOREIGN_ID, action="sell")]
 
     with pytest.raises(ValueError, match="'MSFT'"), leak_check(*PLANTED):

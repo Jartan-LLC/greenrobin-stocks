@@ -13,8 +13,6 @@ from tests.accounts.ira.support import (
     LISTING_REQUEST,
     NUMBERS,
     TRADITIONAL,
-    account_request,
-    answer_account,
     answer_listing,
     edited,
     entries,
@@ -92,13 +90,13 @@ def test_any_other_type_reads_false_with_its_text_kept(client: Client, http: Htt
 
 
 def test_an_ira_read_by_its_number_is_an_ira(client: Client, http: HttpMock):
-    answer_account(http, TRADITIONAL, entries()[2])
+    answer_listing(http, entries())
 
     account = client.load_account_profile(account_number=TRADITIONAL)
 
     assert account.account_number == TRADITIONAL
     assert account.is_ira is True
-    assert sent(http) == [account_request(TRADITIONAL)]
+    assert sent(http) == [LISTING_REQUEST]
 
 
 def test_an_ira_marked_as_the_default_is_an_ira(client: Client, http: HttpMock):

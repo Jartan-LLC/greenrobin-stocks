@@ -49,11 +49,16 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; or
+            it isn't one of the listed accounts, or matches two of them only when letter
+            case is ignored.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
-        UnreadableFieldError: A value can't be read, the account has no number or one that
-            isn't ASCII letters and digits, or a dividend can't be attributed to an account.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts.
+        UnreadableFieldError: A value can't be read, ``choose_account``'s cases included, or a
+            dividend can't be attributed to an account; or, without a number, the default
+            account has no number or one that isn't ASCII letters and digits.
     """
     account = yield from choose_account(state, account_number)
     number = account_number_of(account)

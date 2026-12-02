@@ -101,6 +101,9 @@ ORDER_READS = [
     pytest.param(("get_closed_tax_lots", "closed"), id="closed"),
 ]
 OrderRead = tuple[str, str]
+# A listed number holding letters, and the same number in lower case.
+LETTERED = "5QR00002"
+LETTERED_LOWER = "5qr00002"
 
 
 # The open lots
@@ -121,18 +124,20 @@ def test_open_lots_resolve_look_up_the_instrument_then_read_the_lots(
     assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, open_lots_request(FIRST)]
 
 
-def test_a_given_number_goes_in_the_path_with_no_listing(client: Client, http: HttpMock):
+def test_a_given_number_goes_in_the_path_after_the_listing(client: Client, http: HttpMock):
+    answer_listing(http, accounts())
     answer_instrument(http)
     answer_pages(http, open_lots_url(SECOND), [open_lot(1, SECOND)], **OPEN_LOT_QUERY)
 
     result = client.get_tax_lots(" abcd ", account_number=SECOND)
 
     assert [lot.account_number for lot in result] == [SECOND]
-    assert sent(http) == [INSTRUMENT_REQUEST, open_lots_request(SECOND)]
+    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, open_lots_request(SECOND)]
 
 
 def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
     entry = open_lot(1)
+    answer_listing(http, accounts())
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), [entry], **OPEN_LOT_QUERY)
 
@@ -223,17 +228,19 @@ def test_a_bad_symbol_raises_before_any_request(
 
 
 def test_an_instrument_with_no_id_raises_with_no_tax_lot_request(client: Client, http: HttpMock):
+    answer_listing(http, accounts())
     answer_instrument(http, with_id=False)
 
     with pytest.raises(IncompleteResponseError) as raised:
         client.get_tax_lots(SYMBOL, account_number=SECOND)
 
     assert (raised.value.field, raised.value.subject) == ("id", SYMBOL)
-    assert sent(http) == [INSTRUMENT_REQUEST]
+    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST]
 
 
 def test_an_open_lots_order_id_stays_in_raw_only(client: Client, http: HttpMock):
     entry = open_lot(1)
+    answer_listing(http, accounts())
     answer_instrument(http)
     answer_pages(http, open_lots_url(FIRST), [entry], **OPEN_LOT_QUERY)
 
@@ -263,14 +270,30 @@ def test_order_lots_resolve_the_default_then_read_the_lots(
 
 
 @pytest.mark.parametrize("read", ORDER_READS)
-def test_a_given_number_goes_in_the_query_with_no_listing(
-    client: Client, http: HttpMock, read: OrderRead
+@pytest.mark.parametrize("given", [LETTERED, LETTERED_LOWER], ids=["as-listed", "other-case"])
+def test_a_given_number_goes_in_the_query_after_the_listing_in_the_listings_spelling(
+    client: Client, http: HttpMock, read: OrderRead, given: str
 ):
     method, kind = read
-    answer_pages(http, order_lots_url(kind), [], **order_lot_query(SECOND))
+    first, second, third = accounts()
+    answer_listing(http, [first, edited(second, account_number=LETTERED), third])
+    answer_pages(http, order_lots_url(kind), [], **order_lot_query(LETTERED))
 
-    assert getattr(client, method)(ORDER_ID, account_number=SECOND) == []
-    assert sent(http) == [order_lots_request(kind, SECOND)]
+    assert getattr(client, method)(ORDER_ID, account_number=given) == []
+    assert sent(http) == [LISTING_REQUEST, order_lots_request(kind, LETTERED)]
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+def test_an_unlisted_number_raises_value_error_with_no_tax_lot_request(
+    client: Client, http: HttpMock, read: OrderRead
+):
+    answer_listing(http, accounts())
+
+    with pytest.raises(ValueError, match=r"^account_number isn't one of the accounts") as raised:
+        getattr(client, read[0])(ORDER_ID, account_number="900000009")
+
+    assert "900000009" not in str(raised.value)
+    assert sent(http) == [LISTING_REQUEST]
 
 
 @pytest.mark.parametrize("read", ORDER_READS)
@@ -307,21 +330,23 @@ UNCHOSEN_LOTS = ["non-supported order tax selection type for order"]
 
 
 @pytest.mark.parametrize("read", ORDER_READS)
-def test_an_order_whose_lots_werent_chosen_is_refused_after_the_one_read(
+def test_an_order_whose_lots_werent_chosen_is_refused_after_one_lot_read(
     client: Client, http: HttpMock, read: OrderRead
 ):
     method, kind = read
+    answer_listing(http, accounts())
     http.get(order_lots_url(kind), query=order_lot_query(SECOND), status=400, json=UNCHOSEN_LOTS)
 
     with pytest.raises(RequestRefusedError) as raised:
         getattr(client, method)(ORDER_ID, account_number=SECOND)
 
     assert (raised.value.status, raised.value.body) == (400, UNCHOSEN_LOTS)
-    assert sent(http) == [order_lots_request(kind, SECOND)]
+    assert sent(http) == [LISTING_REQUEST, order_lots_request(kind, SECOND)]
 
 
 def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
     entry = selected_lot(1)
+    answer_listing(http, accounts())
     answer_pages(http, order_lots_url("selected"), [entry], **order_lot_query(SECOND))
 
     [lot] = client.get_selected_tax_lots(ORDER_ID, account_number=SECOND)
@@ -340,6 +365,7 @@ def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
 
 def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
     entry = closed_lot(1)
+    answer_listing(http, accounts())
     answer_pages(http, order_lots_url("closed"), [entry], **order_lot_query(SECOND))
 
     [lot] = client.get_closed_tax_lots(ORDER_ID, account_number=SECOND)
@@ -400,7 +426,7 @@ def test_the_slot_re_imports_check_order_id_and_exports_it_from_nowhere():
 
 @dataclass(frozen=True)
 class LotRead:
-    """One of the three reads, called with ``SECOND`` so only its own requests are sent."""
+    """One of the three reads, called with ``SECOND``: the listing, then its own requests."""
 
     method: str
     args: tuple[str, ...]
@@ -414,6 +440,7 @@ class LotRead:
         return getattr(client, self.method)(*self.args, account_number=SECOND)
 
     def prepare(self, http: HttpMock) -> None:
+        answer_listing(http, accounts())
         if self.first_requests:
             answer_instrument(http)
 
@@ -467,6 +494,7 @@ def test_two_pages_give_both_pages_lots_in_order(client: Client, http: HttpMock,
     assert all(isinstance(lot, read.model) for lot in result)
     assert [lot.raw for lot in result] == lots
     assert sent(http) == [
+        LISTING_REQUEST,
         *read.first_requests,
         get(read.url, **read.query),
         get(read.url, cursor="page2"),
@@ -488,7 +516,7 @@ def test_a_failed_second_page_raises_with_no_partial_list(
     with pytest.raises(RequestRefusedError):
         read.call(client)
 
-    assert len(http.calls) == len(read.first_requests) + 2
+    assert len(http.calls) == len(read.first_requests) + 3
 
 
 @pytest.mark.parametrize("read", LOT_READS)

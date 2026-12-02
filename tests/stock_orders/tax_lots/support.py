@@ -59,11 +59,6 @@ POST_REQUEST: Request = ("POST", ORDERS_URL, {})
 SALE_REQUESTS: list[Request] = [LISTING_REQUEST, INSTRUMENT_REQUEST, QUOTE_REQUEST, POST_REQUEST]
 
 
-def account_request(number: str) -> Request:
-    """The one-account read of ``number``."""
-    return ("GET", f"{ACCOUNTS_URL}{number}/", {})
-
-
 def load(name: str) -> Any:
     """Parse ``fixtures/<name>.json``, a new object on every call."""
     return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
@@ -134,22 +129,18 @@ def answer_listing(http: HttpMock, accounts: list[dict[str, Any]] | None = None)
 def answer_sale(
     http: HttpMock,
     *,
-    account: str | None = None,
+    accounts: list[dict[str, Any]] | None = None,
     tick: str | None = None,
     post: dict[str, Any] | None = None,
     **prices: str | None,
 ) -> None:
     """Answer every read and the POST of one sale of ``SYMBOL``.
 
-    The account read is the listing, the default listed last, or ``account``'s record; the
+    The account read is the listing, of ``accounts`` or with the default listed last; the
     quote has ``ask`` or ``bid`` set when given; the POST answers with ``post`` (``HttpMock``
     reply words) or the recorded accepted order.
     """
-    if account is None:
-        answer_listing(http)
-    else:
-        record = next(entry for entry in entries() if entry["account_number"] == account)
-        http.get(f"{ACCOUNTS_URL}{account}/", json=record)
+    answer_listing(http, accounts)
     http.get(INSTRUMENTS, query={"symbol": SYMBOL}, json=page(instrument(tick=tick)))
     http.get(QUOTES, query={"symbols": SYMBOL}, json={"results": [quote(**prices)]})
     http.post(ORDERS_URL, **(post or {"json": order_answer()}))

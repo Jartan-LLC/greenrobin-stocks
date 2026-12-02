@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import TypeVar
 
 from greenrobin_stocks._accounts._records.urls import OrderLotKind, open_lots_url, order_lots_url
-from greenrobin_stocks._accounts._selection import resolve_account_number
+from greenrobin_stocks._accounts._selection import listed_account_number
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_symbol
 from greenrobin_stocks._models.base import (
@@ -172,16 +172,17 @@ def read_open_lots(
     Raises:
         TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't ASCII
-            letters and digits; nothing is sent.
+            letters and digits, with nothing sent; or ``account_number`` isn't one of the
+            listed accounts, or matches two of them only when letter case is ignored.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The instrument has no id.
-        UnreadableFieldError: A lot holds a value its model can't read, or the default
-            account has no number or one that isn't ASCII letters and digits.
+        UnreadableFieldError: A lot holds a value its model can't read, or the listing can't
+            be read, as ``listed_account_number`` raises it.
     """
     sent = normalize_symbol(symbol)
-    number = yield from resolve_account_number(state, account_number)
+    number = yield from listed_account_number(state, account_number)
     instrument_id = yield from instrument_id_for_symbol(state, sent)
     entries = yield from paginate(
         state,
@@ -212,14 +213,15 @@ def read_order_lots(
     Raises:
         TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``order_id`` breaks the order-id rule, or ``account_number`` isn't
-            ASCII letters and digits; nothing is sent.
+            ASCII letters and digits, with nothing sent; or ``account_number`` isn't one of
+            the listed accounts, or matches two of them only when letter case is ignored.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
-        UnreadableFieldError: A lot holds a value its model can't read, or the default
-            account has no number or one that isn't ASCII letters and digits.
+        UnreadableFieldError: A lot holds a value its model can't read, or the listing can't
+            be read, as ``listed_account_number`` raises it.
     """
     checked = check_order_id(order_id)
-    number = yield from resolve_account_number(state, account_number)
+    number = yield from listed_account_number(state, account_number)
     entries = yield from paginate(
         state,
         order_lots_url(checked, _ORDER_LOT_KINDS[model]),

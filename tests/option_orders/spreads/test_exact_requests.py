@@ -10,9 +10,11 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, OptionOrder
+from tests.accounts.selection.support import renumbered
 from tests.conftest import HttpMock, posts
 from tests.option_orders.spreads.support import (
     ACCOUNT_URLS,
+    ACCOUNTS_URL,
     CONTRACT_LOOKUPS,
     INSTRUMENT_READ,
     LISTING,
@@ -26,7 +28,6 @@ from tests.option_orders.spreads.support import (
     STRIKE,
     Call,
     Sent,
-    account_read,
     answer_by_id,
     answer_contract_lookups,
     answer_listing,
@@ -34,6 +35,7 @@ from tests.option_orders.spreads.support import (
     answer_spread,
     by_id_read,
     contract_legs,
+    entries,
     expected_body,
     id_legs,
     mixed_legs,
@@ -75,7 +77,7 @@ def test_a_spread_sends_each_legs_lookup_the_listing_and_one_post(client: Client
     assert result.raw == order_answer()
 
 
-def test_a_given_account_number_reads_that_account_and_sends_it_in_the_query(
+def test_a_given_account_number_is_matched_on_the_listing_and_sent_in_the_query(
     client: Client, http: HttpMock
 ):
     answer_spread(http, SECOND)
@@ -85,8 +87,26 @@ def test_a_given_account_number_reads_that_account_and_sends_it_in_the_query(
     sent, _ = set_apart(requests(http))
     assert sent == [
         *CONTRACT_LOOKUPS,
-        account_read(SECOND),
+        LISTING,
         order_post(expected_body(account=ACCOUNT_URLS[1]), SECOND),
+    ]
+
+
+def test_a_given_number_in_another_letter_case_is_sent_in_the_listings_spelling(
+    client: Client, http: HttpMock
+):
+    first, second, third = entries()
+    answer_contract_lookups(http)
+    answer_listing(http, [first, renumbered(second, "5QR00002"), third])
+    answer_post(http, "5QR00002")
+
+    spread(client, account_number="5qr00002")
+
+    sent, _ = set_apart(requests(http))
+    assert sent == [
+        *CONTRACT_LOOKUPS,
+        LISTING,
+        order_post(expected_body(account=f"{ACCOUNTS_URL}5QR00002/"), "5QR00002"),
     ]
 
 

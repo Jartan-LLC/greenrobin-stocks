@@ -78,7 +78,8 @@ class SyncMethods(SyncCore):
                 key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
                 number of cents, two legs whose lookups found the same option, or a leg by id whose
                 option is of another symbol (on an index spread, not on a chain the index lists); no
-                order is sent.
+                order is sent. ``account_number`` isn't one of the listed accounts, or matches two
+                of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -96,8 +97,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_spread(
@@ -155,7 +164,8 @@ class SyncMethods(SyncCore):
                 key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
                 number of cents, two legs whose lookups found the same option, or a leg by id whose
                 option is of another symbol (on an index spread, not on a chain the index lists); no
-                order is sent.
+                order is sent. ``account_number`` isn't one of the listed accounts, or matches two
+                of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -173,8 +183,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_spread(
@@ -232,7 +250,8 @@ class SyncMethods(SyncCore):
                 key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
                 number of cents, two legs whose lookups found the same option, or a leg by id whose
                 option is of another symbol (on an index spread, not on a chain the index lists); no
-                order is sent.
+                order is sent. ``account_number`` isn't one of the listed accounts, or matches two
+                of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -250,8 +269,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_spread(
@@ -333,7 +360,8 @@ class AsyncMethods(AsyncCore):
                 key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
                 number of cents, two legs whose lookups found the same option, or a leg by id whose
                 option is of another symbol (on an index spread, not on a chain the index lists); no
-                order is sent.
+                order is sent. ``account_number`` isn't one of the listed accounts, or matches two
+                of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -351,8 +379,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_spread(
@@ -410,7 +446,8 @@ class AsyncMethods(AsyncCore):
                 key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
                 number of cents, two legs whose lookups found the same option, or a leg by id whose
                 option is of another symbol (on an index spread, not on a chain the index lists); no
-                order is sent.
+                order is sent. ``account_number`` isn't one of the listed accounts, or matches two
+                of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -428,8 +465,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_spread(
@@ -487,7 +532,8 @@ class AsyncMethods(AsyncCore):
                 key, a leg giving both ``option_id`` and its contract, a price that isn't a whole
                 number of cents, two legs whose lookups found the same option, or a leg by id whose
                 option is of another symbol (on an index spread, not on a chain the index lists); no
-                order is sent.
+                order is sent. ``account_number`` isn't one of the listed accounts, or matches two
+                of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches a leg; no order is sent.
             AmbiguousOptionError: Several options match a leg; no order is sent.
             InactiveOptionError: A leg by id with ``effect`` ``"open"`` names an option that isn't
@@ -505,8 +551,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_spread(

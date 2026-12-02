@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     LoginRequiredError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
 )
@@ -24,7 +25,13 @@ from greenrobin_stocks._stock_orders._placement import methods
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
-from tests.docstring_raises import entries, raised
+from tests.docstring_raises import (
+    PLACEMENT_UNEXPECTED_RESPONSE,
+    PLACEMENT_UNLISTED_NUMBER,
+    PLACEMENT_UNREADABLE_FIELD,
+    entries,
+    raised,
+)
 from tests.harness import HarnessRun
 from tests.stock_orders.placement.support import CALLS, METHODS, answer_placement
 
@@ -81,6 +88,7 @@ RAISES: set[type[BaseException]] = {
     UnknownSymbolError,
     IncompleteResponseError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 }
 
@@ -92,6 +100,7 @@ REFUSED_BEFORE_SENDING = {
     "DefaultAccountError": "; no order is sent.",
     "UnknownSymbolError": "; no order is sent.",
     "IncompleteResponseError": "; no order is sent.",
+    "UnexpectedResponseError": "; no order is sent.",
     "UnreadableFieldError": "; no order is sent.",
 }
 # These refuse every value before the first request; the others can refuse a price off the
@@ -148,6 +157,16 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 
     for entry, sentence in expected.items():
         assert sentence in found[entry], entry
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_states_the_account_entries(cls: type, name: str):
+    found = entries(getattr(cls, name))
+
+    assert found["ValueError"].endswith(PLACEMENT_UNLISTED_NUMBER)
+    assert found["UnexpectedResponseError"] == PLACEMENT_UNEXPECTED_RESPONSE
+    assert found["UnreadableFieldError"] == PLACEMENT_UNREADABLE_FIELD
 
 
 SPHINX = pytest.mark.skipif(

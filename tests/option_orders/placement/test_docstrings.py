@@ -22,11 +22,18 @@ from greenrobin_stocks import (
     NoTradableChainError,
     OptionNotFoundError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
 )
 from tests.client.test_reference_page import build_page, sections, words
-from tests.docstring_raises import entries, raised
+from tests.docstring_raises import (
+    PLACEMENT_UNEXPECTED_RESPONSE,
+    PLACEMENT_UNLISTED_NUMBER,
+    PLACEMENT_UNREADABLE_FIELD,
+    entries,
+    raised,
+)
 from tests.option_orders.placement.support import (
     CONTRACT_METHODS,
     ID_METHODS,
@@ -65,6 +72,7 @@ EVERY_RAISES: set[type[BaseException]] = {
     DefaultAccountError,
     IncompleteResponseError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 }
 CONTRACT_RAISES = EVERY_RAISES | {AmbiguousOptionError, NoTradableChainError, UnknownSymbolError}
@@ -136,6 +144,16 @@ def test_each_raises_section_names_each_error_its_method_raises(cls: type, name:
     expected = CONTRACT_RAISES if name in CONTRACT_METHODS else ID_RAISES
 
     assert raised(getattr(cls, name)) == expected
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_states_the_account_entries(cls: type, name: str):
+    found = entries(getattr(cls, name))
+
+    assert found["ValueError"].endswith(PLACEMENT_UNLISTED_NUMBER)
+    assert found["UnexpectedResponseError"] == PLACEMENT_UNEXPECTED_RESPONSE
+    assert found["UnreadableFieldError"] == PLACEMENT_UNREADABLE_FIELD
 
 
 SPHINX = pytest.mark.skipif(

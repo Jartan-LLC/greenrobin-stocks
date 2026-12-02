@@ -83,7 +83,11 @@ def stock_reads(http: HttpMock) -> None:
             ]
         },
     )
-    http.get(ACCOUNT_URL, json={"url": ACCOUNT_URL, "account_number": ACCOUNT_NUMBER})
+    http.get(
+        f"{API}/accounts/",
+        query={"default_to_all_accounts": "true", "include_multiple_individual": "true"},
+        json={"next": None, "results": [{"url": ACCOUNT_URL, "account_number": ACCOUNT_NUMBER}]},
+    )
     http.post(ORDERS_URL, json={"id": ORDER_ID, "state": "queued"})
 
 

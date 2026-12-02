@@ -18,7 +18,6 @@ from tests.option_orders.index.payloads import (
     LISTING,
     SECOND,
     XSP_CALL,
-    account_read,
     answer_by_id,
     answer_one_chain,
     answer_placement,
@@ -76,7 +75,9 @@ def test_each_contract_branch_on_each_index_sends_its_body(
 
 
 @pytest.mark.parametrize("name", CONTRACT_METHODS)
-def test_a_given_account_number_is_read_and_sent(client: Client, http: HttpMock, name: str):
+def test_a_given_account_number_is_matched_on_the_listing_and_sent(
+    client: Client, http: HttpMock, name: str
+):
     answer_one_chain(http, XSP_CALL)
     answer_placement(http, SECOND)
 
@@ -84,7 +85,7 @@ def test_a_given_account_number_is_read_and_sent(client: Client, http: HttpMock,
 
     assert requests(http) == [
         *one_chain_lookup(XSP_CALL),
-        account_read(SECOND),
+        LISTING,
         order_post(single_leg_expected(name, XSP_CALL, account=ACCOUNT_URLS[1]), SECOND),
     ]
 

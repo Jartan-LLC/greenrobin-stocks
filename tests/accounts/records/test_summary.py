@@ -21,6 +21,7 @@ from tests.accounts.records.support import (
     DIVIDENDS,
     DIVIDENDS_REQUEST,
     FIRST,
+    LISTING_QUERY,
     LISTING_REQUEST,
     PORTFOLIOS,
     SECOND,
@@ -142,17 +143,17 @@ def test_the_raw_holds_the_figures_as_written(client: Client, http: HttpMock):
 # The account asked for
 
 
-def test_a_given_number_reads_its_record_portfolio_and_dividends_with_no_listing(
+def test_a_given_number_is_summarized_from_its_listing_entry_portfolio_and_dividends(
     client: Client, http: HttpMock
 ):
-    http.get(f"{ACCOUNTS}{SECOND}/", json=account(SECOND))
+    answer_listing(http, accounts())
     answer_portfolio(http, SECOND, json={**portfolio(SECOND), "equity": "7.25"})
     answer_pages(http, DIVIDENDS, two_account_dividends())
 
     summary = client.build_user_profile(account_number=SECOND)
 
     assert sent(http) == [
-        get(f"{ACCOUNTS}{SECOND}/"),
+        LISTING_REQUEST,
         portfolio_request(SECOND),
         DIVIDENDS_REQUEST,
     ]
@@ -166,14 +167,13 @@ def test_an_account_without_a_url_is_summarized(client: Client, http: HttpMock, 
     first, *rest = accounts()
     without_url = edited(first, url=None)
     answer_listing(http, [*rest, without_url])
-    http.get(f"{ACCOUNTS}{FIRST}/", json=without_url)
     answer_portfolio(http, FIRST, json=portfolio(FIRST))
     answer_pages(http, DIVIDENDS, two_account_dividends())
 
     summary = client.build_user_profile(account_number=FIRST if given else None)
 
     assert sent(http) == [
-        get(f"{ACCOUNTS}{FIRST}/") if given else LISTING_REQUEST,
+        LISTING_REQUEST,
         portfolio_request(FIRST),
         DIVIDENDS_REQUEST,
     ]
@@ -218,14 +218,25 @@ def test_a_refused_number_raises_and_sends_nothing(
     assert http.calls == []
 
 
-def test_a_failed_account_request_raises(client: Client, http: HttpMock):
-    http.get(f"{ACCOUNTS}{SECOND}/", status=404, json={"detail": "Not found."})
+def test_an_unlisted_number_raises_value_error_with_no_portfolio_or_dividend_request(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, accounts())
 
-    with pytest.raises(RequestRefusedError) as raised:
+    with pytest.raises(ValueError, match=r"^account_number isn't one of the accounts") as raised:
+        client.build_user_profile(account_number="900000009")
+
+    assert "900000009" not in str(raised.value)
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_a_failed_listing_request_raises_with_nothing_after(client: Client, http: HttpMock):
+    http.get(ACCOUNTS, query=LISTING_QUERY, status=500, json={})
+
+    with pytest.raises(RequestRefusedError):
         client.build_user_profile(account_number=SECOND)
 
-    assert raised.value.status == 404
-    assert sent(http) == [get(f"{ACCOUNTS}{SECOND}/")]
+    assert sent(http) == [LISTING_REQUEST]
 
 
 def test_a_failed_portfolio_request_raises_with_no_dividend_request(client: Client, http: HttpMock):

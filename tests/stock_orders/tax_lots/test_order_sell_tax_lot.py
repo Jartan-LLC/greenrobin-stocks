@@ -30,16 +30,15 @@ from tests.stock_orders.tax_lots.support import (
     LOT_B,
     LOTS,
     PLANTED,
-    POST_REQUEST,
     QUOTE_REQUEST,
     SALE_REQUESTS,
     SECOND,
     SECOND_URL,
     SYMBOL,
     WHOLE_LOTS,
-    account_request,
     answer_listing,
     answer_sale,
+    entries,
     marked,
     order_answer,
     page,
@@ -177,18 +176,30 @@ def test_each_sale_sends_a_new_uuid_ref_id(client: Client, http: HttpMock):
 # The account, on the selection's operations
 
 
-def test_with_a_number_it_sells_in_that_account_with_no_listing(client: Client, http: HttpMock):
-    answer_sale(http, account=SECOND)
+def test_with_a_number_it_sells_in_that_account_read_from_the_listing(
+    client: Client, http: HttpMock
+):
+    answer_sale(http, accounts=entries())
 
     client.order_sell_tax_lot(SYMBOL, LOTS, account_number=SECOND)
 
     assert posted(http)["account"] == SECOND_URL
-    assert requests(http) == [
-        account_request(SECOND),
-        INSTRUMENT_REQUEST,
-        QUOTE_REQUEST,
-        POST_REQUEST,
-    ]
+    assert requests(http) == SALE_REQUESTS
+
+
+def test_an_unlisted_number_raises_value_error_after_the_listing_and_sends_no_order(
+    client: Client, http: HttpMock
+):
+    answer_sale(http, accounts=entries())
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
+        client.order_sell_tax_lot(SYMBOL, LOTS, account_number="900000009")
+
+    assert str(raised.value) == (
+        "account_number isn't one of the accounts Robinhood lists for this login"
+    )
+    assert requests(http) == [LISTING_REQUEST]
+    assert posts(http) == []
 
 
 @pytest.mark.parametrize(
@@ -358,7 +369,7 @@ def test_each_refusal_raises_before_any_request(
 def test_no_refusal_message_carries_an_account_number_url_or_lot_id(
     client: Client, http: HttpMock, overrides: dict[str, Any], error: type[Exception], match: str
 ):
-    answer_sale(http, account=SECOND)
+    answer_sale(http, accounts=entries())
 
     with pytest.raises(error, match=match), leak_check(*PLANTED):
         sell(client, account_number=SECOND, **overrides)

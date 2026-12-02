@@ -15,12 +15,11 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     DefaultAccountError,
-    RequestRefusedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 )
 from tests.accounts.selection.support import (
     ABSENT,
-    ACCOUNTS,
     DEFAULT,
     LISTING_REQUEST,
     NUMBERS,
@@ -28,12 +27,12 @@ from tests.accounts.selection.support import (
     SECOND,
     THIRD,
     URLS,
-    account_request,
     answer_listing,
     default_last,
     edited,
     entries,
     marked,
+    renumbered,
     sent,
 )
 from tests.conftest import HttpMock
@@ -41,6 +40,18 @@ from tests.harness import build_client
 from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
+
+UNLISTED = "900000009"
+# A listed number holding letters, for the letter-case cases.
+LETTERED = "5QR00002"
+LETTERED_LOWER = "5qr00002"
+
+
+def lettered() -> list[dict[str, Any]]:
+    """The listing with the second account renumbered ``LETTERED``."""
+    first, second, third = entries()
+    return [first, renumbered(second, LETTERED), third]
+
 
 REFUSED_VALUES = [
     pytest.param("", ValueError, id="empty"),
@@ -236,25 +247,60 @@ def test_the_undeterminable_default_leaks_no_number_or_url(
 # The account asked for
 
 
-def test_a_given_number_reads_that_account_alone(client: Client, http: HttpMock):
-    record = entries()[1]
-    http.get(f"{ACCOUNTS}{SECOND}/", json=record)
+@pytest.mark.parametrize("given", [LETTERED, LETTERED_LOWER], ids=["as-listed", "other-case"])
+def test_a_given_number_is_its_listed_entry_read_from_the_listing(
+    client: Client, http: HttpMock, given: str
+):
+    listed = lettered()
+    answer_listing(http, listed)
 
-    account = client.load_account_profile(account_number=SECOND)
+    account = client.load_account_profile(account_number=given)
 
-    assert account.account_number == SECOND
-    assert account.raw == record
-    assert sent(http) == [account_request(SECOND)]
+    assert account.account_number == LETTERED
+    assert account.raw == listed[1]
+    assert sent(http) == [LISTING_REQUEST]
 
 
-def test_a_number_robinhood_answers_404_for_raises_its_status(client: Client, http: HttpMock):
-    http.get(f"{ACCOUNTS}{THIRD}/", status=404, json={"detail": "Not found."})
+def test_a_given_number_reads_past_another_accounts_unreadable_marker(
+    client: Client, http: HttpMock
+):
+    first, second, third = entries()
+    answer_listing(http, [edited(first, is_default="yes"), second, third])
 
-    with pytest.raises(RequestRefusedError) as raised:
-        client.load_account_profile(account_number=THIRD)
+    assert client.load_account_profile(account_number=SECOND).account_number == SECOND
 
-    assert raised.value.status == 404
-    assert sent(http) == [account_request(THIRD)]
+
+def test_an_unlisted_number_raises_value_error_naming_neither_number(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, entries())
+
+    with leak_check(UNLISTED, *NUMBERS), pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
+        client.load_account_profile(account_number=UNLISTED)
+
+    assert str(raised.value) == (
+        "account_number isn't one of the accounts Robinhood lists for this login"
+    )
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_a_given_numbers_unreadable_entry_raises_naming_the_field(client: Client, http: HttpMock):
+    first, second, third = entries()
+    answer_listing(http, [first, edited(second, cash="abc"), third])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.load_account_profile(account_number=SECOND)
+
+    assert str(raised.value) == "Account.cash: expected a decimal number"
+
+
+def test_a_malformed_listing_page_raises_with_nothing_else_sent(client: Client, http: HttpMock):
+    answer_listing(http, json={"results": "not a list"})
+
+    with pytest.raises(UnexpectedResponseError):
+        client.load_account_profile(account_number=SECOND)
+
+    assert sent(http) == [LISTING_REQUEST]
 
 
 @pytest.mark.parametrize(("value", "error"), REFUSED_VALUES)

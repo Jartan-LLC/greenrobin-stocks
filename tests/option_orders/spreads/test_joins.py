@@ -18,10 +18,13 @@ from greenrobin_stocks import (
     NoTradableChainError,
     OptionNotFoundError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
 )
+from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
 from tests.conftest import HttpMock, posts
 from tests.option_orders.spreads.support import (
+    ACCOUNTS_URL,
     CONTRACT_LOOKUPS,
     INSTRUMENT_READ,
     INSTRUMENTS,
@@ -31,9 +34,7 @@ from tests.option_orders.spreads.support import (
     SECOND_ID,
     SECOND_STRIKE,
     STRIKE,
-    account_read,
     account_reads,
-    answer_account,
     answer_by_id,
     answer_contract_lookups,
     answer_instrument,
@@ -96,18 +97,35 @@ def test_no_single_default_raises_and_sends_no_order(
     assert posts(http) == []
 
 
-def test_a_given_number_answered_404_raises_the_request_paths_error_and_sends_no_order(
+def test_an_unlisted_number_raises_value_error_after_the_listing_and_sends_no_order(
     client: Client, http: HttpMock
 ):
     answer_contract_lookups(http)
-    answer_account(http, SECOND, status=404, json={"detail": "Not found."})
-    answer_post(http, SECOND)
+    answer_listing(http, entries())
+    answer_post(http, "900000009")
 
-    with pytest.raises(RequestRefusedError) as raised:
-        spread(client, account_number=SECOND)
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
+        spread(client, account_number="900000009")
 
-    assert raised.value.status == 404
-    assert requests(http) == [*CONTRACT_LOOKUPS, account_read(SECOND)]
+    assert str(raised.value) == (
+        "account_number isn't one of the accounts Robinhood lists for this login"
+    )
+    assert requests(http) == [*CONTRACT_LOOKUPS, LISTING]
+    assert posts(http) == []
+
+
+@pytest.mark.parametrize("given", [None, SECOND], ids=["no-number", "number"])
+def test_a_malformed_listing_page_raises_after_the_listing_and_sends_no_order(
+    client: Client, http: HttpMock, given: str | None
+):
+    answer_contract_lookups(http)
+    http.get(ACCOUNTS_URL, query=LISTING_PARAMS, json={"results": "not a list"})
+    answer_post(http, given)
+
+    with pytest.raises(UnexpectedResponseError):
+        spread(client, account_number=given)
+
+    assert requests(http) == [*CONTRACT_LOOKUPS, LISTING]
     assert posts(http) == []
 
 
@@ -123,14 +141,16 @@ def test_a_refused_account_number_sends_nothing(
     assert http.calls == []
 
 
-def test_a_given_number_uses_that_account_and_not_the_listing(client: Client, http: HttpMock):
+def test_a_given_number_uses_that_account_read_from_the_listing(client: Client, http: HttpMock):
     answer_contract_lookups(http)
-    answer_account(http, SECOND)
+    answer_listing(http, entries())
     answer_post(http, SECOND)
 
     spread(client, account_number=SECOND)
 
-    assert account_reads(http) == [account_read(SECOND)]
+    assert account_reads(http) == [LISTING]
+    ((_, _, body),) = posts(http)
+    assert body["account"] == ACCOUNT_URL_OF[SECOND]
     assert requests(http)[-1][2] == {"account_numbers": SECOND}
 
 

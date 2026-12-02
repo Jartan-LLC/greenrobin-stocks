@@ -13,15 +13,16 @@ from greenrobin_stocks import (
     DayTrade,
     DayTradeHistory,
     DefaultAccountError,
-    RequestRefusedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 )
 from tests.accounts.records.lot_support import day_trades_url
 from tests.accounts.records.support import (
+    ACCOUNTS,
     FIRST,
+    LISTING_QUERY,
     LISTING_REQUEST,
     SECOND,
-    THIRD,
     accounts,
     answer_listing,
     default_last,
@@ -47,6 +48,9 @@ UNUSABLE_LISTED_NUMBERS = [
     pytest.param("../orders", id="path"),
     pytest.param("AB 12", id="space"),
 ]
+# A listed number holding letters, and the same number in lower case.
+LETTERED = "5QR00002"
+LETTERED_LOWER = "5qr00002"
 
 
 def record(number: str = FIRST, **lists: list[dict[str, Any]]) -> dict[str, Any]:
@@ -106,13 +110,60 @@ def test_a_listed_default_number_failing_the_rule_raises_with_no_day_trade_reque
     assert sent(http) == [LISTING_REQUEST]
 
 
-def test_a_given_number_is_read_with_one_request_and_no_listing(client: Client, http: HttpMock):
+@pytest.mark.parametrize("given", [LETTERED, LETTERED_LOWER], ids=["as-listed", "other-case"])
+def test_a_given_number_is_read_after_the_listing_in_the_listings_spelling(
+    client: Client, http: HttpMock, given: str
+):
+    first, second, third = accounts()
+    answer_listing(http, [first, edited(second, account_number=LETTERED), third])
+    http.get(day_trades_url(LETTERED), json=record(LETTERED))
+
+    history = client.get_day_trades(account_number=given)
+
+    assert history.account_number == LETTERED
+    assert sent(http) == [LISTING_REQUEST, get(day_trades_url(LETTERED))]
+
+
+def test_an_unlisted_number_raises_value_error_with_no_day_trade_request(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, accounts())
+
+    with pytest.raises(ValueError, match=r"^account_number isn't one of the accounts") as raised:
+        client.get_day_trades(account_number="900000009")
+
+    assert "900000009" not in str(raised.value)
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_a_malformed_listing_page_raises_with_no_day_trade_request(client: Client, http: HttpMock):
+    http.get(ACCOUNTS, query=LISTING_QUERY, json={"next": None, "results": {}})
+
+    with pytest.raises(UnexpectedResponseError):
+        client.get_day_trades(account_number=SECOND)
+
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_with_a_number_a_listed_number_that_isnt_a_string_raises(client: Client, http: HttpMock):
+    first, *rest = accounts()
+    answer_listing(http, [edited(first, account_number=12345), *rest])
+
+    with pytest.raises(UnreadableFieldError):
+        client.get_day_trades(account_number=SECOND)
+
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_with_a_number_an_unreadable_is_default_is_not_read(client: Client, http: HttpMock):
+    first, *rest = accounts()
+    answer_listing(http, [edited(first, is_default="yes"), *rest])
     http.get(day_trades_url(SECOND), json=record(SECOND))
 
     history = client.get_day_trades(account_number=SECOND)
 
     assert history.account_number == SECOND
-    assert sent(http) == [get(day_trades_url(SECOND))]
+    assert sent(http) == [LISTING_REQUEST, get(day_trades_url(SECOND))]
 
 
 @pytest.mark.parametrize(("value", "error"), REFUSED)
@@ -125,19 +176,10 @@ def test_a_refused_number_raises_and_sends_nothing(
     assert http.calls == []
 
 
-def test_a_404_raises_the_request_paths_exception(client: Client, http: HttpMock):
-    http.get(day_trades_url(THIRD), status=404, json={"detail": "Not found."})
-
-    with pytest.raises(RequestRefusedError) as excinfo:
-        client.get_day_trades(account_number=THIRD)
-
-    assert excinfo.value.status == 404
-    assert sent(http) == [get(day_trades_url(THIRD))]
-
-
 def test_day_trades_read_as_models_in_order(client: Client, http: HttpMock):
     equity = [{"symbol": "ABCD", "side": "buy"}, {"symbol": "EFGH", "side": "sell"}]
     option = [{"chain_symbol": "ABCD", "quantity": "1.0000"}]
+    answer_listing(http, accounts())
     http.get(
         day_trades_url(SECOND),
         json=record(SECOND, equity_day_trades=equity, option_day_trades=option),

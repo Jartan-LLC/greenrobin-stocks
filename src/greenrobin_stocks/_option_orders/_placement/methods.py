@@ -77,7 +77,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -92,8 +93,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -167,7 +176,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -182,8 +192,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -260,7 +278,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -275,8 +294,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -354,7 +381,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -369,8 +397,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -438,7 +474,9 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -453,8 +491,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -520,7 +566,9 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -535,8 +583,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -601,7 +657,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -616,8 +673,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -683,7 +748,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -698,8 +764,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -768,7 +842,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -783,8 +858,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -854,7 +937,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -869,8 +953,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -930,7 +1022,9 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -945,8 +1039,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -1004,7 +1106,9 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -1019,8 +1123,16 @@ class SyncMethods(SyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -1097,7 +1209,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1112,8 +1225,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1187,7 +1308,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1202,8 +1324,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1280,7 +1410,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1295,8 +1426,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1374,7 +1513,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1389,8 +1529,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1458,7 +1606,9 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1473,8 +1623,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1540,7 +1698,9 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1555,8 +1715,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1621,7 +1789,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -1636,8 +1805,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1703,7 +1880,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -1718,8 +1896,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1788,7 +1974,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -1803,8 +1990,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1874,7 +2069,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -1889,8 +2085,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1950,7 +2154,9 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -1965,8 +2171,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -2024,7 +2238,9 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -2039,8 +2255,16 @@ class AsyncMethods(AsyncCore):
                 order ends its message with the same advice. The recent order history is
                 ``get_all_option_orders``; an order that filled is no longer open, so the open
                 orders alone won't show it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(

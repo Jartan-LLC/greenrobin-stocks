@@ -202,7 +202,7 @@ RAISES: dict[str, set[str]] = {
         "TypeError",
         "ValueError",
         "DefaultAccountError",
-        "RequestRefusedError",
+        "UnexpectedResponseError",
     },
 }
 
