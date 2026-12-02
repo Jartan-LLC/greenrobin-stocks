@@ -1,6 +1,23 @@
-"""The exception raised when a call given no account number finds no default account."""
+"""The exceptions raised when the account listing gives a call no single account to use.
+
+``DefaultAccountError``: a call given no account number finds no default account.
+``MultipleProductAccountsError``: Robinhood lists several accounts of a product whose methods
+act on the login's one account of it.
+"""
+
+from typing import Literal, TypeAlias
 
 from greenrobin_stocks._core import GreenrobinStocksError
+
+# The products whose methods act on the login's one account of the product.
+AccountProduct: TypeAlias = Literal["crypto", "futures", "event contracts"]
+
+# How a message names one account of each product.
+ACCOUNT_NOUNS: dict[AccountProduct, str] = {
+    "crypto": "crypto account",
+    "futures": "futures account",
+    "event contracts": "event-contract account",
+}
 
 
 class DefaultAccountError(GreenrobinStocksError):
@@ -47,3 +64,43 @@ class DefaultAccountError(GreenrobinStocksError):
                 f"{marked} as the default; pass account_number to choose one"
             )
         super().__init__(message)
+
+
+class MultipleProductAccountsError(GreenrobinStocksError):
+    """Robinhood lists several accounts of a product whose methods act on the login's one.
+
+    Raised by a crypto, futures or event-contract method, other than a Crypto Trading API
+    method, after the product's account listing is read, when it holds more than one account
+    of the product; nothing else is sent. No argument chooses among them: use a login with
+    one account of the product. The message gives the product and how many accounts were
+    listed, never which.
+
+    Example:
+        >>> from greenrobin_stocks import MultipleProductAccountsError
+        >>> error = MultipleProductAccountsError(product="futures", listed=2)
+        >>> (error.product, error.listed)
+        ('futures', 2)
+        >>> for part in str(error).split(", and "):
+        ...     print(part)
+        No single futures account: Robinhood lists 2 futures accounts for this login
+        no argument chooses one
+
+    Attributes:
+        product: ``"crypto"``, ``"futures"`` or ``"event contracts"``.
+        listed: How many accounts of the product the listing held.
+    """
+
+    def __init__(self, *, product: AccountProduct, listed: int) -> None:
+        """Build the exception from the product and the listing's count of its accounts.
+
+        Args:
+            product: ``"crypto"``, ``"futures"`` or ``"event contracts"``.
+            listed: How many accounts of the product the listing held.
+        """
+        self.product = product
+        self.listed = listed
+        noun = ACCOUNT_NOUNS[product]
+        super().__init__(
+            f"No single {noun}: Robinhood lists {listed} {noun}s for this login, and no "
+            "argument chooses one"
+        )

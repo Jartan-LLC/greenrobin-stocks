@@ -72,7 +72,7 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `LoginRequiredError`, `FullLoginRequiredError`, `VerificationTimeoutError` and
   `SessionUsernameMismatchError`;
   `UnknownSymbolError`, `UnknownSymbolsError` and `IncompleteResponseError`;
-  `UnknownMarketError`; `DefaultAccountError`;
+  `UnknownMarketError`; `DefaultAccountError` and `MultipleProductAccountsError`;
   `NoTradableChainError`, `OptionNotFoundError`, `AmbiguousOptionError` and `InactiveOptionError`;
   `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
   `UnknownWatchlistError`, `AmbiguousWatchlistError` and `WatchlistKindError`;

@@ -213,6 +213,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `AccountMarginBalance`: model
 - `Portfolio`: model
 - `DefaultAccountError`: exception
+- `MultipleProductAccountsError`: exception
 - `UserProfile`: model
 - `UserProfileOrigin`: model
 - `BasicProfile`: model

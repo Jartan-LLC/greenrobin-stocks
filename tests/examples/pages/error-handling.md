@@ -362,6 +362,15 @@ or a single-contract quote read asked for. A read of several quotes reports such
 can't cancel the order; nothing is sent after the futures account read. Use a login with a
 futures account, or open one in Robinhood.
 
+### MultipleProductAccountsError
+
+[`MultipleProductAccountsError`](project:#greenrobin_stocks.MultipleProductAccountsError) derives
+from `GreenrobinStocksError`. Robinhood lists several crypto, futures or event-contract accounts for
+the login, and that product's methods act on the login's one account of it: a crypto, futures or
+event-contract method, other than a Crypto Trading API method, raises it after the product's
+account read, and sends nothing else. `product` names the product and `listed` counts its
+accounts. No argument chooses among them: use a login with one account of the product.
+
 ### UnknownQuoteSymbolsError
 
 [`UnknownQuoteSymbolsError`](project:#greenrobin_stocks.UnknownQuoteSymbolsError) derives from
