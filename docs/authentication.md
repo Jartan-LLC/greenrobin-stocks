@@ -386,7 +386,8 @@ sooner.
 `refresh_token()` renews the session once and saves the new pair to the session file, however
 many clients and processes share it; when another of them saved a new pair after the call
 started, the call takes that pair and sends nothing. It returns `None`. Each renewal rotates
-the pair, so a copy of the session file elsewhere stops working.
+the pair, so a copy of the session file elsewhere stops working: its refresh token at once, its
+access token within minutes.
 
 What it raises, and what to do:
 
