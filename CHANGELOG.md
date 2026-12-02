@@ -507,7 +507,7 @@ what to change.
 - `refresh_token()` sends the refresh with no `Authorization` header. Before,
   `robin_stocks.robinhood.authentication.refresh_token` sent the session's access token with
   it, and a refresh carrying an access token Robinhood had refused failed when tried on
-  2026-12-01
+  2026-12-01 (#168)
 - The session file is readable only by you (mode 0600) after every write, in a directory the
   library creates 0700. Before, an existing file kept its mode and the directory was created
   0755 (#67)
