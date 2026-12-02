@@ -23,7 +23,7 @@ from greenrobin_stocks import (
     CryptoApiOrder,
     RequestRefusedError,
 )
-from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
+from greenrobin_stocks._crypto_trading_api.reads import ACCOUNT_PATH
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
@@ -157,7 +157,7 @@ def test_no_access_mode_loads_fake_keys_and_reports_the_refusal(method: str, tmp
     written: list[Path] = []
     without_key_file(client, written)
     getattr(client, method).side_effect = CryptoApiKeysRefusedError(
-        method="GET", url=OFFICIAL_HOST + ORDERS_PATH, status=401, body=REFUSED_TEXT
+        method="GET", url=OFFICIAL_HOST + ACCOUNT_PATH, status=401, body=REFUSED_TEXT
     )
     source = NoAccessRefused() if method == INFO else None
 
@@ -209,9 +209,11 @@ def case_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def refused_client(http: HttpMock, tmp_path: Path, clock: FakeClock) -> Client:
-    """A harness ``Client`` with no key file, whose mock answers every order read 401."""
-    for path in (ORDERS_PATH, f"{ORDERS_PATH}{NO_ACCESS_ORDER_ID}/"):
-        http.get(OFFICIAL_HOST + path, status=401, body=REFUSED_TEXT)
+    """A harness ``Client`` with no key file, whose mock answers the account read 401.
+
+    Each order read sends the account read first, so that is the request refused.
+    """
+    http.get(OFFICIAL_HOST + ACCOUNT_PATH, status=401, body=REFUSED_TEXT)
     base, _ = clients_in(session_path=str(tmp_path / "tokens"))
 
     class GuardedClient(base):
@@ -244,11 +246,7 @@ def test_the_order_cases_report_no_access_on_a_401_mock_with_signed_gets_only(
         httpx2_client.close()
 
     assert outcomes == dict.fromkeys(READS, Value(NoAccessRefused()))
-    assert [call.request.url.raw_path.decode() for call in http.calls] == [
-        ORDERS_PATH,
-        ORDERS_PATH,
-        f"{ORDERS_PATH}{NO_ACCESS_ORDER_ID}/",
-    ]
+    assert [call.request.url.raw_path.decode() for call in http.calls] == [ACCOUNT_PATH] * 3
     for call in http.calls:
         assert call.request.method == "GET"
         assert call.request.url.host == "trading.robinhood.com"

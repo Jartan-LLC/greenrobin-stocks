@@ -1,8 +1,9 @@
-"""No key or signature in a log record, an exception or a ``repr``.
+"""No key or signature in a log record, an exception or a ``repr``, and no account number.
 
 Each case runs on both clients. The signed case plants each signature the client sends:
 Ed25519 signs deterministically, so the case computes them beforehand from the fake key,
-the fake clock and the sends it scripts, and checks that the sent ones are among them.
+the fake clock and the sends it scripts, and checks that the sent ones are among them. The
+order case plants the account number the order calls read and send in their query.
 """
 
 import base64
@@ -16,15 +17,26 @@ import pytest
 from nacl.signing import SigningKey
 
 from greenrobin_stocks import (
+    CancelAllError,
     Client,
     CryptoApiKeysMissingError,
     CryptoApiKeysRefusedError,
     RequestRefusedError,
     RequestTimeoutError,
+    UnexpectedResponseError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_request
 from tests.conftest import HttpMock
+from tests.crypto_trading_api.orders_support import (
+    ORDER_ID,
+    ORDERS_URL,
+    account,
+    keyed,
+    order,
+    page,
+    serve_account,
+)
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
     FAKE_PRIVATE_KEY,
@@ -160,3 +172,48 @@ def test_signed_requests_leak_no_key_or_signature(
         if record.name.startswith("greenrobin_stocks.") and record.levelno == logging.DEBUG
     ]
     assert len(debug) == len(http.calls) == 6
+
+
+# The account number the order calls read and send: in no message, note or log record
+
+PLANTED_ACCOUNT_NUMBER = "planted-account-7k2q"
+
+
+def leaks_nothing(check: LeakCheck, error: BaseException) -> None:
+    # Not ``vars(error)``: an error's ``body`` holds Robinhood's answer as received, such as a
+    # page whose next link carries the number.
+    check.inspect(error)
+    for note in getattr(error, "__notes__", []):
+        check.inspect(note)
+
+
+def test_the_order_calls_leak_no_account_number(client: Client, http: HttpMock):
+    on_planted = {"account_number": PLANTED_ACCOUNT_NUMBER}
+    off_host = (
+        "https://elsewhere.example.com/api/v2/crypto/trading/orders/"
+        f"?account_number={PLANTED_ACCOUNT_NUMBER}&cursor=c2"
+    )
+    for _ in range(5):
+        serve_account(http, json=account(account_number=PLANTED_ACCOUNT_NUMBER))
+    http.get(ORDERS_URL, query=on_planted, status=500, json={"type": "server_error"})
+    http.get(ORDERS_URL, query=on_planted, body=httpx2.ReadTimeout("synthetic"))
+    http.get(ORDERS_URL, query=on_planted, json=page([order()], off_host))
+    http.get(f"{ORDERS_URL}{ORDER_ID}/", query=on_planted, status=404, json={"errors": []})
+    http.get(ORDERS_URL, query=on_planted, json=page([order(), order(id=None)]))
+    http.post(f"{ORDERS_URL}{ORDER_ID}/cancel/", status=400, json={"errors": []})
+    keyed(client)
+
+    with leak_check(PLANTED_ACCOUNT_NUMBER) as check:
+        for call, kind in [
+            (client.get_all_crypto_api_orders, RequestRefusedError),
+            (client.get_all_open_crypto_api_orders, RequestTimeoutError),
+            (client.get_all_crypto_api_orders, UnexpectedResponseError),
+            (lambda: client.get_crypto_api_order_info(ORDER_ID), RequestRefusedError),
+            (client.cancel_all_crypto_api_orders, CancelAllError),
+        ]:
+            with pytest.raises(kind) as failure:
+                call()
+            leaks_nothing(check, failure.value)
+
+    assert all(PLANTED_ACCOUNT_NUMBER in str(c.request.url) for c in http.calls[1::2])
+    assert len(http.calls) == 11

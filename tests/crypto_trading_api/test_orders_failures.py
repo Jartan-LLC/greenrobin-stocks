@@ -2,7 +2,9 @@
 
 Each case runs over the order list (with and without a filter), the open orders, one order,
 a cancel and cancel-all: no keys, a 401, the request path's other failures, a field the model
-can't read, and a logged-in client whose session the calls never use.
+can't read, and a logged-in client whose session the calls never use. Each failure is the order
+request's, after the requests the call sends before it (the account read, for the reads) were
+answered; ``test_orders_account.py`` covers a failing account read.
 """
 
 from collections.abc import Callable
@@ -25,11 +27,14 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
+    ACCOUNT_URL,
     ORDER_ID,
     ORDERS_URL,
     keyed,
+    on_account,
     order,
     page,
+    serve_account,
 )
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.support import RecordingHook
@@ -41,9 +46,17 @@ SERVER_ERROR = {"type": "server_error", "errors": [{"attr": None, "detail": "syn
 CANCEL_URL = f"{ORDERS_URL}{ORDER_ID}/cancel/"
 
 
+def nothing_before(_: HttpMock) -> None:
+    """Serve nothing: the call's first request is the one that fails."""
+
+
 @dataclass(frozen=True)
 class Call:
-    """One order call: how to call it, its failing request, an answer it reads, and one it can't."""
+    """One order call: how to call it, its failing request, an answer it reads, and one it can't.
+
+    ``before`` serves the requests the call sends before the failing one, ``sent_before`` of
+    them.
+    """
 
     call: Callable[[Client], object]
     method: str
@@ -52,6 +65,8 @@ class Call:
     unreadable: object
     field: str
     reads_json: bool = True
+    before: Callable[[HttpMock], None] = serve_account
+    sent_before: int = 1
 
 
 CALLS = {
@@ -95,6 +110,8 @@ CALLS = {
         order(filled_asset_quantity="synthetic"),
         "CryptoApiOrder.filled_asset_quantity",
         reads_json=False,
+        before=nothing_before,
+        sent_before=0,
     ),
 }
 CALL_PARAMS = [pytest.param(call, id=name) for name, call in CALLS.items()]
@@ -105,6 +122,7 @@ def cancel_all(client: Client) -> object:
 
 
 def serve(http: HttpMock, call: Call, **reply: Any) -> None:
+    call.before(http)
     http.add(call.method, call.url, **reply)
 
 
@@ -136,19 +154,21 @@ def test_a_401_raises_the_keys_refused_error(
 
     assert raised.value.status == 401
     assert raised.value.body is not None
-    assert len(http.calls) == 1
+    assert len(http.calls) == call.sent_before + 1
 
 
 def test_a_401_on_cancel_alls_read_stops_it(client: Client, http: HttpMock):
+    serve_account(http)
     http.get(ORDERS_URL, status=401, body=REFUSED_TEXT)
 
     with pytest.raises(CryptoApiKeysRefusedError):
         keyed(client).cancel_all_crypto_api_orders()
 
-    assert len(http.calls) == 1
+    assert len(http.calls) == 2
 
 
 def test_a_401_on_a_cancel_alls_cancel_stops_it_with_a_note(client: Client, http: HttpMock):
+    serve_account(http)
     http.get(ORDERS_URL, json=page([order(id=i) for i in "ABCD"]))
     http.post(f"{ORDERS_URL}A/cancel/", body="")
     http.post(f"{ORDERS_URL}B/cancel/", status=500, json=SERVER_ERROR)
@@ -163,10 +183,12 @@ def test_a_401_on_a_cancel_alls_cancel_stops_it_with_a_note(client: Client, http
         "Cancel-all stopped when an order's cancel was answered 401, taken as Robinhood"
         " refusing the keys or the signature, so the cancels left weren't sent."
         " Cancelled: 1. Failed: 1. Not attempted: 1. List the open orders with"
-        " get_all_open_crypto_api_orders() to see which still stand."
+        " get_all_open_crypto_api_orders() after a moment to see which still stand: an order"
+        " whose cancel was just taken may still read open for a few seconds."
     ]
     assert [str(call.request.url) for call in http.calls] == [
-        ORDERS_URL,
+        ACCOUNT_URL,
+        on_account(ORDERS_URL),
         *(f"{ORDERS_URL}{i}/cancel/" for i in "ABC"),
     ]
 
@@ -203,7 +225,7 @@ def test_other_failures_raise_as_the_request_path_raises_them(
     if "status" in reply:
         assert getattr(excinfo.value, "status", None) == reply["status"]
         assert getattr(excinfo.value, "body", None) == SERVER_ERROR
-    assert len(http.calls) == 1
+    assert len(http.calls) == call.sent_before + 1
 
 
 # A cancel's unreadable answer is wrapped, as the cancel may have been accepted; its own
@@ -237,8 +259,9 @@ def test_a_logged_in_client_sends_no_session_authorization_login_or_refresh(
     except CryptoApiKeysRefusedError:
         assert status == 401
 
-    (sent,) = http.calls
-    assert sent.request.url.host == "trading.robinhood.com"
-    assert "Authorization" not in sent.request.headers
-    assert SYNTHETIC_AUTHORIZATION not in str(sent.request.headers)
+    assert len(http.calls) == call.sent_before + 1
+    for sent in http.calls:
+        assert sent.request.url.host == "trading.robinhood.com"
+        assert "Authorization" not in sent.request.headers
+        assert SYNTHETIC_AUTHORIZATION not in str(sent.request.headers)
     assert hook.records == []

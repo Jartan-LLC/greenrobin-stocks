@@ -331,7 +331,8 @@ The method, not its arguments, fixes what a call returns:
 - A call that places, changes or cancels something returns the model of the record Robinhood
   sends back for it. Where its return type includes `None`, it returns `None` when Robinhood's
   response has no body or, for a cancel, is an empty JSON object, `{}`; a call that always
-  returns the record raises `UnexpectedResponseError` instead (R-6).
+  returns the record raises `UnexpectedResponseError` instead (R-6). R-6 lists the further
+  replies for which the official Crypto Trading API's cancel returns `None`.
 - Otherwise, `None` means only that there is no such record (R-6).
 
 Models carry `.raw`, the original payload. Model fields and number types are in the
@@ -443,8 +444,10 @@ Robinhood has acted.
     `UnreadableFieldError`. Its `body` is the reply, and its message says the order may have
     been placed, the cancel accepted, the transfer made or the account unlinked.
   - Where the method's return type includes `None`, a reply with no body returns `None`, and so
-    does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the
-    order raises the same `UnexpectedResponseError` for such a reply instead.
+    does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the order
+    raises the same `UnexpectedResponseError` for such a reply instead. The official Crypto
+    Trading API's cancel also returns `None` for a 2xx `text/plain` body and a 2xx JSON string: v2
+    answers a cancel it took with a JSON string.
   - The POST is sent once, and sent again only after a 401 that renews the session.
   - When the POST that places an order fails after it may have reached Robinhood, such as on a
     5xx, a read or write timeout or a connection dropped after sending, the exception carries

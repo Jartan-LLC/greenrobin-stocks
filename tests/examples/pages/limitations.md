@@ -111,6 +111,11 @@ published request and answer shapes, with mocked answers.
 says how to start. After any failure of an order, look for its `client_order_id` before placing it
 again, as [`CryptoApiOrderSentError`](project:error-handling.md#cryptoapiordersenterror) says.
 
+[`get_all_open_crypto_api_orders`](project:#greenrobin_stocks.Client.get_all_open_crypto_api_orders)
+and [`cancel_all_crypto_api_orders`](project:#greenrobin_stocks.Client.cancel_all_crypto_api_orders)
+read the account's whole crypto order history, a request a page, so a long history costs many
+requests against Robinhood's rate limit.
+
 Unchecked until a live run, for keys and endpoints:
 
 - that creating an API credential on Robinhood's website works as

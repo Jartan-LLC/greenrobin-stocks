@@ -175,7 +175,9 @@ have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order); 
 `get_all_open_stock_orders` or `get_all_open_option_orders` here: they reach back only about 365
 days, while a cancel-all reads the whole order history. For a crypto cancel-all, the open orders
 cover the whole history: read `get_all_open_crypto_orders` or `get_all_open_crypto_api_orders` to
-see what is left. For an order `cancel_all_crypto_api_orders` couldn't read,
+see what is left. An order `cancel_all_crypto_api_orders` counted as cancelled may still read open
+for a few seconds, so read again after a moment. For an order `cancel_all_crypto_api_orders`
+couldn't read,
 [A crypto cancel-all leaves an unreadable order](project:troubleshooting.md#a-crypto-cancel-all-leaves-an-unreadable-order)
 shows how to find it.
 
@@ -414,7 +416,8 @@ the client and the machine's clock, then call again.
 
 Raised by a cancel in `cancel_all_crypto_api_orders`, it stops the run: the orders cancelled
 before it stay cancelled, the cancels left aren't sent, and a note on it counts the orders
-cancelled, failed and not attempted. Read the open orders again to see what is left.
+cancelled, failed and not attempted. An order counted as cancelled before the stop may still read
+open for a few seconds: read the open orders again after a moment.
 
 ### CryptoApiPairUnusableError
 

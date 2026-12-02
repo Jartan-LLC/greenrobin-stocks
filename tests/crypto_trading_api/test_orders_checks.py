@@ -24,9 +24,9 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
-    ORDERS_URL,
     PAIR_READ_PATH,
     PAIRS_URL,
+    PLACEMENT_URL,
     SYMBOL,
     keyed,
     methods_sent,
@@ -394,7 +394,7 @@ def test_a_dollar_amount_off_the_quote_increment_is_sent_as_given(
     client: Client, http: HttpMock, method: str
 ):
     serve_pair(http, quote_increment="0.000001")
-    http.post(ORDERS_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order())
 
     placer(method, quantity_or_price="12.3400001", amount_in="price")(keyed(client))
 
@@ -463,7 +463,7 @@ def test_a_dollar_amount_needs_the_quote_increment_not_the_asset_increment(
     client: Client, http: HttpMock
 ):
     serve_pair(http, asset_increment=None)
-    http.post(ORDERS_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order())
 
     placer("order_crypto_api_limit", quantity_or_price="12.340000", amount_in="price")(
         keyed(client)
@@ -474,7 +474,7 @@ def test_a_dollar_amount_needs_the_quote_increment_not_the_asset_increment(
 
 def test_a_market_order_needs_only_the_asset_increment(client: Client, http: HttpMock):
     serve_pair(http, quote_increment=None)
-    http.post(ORDERS_URL, status=201, json=order(type="market"))
+    http.post(PLACEMENT_URL, status=201, json=order(type="market"))
 
     placed = placer("order_crypto_api_market")(keyed(client))
 

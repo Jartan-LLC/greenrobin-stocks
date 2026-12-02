@@ -19,7 +19,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
-from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
+from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH, PLACEMENT_PATH
 from greenrobin_stocks._crypto_trading_api.reads import (
     ACCOUNT_PATH,
     BEST_BID_ASK_PATH,
@@ -81,6 +81,7 @@ PAIRS_URL = OFFICIAL_HOST + TRADING_PAIRS_PATH
 BID_ASK_URL = OFFICIAL_HOST + BEST_BID_ASK_PATH
 ACCOUNT_URL = OFFICIAL_HOST + ACCOUNT_PATH
 ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
+PLACEMENT_URL = OFFICIAL_HOST + PLACEMENT_PATH
 
 Answer = str | FinalGateRefusal | Exception
 """How the stand-in answers an order: ``"ok"``, a refusal, or an error its transport raises."""
@@ -90,11 +91,13 @@ Answer = str | FinalGateRefusal | Exception
 class OfficialApi:
     """``trading.robinhood.com`` as the run's writes leave it, each write answered as told.
 
-    ``duplicate`` answers the second order with the first's client order id: ``"refuse"``,
-    ``"new"`` (a second order) or ``"first"`` (the first order again). ``cancel_reply`` is
-    ``"text"`` (v1's ``text/plain`` sentence), ``"empty"``, ``"json"`` (the order) or
-    ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs of the
-    URLs it holds.
+    Orders are placed on v1's path and listed, read by id and cancelled on v2's, which
+    refuses a read whose ``account_number`` isn't the account's. ``duplicate`` answers the
+    second order with the first's client order id: ``"refuse"``, ``"new"`` (a second order) or
+    ``"first"`` (the first order again). ``cancel_reply`` is ``"text"`` (a ``text/plain``
+    sentence), ``"empty"``, ``"json"`` (the order), ``"string"`` (a JSON string, as v2
+    answers) or ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs
+    of the URLs it holds.
     """
 
     http: HttpMock
@@ -150,11 +153,13 @@ class OfficialApi:
             self._reply(request, json={"results": [bid_ask()]})
         elif method == "GET" and url == ACCOUNT_URL:
             self._reply(request, json=account())
+        elif method == "GET" and request.url.params.get("account_number") != ACCOUNT_NUMBER:
+            self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
         elif method == "GET" and url == ORDERS_URL:
             self._reply(request, json=page(self._listing(dict(request.url.params))))
         elif method == "GET":
             self._reply(request, json=self.orders[url.removeprefix(ORDERS_URL).strip("/")])
-        elif url == ORDERS_URL:
+        elif url == PLACEMENT_URL:
             self._place(request, json.loads(request.content))
         else:
             self._cancel(request, url.removeprefix(ORDERS_URL).split("/")[0])
@@ -212,6 +217,8 @@ class OfficialApi:
             self._reply(request, "text/plain", body=sentence)
         elif self.cancel_reply == "empty":
             self._reply(request, "", body=b"")
+        elif self.cancel_reply == "string":
+            self._reply(request, json="synthetic cancel reply")
         else:
             self._reply(request, json=cancelled)
 
@@ -300,7 +307,7 @@ class Ran(FinalGateRun):
         return [
             json.loads(request.content)
             for request in non_gets(self.http)
-            if str(request.url) == ORDERS_URL
+            if str(request.url) == PLACEMENT_URL
         ]
 
     def cancelled(self) -> list[str]:
@@ -412,8 +419,8 @@ def test_each_write_is_shown_on_its_screen_far_from_the_market_and_cancelled_onc
     # The resting limit buy, then each stop, cancelled once each
     assert ran.cancelled() == list(api.orders)
     for block, body in zip(ran.screens, ran.posted(), strict=True):
-        assert f"request: POST {ORDERS_URL}" in block
-        assert json.loads(block[block.index(f"request: POST {ORDERS_URL}") + 1][6:]) == body
+        assert f"request: POST {PLACEMENT_URL}" in block
+        assert json.loads(block[block.index(f"request: POST {PLACEMENT_URL}") + 1][6:]) == body
     assert "most it can cost: 0.3000001" in ran.screens[0]
     assert not any(line.startswith("most it can cost") for line in ran.screens[2])
 
@@ -500,6 +507,7 @@ def test_a_duplicate_answered_with_the_first_order_places_nothing_more(
             "limit_order_config, status 200",
             id="the-order",
         ),
+        pytest.param("string", "application/json, status 200", id="json-string"),
     ],
 )
 def test_the_cancel_records_the_replys_shape_never_its_values(
