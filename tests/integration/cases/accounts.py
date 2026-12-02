@@ -1,9 +1,11 @@
 """Read cases of the accounts area: profiles, positions, holdings, dividends and tax lots.
 
-Every public method of the area only reads, so ``NEVER_CALL`` is empty. The tax-lot reads
-of one order take a filled sell order from ``find_stock_orders``, a case of the stock-orders
-module. The portfolio history notes how many points hold each point field, and fails on each
-of the exceptions below.
+Every public method of the area only reads, so ``NEVER_CALL`` is empty. The open tax lots
+are read for the first active, priced holding of ``build_holdings``, in its account. The
+tax-lot reads of one order take the first filled sell from ``find_stock_orders``, a case of
+the stock-orders module, whose lots were chosen, and read it in its account; they skip when
+there is none. The portfolio history notes how many points hold each point field, and fails
+on each of the exceptions below.
 """
 
 from itertools import pairwise
@@ -11,11 +13,11 @@ from typing import cast
 
 from greenrobin_stocks import (
     Dividend,
+    Holding,
     PortfolioHistoricalAmount,
     PortfolioHistoricalPoint,
     PortfolioHistoricalSeries,
     StockOrder,
-    StockPosition,
 )
 from greenrobin_stocks._models.base import declared_fields
 from tests.integration.cases import first, given
@@ -36,6 +38,14 @@ class SpanNotListedError(Exception):
 
 class PointOrderError(Exception):
     """The portfolio history's timestamps don't strictly increase."""
+
+
+class NoChosenLotSell(Exception):  # noqa: N818 -- the skip line names it as the reason
+    """No filled sell the source read had its lots chosen, so no order has lots to read.
+
+    Robinhood refuses both order-lot reads for a sell whose lots weren't chosen. The account's
+    state, not a failure: the order-lot cases skip on it.
+    """
 
 
 def _held(point: PortfolioHistoricalPoint, name: str) -> bool:
@@ -71,7 +81,19 @@ def _historical_portfolio(ctx: CaseContext) -> Noted:
 
 
 def _tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_tax_lots(given(first(ctx.source_value, StockPosition).symbol))
+    holdings = ctx.source_value
+    if not isinstance(holdings, dict):
+        raise TypeError("the source holds no Holding dict")
+    readable: list[Holding] = []
+    for holding in cast("dict[str, object]", holdings).values():
+        if not isinstance(holding, Holding):
+            raise TypeError("the source holds no Holding dict")
+        if holding.instrument_state == "active" and holding.price is not None and holding.symbol:
+            readable.append(holding)
+    if not readable:
+        raise TypeError("the source holds no active, priced holding")
+    holding = readable[0]
+    return ctx.client.get_tax_lots(given(holding.symbol), account_number=holding.account_number)
 
 
 def _dividends_by_instrument(ctx: CaseContext) -> object:
@@ -80,12 +102,29 @@ def _dividends_by_instrument(ctx: CaseContext) -> object:
     return ctx.client.get_dividends_by_instrument(given(dividend.instrument), dividends)
 
 
+def _chosen_lot_sell(ctx: CaseContext) -> tuple[str, str]:
+    """The first source sell whose lots were chosen: its id and its account's number."""
+    sells = ctx.source_value
+    if not isinstance(sells, list):
+        raise TypeError("the source holds no StockOrder list")
+    for sell in cast("list[object]", sells):
+        if not isinstance(sell, StockOrder):
+            raise TypeError("the source holds no StockOrder list")
+        if sell.raw.get("tax_lot_selection_type") not in {"fifo", None}:
+            if sell.account is None:
+                raise TypeError("the source's sell names no account")
+            return given(sell.id), sell.account.rstrip("/").rsplit("/", 1)[-1]
+    raise NoChosenLotSell("no filled sell had its lots chosen")
+
+
 def _closed_tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_closed_tax_lots(given(first(ctx.source_value, StockOrder).id))
+    order_id, account_number = _chosen_lot_sell(ctx)
+    return ctx.client.get_closed_tax_lots(order_id, account_number=account_number)
 
 
 def _selected_tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_selected_tax_lots(given(first(ctx.source_value, StockOrder).id))
+    order_id, account_number = _chosen_lot_sell(ctx)
+    return ctx.client.get_selected_tax_lots(order_id, account_number=account_number)
 
 
 CASES = (
@@ -106,10 +145,20 @@ CASES = (
     ReadCase("load_portfolio_profile", lambda ctx: ctx.client.load_portfolio_profile()),
     ReadCase("load_security_profile", lambda ctx: ctx.client.load_security_profile()),
     ReadCase("load_user_profile", lambda ctx: ctx.client.load_user_profile()),
-    ReadCase("get_tax_lots", _tax_lots, source="get_open_stock_positions"),
+    ReadCase("get_tax_lots", _tax_lots, source="build_holdings"),
     ReadCase("get_dividends_by_instrument", _dividends_by_instrument, source="get_dividends"),
-    ReadCase("get_closed_tax_lots", _closed_tax_lots, source="find_stock_orders"),
-    ReadCase("get_selected_tax_lots", _selected_tax_lots, source="find_stock_orders"),
+    ReadCase(
+        "get_closed_tax_lots",
+        _closed_tax_lots,
+        source="find_stock_orders",
+        skip_on=(NoChosenLotSell,),
+    ),
+    ReadCase(
+        "get_selected_tax_lots",
+        _selected_tax_lots,
+        source="find_stock_orders",
+        skip_on=(NoChosenLotSell,),
+    ),
 )
 
 NEVER_CALL: tuple[NeverCall, ...] = ()
