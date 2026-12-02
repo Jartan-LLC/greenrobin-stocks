@@ -5,6 +5,7 @@ and nothing else, so the clients' member check finds no helper to clash with.
 """
 
 import datetime
+from collections.abc import Sequence
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._option_orders._history.cancels import (
@@ -24,30 +25,48 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_all_option_orders(
-        self, *, account_number: str | None = None, start_date: str | datetime.date | None = None
+        self,
+        *,
+        account_number: str | Sequence[str] | None = None,
+        start_date: str | datetime.date | None = None,
     ) -> list[OptionOrder]:
-        """Read the option order history, every page of it.
+        """Read the default account's option orders, or those of the account or accounts given.
 
-        With no ``account_number``, the history covers every account of the login; with
-        one, only that account's orders.
+        Without ``account_number``, the default account's orders are read; given one number or
+        several, only those accounts'. Each account's history is read on its own, every page
+        of it, after one read of the account listing.
 
         Args:
-            account_number: Only this account's orders.
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
             start_date: Only the orders updated at or after it. A ``datetime`` must have a time
                 zone; a ``datetime.date`` means midnight UTC that day; a ``str``, such as
                 ``"2026-01-02"``, is sent as given, surrounding whitespace removed.
 
         Returns:
-            Every order, in Robinhood's order; ``[]`` when there are none.
+            Every order, in the order of the accounts given, each account's records in
+            Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a ``datetime``
-                without a time zone or isn't a ``datetime``, ``datetime.date`` or ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is an
-                empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. A ``start_date`` that is a ``datetime`` without a time
+                zone, or isn't a ``datetime``, ``datetime.date`` or ``str``, raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                A ``start_date`` that is an empty or blank string, or a ``datetime`` outside the
+                years 1 to 9999 in UTC, raises it too.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             RequestFailedError: A request failed.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts, or an order is of an account not asked for, or names none.
+            UnreadableFieldError: Robinhood answered with a value a field can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
+                that can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no number
+                or one that isn't ASCII letters and digits.
         """
         return self._run(
             list_option_orders(self._state, account_number=account_number, start_date=start_date)
@@ -75,28 +94,44 @@ class SyncMethods(SyncCore):
         return self._run(read_option_order(self._state, order_id))
 
     @requires_login
-    def get_all_open_option_orders(self, *, account_number: str | None = None) -> list[OptionOrder]:
-        """Read the open option orders: those Robinhood still lets the caller cancel.
+    def get_all_open_option_orders(
+        self, *, account_number: str | Sequence[str] | None = None
+    ) -> list[OptionOrder]:
+        """Read the default account's open option orders, or those of the account or accounts given.
 
-        Only the orders updated in the last 365 days and 12 hours are read; as of November 2026,
-        Robinhood keeps a good-til-canceled option order open for 90 days, so such an order is
-        inside that window. An open order last updated earlier is not returned, but
-        ``cancel_all_option_orders`` reads the whole history and cancels it too. With no
-        ``account_number``, every account's open orders are read; with one, only that account's.
+        An open order is one Robinhood still lets the caller cancel. Only the orders updated in
+        the last 365 days and 12 hours are read; as of November 2026, Robinhood keeps a
+        good-til-canceled option order open for 90 days, so such an order is inside that window.
+        An open order last updated earlier is not returned, but ``cancel_all_option_orders``
+        reads the whole history and cancels it too. Without ``account_number``, the default
+        account's open orders are read; given one number or several, only those accounts', each
+        account's on its own, after one read of the account listing.
 
         Args:
-            account_number: Only this account's open orders.
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
 
         Returns:
-            The orders with a ``cancel_url``, in Robinhood's order; ``[]`` when none is open.
+            The orders with a ``cancel_url``, in the order of the accounts given, each account's
+            records in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An open order holds a value a field can't read. A closed order is
-                skipped unread.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
+                or an open order is of an account not asked for, or names none.
+            UnreadableFieldError: An open order holds a value a field can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
+                that can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no number
+                or one that isn't ASCII letters and digits. A closed order is skipped unread.
         """
         return self._run(list_open_option_orders(self._state, account_number=account_number))
 
@@ -124,14 +159,18 @@ class SyncMethods(SyncCore):
         return self._run(cancel_one_option_order(self._state, order_id))
 
     @requires_login
-    def cancel_all_option_orders(self, *, account_number: str | None = None) -> list[OptionOrder]:
-        """Cancel every open option order, by each order's id, in the order read.
+    def cancel_all_option_orders(
+        self, *, account_number: str | Sequence[str] | None = None
+    ) -> list[OptionOrder]:
+        """Cancel the default account's open orders, or those of the account or accounts given.
 
-        It reads the whole order history, not only the window ``get_all_open_option_orders``
-        reads, so it also cancels an open order last updated before that window. With no
-        ``account_number``, every account's open orders are cancelled; with one, only that
-        account's, and if any open order it can read names another account or none, nothing is
-        cancelled. An order the history lists more than once is cancelled once.
+        It reads each account's whole order history, not only the window
+        ``get_all_open_option_orders`` reads, so it also cancels an open order last updated
+        before that window, then cancels each open order by its id, in the order read. Without
+        ``account_number``, the default account's open orders are cancelled; given one number or
+        several, only those accounts'. The whole history of each account asked is read before the
+        first cancel, and if any open order it can read is of an account not asked for, or names
+        none, nothing is cancelled. An order the history lists more than once is cancelled once.
 
         Each order is cancelled as ``cancel_option_order`` cancels it. A cancel that raises
         ``RequestFailedError`` doesn't stop the rest: every open order with an id is tried, then
@@ -147,7 +186,8 @@ class SyncMethods(SyncCore):
         raises ``UnreadableFieldError`` if any order in the history can't be read.
 
         Args:
-            account_number: Only this account's open orders.
+            account_number: The account or accounts to cancel in (a ``str``, or a sequence of
+                ``str``); ``None`` cancels the default account's open orders.
 
         Returns:
             The open orders, as read before cancelling, when every cancel succeeded and every
@@ -155,15 +195,27 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-            UnexpectedResponseError: Given an ``account_number``, an open order is in another
-                account or names none; no cancel is sent, ``body`` holds the order, and the
-                message names no account.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too; no cancel is sent.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``;
+                no cancel is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no cancel is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; no cancel is sent.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no cancel is sent. An open order is of an account not asked for, or names
+                none; no cancel is sent, ``body`` holds the order, and the message names no
+                account.
             CancelAllError: After every cancel was tried, at least one had failed or an open order
                 couldn't be named. Its ``cancelled_ids``, ``failed_ids`` and ``uncancelled`` say
                 which.
-            RequestFailedError: The history read failed; no cancel is sent.
+            RequestFailedError: The account listing or history read failed; no cancel is sent.
         """
         return self._run(cancel_open_option_orders(self._state, account_number=account_number))
 
@@ -173,30 +225,48 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_all_option_orders(
-        self, *, account_number: str | None = None, start_date: str | datetime.date | None = None
+        self,
+        *,
+        account_number: str | Sequence[str] | None = None,
+        start_date: str | datetime.date | None = None,
     ) -> list[OptionOrder]:
-        """Read the option order history, every page of it.
+        """Read the default account's option orders, or those of the account or accounts given.
 
-        With no ``account_number``, the history covers every account of the login; with
-        one, only that account's orders.
+        Without ``account_number``, the default account's orders are read; given one number or
+        several, only those accounts'. Each account's history is read on its own, every page
+        of it, after one read of the account listing.
 
         Args:
-            account_number: Only this account's orders.
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
             start_date: Only the orders updated at or after it. A ``datetime`` must have a time
                 zone; a ``datetime.date`` means midnight UTC that day; a ``str``, such as
                 ``"2026-01-02"``, is sent as given, surrounding whitespace removed.
 
         Returns:
-            Every order, in Robinhood's order; ``[]`` when there are none.
+            Every order, in the order of the accounts given, each account's records in
+            Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a ``datetime``
-                without a time zone or isn't a ``datetime``, ``datetime.date`` or ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is an
-                empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. A ``start_date`` that is a ``datetime`` without a time
+                zone, or isn't a ``datetime``, ``datetime.date`` or ``str``, raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                A ``start_date`` that is an empty or blank string, or a ``datetime`` outside the
+                years 1 to 9999 in UTC, raises it too.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             RequestFailedError: A request failed.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts, or an order is of an account not asked for, or names none.
+            UnreadableFieldError: Robinhood answered with a value a field can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
+                that can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no number
+                or one that isn't ASCII letters and digits.
         """
         return await self._run(
             list_option_orders(self._state, account_number=account_number, start_date=start_date)
@@ -225,29 +295,43 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_all_open_option_orders(
-        self, *, account_number: str | None = None
+        self, *, account_number: str | Sequence[str] | None = None
     ) -> list[OptionOrder]:
-        """Read the open option orders: those Robinhood still lets the caller cancel.
+        """Read the default account's open option orders, or those of the account or accounts given.
 
-        Only the orders updated in the last 365 days and 12 hours are read; as of November 2026,
-        Robinhood keeps a good-til-canceled option order open for 90 days, so such an order is
-        inside that window. An open order last updated earlier is not returned, but
-        ``cancel_all_option_orders`` reads the whole history and cancels it too. With no
-        ``account_number``, every account's open orders are read; with one, only that account's.
+        An open order is one Robinhood still lets the caller cancel. Only the orders updated in
+        the last 365 days and 12 hours are read; as of November 2026, Robinhood keeps a
+        good-til-canceled option order open for 90 days, so such an order is inside that window.
+        An open order last updated earlier is not returned, but ``cancel_all_option_orders``
+        reads the whole history and cancels it too. Without ``account_number``, the default
+        account's open orders are read; given one number or several, only those accounts', each
+        account's on its own, after one read of the account listing.
 
         Args:
-            account_number: Only this account's open orders.
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
 
         Returns:
-            The orders with a ``cancel_url``, in Robinhood's order; ``[]`` when none is open.
+            The orders with a ``cancel_url``, in the order of the accounts given, each account's
+            records in Robinhood's order; ``[]`` when there is none.
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An open order holds a value a field can't read. A closed order is
-                skipped unread.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
+                or an open order is of an account not asked for, or names none.
+            UnreadableFieldError: An open order holds a value a field can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
+                that can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no number
+                or one that isn't ASCII letters and digits. A closed order is skipped unread.
         """
         return await self._run(list_open_option_orders(self._state, account_number=account_number))
 
@@ -276,15 +360,17 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def cancel_all_option_orders(
-        self, *, account_number: str | None = None
+        self, *, account_number: str | Sequence[str] | None = None
     ) -> list[OptionOrder]:
-        """Cancel every open option order, by each order's id, in the order read.
+        """Cancel the default account's open orders, or those of the account or accounts given.
 
-        It reads the whole order history, not only the window ``get_all_open_option_orders``
-        reads, so it also cancels an open order last updated before that window. With no
-        ``account_number``, every account's open orders are cancelled; with one, only that
-        account's, and if any open order it can read names another account or none, nothing is
-        cancelled. An order the history lists more than once is cancelled once.
+        It reads each account's whole order history, not only the window
+        ``get_all_open_option_orders`` reads, so it also cancels an open order last updated
+        before that window, then cancels each open order by its id, in the order read. Without
+        ``account_number``, the default account's open orders are cancelled; given one number or
+        several, only those accounts'. The whole history of each account asked is read before the
+        first cancel, and if any open order it can read is of an account not asked for, or names
+        none, nothing is cancelled. An order the history lists more than once is cancelled once.
 
         Each order is cancelled as ``cancel_option_order`` cancels it. A cancel that raises
         ``RequestFailedError`` doesn't stop the rest: every open order with an id is tried, then
@@ -300,7 +386,8 @@ class AsyncMethods(AsyncCore):
         raises ``UnreadableFieldError`` if any order in the history can't be read.
 
         Args:
-            account_number: Only this account's open orders.
+            account_number: The account or accounts to cancel in (a ``str``, or a sequence of
+                ``str``); ``None`` cancels the default account's open orders.
 
         Returns:
             The open orders, as read before cancelling, when every cancel succeeded and every
@@ -308,15 +395,27 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-            UnexpectedResponseError: Given an ``account_number``, an open order is in another
-                account or names none; no cancel is sent, ``body`` holds the order, and the
-                message names no account.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too; no cancel is sent.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``;
+                no cancel is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no cancel is sent.
+            UnreadableFieldError: A listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; no cancel is sent.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no cancel is sent. An open order is of an account not asked for, or names
+                none; no cancel is sent, ``body`` holds the order, and the message names no
+                account.
             CancelAllError: After every cancel was tried, at least one had failed or an open order
                 couldn't be named. Its ``cancelled_ids``, ``failed_ids`` and ``uncancelled`` say
                 which.
-            RequestFailedError: The history read failed; no cancel is sent.
+            RequestFailedError: The account listing or history read failed; no cancel is sent.
         """
         return await self._run(
             cancel_open_option_orders(self._state, account_number=account_number)

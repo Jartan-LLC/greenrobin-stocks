@@ -5,15 +5,21 @@ Robinhood's ``cancel_url`` is only read, never requested: every cancel is a POST
 cancel-all's rules.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 
-from greenrobin_stocks._accounts import check_order_id
+from greenrobin_stocks._accounts import (
+    AccountsAsked,
+    check_order_id,
+    checked_account_numbers,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._option_orders._history.models import OptionOrder
 from greenrobin_stocks._option_orders._history.vocabulary import (
     OPTION_ORDERS_URL,
     build_option_order,
+    check_order_accounts,
     list_option_order_items,
     order_of_reply,
 )
@@ -31,26 +37,33 @@ _CANCELLED_OUTCOME = "the cancel may have been accepted"
 
 
 def list_open_option_orders(
-    state: ClientState, *, account_number: str | None = None
+    state: ClientState, *, account_number: str | Sequence[str] | None = None
 ) -> Routine[list[OptionOrder]]:
-    """Read the open orders among those updated inside the open-order window.
+    """Read each asked account's open orders among those updated inside the open-order window.
 
     Args:
         state: The client's state.
-        account_number: Only this account's orders; every account's when ``None``.
+        account_number: ``None`` for the default account, one number, or a sequence of them, as
+            ``checked_account_numbers`` takes it; checked before the listing read.
 
     Returns:
-        The open orders, as :func:`build_open_orders` builds them.
+        The open orders, as :func:`build_open_orders` builds them, account by account in the
+        order asked.
+
+    Raises:
+        UnexpectedResponseError: An open order is of an account not asked for, or names none.
     """
+    numbers = checked_account_numbers(account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
     start = open_window_start(state.clock.now())
-    items = yield from list_option_order_items(
-        state, account_number=account_number, start_date=start
-    )
-    return build_open_orders(items)
+    items = yield from list_option_order_items(state, accounts.asked, start_date=start)
+    orders = build_open_orders(items)
+    check_order_accounts(orders, accounts)
+    return [order for _, order in orders]
 
 
-def build_open_orders(items: Iterable[JSONValue]) -> list[OptionOrder]:
-    """Build the open orders among the list's items, in the order received.
+def build_open_orders(items: Iterable[tuple[str, JSONValue]]) -> list[tuple[str, OptionOrder]]:
+    """Build the open orders among the list's items, in the order received, each with its account.
 
     An order is open while it has a ``cancel_url``: an item whose ``cancel_url`` is absent,
     ``null`` or ``""`` is skipped before it is built, so a closed order the model can't read
@@ -61,7 +74,7 @@ def build_open_orders(items: Iterable[JSONValue]) -> list[OptionOrder]:
         UnreadableFieldError: An item kept isn't an object or holds a field the model can't
             read.
     """
-    return [build_option_order(item) for item in items if not _shown_closed(item)]
+    return [(number, build_option_order(item)) for number, item in items if not _shown_closed(item)]
 
 
 def _shown_closed(item: JSONValue) -> bool:
@@ -110,42 +123,45 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[OptionOrder | None
 
 
 def cancel_open_option_orders(
-    state: ClientState, *, account_number: str | None = None
+    state: ClientState, *, account_number: str | Sequence[str] | None = None
 ) -> Routine[list[OptionOrder]]:
     """Cancel every open order once, by its id: ``cancel_all_option_orders``'s routine.
 
-    ``Client.cancel_all_option_orders`` states the rules a caller sees. Every page of the
-    whole history is read before the first POST, and only the items :func:`build_open_orders`
-    would keep are built; an order listed twice is cancelled once. The model reads only a UUID
-    as an id, so every POST names an order: a record with another id is unreadable and
-    counted. A ``KeyboardInterrupt`` or a task cancellation gets no note: it mostly arrives
-    while a request is out, where the driver closes the routine.
+    ``Client.cancel_all_option_orders`` states the rules a caller sees. ``account_number`` is
+    checked before the listing read, and every page of each asked account's whole history is
+    read before the first POST; only the items :func:`build_open_orders` would keep are built,
+    and an order listed twice is cancelled once. The model reads only a UUID as an id, so
+    every POST names an order: a record with another id is unreadable and counted. A
+    ``KeyboardInterrupt`` or a task cancellation gets no note: it mostly arrives while a
+    request is out, where the driver closes the routine.
 
     Args:
         state: The client's state.
-        account_number: Only this account's orders; every account's when ``None``.
+        account_number: ``None`` for the default account, one number, or a sequence of them, as
+            ``checked_account_numbers`` takes it.
 
     Returns:
         The open orders, as read before cancelling, when every cancel succeeded.
 
     Raises:
-        UnexpectedResponseError: Given an ``account_number``, an open order the model can
-            read has another ``account_number`` or none; ``body`` holds the order, and nothing
-            is cancelled.
+        UnexpectedResponseError: An open order the model can read is of an account not asked
+            for, or names none; ``body`` holds the order, and nothing is cancelled.
         CancelAllError: At least one cancel raised a ``RequestFailedError``, an
             ``UnexpectedResponseError`` for a reply that holds no order with an id included,
             or an open order had no id or couldn't be read; it is raised after the last
             cancel, chained to the first failure, and ``uncancelled`` counts those orders.
     """
-    items = yield from list_option_order_items(state, account_number=account_number)
-    open_by_id, uncancelled = _named_open_orders(items, account_number)
+    numbers = checked_account_numbers(account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
+    items = yield from list_option_order_items(state, accounts.asked)
+    open_by_id, uncancelled = _named_open_orders(items, accounts)
     ids = list(open_by_id)
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
-    # This loop and _stopped_note are copies of the stock and crypto cancel-alls', and
-    # _refuse_other_accounts of the stock one's, so a change to these rules belongs in each
-    # copy.
+    # This loop and _stopped_note copy the stock and crypto cancel-alls', and the account guard
+    # in _named_open_orders copies the stock one's _refuse_other_accounts, so a change to these
+    # rules belongs in each copy.
     for position, order_id in enumerate(ids):
         try:
             yield from send_cancel(state, order_id)
@@ -175,56 +191,39 @@ def cancel_open_option_orders(
 
 
 def _named_open_orders(
-    items: Iterable[JSONValue], account_number: str | None
+    items: Iterable[tuple[str, JSONValue]], accounts: AccountsAsked
 ) -> tuple[dict[str, OptionOrder], int]:
     """Build the open orders cancel-all can name, by id, and count the open ones it can't.
 
-    An open item the model can't read, or an open order with no id, is counted. Given an
-    ``account_number``, every open order built is checked against it first.
+    An open item the model can't read, or an open order with no id, is counted. Every open
+    order built is first checked against the account its read was for: were Robinhood to
+    ignore an account's filter, the run would cancel another account's orders.
 
     Raises:
-        UnexpectedResponseError: An open order built isn't in ``account_number``.
+        UnexpectedResponseError: An open order built is of another account than its read was
+            for, or names none; ``body`` holds the order, and the message names no account.
     """
-    readable: list[OptionOrder] = []
+    readable: list[tuple[str, OptionOrder]] = []
     uncancelled = 0
-    for item in items:
+    for number, item in items:
         if _shown_closed(item):
             continue
         try:
-            readable.append(build_option_order(item))
+            readable.append((number, build_option_order(item)))
         except UnreadableFieldError:
             uncancelled += 1
-    if account_number is not None:
-        _refuse_other_accounts(readable, account_number)
+    check_order_accounts(
+        readable, accounts, record="an open order", outcome="; no order was cancelled"
+    )
     # Paging over a history that changes during the read may list an order twice; a second
     # cancel would be refused and report a cancelled order as failed.
     open_by_id: dict[str, OptionOrder] = {}
-    for order in readable:
+    for _, order in readable:
         if order.id is None:
             uncancelled += 1
         else:
             open_by_id.setdefault(order.id, order)
     return open_by_id, uncancelled
-
-
-def _refuse_other_accounts(orders: Iterable[OptionOrder], account_number: str) -> None:
-    """Refuse the run when an open order isn't in the account its orders were read for.
-
-    The read asks Robinhood for that account's orders only; were it to ignore the filter, the
-    run would cancel another account's orders. An order with no ``account_number`` can't be
-    shown to be in the account, so it is refused too. The message names no account number.
-
-    Raises:
-        UnexpectedResponseError: An order isn't in the account; ``body`` holds the order.
-    """
-    for order in orders:
-        if order.account_number != account_number:
-            raise UnexpectedResponseError(
-                method="GET",
-                url=OPTION_ORDERS_URL,
-                body=order.raw,
-                detail="an open order isn't in the account asked for; no order was cancelled",
-            )
 
 
 def _stopped_note(cancelled: int, failed: int, untried: int, uncancelled: int) -> str:

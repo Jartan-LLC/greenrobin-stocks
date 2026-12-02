@@ -10,8 +10,8 @@ the finder check asks for the contract's strike and type and counts the results 
 either; the chain check reads the index's chain through its ``indexes/`` record. The filter
 check reads ``options/orders/`` with a raw GET twice, its ``account_numbers`` blank and
 then naming two of the login's accounts, which the library's own methods refuse to send,
-and then the whole history through ``get_all_option_orders``, whose model refuses an id
-that isn't a UUID. A read that raises out of a check is its caller's to word.
+and then the gate account's history through ``get_all_option_orders``, whose model refuses
+an id that isn't a UUID. A read that raises out of a check is its caller's to word.
 """
 
 import datetime
@@ -147,7 +147,7 @@ def index_chain(client: Client, contract: Contract) -> str:
 
 
 def order_account_filter(client: Client, account_numbers: Sequence[str]) -> str:
-    """Read the option orders with ``account_numbers`` blank and naming two accounts, then all.
+    """Read the option orders with ``account_numbers`` blank, then naming two, then the gate's.
 
     Each part is worded alone, so a part that fails or is refused leaves the others read.
 
@@ -167,7 +167,11 @@ def order_account_filter(client: Client, account_numbers: Sequence[str]) -> str:
     else:
         two = tuple(account_numbers[:2])
         named = _part(lambda: _orders_page(client, ",".join(two), two))
-    history = _part(lambda: counted(len(client.get_all_option_orders()), "order", "orders"))
+    history = _part(
+        lambda: counted(
+            len(client.get_all_option_orders(account_number=account_numbers[0])), "order", "orders"
+        )
+    )
     return f"blank: {blank}; two named: {named}; history: {history}"
 
 

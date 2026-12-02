@@ -44,7 +44,7 @@ from greenrobin_stocks._market_data import (
     symbol_by_url,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._option_orders import OptionOrder, list_option_order_items
+from greenrobin_stocks._option_orders import OPTION_ORDERS_URL, OptionOrder
 from greenrobin_stocks._request import IncompleteResponseError, paginate
 from greenrobin_stocks._stock_orders import StockOrder, list_order_items
 
@@ -106,7 +106,8 @@ def option_export(
     name = csv_name("option", check_file_name(file_name), state.clock.now())
     account = _account_or_none(account_number)
     target = yield from blocking(csv_locator(directory, name))
-    items = yield from list_option_order_items(state, account_number=account)
+    params = None if account is None else {"account_numbers": account}
+    items = yield from paginate(state, OPTION_ORDERS_URL, params=params)
     orders = [build(OptionOrder, item) for item in items if is_written_option(item)]
     rows = [row for order in orders for row in option_rows(order)]
     return (yield from blocking(csv_saver(target, OPTION_COLUMNS, rows)))

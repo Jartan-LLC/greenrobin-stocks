@@ -344,7 +344,7 @@ Each public method of `Client`, its constructor included.
 - `Client.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
 - `Client.cancel_all_crypto_api_orders() -> list[CryptoApiOrder]`
 - `Client.cancel_all_crypto_orders() -> list[CryptoOrder]`
-- `Client.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
+- `Client.cancel_all_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionOrder]`
 - `Client.cancel_all_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockOrder]`
 - `Client.cancel_crypto_api_order(order_id: str) -> CryptoApiOrder | None`
 - `Client.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
@@ -379,9 +379,9 @@ Each public method of `Client`, its constructor included.
 - `Client.get_all_futures_positions() -> list[FuturesPosition]`
 - `Client.get_all_open_crypto_api_orders() -> list[CryptoApiOrder]`
 - `Client.get_all_open_crypto_orders() -> list[CryptoOrder]`
-- `Client.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
+- `Client.get_all_open_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionOrder]`
 - `Client.get_all_open_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockOrder]`
-- `Client.get_all_option_orders(*, account_number: str | None = None, start_date: str | datetime.date | None = None) -> list[OptionOrder]`
+- `Client.get_all_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, start_date: str | datetime.date | None = None) -> list[OptionOrder]`
 - `Client.get_all_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
 - `Client.get_all_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockPosition]`
 - `Client.get_all_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, start_date: str | datetime.date | None = None) -> list[StockOrder]`
@@ -547,7 +547,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
 - `async AsyncClient.cancel_all_crypto_api_orders() -> list[CryptoApiOrder]`
 - `async AsyncClient.cancel_all_crypto_orders() -> list[CryptoOrder]`
-- `async AsyncClient.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
+- `async AsyncClient.cancel_all_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionOrder]`
 - `async AsyncClient.cancel_all_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockOrder]`
 - `async AsyncClient.cancel_crypto_api_order(order_id: str) -> CryptoApiOrder | None`
 - `async AsyncClient.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
@@ -582,9 +582,9 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_all_futures_positions() -> list[FuturesPosition]`
 - `async AsyncClient.get_all_open_crypto_api_orders() -> list[CryptoApiOrder]`
 - `async AsyncClient.get_all_open_crypto_orders() -> list[CryptoOrder]`
-- `async AsyncClient.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
+- `async AsyncClient.get_all_open_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionOrder]`
 - `async AsyncClient.get_all_open_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockOrder]`
-- `async AsyncClient.get_all_option_orders(*, account_number: str | None = None, start_date: str | datetime.date | None = None) -> list[OptionOrder]`
+- `async AsyncClient.get_all_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, start_date: str | datetime.date | None = None) -> list[OptionOrder]`
 - `async AsyncClient.get_all_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
 - `async AsyncClient.get_all_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockPosition]`
 - `async AsyncClient.get_all_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, start_date: str | datetime.date | None = None) -> list[StockOrder]`

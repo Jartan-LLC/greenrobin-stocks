@@ -130,7 +130,7 @@ def option_orders(http: HttpMock) -> dict[str, list[Mapping[str, Any]]]:
 
 def read_checks_requests(http: HttpMock) -> list[httpx2.Request]:
     """The read-only checks' requests: from the market-data check's first, its ``indexes/``
-    read, to the account-filter check's last, its history read with no query.
+    read, to the account-filter check's last, its history read naming the gate account.
 
     The picks read ``indexes/`` too, before any order, so the checks' first read is the first
     ``indexes/`` read after the first request that isn't a GET, a resting order's.
@@ -143,7 +143,10 @@ def read_checks_requests(http: HttpMock) -> list[httpx2.Request]:
     last = next(
         index
         for index, r in enumerate(requests)
-        if r.method == "GET" and r.url.path == "/options/orders/" and not r.url.query
+        if r.method == "GET"
+        and r.url.path == "/options/orders/"
+        and "," not in r.url.params.get("account_numbers", ",")
+        and r.url.params.get("account_numbers", "") != ""
     )
     return requests[first : last + 1]
 
@@ -241,7 +244,7 @@ def test_the_account_filter_check_names_two_accounts_and_shows_a_refusal_by_stat
 
     assert ran.outcome("option orders account filter") == (
         "blank: refused, status 400; "
-        "two named: 4 orders of 2 accounts, 0 of other accounts; history: 6 orders"
+        "two named: 4 orders of 2 accounts, 0 of other accounts; history: 2 orders"
     )
     gate, other = FINAL_GATE_ACCOUNTS[1], FINAL_GATE_ACCOUNTS[0]
     filters = [
@@ -249,7 +252,7 @@ def test_the_account_filter_check_names_two_accounts_and_shows_a_refusal_by_stat
         for call in http.calls
         if call.request.url.path == "/options/orders/" and call.request.method == "GET"
     ]
-    assert filters == ["", f"{gate.number},{other.number}", None]
+    assert filters == ["", f"{gate.number},{other.number}", gate.number]
 
 
 def test_with_one_account_the_account_filter_check_skips_its_two_account_read(
