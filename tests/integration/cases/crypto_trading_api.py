@@ -6,10 +6,13 @@ cancel and cancel-all are never called either: they place or cancel orders, the 
 Every case first loads the owner's key file from its default place, beside the stored
 session; how that load ends sets the case's mode for the call:
 
-- Owner mode, the file loads: the case calls its read with real inputs. The by-symbols and
-  best-bid-ask cases take every pair's symbol from the all-pairs case; the estimated-price
-  case takes the first pair quoted in USD, its minimum order size and the ``"ask"`` side.
-  The order-info case takes the first order the order-list case read (with no order, the
+- Owner mode, the file loads: the case calls its read with real inputs. The by-symbols case
+  takes every pair's symbol from the all-pairs case, the pairs Robinhood doesn't trade
+  included; the best-bid-ask case takes only the tradable pairs' symbols, since Robinhood
+  refuses the whole request for a pair it doesn't quote. The estimated-price case takes the
+  first tradable pair quoted in USD, its minimum order size and the ``"ask"`` side. No case
+  caps the count: past Robinhood's limit of 100 symbols, the best-bid-ask case fails with its
+  refusal. The order-info case takes the first order the order-list case read (with no order, the
   run reports it ``skipped: nothing to read`` through its source), and fails with
   ``LookupError`` when that order has no id. The load case returns what the load returns.
 - No-access mode, no key file: the load case returns ``NoKeyFile``. A read case writes the
@@ -48,6 +51,7 @@ NO_ACCESS_ORDER_ID = "00000000-0000-0000-0000-000000000000"
 PAIRS_CASE = "get_crypto_api_trading_pairs"
 ORDERS_CASE = "get_all_crypto_api_orders"
 _FAKE_KEY_FILE = "fake.crypto-api-keys.json"
+_TRADABLE = "tradable"
 
 
 @dataclass(frozen=True)
@@ -114,16 +118,30 @@ def _load_keys(ctx: CaseContext) -> NoKeyFile | None:
     return None if loads_owner_keys(ctx.client) else NoKeyFile()
 
 
-def _source_symbols(ctx: CaseContext) -> list[str]:
+def _source_symbols(ctx: CaseContext, *, tradable_only: bool = False) -> list[str]:
     pairs = cast("list[CryptoApiTradingPair]", ctx.source_value)
-    return [pair.symbol for pair in pairs if pair.symbol is not None]
+    return [
+        pair.symbol
+        for pair in pairs
+        if pair.symbol is not None and (not tradable_only or pair.status == _TRADABLE)
+    ]
 
 
 def _owner_estimate(ctx: CaseContext) -> object:
     pairs = cast("list[CryptoApiTradingPair]", ctx.source_value)
-    usd = next((pair for pair in pairs if pair.quote_code == "USD"), None)
+    usd = next(
+        (
+            pair
+            for pair in pairs
+            if pair.status == _TRADABLE
+            and pair.quote_code == "USD"
+            and pair.symbol is not None
+            and pair.min_order_size is not None
+        ),
+        None,
+    )
     if usd is None or usd.symbol is None or usd.min_order_size is None:
-        msg = "no USD pair with a symbol and a minimum order size"
+        msg = "no tradable USD pair with a symbol and a minimum order size"
         raise LookupError(msg)
     return ctx.client.get_crypto_api_estimated_price(usd.symbol, usd.min_order_size, "ask")
 
@@ -153,7 +171,9 @@ CASES: tuple[ReadCase, ...] = (
         "get_crypto_api_best_bid_ask",
         _case(
             lambda client: client.get_crypto_api_best_bid_ask(NO_ACCESS_SYMBOL),
-            lambda ctx: ctx.client.get_crypto_api_best_bid_ask(_source_symbols(ctx)),
+            lambda ctx: ctx.client.get_crypto_api_best_bid_ask(
+                _source_symbols(ctx, tradable_only=True)
+            ),
         ),
         source=PAIRS_CASE,
     ),
