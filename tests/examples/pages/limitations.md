@@ -66,6 +66,12 @@ filled and cancelled orders, and none has been read from an open order: `cancele
 `total_executed_notional`. If an open order sends one of them in another form, reading that
 order raises `UnreadableFieldError`.
 
+Robinhood keeps the orders placed through the official Crypto Trading API in the same order
+history as the other crypto orders, so
+[`get_all_crypto_orders`](project:#greenrobin_stocks.Client.get_all_crypto_orders) lists them.
+[`cancel_all_crypto_orders`](project:#greenrobin_stocks.Client.cancel_all_crypto_orders) tries
+to cancel the open ones too; whether Robinhood accepts that cancel is unknown.
+
 ### Futures and event contracts
 
 The futures and event-contract reads, and

@@ -155,7 +155,10 @@ class SyncMethods(SyncCore):
         ``0.0`` when Robinhood sent no ``fees`` field. No other order is written. Each
         other cell is the value as Robinhood sent it, written as Python's ``str`` writes
         it, so an empty ``fees`` list reads ``[]``; any other field Robinhood left out, and any
-        field sent as ``null``, is an empty cell.
+        field sent as ``null``, is an empty cell. Robinhood keeps the orders placed
+        through the official Crypto Trading API (the ``crypto_api`` methods, such as
+        ``order_crypto_api_limit``) in the same order history, so they are written by
+        the same rule.
 
         Every order and pair is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -324,7 +327,10 @@ class AsyncMethods(AsyncCore):
         ``0.0`` when Robinhood sent no ``fees`` field. No other order is written. Each
         other cell is the value as Robinhood sent it, written as Python's ``str`` writes
         it, so an empty ``fees`` list reads ``[]``; any other field Robinhood left out, and any
-        field sent as ``null``, is an empty cell.
+        field sent as ``null``, is an empty cell. Robinhood keeps the orders placed
+        through the official Crypto Trading API (the ``crypto_api`` methods, such as
+        ``order_crypto_api_limit``) in the same order history, so they are written by
+        the same rule.
 
         Every order and pair is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
