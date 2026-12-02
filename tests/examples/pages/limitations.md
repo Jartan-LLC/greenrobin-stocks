@@ -122,6 +122,10 @@ off the pair's increment ([#70](https://github.com/Jartan-LLC/greenrobin-stocks/
 raising [`NoCryptoAccountError`](project:#greenrobin_stocks.NoCryptoAccountError) for a login
 with no crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)).
 
+[`MultipleProductAccountsError`](project:#greenrobin_stocks.MultipleProductAccountsError), raised
+for a login with several crypto accounts, has been tested only against mocked answers: no login
+with more than one has been read.
+
 A crypto order's `fees` is only in `.raw`: the shape of a fee is unknown, since every order read
 in live checks carried an empty list.
 
@@ -147,6 +151,10 @@ to cancel the open ones too; whether Robinhood accepts that cancel is unknown.
 The futures and event-contract reads, and
 [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), which acts on a
 real order, have been tested mostly against mocked answers.
+
+[`MultipleProductAccountsError`](project:#greenrobin_stocks.MultipleProductAccountsError), raised
+for a login with several futures or event-contract accounts, has been tested only against mocked
+answers: no login with more than one has been read.
 
 After `cancel_futures_order`, read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
