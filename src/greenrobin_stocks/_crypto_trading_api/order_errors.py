@@ -53,23 +53,24 @@ class CryptoApiPairUnusableError(GreenrobinStocksError):
 class CryptoApiOrderSentError(GreenrobinStocksError):
     """An official-API crypto order's POST went out, then the call failed.
 
-    Robinhood may have placed the order, and the library never sends it again: before placing
-    it again, look for ``client_order_id`` among the orders ``get_all_crypto_api_orders()``
-    returns. That holds after a 401 (``CryptoApiOrderKeysRefusedError``) or a 4xx refusal
-    (``CryptoApiOrderRefusedError``) too. The library takes those as the order not placed, but
-    no live run has checked this (the Limitations page lists it), and an intermediary's 4xx
-    after the order reached Robinhood isn't ruled out. The exception raised is always a
-    subclass that is also the library's kind for that failure, so ``except
-    RequestTimeoutError`` catches a timeout as on any request.
+    Robinhood may have placed the order, and the library never sends it again: before placing it
+    again, look for ``client_order_id`` among the orders
+    ``get_all_crypto_api_orders(symbol=...)`` returns for the order's pair. That holds after a
+    401 (``CryptoApiOrderKeysRefusedError``) or a 4xx refusal (``CryptoApiOrderRefusedError``)
+    too. The library takes those as the order not placed, but no live run has checked this (the
+    Limitations page lists it), and an intermediary's 4xx after the order reached Robinhood
+    isn't ruled out. The exception raised is always a subclass that is also the library's kind
+    for that failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
 
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a
     timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
     ``KeyboardInterrupt`` propagates as it is, and the POST may already have gone out. To know
     the id then, give the placement your own ``client_order_id`` and keep it: before placing
-    the order again, look for it among the orders ``get_all_crypto_api_orders()`` returns.
-    Without one, note the time before each placement, then read
-    ``get_all_crypto_api_orders(created_at_start=...)`` from that time and look for an order
-    with the same symbol, side and amount.
+    the order again, look for it among the orders ``get_all_crypto_api_orders(symbol=...)``
+    returns for the order's pair. Without one, note the time before each placement, then read
+    ``get_all_crypto_api_orders(symbol=..., created_at_start=...)`` from that time and look
+    for an order with the same symbol, side and amount; that list includes the orders placed
+    in the Robinhood app or through the library's other crypto order methods.
 
     Attributes:
         client_order_id: The client order id the POST carried; the message leaves it out.

@@ -286,7 +286,8 @@ def test_no_module_level_name_of_the_orders_is_a_removed_name(module: str):
 # A placement's may-have-been-placed warning: where to look before placing the order again.
 MAY_HAVE_BEEN_PLACED = (
     "after a failure, look for the exception's ``client_order_id`` in "
-    "``get_all_crypto_api_orders()`` before placing the order again."
+    "``get_all_crypto_api_orders(symbol=...)``, with the pair's symbol, before placing the "
+    "order again."
 )
 # Each cancel's warnings that a cancel may have been accepted, by where each stands: anywhere in
 # the docstring, or in one Raises entry.

@@ -438,8 +438,8 @@ failure: `except RequestTimeoutError` still catches a timeout, and one
 `except CryptoApiOrderSentError` catches them all.
 
 Before placing the order again, look for its `client_order_id` among the orders
-`get_all_crypto_api_orders()` returns. Do this after a 401 or a 4xx refusal too: the library
-takes those as the order not placed, but no live run has checked this
+`get_all_crypto_api_orders(symbol=...)` returns for its pair. Do this after a 401 or a 4xx refusal
+too: the library takes those as the order not placed, but no live run has checked this
 ([Limitations](project:limitations.md#the-official-crypto-trading-api) lists it), and an
 intermediary's 4xx after the order reached Robinhood isn't ruled out.
 
@@ -449,8 +449,9 @@ gone out. To find the order then:
 
 - give the placement your own `client_order_id`, keep it, and look for it the same way;
 - without one, note an aware `datetime` before the placement, read
-  `get_all_crypto_api_orders(created_at_start=...)` from it, and look for an order with the same
-  symbol, side and amount.
+  `get_all_crypto_api_orders(symbol=..., created_at_start=...)` from it, and look for an order
+  with the same symbol, side and amount; that list includes the orders placed in the Robinhood
+  app or through the library's other crypto order methods.
 
 ### CryptoApiOrderRefusedError
 
