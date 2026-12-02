@@ -510,6 +510,25 @@ def test_cancel_all_cancels_the_rest_then_counts_an_open_order_with_no_usable_id
     assert methods_sent(http) == [*READ, cancel_path("A"), cancel_path("B")]
 
 
+def test_an_open_order_cancel_all_cant_read_can_still_be_cancelled_by_its_id(
+    client: Client, http: HttpMock
+):
+    unreadable = order(id=ORDER_ID, filled_asset_quantity="synthetic")
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([unreadable]))
+    serve_account(http)
+    http.get(f"{ORDERS_URL}{ORDER_ID}/", query=ON_ACCOUNT, json=unreadable)
+    http.post(cancel_url(ORDER_ID), json="synthetic")
+    keyed(client)
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_crypto_api_orders()
+    assert raised.value.uncancelled == 1
+
+    assert client.cancel_crypto_api_order(ORDER_ID) is None
+    assert methods_sent(http)[-1] == cancel_path(ORDER_ID)
+
+
 def test_cancel_all_counts_the_uncancelled_orders_beside_a_failed_cancel(
     client: Client, http: HttpMock
 ):

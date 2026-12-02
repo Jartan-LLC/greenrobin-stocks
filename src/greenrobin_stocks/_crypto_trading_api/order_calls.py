@@ -6,7 +6,8 @@ placement seen working live; v2's placement takes an ``account_number``. The lis
 read and the cancels use v2 (``ORDERS_PATH``), since v1's reads don't see the orders v1 places.
 v2's list and by-id read take the account's number, so each call that uses them first reads the
 account the keys belong to, every time, and takes only its ``account_number``
-(``_account_number``); v2's cancel takes none.
+(``_account_number``); v2's cancel takes none, and the single cancel reads the order by id
+first (``_cancel``).
 
 A placement checks its input in two stages before its POST: first everything that needs no
 data, before any request; then, after the pair's read, each quantity and price against the
@@ -467,12 +468,19 @@ def _open_orders(state: ClientState) -> Routine[list[CryptoApiOrder]]:
     return [build(CryptoApiOrder, item) for item in items]
 
 
+def _read_order_answer(state: ClientState, checked: str) -> Routine[JSONValue | None]:
+    """Read the order ``checked``, an id already checked, on the keys' account; unbuilt."""
+    number = yield from _account_number(state)
+    return (
+        yield from signed_request(
+            state, "GET", f"{ORDERS_PATH}{checked}/", params={"account_number": number}
+        )
+    )
+
+
 def _order_info(state: ClientState, order_id: object) -> Routine[CryptoApiOrder]:
     checked = _checked_order_id(order_id)
-    number = yield from _account_number(state)
-    answer = yield from signed_request(
-        state, "GET", f"{ORDERS_PATH}{checked}/", params={"account_number": number}
-    )
+    answer = yield from _read_order_answer(state, checked)
     return build(CryptoApiOrder, answer)
 
 
@@ -543,8 +551,15 @@ def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | 
 
 
 def _cancel(state: ClientState, order_id: object) -> Routine[CryptoApiOrder | None]:
-    """Check ``order_id``, then cancel it as ``_send_cancel`` does."""
-    return (yield from _send_cancel(state, _checked_order_id(order_id)))
+    """Check ``order_id``, confirm v2 knows it, then cancel it as ``_send_cancel`` does.
+
+    The read only checks that v2 knows the id, which a cancel's JSON string reply can't say:
+    v2 answers 404 for an id it doesn't know, and that refusal raises before any cancel is
+    sent. The order read isn't built, so a value the model can't read doesn't stop the cancel.
+    """
+    checked = _checked_order_id(order_id)
+    yield from _read_order_answer(state, checked)
+    return (yield from _send_cancel(state, checked))
 
 
 def _stopped_note(
@@ -1057,9 +1072,10 @@ class SyncMethods(SyncCore):
     def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
         """Cancel one official-API crypto order by its id.
 
-        One POST is sent, once and never again. After a failure, read the order with
-        ``get_crypto_api_order_info`` before cancelling again: the cancel may have reached
-        Robinhood.
+        The account's number and the order are read first; a failure there sends no cancel.
+        Then one POST is sent, once and never again. Unless Robinhood rejects it with a 4xx
+        status, 401 included, read the order with ``get_crypto_api_order_info`` before
+        cancelling again: the cancel may have reached Robinhood.
 
         Args:
             order_id: The order's id, as Robinhood gave it.
@@ -1076,16 +1092,28 @@ class SyncMethods(SyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the cancel, such as for an order already
-                cancelled or an id it doesn't know, with its status and body.
-            UnexpectedResponseError: Robinhood answered 2xx with a body that is neither JSON nor
-                ``text/plain``, such as a gateway's HTML page, or with JSON other than a string
-                that can't be read as an order or is a non-empty object with no order ``id`` or
-                another order's; the cancel may have been accepted. Its ``status`` and ``body``
-                hold the answer.
-            RequestTimeoutError: No answer came in time.
-            ConnectionFailedError: The request couldn't reach Robinhood.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
+                the account read or the order read, and no cancel is sent, or on the cancel,
+                which it refused.
+            IncompleteResponseError: The account answer has no ``account_number``, or an
+                empty one or one that isn't text; no cancel is sent.
+            RequestRefusedError: Robinhood refused the account read or the order read with
+                another status, such as 404 for an order id it doesn't know, read before the
+                cancel, and no cancel is sent; or it answered the cancel with another status: a
+                4xx refuses it, such as for an order already cancelled, and after a 5xx the
+                cancel may have been accepted. Its ``status`` and ``body`` hold the answer.
+            UnexpectedResponseError: The account or order answer isn't JSON, or the account
+                answer isn't an object, and no cancel is sent; or Robinhood answered the
+                cancel 2xx with a body that is neither JSON nor ``text/plain``, such as a
+                gateway's HTML page, or with JSON other than a string that can't be read as
+                an order or is a non-empty object with no order ``id`` or another order's;
+                the cancel may have been accepted. Its ``status`` and ``body`` hold the
+                answer.
+            RequestTimeoutError: The account read or the order read got no answer in time,
+                and no cancel is sent; or the cancel got none, and it may have been accepted.
+            ConnectionFailedError: The account read or the order read couldn't reach
+                Robinhood, and no cancel is sent; or the cancel couldn't, and it may have been
+                accepted.
         """
         return self._run(_cancel(self._state, order_id))
 
@@ -1560,9 +1588,10 @@ class AsyncMethods(AsyncCore):
     async def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
         """Cancel one official-API crypto order by its id.
 
-        One POST is sent, once and never again. After a failure, read the order with
-        ``get_crypto_api_order_info`` before cancelling again: the cancel may have reached
-        Robinhood.
+        The account's number and the order are read first; a failure there sends no cancel.
+        Then one POST is sent, once and never again. Unless Robinhood rejects it with a 4xx
+        status, 401 included, read the order with ``get_crypto_api_order_info`` before
+        cancelling again: the cancel may have reached Robinhood.
 
         Args:
             order_id: The order's id, as Robinhood gave it.
@@ -1579,16 +1608,28 @@ class AsyncMethods(AsyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the cancel, such as for an order already
-                cancelled or an id it doesn't know, with its status and body.
-            UnexpectedResponseError: Robinhood answered 2xx with a body that is neither JSON nor
-                ``text/plain``, such as a gateway's HTML page, or with JSON other than a string
-                that can't be read as an order or is a non-empty object with no order ``id`` or
-                another order's; the cancel may have been accepted. Its ``status`` and ``body``
-                hold the answer.
-            RequestTimeoutError: No answer came in time.
-            ConnectionFailedError: The request couldn't reach Robinhood.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
+                the account read or the order read, and no cancel is sent, or on the cancel,
+                which it refused.
+            IncompleteResponseError: The account answer has no ``account_number``, or an
+                empty one or one that isn't text; no cancel is sent.
+            RequestRefusedError: Robinhood refused the account read or the order read with
+                another status, such as 404 for an order id it doesn't know, read before the
+                cancel, and no cancel is sent; or it answered the cancel with another status: a
+                4xx refuses it, such as for an order already cancelled, and after a 5xx the
+                cancel may have been accepted. Its ``status`` and ``body`` hold the answer.
+            UnexpectedResponseError: The account or order answer isn't JSON, or the account
+                answer isn't an object, and no cancel is sent; or Robinhood answered the
+                cancel 2xx with a body that is neither JSON nor ``text/plain``, such as a
+                gateway's HTML page, or with JSON other than a string that can't be read as
+                an order or is a non-empty object with no order ``id`` or another order's;
+                the cancel may have been accepted. Its ``status`` and ``body`` hold the
+                answer.
+            RequestTimeoutError: The account read or the order read got no answer in time,
+                and no cancel is sent; or the cancel got none, and it may have been accepted.
+            ConnectionFailedError: The account read or the order read couldn't reach
+                Robinhood, and no cancel is sent; or the cancel couldn't, and it may have been
+                accepted.
         """
         return await self._run(_cancel(self._state, order_id))
 

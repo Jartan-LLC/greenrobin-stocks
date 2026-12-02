@@ -3,8 +3,9 @@
 Each case runs over the order list (with and without a filter), the open orders, one order,
 a cancel and cancel-all: no keys, a 401, the request path's other failures, a field the model
 can't read, and a logged-in client whose session the calls never use. Each failure is the order
-request's, after the requests the call sends before it (the account read, for the reads) were
-answered; ``test_orders_account.py`` covers a failing account read.
+request's, after the requests the call sends before it (the account read, and for the cancel
+the order read too) were answered; ``test_orders_account.py`` covers a failing account read,
+and ``test_orders_read_cancel.py`` a failing order read before a cancel.
 """
 
 from collections.abc import Callable
@@ -46,8 +47,10 @@ SERVER_ERROR = {"type": "server_error", "errors": [{"attr": None, "detail": "syn
 CANCEL_URL = f"{ORDERS_URL}{ORDER_ID}/cancel/"
 
 
-def nothing_before(_: HttpMock) -> None:
-    """Serve nothing: the call's first request is the one that fails."""
+def serve_cancel_reads(http: HttpMock) -> None:
+    """Serve the account read and the order read a cancel sends before its POST."""
+    serve_account(http)
+    http.get(f"{ORDERS_URL}{ORDER_ID}/", json=order())
 
 
 @dataclass(frozen=True)
@@ -110,8 +113,8 @@ CALLS = {
         order(filled_asset_quantity="synthetic"),
         "CryptoApiOrder.filled_asset_quantity",
         reads_json=False,
-        before=nothing_before,
-        sent_before=0,
+        before=serve_cancel_reads,
+        sent_before=2,
     ),
 }
 CALL_PARAMS = [pytest.param(call, id=name) for name, call in CALLS.items()]

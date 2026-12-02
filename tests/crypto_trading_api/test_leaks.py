@@ -193,12 +193,13 @@ def test_the_order_calls_leak_no_account_number(client: Client, http: HttpMock):
         "https://elsewhere.example.com/api/v2/crypto/trading/orders/"
         f"?account_number={PLANTED_ACCOUNT_NUMBER}&cursor=c2"
     )
-    for _ in range(5):
+    for _ in range(6):
         serve_account(http, json=account(account_number=PLANTED_ACCOUNT_NUMBER))
     http.get(ORDERS_URL, query=on_planted, status=500, json={"type": "server_error"})
     http.get(ORDERS_URL, query=on_planted, body=httpx2.ReadTimeout("synthetic"))
     http.get(ORDERS_URL, query=on_planted, json=page([order()], off_host))
-    http.get(f"{ORDERS_URL}{ORDER_ID}/", query=on_planted, status=404, json={"errors": []})
+    for _ in range(2):
+        http.get(f"{ORDERS_URL}{ORDER_ID}/", query=on_planted, status=404, json={"errors": []})
     http.get(ORDERS_URL, query=on_planted, json=page([order(), order(id=None)]))
     http.post(f"{ORDERS_URL}{ORDER_ID}/cancel/", status=400, json={"errors": []})
     keyed(client)
@@ -209,6 +210,7 @@ def test_the_order_calls_leak_no_account_number(client: Client, http: HttpMock):
             (client.get_all_open_crypto_api_orders, RequestTimeoutError),
             (client.get_all_crypto_api_orders, UnexpectedResponseError),
             (lambda: client.get_crypto_api_order_info(ORDER_ID), RequestRefusedError),
+            (lambda: client.cancel_crypto_api_order(ORDER_ID), RequestRefusedError),
             (client.cancel_all_crypto_api_orders, CancelAllError),
         ]:
             with pytest.raises(kind) as failure:
@@ -216,4 +218,4 @@ def test_the_order_calls_leak_no_account_number(client: Client, http: HttpMock):
             leaks_nothing(check, failure.value)
 
     assert all(PLANTED_ACCOUNT_NUMBER in str(c.request.url) for c in http.calls[1::2])
-    assert len(http.calls) == 11
+    assert len(http.calls) == 13

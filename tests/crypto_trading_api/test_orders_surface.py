@@ -204,7 +204,7 @@ def test_a_client_never_logged_in_places_with_keys(logged_out_client: Client, ht
 LOGGED_OUT_CALLS = [
     pytest.param(("get_all_crypto_api_orders", "", page([]), 2), id="list"),
     pytest.param(
-        ("cancel_crypto_api_order", "synthetic-order-1/cancel/", "synthetic", 1), id="cancel"
+        ("cancel_crypto_api_order", "synthetic-order-1/cancel/", "synthetic", 3), id="cancel"
     ),
 ]
 
@@ -215,6 +215,7 @@ def test_a_client_never_logged_in_reads_and_cancels_with_keys(
 ):
     method, path, answer, sent = case
     serve_account(http)
+    http.get(f"{ORDERS_URL}synthetic-order-1/", json=order(id="synthetic-order-1"))
     http.add("GET" if not path else "POST", ORDERS_URL + path, json=answer)
     arguments = ("synthetic-order-1",) if path else ()
 
@@ -353,6 +354,12 @@ REFUSED_BEFORE_SENDING: dict[str, dict[str, tuple[str, ...]]] = {
         "TypeError": (NOTHING_SENT,),
         "ValueError": (NOTHING_SENT,),
         "CryptoApiKeysMissingError": (NOTHING_SENT,),
+        "CryptoApiKeysRefusedError": (", and no cancel is sent,",),
+        "IncompleteResponseError": (NO_CANCEL_SENT,),
+        "RequestRefusedError": (", and no cancel is sent;", "may have been accepted"),
+        "UnexpectedResponseError": (", and no cancel is sent;", "may have been accepted"),
+        "RequestTimeoutError": (", and no cancel is sent;", "may have been accepted"),
+        "ConnectionFailedError": (", and no cancel is sent;", "may have been accepted"),
     },
     "cancel_all_crypto_api_orders": {
         "UnexpectedResponseError": (NO_CANCEL_SENT,),
@@ -389,6 +396,7 @@ RAISED: dict[str, set[type[BaseException]]] = {
     "get_all_crypto_api_orders": {TypeError, ValueError, UnreadableFieldError, *READ_ERRORS},
     "get_all_open_crypto_api_orders": {UnreadableFieldError, *READ_ERRORS},
     "get_crypto_api_order_info": {TypeError, ValueError, UnreadableFieldError, *READ_ERRORS},
+    "cancel_crypto_api_order": {TypeError, ValueError, *READ_ERRORS},
     "cancel_all_crypto_api_orders": {CancelAllError, *READ_ERRORS},
 }
 

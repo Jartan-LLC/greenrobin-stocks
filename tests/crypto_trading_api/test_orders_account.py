@@ -1,9 +1,9 @@
 """The account read each order read and cancel-all sends first, on both clients.
 
 The v2 order endpoints take the account's number, so every call that lists, reads or cancels
-orders reads the account the keys belong to first and takes only its ``account_number``. An
-answer with no usable number, or that isn't an object, raises before any order request; an
-account value the call doesn't use stops nothing.
+orders reads the account the keys belong to first and takes only its ``account_number``; the
+single cancel then reads the order by id on it. An answer with no usable number, or that isn't
+an object, raises before any order request; an account value the call doesn't use stops nothing.
 """
 
 from collections.abc import Callable
@@ -65,6 +65,11 @@ def serve_one(http: HttpMock) -> None:
     http.get(ORDER_URL, query=ON_ACCOUNT, json=order())
 
 
+def serve_cancel(http: HttpMock) -> None:
+    serve_one(http)
+    http.post(CANCEL_URL, json="synthetic")
+
+
 def serve_cancel_all(http: HttpMock) -> None:
     serve_list(http)
     http.post(CANCEL_URL, json="synthetic")
@@ -86,6 +91,11 @@ PATHS = {
         lambda c: c.get_crypto_api_order_info(ORDER_ID),
         serve_one,
         [("GET", on_account(f"{ORDERS}{ORDER_ID}/"))],
+    ),
+    "cancel": OrderCall(
+        lambda c: c.cancel_crypto_api_order(ORDER_ID),
+        serve_cancel,
+        [("GET", on_account(f"{ORDERS}{ORDER_ID}/")), ("POST", f"{ORDERS}{ORDER_ID}/cancel/")],
     ),
     "cancel-all": OrderCall(
         lambda c: c.cancel_all_crypto_api_orders(),

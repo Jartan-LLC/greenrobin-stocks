@@ -117,8 +117,9 @@ such as one that isn't JSON or a page without its `results` list; the reference 
 cases. `status` and `body` hold that answer when there is one. It points to a change on
 Robinhood's side: report it with the method and URL from the message.
 
-From a cancel, it means the cancel may have been accepted. Read the order back before cancelling
-again, with the order lookup of its kind:
+From a cancel's POST, it means the cancel may have been accepted. From one of the reads
+`cancel_crypto_api_order` sends before its POST, it means nothing was cancelled. Read the order
+back before cancelling again, with the order lookup of its kind:
 
 - after `cancel_stock_order`, `cancel_option_order` or `cancel_crypto_order`, with
   [`get_stock_order_info`](project:#greenrobin_stocks.Client.get_stock_order_info),
