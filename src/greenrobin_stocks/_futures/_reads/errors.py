@@ -15,14 +15,10 @@ __all__: list[str] = ["UnknownContract", "UnknownContractError"]
 Product: TypeAlias = Literal["futures", "event contracts"]
 
 
-# How a message names each product's contract, and its account.
+# How a message names each product's contract.
 CONTRACT_NOUNS: dict[Product, str] = {
     "futures": "futures contract",
     "event contracts": "event contract",
-}
-ACCOUNT_NOUNS: dict[Product, str] = {
-    "futures": "futures account",
-    "event contracts": "event-contract account",
 }
 
 

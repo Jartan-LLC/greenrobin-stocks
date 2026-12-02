@@ -228,16 +228,17 @@ def read_futures_quotes_by_id(
 def resolve_futures_account(state: ClientState) -> Routine[FuturesAccount | None]:
     """Resolve the login's futures account.
 
-    It reads every page of the Ceres accounts list. The first ``FUTURES`` entry, in
-    Robinhood's order, is the login's. ``None`` when there is no such entry: an empty list,
-    or one without it, is how Robinhood answers a login without a futures account.
+    It reads every page of the Ceres accounts list. The one ``FUTURES`` entry is the login's.
+    ``None`` when there is no such entry: an empty list, or one without it, is how Robinhood
+    answers a login without a futures account.
 
     Raises:
         UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
             raises it.
+        MultipleProductAccountsError: The list holds more than one ``FUTURES`` entry.
     """
     entries = yield from paginate(state, ACCOUNTS_URL, headers=HEADERS)
-    entry = product_account(entries, account_type="FUTURES")
+    entry = product_account(entries, product=PRODUCT)
     return None if entry is None else build(FuturesAccount, entry)
 
 

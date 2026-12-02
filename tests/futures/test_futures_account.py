@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     Client,
     FuturesAccount,
     IncompleteResponseError,
+    MultipleProductAccountsError,
     RequestFailedError,
     RequestRefusedError,
     UnexpectedResponseError,
@@ -47,6 +48,7 @@ from tests.futures.support import (
 pytestmark = pytest.mark.unit
 
 NEXT_ACCOUNTS = f"{ACCOUNTS_URL}?cursor=synthetic-page-2"
+THIRD_ACCOUNT_ID = "f0f0f0f0-0000-4000-8000-0000000000c4"
 
 
 # The account reads as a model
@@ -78,15 +80,63 @@ def test_the_accounts_list_is_read_from_every_page(client: Client, http: HttpMoc
     assert sent_header(http, HEADER[0]) == [HEADER[1], HEADER[1]]
 
 
-def test_the_first_futures_account_in_robinhoods_order_is_the_logins(
-    client: Client, http: HttpMock
+# Several futures accounts raise, with nothing sent after the accounts read
+
+ACCOUNT_READS: list[Any] = [
+    pytest.param(on_client(lambda c: c.load_futures_profile()), id="profile"),
+    pytest.param(on_client(lambda c: c.get_all_futures_positions()), id="positions"),
+    pytest.param(on_client(lambda c: c.get_all_futures_orders()), id="orders"),
+    pytest.param(on_client(lambda c: c.get_futures_pnl()), id="pnl"),
+]
+
+
+@pytest.mark.parametrize("call", ACCOUNT_READS)
+def test_two_futures_accounts_raise_after_the_accounts_read_alone(
+    client: Client, http: HttpMock, call: Callable[[Client], object]
 ):
-    http.get(ACCOUNTS_URL, json=page(account(id=SECOND_ACCOUNT_ID), account()))
+    http.get(
+        ACCOUNTS_URL,
+        json=page(account(id=SECOND_ACCOUNT_ID), account("SWAP", id=SWAP_ACCOUNT_ID), account()),
+    )
+    # Answers for either futures account's id, so a read that took one would be seen.
+    for account_id in (ACCOUNT_ID, SECOND_ACCOUNT_ID):
+        for url in (positions_url(account_id), orders_url(account_id)):
+            http.get(url, json=page())
+        http.get(pnl_url(account_id), json={})
+
+    with pytest.raises(MultipleProductAccountsError) as raised:
+        call(client)
+
+    assert (raised.value.product, raised.value.listed) == ("futures", 2)
+    assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
+
+
+def test_futures_accounts_on_different_pages_are_counted_together(client: Client, http: HttpMock):
+    http.get(ACCOUNTS_URL, query={}, json=page(account(), next_value=NEXT_ACCOUNTS))
+    http.get(NEXT_ACCOUNTS, json=page(account(id=SECOND_ACCOUNT_ID), account(id=THIRD_ACCOUNT_ID)))
+
+    with pytest.raises(MultipleProductAccountsError) as raised:
+        client.load_futures_profile()
+
+    assert raised.value.listed == 3
+    assert [url for _, url in sent_requests(http)] == [ACCOUNTS_URL, ACCOUNTS_URL]
+
+
+def test_only_entries_typed_futures_exactly_are_counted(client: Client, http: HttpMock):
+    http.get(
+        ACCOUNTS_URL,
+        json=page(
+            account("SWAP", id=SWAP_ACCOUNT_ID),
+            account("futures", id=SECOND_ACCOUNT_ID),
+            account(accountType=REMOVED, id=THIRD_ACCOUNT_ID),
+            account(),
+        ),
+    )
 
     found = client.load_futures_profile()
 
     assert found is not None
-    assert found.id == SECOND_ACCOUNT_ID
+    assert found.id == ACCOUNT_ID
 
 
 # No futures account reads None, and raises nothing
@@ -199,9 +249,11 @@ def test_an_unreadable_field_raises_naming_it(client: Client, http: HttpMock):
         client.load_futures_profile()
 
 
-def test_an_entry_that_isnt_an_object_raises(client: Client, http: HttpMock):
+@pytest.mark.parametrize("before", [True, False], ids=["before-the-account", "after-it"])
+def test_an_entry_that_isnt_an_object_raises(client: Client, http: HttpMock, before: bool):
     not_an_account: Any = "not an account"
-    http.get(ACCOUNTS_URL, json=page(not_an_account, account()))
+    entries = [not_an_account, account()] if before else [account(), not_an_account]
+    http.get(ACCOUNTS_URL, json=page(*entries))
 
     with pytest.raises(UnexpectedResponseError, match="not an object"):
         client.load_futures_profile()

@@ -82,16 +82,17 @@ def read_event_contract_quotes_by_id(
 def resolve_event_contract_account(state: ClientState) -> Routine[EventContractAccount | None]:
     """Resolve the login's event-contract account.
 
-    As ``resolve_futures_account``, for the ``SWAP`` entry of the same accounts list; a
+    As ``resolve_futures_account``, for the one ``SWAP`` entry of the same accounts list; a
     ``FUTURES`` entry isn't taken for it, since no known source shows event contracts
     trading from a futures account. ``None`` when there is no such entry.
 
     Raises:
         UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
             raises it.
+        MultipleProductAccountsError: The list holds more than one ``SWAP`` entry.
     """
     entries = yield from paginate(state, ACCOUNTS_URL)
-    entry = product_account(entries, account_type="SWAP")
+    entry = product_account(entries, product=PRODUCT)
     return None if entry is None else build(EventContractAccount, entry)
 
 

@@ -36,6 +36,8 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
         ValueError: As ``checked_identifier`` raises it; nothing is sent.
         NoContractAccountError: The login has no futures account; nothing is sent after the
             accounts read.
+        MultipleProductAccountsError: The login has more than one futures account; nothing
+            is sent after the accounts read.
         IncompleteResponseError: The futures account has no id; nothing is sent after the
             accounts read.
         UnexpectedResponseError: The 2xx answer isn't an order: it can't be read as one,
