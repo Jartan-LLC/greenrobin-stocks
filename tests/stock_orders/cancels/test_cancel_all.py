@@ -341,8 +341,9 @@ def test_an_error_that_stops_the_run_notes_how_many_orders_had_each_outcome(
     assert raised.value.__notes__ == [
         "Cancel-all stopped during a cancel, which may have been accepted."
         " Cancelled: 1. Failed: 1. Not attempted: 2."
-        " Run cancel_all_stock_orders again to cancel the rest, or read get_all_stock_orders"
-        " for the orders that still have a cancel URL."
+        " Run cancel_all_stock_orders again with the same account_number to cancel the rest,"
+        " or read get_all_stock_orders with the same account_number for the orders that still"
+        " have a cancel URL."
     ]
 
 
@@ -358,8 +359,9 @@ def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http:
     assert raised.value.__notes__ == [
         "Cancel-all stopped during a cancel, which may have been accepted."
         " Cancelled: 0. Failed: 0. Not attempted: 1."
-        " Run cancel_all_stock_orders again to cancel the rest, or read get_all_stock_orders"
-        " for the orders that still have a cancel URL."
+        " Run cancel_all_stock_orders again with the same account_number to cancel the rest,"
+        " or read get_all_stock_orders with the same account_number for the orders that still"
+        " have a cancel URL."
     ]
 
 
@@ -692,8 +694,9 @@ def test_an_error_that_stops_the_run_notes_the_open_orders_it_couldnt_cancel(
     assert raised.value.__notes__ == [
         "Cancel-all stopped during a cancel, which may have been accepted."
         " Cancelled: 0. Failed: 0. Not attempted: 1."
-        " Run cancel_all_stock_orders again to cancel the rest, or read get_all_stock_orders"
-        " for the orders that still have a cancel URL."
+        " Run cancel_all_stock_orders again with the same account_number to cancel the rest,"
+        " or read get_all_stock_orders with the same account_number for the orders that still"
+        " have a cancel URL."
         " 1 open order with an id or record that can't be read wasn't cancelled:"
         " cancel it in the Robinhood app."
     ]

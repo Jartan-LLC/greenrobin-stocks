@@ -45,7 +45,8 @@ current tokens. A failure never sends it again. A call may have acted after:
 Look the order up before placing it again, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts: an order that filled in the meantime is no longer open. When an order's or a
+crypto counterparts, reading the stock or option ones with the `account_number` the order was
+placed with: an order that filled in the meantime is no longer open. When an order's or a
 transfer's POST fails after it was sent, other than by a 4xx refusal, the exception says it may
 have acted. When the success reply's body can't be read as the order or the transfer, the
 exception's message says so. Any other such failure, such as a timeout, a 5xx or a body that isn't
@@ -169,9 +170,10 @@ failed.
   cancelled; `0` when it tried them all. Cancel those orders in the Robinhood app.
 
 A cancel that timed out, lost its connection or got a 5xx or an answer the call can't read after
-it was sent may still have gone through. Call the cancel-all again to cancel the rest, or read
-`get_all_stock_orders` or `get_all_option_orders`, whichever applies, for the orders that still
-have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order); that read raises
+it was sent may still have gone through. Call the cancel-all again with the same
+`account_number` to cancel the rest, or read `get_all_stock_orders` or `get_all_option_orders`,
+whichever applies, with the same `account_number`, for the orders that still have a cancel URL
+(`cancel` on a stock order, `cancel_url` on an option order); that read raises
 `UnreadableFieldError` if any order in the history can't be read. Don't rely on
 `get_all_open_stock_orders` or `get_all_open_option_orders` here: they reach back only about 365
 days, while a cancel-all reads the whole order history. For a crypto cancel-all, the open orders

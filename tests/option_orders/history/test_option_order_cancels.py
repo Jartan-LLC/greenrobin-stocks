@@ -425,8 +425,9 @@ class UnmappedError(Exception):
 STOPPED_NOTE = (
     "Cancel-all stopped during a cancel, which may have been accepted."
     " Cancelled: {}. Failed: {}. Not attempted: {}."
-    " Run cancel_all_option_orders again to cancel the rest, or read get_all_option_orders"
-    " for the orders that still have a cancel_url."
+    " Run cancel_all_option_orders again with the same account_number to cancel the rest,"
+    " or read get_all_option_orders with the same account_number for the orders that still"
+    " have a cancel_url."
 )
 
 

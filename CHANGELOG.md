@@ -227,8 +227,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   renewed the session (#45). When a stock, option or crypto order method raises a
   `RequestFailedError` other than a `RequestRefusedError` with a 4xx `status` or none, the order
   may have been placed: read the open orders and the recent order history
-  (`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`) before placing it
-  again, since an order that filled is no longer open. For a deposit or withdrawal, read the
+  (`get_all_stock_orders` or `get_all_option_orders`, called with the `account_number` the order
+  was placed with, or `get_all_crypto_orders`) before placing it again, since an order that filled
+  is no longer open. For a deposit or withdrawal, read the
   bank transfers. A failure after the request was sent, other than a 4xx refusal, says so in a
   note (`__notes__`, printed with the traceback) or in its message. The migration guide's rule
   [look before sending an order or transfer again] gives the check as code.

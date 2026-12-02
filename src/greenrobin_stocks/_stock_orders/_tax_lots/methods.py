@@ -87,8 +87,9 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_stock_orders``; an order that filled is no longer open, so the open orders
-                alone won't show it.
+                ``get_all_stock_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for, such as a page of the account listing that isn't a page of
                 results or links off Robinhood's hosts; no order is sent. After the POST, a reply
@@ -182,8 +183,9 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_stock_orders``; an order that filled is no longer open, so the open orders
-                alone won't show it.
+                ``get_all_stock_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
             UnexpectedResponseError: A read before the order's POST answered with something other
                 than what was asked for, such as a page of the account listing that isn't a page of
                 results or links off Robinhood's hosts; no order is sent. After the POST, a reply

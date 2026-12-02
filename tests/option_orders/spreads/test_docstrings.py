@@ -39,8 +39,9 @@ CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="Asyn
 MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
-    "The recent order history is ``get_all_option_orders``; an order that filled is no longer "
-    "open, so the open orders alone won't show it.",
+    "The recent order history is ``get_all_option_orders``, called with the ``account_number`` "
+    "the order was placed with; an order that filled is no longer open, so the open orders "
+    "alone won't show it.",
 ]
 # The day-order expiry warning.
 DAY_ORDER_EXPIRY = [

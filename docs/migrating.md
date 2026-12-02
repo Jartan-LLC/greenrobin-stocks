@@ -664,9 +664,10 @@ renewed the session. Replace a retry loop around an order with a look at the ord
 After `RequestTimeoutError`, `ConnectionFailedError`, `UnexpectedResponseError` (an order whose
 POST went through but whose reply can't be read), or a `RequestRefusedError` with a `status`
 other than 4xx, the order or transfer may have been made. Before placing it again, read the bank
-transfers, or the open orders and the recent order history (`get_all_stock_orders`,
-`get_all_option_orders`, `get_all_crypto_orders`). An order that filled meanwhile is no longer
-open, so only the history shows it.
+transfers, or the open orders and the recent order history (`get_all_stock_orders` or
+`get_all_option_orders`, called with the `account_number` the order was placed with, or
+`get_all_crypto_orders`). An order that filled meanwhile is no longer open, so only the history
+shows it.
 
 Find:
 
@@ -878,9 +879,10 @@ except CancelAllError as error:
   cancel: one with no id, an id that can't name an order, or a record the library can't read.
   [CancelAllError](error-handling.md#cancelallerror) gives the rest of what it carries.
 - Any other exception, such as a session that can't be renewed, stops the run at once, and the
-  orders cancelled before it stay cancelled. Call the cancel-all again to cancel the rest, or read
-  `get_all_stock_orders` or `get_all_option_orders`, whichever applies, for the orders that still
-  have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order); that read raises
+  orders cancelled before it stay cancelled. Call the cancel-all again with the same
+  `account_number` to cancel the rest, or read `get_all_stock_orders` or `get_all_option_orders`,
+  whichever applies, with the same `account_number`, for the orders that still have a cancel URL
+  (`cancel` on a stock order, `cancel_url` on an option order); that read raises
   `UnreadableFieldError` if any order in the history can't be read. `get_all_open_stock_orders`
   and `get_all_open_option_orders` reach back only about 365 days, while a cancel-all reads the
   whole order history. For `cancel_all_crypto_orders`, the open orders cover the whole history:

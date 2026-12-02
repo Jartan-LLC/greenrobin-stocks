@@ -235,8 +235,9 @@ def _stopped_note(cancelled: int, failed: int, untried: int, uncancelled: int) -
     note = (
         "Cancel-all stopped during a cancel, which may have been accepted."
         f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}."
-        " Run cancel_all_option_orders again to cancel the rest, or read get_all_option_orders"
-        " for the orders that still have a cancel_url."
+        " Run cancel_all_option_orders again with the same account_number to cancel the rest,"
+        " or read get_all_option_orders with the same account_number for the orders that still"
+        " have a cancel_url."
     )
     if uncancelled:
         note += f" {uncancelled_text(uncancelled)}."

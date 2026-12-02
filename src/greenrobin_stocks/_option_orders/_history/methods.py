@@ -181,9 +181,9 @@ class SyncMethods(SyncCore):
 
         Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
-        stopped during may have been accepted: call this again to cancel the rest, or read
-        ``get_all_option_orders`` for the orders that still have a ``cancel_url``, though that read
-        raises ``UnreadableFieldError`` if any order in the history can't be read.
+        stopped during may have been accepted: call this again with the same ``account_number``
+        to cancel the rest, or read ``get_all_option_orders`` with the same ``account_number`` for
+        the orders that still have a ``cancel_url``; its Raises say when that read fails.
 
         Args:
             account_number: The account or accounts to cancel in (a ``str``, or a sequence of
@@ -381,9 +381,9 @@ class AsyncMethods(AsyncCore):
 
         Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
-        stopped during may have been accepted: call this again to cancel the rest, or read
-        ``get_all_option_orders`` for the orders that still have a ``cancel_url``, though that read
-        raises ``UnreadableFieldError`` if any order in the history can't be read.
+        stopped during may have been accepted: call this again with the same ``account_number``
+        to cancel the rest, or read ``get_all_option_orders`` with the same ``account_number`` for
+        the orders that still have a ``cancel_url``; its Raises say when that read fails.
 
         Args:
             account_number: The account or accounts to cancel in (a ``str``, or a sequence of
