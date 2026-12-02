@@ -288,6 +288,8 @@ QUANTITY_STEP = "0.100000000000000000"
 QUOTE_PRICE = "0.05555555"
 ORDER_ID = "0dde0000-0000-4000-8000-000000000006"
 REF_ID = "4ef00000-0000-4000-8000-000000000007"
+FUNDING_SOURCE_ID = "f0d50000-0000-4000-8000-000000000009"
+EXECUTION_ID = "e0ec0000-0000-4000-8000-00000000000e"
 # Passed to a builder for a key it leaves out of the payload.
 REMOVED: Any = object()
 
@@ -336,6 +338,24 @@ def order_reply(**overrides: Any) -> dict[str, Any]:
             "created_at": "2026-01-02T03:04:05.123456-05:00",
             "updated_at": "2026-02-03T04:05:06Z",
             "fees": [],
+            "canceled_at": "2026-02-03T04:05:30Z",
+            "canceled_quantity": "1.000000000000000000",
+            "currency_code": "USD",
+            "derived_state": "synthetic_derived_state",
+            "entered_price": "0.020000000000000000",
+            "executions": [],
+            "funding_source_id": FUNDING_SOURCE_ID,
+            "initiator_type": "synthetic_initiator_type",
+            "is_quantity_variable": False,
+            "is_visible_to_user": True,
+            "net_rounded_estimated_notional": "0.10",
+            "net_rounded_executed_notional": "0.11",
+            "placed_agent": "synthetic_placed_agent",
+            "rounded_estimated_notional_with_estimated_fee": "0.12",
+            "rounded_executed_notional": "0.13",
+            "rounded_executed_notional_with_fee": "0.14",
+            "speculative": False,
+            "state_group": "synthetic_state_group",
             "synthetic_extra": "kept in raw",
         },
         overrides,
@@ -490,11 +510,23 @@ BRANCHES: list[Any] = [
 ORDER_ID_A = "a0de0000-0000-4000-8000-00000000000a"
 ORDER_ID_B = "b0de0000-0000-4000-8000-00000000000b"
 ORDER_ID_C = "c0de0000-0000-4000-8000-00000000000c"
-# A history field ``CryptoOrder`` can't read, with the value sent: a decimal and a timestamp.
+# A history field ``CryptoOrder`` can't read, with the value sent: a decimal, a timestamp, a
+# boolean and an ``executions`` element.
 UNREADABLE_ORDER_FIELDS: list[Any] = [
     pytest.param("average_price", "not a number", id="decimal"),
     pytest.param("created_at", "not a time", id="timestamp"),
+    pytest.param("speculative", "not a boolean", id="boolean"),
+    pytest.param("executions", [{"notional": "not a number"}], id="execution"),
 ]
+# The ``CryptoOrder`` fields typed from the live order history reads, in declaration order.
+LIVE_READ_ORDER_FIELDS = (
+    *("canceled_at", "canceled_quantity", "currency_code", "derived_state", "entered_price"),
+    *("executions", "funding_source_id", "initiator_type", "is_quantity_variable"),
+    *("is_visible_to_user", "net_rounded_estimated_notional", "net_rounded_executed_notional"),
+    *("placed_agent", "rounded_estimated_notional_with_estimated_fee"),
+    *("rounded_executed_notional", "rounded_executed_notional_with_fee", "speculative"),
+    *("state_group", "total_executed_notional"),
+)
 # A crypto order's fees as Robinhood sends them, a list: the empty list every order read live
 # carried, and a list with one synthetic element, since no fee element has been recorded.
 SYNTHETIC_FEES: list[Any] = [{"synthetic_key": "synthetic value"}]
@@ -522,6 +554,21 @@ def order_cancel_url(order_id: str) -> str:
     return f"{NUMMUS}/orders/{order_id}/cancel/"
 
 
+def order_execution(**overrides: Any) -> dict[str, Any]:
+    """A synthetic element of an order's ``executions``; ``overrides`` replace or remove fields."""
+    return _apply(
+        {
+            "effective_price": "0.055555550000000000",
+            "fee_ratio": "0.0000",
+            "id": EXECUTION_ID,
+            "notional": "0.56",
+            "quantity": "10.000000000000000000",
+            "timestamp": "2026-02-03T04:06:07.654321Z",
+        },
+        overrides,
+    )
+
+
 def history_order(
     order_id: str, *, state: str = "filled", cancel_url: str | None = None, **overrides: Any
 ) -> dict[str, Any]:
@@ -534,6 +581,8 @@ def history_order(
             "average_price": "0.055555550000000000",
             "fees": [],
             "last_transaction_at": "2026-02-03T04:06:07Z",
+            "executions": [order_execution()],
+            "total_executed_notional": "0.15",
             **overrides,
         }
     )
@@ -570,19 +619,10 @@ def recorded_order() -> dict[str, Any]:
         "display_estimated_price": None,
         "entered_amount": "0.56",
         "entered_price": "0.055555550000000000",
-        "executions": [
-            {
-                "effective_price": "0.055555550000000000",
-                "fee_ratio": "0.0000",
-                "id": "e0ec0000-0000-4000-8000-00000000000e",
-                "notional": "0.56",
-                "quantity": "10.000000000000000000",
-                "timestamp": "2026-02-03T04:06:07.654321Z",
-            }
-        ],
+        "executions": [order_execution()],
         "fee_tier_impact": None,
         "fees": [],
-        "funding_source_id": "f0d50000-0000-4000-8000-00000000000f",
+        "funding_source_id": FUNDING_SOURCE_ID,
         "gain_loss": None,
         "id": ORDER_ID_A,
         "initiator_id": None,

@@ -55,6 +55,17 @@ with no crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/is
 A crypto order's `fees` is only in `.raw`: the shape of a fee is unknown, since every order read
 in live checks carried an empty list.
 
+These [`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder) fields, and every field of
+[`CryptoOrderExecution`](project:#greenrobin_stocks.CryptoOrderExecution), were typed from
+filled and cancelled orders, and none has been read from an open order: `canceled_at`,
+`canceled_quantity`, `currency_code`, `derived_state`, `entered_price`, `executions`,
+`funding_source_id`, `initiator_type`, `is_quantity_variable`, `is_visible_to_user`,
+`net_rounded_estimated_notional`, `net_rounded_executed_notional`, `placed_agent`,
+`rounded_estimated_notional_with_estimated_fee`, `rounded_executed_notional`,
+`rounded_executed_notional_with_fee`, `speculative`, `state_group` and
+`total_executed_notional`. If an open order sends one of them in another form, reading that
+order raises `UnreadableFieldError`.
+
 ### Futures and event contracts
 
 The futures and event-contract reads, and

@@ -64,7 +64,12 @@ ORDER_METHODS = (
     "order_sell_crypto_limit_by_price",
     "order_crypto",
 )
-ORDER_EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
+ORDER_EXPORTS = (
+    "CryptoOrder",
+    "CryptoOrderExecution",
+    "NoCryptoAccountError",
+    "UnusableCryptoDataError",
+)
 HISTORY_METHODS = (
     "get_all_crypto_orders",
     "get_all_open_crypto_orders",

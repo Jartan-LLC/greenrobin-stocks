@@ -19,6 +19,7 @@ import pytest
 from greenrobin_stocks import (
     Client,
     CryptoOrder,
+    CryptoOrderExecution,
     CurrencyPair,
     RequestRefusedError,
     RequestTimeoutError,
@@ -32,7 +33,9 @@ from greenrobin_stocks._models.base import build
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
     DOGE_PAIR_ID,
+    EXECUTION_ID,
     FEE_LISTS,
+    FUNDING_SOURCE_ID,
     NOT_KNOWN_CLOSED,
     ORDER_ID_A,
     ORDER_ID_B,
@@ -50,6 +53,7 @@ from tests.crypto.support import (
     next_link,
     on_client,
     open_order,
+    order_execution,
     order_url,
     pair,
     pairs_page,
@@ -90,10 +94,38 @@ def test_an_order_reads_as_a_model_with_exact_values(client: Client, http: HttpM
     order = orders[0]
     assert type(order) is CryptoOrder
     assert order.raw == sent
-    for name in ("price", "quantity", "cumulative_quantity", "average_price"):
+    for name in (
+        *("price", "quantity", "cumulative_quantity", "average_price", "canceled_quantity"),
+        *("entered_price", "net_rounded_estimated_notional", "net_rounded_executed_notional"),
+        *("rounded_estimated_notional_with_estimated_fee", "rounded_executed_notional"),
+        *("rounded_executed_notional_with_fee", "total_executed_notional"),
+    ):
         value = getattr(order, name)
         assert type(value) is Decimal
         assert value.as_tuple() == Decimal(sent[name]).as_tuple()
+    assert order.canceled_at == datetime(2026, 2, 3, 4, 5, 30, tzinfo=UTC)
+    assert (order.currency_code, order.derived_state, order.funding_source_id) == (
+        "USD",
+        "synthetic_derived_state",
+        FUNDING_SOURCE_ID,
+    )
+    assert (order.initiator_type, order.placed_agent, order.state_group) == (
+        "synthetic_initiator_type",
+        "synthetic_placed_agent",
+        "synthetic_state_group",
+    )
+    assert order.is_quantity_variable is False
+    assert order.is_visible_to_user is True
+    assert order.speculative is False
+    (execution,) = order.executions or []
+    assert type(execution) is CryptoOrderExecution
+    assert execution.raw == sent["executions"][0]
+    assert execution.id == EXECUTION_ID
+    for name in ("effective_price", "fee_ratio", "notional", "quantity"):
+        value = getattr(execution, name)
+        assert type(value) is Decimal
+        assert value.as_tuple() == Decimal(sent["executions"][0][name]).as_tuple()
+    assert execution.timestamp == datetime(2026, 2, 3, 4, 6, 7, 654321, tzinfo=UTC)
     assert order.created_at == datetime.fromisoformat("2026-01-02T03:04:05.123456-05:00")
     assert order.updated_at == datetime(2026, 2, 3, 4, 5, 6, tzinfo=UTC)
     assert order.last_transaction_at == datetime(2026, 2, 3, 4, 6, 7, tzinfo=UTC)
@@ -168,7 +200,13 @@ def test_the_details_read_an_order_with_every_recorded_key(client: Client, http:
 # An absent, null or empty field reads None, and nothing raises
 
 
-@pytest.mark.parametrize("field", ["average_price", "cancel_url"])
+@pytest.mark.parametrize(
+    "field",
+    [
+        *("average_price", "cancel_url", "canceled_at", "entered_price", "state_group"),
+        *("speculative", "executions"),
+    ],
+)
 @pytest.mark.parametrize("form", [REMOVED, None, ""], ids=["absent", "null", "empty"])
 def test_an_absent_null_or_empty_field_reads_none(
     client: Client, http: HttpMock, field: str, form: Any
@@ -189,7 +227,7 @@ def test_an_unreadable_closed_order_fails_the_whole_history_read(
 ):
     register_history(http, history_order(ORDER_ID_A), history_order(ORDER_ID_B, **{field: value}))
 
-    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}: "):
+    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}(: |\[)"):
         client.get_all_crypto_orders()
 
 
@@ -219,7 +257,7 @@ def test_an_open_order_a_field_can_t_read_fails_the_open_order_read(
 ):
     register_history(http, history_order(ORDER_ID_A), open_order(ORDER_ID_B, **{field: value}))
 
-    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}: "):
+    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}(: |\[)"):
         client.get_all_open_crypto_orders()
 
 
@@ -439,6 +477,20 @@ def test_an_id_of_letters_digits_and_hyphens_is_sent_as_given(client: Client, ht
 
     assert order.id == "Ab-09-z"
     assert [str(call.request.url) for call in http.calls] == [f"{NUMMUS}/orders/Ab-09-z/"]
+
+
+def test_a_funding_source_or_execution_id_need_not_be_a_uuid(client: Client, http: HttpMock):
+    register_history(
+        http,
+        open_order(
+            ORDER_ID_A, funding_source_id="Ab-09-z", executions=[order_execution(id="Ab-09-z")]
+        ),
+    )
+
+    (order,) = client.get_all_crypto_orders()
+
+    assert order.funding_source_id == "Ab-09-z"
+    assert [execution.id for execution in order.executions or []] == ["Ab-09-z"]
 
 
 # Completed orders matched to their pairs, from the orders and pairs pages
