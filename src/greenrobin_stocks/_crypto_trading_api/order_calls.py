@@ -24,6 +24,7 @@ import datetime
 import uuid
 from collections.abc import Sequence
 from decimal import Decimal
+from typing import cast
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
@@ -57,6 +58,7 @@ from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,
     RequestFailedError,
+    RequestRefusedError,
     UnexpectedResponseError,
 )
 from greenrobin_stocks._request.entries import Answer
@@ -75,6 +77,7 @@ TIMES_IN_FORCE = ("gtc", "gfd", "gfw", "gfm")
 ORDER_TYPES = ("limit", "market", "stop_limit", "stop_loss")
 ORDER_STATES = ("open", "canceled", "partially_filled", "filled", "failed")
 ENDED_STATES = ("canceled", "filled", "failed")
+_BAD_REQUEST = 400
 
 # The list filters that take one of the official API's values, each with its query key.
 _CHOSEN_FILTERS = {
@@ -157,20 +160,50 @@ def _check_increment(
         raise ValueError(msg)
 
 
+def _refuses_the_symbol(error: RequestRefusedError) -> bool:
+    """Say whether a refusal is Robinhood's 400 validation error on the ``symbol`` sent.
+
+    Only the error's ``type`` and ``attr`` are read: the pair read's detail doesn't name the
+    symbol, and with one symbol sent, an error on ``symbol`` can only be about that one.
+    """
+    body = error.body
+    if error.status != _BAD_REQUEST or not isinstance(body, dict):
+        return False
+    report = cast("dict[str, object]", body)
+    errors = report.get("errors")
+    return (
+        report.get("type") == "validation_error"
+        and isinstance(errors, list)
+        and any(
+            isinstance(item, dict) and cast("dict[str, object]", item).get("attr") == "symbol"
+            for item in cast("list[object]", errors)
+        )
+    )
+
+
 def _read_pair(
     state: ClientState, checked_symbol: str, symbol: object
 ) -> Routine[CryptoApiTradingPair]:
     """Read the pair of ``checked_symbol``, the caller's ``symbol`` trimmed and upper-cased.
 
     Raises:
-        UnknownCryptoPairError: The read doesn't know the pair; it names ``symbol`` as the
-            caller gave it.
+        UnknownCryptoPairError: The read doesn't know the pair: Robinhood refuses the symbol
+            with a 400 validation error on ``symbol``, chained, or its answer leaves the pair
+            out. It names ``symbol`` as the caller gave it.
     """
-    (pair,) = yield from trading_pairs_for_normalized_symbols(state, [checked_symbol])
-    if isinstance(pair, UnknownSymbol):
-        # normalize_symbol has refused anything but a str.
-        raise UnknownCryptoPairError(symbol=str(symbol))
-    return pair
+    # normalize_symbol has refused anything but a str, so str(symbol) is the caller's text.
+    try:
+        (pair,) = yield from trading_pairs_for_normalized_symbols(state, [checked_symbol])
+    except RequestRefusedError as error:
+        if not _refuses_the_symbol(error):
+            raise
+        refused = error
+    else:
+        if isinstance(pair, UnknownSymbol):
+            raise UnknownCryptoPairError(symbol=str(symbol))
+        return pair
+    # Raised once the handler has exited, so it chains the refusal alone.
+    raise UnknownCryptoPairError(symbol=str(symbol)) from refused
 
 
 def _placed_order(answer: Answer) -> CryptoApiOrder:
