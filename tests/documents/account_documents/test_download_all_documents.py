@@ -1,4 +1,4 @@
-"""All documents saved: every one, or one type or account, or a raise before or between."""
+"""The documents saved: the accounts', or one type, or a raise before or between."""
 
 import os
 import re
@@ -19,14 +19,18 @@ from tests.conftest import HttpMock
 from tests.documents.account_documents.support import (
     ACCOUNT_A,
     ACCOUNT_B,
+    ACCOUNT_LETTERS,
     DOCUMENTS_URL,
     DOWNLOAD_FAILURES,
     ID_1,
     ID_2,
     ID_3,
+    ID_4,
+    LISTING,
     OFF_HOST_URLS,
     REMOVED,
     Failure,
+    answer_listing,
     document,
     download_url,
     files_under,
@@ -79,6 +83,7 @@ def test_every_document_is_saved_under_its_dated_name(
     assert [path.read_bytes() for path in saved] == [pdf(ID_1), pdf(ID_2), pdf(ID_3)]
     assert files_under(tmp_path) == ["d", *(f"d/{name}" for name in sorted(NAMES))]
     assert sent(http) == [
+        LISTING,
         f"GET {DOCUMENTS_URL}",
         f"GET {download_url(ID_1)}",
         f"GET {download_url(ID_2)}",
@@ -149,7 +154,7 @@ def test_only_the_type_asked_is_saved(client: Client, http: HttpMock, tmp_path: 
     saved = client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
 
     assert saved == [tmp_path / f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
-    assert sent(http) == [f"GET {DOCUMENTS_URL}", f"GET {download_url(ID_2)}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}", f"GET {download_url(ID_2)}"]
 
 
 # Nothing to save sends no download and creates nothing
@@ -173,8 +178,55 @@ def test_nothing_to_save_returns_an_empty_list(
     register_pages(http, documents)
 
     assert client.download_all_documents(doctype=doctype, dirpath=folder) == []
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert not folder.exists()
+
+
+# Without account_number, the default account's documents
+
+
+def test_without_a_number_only_the_default_accounts_documents_are_saved(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    documents = [
+        document(ID_1, account=ACCOUNT_B),
+        document(ID_2, account=ACCOUNT_A, type=STATEMENT),
+    ]
+    register_pages(http, documents, listed=(ACCOUNT_A, ACCOUNT_B))
+    register_downloads(http, ID_2)
+
+    saved = client.download_all_documents(dirpath=tmp_path)
+
+    assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}", f"GET {download_url(ID_2)}"]
+
+
+# Several accounts' documents, saved in the order of the accounts given
+
+
+def test_the_accounts_given_are_saved_in_their_order(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    documents = [
+        document(ID_1, account=ACCOUNT_A),
+        document(ID_2, account=ACCOUNT_LETTERS),
+        document(ID_3, account=ACCOUNT_A),
+        document(ID_4, account=ACCOUNT_LETTERS.lower()),
+    ]
+    register_pages(http, documents, listed=(ACCOUNT_A, ACCOUNT_LETTERS))
+    register_downloads(http, ID_1, ID_2, ID_3, ID_4)
+
+    saved = client.download_all_documents(
+        dirpath=tmp_path, account_number=[ACCOUNT_LETTERS, ACCOUNT_A]
+    )
+
+    order = [ID_2, ID_4, ID_1, ID_3]
+    assert [path.name for path in saved] == [f"2026-01-02-{CONFIRM}-{i}.pdf" for i in order]
+    assert sent(http) == [
+        LISTING,
+        f"GET {DOCUMENTS_URL}",
+        *(f"GET {download_url(i)}" for i in order),
+    ]
 
 
 # One account's documents
@@ -186,7 +238,7 @@ def test_only_the_accounts_documents_are_saved(client: Client, http: HttpMock, t
         document(ID_2, account=ACCOUNT_A, type=STATEMENT),
         document(ID_3, account=ACCOUNT_A, type=CONFIRM),
     ]
-    register_pages(http, documents)
+    register_pages(http, documents, listed=(ACCOUNT_A, ACCOUNT_B))
     register_downloads(http, ID_2, ID_3)
 
     saved = client.download_all_documents(dirpath=tmp_path, account_number=ACCOUNT_A)
@@ -196,6 +248,7 @@ def test_only_the_accounts_documents_are_saved(client: Client, http: HttpMock, t
         f"2026-01-02-{CONFIRM}-{ID_3}.pdf",
     ]
     assert sent(http) == [
+        LISTING,
         f"GET {DOCUMENTS_URL}",
         f"GET {download_url(ID_2)}",
         f"GET {download_url(ID_3)}",
@@ -208,7 +261,7 @@ def test_the_account_and_the_type_both_filter(client: Client, http: HttpMock, tm
         document(ID_2, account=ACCOUNT_A, type=STATEMENT),
         document(ID_3, account=ACCOUNT_A, type=CONFIRM),
     ]
-    register_pages(http, documents)
+    register_pages(http, documents, listed=(ACCOUNT_A, ACCOUNT_B))
     register_downloads(http, ID_2)
 
     saved = client.download_all_documents(
@@ -254,7 +307,7 @@ def test_an_unreadable_document_of_the_type_raises_before_any_download(
     with pytest.raises(UnreadableFieldError, match=r"^Document\.created_at: "):
         client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
 
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
 
 
 @pytest.mark.parametrize(
@@ -274,17 +327,17 @@ def test_a_record_whose_type_cant_be_read_raises_before_any_download(
     with pytest.raises(UnreadableFieldError, match=message):
         client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
 
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
 
 
 @pytest.mark.parametrize("number", ["23456789", "12345678"], ids=["suffix", "prefix"])
 def test_part_of_an_account_number_saves_nothing(
     client: Client, http: HttpMock, tmp_path: Path, number: str
 ):
-    register_pages(http, [document(ID_1, account=ACCOUNT_A)])
+    register_pages(http, [document(ID_1, account=ACCOUNT_A)], listed=(ACCOUNT_A, number))
 
     assert client.download_all_documents(dirpath=tmp_path, account_number=number) == []
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
 
 
 # A failed download raises; files before it stay, later documents aren't asked
@@ -307,7 +360,8 @@ def test_a_failed_second_download_raises_and_keeps_the_first_file(
     assert files_under(tmp_path) == ["d", f"d/{NAMES[0]}"]
     assert (folder / NAMES[0]).read_bytes() == pdf(ID_1)
     requested = sent(http)
-    assert requested[:3] == [
+    assert requested[:4] == [
+        LISTING,
         f"GET {DOCUMENTS_URL}",
         f"GET {download_url(ID_1)}",
         f"GET {download_url(ID_2)}",
@@ -338,12 +392,13 @@ def test_a_failed_second_save_raises_and_keeps_the_first_file(
 def test_a_failed_list_read_raises_and_sends_no_download(
     client: Client, http: HttpMock, tmp_path: Path
 ):
+    answer_listing(http, ACCOUNT_A)
     http.get(DOCUMENTS_URL, query={}, status=500, body="synthetic")
 
     with pytest.raises(RequestRefusedError):
         client.download_all_documents(dirpath=tmp_path / "d")
 
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
 
@@ -370,7 +425,7 @@ def test_a_missing_field_is_named_with_the_documents_id(
         client.download_all_documents(dirpath=tmp_path / "d")
 
     assert (raised.value.field, raised.value.subject) == (field, ID_2)
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
 
@@ -388,7 +443,7 @@ def test_a_missing_id_is_named_with_the_documents_position(
         client.download_all_documents(dirpath=tmp_path / "d")
 
     assert (raised.value.field, raised.value.subject) == ("id", "documents[2]")
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
 
@@ -444,33 +499,33 @@ def test_a_download_url_off_robinhoods_hosts_raises_before_any_download(
 
     assert raised.value.status is None
     assert raised.value.body == documents[1]
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
 
-# An account that isn't a URL raises before any download, given an account number
+# An account that isn't empty and isn't an account URL raises before any download
 
 
-def test_an_account_that_isnt_a_url_raises_before_any_download(
+def test_an_account_that_isnt_an_account_url_raises_before_any_download(
     client: Client, http: HttpMock, tmp_path: Path
 ):
     documents = three_documents()
-    documents[1]["account"] = "https://[bad/accounts/123456789/"
+    documents[1]["account"] = "https://[::1/accounts/123456789/"
     register_pages(http, documents)
     register_downloads(http, ID_1, ID_3)
 
     with pytest.raises(
         UnexpectedResponseError,
         match=(
-            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's account isn't a URL "
-            r"that can be read$"
+            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's account isn't an account "
+            r"URL$"
         ),
     ) as raised:
-        client.download_all_documents(dirpath=tmp_path / "d", account_number=ACCOUNT_A)
+        client.download_all_documents(dirpath=tmp_path / "d")
 
     assert raised.value.status is None
     assert raised.value.body == documents[1]
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
 
@@ -500,7 +555,7 @@ def test_a_type_leaving_dirpath_raises_before_any_download(
 
     assert raised.value.status is None
     assert raised.value.body == documents[1]
-    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
 
@@ -546,8 +601,22 @@ def test_a_type_staying_inside_dirpath_is_saved(
         pytest.param(
             {"account_number": 5},
             TypeError,
-            r"^account_number must be a str or None, not int$",
+            r"^account_number must be a string of ASCII letters and digits, or a sequence "
+            r"of them$",
             id="account-number",
+        ),
+        pytest.param(
+            {"account_number": {ACCOUNT_A}},
+            TypeError,
+            r"^account_number must be a string of ASCII letters and digits, or a sequence "
+            r"of them$",
+            id="account-number-set",
+        ),
+        pytest.param(
+            {"account_number": []},
+            ValueError,
+            r"^account_number must name at least one account when it is a sequence$",
+            id="account-number-empty-list",
         ),
         pytest.param(
             {"account_number": ""},

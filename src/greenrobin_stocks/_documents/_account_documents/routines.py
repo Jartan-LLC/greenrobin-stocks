@@ -12,9 +12,15 @@ another host.
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlsplit
 
-from greenrobin_stocks._accounts import check_account_number
+from greenrobin_stocks._accounts import (
+    AccountsAsked,
+    account_url_number,
+    asked_account_number,
+    checked_account_numbers,
+    not_an_account_url,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._documents._account_documents.files import (
     all_documents_name,
@@ -44,41 +50,58 @@ from greenrobin_stocks._request import (
 DOCUMENTS_URL = "https://api.robinhood.com/documents/"
 
 
-def list_documents(state: ClientState, *, account_number: str | None) -> Routine[list[Document]]:
-    """Read every document, or only those of ``account_number``, from every page.
+def list_documents(state: ClientState, *, account_number: object) -> Routine[list[Document]]:
+    """Read the default account's documents, or those of the accounts given, from every page.
 
     Only the documents returned are built, as :func:`_account_items` keeps them.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str`` or ``None``; nothing is sent.
-        ValueError: ``account_number`` is empty or holds anything but ASCII letters and
-            digits; nothing is sent.
-        UnexpectedResponseError: As ``_account_of`` raises it.
+        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; nothing is sent.
+        ValueError: A number in ``account_number`` isn't ASCII letters and digits, or the sequence
+            is empty, and nothing is sent; or, after the listing read, a number isn't one of the
+            listed accounts, or matches two of them only when letter case is ignored.
+        DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+            several and marks none or several as the default.
+        UnexpectedResponseError: As ``read_accounts_asked`` and ``_account_items`` raise it.
+        UnreadableFieldError: As ``read_accounts_asked`` and ``_account_items`` raise it,
+            or a document returned holds a value a field can't read.
     """
-    _check_account_number(account_number)
-    items = yield from _account_items(state, account_number)
+    numbers = checked_account_numbers(account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
+    items = yield from _account_items(state, accounts)
     return [build(Document, item) for _, item in items]
 
 
 def _account_items(
-    state: ClientState, account_number: str | None
+    state: ClientState, accounts: AccountsAsked
 ) -> Routine[list[tuple[int, JSONValue]]]:
-    """Read every document's record, or those whose ``account`` ends in ``account_number``.
+    """Read every document's record and keep those of the accounts asked, in their order.
 
-    Each record comes with its position in the full list. Only ``account`` is read from a
-    record before it is kept (see ``_keys``); an unreadable ``account`` raises.
+    The list holds every account's documents, whatever is asked, so the accounts are kept
+    here. Each record comes with its position in the full list. Only ``account`` is read from
+    a record before it is kept (see ``_keys``): an absent, ``null`` or empty one leaves the
+    record out, and a number is matched as ``asked_account_number`` matches it.
 
     Raises:
-        UnreadableFieldError: Given ``account_number``, a record isn't an object or its
-            ``account`` isn't text.
-        UnexpectedResponseError: As ``_account_of`` raises it.
+        UnreadableFieldError: A record isn't an object or its ``account`` isn't text.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or a record's ``account`` isn't empty and isn't an account URL, with the
+            record as the error's ``body``.
     """
     items = yield from paginate(state, DOCUMENTS_URL)
-    return [
-        (position, item)
-        for position, item in enumerate(items)
-        if account_number is None or _account_of(item) == account_number
-    ]
+    kept: list[tuple[int, int, JSONValue]] = []
+    for position, item in enumerate(items):
+        account = read_key(Document, item, "account")
+        if account is None:
+            continue
+        number = account_url_number(account)
+        if number is None:
+            raise not_an_account_url("a document", url=DOCUMENTS_URL, body=item)
+        asked = asked_account_number(number, accounts.asked, accounts.listed)
+        if asked is not None:
+            kept.append((accounts.asked.index(asked), position, item))
+    # One read answers every account: group by the accounts given, each in Robinhood's order.
+    return [(position, item) for _, position, item in sorted(kept, key=lambda record: record[0])]
 
 
 def download_one(
@@ -115,20 +138,21 @@ def download_all(
     *,
     doctype: str | None,
     dirpath: str | os.PathLike[str] | None,
-    account_number: str | None,
+    account_number: object,
 ) -> Routine[list[Path]]:
-    """Save every document, or those of ``doctype`` and ``account_number``, in ``dirpath``.
+    """Save the asked accounts' documents, of every type or of ``doctype``, in ``dirpath``.
 
-    The documents are downloaded one at a time in list order; the first failure
-    propagates, and the files saved before it stay. Every input is checked before any
-    request and every kept document before any download; the errors are those
-    ``download_all_documents`` lists.
+    The documents are downloaded one at a time in the order of the accounts given, each
+    account's documents in Robinhood's order; the first failure propagates, and the files
+    saved before it stay. Every input is checked before any request and every kept document
+    before any download; the errors are those ``download_all_documents`` lists.
     """
     _check_optional_name("doctype", doctype)
     _check_dirpath(dirpath)
-    _check_account_number(account_number)
+    numbers = checked_account_numbers(account_number)
     folder = directory_or_default(dirpath)
-    listed = yield from _account_items(state, account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
+    listed = yield from _account_items(state, accounts)
     saved: list[Path] = []
     for item in _downloads_to_save(listed, doctype):
         content = yield from read_document(state, item.download_url)
@@ -203,41 +227,10 @@ def _bad_record(document: Document, detail: str) -> UnexpectedResponseError:
     )
 
 
-def _account_of(item: JSONValue) -> str | None:
-    """The account number a document record's ``account`` URL ends in, or ``None``.
-
-    Raises:
-        UnreadableFieldError: ``item`` isn't an object, or its ``account`` isn't text.
-        UnexpectedResponseError: Its ``account`` isn't a URL ``urlsplit`` can read, such as
-            one with an unclosed ``[``; the error's ``body`` is the record, and its message
-            doesn't echo the value.
-    """
-    account = read_key(Document, item, "account")
-    if account is None:
-        return None
-    try:
-        path = urlsplit(account).path
-    except ValueError as error:
-        raise UnexpectedResponseError(
-            method="GET",
-            url=DOCUMENTS_URL,
-            body=item,
-            detail="a document's account isn't a URL that can be read",
-        ) from error
-    segments = [segment for segment in path.split("/") if segment]
-    return segments[-1] if segments else None
-
-
 def _check_robinhood_url(url: str) -> None:
     if not is_robinhood_link(url):
         msg = "url must be an https URL on robinhood.com or a subdomain"
         raise ValueError(msg)
-
-
-def _check_account_number(account_number: object) -> None:
-    check_optional_text("account_number", account_number)
-    if account_number is not None:
-        check_account_number(account_number)
 
 
 def _check_optional_name(parameter: str, value: object) -> None:

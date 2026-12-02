@@ -2,18 +2,26 @@
 
 Each is a routine over a client's ``ClientState``, in this order: the input checks and the
 file name, before any effect; the CSV's location, with the check that its folder exists,
-before any request; the order history, every page, as Robinhood sent it; the orders it
-writes, the only ones built; the lookups those orders need, only when one is written; the
-rows, as text in memory; then one ``blocking`` write. Every read precedes the write, so a
-failed read raises with no file created and an existing one untouched. No routine
-catches, logs or remembers anything.
+before any request; for the stock and option exports, the account listing, which names the
+accounts to read; the order history, every page, as Robinhood sent it; the orders it
+writes, the only ones built, each checked to be of an account asked for, the stock export's
+grouped by account before the lookups; the lookups those orders need, only when one is
+written; the rows, as text in memory; then one ``blocking`` write. Every read precedes the
+write, so a failed read raises with no file created and an existing one untouched. No
+routine catches, logs or remembers anything.
 
 Which orders are written is decided by ``rows.py``'s rules on each record before it is built.
 """
 
 from pathlib import Path
 
-from greenrobin_stocks._accounts import check_account_number
+from greenrobin_stocks._accounts import (
+    AccountsAsked,
+    account_of_read,
+    account_url_number,
+    checked_account_numbers,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import CryptoOrder, CurrencyPair, UnknownCryptoPairError
 from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
@@ -37,15 +45,20 @@ from greenrobin_stocks._documents._export.rows import (
     stock_rows,
 )
 from greenrobin_stocks._documents._keys import read_key
-from greenrobin_stocks._documents._paths import check_directory, check_optional_text
+from greenrobin_stocks._documents._paths import check_directory
 from greenrobin_stocks._market_data import (
     StockInstrument,
     instruments_for_ids,
     symbol_by_url,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._option_orders import OPTION_ORDERS_URL, OptionOrder
+from greenrobin_stocks._option_orders import (
+    OPTION_ORDERS_URL,
+    OptionOrder,
+    list_option_order_items,
+)
 from greenrobin_stocks._request import IncompleteResponseError, paginate
+from greenrobin_stocks._stock_orders import ORDERS_URL as STOCK_ORDERS_URL
 from greenrobin_stocks._stock_orders import StockOrder, list_order_items
 
 
@@ -59,28 +72,47 @@ def stock_export(
     """Write the completed stock orders' CSV under ``dir_path`` and return its absolute path.
 
     Raises:
-        TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds anything but
-            ASCII letters and digits, or ``file_name`` would place the file outside it or has
-            no name to put ``.csv`` on, such as one ending in a separator; nothing is sent.
+        TypeError: An input of the wrong type, ``account_number`` a set or a generator
+            included; nothing is sent.
+        ValueError: ``dir_path`` is empty, a number in ``account_number`` isn't ASCII letters and
+            digits or the sequence is empty, or ``file_name`` would place the file outside it or has
+            no name to put ``.csv`` on, such as one ending in a separator, and nothing is sent; or,
+            after the listing read, a number isn't one of the listed accounts, or matches two of
+            them only when letter case is ignored.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
+        DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+            several and marks none or several as the default.
+        UnexpectedResponseError: As ``_asked_place`` raises it for a written order, besides
+            the reads' own cases.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
-    account = _account_or_none(account_number)
+    numbers = checked_account_numbers(account_number)
     target = yield from blocking(csv_locator(directory, name))
-    read = yield from list_order_items(state, None if account is None else (account,))
-    items = [item for _, item in read]
-    kept: list[tuple[StockOrder, StockKind]] = [
-        (build(StockOrder, item), kind) for item in items if (kind := stock_kind(item)) is not None
+    accounts = yield from read_accounts_asked(state, numbers)
+    items = yield from list_order_items(state, accounts.asked)
+    kept: list[tuple[tuple[str, ...], StockOrder, StockKind]] = [
+        (sent, build(StockOrder, item), kind)
+        for sent, item in items
+        if (kind := stock_kind(item)) is not None
     ]
-    written = [
-        (order, order_rows) for order, kind in kept if (order_rows := stock_rows(order, kind))
+    placed = [
+        (
+            _asked_place(
+                account_url_number(order.account), order.raw, accounts, sent, STOCK_ORDERS_URL
+            ),
+            order,
+            order_rows,
+        )
+        for sent, order, kind in kept
+        if (order_rows := stock_rows(order, kind))
     ]
-    symbols = yield from _stock_symbols(state, [order for order, _ in written])
+    # list_order_items answers by request, not by account.
+    written = sorted(placed, key=lambda p: p[0])
+    symbols = yield from _stock_symbols(state, [order for _, order, _ in written])
     rows = [
-        [symbol, *row]
-        for (_, its_rows), symbol in zip(written, symbols, strict=True)
+        [symbol, *row, accounts.asked[place]]
+        for (place, _, its_rows), symbol in zip(written, symbols, strict=True)
         for row in its_rows
     ]
     return (yield from blocking(csv_saver(target, STOCK_COLUMNS, rows)))
@@ -96,20 +128,36 @@ def option_export(
     """Write the completed option orders' CSV under ``dir_path`` and return its absolute path.
 
     Raises:
-        TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds anything but
-            ASCII letters and digits, or ``file_name`` would place the file outside it or has
-            no name to put ``.csv`` on, such as one ending in a separator; nothing is sent.
+        TypeError: An input of the wrong type, ``account_number`` a set or a generator
+            included; nothing is sent.
+        ValueError: ``dir_path`` is empty, a number in ``account_number`` isn't ASCII letters and
+            digits or the sequence is empty, or ``file_name`` would place the file outside it or has
+            no name to put ``.csv`` on, such as one ending in a separator, and nothing is sent; or,
+            after the listing read, a number isn't one of the listed accounts, or matches two of
+            them only when letter case is ignored.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
+        DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+            several and marks none or several as the default.
+        UnexpectedResponseError: As ``_asked_place`` raises it for a written order, besides
+            the reads' own cases.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
-    account = _account_or_none(account_number)
+    numbers = checked_account_numbers(account_number)
     target = yield from blocking(csv_locator(directory, name))
-    params = None if account is None else {"account_numbers": account}
-    items = yield from paginate(state, OPTION_ORDERS_URL, params=params)
-    orders = [build(OptionOrder, item) for item in items if is_written_option(item)]
-    rows = [row for order in orders for row in option_rows(order)]
+    accounts = yield from read_accounts_asked(state, numbers)
+    items = yield from list_option_order_items(state, accounts.asked)
+    orders = [
+        (number, build(OptionOrder, item)) for number, item in items if is_written_option(item)
+    ]
+    placed = [
+        (
+            _asked_place(order.account_number, order.raw, accounts, (number,), OPTION_ORDERS_URL),
+            order,
+        )
+        for number, order in orders
+    ]
+    rows = [[*row, accounts.asked[place]] for place, order in placed for row in option_rows(order)]
     return (yield from blocking(csv_saver(target, OPTION_COLUMNS, rows)))
 
 
@@ -132,18 +180,33 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     return (yield from blocking(csv_saver(target, CRYPTO_COLUMNS, rows)))
 
 
-def _account_or_none(account_number: object) -> str | None:
-    """Return ``account_number`` unchanged: ``None``, or a ``str`` the accounts slot's rule accepts.
+def _asked_place(
+    number: str | None,
+    raw: object,
+    accounts: AccountsAsked,
+    sent: tuple[str, ...],
+    url: str,
+) -> int:
+    """Check a written order is of an account its read was for, and return that account's place.
 
-    Run before ``csv_locator``, so a bad account number raises its ``ValueError`` even when
-    the folder is missing.
+    Each account is read with its filter; were Robinhood to ignore it, another account's
+    orders would be written as the asked account's. ``number`` is checked as
+    ``account_of_read`` checks it, so a listed number spelled in another letter case counts as
+    that account.
+
+    Args:
+        number: The account number the order names, or ``None`` when it names none.
+        raw: The order as Robinhood sent it, the error's ``body``.
+        accounts: The accounts asked and the listing's numbers, from the call's listing read.
+        sent: The accounts the order's read was for.
+        url: The orders list read, the error's ``url``.
 
     Raises:
-        TypeError: It is neither a ``str`` nor ``None``.
-        ValueError: It is empty or holds anything but ASCII letters and digits.
+        UnexpectedResponseError: The order is of another account than its read was for, or
+            names none; the message names no account.
     """
-    account = check_optional_text("account_number", account_number)
-    return None if account is None else check_account_number(account)
+    asked = account_of_read(number, accounts.listed, sent, record="an order", url=url, body=raw)
+    return accounts.asked.index(asked)
 
 
 def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list[str]]:

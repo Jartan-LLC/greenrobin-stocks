@@ -1,16 +1,27 @@
-"""The option export's rows and account filter."""
+"""The option export's rows, account column and account filter."""
 
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError, UnreadableFieldError
+from greenrobin_stocks import (
+    Client,
+    RequestRefusedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
 from tests.conftest import HttpMock
 from tests.documents.export.support import (
     ACCOUNT,
+    ACCOUNT_LETTERS,
+    DEFAULT_QUERY,
+    LISTING,
     OPTION_HEADER,
     OPTION_ORDERS_URL,
+    RECORDED_ACCOUNT,
+    REMOVED,
+    answer_listing,
     files_under,
     load,
     option_leg,
@@ -23,6 +34,14 @@ from tests.documents.export.support import (
 )
 
 pytestmark = pytest.mark.unit
+
+DEFAULT_READ = f"GET {OPTION_ORDERS_URL}?account_numbers={RECORDED_ACCOUNT}"
+
+
+def register_history(http: HttpMock, *pages: list[dict[str, Any]]) -> None:
+    """Answer the listing, then the default account's history in ``pages``."""
+    answer_listing(http)
+    register_pages(http, OPTION_ORDERS_URL, *pages, query=DEFAULT_QUERY)
 
 
 def leg_row(order: dict[str, Any], leg: dict[str, Any]) -> list[str]:
@@ -41,6 +60,7 @@ def leg_row(order: dict[str, Any], leg: dict[str, Any]) -> list[str]:
         order["closing_strategy"],
         order["price"],
         order["processed_quantity"],
+        order["account_number"],
     ]
     return ["" if value is None else value for value in values]
 
@@ -52,7 +72,8 @@ def test_the_committed_history_writes_one_row_per_filled_leg(
     client: Client, http: HttpMock, tmp_path: Path
 ):
     history = load("get_all_option_orders")
-    http.get(OPTION_ORDERS_URL, json=history)
+    answer_listing(http)
+    http.get(OPTION_ORDERS_URL, query=DEFAULT_QUERY, json=history)
 
     path = client.export_completed_option_orders(tmp_path, file_name="options")
 
@@ -67,7 +88,8 @@ def test_the_committed_history_writes_one_row_per_filled_leg(
     assert rows[1][1:4] == ["2026-01-02", "178.8085", "put"]
     # The fixture's null opening_strategy is an empty cell.
     assert rows[1][9] == ""
-    assert requested(http) == [f"GET {OPTION_ORDERS_URL}"]
+    assert {row[13] for row in rows[1:]} == {RECORDED_ACCOUNT}
+    assert requested(http) == [LISTING, DEFAULT_READ]
 
 
 # Legs in order, no request to a leg's option URL
@@ -80,9 +102,8 @@ def test_each_leg_gets_a_row_with_no_request_per_leg(
         option_leg(side="buy", strike_price="10.0000", option_type="call"),
         option_leg(side="sell", strike_price="12.5000", expiration_date="2026-02-03"),
     ]
-    register_pages(
+    register_history(
         http,
-        OPTION_ORDERS_URL,
         [option_order(1, legs=two_legs)],
         [option_order(2), option_order(3, state="cancelled")],
     )
@@ -94,11 +115,11 @@ def test_each_leg_gets_a_row_with_no_request_per_leg(
         ["SYN1", "2026-02-03", "12.5000", "put", "sell"],
         ["SYN2", "2026-01-02", "178.8085", "put", "sell"],
     ]
-    assert requested(http) == [f"GET {OPTION_ORDERS_URL}", f"GET {OPTION_ORDERS_URL}?cursor=2"]
+    assert requested(http) == [LISTING, DEFAULT_READ, f"GET {OPTION_ORDERS_URL}?cursor=2"]
 
 
 def test_a_filled_order_without_legs_writes_no_row(client: Client, http: HttpMock, tmp_path: Path):
-    register_pages(http, OPTION_ORDERS_URL, [option_order(1, legs=[])])
+    register_history(http, [option_order(1, legs=[])])
 
     assert read_csv(client.export_completed_option_orders(tmp_path)) == [OPTION_HEADER]
 
@@ -110,7 +131,7 @@ def test_an_unreadable_order_not_written_stops_nothing(
     client: Client, http: HttpMock, tmp_path: Path
 ):
     unreadable = option_order(2, state="cancelled", legs=[option_leg(strike_price="x")])
-    register_pages(http, OPTION_ORDERS_URL, [option_order(1), unreadable])
+    register_history(http, [option_order(1), unreadable])
 
     rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
 
@@ -128,7 +149,7 @@ def test_an_order_whose_state_cant_be_read_raises(
     client: Client, http: HttpMock, tmp_path: Path, state: object, message: str
 ):
     record: Any = 5 if state is None else {**option_order(2), "state": state}
-    register_pages(http, OPTION_ORDERS_URL, [option_order(1), record])
+    register_history(http, [option_order(1), record])
 
     with pytest.raises(UnreadableFieldError, match=message):
         client.export_completed_option_orders(tmp_path, file_name="options")
@@ -136,25 +157,139 @@ def test_an_order_whose_state_cant_be_read_raises(
     assert files_under(tmp_path) == []
 
 
-# account_number filters the history
+# account_number filters the history, after the listing read
 
 
 def test_account_number_is_sent_as_the_history_filter(
     client: Client, http: HttpMock, tmp_path: Path
 ):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
     register_pages(http, OPTION_ORDERS_URL, [], query={"account_numbers": ACCOUNT})
 
     client.export_completed_option_orders(tmp_path, account_number=ACCOUNT)
 
-    assert query_of(http, 0) == {"account_numbers": ACCOUNT}
+    assert requested(http)[0] == LISTING
+    assert query_of(http, 1) == {"account_numbers": ACCOUNT}
 
 
-def test_without_account_number_no_filter_is_sent(client: Client, http: HttpMock, tmp_path: Path):
-    register_pages(http, OPTION_ORDERS_URL, [])
+def test_without_account_number_the_default_account_is_sent(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
+    register_pages(http, OPTION_ORDERS_URL, [], query=DEFAULT_QUERY)
 
     client.export_completed_option_orders(tmp_path)
 
-    assert query_of(http, 0) == {}
+    assert requested(http) == [LISTING, DEFAULT_READ]
+
+
+def test_an_unlisted_number_raises_after_the_listing_alone(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    answer_listing(http)
+
+    with pytest.raises(
+        ValueError,
+        match=r"^account_number isn't one of the accounts Robinhood lists for this login$",
+    ):
+        client.export_completed_option_orders(tmp_path, account_number=ACCOUNT)
+
+    assert requested(http) == [LISTING]
+    assert files_under(tmp_path) == []
+
+
+# Several accounts: one read each, in the order given, the rows following
+
+
+def test_each_account_given_is_read_in_turn_and_its_rows_follow(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT_LETTERS)
+    letters = [
+        option_order(1, account_number=ACCOUNT_LETTERS),
+        option_order(2, account_number=ACCOUNT_LETTERS.lower()),
+    ]
+    register_pages(http, OPTION_ORDERS_URL, letters, query={"account_numbers": ACCOUNT_LETTERS})
+    register_pages(http, OPTION_ORDERS_URL, [option_order(3)], query=DEFAULT_QUERY)
+
+    rows = read_csv(
+        client.export_completed_option_orders(
+            tmp_path, file_name="options", account_number=[ACCOUNT_LETTERS, RECORDED_ACCOUNT]
+        )
+    )
+
+    assert [(row[0], row[13]) for row in rows[1:]] == [
+        ("SYN1", ACCOUNT_LETTERS),
+        ("SYN2", ACCOUNT_LETTERS),
+        ("SYN3", RECORDED_ACCOUNT),
+    ]
+    assert requested(http) == [
+        LISTING,
+        f"GET {OPTION_ORDERS_URL}?account_numbers={ACCOUNT_LETTERS}",
+        DEFAULT_READ,
+    ]
+
+
+# A written order of an account not asked for, or naming none, raises with no file
+
+
+@pytest.mark.parametrize(
+    "account",
+    [
+        pytest.param(ACCOUNT, id="other-listed-account"),
+        pytest.param("900000009", id="unlisted-account"),
+        pytest.param(None, id="null"),
+        pytest.param(REMOVED, id="absent"),
+    ],
+)
+def test_a_written_order_of_an_account_not_asked_for_raises(
+    client: Client, http: HttpMock, tmp_path: Path, account: Any
+):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
+    other = option_order(2, account_number=account)
+    register_pages(http, OPTION_ORDERS_URL, [option_order(1), other], query=DEFAULT_QUERY)
+
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=(
+            rf"^Unexpected answer: GET {OPTION_ORDERS_URL}: an order is of an account not asked "
+            r"for, or names none$"
+        ),
+    ) as raised:
+        client.export_completed_option_orders(tmp_path, file_name="options")
+
+    assert raised.value.body == other
+    assert files_under(tmp_path) == []
+
+
+def test_two_reads_answered_with_the_same_orders_raise_with_no_file(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    # GIVEN Robinhood ignoring the filter: both accounts' reads answer the default's orders
+    answered = [option_order(1)]
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
+    register_pages(http, OPTION_ORDERS_URL, answered, query=DEFAULT_QUERY)
+    register_pages(http, OPTION_ORDERS_URL, answered, query={"account_numbers": ACCOUNT})
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.export_completed_option_orders(
+            tmp_path, file_name="options", account_number=[RECORDED_ACCOUNT, ACCOUNT]
+        )
+
+    assert raised.value.body == answered[0]
+    assert files_under(tmp_path) == []
+
+
+def test_an_order_not_written_of_another_account_stops_nothing(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    register_history(
+        http, [option_order(1), option_order(2, state="cancelled", account_number=ACCOUNT)]
+    )
+
+    rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
+
+    assert [row[0] for row in rows[1:]] == ["SYN1"]
 
 
 # A failed or unreadable read raises, and no file is written or touched
@@ -168,11 +303,12 @@ def test_a_failed_read_raises_and_leaves_the_target_as_it_was(
     error: type[Exception] = RequestRefusedError
     if failure == "history-page":
         first = page([option_order(1)], f"{OPTION_ORDERS_URL}?cursor=2")
-        http.get(OPTION_ORDERS_URL, query={}, json=first)
+        answer_listing(http)
+        http.get(OPTION_ORDERS_URL, query=DEFAULT_QUERY, json=first)
         http.get(OPTION_ORDERS_URL, query={"cursor": "2"}, status=500, body="synthetic")
     else:
         unreadable = option_order(2, legs=[option_leg(strike_price="x")])
-        register_pages(http, OPTION_ORDERS_URL, [option_order(1), unreadable])
+        register_history(http, [option_order(1), unreadable])
         error = UnreadableFieldError
     target = tmp_path / "options.csv"
     if existing:

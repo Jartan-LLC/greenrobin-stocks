@@ -7,6 +7,7 @@ writes it. Only ``Document`` is exported from the package.
 """
 
 import os
+from collections.abc import Sequence
 from pathlib import Path
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
@@ -24,27 +25,42 @@ class SyncMethods(SyncCore):
     """The document list and downloads on ``Client``."""
 
     @requires_login
-    def get_documents(self, *, account_number: str | None = None) -> list[Document]:
-        """Read the login's documents, from every page of the list.
+    def get_documents(self, *, account_number: str | Sequence[str] | None = None) -> list[Document]:
+        """Read the default account's documents, or those of the account or accounts given.
+
+        The account listing is read first, then every page of the document list, once: Robinhood
+        lists every account's documents together, and the call keeps the asked accounts'. A document
+        that names no account, its ``account`` absent, ``null`` or empty, is left out.
 
         Args:
-            account_number: Keep only the documents of this account: those whose
-                ``account`` URL ends in it, compared exactly. ``None`` keeps every one.
+            account_number: The account or accounts whose documents to keep (a ``str``, or a
+                sequence of ``str``); ``None`` keeps the default account's. A document is kept when
+                its ``account`` URL names an account asked for; a number spelled in another letter
+                case counts when it matches one listed account.
 
         Returns:
-            Every document, in Robinhood's order; ``[]`` when there is none, or none of
-            ``account_number``'s.
+            Every document kept, in the order of the accounts given, each account's records in
+            Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` is empty or holds anything but ASCII letters
-                and digits.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A document returned holds a value a field can't read,
-                or, given ``account_number``, a document's ``account`` isn't text.
-            UnexpectedResponseError: Given ``account_number``, a document's ``account``
-                isn't a URL that can be read.
+            UnreadableFieldError: A document returned holds a value a field can't read, or a
+                document's ``account`` isn't text; or a listed entry isn't a JSON object, or,
+                without ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                or a document's ``account`` isn't empty and isn't an account URL
+                (``/accounts/<number>/``).
         """
         return self._run(list_documents(self._state, account_number=account_number))
 
@@ -92,14 +108,15 @@ class SyncMethods(SyncCore):
         *,
         doctype: str | None = None,
         dirpath: str | os.PathLike[str] | None = None,
-        account_number: str | None = None,
+        account_number: str | Sequence[str] | None = None,
     ) -> list[Path]:
-        """Download the login's documents and save each as ``<date>-<type>-<id>.pdf``.
+        """Download the default account's documents, or those of the account or accounts given.
 
-        ``<date>`` is the day Robinhood created the document (``created_at``), in its own
-        offset. The directory is created if it is missing, and a file already at a path is
-        replaced. Every matching document's ``download_url`` is checked before the first
-        download, so the session's token goes only to Robinhood.
+        Each is saved as ``<date>-<type>-<id>.pdf``, where ``<date>`` is the day Robinhood created
+        the document (``created_at``), in its own offset. The documents are kept as
+        ``get_documents`` keeps them. The directory is created if it is missing, and a file already
+        at a path is replaced. Every matching document's ``download_url`` is checked before the
+        first download, so the session's token goes only to Robinhood.
 
         If a download fails part-way, the call raises: the files saved before it stay on
         disk, nothing is written for the failed one, and the later ones aren't requested.
@@ -109,28 +126,40 @@ class SyncMethods(SyncCore):
                 ``"account_statement"``; ``None`` saves every type.
             dirpath: The directory to save in. ``None`` saves in ``robin_documents`` in
                 the current directory.
-            account_number: Save only this account's documents, matched as
-                ``get_documents`` matches them; ``None`` saves every account's.
+            account_number: The account or accounts whose documents to save (a ``str``, or a
+                sequence of ``str``); ``None`` saves the default account's. A document is kept when
+                its ``account`` URL names an account asked for; a number spelled in another letter
+                case counts when it matches one listed account.
 
         Returns:
-            The absolute paths of the saved files, in list order; ``[]`` when no document
-            matches, in which case nothing is created.
+            The absolute paths of the saved files, in the order of the accounts given, each
+            account's records in Robinhood's order; ``[]`` when no document matches, in which case
+            nothing is created.
 
         Raises:
-            TypeError: An argument of the wrong type.
-            ValueError: ``doctype`` or ``dirpath`` is empty, or ``account_number`` is
-                empty or holds anything but ASCII letters and digits.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. Also when ``doctype`` or ``dirpath`` is of the wrong type.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                Also when ``doctype`` or ``dirpath`` is empty.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``.
-            UnexpectedResponseError: Before any download, a matching document's
-                ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain, or its
-                ``type`` gives a file name outside ``dirpath``; or, given ``account_number``,
-                a document's ``account`` isn't a URL that can be read.
+            UnexpectedResponseError: Before any download, a matching document's ``download_url``
+                isn't ``https`` on ``robinhood.com`` or a subdomain, or its ``type`` gives a file
+                name outside ``dirpath``. A page isn't a page of results, or links off Robinhood's
+                hosts; or a document's ``account`` isn't empty and isn't an account URL
+                (``/accounts/<number>/``).
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A matching document holds a value a field can't read,
-                or a document's ``account`` or ``type``, when filtered on, isn't text;
-                nothing is downloaded.
+            UnreadableFieldError: A matching document holds a value a field can't read, or a
+                document's ``account``, or its ``type`` when filtered on, isn't text; nothing is
+                downloaded. Or a listed entry isn't a JSON object, or, without ``account_number``,
+                has an ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             OSError: A directory or a file couldn't be written.
         """
         return self._run(
@@ -144,27 +173,44 @@ class AsyncMethods(AsyncCore):
     """The document list and downloads on ``AsyncClient``, as coroutines."""
 
     @requires_login
-    async def get_documents(self, *, account_number: str | None = None) -> list[Document]:
-        """Read the login's documents, from every page of the list.
+    async def get_documents(
+        self, *, account_number: str | Sequence[str] | None = None
+    ) -> list[Document]:
+        """Read the default account's documents, or those of the account or accounts given.
+
+        The account listing is read first, then every page of the document list, once: Robinhood
+        lists every account's documents together, and the call keeps the asked accounts'. A document
+        that names no account, its ``account`` absent, ``null`` or empty, is left out.
 
         Args:
-            account_number: Keep only the documents of this account: those whose
-                ``account`` URL ends in it, compared exactly. ``None`` keeps every one.
+            account_number: The account or accounts whose documents to keep (a ``str``, or a
+                sequence of ``str``); ``None`` keeps the default account's. A document is kept when
+                its ``account`` URL names an account asked for; a number spelled in another letter
+                case counts when it matches one listed account.
 
         Returns:
-            Every document, in Robinhood's order; ``[]`` when there is none, or none of
-            ``account_number``'s.
+            Every document kept, in the order of the accounts given, each account's records in
+            Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` is empty or holds anything but ASCII letters
-                and digits.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A document returned holds a value a field can't read,
-                or, given ``account_number``, a document's ``account`` isn't text.
-            UnexpectedResponseError: Given ``account_number``, a document's ``account``
-                isn't a URL that can be read.
+            UnreadableFieldError: A document returned holds a value a field can't read, or a
+                document's ``account`` isn't text; or a listed entry isn't a JSON object, or,
+                without ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts;
+                or a document's ``account`` isn't empty and isn't an account URL
+                (``/accounts/<number>/``).
         """
         return await self._run(list_documents(self._state, account_number=account_number))
 
@@ -212,14 +258,15 @@ class AsyncMethods(AsyncCore):
         *,
         doctype: str | None = None,
         dirpath: str | os.PathLike[str] | None = None,
-        account_number: str | None = None,
+        account_number: str | Sequence[str] | None = None,
     ) -> list[Path]:
-        """Download the login's documents and save each as ``<date>-<type>-<id>.pdf``.
+        """Download the default account's documents, or those of the account or accounts given.
 
-        ``<date>`` is the day Robinhood created the document (``created_at``), in its own
-        offset. The directory is created if it is missing, and a file already at a path is
-        replaced. Every matching document's ``download_url`` is checked before the first
-        download, so the session's token goes only to Robinhood.
+        Each is saved as ``<date>-<type>-<id>.pdf``, where ``<date>`` is the day Robinhood created
+        the document (``created_at``), in its own offset. The documents are kept as
+        ``get_documents`` keeps them. The directory is created if it is missing, and a file already
+        at a path is replaced. Every matching document's ``download_url`` is checked before the
+        first download, so the session's token goes only to Robinhood.
 
         If a download fails part-way, the call raises: the files saved before it stay on
         disk, nothing is written for the failed one, and the later ones aren't requested.
@@ -229,28 +276,40 @@ class AsyncMethods(AsyncCore):
                 ``"account_statement"``; ``None`` saves every type.
             dirpath: The directory to save in. ``None`` saves in ``robin_documents`` in
                 the current directory.
-            account_number: Save only this account's documents, matched as
-                ``get_documents`` matches them; ``None`` saves every account's.
+            account_number: The account or accounts whose documents to save (a ``str``, or a
+                sequence of ``str``); ``None`` saves the default account's. A document is kept when
+                its ``account`` URL names an account asked for; a number spelled in another letter
+                case counts when it matches one listed account.
 
         Returns:
-            The absolute paths of the saved files, in list order; ``[]`` when no document
-            matches, in which case nothing is created.
+            The absolute paths of the saved files, in the order of the accounts given, each
+            account's records in Robinhood's order; ``[]`` when no document matches, in which case
+            nothing is created.
 
         Raises:
-            TypeError: An argument of the wrong type.
-            ValueError: ``doctype`` or ``dirpath`` is empty, or ``account_number`` is
-                empty or holds anything but ASCII letters and digits.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. Also when ``doctype`` or ``dirpath`` is of the wrong type.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                Also when ``doctype`` or ``dirpath`` is empty.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``.
-            UnexpectedResponseError: Before any download, a matching document's
-                ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain, or its
-                ``type`` gives a file name outside ``dirpath``; or, given ``account_number``,
-                a document's ``account`` isn't a URL that can be read.
+            UnexpectedResponseError: Before any download, a matching document's ``download_url``
+                isn't ``https`` on ``robinhood.com`` or a subdomain, or its ``type`` gives a file
+                name outside ``dirpath``. A page isn't a page of results, or links off Robinhood's
+                hosts; or a document's ``account`` isn't empty and isn't an account URL
+                (``/accounts/<number>/``).
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: A matching document holds a value a field can't read,
-                or a document's ``account`` or ``type``, when filtered on, isn't text;
-                nothing is downloaded.
+            UnreadableFieldError: A matching document holds a value a field can't read, or a
+                document's ``account``, or its ``type`` when filtered on, isn't text; nothing is
+                downloaded. Or a listed entry isn't a JSON object, or, without ``account_number``,
+                has an ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             OSError: A directory or a file couldn't be written.
         """
         return await self._run(

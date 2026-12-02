@@ -87,17 +87,6 @@ def test_the_seam_reads_every_page_with_the_exact_query_and_builds_nothing(
     assert requests(http) == [("GET", ORDERS_URL, query), LIST_REQUESTS[2]]
 
 
-def test_the_seam_with_no_accounts_sends_one_read_with_no_account_filter(
-    client: Client, http: HttpMock
-):
-    register_list(http, {})
-
-    items = client._run(list_order_items(client._state, None))
-
-    assert items == [((), order) for order in all_orders()]
-    assert requests(http) == [("GET", ORDERS_URL, {}), LIST_REQUESTS[2]]
-
-
 def test_thirteen_accounts_go_in_two_requests_of_twelve_and_one_kept_in_request_order(
     client: Client, http: HttpMock
 ):

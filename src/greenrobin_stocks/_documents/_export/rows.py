@@ -3,8 +3,11 @@
 Each cell but a stock or crypto order's symbol, which the caller supplies, is read from a
 model's ``.raw``, the payload as Robinhood sent it, and is ``str()`` of the value: a string as
 received (``0.00000000``, never ``0E-8``), and a list, such as a crypto order's ``fees``, in
-Python's notation (``[]``). A field that is absent or ``null`` is an empty cell, as
-``csv.writer`` writes ``None``, except a crypto order's absent ``fees``, which is ``0.0``.
+Python's notation (``[]``), except the stock and option CSVs' last column, ``account_number``:
+the account a stock order's ``account`` URL or an option order's ``account_number`` names, as
+the account listing spells it, which the caller supplies. A field that is absent or ``null`` is
+an empty cell, as ``csv.writer`` writes ``None``, except a crypto order's absent ``fees``, which
+is ``0.0``.
 Which orders are written is decided on an order record's ``state`` and cancel link alone, read
 by the order model's rules (``read_keys``) before the order is built, so an order the export
 leaves out is never built, and one whose ``state`` or cancel link can't be read raises rather
@@ -20,7 +23,16 @@ from greenrobin_stocks._option_orders import OptionOrder
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders import StockOrder
 
-STOCK_COLUMNS = ("symbol", "date", "order_type", "side", "fees", "quantity", "average_price")
+STOCK_COLUMNS = (
+    "symbol",
+    "date",
+    "order_type",
+    "side",
+    "fees",
+    "quantity",
+    "average_price",
+    "account_number",
+)
 OPTION_COLUMNS = (
     "chain_symbol",
     "expiration_date",
@@ -35,6 +47,7 @@ OPTION_COLUMNS = (
     "closing_strategy",
     "price",
     "processed_quantity",
+    "account_number",
 )
 CRYPTO_COLUMNS = ("symbol", "date", "order_type", "side", "fees", "quantity", "average_price")
 
@@ -94,11 +107,12 @@ def is_written_crypto(item: JSONValue) -> bool:
 
 
 def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:
-    """Return a stock order's rows, each but its symbol cell, as :func:`stock_kind` decided.
+    """Return a stock order's rows, each but its symbol and account cells.
 
-    A ``"filled"`` order is one row. A ``"cancelled"`` order is one row per fill, which
-    takes the fill's own ``timestamp``, ``quantity`` and ``price``, and the order's
-    ``type``, ``side`` and ``fees``; with no fill it has none, and isn't written.
+    ``kind`` is what :func:`stock_kind` decided. A ``"filled"`` order is one row. A
+    ``"cancelled"`` order is one row per fill, which takes the fill's own ``timestamp``,
+    ``quantity`` and ``price``, and the order's ``type``, ``side`` and ``fees``; with no fill it
+    has none, and isn't written.
     """
     raw = order.raw
     if kind == "filled":
@@ -116,7 +130,10 @@ def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:
 
 
 def option_rows(order: OptionOrder) -> list[list[str]]:
-    """Return a written option order's rows: one per leg, in leg order, from the leg's own contract."""
+    """Return a written option order's rows, each but its account cell: one per leg, in leg order.
+
+    Each row takes its contract from the leg's own fields.
+    """
     raw = order.raw
     return [
         [

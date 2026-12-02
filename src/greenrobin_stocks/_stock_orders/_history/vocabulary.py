@@ -169,7 +169,7 @@ def list_stock_orders(
 
 
 def list_order_items(
-    state: ClientState, accounts: Sequence[str] | None, *, start_date: str | None = None
+    state: ClientState, accounts: Sequence[str], *, start_date: str | None = None
 ) -> Routine[list[tuple[tuple[str, ...], JSONValue]]]:
     """Read every page of the stock orders list of ``accounts``, each order as Robinhood sent it.
 
@@ -180,8 +180,7 @@ def list_order_items(
 
     Args:
         state: The client's state.
-        accounts: The account numbers, each in the listing's spelling, in the order given;
-            ``None`` sends one request with no account filter, the stock export's read.
+        accounts: The account numbers, each in the listing's spelling, in the order given.
         start_date: Only orders updated at or after it, as ``check_instant`` writes it.
 
     Returns:
@@ -196,23 +195,13 @@ def list_order_items(
             hosts.
     """
     items: list[tuple[tuple[str, ...], JSONValue]] = []
-    for batch in _batches(accounts):
-        params = {} if batch is None else {"account_numbers": ",".join(batch)}
+    for first in range(0, len(accounts), ACCOUNTS_PER_REQUEST):
+        batch = tuple(accounts[first : first + ACCOUNTS_PER_REQUEST])
+        params = {"account_numbers": ",".join(batch)}
         if start_date is not None:
             params["updated_at[gte]"] = start_date
-        page_items = yield from paginate(state, ORDERS_URL, params=params or None)
-        items += [(tuple(batch or ()), item) for item in page_items]
+        items += [(batch, item) for item in (yield from paginate(state, ORDERS_URL, params=params))]
     return items
-
-
-def _batches(accounts: Sequence[str] | None) -> list[Sequence[str] | None]:
-    """Split ``accounts`` into requests of at most ``ACCOUNTS_PER_REQUEST``; ``None`` is one."""
-    if accounts is None:
-        return [None]
-    return [
-        accounts[first : first + ACCOUNTS_PER_REQUEST]
-        for first in range(0, len(accounts), ACCOUNTS_PER_REQUEST)
-    ]
 
 
 def by_account_asked(

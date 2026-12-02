@@ -2,8 +2,9 @@
 
 The document payloads are copies of the committed page under ``fixtures/``, with made-up
 ids, account numbers and types put over its values; the downloaded PDFs are synthetic
-bytes. The URLs are written out here, apart from the library's own, so a test pins the
-URL a call sends to.
+bytes. The account listing every document read starts with is the selection tests' copied
+listing, renumbered. The URLs are written out here, apart from the library's own, so a test
+pins the URL a call sends to.
 """
 
 import copy
@@ -20,6 +21,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RequestTimeoutError,
 )
+from tests.accounts.selection import support as selection
 from tests.conftest import API, HttpMock
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -30,6 +32,9 @@ ACCOUNT_A = "123456789"
 ACCOUNT_B = "987654321"
 # A synthetic account number holding letters, for the letter-case comparison.
 ACCOUNT_LETTERS = "5QR90001"
+
+# The account listing's request, as ``sent`` writes it.
+LISTING = f"GET {selection.ACCOUNTS}?default_to_all_accounts=true&include_multiple_individual=true"
 
 ID_1 = "d0c00000-0000-4000-8000-000000000001"
 ID_2 = "d0c00000-0000-4000-8000-000000000002"
@@ -68,6 +73,20 @@ OFF_HOST_URLS: list[Any] = [
 def fixture_page() -> dict[str, Any]:
     """The committed document page, as a fresh copy."""
     return json.loads((FIXTURES / "get_documents" / "001.json").read_text())
+
+
+# The account the committed document names, read from the fixture.
+RECORDED_ACCOUNT: str = fixture_page()["results"][0]["account"].split("/")[-2]
+
+
+def answer_listing(http: HttpMock, *numbers: str) -> None:
+    """Answer the account listing with one entry per number, the first marked as the default."""
+    default, other, _ = selection.entries()
+    entries = [
+        selection.renumbered(default if index == 0 else other, number)
+        for index, number in enumerate(numbers)
+    ]
+    http.get(selection.ACCOUNTS, query=selection.LISTING_QUERY, json=selection.page(*entries))
 
 
 def account_url(number: str) -> str:
@@ -113,8 +132,15 @@ def page_link(number: int) -> str:
     return f"{DOCUMENTS_URL}?cursor={number}"
 
 
-def register_pages(http: HttpMock, *pages: list[dict[str, Any]]) -> None:
-    """Register the list's pages, each page's ``next`` linking to the following one."""
+def register_pages(
+    http: HttpMock, *pages: list[dict[str, Any]], listed: tuple[str, ...] = (ACCOUNT_A,)
+) -> None:
+    """Register the listing of ``listed``, then the list's pages, each linking to the next.
+
+    The listing's first number is its default; an empty ``listed`` registers no listing.
+    """
+    if listed:
+        answer_listing(http, *listed)
     for index, results in enumerate(pages, start=1):
         following = page_link(index + 1) if index < len(pages) else None
         query = {} if index == 1 else {"cursor": str(index)}
