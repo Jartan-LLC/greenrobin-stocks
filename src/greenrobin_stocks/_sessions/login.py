@@ -40,12 +40,13 @@ does (``renewal``'s module docstring, step 2).
 
 The token login builds the session from the tokens the caller holds and sends nothing.
 
-The full login posts the credentials to the token endpoint. A 403 naming a verification
-workflow runs the verification, then the re-login: post the login again after each of
-``RELOGIN_WAITS``, the next only while Robinhood answers it "still processing". Every
-request goes through the request path, unhooked; a failure propagates as it raised. Each
-decision on a refusal is taken in its ``except`` clause and acted on after the ``try``, so
-the slot's own exceptions chain nothing.
+The full login posts the credentials to the token endpoint, with no ``Authorization`` from the
+session or the httpx2 client's default headers. A 403 naming a verification workflow runs the
+verification, then the re-login: post the login again after each of ``RELOGIN_WAITS``, the
+next only while Robinhood answers it "still processing". Every request goes through the
+request path, unhooked; a failure propagates as it raised. Each decision on a refusal is taken
+in its ``except`` clause and acted on after the ``try``, so the slot's own exceptions chain
+nothing.
 
 Records go to this module's logger: a WARNING when no CAPTCHA token is given, one when the
 session can't be saved, and one when a token login replaces a session file that records a
@@ -429,7 +430,14 @@ def _send_login(state: ClientState, body: JSONValue) -> Routine[Answer | Refusal
     try:
         return (
             yield from exchange(
-                state, "POST", wire.TOKEN_URL, params=None, json=body, data=None, hooked=False
+                state,
+                "POST",
+                wire.TOKEN_URL,
+                params=None,
+                json=body,
+                data=None,
+                hooked=False,
+                authorized=False,
             )
         )
     except RequestRefusedError as refused:

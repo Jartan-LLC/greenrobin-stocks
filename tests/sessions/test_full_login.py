@@ -63,6 +63,7 @@ pytestmark = pytest.mark.unit
 
 LOGGER = "greenrobin_stocks._sessions.login"
 FIRST_ACCESS_TOKEN = "acc-First1"  # noqa: S105 -- synthetic
+CALLER_AUTHORIZATION = "Bearer acc-Caller5"
 DEVICE_TOKEN_LAYOUT = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
@@ -180,6 +181,27 @@ def test_a_guarded_call_after_the_login_carries_its_authorization(
     assert logged_out_client.get_guarded() == {"ok": True}
 
     assert http.calls[-1].request.headers["Authorization"] == f"Bearer {PLANTED_ACCESS_TOKEN}"
+
+
+# The login request carries no Authorization, not even the httpx2 client's default one
+
+
+def test_the_login_request_carries_no_authorization_from_the_httpx2_clients_defaults(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock
+) -> None:
+    # GIVEN an httpx2 client whose default headers hold an Authorization
+    harness_run.client._state.http.headers["Authorization"] = CALLER_AUTHORIZATION
+    http.post(TOKEN_URL, json=token_answer())
+    http.get(GUARDED_URL, json={"ok": True})
+
+    # WHEN the caller logs in, then makes a guarded call
+    logged_out_client.login(USERNAME, PLANTED_PASSWORD)
+    logged_out_client.get_guarded()
+
+    # THEN the login request carries none, and the guarded call carries the login's
+    login_post, guarded = (call.request for call in http.calls)
+    assert "Authorization" not in login_post.headers
+    assert guarded.headers["Authorization"] == f"Bearer {PLANTED_ACCESS_TOKEN}"
 
 
 # The re-login waits

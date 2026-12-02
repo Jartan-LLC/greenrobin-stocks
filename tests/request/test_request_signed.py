@@ -118,6 +118,20 @@ def test_a_signed_request_of_a_logged_in_client_carries_no_authorization_and_cal
     assert "Authorization" in client._state.headers()
 
 
+def test_a_signed_request_with_authorized_false_is_sent_with_hooked_left_at_its_default(
+    client: Client, http: HttpMock
+):
+    # A signed request calls no hook, so authorized=False needs no hooked=False.
+    http.get(ACCOUNTS, json=DATA)
+    hook = hooked(client, http)
+
+    assert signed(client, "GET", ACCOUNTS, RecordingSigner(), authorized=False) == DATA
+
+    (call,) = http.calls
+    assert "Authorization" not in call.request.headers
+    assert hook.records == []
+
+
 def test_a_caller_built_clients_own_authorization_is_not_sent_either(
     harness_run: HarnessRun, client: Client, http: HttpMock
 ):

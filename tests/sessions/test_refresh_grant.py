@@ -175,7 +175,7 @@ def test_a_refused_stored_session_is_refreshed_once_and_logged_in_from_it(
     )
 
 
-def test_the_refresh_carries_the_authorization_of_the_token_robinhood_refused(
+def test_the_refresh_after_robinhood_refused_the_stored_token_carries_no_authorization(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
     # GIVEN a stored session whose check is refused, and a refresh Robinhood accepts
@@ -186,10 +186,11 @@ def test_the_refresh_carries_the_authorization_of_the_token_robinhood_refused(
     # WHEN the caller logs in
     logged_out_client.login()
 
-    # THEN the refresh is sent with the refused token's Authorization, as 3.4.16 sent it; a
-    # refresh sent without it is a change to make on purpose
+    # THEN the check carried the stored token, and the refresh carries no Authorization
     assert requests_sent(http) == [CHECK, TOKEN_POST]
-    assert http.calls[1].request.headers["Authorization"] == f"Bearer {PLANTED_ACCESS_TOKEN}"
+    check, refresh = (call.request for call in http.calls)
+    assert check.headers["Authorization"] == f"Bearer {PLANTED_ACCESS_TOKEN}"
+    assert "Authorization" not in refresh.headers
 
 
 def test_a_four_key_file_s_first_refresh_writes_all_seven_keys(
@@ -224,6 +225,7 @@ def test_a_refresh_only_file_with_a_device_token_is_refreshed_at_login_with_no_c
 
     assert requests_sent(http) == [TOKEN_POST]
     assert sent(http.calls[0])[2] == expected_refresh_body()
+    assert "Authorization" not in http.calls[0].request.headers
     assert logged_out_client.get_login_state().kind is LoginKind.STORED_SESSION
     assert_sample_carries(logged_out_client, http, NEW_ACCESS_TOKEN)
 

@@ -504,6 +504,10 @@ what to change.
   `next` or `results` raised `KeyError` (#49)
 - A form-encoded POST is labelled as a form. Before, it could go out labelled
   `application/json` (#52)
+- `refresh_token()` sends the refresh with no `Authorization` header. Before,
+  `robin_stocks.robinhood.authentication.refresh_token` sent the session's access token with
+  it, and a refresh carrying an access token Robinhood had refused failed when tried on
+  2026-12-01
 - The session file is readable only by you (mode 0600) after every write, in a directory the
   library creates 0700. Before, an existing file kept its mode and the directory was created
   0755 (#67)
