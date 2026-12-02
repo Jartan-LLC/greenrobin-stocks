@@ -48,13 +48,10 @@ class SyncMethods(SyncCore):
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
-        As of December 2026, Robinhood's support article on options Level 3
-        (https://robinhood.com/us/en/support/articles/advanced-options-strategies/) puts spreads,
-        straddles and strangles at Level 3, and makes Level 3 available in margin accounts, not in
-        cash accounts or Robinhood Retirement. ``load_account_profile(account_number=...)`` gives an
-        account's options level (``effective_option_level``, ``"option_level_3"`` at Level 3) and
-        its ``type`` (``"margin"`` for a margin account). The library sends a spread as given,
-        whatever the account's level.
+        The library sends a spread as given, without checking the account's options level;
+        ``load_account_profile(account_number=...)`` gives that level as
+        ``effective_option_level``. The Limitations page's "Option spread orders" section gives the
+        level Robinhood requires for spreads.
 
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
@@ -306,13 +303,10 @@ class AsyncMethods(AsyncCore):
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
-        As of December 2026, Robinhood's support article on options Level 3
-        (https://robinhood.com/us/en/support/articles/advanced-options-strategies/) puts spreads,
-        straddles and strangles at Level 3, and makes Level 3 available in margin accounts, not in
-        cash accounts or Robinhood Retirement. ``load_account_profile(account_number=...)`` gives an
-        account's options level (``effective_option_level``, ``"option_level_3"`` at Level 3) and
-        its ``type`` (``"margin"`` for a margin account). The library sends a spread as given,
-        whatever the account's level.
+        The library sends a spread as given, without checking the account's options level;
+        ``load_account_profile(account_number=...)`` gives that level as
+        ``effective_option_level``. The Limitations page's "Option spread orders" section gives the
+        level Robinhood requires for spreads.
 
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
