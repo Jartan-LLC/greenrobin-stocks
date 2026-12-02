@@ -95,6 +95,20 @@ def test_a_request_with_authorized_false_keeps_the_cookie(
     assert http.calls[0].request.headers["Cookie"] == f"{name}={value}"
 
 
+def test_the_retry_of_a_get_answered_429_goes_without_authorization_too(
+    harness_run: HarnessRun, client: Client, http: HttpMock
+):
+    http.get(URL, status=429, headers={"Retry-After": "1"})
+    http.get(URL, json={"ok": True})
+
+    assert client._run(send_unauthorized(client._state, "GET")) == {"ok": True}
+
+    assert harness_run.clock.waits == [1.0]
+    assert len(http.calls) == 2
+    for call in http.calls:
+        assert "Authorization" not in call.request.headers
+
+
 # The built request differs from the default one by its Authorization only
 
 
