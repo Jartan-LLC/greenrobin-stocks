@@ -49,6 +49,13 @@ compared. On every span of the default account, each point's
 `dollar_value_for_rate_of_return.amount` matched its `dollar_value.amount` to the cent. Whether
 the amounts include event-contract positions is unknown.
 
+### Tax lots of one order
+
+[`get_closed_tax_lots`](project:#greenrobin_stocks.Client.get_closed_tax_lots) has not yet read
+lots in a live check. Robinhood refuses it for some orders (the method says which). The library
+sends the read for any order; a refusal raises
+[`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError).
+
 ### Prices at or below $0.01
 
 Which increments Robinhood accepts for these prices is unknown. Until a live check shows

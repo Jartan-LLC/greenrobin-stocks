@@ -302,6 +302,24 @@ def test_order_lots_with_a_listed_default_number_failing_the_rule_send_no_tax_lo
     assert sent(http) == [LISTING_REQUEST]
 
 
+# Robinhood's answer when the order's lots weren't chosen (first-in-first-out, or none).
+UNCHOSEN_LOTS = ["non-supported order tax selection type for order"]
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+def test_an_order_whose_lots_werent_chosen_is_refused_after_the_one_read(
+    client: Client, http: HttpMock, read: OrderRead
+):
+    method, kind = read
+    http.get(order_lots_url(kind), query=order_lot_query(SECOND), status=400, json=UNCHOSEN_LOTS)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        getattr(client, method)(ORDER_ID, account_number=SECOND)
+
+    assert (raised.value.status, raised.value.body) == (400, UNCHOSEN_LOTS)
+    assert sent(http) == [order_lots_request(kind, SECOND)]
+
+
 def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
     entry = selected_lot(1)
     answer_pages(http, order_lots_url("selected"), [entry], **order_lot_query(SECOND))

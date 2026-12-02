@@ -331,6 +331,9 @@ class SyncMethods(SyncCore):
     ) -> list[SelectedTaxLot]:
         """Read the tax lots one sell order selected, reading every page.
 
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
+
         Args:
             order_id: The order's id.
             account_number: The account's number, or ``None`` for the default account.
@@ -351,6 +354,8 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_order_lots(self._state, order_id, account_number, SelectedTaxLot))
@@ -362,7 +367,10 @@ class SyncMethods(SyncCore):
         """Read the tax lots one sell order closed, reading every page.
 
         Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
-        settles. No response from this endpoint has been checked yet.
+        settles. No answer holding lots has been read live from this endpoint yet.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -384,6 +392,8 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))
@@ -678,6 +688,9 @@ class AsyncMethods(AsyncCore):
     ) -> list[SelectedTaxLot]:
         """Read the tax lots one sell order selected, reading every page.
 
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
+
         Args:
             order_id: The order's id.
             account_number: The account's number, or ``None`` for the default account.
@@ -698,6 +711,8 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(
@@ -711,7 +726,10 @@ class AsyncMethods(AsyncCore):
         """Read the tax lots one sell order closed, reading every page.
 
         Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
-        settles. No response from this endpoint has been checked yet.
+        settles. No answer holding lots has been read live from this endpoint yet.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -733,6 +751,8 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))
