@@ -1,4 +1,7 @@
-"""The account-number check, the default rule and ``DefaultAccountError``: pure, no request."""
+"""The account-number check, the listing match, the default rule and ``DefaultAccountError``.
+
+Each is pure: no case sends a request.
+"""
 
 from collections.abc import Callable
 from decimal import Decimal
@@ -12,7 +15,11 @@ from greenrobin_stocks import (
     GreenrobinStocksError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._accounts._selection import check_account_number, default_account
+from greenrobin_stocks._accounts._selection import (
+    check_account_number,
+    default_account,
+    listed_entries,
+)
 from greenrobin_stocks._accounts._selection.rules import _is_marked
 from greenrobin_stocks._models.base import build
 
@@ -21,6 +28,8 @@ pytestmark = pytest.mark.unit
 TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits"
 VALUE_MESSAGE = "account_number must be a non-empty string of ASCII letters and digits only"
 MARKER_MESSAGE = "Account.is_default: expected true or false"
+UNLISTED_MESSAGE = "account_number isn't one of the accounts Robinhood lists for this login"
+CASE_MESSAGE = "account_number matches more than one listed account when letter case is ignored"
 
 
 def account(number: str, marker: object = False, **fields: object) -> dict[str, Any]:
@@ -201,6 +210,123 @@ def test_the_marker_is_read_as_the_account_model_reads_it(entry: Any):
     expected = outcome(lambda: build(Account, entry).is_default is True)
 
     assert outcome(lambda: _is_marked(entry)) == expected
+
+
+# listed_entries
+
+
+def test_an_exact_match_returns_the_entry_as_received():
+    entry = account("5QR12345")
+
+    matched = listed_entries([account("5QR00001"), entry], "5QR12345")
+
+    assert matched == (entry,)
+    assert matched[0] is entry
+
+
+def test_every_entry_holding_the_number_is_returned_in_listed_order():
+    first, other, second = account("5QR12345", True), account("5QR00001"), account("5QR12345")
+
+    matched = listed_entries([first, other, second], "5QR12345")
+
+    assert len(matched) == 2
+    assert matched[0] is first
+    assert matched[1] is second
+
+
+def test_a_number_in_another_letter_case_returns_the_listed_entry():
+    entry = account("5QR12345")
+
+    matched = listed_entries([account("5QR00001"), entry], "5qr12345")
+
+    assert matched == (entry,)
+    assert matched[0] is entry
+
+
+def test_an_exact_match_wins_over_an_entry_differing_only_in_case():
+    exact, other_case = account("5qr12345"), account("5QR12345")
+
+    matched = listed_entries([other_case, exact], "5qr12345")
+
+    assert matched == (exact,)
+    assert matched[0] is exact
+
+
+def test_two_spellings_differing_only_in_case_raise_without_an_exact_match():
+    entries = [account("5qr12345"), account("5QR12345")]
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
+        listed_entries(entries, "5Qr12345")
+
+    assert str(raised.value) == CASE_MESSAGE
+
+
+def test_a_listed_number_matching_only_outside_ascii_never_matches():
+    # GIVEN a listed number whose KELVIN SIGN lower-cases to the given number's ASCII "k"
+    entries = [account("5QR1234\u212a"), account("5QR00001")]
+
+    # THEN it isn't matched, so it can never be sent
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
+        listed_entries(entries, "5qr1234k")
+
+    assert str(raised.value) == UNLISTED_MESSAGE
+
+
+def test_an_entry_with_a_null_number_is_skipped():
+    entry = account("5QR12345")
+
+    assert listed_entries([{"account_number": None}, {}, entry], "5QR12345") == (entry,)
+
+
+@pytest.mark.parametrize(
+    ("entry", "message"),
+    [
+        pytest.param(None, "Account: expected a JSON object", id="entry-null"),
+        pytest.param("account", "Account: expected a JSON object", id="entry-text"),
+        pytest.param({"account_number": 5}, "Account.account_number: expected a string", id="int"),
+        pytest.param(
+            {"account_number": ["5QR12345"]}, "Account.account_number: expected a string", id="list"
+        ),
+    ],
+)
+def test_an_unreadable_entry_raises_wherever_it_is_listed(entry: Any, message: str):
+    # GIVEN the matching entry first, so only reading the later one fails
+    entries = [account("5QR12345"), entry]
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        listed_entries(entries, "5QR12345")
+
+    assert str(raised.value) == message
+
+
+def test_an_unlisted_number_raises_naming_neither_number():
+    entries = [account("5QR00001"), account("5QR00002")]
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
+        listed_entries(entries, "5QR12345")
+
+    assert str(raised.value) == UNLISTED_MESSAGE
+    assert "5QR" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("value", "error", "message"),
+    [
+        pytest.param(12345, TypeError, TYPE_MESSAGE, id="int"),
+        pytest.param(None, TypeError, TYPE_MESSAGE, id="none"),
+        pytest.param("", ValueError, VALUE_MESSAGE, id="empty"),
+        pytest.param("../orders", ValueError, VALUE_MESSAGE, id="path"),
+        pytest.param("5qr1234\u212a", ValueError, VALUE_MESSAGE, id="kelvin-sign"),
+    ],
+)
+def test_a_malformed_number_raises_before_any_entry_is_read(
+    value: object, error: type[Exception], message: str
+):
+    # GIVEN a listing whose only entry can't be read, so reading it would raise instead
+    with pytest.raises(error) as raised:
+        listed_entries([None], value)
+
+    assert str(raised.value) == message
 
 
 # DefaultAccountError

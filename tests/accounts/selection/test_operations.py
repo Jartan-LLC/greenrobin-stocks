@@ -19,6 +19,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._accounts._selection import (
     list_account_entries,
     list_accounts,
+    listed_account_number,
     read_account,
     read_portfolio,
     resolve_account,
@@ -34,6 +35,7 @@ from tests.accounts.selection.support import (
     PAGE_2_REQUEST,
     PORTFOLIOS,
     SECOND,
+    THIRD,
     URLS,
     account_request,
     answer_listing,
@@ -44,9 +46,11 @@ from tests.accounts.selection.support import (
     page,
     portfolio,
     portfolio_request,
+    renumbered,
     sent,
 )
 from tests.conftest import HttpMock
+from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
 
@@ -267,6 +271,99 @@ def test_resolve_account_number_refuses_a_bad_number(
         client._run(resolve_account_number(client._state, value))
 
     assert http.calls == []
+
+
+# listed_account_number
+
+# A listed number holding letters, for the letter-case cases.
+LETTERED = "5QR00002"
+UNLISTED = "900000009"
+
+
+def lettered() -> list[dict[str, Any]]:
+    """The listing with the second account renumbered ``LETTERED``."""
+    first, second, third = entries()
+    return [first, renumbered(second, LETTERED), third]
+
+
+def test_listed_account_number_without_a_number_is_the_defaults(client: Client, http: HttpMock):
+    answer_listing(http, default_last())
+
+    assert client._run(listed_account_number(client._state)) == DEFAULT
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize(
+    "markers",
+    [pytest.param((False, False, False), id="none"), pytest.param((True, True, False), id="two")],
+)
+def test_listed_account_number_raises_for_an_undeterminable_default(
+    client: Client, http: HttpMock, markers: tuple[bool, ...]
+):
+    answer_listing(http, marked(*markers))
+
+    with pytest.raises(DefaultAccountError):
+        client._run(listed_account_number(client._state))
+
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize(
+    "given", [pytest.param(LETTERED, id="as-listed"), pytest.param("5qr00002", id="other-case")]
+)
+def test_listed_account_number_gives_the_listings_spelling_after_one_listing_read(
+    client: Client, http: HttpMock, given: str
+):
+    answer_listing(http, lettered())
+
+    assert client._run(listed_account_number(client._state, given)) == LETTERED
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_listed_account_number_refuses_an_unlisted_number_after_the_listing_read(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, entries())
+
+    with leak_check(UNLISTED, *NUMBERS), pytest.raises(ValueError) as raised:  # noqa: PT011
+        client._run(listed_account_number(client._state, UNLISTED))
+
+    assert (
+        str(raised.value)
+        == "account_number isn't one of the accounts Robinhood lists for this login"
+    )
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [*REFUSED, pytest.param("AB 12", ValueError, id="space")],
+)
+def test_listed_account_number_refuses_a_malformed_number_before_sending(
+    client: Client, http: HttpMock, value: Any, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^account_number must be "):
+        client._run(listed_account_number(client._state, value))
+
+    assert http.calls == []
+
+
+def test_listed_account_number_reads_past_another_accounts_unreadable_value(
+    client: Client, http: HttpMock
+):
+    first, second, third = entries()
+    answer_listing(http, [first, edited(second, cash="abc", is_default="yes"), third])
+
+    assert client._run(listed_account_number(client._state, THIRD)) == THIRD
+
+
+def test_listed_account_number_without_a_number_reads_no_other_accounts_number(
+    client: Client, http: HttpMock
+):
+    first, second, third = entries()
+    answer_listing(http, [first, edited(second, account_number=5), third])
+
+    assert client._run(listed_account_number(client._state)) == DEFAULT
 
 
 # read_portfolio

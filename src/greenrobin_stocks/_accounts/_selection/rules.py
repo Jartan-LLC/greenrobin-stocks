@@ -1,4 +1,7 @@
-"""The account-number checks, the default account and the order account: pure, sending nothing."""
+"""The account-number checks, the listing match, the default account and the order account.
+
+Each is pure: it sends nothing.
+"""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -7,6 +10,9 @@ from greenrobin_stocks._accounts._selection.errors import DefaultAccountError
 from greenrobin_stocks._accounts._selection.models import Account
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._request import JSONValue
+
+UNLISTED_MESSAGE = "account_number isn't one of the accounts Robinhood lists for this login"
+CASE_MESSAGE = "account_number matches more than one listed account when letter case is ignored"
 
 
 def check_account_number(value: object) -> str:
@@ -58,6 +64,61 @@ def account_number_of(account: Account) -> str:
         msg = "Account.account_number: expected a string of ASCII letters and digits"
         raise UnreadableFieldError(msg)
     return number
+
+
+def listed_entries(entries: Sequence[JSONValue], account_number: object) -> tuple[JSONValue, ...]:
+    """Return the listing entries matching ``account_number``, as received, in the listing's order.
+
+    An entry matches when its number equals ``account_number``; if none does, entries match
+    when their number equals it ignoring ASCII letter case. Only a listed number of ASCII
+    letters and digits is compared, so every match holds the listing's spelling of one number.
+
+    Args:
+        entries: Every entry of the listing, as received.
+        account_number: The caller's ``account_number``.
+
+    Returns:
+        The matching entries, unchanged and unbuilt; never empty.
+
+    Raises:
+        TypeError: ``account_number`` isn't a ``str``.
+        ValueError: ``account_number`` isn't ASCII letters and digits, matches no entry, or
+            matches entries whose numbers differ only in letter case.
+        UnreadableFieldError: An entry isn't a JSON object, or its ``account_number`` isn't
+            a string.
+    """
+    wanted = check_account_number(account_number)
+    numbered = [(entry, listed_number(entry)) for entry in entries]
+    comparable = [
+        (entry, number)
+        for entry, number in numbered
+        if number is not None and is_account_number(number)
+    ]
+    matched = [(entry, number) for entry, number in comparable if number == wanted] or [
+        (entry, number) for entry, number in comparable if number.lower() == wanted.lower()
+    ]
+    if not matched:
+        raise ValueError(UNLISTED_MESSAGE)
+    if len({number for _, number in matched}) > 1:
+        raise ValueError(CASE_MESSAGE)
+    return tuple(entry for entry, _ in matched)
+
+
+def listed_number(entry: JSONValue) -> str | None:
+    """Read one listing entry's ``account_number`` as ``Account`` reads it, building nothing.
+
+    Raises:
+        UnreadableFieldError: ``entry`` isn't an object, or its number isn't a string; with
+            the message ``Account`` gives.
+    """
+    if not isinstance(entry, dict):
+        msg = "Account: expected a JSON object"
+        raise UnreadableFieldError(msg)
+    number = entry.get("account_number")
+    if number is None or isinstance(number, str):
+        return number
+    msg = "Account.account_number: expected a string"
+    raise UnreadableFieldError(msg)
 
 
 @dataclass(frozen=True)
