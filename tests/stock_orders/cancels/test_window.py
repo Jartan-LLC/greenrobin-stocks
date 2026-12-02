@@ -17,11 +17,13 @@ from greenrobin_stocks._stock_orders._cancels.window import window_start
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun
 from tests.stock_orders.cancels.support import (
+    ACCOUNT,
     BOUND,
     BOUNDED_QUERY,
     COPIES,
     FIXTURES,
     FULL_QUERY,
+    LISTING_READ,
     ORDERS_URL,
     bounded_read,
     cancel,
@@ -33,6 +35,7 @@ from tests.stock_orders.cancels.support import (
     page,
     requests,
 )
+from tests.stock_orders.history.fixtures import answer_listing
 
 pytestmark = pytest.mark.unit
 
@@ -140,30 +143,34 @@ def test_the_bound_is_utc_with_whole_seconds_and_a_z():
 def test_the_open_orders_read_sends_the_bound_from_the_default_clock(
     client: Client, http: HttpMock
 ):
-    http.get(ORDERS_URL, query={"updated_at[gte]": BOUND}, json=page())
+    answer_listing(http)
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page())
 
     assert client.get_all_open_stock_orders() == []
 
-    assert requests(http) == [bounded_read()]
+    assert requests(http) == [LISTING_READ, bounded_read()]
 
 
 def test_the_bound_follows_the_clients_clock(
     client: Client, http: HttpMock, harness_run: HarnessRun
 ):
     set_clock(harness_run.client._state, FakeClock(1_750_000_000.5))
-    http.get(ORDERS_URL, query={"updated_at[gte]": "2024-06-15T03:06:40Z"}, json=page())
+    query = {"account_numbers": ACCOUNT, "updated_at[gte]": "2024-06-15T03:06:40Z"}
+    answer_listing(http)
+    http.get(ORDERS_URL, query=query, json=page())
 
     client.get_all_open_stock_orders()
 
-    assert requests(http) == [bounded_read({"updated_at[gte]": "2024-06-15T03:06:40Z"})]
+    assert requests(http) == [LISTING_READ, bounded_read(query)]
 
 
 def test_cancel_all_reads_with_no_bound(client: Client, http: HttpMock):
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page())
 
     assert client.cancel_all_stock_orders() == []
 
-    assert requests(http) == [full_read()]
+    assert requests(http) == [LISTING_READ, full_read()]
 
 
 def old_open_stop() -> dict[str, Any]:
@@ -187,6 +194,7 @@ def test_an_open_stop_older_than_the_window_is_cancelled_by_cancel_all_and_not_l
     # the full read with it.
     stop = old_open_stop()
     assert stop["updated_at"] < BOUND
+    answer_listing(http)
     http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page())
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(stop))
     http.post(cancel_url(stop["id"]), json=cancel_answer())
@@ -196,7 +204,13 @@ def test_an_open_stop_older_than_the_window_is_cancelled_by_cancel_all_and_not_l
 
     assert listed == []
     assert [order.raw for order in cancelled] == [stop]
-    assert requests(http) == [bounded_read(), full_read(), cancel(stop["id"])]
+    assert requests(http) == [
+        LISTING_READ,
+        bounded_read(),
+        LISTING_READ,
+        full_read(),
+        cancel(stop["id"]),
+    ]
 
 
 # The copied fixtures

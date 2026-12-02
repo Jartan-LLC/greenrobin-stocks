@@ -69,7 +69,8 @@ def stock_export(
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
     account = _account_or_none(account_number)
     target = yield from blocking(csv_locator(directory, name))
-    items = yield from list_order_items(state, account_number=account)
+    read = yield from list_order_items(state, None if account is None else (account,))
+    items = [item for _, item in read]
     kept: list[tuple[StockOrder, StockKind]] = [
         (build(StockOrder, item), kind) for item in items if (kind := stock_kind(item)) is not None
     ]

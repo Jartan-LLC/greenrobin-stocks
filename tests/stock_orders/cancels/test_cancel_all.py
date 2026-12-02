@@ -32,6 +32,7 @@ from tests.sessions.renewal_support import refresh_posts
 from tests.stock_orders.cancels.support import (
     ACCOUNT,
     FULL_QUERY,
+    LISTING_READ,
     ORDERS_URL,
     PAGE_2_URL,
     REFUSAL_BODY,
@@ -52,6 +53,7 @@ from tests.stock_orders.cancels.support import (
     second_page,
     with_value,
 )
+from tests.stock_orders.history.fixtures import answer_listing
 
 pytestmark = pytest.mark.unit
 
@@ -60,6 +62,7 @@ def test_each_open_order_is_cancelled_once_in_read_order_and_returned_as_read(
     client: Client, http: HttpMock
 ):
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, *orders(3)[2:], second))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -69,15 +72,16 @@ def test_each_open_order_is_cancelled_once_in_read_order_and_returned_as_read(
     assert type(cancelled) is list
     assert all(isinstance(order, StockOrder) for order in cancelled)
     assert [order.raw for order in cancelled] == [first, second]
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 def test_no_open_order_sends_no_cancel(client: Client, http: HttpMock):
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(*orders(3)))
 
     assert client.cancel_all_stock_orders() == []
 
-    assert requests(http) == [full_read()]
+    assert requests(http) == [LISTING_READ, full_read()]
 
 
 # Only the open orders are read into models: a closed one the model can't read doesn't stop
@@ -90,6 +94,7 @@ def test_a_closed_order_the_model_cant_read_doesnt_stop_the_run(
 ):
     first, second = open_orders(2)
     closed = with_value(orders(3)[2], field, value)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, closed, second))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -97,7 +102,7 @@ def test_a_closed_order_the_model_cant_read_doesnt_stop_the_run(
     cancelled = client.cancel_all_stock_orders()
 
     assert [order.raw for order in cancelled] == [first, second]
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 def test_an_order_whose_cancel_is_empty_counts_as_closed_and_isnt_read(
@@ -105,13 +110,14 @@ def test_an_order_whose_cancel_is_empty_counts_as_closed_and_isnt_read(
 ):
     (first,) = open_orders(1)
     closed = with_value(with_value(orders(2)[1], "cancel", ""), "quantity", ["synthetic"])
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, closed))
     http.post(cancel_url(first["id"]), json=cancel_answer())
 
     cancelled = client.cancel_all_stock_orders()
 
     assert [order.raw for order in cancelled] == [first]
-    assert requests(http) == [full_read(), cancel(first["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"])]
 
 
 def assert_uncancelled(error: CancelAllError, records: list[object]) -> None:
@@ -131,6 +137,7 @@ def test_an_open_order_the_model_cant_read_is_counted_once_the_rest_are_cancelle
     two = second_page()
     unreadable = with_value(made_open(two["results"][0]), field, value)
     second = made_open(two["results"][1])
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=one)
     http.get(PAGE_2_URL, json=two)
     http.post(cancel_url(first["id"]), json=cancel_answer())
@@ -147,6 +154,7 @@ def test_an_open_order_the_model_cant_read_is_counted_once_the_rest_are_cancelle
         " read wasn't cancelled: cancel it in the Robinhood app"
     )
     assert requests(http) == [
+        LISTING_READ,
         full_read(),
         page_2_read(),
         cancel(first["id"]),
@@ -167,6 +175,7 @@ def test_an_item_not_known_to_be_closed_is_counted_as_unreadable_not_skipped(
     # Only an object whose cancel is absent, null or "" is skipped as closed; skipping anything
     # else could leave an open order working unseen and unreported.
     (first,) = open_orders(1)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json={"next": None, "results": [first, item]})
     http.post(cancel_url(first["id"]), json=cancel_answer())
 
@@ -175,12 +184,13 @@ def test_an_item_not_known_to_be_closed_is_counted_as_unreadable_not_skipped(
 
     assert raised.value.cancelled_ids == (first["id"],)
     assert_uncancelled(raised.value, [item])
-    assert requests(http) == [full_read(), cancel(first["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"])]
 
 
 def test_an_open_order_whose_ref_id_isnt_a_uuid_is_cancelled(client: Client, http: HttpMock):
     first, second = open_orders(2)
     with_value(first, "ref_id", "synthetic-ref")
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -188,7 +198,7 @@ def test_an_open_order_whose_ref_id_isnt_a_uuid_is_cancelled(client: Client, htt
     cancelled = client.cancel_all_stock_orders()
 
     assert [order.ref_id for order in cancelled] == ["synthetic-ref", second["ref_id"]]
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 FAILURES: list[Any] = [
@@ -210,6 +220,7 @@ def test_a_failed_cancel_is_named_after_every_cancel_is_sent(
     client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
 ):
     first, second, third = open_orders(3)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), **reply)
@@ -224,6 +235,7 @@ def test_a_failed_cancel_is_named_after_every_cancel_is_sent(
     )
     assert type(raised.value.__cause__) is error
     assert requests(http) == [
+        LISTING_READ,
         full_read(),
         cancel(first["id"]),
         cancel(second["id"]),
@@ -236,6 +248,7 @@ def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
 ):
     # Robinhood refuses the cancel of an order that filled after the open orders were read.
     first, second, third = open_orders(3)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
     http.post(cancel_url(first["id"]), status=400, json=REFUSAL_BODY)
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -261,6 +274,7 @@ def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
     for order in (first, second, third):
         assert order["id"] not in str(error)
     assert requests(http) == [
+        LISTING_READ,
         full_read(),
         cancel(first["id"]),
         cancel(second["id"]),
@@ -270,6 +284,7 @@ def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
 
 def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: HttpMock):
     first, second, third = open_orders(3)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
     http.post(cancel_url(first["id"]), body=httpx2.ReadTimeout("synthetic"))
     http.post(cancel_url(second["id"]), status=400, json=REFUSAL_BODY)
@@ -284,6 +299,7 @@ def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: 
     assert (error.status, error.body) == (None, None)
     assert str(error).endswith("2 of 3 cancels failed, the first with RequestTimeoutError")
     assert requests(http) == [
+        LISTING_READ,
         full_read(),
         cancel(first["id"]),
         cancel(second["id"]),
@@ -297,6 +313,7 @@ class UnmappedError(Exception):
 
 def test_an_error_that_isnt_a_request_failure_stops_the_run_at_once(client: Client, http: HttpMock):
     first, second, third = open_orders(3)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), body=UnmappedError("synthetic"))
@@ -305,13 +322,14 @@ def test_an_error_that_isnt_a_request_failure_stops_the_run_at_once(client: Clie
     with pytest.raises(UnmappedError):
         client.cancel_all_stock_orders()
 
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 def test_an_error_that_stops_the_run_notes_how_many_orders_had_each_outcome(
     client: Client, http: HttpMock
 ):
     cancelled, failed, stopped, untried, last = open_orders(5)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(cancelled, failed, stopped, untried, last))
     http.post(cancel_url(cancelled["id"]), json=cancel_answer())
     http.post(cancel_url(failed["id"]), status=400, json=REFUSAL_BODY)
@@ -330,6 +348,7 @@ def test_an_error_that_stops_the_run_notes_how_many_orders_had_each_outcome(
 
 def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http: HttpMock):
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
     http.post(cancel_url(first["id"]), body=UnmappedError("synthetic"))
 
@@ -351,6 +370,7 @@ def test_a_cancel_answered_401_is_resent_once_and_the_run_goes_on(client: Client
     hook = RecordingHook(http, unauthorized=renew)
     install_session_hook(client._state, hook)
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
     http.post(cancel_url(first["id"]), status=401, json={"detail": "synthetic"})
     http.post(cancel_url(first["id"]), json=cancel_answer())
@@ -360,6 +380,7 @@ def test_a_cancel_answered_401_is_resent_once_and_the_run_goes_on(client: Client
 
     assert [order.raw for order in cancelled] == [first, second]
     assert requests(http) == [
+        LISTING_READ,
         full_read(),
         cancel(first["id"]),
         cancel(first["id"]),
@@ -368,7 +389,7 @@ def test_a_cancel_answered_401_is_resent_once_and_the_run_goes_on(client: Client
     assert [record for record in hook.records if record[0] == "401"] == [
         ("401", SYNTHETIC_AUTHORIZATION)
     ]
-    assert http.calls[2].request.headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert http.calls[3].request.headers["Authorization"] == RENEWED_AUTHORIZATION
 
 
 def test_a_cancel_answered_401_twice_is_named_failed_after_two_posts(
@@ -376,6 +397,7 @@ def test_a_cancel_answered_401_twice_is_named_failed_after_two_posts(
 ):
     install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
     http.post(cancel_url(first["id"]), status=401, json={"detail": "synthetic"})
     http.post(cancel_url(first["id"]), status=401, json={"detail": "synthetic"})
@@ -391,6 +413,7 @@ def test_a_cancel_answered_401_twice_is_named_failed_after_two_posts(
     )
     assert raised.value.status == 401
     assert requests(http) == [
+        LISTING_READ,
         full_read(),
         cancel(first["id"]),
         cancel(first["id"]),
@@ -414,6 +437,7 @@ def test_a_refresh_answered_429_is_sent_once_and_every_cancel_fails(
     http.reset()
     # AND three open orders whose cancels are answered 401, and a refresh answered 429
     first, second, third = open_orders(3)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
     for order in (first, second, third):
         http.post(cancel_url(order["id"]), status=401, json={"detail": "synthetic"})
@@ -431,6 +455,7 @@ def test_a_refresh_answered_429_is_sent_once_and_every_cancel_fails(
     assert (error.cancelled_ids, error.failed_ids) == ((), (first["id"], second["id"], third["id"]))
     assert type(error.__cause__) is RetryLaterError
     assert [request for request in requests(http) if request[1] != sessions.TOKEN_URL] == [
+        LISTING_READ,
         full_read(),
         cancel(first["id"]),
         cancel(second["id"]),
@@ -441,10 +466,10 @@ def test_a_refresh_answered_429_is_sent_once_and_every_cancel_fails(
 def interrupting(
     http: HttpMock, interrupt: BaseException
 ) -> Callable[[ClientState], Routine[None]]:
-    """A pre-request call that raises ``interrupt`` once the read and the first cancel are sent."""
+    """A pre-request call that raises ``interrupt`` once the reads and the first cancel are sent."""
 
     def call(state: ClientState) -> Routine[None]:
-        if len(http.calls) == 2:  # the read and the first cancel
+        if len(http.calls) == 3:  # the listing, the orders read and the first cancel
             raise interrupt
         yield from ()
 
@@ -460,6 +485,7 @@ def test_an_interrupt_during_a_cancel_stops_the_run_with_no_note(
     interrupt = KeyboardInterrupt() if harness_run.kind == "Client" else asyncio.CancelledError()
     install_session_hook(client._state, RecordingHook(http, before=interrupting(http, interrupt)))
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -469,11 +495,12 @@ def test_an_interrupt_during_a_cancel_stops_the_run_with_no_note(
 
     assert raised.value is interrupt
     assert not hasattr(raised.value, "__notes__")
-    assert requests(http) == [full_read(), cancel(first["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"])]
 
 
 def test_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
     http.post(cancel_url(first["id"]), status=400, json=REFUSAL_BODY)
     http.post(cancel_url(second["id"]), status=400, json=REFUSAL_BODY)
@@ -489,6 +516,7 @@ def test_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock
 
 def test_a_cancel_answered_with_its_order_counts_as_cancelled(client: Client, http: HttpMock):
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
     http.post(cancel_url(first["id"]), json=dict(first, state="cancelled"))
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -496,7 +524,7 @@ def test_a_cancel_answered_with_its_order_counts_as_cancelled(client: Client, ht
     cancelled = client.cancel_all_stock_orders()
 
     assert [order.raw for order in cancelled] == [first, second]
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 def without_id(order: dict[str, Any]) -> dict[str, Any]:
@@ -527,6 +555,7 @@ def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
     client: Client, http: HttpMock, reply: object
 ):
     first, second, third = open_orders(3)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=reply)
@@ -547,6 +576,7 @@ def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
     )
     assert str(cause).endswith("; the cancel may have been accepted")
     assert requests(http) == [
+        LISTING_READ,
         full_read(),
         cancel(first["id"]),
         cancel(second["id"]),
@@ -555,13 +585,14 @@ def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
 
 
 def test_a_failed_read_raises_and_sends_no_cancel(client: Client, http: HttpMock):
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, status=500, json={"detail": "synthetic"})
 
     with pytest.raises(RequestRefusedError) as raised:
         client.cancel_all_stock_orders()
 
     assert raised.value.status == 500
-    assert requests(http) == [full_read()]
+    assert requests(http) == [LISTING_READ, full_read()]
 
 
 def test_an_open_order_without_id_is_counted_once_the_rest_are_cancelled(
@@ -571,6 +602,7 @@ def test_an_open_order_without_id_is_counted_once_the_rest_are_cancelled(
     # so a run refusing at it would already have cancelled nothing.
     first, second = open_orders(2)
     without_id = open_order_without_id()
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, without_id, second))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -585,7 +617,7 @@ def test_an_open_order_without_id_is_counted_once_the_rest_are_cancelled(
         f"Cancel-all failed: GET {ORDERS_URL}: 1 open order with an id or record that can't be"
         " read wasn't cancelled: cancel it in the Robinhood app"
     )
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 def test_open_orders_it_cant_cancel_are_added_to_a_failed_cancels_error(
@@ -594,6 +626,7 @@ def test_open_orders_it_cant_cancel_are_added_to_a_failed_cancels_error(
     first, second = open_orders(2)
     without_id = open_order_without_id()
     unreadable = with_value(made_open(orders(4)[3]), "quantity", ["synthetic"])
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, without_id, second, unreadable))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), status=400, json=REFUSAL_BODY)
@@ -613,13 +646,14 @@ def test_open_orders_it_cant_cancel_are_added_to_a_failed_cancels_error(
     )
     for order in (first, second, unreadable):
         assert order["id"] not in str(error)
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 def test_only_open_orders_it_cant_cancel_send_no_cancel_and_are_counted(
     client: Client, http: HttpMock
 ):
     without_id = open_order_without_id()
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(*orders(2), without_id))
 
     with pytest.raises(CancelAllError) as raised:
@@ -627,12 +661,13 @@ def test_only_open_orders_it_cant_cancel_send_no_cancel_and_are_counted(
 
     assert (raised.value.cancelled_ids, raised.value.failed_ids) == ((), ())
     assert_uncancelled(raised.value, [without_id])
-    assert requests(http) == [full_read()]
+    assert requests(http) == [LISTING_READ, full_read()]
 
 
 def test_an_order_it_cant_cancel_listed_twice_is_counted_once(client: Client, http: HttpMock):
     (first,) = open_orders(1)
     without_id = open_order_without_id()
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(without_id, first, dict(without_id)))
     http.post(cancel_url(first["id"]), json=cancel_answer())
 
@@ -640,13 +675,14 @@ def test_an_order_it_cant_cancel_listed_twice_is_counted_once(client: Client, ht
         client.cancel_all_stock_orders()
 
     assert_uncancelled(raised.value, [without_id])
-    assert requests(http) == [full_read(), cancel(first["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"])]
 
 
 def test_an_error_that_stops_the_run_notes_the_open_orders_it_couldnt_cancel(
     client: Client, http: HttpMock
 ):
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, open_order_without_id(), second))
     http.post(cancel_url(first["id"]), body=UnmappedError("synthetic"))
 
@@ -665,6 +701,7 @@ def test_an_error_that_stops_the_run_notes_the_open_orders_it_couldnt_cancel(
 
 def test_an_order_listed_twice_is_cancelled_and_returned_once(client: Client, http: HttpMock):
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, dict(first)))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -672,11 +709,12 @@ def test_an_order_listed_twice_is_cancelled_and_returned_once(client: Client, ht
     cancelled = client.cancel_all_stock_orders()
 
     assert [order.raw for order in cancelled] == [first, second]
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 def test_an_order_listed_twice_is_named_once_when_its_cancel_fails(client: Client, http: HttpMock):
     first, second = open_orders(2)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, dict(first)))
     http.post(cancel_url(first["id"]), status=400, json=REFUSAL_BODY)
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -688,7 +726,7 @@ def test_an_order_listed_twice_is_named_once_when_its_cancel_fails(client: Clien
         (second["id"],),
         (first["id"],),
     )
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 def test_an_open_order_id_the_order_id_check_refuses_is_counted_the_rest_are_cancelled(
@@ -708,6 +746,7 @@ def test_an_open_order_id_the_order_id_check_refuses_is_counted_the_rest_are_can
 
     monkeypatch.setattr(routines, "build_stock_order", build_with_an_unsafe_id)
     first, second, third = open_orders(3)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(third["id"]), json=cancel_answer())
@@ -718,7 +757,7 @@ def test_an_open_order_id_the_order_id_check_refuses_is_counted_the_rest_are_can
     error = raised.value
     assert (error.cancelled_ids, error.failed_ids) == ((first["id"], third["id"]), ())
     assert_uncancelled(error, [second])
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(third["id"])]
+    assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"]), cancel(third["id"])]
 
 
 # With an account_number, every open order read must name that account before any cancel
@@ -736,6 +775,7 @@ def in_account(order: dict[str, Any], account: str | None) -> dict[str, Any]:
 def test_open_orders_in_the_account_given_are_cancelled(client: Client, http: HttpMock):
     first, second = (in_account(order, ACCOUNT_URL) for order in open_orders(2))
     query = {"account_numbers": ACCOUNT}
+    answer_listing(http)
     http.get(ORDERS_URL, query=query, json=page(first, second))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -743,7 +783,12 @@ def test_open_orders_in_the_account_given_are_cancelled(client: Client, http: Ht
     cancelled = client.cancel_all_stock_orders(account_number=ACCOUNT)
 
     assert [order.raw for order in cancelled] == [first, second]
-    assert requests(http) == [full_read(query), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [
+        LISTING_READ,
+        full_read(query),
+        cancel(first["id"]),
+        cancel(second["id"]),
+    ]
 
 
 ELSEWHERE: list[Any] = [
@@ -765,6 +810,7 @@ def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_canc
     in_account(first, ACCOUNT_URL)
     in_account(second, account)
     query = {"account_numbers": ACCOUNT}
+    answer_listing(http)
     http.get(ORDERS_URL, query=query, json=page(first, second))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -775,10 +821,10 @@ def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_canc
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, second)
     assert str(error) == (
-        f"Unexpected answer: GET {ORDERS_URL}: an open order isn't in the account asked for;"
-        " no order was cancelled"
+        f"Unexpected answer: GET {ORDERS_URL}: an open order is of an account not asked for,"
+        " or names none; no order was cancelled"
     )
-    assert requests(http) == [full_read(query)]
+    assert requests(http) == [LISTING_READ, full_read(query)]
 
 
 @pytest.mark.parametrize("account", ELSEWHERE)
@@ -791,6 +837,7 @@ def test_an_order_with_no_id_outside_the_account_given_refuses_the_run(
     in_account(first, ACCOUNT_URL)
     without_id = in_account(open_order_without_id(), account)
     query = {"account_numbers": ACCOUNT}
+    answer_listing(http)
     http.get(ORDERS_URL, query=query, json=page(first, without_id))
     http.post(cancel_url(first["id"]), json=cancel_answer())
 
@@ -799,7 +846,7 @@ def test_an_order_with_no_id_outside_the_account_given_refuses_the_run(
 
     assert type(raised.value) is UnexpectedResponseError
     assert raised.value.body == without_id
-    assert requests(http) == [full_read(query)]
+    assert requests(http) == [LISTING_READ, full_read(query)]
 
 
 def test_an_order_outside_the_account_refuses_the_run_beside_one_it_cant_read(
@@ -809,6 +856,7 @@ def test_an_order_outside_the_account_refuses_the_run_beside_one_it_cant_read(
     unreadable = with_value(in_account(made_open(orders(4)[3]), ACCOUNT_URL), "quantity", [1])
     elsewhere = in_account(made_open(orders(5)[4]), f"{ACCOUNT_URL[:-1]}1/")
     query = {"account_numbers": ACCOUNT}
+    answer_listing(http)
     http.get(ORDERS_URL, query=query, json=page(first, unreadable, second, elsewhere))
     http.post(cancel_url(first["id"]), json=cancel_answer())
     http.post(cancel_url(second["id"]), json=cancel_answer())
@@ -818,20 +866,4 @@ def test_an_order_outside_the_account_refuses_the_run_beside_one_it_cant_read(
 
     assert type(raised.value) is UnexpectedResponseError
     assert raised.value.body == elsewhere
-    assert requests(http) == [full_read(query)]
-
-
-def test_with_no_account_given_open_orders_of_every_account_are_cancelled(
-    client: Client, http: HttpMock
-):
-    first, second = open_orders(2)
-    in_account(first, ACCOUNT_URL)
-    in_account(second, f"https://api.robinhood.com/accounts/{OTHER_ACCOUNT}/")
-    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
-    http.post(cancel_url(first["id"]), json=cancel_answer())
-    http.post(cancel_url(second["id"]), json=cancel_answer())
-
-    cancelled = client.cancel_all_stock_orders()
-
-    assert [order.raw for order in cancelled] == [first, second]
-    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+    assert requests(http) == [LISTING_READ, full_read(query)]

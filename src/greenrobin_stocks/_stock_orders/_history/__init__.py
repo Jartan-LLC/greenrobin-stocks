@@ -29,10 +29,16 @@ from greenrobin_stocks._stock_orders._history.vocabulary import (
     build_stock_order as build_stock_order,
 )
 from greenrobin_stocks._stock_orders._history.vocabulary import (
+    by_account_asked as by_account_asked,
+)
+from greenrobin_stocks._stock_orders._history.vocabulary import (
     list_order_items as list_order_items,
 )
 from greenrobin_stocks._stock_orders._history.vocabulary import (
     list_stock_orders as list_stock_orders,
+)
+from greenrobin_stocks._stock_orders._history.vocabulary import (
+    order_account_of_read as order_account_of_read,
 )
 from greenrobin_stocks._stock_orders._history.vocabulary import (
     order_of_reply as order_of_reply,

@@ -16,6 +16,7 @@ from typing import Any
 import httpx2
 import pytest
 
+from tests.accounts.selection import support as selection
 from tests.conftest import HttpMock
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -23,10 +24,6 @@ FIXTURES = Path(__file__).parent / "fixtures"
 API = "https://api.robinhood.com"
 ORDERS_URL = f"{API}/orders/"
 INSTRUMENTS_URL = f"{API}/instruments/"
-# Two synthetic account numbers.
-ACCOUNT_1 = "900000001"
-ACCOUNT_2 = "900000002"
-
 EMPTY_PAGE: dict[str, Any] = {"next": None, "previous": None, "results": []}
 
 
@@ -72,6 +69,14 @@ def placement_answer() -> dict[str, Any]:
 
 # The link page 1 gives to page 2, read from the fixtures.
 PAGE_2_URL: str = first_page()["next"]
+# The account every recorded order names, read from the fixtures: the listing's default here.
+RECORDED_ACCOUNT: str = first_order()["account"].split("/")[-2]
+# The orders read of the default account.
+DEFAULT_QUERY = {"account_numbers": RECORDED_ACCOUNT}
+# A listed number holding letters, for the letter-case cases.
+LETTERED = "5QR00002"
+# Thirteen synthetic account numbers, one more than a request names.
+THIRTEEN = tuple(f"9{n:08}" for n in range(1, 14))
 # The made-up instrument two of the recorded orders are on.
 GOOGL_ID = "beefcafe-0000-4000-8000-000000000002"
 ONE_ORDER_URL = f"{ORDERS_URL}{one_order()['id']}/"
@@ -152,12 +157,38 @@ def instrument_page_without_id() -> dict[str, Any]:
     return found
 
 
+def account_url(number: str) -> str:
+    """The URL Robinhood names account ``number`` by in an order's ``account``."""
+    return f"{API}/accounts/{number}/"
+
+
+def in_account(order: dict[str, Any], number: str | None) -> dict[str, Any]:
+    """``order`` with its ``account`` URL naming account ``number``, or null for ``None``."""
+    order["account"] = None if number is None else account_url(number)
+    return order
+
+
+def listed(*numbers: str) -> list[dict[str, Any]]:
+    """Copied listing entries numbered ``numbers``, in that order, the first marked as the default."""
+    default, other, _ = selection.entries()
+    return [
+        selection.renumbered(default if index == 0 else other, number)
+        for index, number in enumerate(numbers)
+    ]
+
+
 # Registering replies and reading requests
 
 
+def answer_listing(http: HttpMock, *numbers: str) -> None:
+    """Answer the account listing with one entry per number; the recorded account alone by default."""
+    entries = listed(*(numbers or (RECORDED_ACCOUNT,)))
+    http.get(selection.ACCOUNTS, query=selection.LISTING_QUERY, json=selection.page(*entries))
+
+
 def register_list(http: HttpMock, query: dict[str, str] | None = None) -> None:
-    """Answer the recorded two-page list: page 1 at ``query`` (none by default), then page 2."""
-    http.get(ORDERS_URL, query=query or {}, json=first_page())
+    """Answer the recorded two-page list: page 1 at ``query`` (the default's by default), then 2."""
+    http.get(ORDERS_URL, query=DEFAULT_QUERY if query is None else query, json=first_page())
     http.get(PAGE_2_URL, json=second_page())
 
 
@@ -170,8 +201,10 @@ def _request(method: str, url: httpx2.URL) -> tuple[str, str, dict[str, str]]:
     return method, f"{url.scheme}://{url.host}{url.path}", dict(url.params)
 
 
-# The two page requests of the recorded list, with no filter.
+LISTING_REQUEST = ("GET", selection.ACCOUNTS, selection.LISTING_QUERY)
+# The listing read, then the two page requests of the recorded list of the default account.
 LIST_REQUESTS: list[tuple[str, str, dict[str, str]]] = [
-    ("GET", ORDERS_URL, {}),
+    LISTING_REQUEST,
+    ("GET", ORDERS_URL, DEFAULT_QUERY),
     _request("GET", httpx2.URL(PAGE_2_URL)),
 ]

@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from decimal import Decimal
 from typing import Final
 
-from greenrobin_stocks._accounts import check_account_number
+from greenrobin_stocks._accounts import checked_account_numbers
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol
 from greenrobin_stocks._models.base import declared_fields
@@ -34,31 +34,41 @@ _VALUE_TYPES: Final[dict[str, type]] = {name: _value_type(hint) for name, hint i
 
 
 def find_orders(
-    state: ClientState, filters: Mapping[str, object], account_number: str | None = None
+    state: ClientState, filters: Mapping[str, object], account_number: object = None
 ) -> Routine[list[StockOrder]]:
     """Read the orders and keep, in order, those matching every filter.
 
     Every filter's name, every value but ``symbol``'s, and ``account_number`` are checked before
-    the first request; a ``symbol`` is resolved with one request before the list is read.
+    the first request; a ``symbol`` is resolved with one request before the account listing and
+    the list are read.
 
     Args:
         state: The client's state.
         filters: ``StockOrder`` field names, or ``symbol``, each with the value to match.
-        account_number: Only this account's orders, read with the list's account filter;
-            every account's when ``None``.
+        account_number: ``None`` for the default account, one number, or a sequence of them, read
+            with the list's account filter.
 
     Returns:
-        The matching orders, in list order; ``[]`` when none matches.
+        The matching orders, in the order of the accounts given, each account's records in
+        Robinhood's order; ``[]`` when none matches.
 
     Raises:
         ValueError: A name is neither a ``StockOrder`` field nor ``symbol``, ``symbol`` is empty
-            after trimming or holds a comma, or ``account_number`` isn't ASCII letters and digits.
+            after trimming or holds a comma, or ``account_number`` holds a number that isn't ASCII
+            letters and digits or is an empty sequence; after the listing read, a number isn't one
+            of the listed accounts, or matches two of them only when letter case is ignored.
         TypeError: A number field's value is a ``float``, a ``bool`` or another type the
-            numeric-input rule refuses, another field's value is neither ``None`` nor of the
-            field's declared type, a time field's ``datetime`` is naive, or ``symbol`` or
-            ``account_number`` isn't a ``str``.
+            numeric-input rule refuses, another field's value is neither ``None`` nor of the field's
+            declared type, a time field's ``datetime`` is naive, ``symbol`` isn't a ``str``, or
+            ``account_number`` isn't a ``str``, or a sequence of ``str``.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The symbol's instrument has no id.
+        DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+            several and marks none or several as the default.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; the instrument lookup's answer has no ``results`` list, more than one
+            instrument, or a result that isn't an object; or an order is of an account not
+            asked for, or names none.
     """
     unknown = [repr(name) for name in filters if name not in MATCHABLE]
     if unknown:
@@ -81,8 +91,7 @@ def find_orders(
             # equals an aware one, so the match would read as "none".
             msg = f"{name} must be a datetime with a time zone, not a naive datetime"
             raise TypeError(msg)
-    if account_number is not None:
-        check_account_number(account_number)
+    numbers = checked_account_numbers(account_number)
     instrument_id = None
     if "symbol" in wanted:
         symbol = typing.cast("str", wanted.pop("symbol"))
@@ -90,7 +99,7 @@ def find_orders(
         if instrument.id is None:
             raise IncompleteResponseError("id", subject=symbol)
         instrument_id = instrument.id.lower()
-    orders = yield from list_stock_orders(state, account_number=account_number)
+    orders = yield from list_stock_orders(state, numbers)
     return [
         order
         for order in orders

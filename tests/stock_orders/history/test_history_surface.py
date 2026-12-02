@@ -3,6 +3,7 @@
 import inspect
 import logging
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -11,20 +12,29 @@ import greenrobin_stocks
 from greenrobin_stocks import (
     AsyncClient,
     Client,
+    DefaultAccountError,
     IncompleteResponseError,
     LoginRequiredError,
     RequestFailedError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import Model, declared_fields
 from greenrobin_stocks._stock_orders import _history
 from greenrobin_stocks._stock_orders._history import models
+from greenrobin_stocks._stock_orders._history.vocabulary import ACCOUNTS_PER_REQUEST
+from tests.accounts.selection.support import ACCOUNTS
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised
-from tests.stock_orders.history.fixtures import ACCOUNT_1, ORDERS_URL, register_list
+from tests.stock_orders.history.fixtures import (
+    ORDERS_URL,
+    RECORDED_ACCOUNT,
+    answer_listing,
+    register_list,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -80,9 +90,16 @@ def test_the_history_takes_its_filters_keyword_only_with_default_none():
         assert parameters[name].default is None
 
 
+@pytest.mark.parametrize("name", ["get_all_stock_orders", "find_stock_orders"])
+def test_account_number_takes_one_number_or_a_sequence_of_them(name: str):
+    parameter = inspect.signature(getattr(Client, name)).parameters["account_number"]
+
+    assert parameter.annotation == str | Sequence[str] | None
+
+
 def test_a_filter_passed_by_position_raises_before_sending(client: Client, http: HttpMock):
     with pytest.raises(TypeError):
-        client.get_all_stock_orders(ACCOUNT_1)  # pyright: ignore[reportCallIssue] -- refused call
+        client.get_all_stock_orders(RECORDED_ACCOUNT)  # pyright: ignore[reportCallIssue] -- refused call
 
     assert http.calls == []
 
@@ -139,9 +156,26 @@ def test_find_stock_orders_raises_section_names_each_error_it_raises(
         LoginRequiredError,
         ValueError,
         TypeError,
+        DefaultAccountError,
         UnknownSymbolError,
         IncompleteResponseError,
         RequestFailedError,
+        UnexpectedResponseError,
+        UnreadableFieldError,
+    }
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_get_all_stock_orders_raises_section_names_each_error_it_raises(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert raised(cls.get_all_stock_orders) == {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        DefaultAccountError,
+        RequestFailedError,
+        UnexpectedResponseError,
         UnreadableFieldError,
     }
 
@@ -160,6 +194,15 @@ def test_get_stock_order_infos_raises_section_names_each_error_it_raises(
     }
 
 
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_the_history_docstring_states_the_accounts_per_request_the_constant_sets(
+    cls: type[Client] | type[AsyncClient],
+):
+    text = " ".join((cls.get_all_stock_orders.__doc__ or "").split())
+
+    assert f"up to {ACCOUNTS_PER_REQUEST} accounts are read with one request" in text
+
+
 # No records of the slot's own
 
 
@@ -167,6 +210,7 @@ def test_the_slot_logs_nothing_of_its_own(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
 ):
     caplog.set_level(logging.DEBUG)
+    answer_listing(http)
     register_list(http)
 
     client.get_all_stock_orders()
@@ -176,5 +220,8 @@ def test_the_slot_logs_nothing_of_its_own(
         client.find_stock_orders(stat="filled")
 
     assert [r for r in caplog.records if r.name.startswith("greenrobin_stocks._stock_orders")] == []
-    assert len(http.calls) == 2
-    assert str(http.calls[0].request.url) == ORDERS_URL
+    assert [str(call.request.url.copy_with(query=None)) for call in http.calls[:2]] == [
+        ACCOUNTS,
+        ORDERS_URL,
+    ]
+    assert len(http.calls) == 3

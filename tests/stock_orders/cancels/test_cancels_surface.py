@@ -3,6 +3,7 @@
 import inspect
 import logging
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -11,13 +12,16 @@ from greenrobin_stocks import (
     AsyncClient,
     CancelAllError,
     Client,
+    DefaultAccountError,
     LoginRequiredError,
     RequestFailedError,
     StockOrder,
     UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._stock_orders import _cancels
 from greenrobin_stocks._stock_orders._cancels.window import LOOKBACK_SECONDS
+from greenrobin_stocks._stock_orders._history.vocabulary import ACCOUNTS_PER_REQUEST
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
@@ -31,6 +35,7 @@ from tests.stock_orders.cancels.support import (
     open_orders,
     page,
 )
+from tests.stock_orders.history.fixtures import answer_listing
 
 pytestmark = pytest.mark.unit
 
@@ -51,9 +56,16 @@ CANCEL_RAISES: set[type[BaseException]] = {
     ValueError,
     RequestFailedError,
 }
+# The errors of a read that lists the accounts first and checks each order it builds.
+ACCOUNT_READ_RAISES: set[type[BaseException]] = {
+    DefaultAccountError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+}
 RAISES = {
+    "get_all_open_stock_orders": CANCEL_RAISES | ACCOUNT_READ_RAISES,
     "cancel_stock_order": CANCEL_RAISES,
-    "cancel_all_stock_orders": CANCEL_RAISES | {UnexpectedResponseError, CancelAllError},
+    "cancel_all_stock_orders": CANCEL_RAISES | ACCOUNT_READ_RAISES | {CancelAllError},
 }
 # Each Raises entry refused before a cancel is sent, with the sentence saying so.
 REFUSED_BEFORE_SENDING = {
@@ -64,8 +76,10 @@ REFUSED_BEFORE_SENDING = {
     },
     "cancel_all_stock_orders": {
         "LoginRequiredError": "; nothing is sent.",
-        "TypeError": "; nothing is sent.",
-        "ValueError": "; nothing is sent.",
+        "TypeError": "; no cancel is sent.",
+        "ValueError": "; no cancel is sent.",
+        "DefaultAccountError": "; no cancel is sent.",
+        "UnreadableFieldError": "; no cancel is sent.",
         "UnexpectedResponseError": "; no cancel is sent,",
         "RequestFailedError": "; no cancel is sent.",
     },
@@ -134,7 +148,7 @@ def test_the_account_methods_take_account_number_keyword_only_with_default_none(
     parameter = signature.parameters["account_number"]
     assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
     assert parameter.default is None
-    assert parameter.annotation == str | None
+    assert parameter.annotation == str | Sequence[str] | None
     assert signature.return_annotation == list[StockOrder]
 
 
@@ -161,6 +175,12 @@ def test_no_function_of_cancels_silences_a_size_rule():
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
 def test_the_docstring_states_the_window_the_constant_sets(name: str):
     assert f"the last {LOOKBACK_SECONDS // 86_400} days" in doc(Client, name)
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_the_docstring_states_the_accounts_per_request_the_constant_sets(cls: type, name: str):
+    assert f"up to {ACCOUNTS_PER_REQUEST} accounts are read with one request" in doc(cls, name)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -207,6 +227,7 @@ def test_cancels_logs_nothing_of_its_own(
 ):
     caplog.set_level(logging.DEBUG)
     (order,) = open_orders(1)
+    answer_listing(http)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(order))
     http.post(cancel_url(order["id"]), json=cancel_answer())
 
@@ -214,7 +235,7 @@ def test_cancels_logs_nothing_of_its_own(
     with pytest.raises(ValueError, match="order_id"):
         client.cancel_stock_order("a/b")
 
-    assert len(http.calls) == 2
+    assert len(http.calls) == 3
     assert caplog.records
     assert [r for r in caplog.records if r.name.startswith(_cancels.__name__)] == []
 

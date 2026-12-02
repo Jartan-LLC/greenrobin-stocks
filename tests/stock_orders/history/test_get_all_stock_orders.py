@@ -21,13 +21,16 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.stock_orders.history.fixtures import (
-    ACCOUNT_1,
+    DEFAULT_QUERY,
     EMPTY_PAGE,
     LIST_REQUESTS,
+    LISTING_REQUEST,
     ORDERS_URL,
     PAGE_2_URL,
+    RECORDED_ACCOUNT,
     UNREADABLE_FIELDS,
     all_orders,
+    answer_listing,
     first_order,
     first_page,
     page,
@@ -70,7 +73,8 @@ TIMESTAMP_FIELDS = ("created_at", "updated_at", "last_transaction_at")
 
 def test_the_first_order_reads_as_a_model_with_its_fields_kinds(client: Client, http: HttpMock):
     payload = first_order()
-    http.get(ORDERS_URL, query={}, json=page(first_order()))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(first_order()))
 
     orders = client.get_all_stock_orders()
 
@@ -101,7 +105,8 @@ def test_the_first_order_reads_as_a_model_with_its_fields_kinds(client: Client, 
 
 def test_the_orders_fills_and_notionals_read_as_nested_models(client: Client, http: HttpMock):
     payload = first_order()
-    http.get(ORDERS_URL, query={}, json=page(first_order()))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(first_order()))
 
     (order,) = client.get_all_stock_orders()
 
@@ -132,7 +137,8 @@ def test_every_record_keeps_its_payload_and_undeclared_keys_stay_in_raw(
     client: Client, http: HttpMock
 ):
     payload = first_order()
-    http.get(ORDERS_URL, query={}, json=page(first_order()))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(first_order()))
 
     (order,) = client.get_all_stock_orders()
 
@@ -149,6 +155,7 @@ def test_every_record_keeps_its_payload_and_undeclared_keys_stay_in_raw(
 def test_both_pages_are_read_in_order_with_only_the_two_page_requests(
     client: Client, http: HttpMock
 ):
+    answer_listing(http)
     register_list(http)
 
     orders = client.get_all_stock_orders()
@@ -170,7 +177,8 @@ def test_both_pages_are_read_in_order_with_only_the_two_page_requests(
 def test_a_failed_second_page_raises_with_no_partial_list(
     client: Client, http: HttpMock, reply: dict[str, object], error: type[Exception]
 ):
-    http.get(ORDERS_URL, query={}, json=first_page())
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=first_page())
     http.get(PAGE_2_URL, **reply)
 
     with pytest.raises(error) as raised:
@@ -183,13 +191,15 @@ def test_a_failed_second_page_raises_with_no_partial_list(
 
 
 def test_an_empty_list_reads_as_no_orders(client: Client, http: HttpMock):
-    http.get(ORDERS_URL, query={}, json=EMPTY_PAGE)
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=EMPTY_PAGE)
 
     assert client.get_all_stock_orders() == []
 
 
 def test_an_unreadable_field_raises_naming_the_model_and_field(client: Client, http: HttpMock):
-    http.get(ORDERS_URL, query={}, json=page(unreadable_order()))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(unreadable_order()))
 
     with pytest.raises(UnreadableFieldError) as raised:
         client.get_all_stock_orders()
@@ -205,7 +215,8 @@ def test_a_closed_order_the_model_cant_read_raises_with_no_partial_list(
     # Unlike the open-order reads, the history reads every order, so it doesn't skip one.
     closed = unfilled_cancelled_order()
     closed[field] = value
-    http.get(ORDERS_URL, query={}, json=page(first_order(), closed))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(first_order(), closed))
 
     with pytest.raises(UnreadableFieldError) as raised:
         client.get_all_stock_orders()
@@ -216,24 +227,26 @@ def test_a_closed_order_the_model_cant_read_raises_with_no_partial_list(
 def test_a_ref_id_that_isnt_a_uuid_reads_as_the_text_sent(client: Client, http: HttpMock):
     order = first_order()
     order["ref_id"] = "synthetic-ref"
-    http.get(ORDERS_URL, query={}, json=page(order))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(order))
 
     (found,) = client.get_all_stock_orders()
 
     assert found.ref_id == "synthetic-ref"
 
 
+DATED_QUERY = {**DEFAULT_QUERY, "updated_at[gte]": "2026-01-02"}
+
+
 @pytest.mark.parametrize(
     ("arguments", "query"),
     [
-        pytest.param({}, {}, id="no-filter"),
-        pytest.param({"account_number": ACCOUNT_1}, {"account_numbers": ACCOUNT_1}, id="account"),
+        pytest.param({}, DEFAULT_QUERY, id="no-filter"),
+        pytest.param({"account_number": RECORDED_ACCOUNT}, DEFAULT_QUERY, id="account"),
+        pytest.param({"start_date": "2026-01-02"}, DATED_QUERY, id="start-date"),
         pytest.param(
-            {"start_date": "2026-01-02"}, {"updated_at[gte]": "2026-01-02"}, id="start-date"
-        ),
-        pytest.param(
-            {"account_number": ACCOUNT_1, "start_date": "2026-01-02"},
-            {"account_numbers": ACCOUNT_1, "updated_at[gte]": "2026-01-02"},
+            {"account_number": RECORDED_ACCOUNT, "start_date": "2026-01-02"},
+            DATED_QUERY,
             id="both",
         ),
     ],
@@ -241,13 +254,14 @@ def test_a_ref_id_that_isnt_a_uuid_reads_as_the_text_sent(client: Client, http: 
 def test_the_filters_are_sent_as_given_and_nothing_else(
     client: Client, http: HttpMock, arguments: dict[str, str], query: dict[str, str]
 ):
+    answer_listing(http)
     register_list(http, query)
 
     orders = client.get_all_stock_orders(**arguments)
 
     assert len(orders) == 17
-    assert requests(http)[0] == ("GET", ORDERS_URL, query)
-    assert requests(http)[1:] == LIST_REQUESTS[1:]
+    assert requests(http)[:2] == [LISTING_REQUEST, ("GET", ORDERS_URL, query)]
+    assert requests(http)[2:] == LIST_REQUESTS[2:]
 
 
 BAD_ACCOUNT_NUMBERS = [
@@ -291,13 +305,14 @@ EASTERN = datetime.timezone(datetime.timedelta(hours=-5))
 def test_the_start_date_is_sent_as_a_utc_instant_or_the_str_given(
     client: Client, http: HttpMock, start_date: str | datetime.date, sent: str
 ):
-    register_list(http, {"updated_at[gte]": sent})
+    answer_listing(http)
+    register_list(http, {**DEFAULT_QUERY, "updated_at[gte]": sent})
 
     orders = client.get_all_stock_orders(start_date=start_date)
 
     assert len(orders) == 17
-    assert requests(http)[0] == ("GET", ORDERS_URL, {"updated_at[gte]": sent})
-    assert requests(http)[1:] == LIST_REQUESTS[1:]
+    assert requests(http)[1] == ("GET", ORDERS_URL, {**DEFAULT_QUERY, "updated_at[gte]": sent})
+    assert requests(http)[2:] == LIST_REQUESTS[2:]
 
 
 @pytest.mark.parametrize(
@@ -337,7 +352,8 @@ def test_completed_orders_give_what_the_export_needs_with_no_further_request(
         partly_filled_cancelled_order(),
         unfilled_cancelled_order(),
     )
-    http.get(ORDERS_URL, query={}, json=page(filled, partly, unfilled))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(filled, partly, unfilled))
 
     orders = client.get_all_stock_orders()
     kept = [o for o in orders if o.state == "filled" or (o.cumulative_quantity or 0) > 0]
@@ -364,4 +380,4 @@ def test_completed_orders_give_what_the_export_needs_with_no_further_request(
         assert isinstance(execution.timestamp, datetime.datetime)
         assert execution.quantity == Decimal(sent["quantity"])
         assert execution.price == Decimal(sent["price"])
-    assert requests(http) == [("GET", ORDERS_URL, {})]
+    assert requests(http) == [LISTING_REQUEST, ("GET", ORDERS_URL, DEFAULT_QUERY)]
