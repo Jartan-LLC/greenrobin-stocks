@@ -22,7 +22,7 @@ import re
 import sys
 import types
 import typing
-from collections.abc import AsyncIterable, AsyncIterator, Callable, Iterator, Mapping
+from collections.abc import AsyncIterable, AsyncIterator, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -133,9 +133,39 @@ def _check_constructor_settings(judged: _Judged) -> Iterator[_Violation]:
             yield part, "has no default"
 
 
-def _is_stock_or_option_order(judged: _Judged) -> bool:
+# The collection methods: the one list a new method that takes several accounts must join.
+_ACCOUNT_COLLECTIONS = frozenset(
+    {
+        "cancel_all_option_orders",
+        "cancel_all_stock_orders",
+        "download_all_documents",
+        "export_completed_option_orders",
+        "export_completed_stock_orders",
+        "find_stock_orders",
+        "get_aggregate_open_positions",
+        "get_aggregate_positions",
+        "get_all_open_option_orders",
+        "get_all_open_stock_orders",
+        "get_all_option_orders",
+        "get_all_option_positions",
+        "get_all_positions",
+        "get_all_stock_orders",
+        "get_dividends",
+        "get_documents",
+        "get_events",
+        "get_open_option_positions",
+        "get_open_stock_positions",
+        "get_tax_lots",
+        "get_total_dividends",
+    }
+)
+
+
+def _is_account_method(judged: _Judged) -> bool:
     name = judged.name
-    return (name == "order" or name.startswith("order_")) and "crypto" not in name
+    is_order = (name == "order" or name.startswith("order_")) and "crypto" not in name
+    takes_account = any(p.name == "account_number" for p in judged.parameters)
+    return is_order or (_is_public(judged) and takes_account)
 
 
 def _check_account_number(judged: _Judged) -> Iterator[_Violation]:
@@ -148,6 +178,15 @@ def _check_account_number(judged: _Judged) -> Iterator[_Violation]:
         yield part, "is not keyword-only"
     if parameter.default is not None:
         yield part, "does not default to None"
+    # _violation_lines skips only the return annotation's unresolved part; this rule reads a
+    # parameter annotation, so it skips its own.
+    if part in judged.unresolved:
+        return
+    if judged.name in _ACCOUNT_COLLECTIONS:
+        if parameter.annotation != str | Sequence[str] | None:
+            yield part, "is not annotated str | Sequence[str] | None"
+    elif parameter.annotation != str | None:
+        yield part, "is not annotated str | None"
 
 
 def _without_metadata(annotation: object) -> object:
@@ -276,9 +315,9 @@ _RULES: tuple[_Rule, ...] = (
     ),
     _Rule(
         id="A-4",
-        title="Every stock and option order method takes account_number",
-        parts=("parameter name", "parameter kind", "parameter default"),
-        applies=_is_stock_or_option_order,
+        title="Every account method takes account_number, and no account_number means the default",
+        parts=("parameter name", "parameter kind", "parameter default", "parameter annotation"),
+        applies=_is_account_method,
         check=_check_account_number,
     ),
     _Rule(
@@ -338,7 +377,8 @@ def _violation_lines(judged: _Judged) -> Iterator[str]:
         if not rule.applies(judged):
             continue
         # rule.parts holds the page's Mark categories, which match a printed part only for the
-        # return annotation: a Checked rule that reads a parameter annotation must change this.
+        # return annotation: a Checked rule that reads a parameter annotation skips its own
+        # unresolved part, as A-4 does.
         reads_annotation = _RETURN_ANNOTATION in rule.parts
         for part, detail in rule.check(judged):
             # A line judging an annotation that didn't resolve would judge its text.
