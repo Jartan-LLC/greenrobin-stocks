@@ -107,6 +107,8 @@ or below the user's value threshold without asking. Its default time in force is
   amount asked.
 - A spread's price is checked for whole cents only, not against the options' ticks
   ([issue 151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)).
+- No spread order has yet been accepted in a live check
+  ([Limitations](project:limitations.md#option-spread-orders)).
 - An order by option id that opens a position on an option that isn't active is refused before
   it is sent. A close on such an option is sent, for Robinhood to accept or refuse.
 - The stock tick check is skipped when the instrument has no `min_tick_size`.

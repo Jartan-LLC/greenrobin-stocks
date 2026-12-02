@@ -72,6 +72,16 @@ order raises
 [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) after the POST.
 Meanwhile, price a spread on its legs' tick.
 
+### Option spread orders
+
+No spread order has yet been accepted by Robinhood in a live check. The one sent so far came from
+a cash account at options Level 2, below the Level 3 that Robinhood's support article gives for
+spreads ([`order_option_spread`](project:#greenrobin_stocks.Client.order_option_spread) cites it),
+and was refused with status 400 and the detail "Something Went Wrong". That detail doesn't tell a
+refusal of the account's level from a fault in the order sent. The library sends a spread as given;
+a refusal raises [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) after the
+POST.
+
 ### A close on an option that isn't active
 
 Whether Robinhood accepts an order that closes a position on an option whose `state` isn't
