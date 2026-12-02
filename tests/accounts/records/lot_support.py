@@ -2,10 +2,14 @@
 
 The instrument answer is the captured one, copied once and reduced to one synthetic symbol,
 ``ABCD``, and one synthetic instrument id.
-No tax-lot payload was captured, so the lots are synthetic, with the keys reported in
-upstream robin_stocks PR 1648 (never seen in an answer here) and the captured pages'
-encodings: decimal strings for amounts and quantities, JSON booleans, UUIDs for the
-instrument and order ids, and the lot ids and dates as strings.
+No tax-lot payload was captured, so the lots are synthetic. An open lot has the keys live
+answers carried, less ``is_wash_sale``, which ``TaxLot`` doesn't declare and whose type no
+recorded answer shows, plus ``order_id``, which no live lot carried and
+``TaxLot`` doesn't declare, so a case can check that it stays in ``.raw``. The selected and
+closed lots have the keys reported in upstream robin_stocks PR 1648 (never seen in an answer
+here). Every lot has the captured pages' encodings: decimal strings for amounts and
+quantities, JSON booleans, UUIDs for the instrument and order ids, and the lot ids and dates
+as strings.
 """
 
 from typing import Any
@@ -67,7 +71,7 @@ def lot_uuid(n: int) -> str:
 
 
 def open_lot(n: int, number: str = FIRST) -> dict[str, Any]:
-    """The ``n``-th synthetic open lot of ``ABCD`` in ``number``'s account, with the keys PR 1648 reports."""
+    """The ``n``-th synthetic open lot of ``ABCD`` in ``number``'s account, with ``order_id``."""
     return {
         "account_number": number,
         "instrument_id": INSTRUMENT_ID,

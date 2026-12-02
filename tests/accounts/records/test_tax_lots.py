@@ -26,6 +26,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._records.tax_lots import check_order_id
+from greenrobin_stocks._models.base import declared_fields
 from tests.accounts.records.lot_support import (
     INSTRUMENT_ID,
     INSTRUMENT_REQUEST,
@@ -150,7 +151,6 @@ def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
         assert value == Decimal(entry[name]), name
     assert lot.quantity == Decimal("1.50000000")
     assert lot.instrument_id == INSTRUMENT_ID
-    assert lot.order_id == entry["order_id"]
     assert lot.is_selectable is True
     for name in ("open_lot_id", "account_number", "open_tran_type", "term", "open_date"):
         assert getattr(lot, name) == entry[name], name
@@ -230,6 +230,18 @@ def test_an_instrument_with_no_id_raises_with_no_tax_lot_request(client: Client,
 
     assert (raised.value.field, raised.value.subject) == ("id", SYMBOL)
     assert sent(http) == [INSTRUMENT_REQUEST]
+
+
+def test_an_open_lots_order_id_stays_in_raw_only(client: Client, http: HttpMock):
+    entry = open_lot(1)
+    answer_instrument(http)
+    answer_pages(http, open_lots_url(FIRST), [entry], **OPEN_LOT_QUERY)
+
+    [lot] = client.get_tax_lots(SYMBOL, account_number=FIRST)
+
+    assert "order_id" not in declared_fields(TaxLot)
+    assert not hasattr(lot, "order_id")
+    assert lot.raw["order_id"] == entry["order_id"]
 
 
 # The lots an order selected or closed

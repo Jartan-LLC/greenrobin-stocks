@@ -36,15 +36,13 @@ class TaxLot(Model):
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
     Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot
-    id, the term and the date are text, as sent. The field names are those reported in
-    upstream robin_stocks PR 1648. No response from this endpoint has been checked yet. A
-    field Robinhood names otherwise reads as ``None``.
+    id, the term and the date are text, as sent. Each field is a key Robinhood's answers
+    have been seen to carry.
 
     Attributes:
         open_lot_id: The lot's id, which a sell of specific lots names.
         account_number: The number of the account holding the lot.
         instrument_id: The id of the lot's instrument.
-        order_id: The id of the order that opened the lot.
         open_tran_type: The kind of transaction that opened the lot.
         quantity: The shares in the lot.
         quantity_available: The shares of the lot that can be sold.
@@ -60,7 +58,6 @@ class TaxLot(Model):
     open_lot_id: str | None = text_field()
     account_number: str | None = text_field()
     instrument_id: str | None = id_field()
-    order_id: str | None = id_field()
     open_tran_type: str | None = text_field()
     quantity: Decimal | None = number_field()
     quantity_available: Decimal | None = number_field()
