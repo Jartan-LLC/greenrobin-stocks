@@ -68,8 +68,9 @@ order it couldn't read was not cancelled. To find it:
 2. Split a list that still raises by `symbol`, `side`, or a `created_at_start` and
    `created_at_end` window. The narrowest list that raises brackets the order's symbol, side and
    creation time.
-3. Cancel the order in the Robinhood app, or with `cancel_crypto_api_order` by the id its
-   placement returned.
+3. Cancel the order in the Robinhood app, or, for an order placed through the official API, with
+   `cancel_crypto_api_order` by the id its placement returned. For one placed through the library's
+   other crypto order methods, use `cancel_crypto_order`.
 
 ## Seeing what the library is doing
 

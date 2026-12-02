@@ -151,8 +151,11 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     `client_order_id` to know it whatever interrupts the call.
   - Order list and cancels: `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
     `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.
-    Cancel-all goes on after a failed cancel and raises `CancelAllError` when any open order
-    was not cancelled; [Error handling] gives the cases that stop it.
+    They read and cancel through the API's v2 order endpoints, which also list the orders placed
+    in the Robinhood app or through the library's other crypto order methods:
+    `cancel_all_crypto_api_orders` tries to cancel those too. Cancel-all goes on after a failed
+    cancel and raises `CancelAllError` when any open order was not cancelled; [Error handling]
+    gives the cases that stop it.
   - Numbers in these models are `Decimal`, but one Robinhood sends as a JSON number, rather
     than a string, is read through a float, so a value with more than about 15 significant
     digits is rounded.

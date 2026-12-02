@@ -985,11 +985,15 @@ class SyncMethods(SyncCore):
         order_type: str | None = None,
         state: str | None = None,
     ) -> list[CryptoApiOrder]:
-        """Read every official-API crypto order, or those matching the filters you give.
+        """Read every crypto order on the API's account, or those matching the filters you give.
 
         The account's number is read first, from the account the API keys belong to; the orders
         are read on that account. Every page is read, and the orders come back as Robinhood
         lists them. Each filter is sent only when given.
+
+        It includes the orders placed in the Robinhood app or through the library's other
+        crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them in the
+        same order history.
 
         Each time bound takes a ``datetime`` with a time zone, sent in UTC; a
         ``datetime.date``, meaning midnight UTC that day; or an ISO 8601 string, sent as
@@ -1044,13 +1048,17 @@ class SyncMethods(SyncCore):
         return self._run(_filtered_orders(self._state, filters))
 
     def get_all_open_crypto_api_orders(self) -> list[CryptoApiOrder]:
-        """Read every open official-API crypto order.
+        """Read every open crypto order on the API's account.
 
         The account's number is read first, from the account the API keys belong to; the orders
         are read on that account. Every page of the order list is read, unfiltered, and the
         orders kept are those in every state but ``canceled``, ``filled`` and ``failed``:
         ``open``, ``partially_filled``, and a state the API doesn't list or no state at all
         count as open.
+
+        It includes the open orders placed in the Robinhood app or through the library's
+        other crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them
+        in the same order history.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when none is open.
@@ -1073,7 +1081,7 @@ class SyncMethods(SyncCore):
         return self._run(_open_orders(self._state))
 
     def get_crypto_api_order_info(self, order_id: str) -> CryptoApiOrder:
-        """Read one official-API crypto order by its id.
+        """Read one crypto order on the API's account by its id.
 
         The account's number is read first, from the account the API keys belong to; the order
         is read on that account.
@@ -1105,7 +1113,7 @@ class SyncMethods(SyncCore):
         return self._run(_order_info(self._state, order_id))
 
     def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
-        """Cancel one official-API crypto order by its id.
+        """Cancel one crypto order on the API's account by its id.
 
         The account's number and the order are read first; a failure there sends no cancel.
         Then one POST is sent, once and never again. Unless Robinhood rejects it with a 4xx
@@ -1153,7 +1161,7 @@ class SyncMethods(SyncCore):
         return self._run(_cancel(self._state, order_id))
 
     def cancel_all_crypto_api_orders(self) -> list[CryptoApiOrder]:
-        """Cancel every open official-API crypto order, one at a time.
+        """Cancel every open crypto order on the API's account, one at a time.
 
         The account's number is read first, from the account the API keys belong to; its open
         orders are read and cancelled on that account. The open orders are read as
@@ -1165,6 +1173,10 @@ class SyncMethods(SyncCore):
         ``cancel_crypto_api_order`` raise ``UnexpectedResponseError`` counts as failed, though
         Robinhood may have cancelled the order.
 
+        It also tries to cancel the open orders placed in the Robinhood app or through the
+        library's other crypto order methods, such as ``order_buy_crypto_limit``: Robinhood
+        keeps them in the same order history.
+
         A cancel answered 401 (``CryptoApiKeysRefusedError``) stops the run, since every cancel
         left would be refused too, and the cancels left aren't sent. Any other exception that
         isn't a ``RequestFailedError`` stops it the same way, and the cancel it stopped may have
@@ -1174,11 +1186,13 @@ class SyncMethods(SyncCore):
         cancel is taken: read the open orders again with ``get_all_open_crypto_api_orders``
         after a moment to see what is left.
 
-        An open order the call can't read or name isn't cancelled, and ``CancelAllError``
-        counts it in ``uncancelled``. Cancel such an order in the Robinhood app, or with
-        ``cancel_crypto_api_order`` by the id its placement returned; "A crypto cancel-all
-        leaves an unreadable order" on the Troubleshooting page says how to find it with
-        ``get_all_crypto_api_orders``. An ended order the model can't read is left out.
+        An open order the call can't read or name isn't cancelled, and ``CancelAllError`` counts
+        it in ``uncancelled``. Cancel the order in the Robinhood app, or, for an order placed
+        through the official API, with ``cancel_crypto_api_order`` by the id its placement returned.
+        For one placed through the library's other crypto order methods, use
+        ``cancel_crypto_order``. "A crypto cancel-all leaves an unreadable order" on the
+        Troubleshooting page says how to find it with ``get_all_crypto_api_orders``. An ended order
+        the model can't read is left out.
 
         Returns:
             The open orders as read before cancelling, each once, as first read, when each
@@ -1503,11 +1517,15 @@ class AsyncMethods(AsyncCore):
         order_type: str | None = None,
         state: str | None = None,
     ) -> list[CryptoApiOrder]:
-        """Read every official-API crypto order, or those matching the filters you give.
+        """Read every crypto order on the API's account, or those matching the filters you give.
 
         The account's number is read first, from the account the API keys belong to; the orders
         are read on that account. Every page is read, and the orders come back as Robinhood
         lists them. Each filter is sent only when given.
+
+        It includes the orders placed in the Robinhood app or through the library's other
+        crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them in the
+        same order history.
 
         Each time bound takes a ``datetime`` with a time zone, sent in UTC; a
         ``datetime.date``, meaning midnight UTC that day; or an ISO 8601 string, sent as
@@ -1562,13 +1580,17 @@ class AsyncMethods(AsyncCore):
         return await self._run(_filtered_orders(self._state, filters))
 
     async def get_all_open_crypto_api_orders(self) -> list[CryptoApiOrder]:
-        """Read every open official-API crypto order.
+        """Read every open crypto order on the API's account.
 
         The account's number is read first, from the account the API keys belong to; the orders
         are read on that account. Every page of the order list is read, unfiltered, and the
         orders kept are those in every state but ``canceled``, ``filled`` and ``failed``:
         ``open``, ``partially_filled``, and a state the API doesn't list or no state at all
         count as open.
+
+        It includes the open orders placed in the Robinhood app or through the library's
+        other crypto order methods, such as ``order_buy_crypto_limit``: Robinhood keeps them
+        in the same order history.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when none is open.
@@ -1591,7 +1613,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(_open_orders(self._state))
 
     async def get_crypto_api_order_info(self, order_id: str) -> CryptoApiOrder:
-        """Read one official-API crypto order by its id.
+        """Read one crypto order on the API's account by its id.
 
         The account's number is read first, from the account the API keys belong to; the order
         is read on that account.
@@ -1623,7 +1645,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(_order_info(self._state, order_id))
 
     async def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
-        """Cancel one official-API crypto order by its id.
+        """Cancel one crypto order on the API's account by its id.
 
         The account's number and the order are read first; a failure there sends no cancel.
         Then one POST is sent, once and never again. Unless Robinhood rejects it with a 4xx
@@ -1671,7 +1693,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(_cancel(self._state, order_id))
 
     async def cancel_all_crypto_api_orders(self) -> list[CryptoApiOrder]:
-        """Cancel every open official-API crypto order, one at a time.
+        """Cancel every open crypto order on the API's account, one at a time.
 
         The account's number is read first, from the account the API keys belong to; its open
         orders are read and cancelled on that account. The open orders are read as
@@ -1683,6 +1705,10 @@ class AsyncMethods(AsyncCore):
         ``cancel_crypto_api_order`` raise ``UnexpectedResponseError`` counts as failed, though
         Robinhood may have cancelled the order.
 
+        It also tries to cancel the open orders placed in the Robinhood app or through the
+        library's other crypto order methods, such as ``order_buy_crypto_limit``: Robinhood
+        keeps them in the same order history.
+
         A cancel answered 401 (``CryptoApiKeysRefusedError``) stops the run, since every cancel
         left would be refused too, and the cancels left aren't sent. Any other exception that
         isn't a ``RequestFailedError`` stops it the same way, and the cancel it stopped may have
@@ -1692,11 +1718,13 @@ class AsyncMethods(AsyncCore):
         cancel is taken: read the open orders again with ``get_all_open_crypto_api_orders``
         after a moment to see what is left.
 
-        An open order the call can't read or name isn't cancelled, and ``CancelAllError``
-        counts it in ``uncancelled``. Cancel such an order in the Robinhood app, or with
-        ``cancel_crypto_api_order`` by the id its placement returned; "A crypto cancel-all
-        leaves an unreadable order" on the Troubleshooting page says how to find it with
-        ``get_all_crypto_api_orders``. An ended order the model can't read is left out.
+        An open order the call can't read or name isn't cancelled, and ``CancelAllError`` counts
+        it in ``uncancelled``. Cancel the order in the Robinhood app, or, for an order placed
+        through the official API, with ``cancel_crypto_api_order`` by the id its placement returned.
+        For one placed through the library's other crypto order methods, use
+        ``cancel_crypto_order``. "A crypto cancel-all leaves an unreadable order" on the
+        Troubleshooting page says how to find it with ``get_all_crypto_api_orders``. An ended order
+        the model can't read is left out.
 
         Returns:
             The open orders as read before cancelling, each once, as first read, when each
