@@ -265,7 +265,7 @@ def test_the_order_model_documents_its_fields():
         *("id", "ref_id", "account_id", "currency_pair_id", "side", "type", "state"),
         *("time_in_force", "price", "quantity", "cumulative_quantity"),
         *("created_at", "updated_at"),
-        *("cancel_url", "average_price", "fees", "last_transaction_at"),
+        *("cancel_url", "average_price", "last_transaction_at"),
     )
 
     attributes = doc.split("Attributes:\n", maxsplit=1)[1]

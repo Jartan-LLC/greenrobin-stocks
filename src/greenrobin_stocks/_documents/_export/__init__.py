@@ -153,8 +153,9 @@ class SyncMethods(SyncCore):
         in history order, gets one row: ``symbol`` is its pair's asset code followed by
         its quote code (``BTCUSD``), ``date`` its ``last_transaction_at``, and ``fees``
         ``0.0`` when Robinhood sent no ``fees`` field. No other order is written. Each
-        other cell is the value as Robinhood sent it; a field it left out or sent as
-        ``null`` is an empty cell.
+        other cell is the value as Robinhood sent it, written as Python's ``str`` writes
+        it, so an empty ``fees`` list reads ``[]``; any other field Robinhood left out, and any
+        field sent as ``null``, is an empty cell.
 
         Every order and pair is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -321,8 +322,9 @@ class AsyncMethods(AsyncCore):
         in history order, gets one row: ``symbol`` is its pair's asset code followed by
         its quote code (``BTCUSD``), ``date`` its ``last_transaction_at``, and ``fees``
         ``0.0`` when Robinhood sent no ``fees`` field. No other order is written. Each
-        other cell is the value as Robinhood sent it; a field it left out or sent as
-        ``null`` is an empty cell.
+        other cell is the value as Robinhood sent it, written as Python's ``str`` writes
+        it, so an empty ``fees`` list reads ``[]``; any other field Robinhood left out, and any
+        field sent as ``null``, is an empty cell.
 
         Every order and pair is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.

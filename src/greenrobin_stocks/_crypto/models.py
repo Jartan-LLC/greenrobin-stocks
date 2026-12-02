@@ -191,7 +191,7 @@ class CryptoOrder(Model):
     """One crypto order, as Robinhood returns it when placed, read or cancelled.
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``;
-    any other field of the answer is reachable through ``.raw``.
+    any other field of the answer, such as ``fees`` (a list), is reachable through ``.raw``.
 
     Attributes:
         id: The order's id, as text.
@@ -212,7 +212,6 @@ class CryptoOrder(Model):
         cancel_url: The URL Robinhood gives for cancelling the order, as text. The library
             takes an order with a ``cancel_url`` as open, whatever its ``state``.
         average_price: The average price the order filled at, an exact ``Decimal``.
-        fees: The fees the order cost, an exact ``Decimal``.
         last_transaction_at: When the order last filled, a timezone-aware timestamp.
     """
 
@@ -231,5 +230,4 @@ class CryptoOrder(Model):
     updated_at: datetime | None = timestamp_field()
     cancel_url: str | None = text_field()
     average_price: Decimal | None = number_field()
-    fees: Decimal | None = number_field()
     last_transaction_at: datetime | None = timestamp_field()

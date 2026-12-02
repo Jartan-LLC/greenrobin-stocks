@@ -52,6 +52,9 @@ off the pair's increment ([#70](https://github.com/Jartan-LLC/greenrobin-stocks/
 raising [`NoCryptoAccountError`](project:#greenrobin_stocks.NoCryptoAccountError) for a login
 with no crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)).
 
+A crypto order's `fees` is only in `.raw`: the shape of a fee is unknown, since every order read
+in live checks carried an empty list.
+
 ### Futures and event contracts
 
 The futures and event-contract reads, and

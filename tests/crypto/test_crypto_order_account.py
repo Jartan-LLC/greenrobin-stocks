@@ -26,6 +26,7 @@ from tests.crypto.support import (
     ACCOUNTS_URL,
     BRANCHES,
     DOGE_PAIR_ID,
+    FEE_LISTS,
     ORDERS_URL,
     PAGE_FAILURES,
     PAIRS_URL,
@@ -33,6 +34,7 @@ from tests.crypto.support import (
     Failure,
     account,
     assert_not_logged_instead,
+    count,
     order_quote,
     order_reply,
     pairs_page,
@@ -170,6 +172,21 @@ def test_an_unknown_symbol_raises_after_the_account_and_pairs_reads(
 
 
 # Robinhood's reply is a CryptoOrder with exact kinds and .raw
+
+
+@pytest.mark.parametrize("fees", FEE_LISTS)
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_each_branch_returns_the_order_when_its_reply_carries_a_fees_list(
+    client: Client, http: HttpMock, branch: Branch, fees: list[Any]
+):
+    register_order_reads(http, quote=order_quote() if branch.market else None)
+    http.post(ORDERS_URL, status=201, json=order_reply(fees=fees))
+
+    order = branch.call(client)
+
+    assert isinstance(order, CryptoOrder)
+    assert order.raw["fees"] == fees
+    assert count(http, "POST", ORDERS_URL) == 1
 
 
 def test_the_reply_reads_as_a_crypto_order(client: Client, http: HttpMock):

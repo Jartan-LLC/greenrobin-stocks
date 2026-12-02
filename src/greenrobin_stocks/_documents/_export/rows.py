@@ -1,12 +1,14 @@
 """The export's columns, which orders it writes, and their rows as text.
 
-Every cell is read from a model's ``.raw``, the payload as Robinhood sent it, so a value is
-written as the text received (``0.00000000``, never ``0E-8``) and a field that is absent or
-``null`` is an empty cell, as ``csv.writer`` writes ``None``. Which orders are written is
-decided on an order record's ``state`` and cancel link alone, read by the order model's rules
-(``read_keys``) before the order is built, so an order the export leaves out is never built,
-and one whose ``state`` or cancel link can't be read raises rather than drop out. Every
-function is pure.
+Each cell but a stock or crypto order's symbol, which the caller supplies, is read from a
+model's ``.raw``, the payload as Robinhood sent it, and is ``str()`` of the value: a string as
+received (``0.00000000``, never ``0E-8``), and a list, such as a crypto order's ``fees``, in
+Python's notation (``[]``). A field that is absent or ``null`` is an empty cell, as
+``csv.writer`` writes ``None``, except a crypto order's absent ``fees``, which is ``0.0``.
+Which orders are written is decided on an order record's ``state`` and cancel link alone, read
+by the order model's rules (``read_keys``) before the order is built, so an order the export
+leaves out is never built, and one whose ``state`` or cancel link can't be read raises rather
+than drop out. Every function is pure.
 """
 
 from collections.abc import Mapping

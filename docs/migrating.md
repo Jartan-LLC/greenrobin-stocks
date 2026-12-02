@@ -1205,9 +1205,9 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_aggregate_positions`, argument `info`: removed; read the field as an attribute of the
   `OptionAggregatePosition` models it returns.
 - `get_all_crypto_orders`, argument `info`: removed; read the field as an attribute of the
-  `CryptoOrder` models it returns.
+  `CryptoOrder` models it returns, except `fees`, which is only in their `.raw`.
 - `get_all_open_crypto_orders`, argument `info`: removed; read the field as an attribute of the
-  `CryptoOrder` models it returns.
+  `CryptoOrder` models it returns, except `fees`, which is only in their `.raw`.
 - `get_all_open_option_orders`, argument `info`: removed; read the field as an attribute of the
   `OptionOrder` models it returns.
 - `get_all_open_stock_orders`, argument `info`: removed; read the field as an attribute of the
