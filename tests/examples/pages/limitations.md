@@ -105,11 +105,17 @@ against a scripted WebSocket. These are unknown:
 
 ### The official Crypto Trading API
 
-The `crypto_api` methods, their keys, reads and orders, have been tested only against Robinhood's
-published request and answer shapes, with mocked answers.
+The `crypto_api` methods, their keys, reads and orders, were checked live on 2026-12-01 for the
+account, the trading pairs, the prices and the library's v1 placement, a filled market round
+trip included. Robinhood's v2 order list, by-id read and cancel of an order placed through v1
+were checked too, but called directly, not through this library. The rest has been tested only
+against Robinhood's published request and answer shapes, with mocked answers.
 [Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
 says how to start. After any failure of an order, look for its `client_order_id` before placing it
 again, as [`CryptoApiOrderSentError`](project:error-handling.md#cryptoapiordersenterror) says.
+
+Robinhood refuses a best bid/ask request for more than 100 distinct symbols. The fee and
+tax-withholding values aren't attributes; read them from `.raw` when the answer holds them.
 
 [`get_all_open_crypto_api_orders`](project:#greenrobin_stocks.Client.get_all_open_crypto_api_orders)
 and [`cancel_all_crypto_api_orders`](project:#greenrobin_stocks.Client.cancel_all_crypto_api_orders)
@@ -121,15 +127,10 @@ Unchecked until a live run, for keys and endpoints:
 - that creating an API credential on Robinhood's website works as
   [Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
   describes;
-- that the v1 endpoints are still served.
+- that a holding reads through `CryptoApiHolding`: the live reads found no holdings.
 
 For orders:
 
-- that v1 takes an order's numbers as the decimal strings the library sends, where its schema
-  shows JSON numbers;
-- that a limit order is placed without a time in force, which v1's
-  [published schema](https://docs.robinhood.com/crypto/trading/#tag/Trading/operation/api_v1_post_crypto_trading_order)
-  leaves out of `limit_order_config`;
 - that stop orders take each of `gtc` (the library's default), `gfd`, `gfw` and `gfm`, the times
   in force v1's schema lists for them;
 - what quantity Robinhood buys or sells for an order by dollar amount, which the library sends as
@@ -138,15 +139,26 @@ For orders:
   once the order is sent;
 - that v1 refuses a second order with a `client_order_id` already used;
 - that a 401 or 4xx answer to an order's POST always means Robinhood refused the order and didn't
-  place it, as [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it.
+  place it, as [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it;
+- that a stop-limit order's answer and an order by dollar amount's answer read through the model:
+  their configs are typed from the request the library sends;
+- that an order placed in the Robinhood app as a stop-loss, a stop-limit or by dollar amount
+  reads through the official API's order reads: one the model can't read makes the order reads
+  raise `UnreadableFieldError` (the open-orders read too while it is open), and cancel-all leaves
+  it uncancelled;
+- that noting the time just before the call is early enough for the recovery fallback: it
+  assumes the computer's clock isn't ahead of Robinhood's.
 
 For cancels and the order list:
 
-- that a cancel is answered with a `text/plain` sentence, not JSON (the cancel then returns
-  `None`);
-- that the order list's `state` filter returns the orders in that state;
+- that the order list's `state` filter returns the orders in that state; it is proven for
+  `canceled` only;
 - that an order that has ended is always `canceled`, `filled` or `failed`: cancel-all and
-  `get_all_open_crypto_api_orders` count an order in any other state as open.
+  `get_all_open_crypto_api_orders` count an order in any other state as open;
+- that Robinhood accepts the official API's cancel of an order placed through the library's other
+  crypto order methods;
+- that Robinhood refuses the official API's cancel of an order that has already filled: a 2xx
+  reply is taken as the cancel accepted.
 
 ### How long a session lasts
 

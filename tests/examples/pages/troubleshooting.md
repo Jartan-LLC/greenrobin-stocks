@@ -61,10 +61,10 @@ says.
 order it couldn't read was not cancelled. To find it:
 
 1. Call `get_all_crypto_api_orders` with `state="open"`, then with `state="partially_filled"`,
-   the two open states the API publishes. It raises `UnreadableFieldError`, naming the model and
-   the field, for any order in the list it can't read. The `state` filter isn't yet confirmed
-   against Robinhood, and an order in a state the API doesn't publish, or in none, has no `state`
-   filter.
+   the two open states the filter takes. It raises `UnreadableFieldError`, naming the model and
+   the field, for any order in the list it can't read. Robinhood takes both values, but that the
+   `state` filter returns only the orders in that state is confirmed for `canceled` alone, and an
+   order in a state the API doesn't publish, or in none, has no `state` filter.
 2. Split a list that still raises by `symbol`, `side`, or a `created_at_start` and
    `created_at_end` window. The narrowest list that raises brackets the order's symbol, side and
    creation time.
