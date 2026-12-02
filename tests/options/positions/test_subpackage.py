@@ -32,10 +32,13 @@ METHODS = (
     "get_open_option_positions",
     "get_aggregate_positions",
     "get_aggregate_open_positions",
+    "get_events",
     "get_option_historicals",
 )
 PRIVATE_HELPERS = (
     "position_list",
+    "account_positions",
+    "option_events",
     "option_history",
     "check_history_options",
     "history_bars",
@@ -70,7 +73,7 @@ def test_the_series_model_is_private():
     ],
     ids=["Client", "AsyncClient"],
 )
-def test_the_mixins_are_in_the_clients_and_define_the_five_methods(
+def test_the_mixins_are_in_the_clients_and_define_the_six_methods(
     client: type, mixin: type, core: type
 ):
     assert issubclass(mixin, core)

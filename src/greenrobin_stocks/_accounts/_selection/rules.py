@@ -1,8 +1,9 @@
 """The account-number checks, the listing match, the default account and the order account.
 
 Also the check that each record a read answers is of an account that read was sent for
-(``account_of_read``), with the number an account URL names and the ``AccountsAsked`` a
-collection read carries. Each is pure: it sends nothing.
+(``account_of_read``), with the number an account URL names, the error for a record whose
+``account`` isn't one, and the ``AccountsAsked`` a collection read carries. Each is pure: it
+sends nothing.
 """
 
 from collections.abc import Sequence
@@ -328,6 +329,18 @@ def account_of_read(  # noqa: PLR0913 -- each caller passes its own record, URL 
         detail = NOT_ASKED_MESSAGE.format(record=record) + outcome
         raise UnexpectedResponseError(method="GET", url=url, body=body, detail=detail)
     return asked
+
+
+def not_an_account_url(record: str, *, url: str, body: object) -> UnexpectedResponseError:
+    """Return the error for a record whose ``account`` isn't an account URL.
+
+    Args:
+        record: The record as the error names it, such as ``"an event"``.
+        url: The URL read, the error's ``url``.
+        body: The record, the error's ``body``.
+    """
+    detail = f"{record}'s account isn't an account URL"
+    return UnexpectedResponseError(method="GET", url=url, body=body, detail=detail)
 
 
 def asked_account_number(number: str, asked: Sequence[str], listed: Sequence[str]) -> str | None:

@@ -10,7 +10,6 @@ from urllib.parse import quote
 FUNDAMENTALS = "https://api.robinhood.com/fundamentals/"
 HISTORICALS = "https://api.robinhood.com/quotes/historicals/"
 EARNINGS = "https://api.robinhood.com/marketdata/earnings/"
-EVENTS = "https://api.robinhood.com/options/events/"
 
 
 def ratings_url(instrument_id: str) -> str:

@@ -1,4 +1,4 @@
-"""The options package: option chains, instruments, market data, positions and history.
+"""The options package: option chains, instruments, market data, positions, events and history.
 
 The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the names every slot has, which the composition (``_clients.py``) and the
@@ -16,7 +16,8 @@ package root read the same way in each slot:
 
 The slot is composed from sub-packages, each with its own mixins and ``__all__``:
 ``_lookups`` (option chain and option lookups and the shared vocabulary), ``_quotes``
-(option market data and finders) and ``_positions`` (option positions and price history).
+(option market data and finders) and ``_positions`` (option positions, option events and
+price history).
 This module is their only composition: the mixins derive from the sub-packages' in that
 order, and ``__all__`` merges theirs in the same order. At import, a member two
 sub-packages define, or one defines beside the core base, and a class two of them export,

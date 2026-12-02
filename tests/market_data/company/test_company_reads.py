@@ -1,4 +1,4 @@
-"""The one-symbol reads on both clients: ratings, events, earnings, news and splits.
+"""The one-symbol reads on both clients: ratings, earnings, news and splits.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.
@@ -21,7 +21,6 @@ from greenrobin_stocks import (
     EarningsReport,
     IncompleteResponseError,
     NewsArticle,
-    OptionEvent,
     Rating,
     RatingOverview,
     RatingSummary,
@@ -37,11 +36,9 @@ from tests.market_data.company.fixtures import (
     AAPL_URL,
     EARNINGS,
     EMPTY_PAGE,
-    EVENTS,
     MSFT_ID,
     Request,
     answer_instrument,
-    event,
     instrument_page,
     load,
     lookup_request,
@@ -57,24 +54,16 @@ pytestmark = pytest.mark.unit
 UTC = datetime.UTC
 STAMP = datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
 DAY = datetime.date(2026, 1, 2)
-ONE_SYMBOL = ("get_ratings", "get_events", "get_earnings", "get_news", "get_splits")
-BY_ID = ("get_ratings", "get_events", "get_splits")
+ONE_SYMBOL = ("get_ratings", "get_earnings", "get_news", "get_splits")
+BY_ID = ("get_ratings", "get_splits")
 
 
 def call(client: Client, method: str, *args: object) -> Any:
     return getattr(client, method)(*args)
 
 
-def events_request(instrument_id: str = AAPL_ID) -> Request:
-    return ("GET", EVENTS, {"equity_instrument_id": instrument_id})
-
-
 def earnings_request(symbol: str = "AAPL") -> Request:
     return ("GET", EARNINGS, {"symbol": symbol})
-
-
-def answer_events(http: HttpMock, **reply: Any) -> None:
-    http.get(EVENTS, query={"equity_instrument_id": AAPL_ID}, **reply)
 
 
 def answer_earnings(http: HttpMock, symbol: str = "AAPL", **reply: Any) -> None:
@@ -87,8 +76,6 @@ def answer_read(http: HttpMock, method: str, **reply: Any) -> None:
         answer_instrument(http)
     if method == "get_ratings":
         http.get(ratings_url(), **reply)
-    elif method == "get_events":
-        answer_events(http, **reply)
     elif method == "get_splits":
         http.get(splits_url(), **reply)
     elif method == "get_earnings":
@@ -99,14 +86,12 @@ def answer_read(http: HttpMock, method: str, **reply: Any) -> None:
 
 READ_REQUESTS: dict[str, list[Request]] = {
     "get_ratings": [lookup_request(), ("GET", ratings_url(), {})],
-    "get_events": [lookup_request(), events_request()],
     "get_splits": [lookup_request(), ("GET", splits_url(), {})],
     "get_earnings": [earnings_request()],
     "get_news": [("GET", news_url(), {})],
 }
 SUCCESS: dict[str, Callable[[], Any]] = {
     "get_ratings": lambda: load("get_ratings", 2),
-    "get_events": lambda: page(event()),
     "get_splits": lambda: load("get_splits", 2),
     "get_earnings": lambda: load("get_earnings"),
     "get_news": lambda: load("get_news"),
@@ -153,41 +138,6 @@ def test_ratings_with_no_rating_read_an_empty_list(client: Client, http: HttpMoc
     answer_read(http, "get_ratings", json=answer)
 
     assert client.get_ratings("AAPL").ratings == []
-
-
-# Events
-
-
-def test_an_empty_events_answer_is_an_empty_list(client: Client, http: HttpMock):
-    answer_read(http, "get_events", json=load("get_events", 2))
-
-    assert client.get_events("aapl") == []
-    assert sent(http) == READ_REQUESTS["get_events"]
-
-
-def test_an_event_reads_as_a_model_with_its_kinds(client: Client, http: HttpMock):
-    payload = event()
-    answer_read(http, "get_events", json=page(payload))
-
-    [found] = client.get_events("AAPL")
-
-    assert isinstance(found, OptionEvent)
-    assert found.quantity == Decimal("1.0000")
-    assert found.total_cash_amount == Decimal("12255.5500")
-    assert found.underlying_price == Decimal("122.5555")
-    assert found.event_date == DAY
-    assert found.created_at == datetime.datetime(2026, 1, 2, 3, 4, 5, 123456, tzinfo=UTC)
-    assert found.updated_at == STAMP
-    assert (found.type, found.state, found.direction) == ("assignment", "confirmed", "credit")
-    assert found.id == payload["id"]
-    assert found.chain_id == payload["chain_id"]
-    assert (found.account, found.option, found.position) == (
-        payload["account"],
-        payload["option"],
-        payload["position"],
-    )
-    assert found.raw["cash_component"] is None
-    assert found.raw["equity_components"] == payload["equity_components"]
 
 
 # Earnings
@@ -325,7 +275,6 @@ def test_splits_read_the_lookup_then_the_splits_as_models(client: Client, http: 
 
 
 PAGED: dict[str, tuple[str, Callable[[], dict[str, Any]]]] = {
-    "get_events": (EVENTS, event),
     "get_earnings": (EARNINGS, lambda: load("get_earnings")["results"][0]),
     "get_splits": (splits_url(), lambda: load("get_splits", 2)["results"][0]),
     "get_news": (news_url(), lambda: load("get_news")["results"][0]),

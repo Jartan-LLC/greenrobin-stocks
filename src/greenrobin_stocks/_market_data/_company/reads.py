@@ -1,6 +1,6 @@
-"""The one-symbol company reads: ratings, option events, earnings, news and splits.
+"""The one-symbol company reads: ratings, earnings, news and splits.
 
-Ratings, events and splits are read by instrument id, so each looks the symbol up first,
+Ratings and splits are read by instrument id, so each looks the symbol up first,
 and that lookup raises for an unknown symbol. Robinhood answers earnings and news for a
 symbol it doesn't know with nothing, as for a stock with nothing to report, so an empty
 answer is followed by one lookup to tell the two apart. Request failures reach the caller
@@ -11,13 +11,11 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._company.models import (
     Earnings,
     NewsArticle,
-    OptionEvent,
     RatingOverview,
     Split,
 )
 from greenrobin_stocks._market_data._company.urls import (
     EARNINGS,
-    EVENTS,
     news_url,
     ratings_url,
     splits_url,
@@ -36,13 +34,6 @@ def ratings(state: ClientState, symbol: str) -> Routine[RatingOverview]:
     instrument_id = yield from instrument_id_for_symbol(state, symbol)
     answer = yield from request(state, "GET", ratings_url(instrument_id))
     return build(RatingOverview, answer)
-
-
-def events(state: ClientState, symbol: str) -> Routine[list[OptionEvent]]:
-    """``get_events``: the instrument id, then every page of its option events."""
-    instrument_id = yield from instrument_id_for_symbol(state, symbol)
-    items = yield from paginate(state, EVENTS, params={"equity_instrument_id": instrument_id})
-    return [build(OptionEvent, item) for item in items]
 
 
 def splits(state: ClientState, symbol: str) -> Routine[list[Split]]:

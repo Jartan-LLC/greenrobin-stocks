@@ -68,6 +68,9 @@ from greenrobin_stocks._accounts._selection.rules import (
 from greenrobin_stocks._accounts._selection.rules import default_entry as default_entry
 from greenrobin_stocks._accounts._selection.rules import entry_number as entry_number
 from greenrobin_stocks._accounts._selection.rules import listed_entries as listed_entries
+from greenrobin_stocks._accounts._selection.rules import (
+    not_an_account_url as not_an_account_url,
+)
 
 # Ordered, not sorted: the models, then the exception.
 __all__: list[str] = [  # noqa: RUF022

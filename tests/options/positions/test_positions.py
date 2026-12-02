@@ -19,7 +19,11 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.options.positions.fixtures import (
+    ACCOUNTS,
+    CAPTURED,
+    LISTING_REQUEST,
     POSITIONS,
+    answer_listing,
     empty_page,
     nonzero_position,
     page,
@@ -30,6 +34,13 @@ from tests.options.positions.fixtures import (
 )
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def listed(http: HttpMock) -> None:
+    """Answer the account listing, ``CAPTURED`` marked as the default, before each read."""
+    answer_listing(http)
+
 
 PAGE_2 = f"{POSITIONS}?cursor=p2"
 NUMBER_FIELDS = (
@@ -65,15 +76,18 @@ READS: dict[str, Callable[[Client], list[OptionPosition]]] = {
     "get_all_option_positions": lambda client: client.get_all_option_positions(),
     "get_open_option_positions": lambda client: client.get_open_option_positions(),
 }
-OPEN_QUERY = {"get_all_option_positions": {}, "get_open_option_positions": {"nonzero": "True"}}
+OPEN_QUERY = {
+    "get_all_option_positions": {"account_numbers": CAPTURED},
+    "get_open_option_positions": {"nonzero": "True", "account_numbers": CAPTURED},
+}
 
 
-def test_all_positions_are_read_in_order_with_an_empty_query(client: Client, http: HttpMock):
+def test_all_positions_are_read_in_order_for_the_default_account(client: Client, http: HttpMock):
     http.get(POSITIONS, json=positions_page())
 
     found = client.get_all_option_positions()
 
-    assert sent(http) == [("GET", POSITIONS, {})]
+    assert sent(http) == [LISTING_REQUEST, ("GET", POSITIONS, {"account_numbers": CAPTURED})]
     assert [position.id for position in found] == [
         entry["id"] for entry in positions_page()["results"]
     ]
@@ -123,8 +137,8 @@ def test_open_positions_send_nonzero_true_and_return_an_empty_list(client: Clien
     http.get(POSITIONS, json=empty_page())
 
     assert client.get_open_option_positions() == []
-    assert queries(http) == [[("nonzero", "True")]]
-    assert urls(http) == [POSITIONS]
+    assert queries(http)[1] == [("nonzero", "True"), ("account_numbers", CAPTURED)]
+    assert urls(http) == [ACCOUNTS, POSITIONS]
 
 
 def test_an_open_non_zero_position_is_a_model(client: Client, http: HttpMock):
@@ -148,6 +162,7 @@ def test_two_pages_return_every_entry_in_page_order(name: str, client: Client, h
 
     assert [position.raw for position in found] == [first, *rest]
     assert sent(http) == [
+        LISTING_REQUEST,
         ("GET", POSITIONS, OPEN_QUERY[name]),
         ("GET", POSITIONS, {"cursor": "p2"}),
     ]
@@ -162,7 +177,7 @@ def test_a_failed_second_page_raises_and_returns_nothing(name: str, client: Clie
         READS[name](client)
 
     assert raised.value.status == 500
-    assert len(http.calls) == 2
+    assert len(http.calls) == 3
 
 
 @pytest.mark.parametrize("name", READS)
@@ -192,4 +207,4 @@ def test_a_repeated_read_sends_new_requests(client: Client, http: HttpMock):
     client.get_all_option_positions()
     client.get_all_option_positions()
 
-    assert len(http.calls) == 2
+    assert len(http.calls) == 4
