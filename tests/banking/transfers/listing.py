@@ -3,16 +3,15 @@
 The listing is the captured IRA listing's copy (synthetic values): one individual account,
 one Roth IRA and one traditional IRA. Variants are built from a fresh copy. The listing's
 URL and query are written out apart from the library's own, so a test pins the request a
-transfer with ``account_number`` reads first, and the messages are copied as literals, so a
-test pins their text.
+transfer reads first, and the messages are copied as literals, so a test pins their text.
 """
 
 import json
 from typing import Any
 
 from greenrobin_stocks import BankTransfer, Client
-from tests.banking.transfers.support import FIXTURES
-from tests.conftest import API, HttpMock
+from tests.banking.transfers.support import FIXTURES, TRANSFERS_URL
+from tests.conftest import API, Call, HttpMock
 
 LISTING_URL = f"{API}/accounts/"
 LISTING_QUERY = "default_to_all_accounts=true&include_multiple_individual=true"
@@ -38,14 +37,20 @@ LISTED_NUMBERS = [INDIVIDUAL_NUMBER, ROTH_NUMBER, TRADITIONAL_NUMBER]
 # Synthetic, of the listed numbers' form, and in no listed account.
 UNLISTED_NUMBER = "920000009"
 
-UNLISTED_MESSAGE = (
-    "account_number isn't one of the accounts Robinhood lists for this login, "
-    "so its type can't be read"
-)
+UNLISTED_MESSAGE = "account_number isn't one of the accounts Robinhood lists for this login"
+CASE_MESSAGE = "account_number matches more than one listed account when letter case is ignored"
 IRA_MESSAGE = "account_number names an IRA: transfers into or out of an IRA aren't supported"
 UNTYPED_MESSAGE = (
     "account_number names an account whose type Robinhood didn't send, "
     "so it can't be shown not to be an IRA"
+)
+DEFAULT_IRA_MESSAGE = (
+    "the default account is an IRA: transfers into or out of an IRA aren't supported; "
+    "pass account_number to name another"
+)
+DEFAULT_UNTYPED_MESSAGE = (
+    "Robinhood didn't send the default account's type, so it can't be shown not to be an "
+    "IRA; pass account_number to name another"
 )
 
 
@@ -57,6 +62,19 @@ def untyped_listing(how: str = "absent") -> dict[str, Any]:
         del entry["brokerage_account_type"]
     else:
         entry["brokerage_account_type"] = None if how == "null" else ""
+    return listing
+
+
+def default_listing(account_type: str | None, how: str = "null") -> dict[str, Any]:
+    """The listing with the default, the individual entry, typed ``account_type``.
+
+    ``None`` leaves it untyped, ``how`` as ``untyped_listing`` takes it.
+    """
+    if account_type is None:
+        return untyped_listing(how)
+    listing = listing_page()
+    (entry,) = (e for e in listing["results"] if e["is_default"] is True)
+    entry["brokerage_account_type"] = account_type
     return listing
 
 
@@ -80,6 +98,12 @@ def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
 
 LISTING_GET = ("GET", f"{LISTING_URL}?{LISTING_QUERY}")
 LISTING_PAGE_2_GET = ("GET", LISTING_PAGE_2)
+
+
+def the_post(http: HttpMock) -> Call:
+    """The transfer's POST, once the mock received only the listing's read, then it."""
+    assert requests_sent(http) == [LISTING_GET, ("POST", TRANSFERS_URL)]
+    return http.calls[1]
 
 
 def transfer_with_account(

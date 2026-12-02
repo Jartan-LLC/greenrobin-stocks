@@ -1,8 +1,9 @@
 """An account number refused before the transfer is sent.
 
 A number that isn't ASCII letters and digits is refused before any request. A number the
-listing types as an IRA, leaves untyped or doesn't hold is refused after the listing's read,
-before the POST. Every refusal names ``account_number`` and its rule, never the value, logs
+listing types as an IRA, leaves untyped or doesn't hold, or one that matches two listed
+spellings only when letter case is ignored, is refused after the listing's read, before the
+POST. Every refusal names ``account_number`` and its rule, never the value, logs
 nothing of the slot's own and chains nothing.
 """
 
@@ -13,6 +14,7 @@ import pytest
 from greenrobin_stocks import Client, LoginRequiredError
 from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.banking.transfers.listing import (
+    CASE_MESSAGE,
     INDIVIDUAL_NUMBER,
     IRA_MESSAGE,
     LISTING_GET,
@@ -192,6 +194,23 @@ def test_a_number_the_listing_does_not_hold_is_refused_after_the_listing(  # noq
 
     assert error.args == (UNLISTED_MESSAGE,)
     assert number not in str(error)
+    assert_refused_after_the_listing(error, http, caplog)
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_number_matching_two_listed_spellings_only_ignoring_case_is_refused_after_the_listing(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
+):
+    watch_logs(caplog)
+    upper = {**entry_of("individual"), "account_number": "5RX00001"}
+    lower = {**entry_of("individual"), "account_number": "5rx00001", "is_default": False}
+    register_listing(http, page(upper, lower))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    error = refused(client, name, "5Rx00001")
+
+    assert error.args == (CASE_MESSAGE,)
+    assert "rx00001" not in str(error).lower()
     assert_refused_after_the_listing(error, http, caplog)
 
 

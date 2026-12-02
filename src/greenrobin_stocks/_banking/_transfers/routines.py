@@ -4,7 +4,7 @@ Every check of an argument runs before the routine's first effect, so a refused 
 sends nothing. Neither routine logs or remembers anything. Each sends its POST through
 ``post``, whose docstring says which failures get a note, and reads the success reply with
 ``record_of_reply``, whose docstring gives the reply rule. ``check_transfer_account`` reads
-the account listing before a transfer that names an account.
+the account listing before every transfer.
 """
 
 from decimal import Decimal
@@ -12,7 +12,14 @@ from http import HTTPStatus
 from typing import Literal, TypeVar
 from uuid import uuid4
 
-from greenrobin_stocks._accounts import Account, check_account_number, list_account_entries
+from greenrobin_stocks._accounts import (
+    Account,
+    check_account_number,
+    default_entry,
+    entry_number,
+    list_account_entries,
+    listed_entries,
+)
 from greenrobin_stocks._banking._bank_records import (
     RELATIONSHIPS_URL,
     TRANSFERS_URL,
@@ -24,7 +31,7 @@ from greenrobin_stocks._banking._bank_records import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._request import JSONValue, RequestFailedError, UnexpectedResponseError
+from greenrobin_stocks._request import RequestFailedError, UnexpectedResponseError
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.redaction import redacted_url
@@ -43,14 +50,18 @@ Direction = Literal["deposit", "withdraw"]
 # The places a transfer amount may have as written: whole cents.
 MAX_PLACES = 2
 
-UNLISTED_MESSAGE = (
-    "account_number isn't one of the accounts Robinhood lists for this login, "
-    "so its type can't be read"
-)
 IRA_MESSAGE = "account_number names an IRA: transfers into or out of an IRA aren't supported"
 UNTYPED_MESSAGE = (
     "account_number names an account whose type Robinhood didn't send, "
     "so it can't be shown not to be an IRA"
+)
+DEFAULT_IRA_MESSAGE = (
+    "the default account is an IRA: transfers into or out of an IRA aren't supported; "
+    "pass account_number to name another"
+)
+DEFAULT_UNTYPED_MESSAGE = (
+    "Robinhood didn't send the default account's type, so it can't be shown not to be an "
+    "IRA; pass account_number to name another"
 )
 
 
@@ -77,50 +88,46 @@ def check_amount(amount: object) -> Decimal:
     return value
 
 
-def check_transfer_account(state: ClientState, account_number: str) -> Routine[None]:
-    """Return once a fresh read of the listing shows ``account_number`` isn't an IRA, or raise.
+def check_transfer_account(state: ClientState, account_number: str | None) -> Routine[str]:
+    """Return the number to send, once a fresh read of the listing shows the account isn't an IRA.
 
-    The number passes only when it is listed and every account holding it has a type that
-    isn't an IRA; an untyped or unlisted account can't be shown not to be one. Only the
-    accounts holding the number are built.
+    Without ``account_number`` the account is the default; with it, every listed entry
+    holding the number, matched as ``listed_entries`` matches. Each of those entries must
+    have a type that isn't an IRA; an untyped account can't be shown not to be one. Only
+    those entries are built.
 
     Args:
         state: The client's state.
-        account_number: The caller's ``account_number``, already checked.
+        account_number: The caller's ``account_number``, already checked, or ``None`` for
+            the default account.
+
+    Returns:
+        The account's number in the listing's spelling.
 
     Raises:
-        ValueError: The number isn't listed, or names an IRA or an account of no type.
-        UnreadableFieldError: A listed entry isn't an object, or its ``account_number``
-            isn't a string, or an account holding the number holds a value its model
-            can't read.
+        DefaultAccountError: Without ``account_number``, the listing gives no single default.
+        ValueError: The number isn't listed, or matches two listed spellings only when letter
+            case is ignored, or the account is an IRA or of no type.
+        UnreadableFieldError: A listed entry isn't an object, or, without ``account_number``,
+            has an ``is_default`` that can't be read, or, given it, has an ``account_number``
+            that isn't a string; or the default has no number or one that isn't ASCII letters
+            and digits; or a chosen entry holds a value its model can't read.
+        UnexpectedResponseError: A page of the listing isn't a page of results, or links off
+            Robinhood's hosts.
     """
     entries = yield from list_account_entries(state)
-    matching = [
-        build(Account, entry) for entry in entries if listed_number(entry) == account_number
-    ]
-    if not matching:
-        raise ValueError(UNLISTED_MESSAGE)
-    if any(a.is_ira for a in matching):
-        raise ValueError(IRA_MESSAGE)
-    if any(a.is_ira is None for a in matching):
-        raise ValueError(UNTYPED_MESSAGE)
-
-
-def listed_number(entry: JSONValue) -> str | None:
-    """Read one listing entry's ``account_number`` as ``Account`` reads it, building nothing.
-
-    Raises:
-        UnreadableFieldError: ``entry`` isn't an object, or its number isn't a string; with
-            the message ``Account`` gives.
-    """
-    if not isinstance(entry, dict):
-        msg = "Account: expected a JSON object"
-        raise UnreadableFieldError(msg)
-    number = entry.get("account_number")
-    if number is None or isinstance(number, str):
-        return number
-    msg = "Account.account_number: expected a string"
-    raise UnreadableFieldError(msg)
+    if account_number is None:
+        chosen = (default_entry(entries),)
+        ira_message, untyped_message = DEFAULT_IRA_MESSAGE, DEFAULT_UNTYPED_MESSAGE
+    else:
+        chosen = listed_entries(entries, account_number)
+        ira_message, untyped_message = IRA_MESSAGE, UNTYPED_MESSAGE
+    accounts = [build(Account, entry) for entry in chosen]
+    if any(a.is_ira for a in accounts):
+        raise ValueError(ira_message)
+    if any(a.is_ira is None for a in accounts):
+        raise ValueError(untyped_message)
+    return entry_number(chosen[0])
 
 
 def transfer(
@@ -138,18 +145,28 @@ def transfer(
         ach_relationship: A linked bank account's URL.
         amount: The amount, a ``Decimal``, ``str`` or ``int``.
         direction: ``deposit`` or ``withdraw``.
-        account_number: The brokerage account's number, sent as ``account_id`` once the
-            listing shows it; ``None`` sends no ``account_id`` and reads nothing first.
+        account_number: The brokerage account's number, or ``None`` for the default account;
+            the account's number is sent as ``account_id`` once the listing shows it isn't
+            an IRA.
 
     Returns:
         The transfer, or ``None`` when Robinhood sends no record.
 
     Raises:
+        TypeError: ``ach_relationship``, ``amount`` or ``account_number`` is of a type its
+            check refuses; nothing is sent.
+        ValueError: The value of ``ach_relationship``, ``amount`` or ``account_number`` is
+            refused, with nothing sent; or, after the listing read, as
+            ``check_transfer_account`` raises it.
+        DefaultAccountError: As ``check_transfer_account`` raises it.
+        UnreadableFieldError: As ``check_transfer_account`` raises it.
         RequestFailedError: The POST failed; one Robinhood may have acted on carries the
             note ``post`` adds. A failed listing read raises the request path's own, with
             no note.
-        UnexpectedResponseError: The success reply isn't a JSON object, holds a value a
-            field can't read, or has no id; its detail says the transfer may have been made.
+        UnexpectedResponseError: A page of the account listing isn't a page of results, or
+            links off Robinhood's hosts; or the success reply isn't a JSON object, holds a
+            value a field can't read, or has no id, and its detail says the transfer may have
+            been made.
     """
     relationship = check_relationship_url(ach_relationship)
     value = check_amount(amount)
@@ -160,11 +177,9 @@ def transfer(
         "ach_relationship": relationship,
         "ref_id": str(uuid4()),
     }
-    if number is not None:
-        yield from check_transfer_account(state, number)
-        # It isn't confirmed that Robinhood reads account_id; the deposit and withdrawal
-        # docstrings say what happens if it doesn't.
-        form["account_id"] = number
+    # It isn't confirmed that Robinhood reads account_id; the deposit and withdrawal
+    # docstrings say what happens if it doesn't.
+    form["account_id"] = yield from check_transfer_account(state, number)
     answer = yield from post(state, TRANSFERS_URL, form, outcome=TRANSFER_OUTCOME)
     return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
 
