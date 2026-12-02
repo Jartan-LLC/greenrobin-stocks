@@ -43,7 +43,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def load_crypto_profile(self) -> CryptoAccount | None:
-        """Read the login's crypto account.
+        """Read the login's one crypto account.
 
         Returns:
             The crypto account, or ``None`` when the login has no crypto account.
@@ -52,6 +52,9 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return self._run(read_account(self._state))
 
@@ -298,6 +301,8 @@ class SyncMethods(SyncCore):
                 quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -306,6 +311,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -364,6 +373,8 @@ class SyncMethods(SyncCore):
                 raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -372,6 +383,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -433,6 +448,8 @@ class SyncMethods(SyncCore):
                 reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
@@ -441,6 +458,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -506,6 +527,8 @@ class SyncMethods(SyncCore):
                 quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
@@ -514,6 +537,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -571,6 +598,8 @@ class SyncMethods(SyncCore):
                 quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -579,6 +608,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -639,6 +672,8 @@ class SyncMethods(SyncCore):
                 raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -647,6 +682,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -708,6 +747,8 @@ class SyncMethods(SyncCore):
                 reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
@@ -716,6 +757,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -783,6 +828,8 @@ class SyncMethods(SyncCore):
                 quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
@@ -791,6 +838,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -872,6 +923,8 @@ class SyncMethods(SyncCore):
                 market order; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -880,6 +933,10 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1029,7 +1086,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def load_crypto_profile(self) -> CryptoAccount | None:
-        """Read the login's crypto account.
+        """Read the login's one crypto account.
 
         Returns:
             The crypto account, or ``None`` when the login has no crypto account.
@@ -1038,6 +1095,9 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
         """
         return await self._run(read_account(self._state))
 
@@ -1284,6 +1344,8 @@ class AsyncMethods(AsyncCore):
                 quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -1292,6 +1354,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1350,6 +1416,8 @@ class AsyncMethods(AsyncCore):
                 raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -1358,6 +1426,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1419,6 +1491,8 @@ class AsyncMethods(AsyncCore):
                 reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
@@ -1427,6 +1501,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1492,6 +1570,8 @@ class AsyncMethods(AsyncCore):
                 quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
@@ -1500,6 +1580,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1557,6 +1641,8 @@ class AsyncMethods(AsyncCore):
                 quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -1565,6 +1651,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1625,6 +1715,8 @@ class AsyncMethods(AsyncCore):
                 raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -1633,6 +1725,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1694,6 +1790,8 @@ class AsyncMethods(AsyncCore):
                 reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
@@ -1702,6 +1800,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1769,6 +1871,8 @@ class AsyncMethods(AsyncCore):
                 quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
@@ -1777,6 +1881,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1858,6 +1966,8 @@ class AsyncMethods(AsyncCore):
                 market order; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login,
+                raised after the account read; nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
@@ -1866,6 +1976,10 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
                 refused connection, carry none.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts; no order is sent. After the POST, a reply that can't be read as an order,
+                or holds no order id, raises it too, and the order may have been placed: read the
+                open orders and the recent order history before placing it again.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """

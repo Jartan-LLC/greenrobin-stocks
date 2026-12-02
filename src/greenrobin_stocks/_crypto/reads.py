@@ -13,6 +13,7 @@ exception, logs, retries or remembers an answer.
 
 import re
 
+from greenrobin_stocks._accounts import MultipleProductAccountsError
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
 from greenrobin_stocks._crypto.models import (
@@ -133,9 +134,26 @@ def check_historical_arguments(interval: object, span: object, bounds: object) -
         raise ValueError(msg)
 
 
-def read_account(state: ClientState) -> Routine[CryptoAccount | None]:
-    """Read the login's crypto account: the first account listed, or ``None``."""
+def read_account_entries(state: ClientState) -> Routine[list[JSONValue]]:
+    """Read every page of the crypto account listing, refusing more than one account.
+
+    Nothing is built, so a listed account a field can't read doesn't fail the read.
+
+    Returns:
+        The listing's entries: the login's one account, or none.
+
+    Raises:
+        MultipleProductAccountsError: The listing holds more than one account.
+    """
     accounts = yield from paginate(state, ACCOUNTS_URL)
+    if len(accounts) > 1:
+        raise MultipleProductAccountsError(product="crypto", listed=len(accounts))
+    return accounts
+
+
+def read_account(state: ClientState) -> Routine[CryptoAccount | None]:
+    """Read the login's one crypto account, built, or ``None`` when it has none."""
+    accounts = yield from read_account_entries(state)
     return build(CryptoAccount, accounts[0]) if accounts else None
 
 

@@ -21,8 +21,10 @@ from greenrobin_stocks import (
     CryptoOrderExecution,
     GreenrobinStocksError,
     LoginRequiredError,
+    MultipleProductAccountsError,
     NoCryptoAccountError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnknownCryptoPairError,
     UnreadableFieldError,
     UnusableCryptoDataError,
@@ -173,9 +175,11 @@ def test_each_docstring_names_every_error_it_raises(cls: type, name: str):
         TypeError,
         ValueError,
         NoCryptoAccountError,
+        MultipleProductAccountsError,
         UnknownCryptoPairError,
         UnusableCryptoDataError,
         RequestFailedError,
+        UnexpectedResponseError,
         UnreadableFieldError,
     } == raised(getattr(cls, name))
 
@@ -226,8 +230,10 @@ REFUSED_BEFORE_SENDING: dict[str, dict[str, tuple[str, ...]]] = {
             *REFUSED_AFTER_READS[name],
         ),
         "NoCryptoAccountError": ("; nothing else is sent.",),
+        "MultipleProductAccountsError": ("; nothing else is sent.",),
         "UnknownCryptoPairError": (NO_ORDER_SENT,),
         "UnusableCryptoDataError": (NO_ORDER_SENT,),
+        "UnexpectedResponseError": (NO_ORDER_SENT,),
         "UnreadableFieldError": (NO_ORDER_SENT,),
     }
     for name in METHODS
@@ -241,6 +247,20 @@ def test_each_raises_entry_says_what_was_sent(cls: type, name: str):
 
     for error, sentences in REFUSED_BEFORE_SENDING[name].items():
         assert re.search(".*".join(map(re.escape, sentences)), found[error]), error
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_unexpected_answer_entry_says_which_side_of_the_post_it_is_on(cls: type, name: str):
+    entry = entries(getattr(cls, name))["UnexpectedResponseError"]
+    before, sent, after = entry.partition(NO_ORDER_SENT)
+
+    assert sent
+    assert "A page isn't a page of results" in before
+    assert "links off Robinhood's hosts" in before
+    assert "After the POST" in after
+    assert "the order may have been placed" in after
+    assert "the order may have been placed" not in before
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

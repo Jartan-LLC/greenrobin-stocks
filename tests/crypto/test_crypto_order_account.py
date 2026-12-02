@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     Client,
     CryptoOrder,
     GreenrobinStocksError,
+    MultipleProductAccountsError,
     NoCryptoAccountError,
     RequestFailedError,
     UnknownCryptoPairError,
@@ -37,6 +38,7 @@ from tests.crypto.support import (
     count,
     order_quote,
     order_reply,
+    page,
     pairs_page,
     posted_body,
     quote_url,
@@ -71,6 +73,22 @@ def test_no_crypto_account_raises_after_the_account_read_alone(
 
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
     assert_not_logged_instead(caplog)
+
+
+# Several crypto accounts raise after exactly one request, the account read
+
+
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_two_crypto_accounts_raise_after_the_account_read_alone(
+    client: Client, http: HttpMock, branch: Branch
+):
+    http.get(ACCOUNTS_URL, query={}, json=page(account(), account(id="second")))
+
+    with pytest.raises(MultipleProductAccountsError) as raised:
+        branch.call(client)
+
+    assert (raised.value.product, raised.value.listed) == ("crypto", 2)
+    assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
 # A failed account read raises the request path's exception, nothing else sent

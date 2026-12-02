@@ -1,11 +1,16 @@
-"""The crypto account: a model, ``None`` with no crypto account, a failure raising."""
+"""The crypto account: a model, ``None`` with no crypto account, several or a failure raising."""
 
 import inspect
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from greenrobin_stocks import Client, CryptoAccount
+from greenrobin_stocks import (
+    Client,
+    CryptoAccount,
+    MultipleProductAccountsError,
+    UnreadableFieldError,
+)
 from tests.conftest import HttpMock
 from tests.crypto.support import (
     ACCOUNT_ID,
@@ -49,16 +54,38 @@ def test_a_crypto_account_reads_as_a_model(client: Client, http: HttpMock):
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
-# The first of several accounts is the login's
+# Several crypto accounts raise, counted over every page
 
 
-def test_the_first_of_two_accounts_is_read(client: Client, http: HttpMock):
+def test_two_crypto_accounts_raise_after_the_account_read(client: Client, http: HttpMock):
     http.get(ACCOUNTS_URL, query={}, json=page(account(), account(id="second")))
 
-    result = client.load_crypto_profile()
+    with pytest.raises(MultipleProductAccountsError) as raised:
+        client.load_crypto_profile()
 
-    assert result is not None
-    assert result.id == ACCOUNT_ID
+    assert (raised.value.product, raised.value.listed) == ("crypto", 2)
+    assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
+
+
+def test_crypto_accounts_on_different_pages_are_counted_together(client: Client, http: HttpMock):
+    next_page = f"{ACCOUNTS_URL}?cursor=synthetic-page-2"
+    http.get(ACCOUNTS_URL, query={}, json={**page(account()), "next": next_page})
+    http.get(next_page, json=page(account(id="second")))
+
+    with pytest.raises(MultipleProductAccountsError) as raised:
+        client.load_crypto_profile()
+
+    assert raised.value.listed == 2
+    assert sent_requests(http) == [("GET", ACCOUNTS_URL), ("GET", ACCOUNTS_URL)]
+
+
+def test_a_listing_whose_one_entry_is_null_fails_the_build(client: Client, http: HttpMock):
+    http.get(ACCOUNTS_URL, query={}, json=page(None))
+
+    with pytest.raises(UnreadableFieldError, match=r"^CryptoAccount: expected a JSON object$"):
+        client.load_crypto_profile()
+
+    assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
 # No crypto account reads None
