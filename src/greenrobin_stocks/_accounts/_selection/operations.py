@@ -87,6 +87,32 @@ def choose_account(state: ClientState, account_number: str | None = None) -> Rou
     return build(Account, (yield from listed_account_entry(state, account_number)))
 
 
+def choose_account_with_listing(
+    state: ClientState, account_number: str | None = None
+) -> Routine[tuple[Account, tuple[str, ...]]]:
+    """Build the account as ``choose_account`` does, with the listing's numbers from the same read.
+
+    For a call that matches a record's account to this one as ``asked_account_number`` does,
+    which needs the listing's numbers.
+
+    Args:
+        state: The client's state.
+        account_number: The account's number, or ``None`` for the default.
+
+    Returns:
+        The account, and ``listed_numbers`` of the listing.
+
+    Raises:
+        TypeError: As ``choose_account`` raises it.
+        ValueError: As ``choose_account`` raises it.
+        DefaultAccountError: As ``choose_account`` raises it.
+        UnexpectedResponseError: As ``choose_account`` raises it.
+        UnreadableFieldError: As ``choose_account`` raises it.
+    """
+    entries, entry = yield from _listing_and_entry(state, account_number)
+    return build(Account, entry), listed_numbers(entries)
+
+
 def resolve_account(state: ClientState, account_number: str | None = None) -> Routine[OrderAccount]:
     """Resolve the account an order acts on: the one given, or the default account.
 
@@ -168,12 +194,21 @@ def listed_account_entry(state: ClientState, account_number: object = None) -> R
             ``account_number`` isn't a string; without one, an entry's ``is_default`` can't
             be read.
     """
+    _, entry = yield from _listing_and_entry(state, account_number)
+    return entry
+
+
+def _listing_and_entry(
+    state: ClientState, account_number: object
+) -> Routine[tuple[list[JSONValue], JSONValue]]:
+    """Read the listing once; return it and ``listed_account_entry``'s entry."""
     if account_number is not None:
+        # Refuses a malformed number before any request; listed_entries checks it again.
         check_account_number(account_number)
     entries = yield from list_account_entries(state)
     if account_number is None:
-        return default_entry(entries)
-    return listed_entries(entries, account_number)[0]
+        return entries, default_entry(entries)
+    return entries, listed_entries(entries, account_number)[0]
 
 
 def read_accounts_asked(

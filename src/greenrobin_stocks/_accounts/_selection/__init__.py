@@ -29,6 +29,9 @@ from greenrobin_stocks._accounts._selection.models import (
 from greenrobin_stocks._accounts._selection.models import Portfolio as Portfolio
 from greenrobin_stocks._accounts._selection.operations import choose_account as choose_account
 from greenrobin_stocks._accounts._selection.operations import (
+    choose_account_with_listing as choose_account_with_listing,
+)
+from greenrobin_stocks._accounts._selection.operations import (
     list_account_entries as list_account_entries,
 )
 from greenrobin_stocks._accounts._selection.operations import list_accounts as list_accounts

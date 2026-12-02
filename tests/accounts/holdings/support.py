@@ -369,7 +369,6 @@ def assert_no_error_reply(http: HttpMock) -> None:
 
 
 LISTING = get(ACCOUNTS, **LISTING_QUERY)
-DIVIDENDS_READ = get(DIVIDENDS)
 
 
 def positions_reads(number: str, pages: int = 1) -> list[Request]:
@@ -422,5 +421,10 @@ def dividend(record: Record, number: str, amount: str = "0.10", rate: str = "0.0
     }
 
 
-def answer_dividends(http: HttpMock, entries: Sequence[Record]) -> None:
-    http.get(DIVIDENDS, query={}, json=page(entries))
+def answer_dividends(http: HttpMock, number: str, entries: Sequence[Record]) -> None:
+    """Register ``number``'s dividends read, filtered to it, answering ``entries``."""
+    http.get(DIVIDENDS, query={"account_numbers": number}, json=page(entries))
+
+
+def dividends_read(number: str) -> Request:
+    return get(DIVIDENDS, account_numbers=number)

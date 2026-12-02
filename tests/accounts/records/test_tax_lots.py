@@ -20,6 +20,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     SelectedTaxLot,
     TaxLot,
+    UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
     _accounts,
@@ -44,9 +45,12 @@ from tests.accounts.records.lot_support import (
     selected_lot,
 )
 from tests.accounts.records.support import (
+    ABSENT,
     FIRST,
     LISTING_REQUEST,
+    NUMBERS,
     SECOND,
+    THIRD,
     Request,
     accounts,
     answer_listing,
@@ -96,6 +100,20 @@ UNUSABLE_LISTED_NUMBERS = [
     pytest.param("AB 12", id="space"),
 ]
 UNUSABLE_LISTED_NUMBER = "Account.account_number: expected a string of ASCII letters and digits"
+# get_tax_lots' sequence refusals: (the argument, built afresh; the error; its message's start)
+REFUSED_SEQUENCES = [
+    pytest.param(lambda: {FIRST}, TypeError, "account_number must be ", id="set"),
+    pytest.param(
+        lambda: (n for n in [FIRST]), TypeError, "account_number must be ", id="generator"
+    ),
+    pytest.param(list, ValueError, "account_number must name ", id="empty-list"),
+    pytest.param(lambda: [FIRST, 5], TypeError, "account_number[1] must be ", id="int-entry"),
+    pytest.param(lambda: (FIRST, "a/b"), ValueError, "account_number[1] must be ", id="bad-entry"),
+]
+NOT_ASKED = (
+    "Unexpected answer: GET https://api.robinhood.com/tax_lots/open/{id}/{id}/: a lot is of an "
+    "account not asked for, or names none"
+)
 ORDER_READS = [
     pytest.param(("get_selected_tax_lots", "selected"), id="selected"),
     pytest.param(("get_closed_tax_lots", "closed"), id="closed"),
@@ -133,6 +151,90 @@ def test_a_given_number_goes_in_the_path_after_the_listing(client: Client, http:
 
     assert [lot.account_number for lot in result] == [SECOND]
     assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, open_lots_request(SECOND)]
+
+
+def test_a_list_reads_each_accounts_lots_once_after_one_lookup_in_the_order_given(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, accounts())
+    answer_instrument(http)
+    answer_pages(http, open_lots_url(SECOND), [open_lot(1, SECOND)], **OPEN_LOT_QUERY)
+    answer_pages(http, open_lots_url(FIRST), [open_lot(2), open_lot(3)], **OPEN_LOT_QUERY)
+
+    result = client.get_tax_lots(SYMBOL, account_number=[SECOND, FIRST, SECOND])
+
+    assert [lot.open_lot_id for lot in result] == ["OL-0001", "OL-0002", "OL-0003"]
+    assert sent(http) == [
+        LISTING_REQUEST,
+        INSTRUMENT_REQUEST,
+        open_lots_request(SECOND),
+        open_lots_request(FIRST),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("owner", "given"),
+    [
+        pytest.param(THIRD, None, id="default-asked"),
+        pytest.param(THIRD, [FIRST, SECOND], id="list-asked"),
+        pytest.param(ABSENT, None, id="absent"),
+        pytest.param(None, [FIRST], id="null"),
+    ],
+)
+def test_a_lot_of_an_account_not_asked_for_or_naming_none_raises(
+    client: Client, http: HttpMock, owner: object, given: list[str] | None
+):
+    stray = edited(open_lot(2), account_number=owner)
+    answer_listing(http, accounts())
+    answer_instrument(http)
+    answer_pages(http, open_lots_url(FIRST), [open_lot(1), stray], **OPEN_LOT_QUERY)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.get_tax_lots(SYMBOL, account_number=given)
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.status is None
+    assert raised.value.body == stray
+    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, open_lots_request(FIRST)]
+
+
+def test_two_reads_answered_with_the_same_lots_raise_and_never_return_them_twice(
+    client: Client, http: HttpMock
+):
+    # GIVEN Robinhood answering SECOND's read with FIRST's lots
+    answer_listing(http, accounts())
+    answer_instrument(http)
+    answer_pages(http, open_lots_url(FIRST), [open_lot(1), open_lot(2)], **OPEN_LOT_QUERY)
+    answer_pages(http, open_lots_url(SECOND), [open_lot(1), open_lot(2)], **OPEN_LOT_QUERY)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.get_tax_lots(SYMBOL, account_number=[FIRST, SECOND])
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.body == open_lot(1)
+    assert sent(http) == [
+        LISTING_REQUEST,
+        INSTRUMENT_REQUEST,
+        open_lots_request(FIRST),
+        open_lots_request(SECOND),
+    ]
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+def test_the_order_lot_reads_dont_check_a_lots_account(
+    client: Client, http: HttpMock, read: OrderRead
+):
+    method, kind = read
+    lots = [
+        edited(selected_lot(1) if kind == "selected" else closed_lot(1), account_number=ABSENT),
+        selected_lot(2, THIRD) if kind == "selected" else closed_lot(2, THIRD),
+    ]
+    answer_listing(http, accounts())
+    answer_pages(http, order_lots_url(kind), lots, **order_lot_query(FIRST))
+
+    result = getattr(client, method)(ORDER_ID)
+
+    assert [lot.raw for lot in result] == lots
 
 
 def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
@@ -214,9 +316,43 @@ def test_a_refused_number_raises_before_any_request(
     assert http.calls == []
 
 
+@pytest.mark.parametrize(("value", "error", "message"), REFUSED_SEQUENCES)
+def test_a_refused_sequence_raises_before_any_request(
+    client: Client,
+    http: HttpMock,
+    value: Callable[[], object],
+    error: type[Exception],
+    message: str,
+):
+    with pytest.raises(error) as raised:
+        client.get_tax_lots(SYMBOL, account_number=value())  # pyright: ignore[reportArgumentType] -- refused forms
+
+    assert str(raised.value).startswith(message)
+    assert http.calls == []
+
+
+def test_an_unlisted_entry_raises_naming_its_index_before_the_lookup(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, accounts())
+
+    with pytest.raises(
+        ValueError, match=r"^account_number\[1\] isn't one of the accounts"
+    ) as raised:
+        client.get_tax_lots(SYMBOL, account_number=[FIRST, "900000009"])
+
+    for number in (*NUMBERS, "900000009"):
+        assert number not in str(raised.value)
+    assert sent(http) == [LISTING_REQUEST]
+
+
 @pytest.mark.parametrize(
     ("value", "error"),
-    [pytest.param("   ", ValueError, id="whitespace"), pytest.param(5, TypeError, id="int")],
+    [
+        pytest.param("   ", ValueError, id="whitespace"),
+        pytest.param("AB,CD", ValueError, id="comma"),
+        pytest.param(5, TypeError, id="int"),
+    ],
 )
 def test_a_bad_symbol_raises_before_any_request(
     client: Client, http: HttpMock, value: Any, error: type[Exception]

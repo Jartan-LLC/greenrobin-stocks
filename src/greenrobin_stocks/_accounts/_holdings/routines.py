@@ -3,12 +3,12 @@
 Every request comes from an operation another sub-package or slot owns, run with
 ``yield from``, each step starting only after the one before has returned: the account
 step, each account's positions, each portfolio, the instruments by id, the quotes and the
-fundamentals, then the dividends when asked. The quotes and fundamentals requests are both
-left out when no holding that isn't inactive has a symbol, and the fundamentals requests
-when every quote names an instrument no holding has. The instruments, quotes and
-fundamentals are read in batches of 75 ids, 500 symbols and 100 symbols, so their requests
-grow by one per batch, and a read grows by one at each page boundary. Every failure raises
-for the whole call; nothing is remembered between calls.
+fundamentals, then each account's dividends when asked. The quotes and fundamentals
+requests are both left out when no holding that isn't inactive has a symbol, and the
+fundamentals requests when every quote names an instrument no holding has. The
+instruments, quotes and fundamentals are read in batches of 75 ids, 500 symbols and 100
+symbols, so their requests grow by one per batch, and a read grows by one at each page
+boundary. Every failure raises for the whole call; nothing is remembered between calls.
 """
 
 from collections.abc import Sequence
@@ -27,12 +27,13 @@ from greenrobin_stocks._accounts._holdings.models import Holding
 from greenrobin_stocks._accounts._records import (
     Dividend,
     read_dividends_of,
-    read_open_positions,
+    read_positions,
 )
 from greenrobin_stocks._accounts._selection import (
     Account,
+    AccountsAsked,
     account_number_of,
-    choose_account,
+    choose_account_with_listing,
     list_accounts,
     read_portfolio,
 )
@@ -69,20 +70,24 @@ def holdings_of_account(
             it isn't one of the listed accounts, or matches two of them only when letter
             case is ignored.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts; or an answer doesn't match what was asked one to one.
+            hosts; or an answer doesn't match what was asked one to one, or a position is of
+            another account, or names none; or, with ``with_dividends``, a dividend is of
+            another account.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, ``choose_account``'s cases included, a
             position has no instrument id, or two positions in one instrument would be keyed
             alike; or, without ``account_number``, the default account has no number or one
-            that isn't ASCII letters and digits.
+            that isn't ASCII letters and digits; or, with ``with_dividends``, a dividend names
+            no account or a paid or reinvested one has no amount, or a dividend isn't a JSON
+            object or its ``account`` isn't text.
     """
-    account = yield from choose_account(state, account_number)
+    account, listed = yield from choose_account_with_listing(state, account_number)
     number = account_number_of(account)
-    positions = yield from _open_positions(state, number)
+    positions = yield from _open_positions(state, number, listed=listed)
     if not positions:
         return {}
     placed = yield from _in_account(state, number, account, positions)
-    assembled = yield from _assembled(state, placed, with_dividends)
+    assembled = yield from _assembled(state, placed, with_dividends, listed=listed)
     return keyed(assembled)
 
 
@@ -101,17 +106,24 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
 
     Raises:
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts; or an answer doesn't match what was asked one to one.
+            hosts; or an answer doesn't match what was asked one to one, or a position read
+            for one account is of another, or names none; or, with ``with_dividends``, a
+            dividend read for one account is of another.
         RequestFailedError: A request failed.
         UnreadableFieldError: A value can't be read, a listed account has no number or one
-            that isn't ASCII letters and digits, or a position has no instrument id.
+            that isn't ASCII letters and digits, or a position has no instrument id; or, with
+            ``with_dividends``, a dividend names no account or a paid or reinvested one has no
+            amount, or a dividend isn't a JSON object or its ``account`` isn't text.
     """
     accounts = yield from list_accounts(state)
+    # asked_account_number skips a listed number that isn't ASCII letters and digits;
+    # account_number_of refuses that account below, after the accounts listed before it.
+    listed = tuple(account.account_number for account in accounts if account.account_number)
     opened: list[tuple[str, Account, list[OpenPosition]]] = []
     for account in accounts:
-        # Passing None on would read every account's positions as this one's.
+        # An account with no usable number raises here: its positions can't be read by number.
         number = account_number_of(account)
-        positions = yield from _open_positions(state, number)
+        positions = yield from _open_positions(state, number, listed=listed)
         opened.append((number, account, positions))
     placed: list[AccountPosition] = []
     for number, account, positions in opened:
@@ -119,13 +131,20 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
             placed += yield from _in_account(state, number, account, positions)
     if not placed:
         return []
-    assembled = yield from _assembled(state, placed, with_dividends)
+    assembled = yield from _assembled(state, placed, with_dividends, listed=listed)
     return [one for _, one in assembled]
 
 
-def _open_positions(state: ClientState, number: str) -> Routine[list[OpenPosition]]:
-    """One account's open positions, each with its instrument id; refuses one without an id."""
-    positions = yield from read_open_positions(state, number)
+def _open_positions(
+    state: ClientState, number: str, *, listed: tuple[str, ...]
+) -> Routine[list[OpenPosition]]:
+    """One account's open positions, each with its instrument id; refuses one without an id.
+
+    A position is of the account when ``asked_account_number`` matches its number to
+    ``number`` against ``listed``.
+    """
+    asked = AccountsAsked(asked=(number,), listed=listed)
+    positions = yield from read_positions(state, asked, open_only=True)
     checked: list[OpenPosition] = []
     for position in positions:
         # A position without an instrument id can't be batched; dropping it would thin the
@@ -155,9 +174,17 @@ def _in_account(
 
 
 def _assembled(
-    state: ClientState, placed: Sequence[AccountPosition], with_dividends: bool
+    state: ClientState,
+    placed: Sequence[AccountPosition],
+    with_dividends: bool,
+    *,
+    listed: tuple[str, ...],
 ) -> Routine[list[tuple[HeldPosition, Holding]]]:
-    """Read the positions' instruments, quotes, fundamentals and dividends; then each holding."""
+    """Read the positions' instruments, quotes, fundamentals and dividends; then each holding.
+
+    Each account's dividends are read on their own and matched to that account against
+    ``listed``, as its positions are.
+    """
     entries = yield from instruments_for_ids(state, [one.instrument_id for one in placed])
     held_positions = [
         HeldPosition(
@@ -179,8 +206,10 @@ def _assembled(
         fundamentals = dict(zip((ref.id for ref in refs), answered, strict=True))
     dividends: dict[str, list[Dividend]] | None = None
     if with_dividends:
-        numbers = dict.fromkeys(one.records.number for one in placed)
-        dividends = yield from read_dividends_of(state, numbers)
+        dividends = {}
+        for number in dict.fromkeys(one.records.number for one in placed):
+            asked = AccountsAsked(asked=(number,), listed=listed)
+            dividends[number] = yield from read_dividends_of(state, asked)
     return [
         (held, build_holding(held, quotes=quotes, fundamentals=fundamentals, dividends=dividends))
         for held in held_positions

@@ -80,11 +80,12 @@ def test_an_iras_portfolio_is_read_after_the_listing(client: Client, http: HttpM
 
 @pytest.mark.parametrize("read", POSITION_READS)
 @pytest.mark.parametrize("number", IRAS)
-def test_an_iras_positions_are_read_by_its_number_in_order(
+def test_an_iras_positions_are_read_by_its_number_after_the_listing_in_order(
     client: Client, http: HttpMock, number: str, read: PositionRead
 ):
     method, fixture, query = read
     reply = ira_reply(fixture, number)
+    answer_listing(http, entries())
     http.get(POSITIONS, query={**query, "account_number": number}, json=reply)
 
     positions = getattr(client, method)(account_number=number)
@@ -93,7 +94,7 @@ def test_an_iras_positions_are_read_by_its_number_in_order(
     assert all(isinstance(position, StockPosition) for position in positions)
     assert [position.raw for position in positions] == reply["results"]
     assert {position.account_number for position in positions} == {number}
-    assert sent(http) == [("GET", POSITIONS, {**query, "account_number": number})]
+    assert sent(http) == [LISTING_REQUEST, ("GET", POSITIONS, {**query, "account_number": number})]
 
 
 @pytest.mark.parametrize("number", IRAS)

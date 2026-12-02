@@ -5,8 +5,9 @@ from decimal import Decimal
 from greenrobin_stocks._accounts._records.dividends import read_dividends_of, total_dividends
 from greenrobin_stocks._accounts._records.figures import written
 from greenrobin_stocks._accounts._selection import (
+    AccountsAsked,
     account_number_of,
-    choose_account,
+    choose_account_with_listing,
     read_portfolio,
 )
 from greenrobin_stocks._core import ClientState, Routine
@@ -36,8 +37,9 @@ class AccountSummary(Model):
 def account_summary(state: ClientState, account_number: str | None) -> Routine[AccountSummary]:
     """Summarize one account, resolved once: the one given, or the default account.
 
-    The account is resolved first, then its portfolio and the dividends are read, so every
-    figure is that one account's.
+    The account is resolved first, then its portfolio and its dividends are read, so every
+    figure is that one account's. A dividend is matched to the account as ``get_dividends``
+    matches one, against the listing read for the account.
 
     Args:
         state: The client's state.
@@ -55,15 +57,16 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
         UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
-            hosts.
-        UnreadableFieldError: A value can't be read, ``choose_account``'s cases included, or a
-            dividend can't be attributed to an account; or, without a number, the default
-            account has no number or one that isn't ASCII letters and digits.
+            hosts, or a dividend is of another account.
+        UnreadableFieldError: A value can't be read, ``choose_account``'s cases included, a
+            dividend can't be attributed to an account, or a paid or reinvested dividend has
+            no amount; or, without a number, the default account has no number or one that
+            isn't ASCII letters and digits.
     """
-    account = yield from choose_account(state, account_number)
+    account, listed = yield from choose_account_with_listing(state, account_number)
     number = account_number_of(account)
     portfolio = yield from read_portfolio(state, number)
-    dividends = (yield from read_dividends_of(state, [number]))[number]
+    dividends = yield from read_dividends_of(state, AccountsAsked(asked=(number,), listed=listed))
     values = {
         "equity": portfolio.equity,
         "extended_hours_equity": portfolio.extended_hours_equity,

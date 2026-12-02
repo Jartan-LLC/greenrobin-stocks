@@ -16,7 +16,6 @@ from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from tests.accounts.holdings.support import (
     ABSENT,
     ACCOUNTS,
-    DIVIDENDS_READ,
     FUNDAMENTALS,
     INSTRUMENTS,
     LISTING,
@@ -36,6 +35,7 @@ from tests.accounts.holdings.support import (
     assert_no_error_reply,
     by_state,
     default_last,
+    dividends_read,
     edited,
     fundamentals_for,
     get,
@@ -337,8 +337,8 @@ def test_dividends_are_not_read_without_with_dividends(client: Client, http: Htt
     records = three()
     answer_listing(http, accounts())
     answer_account(http, A, records)
-    answer_dividends(http, [])
+    answer_dividends(http, A, [])
 
     client.build_holdings()
 
-    assert DIVIDENDS_READ not in sent(http)
+    assert dividends_read(A) not in sent(http)

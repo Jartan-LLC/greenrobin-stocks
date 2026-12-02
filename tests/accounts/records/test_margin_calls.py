@@ -10,6 +10,7 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    IncompleteResponseError,
     MarginCall,
     RequestRefusedError,
     UnknownSymbolError,
@@ -17,6 +18,7 @@ from greenrobin_stocks import (
 from tests.accounts.records.lot_support import (
     INSTRUMENT_ID,
     INSTRUMENT_REQUEST,
+    INSTRUMENTS,
     MARGIN_CALLS,
     SYMBOL,
     answer_instrument,
@@ -76,11 +78,25 @@ def test_an_unknown_symbol_raises_and_sends_no_margin_call_request(client: Clien
     assert sent(http) == [INSTRUMENT_REQUEST]
 
 
+def test_an_instrument_with_no_id_raises_and_sends_no_margin_call_request(
+    client: Client, http: HttpMock
+):
+    answer = load("instrument")
+    answer["results"][0]["id"] = None
+    http.get(INSTRUMENTS, query={"symbol": SYMBOL}, json=answer)
+
+    with pytest.raises(IncompleteResponseError):
+        client.get_margin_calls(symbol=SYMBOL)
+
+    assert sent(http) == [INSTRUMENT_REQUEST]
+
+
 @pytest.mark.parametrize(
     ("value", "error"),
     [
         pytest.param("", ValueError, id="empty"),
         pytest.param("   ", ValueError, id="whitespace"),
+        pytest.param("AB,CD", ValueError, id="comma"),
         pytest.param(5, TypeError, id="int"),
     ],
 )

@@ -5,6 +5,7 @@ Each test asserts this sub-package's own names only: other sub-packages add thei
 
 import importlib.util
 import inspect
+from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
 
@@ -51,7 +52,7 @@ EXPORTS = [
     "AccountSummary",
 ]
 HOLDINGS_ROUTINES = (
-    "read_open_positions",
+    "read_positions",
     "read_dividends_of",
     "summarize_dividends",
     "total_dividends",
@@ -172,6 +173,118 @@ def test_the_account_number_is_keyword_only_and_defaults_to_none(name: str):
     assert parameters["account_number"].default is None
 
 
+@pytest.mark.parametrize("name", ACCOUNT_READS)
+def test_the_collection_reads_take_a_number_or_a_sequence_of_them(name: str):
+    parameters = inspect.signature(getattr(Client, name)).parameters
+
+    assert parameters["account_number"].annotation == str | Sequence[str] | None
+
+
+def test_build_user_profile_takes_one_number():
+    parameters = inspect.signature(Client.build_user_profile).parameters
+
+    assert parameters["account_number"].annotation == str | None
+
+
+# The texts every collection read shares, each on one line once the docstring's own line breaks
+# are joined.
+COLLECTION_TEXTS = (
+    "account_number: The account or accounts to read (a ``str``, or a sequence of ``str``); "
+    "``None`` reads the default account.",
+    "TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a "
+    "generator raises it too.",
+    "ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence is "
+    "empty, or a number isn't one the listing holds, or matches two listed numbers only when "
+    "letter case is ignored; a sequence's entry is named ``account_number[i]``.",
+    "DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists "
+    "several and marks none or several as the default.",
+    "a listed entry isn't a JSON object, or, without ``account_number``, has an ``is_default`` "
+    "that can't be read, or, given ``account_number``, has an ``account_number`` that isn't a "
+    "string; or, without ``account_number``, the default account has no number or one that "
+    "isn't ASCII letters and digits",
+    "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts",
+)
+
+
+def joined(text: str) -> str:
+    return " ".join(text.split())
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", ACCOUNT_READS)
+def test_each_collection_read_states_the_shared_texts(cls: type, name: str):
+    doc = joined(inspect.getdoc(getattr(cls, name)) or "")
+
+    for text in COLLECTION_TEXTS:
+        assert text in doc, text
+    assert "every account" not in doc
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize(
+    ("name", "case"),
+    [
+        ("get_all_positions", "or a position is of an account not asked for, or names none."),
+        (
+            "get_open_stock_positions",
+            "or a position is of an account not asked for, or names none.",
+        ),
+        ("get_dividends", "or a dividend is of an account not asked for."),
+        ("get_total_dividends", "or a dividend is of an account not asked for."),
+        (
+            "build_user_profile",
+            "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's "
+            "hosts, or a dividend is of another account.",
+        ),
+    ],
+    ids=lambda value: value if value in METHODS else "",
+)
+def test_each_read_names_a_record_of_an_account_not_asked_for(cls: type, name: str, case: str):
+    assert case in joined(inspect.getdoc(getattr(cls, name)) or "")
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize(
+    ("name", "cases"),
+    [
+        ("get_dividends", ("a dividend isn't a JSON object or its ``account`` isn't text",)),
+        (
+            "get_total_dividends",
+            (
+                "a dividend isn't a JSON object or its ``account`` isn't text",
+                "a paid or reinvested one has no amount",
+            ),
+        ),
+        (
+            "build_user_profile",
+            (
+                "a dividend isn't a JSON object or its ``account`` isn't text",
+                "or a paid or reinvested dividend has no amount",
+            ),
+        ),
+    ],
+)
+def test_each_dividend_read_names_its_unreadable_dividends(
+    cls: type, name: str, cases: tuple[str, ...]
+):
+    doc = joined(inspect.getdoc(getattr(cls, name)) or "")
+
+    for case in cases:
+        assert case in doc, case
+    assert "with ``account_number``, any dividend" not in doc
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", ["get_all_positions", "get_open_stock_positions", "get_dividends"])
+def test_each_collection_read_returns_in_the_order_of_the_accounts_given(cls: type, name: str):
+    doc = joined(inspect.getdoc(getattr(cls, name)) or "")
+
+    assert (
+        "in the order of the accounts given, each account's records in Robinhood's order; ``[]`` "
+        "when there is none." in doc
+    )
+
+
 def test_the_return_annotations():
     hints = {name: inspect.signature(getattr(Client, name)).return_annotation for name in METHODS}
 
@@ -195,7 +308,7 @@ READ = {"LoginRequiredError", "RequestFailedError", "UnreadableFieldError"}
 ACCOUNT_READ = {*READ, "TypeError", "ValueError", "UnexpectedResponseError"}
 RAISES: dict[str, set[str]] = {
     **dict.fromkeys(PROFILES, READ),
-    **dict.fromkeys(ACCOUNT_READS, ACCOUNT_READ),
+    **{name: {*ACCOUNT_READ, "DefaultAccountError"} for name in ACCOUNT_READS},
     "get_dividends_by_instrument": {"LoginRequiredError", "TypeError", "UnreadableFieldError"},
     "build_user_profile": {
         *READ,

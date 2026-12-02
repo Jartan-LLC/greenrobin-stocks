@@ -1,7 +1,8 @@
 """Tax lots as response models: a stock's open lots, and the lots an order selected or closed.
 
-Each read resolves its account once, then reads every page of its lots. The open-lot read
-looks up the stock's instrument after the account and before the lots.
+Each read reads the account listing once, then every page of its lots: the open-lot read those of
+each account asked for, after the stock's instrument, one account at a time; an order-lot read those
+of its one account.
 """
 
 import re
@@ -9,7 +10,12 @@ from decimal import Decimal
 from typing import TypeVar
 
 from greenrobin_stocks._accounts._records.urls import OrderLotKind, open_lots_url, order_lots_url
-from greenrobin_stocks._accounts._selection import listed_account_number
+from greenrobin_stocks._accounts._selection import (
+    account_of_read,
+    checked_account_numbers,
+    listed_account_number,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_symbol
 from greenrobin_stocks._models.base import (
@@ -152,44 +158,61 @@ def check_order_id(value: object) -> str:
 
 
 def read_open_lots(
-    state: ClientState, symbol: str, account_number: str | None
+    state: ClientState, symbol: str, account_number: object
 ) -> Routine[list[TaxLot]]:
-    """Read one stock's open tax lots in one account, every page.
+    """Read one stock's open tax lots in the default account, or the account or accounts given.
 
-    The account is resolved, then the symbol's instrument is read, then the lots; a failure
-    at any step stops the call before the tax-lot request.
+    The listing is read, then the symbol's instrument, then every page of each account's lots, one
+    account at a time; a failure at any step stops the call before the next request. Each lot built
+    must be of the account its read was for, as ``account_of_read`` checks it.
 
     Args:
         state: The client's state.
         symbol: The stock's symbol; trimmed and upper-cased, checked before anything is
             sent.
-        account_number: The account's number, or ``None`` for the default; checked before
-            anything is sent.
+        account_number: ``None`` for the default account, a number, or a sequence of them; its form
+            is checked before anything is sent.
 
     Returns:
-        Every page's lots, in order.
+        Every lot, in the order of the accounts given, each account's in Robinhood's order;
+        no partial list on a failure.
 
     Raises:
-        TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't ASCII
-            letters and digits, with nothing sent; or ``account_number`` isn't one of the
-            listed accounts, or matches two of them only when letter case is ignored.
-        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
-            marks none or several as the default.
+        TypeError: ``symbol`` isn't a ``str``, or ``account_number``'s form is refused as
+            ``checked_account_numbers`` refuses it; nothing is sent.
+        ValueError: ``symbol`` is empty after trimming or holds a comma, or
+            ``account_number``'s form is refused, with nothing sent; or as
+            ``read_accounts_asked`` raises it.
+        DefaultAccountError: As ``read_accounts_asked`` raises it.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The instrument has no id.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or the instrument lookup's answer has no ``results`` list, more than one
+            instrument, or a result that isn't an object; or a lot is of another account than
+            the one its read was for, or names none.
         UnreadableFieldError: A lot holds a value its model can't read, or the listing can't
-            be read, as ``listed_account_number`` raises it.
+            be read, as ``read_accounts_asked`` raises it.
     """
     sent = normalize_symbol(symbol)
-    number = yield from listed_account_number(state, account_number)
+    numbers = checked_account_numbers(account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
     instrument_id = yield from instrument_id_for_symbol(state, sent)
-    entries = yield from paginate(
-        state,
-        open_lots_url(number, instrument_id),
-        params={"sort_type": "date", "sort_direction": "DESC", "fetch_max_abs_values": "true"},
-    )
-    return [build(TaxLot, entry) for entry in entries]
+    params = {"sort_type": "date", "sort_direction": "DESC", "fetch_max_abs_values": "true"}
+    lots: list[TaxLot] = []
+    for number in accounts.asked:
+        url = open_lots_url(number, instrument_id)
+        for entry in (yield from paginate(state, url, params=params)):
+            lot = build(TaxLot, entry)
+            account_of_read(
+                lot.account_number,
+                accounts.listed,
+                (number,),
+                record="a lot",
+                url=url,
+                body=lot.raw,
+            )
+            lots.append(lot)
+    return lots
 
 
 def read_order_lots(

@@ -1,11 +1,20 @@
-"""Stock positions as response models, and the routines that read every page of them."""
+"""Stock positions as response models, and the routines that read every page of them.
+
+Each read reads one account at a time and checks that every position it builds is of an
+account asked for.
+"""
 
 import datetime
 from decimal import Decimal
 from typing import cast
 
 from greenrobin_stocks._accounts._records.urls import POSITIONS
-from greenrobin_stocks._accounts._selection import check_account_number
+from greenrobin_stocks._accounts._selection import (
+    AccountsAsked,
+    account_of_read,
+    checked_account_numbers,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import (
     Model,
@@ -147,53 +156,93 @@ class StockPosition(Model):
 
 
 def read_all_positions(
-    state: ClientState, account_number: str | None = None
+    state: ClientState, account_number: object = None
 ) -> Routine[list[StockPosition]]:
-    """Read every position, zero-quantity ones included, of every account or of one.
+    """Read every position, zero-quantity ones included, of the default account or those given.
 
     Args:
         state: The client's state.
-        account_number: The account to read, or ``None`` for every account Robinhood
-            returns positions for; checked before anything is sent.
+        account_number: ``None`` for the default account, a number, or a sequence of them; its form
+            is checked before anything is sent.
 
     Returns:
-        Every page's positions, in order.
+        Every position, in the order of the accounts given, each account's in Robinhood's
+        order; no partial list on a failure.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        UnreadableFieldError: A position holds a value its model can't read.
+        TypeError: As ``checked_account_numbers`` raises it; nothing is sent.
+        ValueError: As ``checked_account_numbers`` raises it, with nothing sent; or as
+            ``read_accounts_asked`` raises it.
+        DefaultAccountError: As ``read_accounts_asked`` raises it.
+        UnexpectedResponseError: As ``read_accounts_asked`` or ``read_positions`` raises it.
+        UnreadableFieldError: As ``read_accounts_asked`` or ``read_positions`` raises it.
     """
-    return (yield from _read_positions(state, account_number, {}))
+    numbers = checked_account_numbers(account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
+    return (yield from read_positions(state, accounts, open_only=False))
 
 
 def read_open_positions(
-    state: ClientState, account_number: str | None = None
+    state: ClientState, account_number: object = None
 ) -> Routine[list[StockPosition]]:
-    """Read every open position (a non-zero quantity) of every account or of one.
+    """Read every open position (a non-zero quantity) of the default account or those given.
 
     Args:
         state: The client's state.
-        account_number: The account to read, or ``None`` for every account Robinhood
-            returns positions for; checked before anything is sent.
+        account_number: As ``read_all_positions`` takes it.
 
     Returns:
-        Every page's positions, in order; no partial list on a failure.
+        As ``read_all_positions`` returns them.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        TypeError: As ``read_all_positions`` raises it.
+        ValueError: As ``read_all_positions`` raises it.
+        DefaultAccountError: As ``read_all_positions`` raises it.
+        UnexpectedResponseError: As ``read_all_positions`` raises it.
+        UnreadableFieldError: As ``read_all_positions`` raises it.
+    """
+    numbers = checked_account_numbers(account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
+    return (yield from read_positions(state, accounts, open_only=True))
+
+
+def read_positions(
+    state: ClientState, accounts: AccountsAsked, *, open_only: bool
+) -> Routine[list[StockPosition]]:
+    """Read every page of each asked account's positions, one account at a time, in order.
+
+    Each position built must be of the account its read was for, as ``account_of_read`` checks
+    it.
+
+    Args:
+        state: The client's state.
+        accounts: The accounts to read, and the listing's numbers to match a position's
+            number against; ``listed`` empty compares exactly.
+        open_only: Whether to read only the open positions (a non-zero quantity).
+
+    Returns:
+        Every position, account by account, each account's in Robinhood's order; no partial
+        list on a failure.
+
+    Raises:
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or a position is of another account than the one its read was for, or
+            names none.
         UnreadableFieldError: A position holds a value its model can't read.
     """
-    return (yield from _read_positions(state, account_number, {"nonzero": "true"}))
-
-
-def _read_positions(
-    state: ClientState, account_number: str | None, query: dict[str, str]
-) -> Routine[list[StockPosition]]:
-    """Read every page of positions with ``query``, narrowed to one account when given one."""
-    params = dict(query)
-    if account_number is not None:
-        params["account_number"] = check_account_number(account_number)
-    entries = yield from paginate(state, POSITIONS, params=params or None)
-    return [build(StockPosition, entry) for entry in entries]
+    query = {"nonzero": "true"} if open_only else {}
+    found: list[StockPosition] = []
+    for number in accounts.asked:
+        entries = yield from paginate(state, POSITIONS, params={**query, "account_number": number})
+        for entry in entries:
+            position = build(StockPosition, entry)
+            account_of_read(
+                position.account_number,
+                accounts.listed,
+                (number,),
+                record="a position",
+                url=POSITIONS,
+                body=position.raw,
+            )
+            found.append(position)
+    return found
