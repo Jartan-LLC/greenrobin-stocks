@@ -111,7 +111,7 @@ or below the user's value threshold without asking. Its default time in force is
   it is sent. A close on such an option is sent, for Robinhood to accept or refuse.
 - The stock tick check is skipped when the instrument has no `min_tick_size`.
 - A 307 or 308 redirect sends an order POST on, with its body, to the URL the redirect names.
-- The tax-lot sell's form version and fee fields haven't been confirmed by a live order.
+- No live read has confirmed the tax-lot sell's fee fields.
 
 ## Not compared
 
