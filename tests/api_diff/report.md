@@ -230,7 +230,10 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `ClosedTaxLot`: model
 - `Holding`: model
 - `PortfolioHistoricalSeries`: model
-- `PortfolioHistoricalBar`: model
+- `PortfolioHistoricalPoint`: model
+- `PortfolioHistoricalAmount`: model
+- `PortfolioHistoricalSpanSet`: model
+- `PortfolioHistoricalSpan`: model
 - `BankAccount`: model
 - `BankTransfer`: model
 - `UnifiedTransfer`: model
@@ -417,7 +420,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_futures_quote(symbol: str) -> FuturesQuote`
 - `Client.get_futures_quote_by_id(contract_id: str) -> FuturesQuote`
 - `Client.get_futures_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[FuturesQuote | UnknownContract]`
-- `Client.get_historical_portfolio(*, interval: Literal['5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['day', 'week', 'month', '3month', 'year', '5year', 'all'] = 'week', bounds: Literal['regular', 'extended', 'trading'] = 'regular', account_number: str | None = None) -> PortfolioHistoricalSeries`
+- `Client.get_historical_portfolio(*, span: Literal['day', 'week', 'month', '3month', 'ytd', 'year', 'all'] = 'week', account_number: str | None = None) -> PortfolioHistoricalSeries`
 - `Client.get_instrument_by_url(url: str) -> StockInstrument`
 - `Client.get_instruments_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[StockInstrument | UnknownSymbol]`
 - `Client.get_interest_payments() -> list[InterestPayment]`
@@ -619,7 +622,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_futures_quote(symbol: str) -> FuturesQuote`
 - `async AsyncClient.get_futures_quote_by_id(contract_id: str) -> FuturesQuote`
 - `async AsyncClient.get_futures_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[FuturesQuote | UnknownContract]`
-- `async AsyncClient.get_historical_portfolio(*, interval: Literal['5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['day', 'week', 'month', '3month', 'year', '5year', 'all'] = 'week', bounds: Literal['regular', 'extended', 'trading'] = 'regular', account_number: str | None = None) -> PortfolioHistoricalSeries`
+- `async AsyncClient.get_historical_portfolio(*, span: Literal['day', 'week', 'month', '3month', 'ytd', 'year', 'all'] = 'week', account_number: str | None = None) -> PortfolioHistoricalSeries`
 - `async AsyncClient.get_instrument_by_url(url: str) -> StockInstrument`
 - `async AsyncClient.get_instruments_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[StockInstrument | UnknownSymbol]`
 - `async AsyncClient.get_interest_payments() -> list[InterestPayment]`

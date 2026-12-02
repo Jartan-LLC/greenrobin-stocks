@@ -1,10 +1,12 @@
-"""The history and its bars read as models, with exact amounts and ``.raw``.
+"""The chart read as models: the series, its span list, its points and their amounts.
 
-Each case reads the model through the method, with ``account_number`` given, on
-``Client`` and ``AsyncClient``.
+The cases through the method run on ``Client`` and ``AsyncClient``, with ``account_number``
+given. The builder's and the epoch reader's own cases call them directly, since only there
+can a test hold the received objects whose identity ``.raw`` keeps.
 """
 
 import datetime
+import math
 from decimal import Decimal
 from typing import Any
 
@@ -12,29 +14,48 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
-    PortfolioHistoricalBar,
+    PortfolioHistoricalAmount,
+    PortfolioHistoricalPoint,
     PortfolioHistoricalSeries,
+    PortfolioHistoricalSpan,
+    PortfolioHistoricalSpanSet,
     UnreadableFieldError,
 )
+from greenrobin_stocks._accounts._history.models import read_epoch_seconds, series_from_answer
 from tests.accounts.history.support import (
-    BAR_FIELDS,
-    BAR_NUMBER_FIELDS,
+    AMOUNTS,
     OTHER,
+    POINT_FIELDS,
     SERIES_FIELDS,
-    SERIES_NUMBER_FIELDS,
-    history_payload,
+    chart,
+    listing,
+    received_points,
     register_history,
+    register_listing,
 )
 from tests.conftest import HttpMock
 
 pytestmark = pytest.mark.unit
 
 ABSENT = object()
+ABSENT_FORMS = [
+    pytest.param(ABSENT, id="absent"),
+    pytest.param(None, id="null"),
+    pytest.param("", id="empty"),
+]
+# The fourth point, the first of the second segment: its index counts across segments.
+POINT = 3
 
 
-def read(client: Client, http: HttpMock, payload: Any) -> PortfolioHistoricalSeries:
-    register_history(http, OTHER, json=payload)
+def read(client: Client, http: HttpMock, answer: Any) -> PortfolioHistoricalSeries:
+    register_listing(http, listing())
+    register_history(http, OTHER, json=answer)
     return client.get_historical_portfolio(account_number=OTHER)
+
+
+def at(answer: dict[str, Any], index: int) -> dict[str, Any]:
+    """The answer's point ``index``, counted across segments, to edit in place."""
+    return received_points(answer)[index]
 
 
 def edited(record: dict[str, Any], name: str, value: object) -> dict[str, Any]:
@@ -45,128 +66,383 @@ def edited(record: dict[str, Any], name: str, value: object) -> dict[str, Any]:
     return record
 
 
-# Kinds and .raw at both levels
+def points_of(series: PortfolioHistoricalSeries) -> list[PortfolioHistoricalPoint]:
+    assert series.points is not None
+    return series.points
 
 
-def test_the_amounts_are_decimals_equal_to_their_written_values(client: Client, http: HttpMock):
-    payload = history_payload()
-
-    series = read(client, http, history_payload())
-
-    for name in SERIES_NUMBER_FIELDS:
-        value = getattr(series, name)
-        assert type(value) is Decimal, name
-        assert value == Decimal(payload[name]), name
-    assert series.total_return == Decimal("-0.38")
-    assert series.equity_historicals is not None
-    for bar, written in zip(series.equity_historicals, payload["equity_historicals"], strict=True):
-        for name in BAR_NUMBER_FIELDS:
-            value = getattr(bar, name)
-            assert type(value) is Decimal, name
-            assert value == Decimal(written[name]), name
+def utc(seconds: float) -> datetime.datetime:
+    return datetime.datetime.fromtimestamp(seconds, tz=datetime.UTC)
 
 
-def test_the_timestamps_text_and_bars_read_with_their_kinds(client: Client, http: HttpMock):
-    series = read(client, http, history_payload())
-
-    assert series.open_time == datetime.datetime(2026, 11, 9, 14, 30, tzinfo=datetime.UTC)
-    assert series.open_time is not None
-    assert series.open_time.utcoffset() == datetime.timedelta(0)
-    assert (series.interval, series.span, series.bounds) == ("hour", "week", "regular")
-    assert series.equity_historicals is not None
-    first, second = series.equity_historicals
-    assert type(first) is PortfolioHistoricalBar
-    assert type(second) is PortfolioHistoricalBar
-    assert first.begins_at == datetime.datetime(2026, 11, 9, 14, 30, tzinfo=datetime.UTC)
-    assert second.begins_at == datetime.datetime(2026, 11, 9, 15, 30, tzinfo=datetime.UTC)
-    assert (first.session, second.session) == ("reg", "reg")
+# The series' declared fields and its span list
 
 
-def test_raw_holds_each_levels_payload(client: Client, http: HttpMock):
-    payload = history_payload()
+def test_every_declared_series_field_holds_the_answers_value(client: Client, http: HttpMock):
+    answer = chart()
 
-    series = read(client, http, history_payload())
+    series = read(client, http, chart())
 
-    assert series.raw == payload
-    assert series.equity_historicals is not None
-    assert [bar.raw for bar in series.equity_historicals] == payload["equity_historicals"]
-
-
-# Extra keys, an empty list, absent values
-
-
-def test_extra_keys_stay_in_raw_and_are_not_attributes(client: Client, http: HttpMock):
-    payload = history_payload()
-    payload["extra_top"] = "synthetic"
-    payload["equity_historicals"][0]["extra_bar"] = "synthetic"
-
-    series = read(client, http, payload)
-
-    assert series.raw["extra_top"] == "synthetic"
-    assert series.equity_historicals is not None
-    bar = series.equity_historicals[0]
-    assert bar.raw["extra_bar"] == "synthetic"
-    with pytest.raises(AttributeError):
-        getattr(series, "extra_top")  # noqa: B009 -- the name isn't declared
-    with pytest.raises(AttributeError):
-        getattr(bar, "extra_bar")  # noqa: B009 -- the name isn't declared
-
-
-def test_an_empty_bar_list_reads_empty(client: Client, http: HttpMock):
-    series = read(client, http, {**history_payload(), "equity_historicals": []})
-
-    assert series.equity_historicals == []
-
-
-ABSENT_FORMS = [
-    pytest.param(ABSENT, id="absent"),
-    pytest.param(None, id="null"),
-    pytest.param("", id="empty"),
-]
+    assert series.id == answer["id"]
+    assert series.account_number == "910000001"
+    assert (series.display_span, series.chart_type, series.chart_style) == (
+        "week",
+        "historical_portfolio",
+        "PERFORMANCE",
+    )
+    assert series.display_currency == "USD"
+    assert (series.include_all_hours, series.is_for_widget, series.is_privacy_enabled) == (
+        True,
+        False,
+        False,
+    )
+    assert series.page_direction == answer["page_direction"]
+    assert type(series.spans) is PortfolioHistoricalSpanSet
+    assert series.spans.raw == answer["spans"]
+    assert series.spans.default_selected_index == 1
+    assert series.spans.available_spans is not None
+    assert all(type(entry) is PortfolioHistoricalSpan for entry in series.spans.available_spans)
+    assert [
+        (entry.query_value, entry.display_value, entry.has_blinking_dot)
+        for entry in series.spans.available_spans
+    ] == [
+        (entry["query_value"], entry["display_value"], entry["has_blinking_dot"])
+        for entry in answer["spans"]["available_spans"]
+    ]
 
 
 @pytest.mark.parametrize("form", ABSENT_FORMS)
-@pytest.mark.parametrize("name", SERIES_FIELDS)
+@pytest.mark.parametrize("name", [name for name in SERIES_FIELDS if name != "points"])
 def test_an_absent_series_field_reads_none(client: Client, http: HttpMock, name: str, form: object):
-    series = read(client, http, edited(history_payload(), name, form))
+    series = read(client, http, edited(chart(), name, form))
 
     assert getattr(series, name) is None
 
 
-@pytest.mark.parametrize("form", ABSENT_FORMS)
-@pytest.mark.parametrize("name", BAR_FIELDS)
-def test_an_absent_bar_field_reads_none(client: Client, http: HttpMock, name: str, form: object):
-    payload = history_payload()
-    edited(payload["equity_historicals"][0], name, form)
+def test_the_keys_left_in_raw_are_not_attributes(client: Client, http: HttpMock):
+    series = read(client, http, chart())
+    point = points_of(series)[0]
 
-    series = read(client, http, payload)
-
-    assert series.equity_historicals is not None
-    assert getattr(series.equity_historicals[0], name) is None
-    assert getattr(series.equity_historicals[1], name) is not None
-
-
-# An unreadable value raises for the whole call, naming the field only
+    assert series.raw["default_display"] == chart()["default_display"]
+    for name in ("lines", "default_display", "overlays", "benchmark_ids"):
+        with pytest.raises(AttributeError):
+            getattr(series, name)
+    assert point.raw["cursor_data"] == at(chart(), 0)["cursor_data"]
+    with pytest.raises(AttributeError):
+        getattr(point, "cursor_data")  # noqa: B009 -- the name isn't declared
 
 
-@pytest.mark.parametrize("name", BAR_NUMBER_FIELDS)
-def test_an_unconvertible_bar_amount_raises_naming_the_field_not_the_value(
+# The points: every point of the returns line, in order, with .raw the point as received
+
+
+def test_the_points_are_every_returns_point_in_order_across_segments(
+    client: Client, http: HttpMock
+):
+    expected = received_points(chart())
+
+    points = points_of(read(client, http, chart()))
+
+    assert all(type(point) is PortfolioHistoricalPoint for point in points)
+    assert [point.raw for point in points] == expected
+    assert [point.timestamp for point in points] == [utc(point["timestamp"]) for point in expected]
+
+
+def test_the_series_raw_is_the_answer_as_received(client: Client, http: HttpMock):
+    series = read(client, http, chart())
+
+    assert series.raw == chart()
+    assert "points" not in series.raw
+
+
+def test_x_and_y_read_as_decimals_of_their_written_values(client: Client, http: HttpMock):
+    expected = received_points(chart())
+
+    points = points_of(read(client, http, chart()))
+
+    for point, written in zip(points, expected, strict=True):
+        assert type(point.x) is Decimal
+        assert type(point.y) is Decimal
+        assert (point.x, point.y) == (Decimal(str(written["x"])), Decimal(str(written["y"])))
+
+
+@pytest.mark.parametrize("name", AMOUNTS)
+def test_each_amount_is_a_money_model_of_the_received_object(
     client: Client, http: HttpMock, name: str
 ):
-    payload = history_payload()
-    payload["equity_historicals"][0][name] = "abc"
+    expected = [
+        point["cursor_data"]["price_chart_data"][name] for point in received_points(chart())
+    ]
+
+    points = points_of(read(client, http, chart()))
+
+    for point, written in zip(points, expected, strict=True):
+        amount = getattr(point, name)
+        assert type(amount) is PortfolioHistoricalAmount
+        assert type(amount.amount) is Decimal
+        assert amount.amount == Decimal(written["amount"])
+        assert (amount.currency_code, amount.currency_id) == (
+            written["currency_code"],
+            written["currency_id"],
+        )
+        assert amount.raw == written
+
+
+def test_an_extra_key_stays_in_raw(client: Client, http: HttpMock):
+    answer = chart()
+    answer["extra_top"] = "synthetic"
+    at(answer, POINT)["extra_point"] = "synthetic"
+    at(answer, POINT)["cursor_data"]["price_chart_data"]["dollar_value"]["extra"] = "synthetic"
+
+    series = read(client, http, answer)
+    point = points_of(series)[POINT]
+
+    assert series.raw["extra_top"] == "synthetic"
+    assert point.raw["extra_point"] == "synthetic"
+    assert point.dollar_value is not None
+    assert point.dollar_value.raw["extra"] == "synthetic"
+
+
+# Absent values read None, at each level
+
+
+@pytest.mark.parametrize("form", ABSENT_FORMS)
+@pytest.mark.parametrize("name", ["timestamp", "x", "y"])
+def test_an_absent_point_value_reads_none(client: Client, http: HttpMock, name: str, form: object):
+    answer = chart()
+    edited(at(answer, POINT), name, form)
+
+    points = points_of(read(client, http, answer))
+
+    assert getattr(points[POINT], name) is None
+    assert getattr(points[0], name) is not None
+
+
+@pytest.mark.parametrize("form", ABSENT_FORMS)
+@pytest.mark.parametrize("level", ["cursor_data", "price_chart_data"])
+def test_an_absent_level_above_the_amounts_reads_every_amount_none(
+    client: Client, http: HttpMock, level: str, form: object
+):
+    answer = chart()
+    point = at(answer, POINT)
+    edited(point if level == "cursor_data" else point["cursor_data"], level, form)
+
+    points = points_of(read(client, http, answer))
+
+    assert [getattr(points[POINT], name) for name in AMOUNTS] == [None, None, None]
+    assert all(getattr(points[0], name) is not None for name in AMOUNTS)
+
+
+@pytest.mark.parametrize("form", ABSENT_FORMS)
+@pytest.mark.parametrize("name", AMOUNTS)
+def test_an_absent_money_object_reads_none(client: Client, http: HttpMock, name: str, form: object):
+    answer = chart()
+    edited(at(answer, POINT)["cursor_data"]["price_chart_data"], name, form)
+
+    points = points_of(read(client, http, answer))
+
+    assert getattr(points[POINT], name) is None
+    assert [getattr(points[POINT], other) is not None for other in AMOUNTS if other != name] == [
+        True,
+        True,
+    ]
+
+
+@pytest.mark.parametrize("form", ABSENT_FORMS)
+@pytest.mark.parametrize("key", ["amount", "currency_code", "currency_id"])
+def test_an_absent_money_value_reads_none(client: Client, http: HttpMock, key: str, form: object):
+    answer = chart()
+    edited(at(answer, POINT)["cursor_data"]["price_chart_data"]["dollar_value"], key, form)
+
+    amount = points_of(read(client, http, answer))[POINT].dollar_value
+
+    assert amount is not None
+    assert getattr(amount, key) is None
+
+
+# A value that can't be read raises for the whole call, naming its path only
+
+
+WRONG_TYPES = [
+    pytest.param(5, id="number"),
+    pytest.param([], id="list"),
+    pytest.param("text", id="text"),
+    pytest.param(True, id="bool"),
+]
+
+
+@pytest.mark.parametrize("value", WRONG_TYPES)
+@pytest.mark.parametrize(
+    ("level", "path"),
+    [("cursor_data", "cursor_data"), ("price_chart_data", "cursor_data.price_chart_data")],
+)
+def test_a_level_above_the_amounts_of_another_type_raises_naming_its_path(
+    client: Client, http: HttpMock, level: str, path: str, value: object
+):
+    answer = chart()
+    point = at(answer, POINT)
+    edited(point if level == "cursor_data" else point["cursor_data"], level, value)
 
     with pytest.raises(UnreadableFieldError) as raised:
-        read(client, http, payload)
+        read(client, http, answer)
 
     assert str(raised.value) == (
-        f"PortfolioHistoricalSeries.equity_historicals[0].{name}: expected a decimal number"
+        f"PortfolioHistoricalSeries.points[{POINT}].{path}: expected a JSON object"
     )
-    assert "abc" not in str(raised.value)
 
 
-def test_a_body_that_is_not_an_object_raises(client: Client, http: HttpMock):
+@pytest.mark.parametrize("value", WRONG_TYPES)
+@pytest.mark.parametrize("name", AMOUNTS)
+def test_a_money_object_of_another_type_raises_naming_its_field(
+    client: Client, http: HttpMock, name: str, value: object
+):
+    answer = chart()
+    edited(at(answer, POINT)["cursor_data"]["price_chart_data"], name, value)
+
     with pytest.raises(UnreadableFieldError) as raised:
-        read(client, http, [])
+        read(client, http, answer)
 
-    assert str(raised.value) == "PortfolioHistoricalSeries: expected a JSON object"
+    assert str(raised.value) == (
+        f"PortfolioHistoricalSeries.points[{POINT}].{name}: expected a JSON object"
+    )
+
+
+@pytest.mark.parametrize("name", AMOUNTS)
+def test_an_unreadable_amount_raises_naming_the_field_not_the_value(
+    client: Client, http: HttpMock, name: str
+):
+    answer = chart()
+    at(answer, POINT)["cursor_data"]["price_chart_data"][name]["amount"] = "abc12"
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        read(client, http, answer)
+
+    assert str(raised.value) == (
+        f"PortfolioHistoricalSeries.points[{POINT}].{name}.amount: expected a decimal number"
+    )
+    assert "abc12" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(True, id="bool"),
+        pytest.param("1764000000", id="text"),
+        pytest.param(1764000000000, id="milliseconds"),
+    ],
+)
+def test_an_unreadable_timestamp_raises_naming_the_field_not_the_value(
+    client: Client, http: HttpMock, value: object
+):
+    answer = chart()
+    at(answer, POINT)["timestamp"] = value
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        read(client, http, answer)
+
+    assert str(raised.value) == (
+        f"PortfolioHistoricalSeries.points[{POINT}].timestamp: "
+        "expected a value read_epoch_seconds accepts"
+    )
+    assert "1764000000" not in str(raised.value)
+
+
+@pytest.mark.parametrize("value", [5, None, "point"], ids=["number", "null", "text"])
+def test_a_point_that_isnt_an_object_raises_naming_its_index(
+    client: Client, http: HttpMock, value: object
+):
+    answer = chart()
+    segment = next(line for line in answer["lines"] if line["identifier"] == "returns")["segments"][
+        1
+    ]
+    segment["points"][0] = value
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        read(client, http, answer)
+
+    assert str(raised.value) == f"PortfolioHistoricalSeries.points[{POINT}]: expected a JSON object"
+
+
+# The builder keeps each received object itself as .raw
+
+
+def test_the_builder_keeps_each_received_object_as_raw():
+    answer = chart()
+    points = received_points(answer)
+
+    series = series_from_answer(answer, points)
+
+    assert series.raw is answer
+    assert series.spans is not None
+    assert series.spans.raw is answer["spans"]
+    built = points_of(series)
+    for point, received in zip(built, points, strict=True):
+        assert point.raw is received
+        for name in AMOUNTS:
+            amount = getattr(point, name)
+            assert amount.raw is received["cursor_data"]["price_chart_data"][name]
+    assert answer == chart()
+
+
+def test_the_builder_declares_the_six_point_fields():
+    answer = chart()
+
+    point = points_of(series_from_answer(answer, received_points(answer)))[0]
+
+    assert all(getattr(point, name) is not None for name in POINT_FIELDS)
+
+
+# read_epoch_seconds
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        pytest.param(
+            1764000000, datetime.datetime(2025, 11, 24, 16, 0, tzinfo=datetime.UTC), id="int"
+        ),
+        pytest.param(
+            1764000000.0, datetime.datetime(2025, 11, 24, 16, 0, tzinfo=datetime.UTC), id="float"
+        ),
+        pytest.param(
+            Decimal(1764000000),
+            datetime.datetime(2025, 11, 24, 16, 0, tzinfo=datetime.UTC),
+            id="decimal",
+        ),
+        pytest.param(
+            1764000000.25,
+            datetime.datetime(2025, 11, 24, 16, 0, 0, 250000, tzinfo=datetime.UTC),
+            id="fraction",
+        ),
+        pytest.param(0, datetime.datetime(1970, 1, 1, tzinfo=datetime.UTC), id="epoch"),
+    ],
+)
+def test_seconds_since_the_epoch_read_as_an_aware_utc_datetime(
+    value: object, expected: datetime.datetime
+):
+    read_value = read_epoch_seconds(value)
+
+    assert read_value == expected
+    assert read_value.utcoffset() == datetime.timedelta(0)
+
+
+@pytest.mark.parametrize("value", [True, False, "1764000000", None, [1]], ids=str)
+def test_a_value_that_isnt_a_number_is_refused(value: object):
+    with pytest.raises(TypeError):
+        read_epoch_seconds(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(math.nan, id="nan"),
+        pytest.param(math.inf, id="inf"),
+        pytest.param(-math.inf, id="-inf"),
+        pytest.param(Decimal("NaN"), id="decimal-nan"),
+        pytest.param(1764000000000, id="milliseconds"),
+        pytest.param(-62135596801, id="before-year-1"),
+        pytest.param(Decimal("1E+999999"), id="huge"),
+    ],
+)
+def test_a_number_that_isnt_a_time_in_years_1_to_9999_is_refused(value: object):
+    with pytest.raises((ValueError, OverflowError)):
+        read_epoch_seconds(value)

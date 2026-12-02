@@ -1,10 +1,12 @@
-"""The portfolio-history tests' fixture, synthetic payloads and request helpers.
+"""The portfolio-history tests' fixtures, synthetic answers and request helpers.
 
 ``fixtures/accounts.json`` is the captured ``load_account_profile`` listing with each
 account's scrubbed number replaced, in every string it appears in, by a distinct synthetic
-number, and its entries reordered so the marked default is listed last. The history
-payloads are synthetic, in an assumed shape. Each helper builds a fresh copy, so a case
-that edits its copy never changes another case's.
+number, and its entries reordered so the marked default is listed last.
+``fixtures/performance_week.json`` is a synthetic answer of Robinhood's portfolio
+performance chart, in the shape the live reads showed (key names and JSON types only): one
+``returns`` line of more than one segment. Its values are invented. Each helper
+builds a fresh copy, so a case that edits its copy never changes another case's.
 """
 
 import json
@@ -20,33 +22,44 @@ DEFAULT, OTHER, THIRD = NUMBERS = ("910000001", "910000002", "910000003")
 LISTING_URL = "https://api.robinhood.com/accounts/"
 # The query every listing request must carry; a request without it matches no reply.
 LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual": "true"}
-DEFAULT_QUERY = {"interval": "hour", "span": "week", "bounds": "regular"}
+PERFORMANCE_URL = "https://bonfire.robinhood.com/portfolio/performance/"
+# The query of the default span; a chart request without it matches no reply.
+DEFAULT_QUERY = {
+    "display_span": "week",
+    "chart_type": "historical_portfolio",
+    "include_all_hours": "true",
+    "chart_style": "PERFORMANCE",
+    "display_currency": "USD",
+}
 ACCOUNT_URLS = tuple(f"{LISTING_URL}{number}/" for number in NUMBERS)
 
-SERIES_TEXT_FIELDS = ("interval", "span", "bounds")
-SERIES_NUMBER_FIELDS = (
-    "open_equity",
-    "adjusted_open_equity",
-    "previous_close_equity",
-    "adjusted_previous_close_equity",
-    "total_return",
+SPANS = ("day", "week", "month", "3month", "ytd", "year", "all")
+SERIES_FIELDS = (
+    "id",
+    "account_number",
+    "display_span",
+    "chart_type",
+    "chart_style",
+    "display_currency",
+    "include_all_hours",
+    "is_for_widget",
+    "is_privacy_enabled",
+    "page_direction",
+    "spans",
+    "points",
 )
-BAR_NUMBER_FIELDS = (
-    "open_equity",
-    "close_equity",
-    "adjusted_open_equity",
-    "adjusted_close_equity",
-    "open_market_value",
-    "close_market_value",
-    "net_return",
-)
-SERIES_FIELDS = (*SERIES_TEXT_FIELDS, "open_time", *SERIES_NUMBER_FIELDS, "equity_historicals")
-BAR_FIELDS = ("begins_at", *BAR_NUMBER_FIELDS, "session")
+AMOUNTS = ("dollar_value", "dollar_value_for_return", "dollar_value_for_rate_of_return")
+POINT_FIELDS = ("timestamp", "x", "y", *AMOUNTS)
 
 
 def history_url(number: str) -> str:
-    """The URL of the history of the account ``number``."""
-    return f"https://api.robinhood.com/portfolios/historicals/{number}/"
+    """The URL of the portfolio performance chart of the account ``number``."""
+    return f"{PERFORMANCE_URL}{number}/"
+
+
+def query_for(span: str) -> dict[str, str]:
+    """The chart query for ``span``."""
+    return {**DEFAULT_QUERY, "display_span": span}
 
 
 def listing() -> dict[str, Any]:
@@ -71,43 +84,28 @@ def listing_with_null_default_number() -> dict[str, Any]:
     return payload
 
 
-def history_payload() -> dict[str, Any]:
-    """A synthetic history: every top-level field, and two bars with every bar field."""
-    return {
-        "interval": "hour",
-        "span": "week",
-        "bounds": "regular",
-        "open_time": "2026-11-09T14:30:00Z",
-        "open_equity": "12345.6700",
-        "adjusted_open_equity": "12345.6700",
-        "previous_close_equity": "12300.1200",
-        "adjusted_previous_close_equity": "12300.1250",
-        "total_return": "-0.38",
-        "equity_historicals": [
-            {
-                "begins_at": "2026-11-09T14:30:00Z",
-                "open_equity": "12345.6700",
-                "close_equity": "12350.0100",
-                "adjusted_open_equity": "12345.6700",
-                "adjusted_close_equity": "12350.0100",
-                "open_market_value": "10000.0000",
-                "close_market_value": "10004.3400",
-                "net_return": "4.3400",
-                "session": "reg",
-            },
-            {
-                "begins_at": "2026-11-09T15:30:00Z",
-                "open_equity": "12350.0100",
-                "close_equity": "12344.0000",
-                "adjusted_open_equity": "12350.0100",
-                "adjusted_close_equity": "12344.0000",
-                "open_market_value": "10004.3400",
-                "close_market_value": "9998.3300",
-                "net_return": "-6.0100",
-                "session": "reg",
-            },
-        ],
-    }
+def listing_renumbering(old: str, new: str) -> dict[str, Any]:
+    """The listing with the number ``old`` replaced by ``new`` in every string of its entry."""
+    payload = listing()
+    payload["results"] = [
+        {
+            key: value.replace(old, new) if isinstance(value, str) else value
+            for key, value in entry.items()
+        }
+        for entry in payload["results"]
+    ]
+    return payload
+
+
+def chart() -> dict[str, Any]:
+    """The synthetic chart answer."""
+    return json.loads((FIXTURES / "performance_week.json").read_text(encoding="utf-8"))
+
+
+def received_points(answer: dict[str, Any]) -> list[Any]:
+    """The points of ``answer``'s ``returns`` line, across its segments, in order."""
+    (line,) = (line for line in answer["lines"] if line["identifier"] == "returns")
+    return [point for segment in line["segments"] for point in segment["points"]]
 
 
 def register_listing(http: HttpMock, payload: dict[str, Any]) -> None:
@@ -116,14 +114,14 @@ def register_listing(http: HttpMock, payload: dict[str, Any]) -> None:
 
 
 def register_history(http: HttpMock, number: str, **reply: Any) -> None:
-    """Answer one GET of ``number``'s history with ``reply``.
+    """Answer one GET of ``number``'s chart with ``reply``.
 
     The request must carry the default query unless ``reply`` holds another ``query``;
-    with no reply given, it answers ``history_payload()``.
+    with no reply given, it answers ``chart()``.
     """
     reply.setdefault("query", DEFAULT_QUERY)
     if not {"json", "body"} & set(reply):
-        reply["json"] = history_payload()
+        reply["json"] = chart()
     http.get(history_url(number), **reply)
 
 
@@ -145,5 +143,5 @@ LISTING_REQUEST = ("GET", LISTING_URL, LISTING_QUERY)
 def history_request(
     number: str, query: dict[str, str] | None = None
 ) -> tuple[str, str, dict[str, str]]:
-    """The history request of ``number``, with the default query unless ``query`` is given."""
+    """The chart request of ``number``, with the default query unless ``query`` is given."""
     return ("GET", history_url(number), DEFAULT_QUERY if query is None else query)

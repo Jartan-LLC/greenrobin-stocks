@@ -25,10 +25,15 @@ from tests.accounts.history.support import (
     LISTING_REQUEST,
     NUMBERS,
     OTHER,
+    SPANS,
+    chart,
     history_request,
     listing,
     listing_marking,
+    listing_renumbering,
     listing_with_null_default_number,
+    query_for,
+    received_points,
     register_history,
     register_listing,
     sent,
@@ -38,21 +43,48 @@ from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
 
-PLANTED = (*NUMBERS, *ACCOUNT_URLS)
+# A listed number holding letters, for the letter-case cases, and a number no listing holds.
+LETTERED = "5QR00002"
+UNLISTED = "910000009"
+PLANTED = (*NUMBERS, *ACCOUNT_URLS, LETTERED, UNLISTED)
 
-INTERVAL_VALUES = "'5minute', '10minute', 'hour', 'day', 'week'"
-SPAN_VALUES = "'day', 'week', 'month', '3month', 'year', '5year', 'all'"
-BOUNDS_VALUES = "'regular', 'extended', 'trading'"
+SPAN_VALUES = "'day', 'week', 'month', '3month', 'ytd', 'year', 'all'"
+CHART_URL = "https://bonfire.robinhood.com/portfolio/performance/{id}/"
+UNLISTED_MESSAGE = "account_number isn't one of the accounts Robinhood lists for this login"
 
 WITH_AND_WITHOUT_NUMBER = pytest.mark.parametrize(
     "number", [pytest.param({}, id="default"), pytest.param({"account_number": OTHER}, id="given")]
 )
 
 
-# The default account's history, after the listing
+def chart_with(**keys: Any) -> dict[str, Any]:
+    """The chart answer with ``keys`` set, or removed where the value is ``...``."""
+    answer = chart()
+    for name, value in keys.items():
+        if value is ...:
+            del answer[name]
+        else:
+            answer[name] = value
+    return answer
 
 
-def test_the_defaults_read_the_listing_then_one_history_request(client: Client, http: HttpMock):
+def returns_line(answer: dict[str, Any]) -> dict[str, Any]:
+    """The answer's ``returns`` line, to edit in place."""
+    (line,) = (line for line in answer["lines"] if line["identifier"] == "returns")
+    return line
+
+
+def read_other(client: Client, http: HttpMock, answer: Any) -> PortfolioHistoricalSeries:
+    """Read ``OTHER``'s history, answered with ``answer``, after the listing."""
+    register_listing(http, listing())
+    register_history(http, OTHER, json=answer)
+    return client.get_historical_portfolio(account_number=OTHER)
+
+
+# The default account's chart, after the listing
+
+
+def test_the_defaults_read_the_listing_then_the_week_chart(client: Client, http: HttpMock):
     register_listing(http, listing())
     register_history(http, DEFAULT)
 
@@ -63,17 +95,19 @@ def test_the_defaults_read_the_listing_then_one_history_request(client: Client, 
         LISTING_REQUEST,
         (
             "GET",
-            "https://api.robinhood.com/portfolios/historicals/910000001/",
+            "https://bonfire.robinhood.com/portfolio/performance/910000001/",
             {
-                "interval": "hour",
-                "span": "week",
-                "bounds": "regular",
+                "display_span": "week",
+                "chart_type": "historical_portfolio",
+                "include_all_hours": "true",
+                "chart_style": "PERFORMANCE",
+                "display_currency": "USD",
             },
         ),
     ]
 
 
-# No default, no history request
+# No default, no chart request
 
 
 @pytest.mark.parametrize(
@@ -83,7 +117,7 @@ def test_the_defaults_read_the_listing_then_one_history_request(client: Client, 
         pytest.param(listing_marking(DEFAULT, OTHER), 2, id="two"),
     ],
 )
-def test_an_undeterminable_default_raises_and_sends_no_history_request(
+def test_an_undeterminable_default_raises_and_sends_no_chart_request(
     client: Client, http: HttpMock, payload: dict[str, Any], count_marked: int
 ):
     register_listing(http, payload)
@@ -95,7 +129,7 @@ def test_an_undeterminable_default_raises_and_sends_no_history_request(
     assert sent(http) == [LISTING_REQUEST]
 
 
-def test_a_default_without_a_number_raises_and_sends_no_history_request(
+def test_a_default_without_a_number_raises_and_sends_no_chart_request(
     client: Client, http: HttpMock
 ):
     register_listing(http, listing_with_null_default_number())
@@ -106,16 +140,40 @@ def test_a_default_without_a_number_raises_and_sends_no_history_request(
     assert sent(http) == [LISTING_REQUEST]
 
 
-# The account asked for
+# The account asked for, checked against the listing
 
 
-def test_a_given_number_sends_its_history_request_and_no_listing(client: Client, http: HttpMock):
+def test_a_given_number_sends_the_listing_then_its_chart_request(client: Client, http: HttpMock):
+    register_listing(http, listing())
     register_history(http, OTHER)
 
     result = client.get_historical_portfolio(account_number=OTHER)
 
     assert isinstance(result, PortfolioHistoricalSeries)
-    assert sent(http) == [history_request(OTHER)]
+    assert sent(http) == [LISTING_REQUEST, history_request(OTHER)]
+
+
+def test_a_number_in_another_letter_case_reads_the_chart_of_the_listings_spelling(
+    client: Client, http: HttpMock
+):
+    register_listing(http, listing_renumbering(OTHER, LETTERED))
+    register_history(http, LETTERED)
+
+    client.get_historical_portfolio(account_number=LETTERED.lower())
+
+    assert sent(http) == [LISTING_REQUEST, history_request(LETTERED)]
+
+
+def test_an_unlisted_number_raises_after_the_listing_alone_naming_neither_number(
+    client: Client, http: HttpMock
+):
+    register_listing(http, listing())
+
+    with pytest.raises(ValueError) as raised, leak_check(*PLANTED):  # noqa: PT011
+        client.get_historical_portfolio(account_number=UNLISTED)
+
+    assert str(raised.value) == UNLISTED_MESSAGE
+    assert sent(http) == [LISTING_REQUEST]
 
 
 @pytest.mark.parametrize(
@@ -139,130 +197,233 @@ def test_a_refused_number_raises_without_its_value_and_sends_nothing(
     assert http.calls == []
 
 
-# Every accepted value is sent as given
+# Every span is sent as given; any other value raises before anything is sent
 
 
-ACCEPTED = [
-    *(
-        pytest.param({"interval": value}, id=f"interval-{value}")
-        for value in ("5minute", "10minute", "hour", "day", "week")
-    ),
-    *(
-        pytest.param({"span": value}, id=f"span-{value}")
-        for value in ("day", "week", "month", "3month", "year", "5year", "all")
-    ),
-    pytest.param({"bounds": "regular"}, id="bounds-regular"),
-    pytest.param({"bounds": "extended", "span": "day"}, id="bounds-extended"),
-    pytest.param({"bounds": "trading", "span": "day"}, id="bounds-trading"),
-]
+@pytest.mark.parametrize("span", SPANS)
+def test_each_span_is_sent_as_given(client: Client, http: HttpMock, span: str):
+    answer = chart()
+    answer["display_span"] = span
+    register_listing(http, listing())
+    register_history(http, OTHER, query=query_for(span), json=answer)
 
+    client.get_historical_portfolio(span=span, account_number=OTHER)  # pyright: ignore[reportArgumentType]
 
-@pytest.mark.parametrize("arguments", ACCEPTED)
-def test_each_accepted_value_is_sent_as_given(
-    client: Client, http: HttpMock, arguments: dict[str, Any]
-):
-    query = {"interval": "hour", "span": "week", "bounds": "regular", **arguments}
-    register_history(http, OTHER, query=query)
-
-    client.get_historical_portfolio(account_number=OTHER, **arguments)
-
-    assert sent(http) == [history_request(OTHER, query)]
-
-
-# Refused values raise before anything is sent
+    assert sent(http) == [LISTING_REQUEST, history_request(OTHER, query_for(span))]
 
 
 REFUSED = [
-    pytest.param(
-        {"interval": None},
-        f"interval must be one of {INTERVAL_VALUES}, not None",
-        id="interval-None",
-    ),
-    pytest.param(
-        {"interval": "1hour"},
-        f"interval must be one of {INTERVAL_VALUES}, not '1hour'",
-        id="interval-1hour",
-    ),
-    pytest.param(
-        {"interval": "Hour"},
-        f"interval must be one of {INTERVAL_VALUES}, not 'Hour'",
-        id="interval-Hour",
-    ),
-    pytest.param(
-        {"interval": 5}, f"interval must be one of {INTERVAL_VALUES}, not 5", id="interval-int"
-    ),
-    pytest.param({"span": None}, f"span must be one of {SPAN_VALUES}, not None", id="span-None"),
-    pytest.param(
-        {"span": "1year"}, f"span must be one of {SPAN_VALUES}, not '1year'", id="span-1year"
-    ),
-    pytest.param(
-        {"bounds": None}, f"bounds must be one of {BOUNDS_VALUES}, not None", id="bounds-None"
-    ),
-    pytest.param(
-        {"bounds": "all"}, f"bounds must be one of {BOUNDS_VALUES}, not 'all'", id="bounds-all"
-    ),
+    pytest.param("5year", id="5year"),
+    pytest.param("1year", id="1year"),
+    pytest.param("Week", id="Week"),
+    pytest.param("", id="empty"),
+    pytest.param(None, id="None"),
+    pytest.param(5, id="int"),
 ]
 
 
 @WITH_AND_WITHOUT_NUMBER
-@pytest.mark.parametrize(("arguments", "message"), REFUSED)
-def test_a_value_outside_its_list_raises_naming_it_and_sends_nothing(
-    client: Client, http: HttpMock, number: dict[str, Any], arguments: dict[str, Any], message: str
+@pytest.mark.parametrize("span", REFUSED)
+def test_a_span_outside_its_list_raises_naming_it_and_sends_nothing(
+    client: Client, http: HttpMock, number: dict[str, Any], span: object
 ):
     with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
-        client.get_historical_portfolio(**number, **arguments)
+        client.get_historical_portfolio(span=span, **number)  # pyright: ignore[reportArgumentType]
 
-    assert str(raised.value) == message
+    assert str(raised.value) == f"span must be one of {SPAN_VALUES}, not {span!r}"
     assert http.calls == []
 
 
-PAIRINGS = [
+def test_the_span_is_checked_before_the_account_number(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match=r"^span must be one of "):
+        client.get_historical_portfolio(span="y", account_number="../orders")  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("name", ["interval", "bounds"])
+def test_interval_and_bounds_are_not_taken(client: Client, http: HttpMock, name: str):
+    with pytest.raises(TypeError):
+        client.get_historical_portfolio(**{name: "day"})  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+# An answer that isn't the chart's shape raises after the chart request
+
+
+def lines_with(*lines: Any) -> dict[str, Any]:
+    """The chart answer with ``lines`` set to ``lines``."""
+    return chart_with(lines=list(lines))
+
+
+def returns_with(**keys: Any) -> dict[str, Any]:
+    """The chart answer with its ``returns`` line's ``keys`` set, or removed where ``...``."""
+    answer = chart()
+    line = returns_line(answer)
+    for name, value in keys.items():
+        if value is ...:
+            del line[name]
+        else:
+            line[name] = value
+    return answer
+
+
+def benchmark_line() -> dict[str, Any]:
+    """A line with another identifier, holding a point of its own."""
+    return {"identifier": "benchmark", "segments": [{"points": [received_points(chart())[0]]}]}
+
+
+SHAPES = [
+    pytest.param([], "the answer isn't an object", id="list"),
+    pytest.param("chart", "the answer isn't an object", id="string"),
+    pytest.param(5, "the answer isn't an object", id="number"),
+    pytest.param(chart_with(lines=...), "no lines list", id="no-lines"),
+    pytest.param(chart_with(lines=None), "no lines list", id="null-lines"),
+    pytest.param(chart_with(lines={}), "no lines list", id="object-lines"),
+    pytest.param(lines_with(5), "a line that isn't an object", id="line-number"),
+    pytest.param(lines_with(None), "a line that isn't an object", id="line-null"),
+    pytest.param(lines_with(), "no returns line", id="no-line"),
+    pytest.param(lines_with(benchmark_line()), "no returns line", id="other-line-only"),
     pytest.param(
-        {"bounds": bounds, **span},
-        f"bounds='{bounds}' needs span='day', not span='{shown}'",
-        id=f"{bounds}-{shown}",
-    )
-    for bounds in ("extended", "trading")
-    for span, shown in (({}, "week"), ({"span": "all"}, "all"))
+        lines_with(returns_line(chart()), returns_line(chart())),
+        "more than one returns line",
+        id="two-returns-lines",
+    ),
+    pytest.param(returns_with(segments=...), "no segments list", id="no-segments"),
+    pytest.param(returns_with(segments={}), "no segments list", id="object-segments"),
+    pytest.param(
+        returns_with(segments=[5]), "a segment without a points list", id="segment-number"
+    ),
+    pytest.param(returns_with(segments=[{}]), "a segment without a points list", id="no-points"),
+    pytest.param(
+        returns_with(segments=[{"points": {}}]),
+        "a segment without a points list",
+        id="object-points",
+    ),
 ]
 
 
-@WITH_AND_WITHOUT_NUMBER
-@pytest.mark.parametrize(("arguments", "message"), PAIRINGS)
-def test_day_only_bounds_with_another_span_raise_and_send_nothing(
-    client: Client, http: HttpMock, number: dict[str, Any], arguments: dict[str, Any], message: str
+@pytest.mark.parametrize(("answer", "detail"), SHAPES)
+def test_an_answer_of_another_shape_raises_with_the_answer_after_the_chart_request(
+    client: Client, http: HttpMock, answer: Any, detail: str
 ):
-    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
-        client.get_historical_portfolio(**number, **arguments)
+    with pytest.raises(UnexpectedResponseError) as raised:
+        read_other(client, http, answer)
 
-    assert str(raised.value) == message
-    assert http.calls == []
+    assert raised.value.status is None
+    assert raised.value.body == answer
+    assert str(raised.value) == f"Unexpected answer: GET {CHART_URL}: {detail}"
+    assert sent(http) == [LISTING_REQUEST, history_request(OTHER)]
 
 
 @pytest.mark.parametrize(
-    ("arguments", "reported"),
+    "segments",
     [
-        pytest.param({"interval": "x", "account_number": "../orders"}, "interval", id="number"),
-        pytest.param({"interval": "x", "span": "y", "bounds": "z"}, "interval", id="interval"),
-        pytest.param({"span": "y", "bounds": "z"}, "span", id="span"),
-        pytest.param({"bounds": "z", "span": "y"}, "span", id="span-before-bounds"),
-        pytest.param({"interval": "x", "bounds": "extended"}, "interval", id="before-pairing"),
-        pytest.param(
-            {"bounds": "extended", "account_number": "../orders"}, "bounds=", id="pairing"
-        ),
+        pytest.param([], id="no-segments"),
+        pytest.param([{"points": list[Any]()}, {"points": list[Any]()}], id="empty"),
     ],
 )
-def test_the_first_refusal_in_check_order_is_the_one_raised(
-    client: Client, http: HttpMock, arguments: dict[str, Any], reported: str
+def test_no_points_in_the_returns_line_read_an_empty_history(
+    client: Client, http: HttpMock, segments: list[Any]
 ):
-    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the start is compared
-        client.get_historical_portfolio(**arguments)
+    series = read_other(client, http, returns_with(segments=segments))
 
-    assert str(raised.value).startswith(reported)
-    assert http.calls == []
+    assert series.points == []
 
 
-# A failing history request raises the request path's exception, once
+def test_a_line_with_another_identifier_before_the_returns_line_is_skipped(
+    client: Client, http: HttpMock
+):
+    answer = lines_with(benchmark_line(), returns_line(chart()))
+
+    series = read_other(client, http, answer)
+
+    assert series.points is not None
+    assert [point.raw for point in series.points] == received_points(chart())
+
+
+# The span list must hold the span asked, when it lists any
+
+
+@pytest.mark.parametrize("span", SPANS)
+def test_a_span_list_without_the_asked_span_raises(client: Client, http: HttpMock, span: str):
+    # GIVEN an answer echoing the span asked, whose span list holds every other span
+    answer = chart()
+    answer["display_span"] = span
+    answer["spans"]["available_spans"] = [
+        entry for entry in answer["spans"]["available_spans"] if entry["query_value"] != span
+    ]
+    register_listing(http, listing())
+    register_history(http, OTHER, query=query_for(span), json=answer)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.get_historical_portfolio(span=span, account_number=OTHER)  # pyright: ignore[reportArgumentType]
+
+    assert raised.value.status is None
+    assert raised.value.body == answer
+    assert str(raised.value) == f"Unexpected answer: GET {CHART_URL}: the span asked isn't listed"
+    assert sent(http) == [LISTING_REQUEST, history_request(OTHER, query_for(span))]
+
+
+def spans_with(**keys: Any) -> dict[str, Any]:
+    """The chart answer with its span list's ``keys`` set, or removed where ``...``."""
+    answer = chart()
+    for name, value in keys.items():
+        if value is ...:
+            del answer["spans"][name]
+        else:
+            answer["spans"][name] = value
+    return answer
+
+
+def query_values(value: object) -> dict[str, Any]:
+    """The chart answer with every listed span's ``query_value`` set, or removed where ``...``."""
+    answer = chart()
+    for entry in answer["spans"]["available_spans"]:
+        if value is ...:
+            del entry["query_value"]
+        else:
+            entry["query_value"] = value
+    return answer
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(chart_with(spans=...), id="no-spans"),
+        pytest.param(chart_with(spans=None), id="null-spans"),
+        pytest.param(chart_with(spans=""), id="empty-text-spans"),
+        pytest.param(chart_with(spans={}), id="empty-spans"),
+        pytest.param(spans_with(available_spans=...), id="no-list"),
+        pytest.param(spans_with(available_spans=None), id="null-list"),
+        pytest.param(spans_with(available_spans=""), id="empty-text-list"),
+        pytest.param(spans_with(available_spans=[]), id="empty-list"),
+        pytest.param(query_values(...), id="no-query-values"),
+        pytest.param(query_values(None), id="null-query-values"),
+        pytest.param(query_values(""), id="empty-query-values"),
+    ],
+)
+def test_a_span_list_the_models_read_as_empty_isnt_checked(
+    client: Client, http: HttpMock, answer: dict[str, Any]
+):
+    series = read_other(client, http, answer)
+
+    assert series.points is not None
+    assert len(series.points) == len(received_points(chart()))
+
+
+@pytest.mark.parametrize("spans", [[], "week", 5, True], ids=["list", "text", "number", "bool"])
+def test_a_span_list_that_isnt_an_object_raises_naming_the_field(
+    client: Client, http: HttpMock, spans: object
+):
+    with pytest.raises(UnreadableFieldError) as raised:
+        read_other(client, http, chart_with(spans=spans))
+
+    assert str(raised.value) == "PortfolioHistoricalSeries.spans: expected a JSON object"
+
+
+# A failing chart request raises the request path's exception, once
 
 
 FAILURES = [
@@ -274,9 +435,10 @@ FAILURES = [
 
 
 @pytest.mark.parametrize(("reply", "error"), FAILURES)
-def test_a_failing_history_request_raises_after_one_request(
+def test_a_failing_chart_request_raises_after_the_listing_and_one_request(
     client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
 ):
+    register_listing(http, listing())
     register_history(http, OTHER, **reply)
 
     with pytest.raises(error) as raised:
@@ -289,7 +451,7 @@ def test_a_failing_history_request_raises_after_one_request(
     if "json" in reply:
         assert isinstance(raised.value, RequestRefusedError)
         assert raised.value.body == {"detail": "Not found."}
-    assert sent(http) == [history_request(OTHER)]
+    assert sent(http) == [LISTING_REQUEST, history_request(OTHER)]
 
 
 def test_a_404_after_the_listing_raises_with_nothing_sent_after_it(client: Client, http: HttpMock):
@@ -301,6 +463,22 @@ def test_a_404_after_the_listing_raises_with_nothing_sent_after_it(client: Clien
 
     assert raised.value.status == 404
     assert sent(http) == [LISTING_REQUEST, history_request(DEFAULT)]
+
+
+# A listing page that isn't a page of results raises before any chart request
+
+
+@WITH_AND_WITHOUT_NUMBER
+def test_a_listing_page_without_results_raises_and_sends_no_chart_request(
+    client: Client, http: HttpMock, number: dict[str, Any]
+):
+    register_listing(http, {"next": None})
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.get_historical_portfolio(**number)
+
+    assert raised.value.body == {"next": None}
+    assert sent(http) == [LISTING_REQUEST]
 
 
 # No planted account number or URL in a record or a message
@@ -315,6 +493,7 @@ def test_the_defaults_case_leaks_no_account_number(client: Client, http: HttpMoc
 
 
 def test_the_given_number_case_leaks_no_account_number(client: Client, http: HttpMock):
+    register_listing(http, listing())
     register_history(http, OTHER)
 
     with leak_check(*PLANTED):
@@ -332,9 +511,28 @@ def test_the_failure_cases_leak_no_account_number(
         client.get_historical_portfolio()
 
     http.reset()
+    register_listing(http, listing())
     register_history(http, OTHER, **reply)
 
     with pytest.raises(error), leak_check(*PLANTED):
+        client.get_historical_portfolio(account_number=OTHER)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(chart_with(lines=...), id="no-lines"),
+        pytest.param(lines_with(), id="no-returns-line"),
+        pytest.param(spans_with(available_spans=[{"query_value": "day"}]), id="span-unlisted"),
+    ],
+)
+def test_the_answer_shape_failures_leak_no_account_number(
+    client: Client, http: HttpMock, answer: dict[str, Any]
+):
+    register_listing(http, listing())
+    register_history(http, OTHER, json=answer)
+
+    with pytest.raises(UnexpectedResponseError), leak_check(*PLANTED):
         client.get_historical_portfolio(account_number=OTHER)
 
 

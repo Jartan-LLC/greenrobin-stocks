@@ -361,8 +361,15 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `.historicals`, instead of one flat list of bars; `[bar for entry in result for bar in
   entry.historicals]` gives the old shape once the `UnknownSymbol` entries are filtered out. An
   interval, span or bounds outside the accepted values raises `ValueError` before any request,
-  here and in `get_historical_portfolio`, `get_crypto_historicals` and
-  `get_option_historicals`.
+  here and in `get_crypto_historicals` and `get_option_historicals`.
+- Breaking: `get_historical_portfolio` reads Robinhood's portfolio performance chart. Its `span`
+  adds `ytd`, and a span outside `day`, `week`, `month`, `3month`, `ytd`, `year` and `all`,
+  `5year` included, raises `ValueError` before any request. Its series holds `points`, each a
+  `PortfolioHistoricalPoint`, in place of `equity_historicals`. In the reads so far, its `day`
+  and `week` histories held points outside regular hours, overnight included. A given
+  `account_number` that isn't one of the login's accounts raises `ValueError` before the chart
+  is read. The migration guide's rule [read the portfolio history from its points] maps the
+  3.4.0 keys and says how to keep regular hours.
 - Breaking: `get_option_market_data` returns a flat list of `OptionQuote` instead of a list of
   lists, and `get_option_market_data_by_id` one `OptionQuote`. The `find_options_*` methods
   return a `QuotedOption` for each option found, with `.option`, `.quote` and `.raw`; `.quote`
@@ -459,6 +466,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   - `extendedHours`, from the stock order methods: on a limit order, pass
     `market_hours="extended_hours"`. Every other stock order runs in regular hours only.
   - `dataType` of `load_account_profile`: list the accounts with `get_all_accounts()`.
+  - `interval` and `bounds` of `get_historical_portfolio`: it now reads Robinhood's portfolio
+    performance chart with the web app's query, which has neither.
   - `cardType` of `get_card_transactions` and `priceType` of
     `order_sell_fractional_by_quantity`: neither had any effect.
   - `mfa_code` of `login`: passing it raises `TypeError` and sends nothing. Users of the
@@ -485,8 +494,8 @@ what to change.
   the `type` parameter (#18)
 - `get_margin_calls(symbol=...)` sends the symbol's instrument id. Before, it raised
   `ValueError` (#20)
-- `get_historical_portfolio()` works with its defaults (`interval="hour"`, `span="week"`,
-  `bounds="regular"`). Before, its default interval always failed (#21, #50)
+- `get_historical_portfolio()` returns the portfolio history. Before, its default interval
+  always failed, and in the reads so far the endpoint it read answered 404 (#21, #50)
 - The CSV exports write a given `file_name` under `dir_path`. Before, the name was resolved
   against the working directory (#22)
 - `get_all_watchlists` and `get_watchlist_by_name` read the lists and their items, and a name
@@ -539,6 +548,7 @@ what to change.
 [migration guide]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html
 [renamed and removed names]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html#renamed-and-removed-names
 [look before sending an order or transfer again]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html#look-before-sending-an-order-or-transfer-again
+[read the portfolio history from its points]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html#read-the-portfolio-history-from-its-points
 [authentication guide]: https://jartan-llc.github.io/greenrobin-stocks/authentication.html
 [error handling]: https://jartan-llc.github.io/greenrobin-stocks/error-handling.html
 [examples]: https://jartan-llc.github.io/greenrobin-stocks/examples.html

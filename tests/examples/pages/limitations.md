@@ -24,6 +24,31 @@ The models' fields come from one account's answers, so a field other accounts re
 missing from a model. Every model keeps the payload it was read from, unchanged, in its
 [`.raw`](project:#greenrobin_stocks.StockQuote.raw), so such a field is still reachable there.
 
+### Portfolio history
+
+Robinhood's portfolio performance chart, which
+[`get_historical_portfolio`](project:#greenrobin_stocks.Client.get_historical_portfolio) reads,
+was read on the accounts of one login: the default account on every span, and other accounts on
+`day` and `week`. One other account's `day` chart matched its own profile, not the default
+account's. The rest answered `week` with the same span list and a history, but their data wasn't
+compared with their profiles. An account with no history may get an answer without one; the
+call then raises
+[`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError).
+
+In the reads so far, a point's `dollar_value_for_return.amount` matched its
+`dollar_value.amount` minus a figure that stayed the same, to the cent, across the points of
+each span read (a different figure for each span): every span of the default account and the
+other account's `day`. On `day`, that figure matched the account's `equity_previous_close`,
+not its `adjusted_equity_previous_close`. Whether a bank deposit, a withdrawal or a transfer
+between accounts inside a span changes that figure is unknown.
+
+The last point's `dollar_value.amount` matched, to the cent, the default account's `equity` in
+the regular session and, on `day` only, the `extended_hours_equity` of both accounts read just
+after the close (16:01 and 16:16 New York time). Pre-market, the evening and weekends weren't
+compared. On every span of the default account, each point's
+`dollar_value_for_rate_of_return.amount` matched its `dollar_value.amount` to the cent. Whether
+the amounts include event-contract positions is unknown.
+
 ### Prices at or below $0.01
 
 Which increments Robinhood accepts for these prices is unknown. Until a live check shows
