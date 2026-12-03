@@ -17,11 +17,31 @@ from greenrobin_stocks._models.base import (
 )
 
 
+class StockInstrumentTradability(Model):
+    """One element of a stock instrument's ``account_type_tradabilities`` list.
+
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
+
+    Attributes:
+        account_type: Robinhood's ``account_type`` value, as text.
+        account_type_tradability: Robinhood's ``account_type_tradability`` value, as text.
+    """
+
+    account_type: str | None = text_field()
+    account_type_tradability: str | None = text_field()
+
+
 class StockInstrument(Model):
     """A stock's instrument record: what Robinhood holds on one tradable security.
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``.
+    Fields not listed here stay reachable through ``.raw``. These fields came back ``null``
+    or empty in every live read, so they stay in ``.raw``: ``internal_halt_details``,
+    ``internal_halt_end_time``, ``internal_halt_reason``, ``internal_halt_sessions``,
+    ``internal_halt_source``, ``internal_halt_start_time``, ``ipo_access_cob_deadline``,
+    ``ipo_access_status``, ``ipo_roadshow_url``, ``ipoa_start_date`` and ``otc_market_tier``.
+    The Limitations page's "Response fields" section says which reads those were.
 
     Attributes:
         id: The instrument's id.
@@ -42,6 +62,39 @@ class StockInstrument(Model):
         default_collar_fraction: The default collar on a market order, as a fraction.
         min_tick_size: The smallest price increment, when Robinhood sets one.
         list_date: The day it was listed.
+        account_type_tradabilities: Robinhood's ``account_type_tradabilities`` value, a list of
+            ``StockInstrumentTradability``.
+        affiliate: Robinhood's ``affiliate`` value, as text.
+        affiliate_tradability: Robinhood's ``affiliate_tradability`` value, as text.
+        all_day_tradability: Robinhood's ``all_day_tradability`` value, as text.
+        bloomberg_unique: Robinhood's ``bloomberg_unique`` value, as text.
+        car_required: Robinhood's ``car_required`` value, a boolean.
+        country: Robinhood's ``country`` value, as text.
+        default_preset_percent_limit: Robinhood's ``default_preset_percent_limit`` value, an exact
+            ``Decimal``.
+        extended_hours_fractional_tradability: Robinhood's ``extended_hours_fractional_tradability``
+            value, a boolean.
+        fractional_tradability: Robinhood's ``fractional_tradability`` value, as text.
+        high_risk_maintenance_ratio: Robinhood's ``high_risk_maintenance_ratio`` value, an exact
+            ``Decimal``.
+        ipo_access_supports_dsp: Robinhood's ``ipo_access_supports_dsp`` value, a boolean.
+        is_high_investment_risk: Robinhood's ``is_high_investment_risk`` value, a boolean.
+        is_high_risk_for_social: Robinhood's ``is_high_risk_for_social`` value, a boolean.
+        is_spac: Robinhood's ``is_spac`` value, a boolean.
+        is_test: Robinhood's ``is_test`` value, a boolean.
+        issuer_type: Robinhood's ``issuer_type`` value, as text.
+        low_risk_maintenance_ratio: Robinhood's ``low_risk_maintenance_ratio`` value, an exact
+            ``Decimal``.
+        notional_estimated_quantity_decimals: Robinhood's ``notional_estimated_quantity_decimals``
+            value, a whole number.
+        reserved_buying_power_percent_immediate: Robinhood's
+            ``reserved_buying_power_percent_immediate`` value, an exact ``Decimal``.
+        reserved_buying_power_percent_queued: Robinhood's ``reserved_buying_power_percent_queued``
+            value, an exact ``Decimal``.
+        rhs_tradability: Robinhood's ``rhs_tradability`` value, as text.
+        short_selling_tradability: Robinhood's ``short_selling_tradability`` value, as text.
+        tax_security_type: Robinhood's ``tax_security_type`` value, as text.
+        tradeable: Robinhood's ``tradeable`` value, a boolean.
     """
 
     id: str | None = id_field()
@@ -62,6 +115,33 @@ class StockInstrument(Model):
     default_collar_fraction: Decimal | None = number_field()
     min_tick_size: Decimal | None = number_field()
     list_date: datetime.date | None = date_field()
+    account_type_tradabilities: list[StockInstrumentTradability] | None = model_list_field(
+        StockInstrumentTradability
+    )
+    affiliate: str | None = text_field()
+    affiliate_tradability: str | None = text_field()
+    all_day_tradability: str | None = text_field()
+    bloomberg_unique: str | None = text_field()
+    car_required: bool | None = boolean_field()
+    country: str | None = text_field()
+    default_preset_percent_limit: Decimal | None = number_field()
+    extended_hours_fractional_tradability: bool | None = boolean_field()
+    fractional_tradability: str | None = text_field()
+    high_risk_maintenance_ratio: Decimal | None = number_field()
+    ipo_access_supports_dsp: bool | None = boolean_field()
+    is_high_investment_risk: bool | None = boolean_field()
+    is_high_risk_for_social: bool | None = boolean_field()
+    is_spac: bool | None = boolean_field()
+    is_test: bool | None = boolean_field()
+    issuer_type: str | None = text_field()
+    low_risk_maintenance_ratio: Decimal | None = number_field()
+    notional_estimated_quantity_decimals: int | None = count_field()
+    reserved_buying_power_percent_immediate: Decimal | None = number_field()
+    reserved_buying_power_percent_queued: Decimal | None = number_field()
+    rhs_tradability: str | None = text_field()
+    short_selling_tradability: str | None = text_field()
+    tax_security_type: str | None = text_field()
+    tradeable: bool | None = boolean_field()
 
 
 class StockQuote(Model):

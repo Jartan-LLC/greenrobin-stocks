@@ -46,6 +46,7 @@ PRIVATE_NAMES = (
 COMPANY_NAMES = ("Fundamentals", "fundamentals_for_refs")
 EXPORTS = (
     "StockInstrument",
+    "StockInstrumentTradability",
     "StockQuote",
     "Pricebook",
     "PricebookLevel",

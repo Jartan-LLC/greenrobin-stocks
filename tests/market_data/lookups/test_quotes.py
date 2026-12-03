@@ -60,6 +60,7 @@ UTC = datetime.UTC
 EST = datetime.timezone(datetime.timedelta(hours=-5))
 EXPORTS = (
     "StockInstrument",
+    "StockInstrumentTradability",
     "StockQuote",
     "Pricebook",
     "PricebookLevel",
