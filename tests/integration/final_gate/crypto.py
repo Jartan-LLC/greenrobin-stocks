@@ -83,6 +83,11 @@ class OrderRun(Protocol):
         """The gate account's number, which every approval screen masks."""
         ...
 
+    @property
+    def other_numbers(self) -> tuple[str, ...]:
+        """The listing's other account numbers, which every approval screen masks too."""
+        ...
+
     def skip(self, reason: str) -> NoReturn:
         """Skip the step with ``reason``."""
         ...
@@ -205,6 +210,7 @@ class CryptoSection:
             self._run.account_number,
             most,
             cancel_at_once=False,
+            others=self._run.other_numbers,
         )
         call = OrderCall(ORDER_METHOD, self._pair, terms.smallest, price)
         if not self._gate.ask(call_screen(call, screen)):

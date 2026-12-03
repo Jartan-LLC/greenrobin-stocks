@@ -35,7 +35,7 @@ from tests.integration.final_gate.deposit import (
 from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
-    Screen,
+    GateAccount,
     error_kind,
     skipped,
 )
@@ -98,13 +98,12 @@ def readback_outcome(record: BankTransfer, account_number: str) -> str:
     return ACCOUNT_MATCHES if all(number == account_number for number in named) else ACCOUNT_DIFFERS
 
 
-def run_withdrawal(  # noqa: PLR0913 -- the run's collaborators the step needs
+def run_withdrawal(
     step: Step,
     *,
     client: Client,
     gate: Gate,
-    account_number: str,
-    account_type: str,
+    account: GateAccount,
     check_terminal: Callable[[], None],
 ) -> Transferred:
     """Run the withdrawal step: read the links and the cash, withdraw once, read it back.
@@ -113,8 +112,8 @@ def run_withdrawal(  # noqa: PLR0913 -- the run's collaborators the step needs
         step: The withdrawal's row of the step table.
         client: The run's client, every non-GET request through ``gate``.
         gate: The approval gate.
-        account_number: The gate account's number, the account the money leaves.
-        account_type: The gate account's type, which the approval screen shows.
+        account: The gate account, the account the money leaves, which the approval screen
+            and the reason line show.
         check_terminal: The run's first-arm check that its input is a terminal.
 
     Returns:
@@ -124,25 +123,24 @@ def run_withdrawal(  # noqa: PLR0913 -- the run's collaborators the step needs
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
-    ready = _link_or_reason(client, account_number)
+    ready = _link_or_reason(client, account.number)
     if isinstance(ready, TransferSkip):
         return Transferred(skipped(ready.reason))
     check_terminal()
-    screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
     try:
-        with gate.armed(screen, resend=False):
+        with gate.armed(account.screen(step.name), resend=False):
             record = client.withdraw_funds_to_bank_account(
-                ready, WITHDRAWAL_AMOUNT, account_number=account_number
+                ready, WITHDRAWAL_AMOUNT, account_number=account.number
             )
     except Declined:
         return Transferred(DECLINED)
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return transfer_error(exc, account_number)
+        return transfer_error(exc, account)
     if record is None:
         return Transferred(NO_RECORD)
-    return _read_back(client, record, account_number)
+    return _read_back(client, record, account.number)
 
 
 def _read_back(client: Client, record: BankTransfer, account_number: str) -> Transferred:

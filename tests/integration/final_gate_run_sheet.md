@@ -138,7 +138,8 @@ type approve to send it; anything else declines it
 ----- end of approval screen -----
 ```
 
-- The gate account's number shows as `{id}`. No header is shown.
+- The gate account's number shows as `{id}`, and any other account number of the login as
+  `{other}`, on the screens and in a reason line. No header is shown.
 - A crypto API order is signed again the moment `approve` is typed, so a slow answer doesn't
   age the timestamp Robinhood checks; its method, URL and body are those the screen shows.
 - `most it can cost` shows on a buy, apart from the crypto API stop-loss buys.

@@ -98,6 +98,7 @@ def screen() -> Screen:
         account_number=ACCOUNT_NUMBER,
         most_cost=MOST_COST,
         cancel_at_once=True,
+        others=(),
     )
 
 

@@ -1,21 +1,22 @@
 """Everything the final-gate tool prints: step lines, the approval screen and the reason line.
 
-A step line holds a step's name and its outcome in the live suite's report terms: kinds,
-exception class names and HTTP statuses, and the library's fixed detail of two error types. The
-approval screen and the reason line are the only places a request or Robinhood's message
-appears, and both show the gate account's number as ``{id}``. Nothing here reads a request's
-headers, or an exception's own message beyond that detail: the part an
-``UnexpectedResponseError`` adds after its URL and status, and an ``UnreadableFieldError``'s
-message. Neither holds a body, header or query value; two of those details carry a word from
-the answer, a page link's host origin and a login challenge's kind, neither of them account
-data.
+A step line holds a step's name and its outcome in the live suite's report terms: kinds, exception
+class names and HTTP statuses, and the library's fixed detail of two error types. The approval
+screen and the reason line are the only places a request or Robinhood's message appears, and both
+mask every account number the login's listing holds: the gate account's as ``{id}``, any other as
+``{other}``. Nothing here reads a request's headers, or an exception's own message beyond that
+detail: the part an ``UnexpectedResponseError`` adds after its URL and status, and an
+``UnreadableFieldError``'s message. Neither holds a body, header or query value; two of those
+details carry a word from the answer, a page link's host origin and a login challenge's kind,
+neither of them account data.
+
 An outcome of a step that didn't run is an :class:`Outcome` whose ``ran`` says why, so the run
 reads whether a step ran from that field and never from the words.
 """
 
 import enum
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final, cast
 
@@ -30,6 +31,7 @@ SCREEN_CLOSE: Final = "----- end of approval screen -----"
 REASON_PREFIX: Final = "reason: "
 NO_REASON_TEXT: Final = "no reason text"
 ACCOUNT_MASK: Final = "{id}"
+OTHER_ACCOUNT_MASK: Final = "{other}"
 
 
 class Ran(enum.Enum):
@@ -88,6 +90,7 @@ class Screen:
         cancel_at_once: Whether the order is cancelled at once after it rests.
         cancelled_by: The name of the later step that cancels the order, for one left resting;
             ``None`` otherwise.
+        others: The listing's other account numbers, which the screen masks as ``{other}``.
     """
 
     step: str
@@ -96,6 +99,7 @@ class Screen:
     most_cost: Decimal | None
     cancel_at_once: bool
     cancelled_by: str | None = None
+    others: tuple[str, ...] = field(kw_only=True)
 
     def __post_init__(self) -> None:
         """Refuse a screen that says both that the order is cancelled at once and left resting.
@@ -105,6 +109,26 @@ class Screen:
         """
         if self.cancel_at_once and self.cancelled_by is not None:
             raise ValueError("a screen's order is cancelled at once or by a later step, not both")
+
+
+@dataclass(frozen=True)
+class GateAccount:
+    """The gate account as the transfer steps and the refresh check show it.
+
+    Attributes:
+        number: Its account number, which their screens and reason lines mask as ``{id}``.
+        type: Its type, ``cash`` or ``margin``, which their screens show.
+        others: The listing's other account numbers, which their screens and reason lines mask
+            as ``{other}``.
+    """
+
+    number: str
+    type: str
+    others: tuple[str, ...]
+
+    def screen(self, step: str) -> Screen:
+        """Give the approval screen of a step that places no order: no cost, nothing to cancel."""
+        return Screen(step, self.type, self.number, None, cancel_at_once=False, others=self.others)
 
 
 @dataclass(frozen=True)
@@ -120,20 +144,24 @@ class OrderCall:
     limit_price: Decimal
 
 
-def mask_account(text: str, account_number: str) -> str:
-    """Show the gate account's number as ``{id}``.
+def mask_account(text: str, account_number: str, others: Sequence[str]) -> str:
+    """Show the gate account's number as ``{id}`` and each other listed number as ``{other}``.
 
     Args:
         text: The text to mask.
         account_number: The gate account's number.
+        others: The listing's other account numbers.
 
     Returns:
-        ``text`` with every occurrence of the number replaced by ``{id}``, nothing else
-        changed; unchanged when the number is empty.
+        ``text`` with every occurrence of the gate account's number replaced by ``{id}``,
+        then of each other number by ``{other}``, nothing else changed; an empty number
+        masks nothing.
     """
-    if not account_number:
-        return text
-    return text.replace(account_number, ACCOUNT_MASK)
+    masked = text.replace(account_number, ACCOUNT_MASK) if account_number else text
+    for other in others:
+        if other:
+            masked = masked.replace(other, OTHER_ACCOUNT_MASK)
+    return masked
 
 
 def step_line(name: str, outcome: str | Outcome) -> str:
@@ -310,12 +338,13 @@ def _text_of(value: object) -> str:
     return ""
 
 
-def reason_line(exc: BaseException, account_number: str) -> str | None:
+def reason_line(exc: BaseException, account_number: str, others: Sequence[str]) -> str | None:
     """Give the reason line that follows a rejection's step line, when Robinhood answered.
 
     Args:
         exc: What the order call raised.
         account_number: The gate account's number, masked as ``{id}``.
+        others: The listing's other account numbers, masked as ``{other}``.
 
     Returns:
         ``reason: <reason text>`` for a ``RequestRefusedError``, read from its body and
@@ -323,21 +352,24 @@ def reason_line(exc: BaseException, account_number: str) -> str | None:
     """
     if not isinstance(exc, RequestRefusedError):
         return None
-    return REASON_PREFIX + mask_account(reason_text(exc.body), account_number)
+    return REASON_PREFIX + mask_account(reason_text(exc.body), account_number, others)
 
 
-def rejection_lines(name: str, exc: BaseException, account_number: str) -> list[str]:
+def rejection_lines(
+    name: str, exc: BaseException, account_number: str, others: Sequence[str]
+) -> list[str]:
     """Give a rejected step's line, and its reason line when Robinhood answered.
 
     Args:
         name: The step's name.
         exc: What the order call raised.
         account_number: The gate account's number, masked as ``{id}``.
+        others: The listing's other account numbers, masked as ``{other}``.
 
     Returns:
         The step's ``rejected`` line, then ``reason_line``'s line when it gives one.
     """
-    reason = reason_line(exc, account_number)
+    reason = reason_line(exc, account_number, others)
     return [step_line(name, rejected(exc)), *([reason] if reason else [])]
 
 
@@ -350,10 +382,13 @@ def request_screen(request: httpx2.Request, screen: Screen) -> list[str]:
 
     Returns:
         The screen's lines, opening and closing with the fixed lines: the method, the URL
-        and the body as sent, with the gate account's number as ``{id}``.
+        and the body as sent, with the gate account's number as ``{id}`` and each other
+        listed number as ``{other}``.
     """
-    masked_url = mask_account(str(request.url), screen.account_number)
-    masked_body = mask_account(request.content.decode("utf-8"), screen.account_number)
+    masked_url = mask_account(str(request.url), screen.account_number, screen.others)
+    masked_body = mask_account(
+        request.content.decode("utf-8"), screen.account_number, screen.others
+    )
     return _screen_lines(
         screen, [f"request: {request.method} {masked_url}", f"body: {masked_body}"]
     )

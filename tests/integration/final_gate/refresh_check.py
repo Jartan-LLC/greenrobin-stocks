@@ -25,8 +25,8 @@ from greenrobin_stocks._sessions.state import SessionState, make_current, replac
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
+    GateAccount,
     Outcome,
-    Screen,
     body_keys,
     error_kind,
     failed,
@@ -87,13 +87,12 @@ class RefreshChecked:
     failed: bool = False
 
 
-def check_refresh(  # noqa: PLR0913 -- the run's collaborators the step needs
+def check_refresh(
     step: Step,
     *,
     client: Client,
     gate: Gate,
-    account_type: str,
-    account_number: str,
+    account: GateAccount,
     check_terminal: Callable[[], None],
 ) -> RefreshChecked:
     """Run the refresh after a real 401 on ``client``'s stored session.
@@ -102,8 +101,7 @@ def check_refresh(  # noqa: PLR0913 -- the run's collaborators the step needs
         step: The step's row of the step table.
         client: The run's client, logged in from its stored session.
         gate: The approval gate.
-        account_type: The gate account's type, which the approval screen shows.
-        account_number: The gate account's number, which the screen masks.
+        account: The gate account, which the approval screen shows.
         check_terminal: The run's first-prompt check that its input is a terminal.
 
     Returns:
@@ -120,8 +118,7 @@ def check_refresh(  # noqa: PLR0913 -- the run's collaborators the step needs
     if current is None or not current.record.refresh_token or not current.record.device_token:
         return RefreshChecked(skipped(NO_SESSION))
     check_terminal()
-    screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
-    if not gate.ask(note_screen(SCREEN_LINES, screen)):
+    if not gate.ask(note_screen(SCREEN_LINES, account.screen(step.name))):
         return RefreshChecked(DECLINED)
     record = dataclasses.replace(
         current.record, access_token=BROKEN_ACCESS_TOKEN, issued_at=state.clock.now()

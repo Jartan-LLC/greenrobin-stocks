@@ -23,8 +23,8 @@ from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequir
 from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
+    GateAccount,
     Outcome,
-    Screen,
     reason_line,
     rejected,
     skipped,
@@ -133,12 +133,13 @@ class Transferred:
     stop: str | None = None
 
 
-def transfer_error(exc: Exception, account_number: str) -> Transferred:
+def transfer_error(exc: Exception, account: GateAccount) -> Transferred:
     """Give how a transfer ended whose call raised after its approval.
 
     Args:
         exc: What the transfer call raised.
-        account_number: The gate account's number, masked as ``{id}`` in the reason line.
+        account: The gate account, whose number and the listing's other numbers the reason
+            line masks.
 
     Returns:
         ``rejected`` on Robinhood's 4xx refusal, its answer that nothing was made. Any other
@@ -147,7 +148,7 @@ def transfer_error(exc: Exception, account_number: str) -> Transferred:
         Robinhood sent one.
     """
     outcome = rejected(exc) if is_refusal(exc) else unconfirmed(exc)
-    return Transferred(outcome, reason_line(exc, account_number))
+    return Transferred(outcome, reason_line(exc, account.number, account.others))
 
 
 @dataclass(frozen=True)
@@ -206,13 +207,12 @@ def deposit_outcome(record: BankTransfer | None, account_number: str) -> str:
     return ACCOUNT_MATCHES if shown == account_number else ACCOUNT_DIFFERS
 
 
-def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
+def run_deposit(
     step: Step,
     *,
     client: Client,
     gate: Gate,
-    account_number: str,
-    account_type: str,
+    account: GateAccount,
     check_terminal: Callable[[], None],
 ) -> Transferred:
     """Run the deposit step: read the links, arm the gate, deposit once.
@@ -221,8 +221,8 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
         step: The deposit's row of the step table.
         client: The run's client, every non-GET request through ``gate``.
         gate: The approval gate.
-        account_number: The gate account's number, the account the money goes into.
-        account_type: The gate account's type, which the approval screen shows.
+        account: The gate account, the account the money goes into, which the approval
+            screen and the reason line show.
         check_terminal: The run's first-arm check that its input is a terminal; it raises
             the run's stop when it isn't.
 
@@ -233,20 +233,19 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
-    link = transfer_link(client, account_number)
+    link = transfer_link(client, account.number)
     if isinstance(link, TransferSkip):
         return Transferred(skipped(link.reason))
     check_terminal()
-    screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
     try:
-        with gate.armed(screen, resend=False):
+        with gate.armed(account.screen(step.name), resend=False):
             record = client.deposit_funds_to_robinhood_account(
-                link, DEPOSIT_AMOUNT, account_number=account_number
+                link, DEPOSIT_AMOUNT, account_number=account.number
             )
     except Declined:
         return Transferred(DECLINED)
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return transfer_error(exc, account_number)
-    return Transferred(deposit_outcome(record, account_number))
+        return transfer_error(exc, account)
+    return Transferred(deposit_outcome(record, account.number))

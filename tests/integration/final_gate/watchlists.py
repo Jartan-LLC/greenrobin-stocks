@@ -65,6 +65,11 @@ class EditRun(Protocol):
         """The gate account's number, which every approval screen masks."""
         ...
 
+    @property
+    def other_numbers(self) -> tuple[str, ...]:
+        """The listing's other account numbers, which every approval screen masks too."""
+        ...
+
     def skip(self, reason: str) -> NoReturn:
         """Skip the step with ``reason``."""
         ...
@@ -240,7 +245,12 @@ class WatchlistSection:
     ) -> _Wrote[_T] | _Failed | _Declined:
         self._run.check_terminal(step)
         screen = Screen(
-            step.name, self._run.account_type, self._run.account_number, None, cancel_at_once=False
+            step.name,
+            self._run.account_type,
+            self._run.account_number,
+            None,
+            cancel_at_once=False,
+            others=self._run.other_numbers,
         )
         window: Armed | None = None
         try:

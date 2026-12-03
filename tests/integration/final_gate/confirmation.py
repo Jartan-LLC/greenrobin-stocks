@@ -10,7 +10,7 @@ word once to go on; any other answer stops the run with nothing sent.
 
 import datetime
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final
 
@@ -39,6 +39,7 @@ class Confirmation:
     Attributes:
         account_type: The gate account's type.
         account_number: The gate account's number, which the screen masks.
+        others: The listing's other account numbers, which the screen masks too.
         account_named: Whether ``--account`` named the gate account.
         day_trades: The recent day-trade count.
         selection: The sections the run runs, and why.
@@ -48,6 +49,7 @@ class Confirmation:
 
     account_type: str
     account_number: str
+    others: tuple[str, ...] = field(kw_only=True)
     account_named: bool
     day_trades: int
     selection: Selection
@@ -63,7 +65,7 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
 
     Returns:
         The screen's lines, opening and closing with its fixed lines, every occurrence of
-        the gate account's number masked.
+        the gate account's number and of the listing's other numbers masked.
     """
     how = NAMED_ACCOUNT if confirmation.account_named else DEFAULT_ACCOUNT
     selection = confirmation.selection
@@ -80,7 +82,9 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
         lines.append(f"left out by --only: {left_out}")
     if confirmation.transfers is not None:
         lines.append(TRANSFERS_PREFIX + confirmation.transfers)
-    masked = [mask_account(line, confirmation.account_number) for line in lines]
+    masked = [
+        mask_account(line, confirmation.account_number, confirmation.others) for line in lines
+    ]
     return [CONFIRMATION_OPEN, *masked, CONFIRMATION_PROMPT, CONFIRMATION_CLOSE]
 
 

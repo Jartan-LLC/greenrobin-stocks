@@ -64,6 +64,7 @@ from tests.integration.final_gate.output import (
     HELD,
     NOT_SENT,
     RESTED,
+    GateAccount,
     Outcome,
     Ran,
     Screen,
@@ -404,6 +405,7 @@ class _Run:
         self._clock = clock
         self._number = ""
         self._numbers: tuple[str, ...] = ()
+        self._others: tuple[str, ...] = ()
         self._type = ""
         self._day_trades = 0
         self._stock = arguments.stock or DEFAULT_STOCK
@@ -566,6 +568,7 @@ class _Run:
         self._number, self._type, self._day_trades = number, account.type, count
         listed = (other.account_number for other in accounts)
         self._numbers = (number, *(found for found in listed if found and found != number))
+        self._others = self._numbers[1:]
         self._trips_allowed = stock_round_trips_allowed(account.type, count)
         self._write([step_line(name, f"{account.type}, {count} day trades")])
 
@@ -654,6 +657,7 @@ class _Run:
                 self._arguments.selection,
                 picks,
                 transfers,
+                others=self._others,
             )
         )
         self.check_terminal(CONFIRMATION)
@@ -826,8 +830,13 @@ class _Run:
         if not self._stdin.isatty():
             raise _Stop(step.name, "input is not a terminal")
 
+    def _gate_account_value(self) -> GateAccount:
+        return GateAccount(self._number, self._type, self._others)
+
     def _screen(self, step: Step, most: Decimal | None, *, cancel_at_once: bool) -> Screen:
-        return Screen(step.name, self._type, self._number, most, cancel_at_once)
+        return Screen(
+            step.name, self._type, self._number, most, cancel_at_once, others=self._others
+        )
 
     def _place(
         self,
@@ -885,7 +894,7 @@ class _Run:
         return answer
 
     def _write_rejection(self, step: Step, exc: BaseException) -> None:
-        self._write(rejection_lines(step.name, exc, self._number))
+        self._write(rejection_lines(step.name, exc, self._number, self._others))
 
     def _record_failure(self, step: Step, exc: BaseException, *, possibly_open: bool) -> _Stop:
         self._write_rejection(step, exc)
@@ -1366,8 +1375,7 @@ class _Run:
                 step,
                 client=self._client,
                 gate=self._gate,
-                account_type=self._type,
-                account_number=self._number,
+                account=self._gate_account_value(),
                 check_terminal=lambda: self.check_terminal(step),
             )
         except FullLoginRequiredError as error:
@@ -1382,8 +1390,7 @@ class _Run:
             step,
             client=self._client,
             gate=self._gate,
-            account_number=self._number,
-            account_type=self._type,
+            account=self._gate_account_value(),
             check_terminal=lambda: self.check_terminal(step),
         )
         self._record_transfer(step, deposited)
@@ -1399,8 +1406,7 @@ class _Run:
             step,
             client=self._client,
             gate=self._gate,
-            account_number=self._number,
-            account_type=self._type,
+            account=self._gate_account_value(),
             check_terminal=lambda: self.check_terminal(step),
         )
         self._record_transfer(step, withdrawn)
@@ -1495,6 +1501,10 @@ class _Run:
     @property
     def account_number(self) -> str:
         return self._number
+
+    @property
+    def other_numbers(self) -> tuple[str, ...]:
+        return self._others
 
     def skip(self, reason: str) -> NoReturn:
         raise _Skip(reason)

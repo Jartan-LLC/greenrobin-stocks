@@ -110,6 +110,10 @@ class Ran(FinalGateRun):
     def index(self, line: str) -> int:
         return self.outside.index(line)
 
+    def after_line(self, line: str) -> str:
+        """The line after ``line``, outside the screens."""
+        return self.outside[self.index(line) + 1]
+
 
 def start(
     setup_factory: FinalGateFactory,
@@ -1593,3 +1597,18 @@ def test_a_failed_instrument_lookup_skips_the_sell_as_not_read(
     kind = "RequestRefusedError, status 500"
     assert ran.outcome("limit sell") == f"skipped, stock instrument not read, {kind}"
     assert ran.outcome("stop-loss sell") == RESTED
+
+
+def test_a_reason_naming_another_listed_account_shows_it_as_other(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    # GIVEN the limit sell refused with a reason naming the gate account and another listed one
+    other = OTHERS[0].number
+    reason = FinalGateRefusal(400, {"account": [f"{GATE.number} can't sell for {other}"]})
+    ran = start(final_gate_setup, final_gate_scenario, answers={"limit sell": reason})
+
+    assert ran.after_line("limit sell: rejected, RequestRefusedError, status 400") == (
+        "reason: account: {id} can't sell for {other}"
+    )
+    for account in ran.scenario.accounts:
+        assert account.number not in ran.setup.stdout.getvalue()

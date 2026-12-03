@@ -142,6 +142,11 @@ class ApiRun(Protocol):
         """The gate account's number, which every approval screen masks."""
         ...
 
+    @property
+    def other_numbers(self) -> tuple[str, ...]:
+        """The listing's other account numbers, which every approval screen masks too."""
+        ...
+
     def skip(self, reason: str) -> NoReturn:
         """Skip the step with ``reason``."""
         ...
@@ -458,6 +463,7 @@ class CryptoTradingApiSection:
             most,
             cancel_at_once=cancelled_by is None,
             cancelled_by=None if cancelled_by is None else cancelled_by.name,
+            others=self._run.other_numbers,
         )
         window: Armed | None = None
         try:

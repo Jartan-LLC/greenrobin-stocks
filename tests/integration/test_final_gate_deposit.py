@@ -191,7 +191,7 @@ def form_of(request: httpx2.Request) -> dict[str, str]:
 
 
 def deposit_screen() -> Screen:
-    return Screen(STEP_NAME, GATE.type or "", GATE.number, None, cancel_at_once=False)
+    return Screen(STEP_NAME, GATE.type or "", GATE.number, None, cancel_at_once=False, others=())
 
 
 def deposit_post(ref_id: str = "a") -> httpx2.Request:
