@@ -227,8 +227,8 @@ only when no order of the run is still open and every round trip is sold back.
     the account record gives none.
 - refresh after a real 401 — one `load_user_profile` read sent with the access token replaced,
   in memory only, by a made-up one, so Robinhood answers it 401.
-  - Purpose: the library renews the session after a real 401, its refresh grant carrying the
-    `Authorization` of the token Robinhood just refused.
+  - Purpose: the library renews the session after a real 401: its refresh grant goes out with
+    no `Authorization`, and the read is sent again with the renewed token.
   - Safeguard: its own approval screen names the call. While it runs, the gate refuses every
     request but a GET and the session's refresh. A read that fails otherwise, or is answered
     with the made-up token, puts the session back as it was. It runs first, right after the

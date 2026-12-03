@@ -6,13 +6,12 @@ owner's approval it puts :data:`BROKEN_ACCESS_TOKEN` in the client's current ses
 memory only, its ``issued_at`` set to the client's clock so no renewal by age comes first,
 and reads the user profile once, with the gate refusing every request but a GET and the
 session's refresh. Robinhood answers the read 401; the session hook then sends the refresh
-grant, which carries the refused token's ``Authorization`` as every refresh carries the
-current one, and the read once more. The renewed pair replaces the stored session, as any
-renewal's does. A refused refresh raises ``FullLoginRequiredError``, which stops the run with
-the setup instruction; its step line names the refusal the error chains, by
-``output.error_kind`` and its body's key names, or says there is none. A read that fails
-otherwise, or is answered with the broken token, puts the session back as it was and fails the
-step. The outcome names no token or value.
+grant, with no ``Authorization``, and the read once more. The renewed pair replaces the
+stored session, as any renewal's does. A refused refresh raises ``FullLoginRequiredError``,
+which stops the run with the setup instruction; its step line names the refusal the error
+chains, by ``output.error_kind`` and its body's key names, or says there is none. A read that
+fails otherwise, or is answered with the broken token, puts the session back as it was and
+fails the step. The outcome names no token or value.
 """
 
 import dataclasses
@@ -49,8 +48,8 @@ answered with success but without both tokens."""
 
 SCREEN_LINES: Final = (
     "call: load_user_profile(), with the access token replaced in memory by a made-up one",
-    "Robinhood is expected to answer 401; the library then sends the refresh grant, with the "
-    "refused token's Authorization, and the read once more",
+    "Robinhood is expected to answer 401; the library then sends the refresh grant, with no "
+    "Authorization, and the read once more",
     "the renewed pair replaces the stored session; if Robinhood refuses the refresh, the run "
     "stops and the session needs setup_session with the owner present",
 )
