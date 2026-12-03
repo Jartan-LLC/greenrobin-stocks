@@ -8,27 +8,37 @@ asks, and records every request on the suite mock. It is installed before the co
 are built, so the client's handler goes through it.
 """
 
+import base64
 import dataclasses
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
 import httpx2
 import pytest
+from nacl.signing import SigningKey
 
 from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
+from greenrobin_stocks._crypto_trading_api.keys import (
+    CryptoApiKeys,
+    CryptoTradingApiState,
+    build_keys,
+)
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH, PLACEMENT_PATH
 from greenrobin_stocks._crypto_trading_api.reads import (
     ACCOUNT_PATH,
     BEST_BID_ASK_PATH,
     TRADING_PAIRS_PATH,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, _signed_headers
+from greenrobin_stocks._request import SigningInput
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
+from tests.integration.final_gate import crypto_trading_api as section
 from tests.integration.final_gate.command import launch
+from tests.integration.final_gate.crypto_trading_api import restamp_signed
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
@@ -844,3 +854,200 @@ def test_a_cancel_that_fails_stops_at_the_cancel_with_the_limit_buy_still_open(
     ]
     assert [order["state"] for order in api.placed] == ["open"]
     assert ran.code == STOP_EXIT
+
+
+# Each order signed again at its approval, so the owner's wait doesn't age its timestamp
+
+
+def order_posts(http: HttpMock) -> list[httpx2.Request]:
+    """Every order POST the run sent to the official API, cancels left out."""
+    return [
+        request
+        for request in non_gets(http)
+        if str(request.url).startswith(OFFICIAL_HOST) and not request.url.path.endswith("/cancel/")
+    ]
+
+
+def verifies(request: httpx2.Request) -> bool:
+    """Whether the request's signature is the made-up key's over what the request carries."""
+    message = (
+        FAKE_API_KEY
+        + request.headers["x-timestamp"]
+        + request.url.raw_path.decode("ascii")
+        + request.method
+    ).encode("utf-8") + request.content
+    verify_key = SigningKey(base64.b64decode(FAKE_PRIVATE_KEY)).verify_key
+    try:
+        verify_key.verify(message, base64.b64decode(request.headers["x-signature"]))
+    except Exception:
+        return False
+    return True
+
+
+KEYS = build_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+
+
+def signed_request(now: float) -> tuple[httpx2.Request, dict[str, str]]:
+    """An order POST signed by the library's own signer at ``now``, and the headers it gave."""
+    request = httpx2.Request("POST", ORDERS_URL, json={"symbol": SYMBOL, "side": "buy"})
+    signing = SigningInput(
+        method="POST", path=request.url.raw_path.decode("ascii"), body=request.content, now=now
+    )
+    headers = dict(_signed_headers(KEYS, signing))
+    request.headers.update(headers)
+    return request, headers
+
+
+SIGNED = ("x-api-key", "x-timestamp", "x-signature")
+"""The headers the library's signer sets."""
+
+
+# A canary for the library's signer, not the gate: the restamp rebuilds its private signing
+# input (``SigningInput`` for ``_signed_headers``), so a change to what the library signs
+# fails here.
+@pytest.mark.usefixtures("api")
+def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_byte_for_byte(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN every order POST recorded as the library built it, when it reaches the gate
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    built: list[tuple[str, str, bytes, dict[str, str]]] = []
+    check = setup.gate.check
+
+    def recording(request: httpx2.Request) -> None:
+        request.read()
+        official = request.method == "POST" and str(request.url).startswith(OFFICIAL_HOST)
+        if official and not request.url.path.endswith("/cancel/"):
+            path = request.url.raw_path.decode("ascii")
+            signed = {name: request.headers[name] for name in SIGNED}
+            built.append((request.method, path, request.content, signed))
+        check(request)
+
+    monkeypatch.setattr(setup.gate, "check", recording)
+    # AND every signing input the restamp hands the library's signer
+    inputs: list[SigningInput] = []
+
+    def spying(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, str]:
+        inputs.append(signing)
+        return _signed_headers(keys, signing)
+
+    monkeypatch.setattr(section, "_signed_headers", spying)
+    arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
+
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN the restamp signed what the library built, and what went out is that, byte for byte
+    sent = order_posts(http)
+    assert len(built) == len(inputs) == len(sent) > 0
+    for (method, path, body, headers), signing, request in zip(built, inputs, sent, strict=True):
+        assert (signing.method, signing.path, signing.body) == (method, path, body)
+        assert (request.method, request.url.raw_path.decode("ascii"), request.content) == (
+            method,
+            path,
+            body,
+        )
+        assert {name: request.headers[name] for name in SIGNED} == headers
+    assert code == 0
+
+
+def test_a_restamp_later_carries_the_later_time_and_a_signature_that_verifies() -> None:
+    request, signed = signed_request(1_700_000_000.0)
+
+    restamp_signed(request, KEYS, 1_700_000_060.0)
+
+    assert request.headers["x-timestamp"] == "1700000060"
+    assert request.headers["x-api-key"] == signed["x-api-key"]
+    assert request.headers["x-signature"] != signed["x-signature"]
+    assert verifies(request)
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        pytest.param(httpx2.Request("POST", ORDERS_URL, json={}), id="unsigned"),
+        pytest.param(
+            httpx2.Request(
+                "POST", "https://api.robinhood.com/orders/", headers={"x-signature": "a"}
+            ),
+            id="another-host",
+        ),
+    ],
+)
+def test_a_restamp_leaves_a_request_it_didnt_sign_unchanged(request_: httpx2.Request) -> None:
+    before = dict(request_.headers)
+
+    restamp_signed(request_, KEYS, 1_700_000_060.0)
+
+    assert dict(request_.headers) == before
+
+
+@pytest.mark.usefixtures("api")
+def test_each_order_carries_the_time_it_was_approved_and_a_signature_that_verifies(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the owner taking a minute over each approval screen
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    ask = setup.gate.ask
+    approved_at: list[float] = []
+
+    def slow_ask(lines: Sequence[str]) -> bool:
+        setup.clock.sleep(60)
+        answer = ask(lines)
+        approved_at.append(setup.clock.now())
+        return answer
+
+    monkeypatch.setattr(setup.gate, "ask", slow_ask)
+    arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
+
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN every order went out stamped with its approval's time, its signature verifying,
+    # and the confirmation's approval is the first of those times, not an order's
+    sent = order_posts(http)
+    assert [request.headers["x-timestamp"] for request in sent] == [
+        str(int(moment)) for moment in approved_at[1:]
+    ]
+    assert all(verifies(request) for request in sent)
+    assert code == 0
+
+
+@pytest.mark.usefixtures("api")
+def test_a_restamp_that_fails_sends_nothing_and_lists_nothing_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the client's keys gone while the limit buy's screen waits for its answer
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    ask = setup.gate.ask
+
+    def keys_gone(lines: Sequence[str]) -> bool:
+        if f"step: {LIMIT}" in lines:
+            setup.client._state.get(CryptoTradingApiState).keys = None
+        return ask(lines)
+
+    monkeypatch.setattr(setup.gate, "ask", keys_gone)
+    arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
+
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    ran = Ran(setup, code, http)
+    assert ran.outcome(LIMIT) == "skipped, order not sent, CryptoApiKeysMissingError, no status"
+    assert order_posts(http) == []
+    assert not any(line.startswith("still open") for line in ran.outside)

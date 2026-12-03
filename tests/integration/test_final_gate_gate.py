@@ -596,3 +596,60 @@ def test_the_setup_input_is_a_terminal_unless_told_not(
 ) -> None:
     assert final_gate_setup().stdin.isatty() is True
     assert final_gate_setup(terminal=False).stdin.isatty() is False
+
+
+# The restamp: the approved request signed again just after the approval word
+
+
+def test_a_restamp_runs_after_the_approval_word_before_on_approve_and_the_send() -> None:
+    # GIVEN an armed window with a restamp that changes one header and records the order
+    events: list[str] = []
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+    request = httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}, headers={"x-a": "1"})
+
+    def restamp(held: httpx2.Request) -> None:
+        events.append("restamp")
+        held.headers["x-a"] = "2"
+
+    # WHEN the request goes through the window
+    with gate.armed(
+        screen(), on_approve=lambda: events.append("approved"), restamp=restamp
+    ) as window:
+        gate.check(request)
+
+    # THEN the restamp ran once, before on_approve; the approved request is its method, URL and
+    # body, unchanged; and the header the restamp changed is on the request let out
+    assert events == ["restamp", "approved"]
+    assert window.approved == ("POST", ORDERS_URL, request.content)
+    assert request.headers["x-a"] == "2"
+
+
+def test_a_restamp_that_raises_leaves_the_window_unapproved_and_runs_no_on_approve() -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+    approved: list[str] = []
+
+    def restamp(held: httpx2.Request) -> None:
+        raise ValueError("planted")
+
+    with (
+        gate.armed(screen(), on_approve=lambda: approved.append("yes"), restamp=restamp) as window,
+        pytest.raises(ValueError, match="planted"),
+    ):
+        gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
+
+    assert window.approved is None
+    assert approved == []
+
+
+def test_a_window_with_no_restamp_lets_the_request_out_unchanged(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n")
+    stock_reads(http)
+
+    with setup.gate.armed(screen()):
+        limit_buy(setup)
+
+    (sent,) = non_gets(http)
+    assert "x-signature" not in sent.headers
+    assert "x-timestamp" not in sent.headers
