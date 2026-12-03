@@ -146,8 +146,14 @@ class Repository:
                 *arguments,
             ],
             cwd=self.root,
-            # The machine's global and system config could add hooks or signing to each commit.
-            env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
+            # GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, which git hooks and `git rebase --exec`
+            # set, would send every call to that repository instead of cwd's. The machine's
+            # global and system config could add hooks or signing to each commit.
+            env={
+                **{key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_CONFIG_NOSYSTEM": "1",
+            },
             capture_output=True,
             text=True,
             check=True,
@@ -181,6 +187,45 @@ def repository(tmp_path: Path) -> Repository:
     found = Repository(tmp_path)
     found.commit(f"{SRC}/_banking/a.py", "pyproject.toml")
     return found
+
+
+def refs_and_config(root: Path) -> tuple[str, str]:
+    """A repository's refs and its config, read with no ``GIT_*`` variable of the caller's."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    refs = subprocess.run(  # noqa: S603 -- git with the test's fixed arguments
+        ["git", "-C", str(root), "for-each-ref"],  # noqa: S607 -- the machine's git
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return refs, (root / ".git" / "config").read_text()
+
+
+def test_the_helpers_git_works_in_its_own_repository_whatever_git_dir_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN a decoy repository with one commit, and the variables git hooks and
+    # `git rebase --exec` set pointing at it
+    (tmp_path / "decoy").mkdir()
+    (tmp_path / "own").mkdir()
+    decoy = Repository(tmp_path / "decoy")
+    decoy.commit("decoy.txt")
+    before = refs_and_config(decoy.root)
+    monkeypatch.setenv("GIT_DIR", str(decoy.root / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(decoy.root))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(decoy.root / ".git" / "index"))
+
+    # WHEN a repository of the test's own is made, committed to and tagged
+    own = Repository(tmp_path / "own")
+    head = own.commit(f"{SRC}/_banking/a.py")
+    own.git("tag", PASSED_TAG)
+
+    # THEN the decoy gained no commit, tag or config change, and the test's own did
+    assert refs_and_config(decoy.root) == before
+    refs, _ = refs_and_config(own.root)
+    assert f"{head} commit\trefs/heads/" in refs
+    assert f"{head} commit\trefs/tags/{PASSED_TAG}" in refs
 
 
 def test_the_base_is_the_passing_tag(repository: Repository) -> None:
