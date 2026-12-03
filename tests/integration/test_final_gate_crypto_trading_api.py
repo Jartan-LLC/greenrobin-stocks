@@ -11,7 +11,7 @@ are built, so the client's handler goes through it.
 import base64
 import dataclasses
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -1051,3 +1051,108 @@ def test_a_restamp_that_fails_sends_nothing_and_lists_nothing_open(
     assert ran.outcome(LIMIT) == "skipped, order not sent, CryptoApiKeysMissingError, no status"
     assert order_posts(http) == []
     assert not any(line.startswith("still open") for line in ran.outside)
+
+
+# The cancel's reads: the gate's own read of the order before the cancel, then the library's
+
+
+def answer_first(
+    http: HttpMock,
+    api: OfficialApi,
+    monkeypatch: pytest.MonkeyPatch,
+    plant: Callable[[httpx2.Request], FinalGateRefusal | None],
+) -> None:
+    """Answer a request ``plant`` gives a refusal for with it, every other through ``api``."""
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        request.read()
+        refusal = plant(request)
+        if refusal is None:
+            return api.dispatch(request)
+        http.add(request.method, str(request.url), json=refusal.body, status=refusal.status)
+        return api._handle(request)
+
+    monkeypatch.setattr(http, "handle", handle)
+
+
+def by_id(request: httpx2.Request) -> bool:
+    """Whether ``request`` reads one order by its id."""
+    url = str(request.url).split("?", 1)[0]
+    return request.method == "GET" and url.startswith(ORDERS_URL) and url != ORDERS_URL
+
+
+def test_an_order_found_pending_before_its_cancel_stops_with_the_limit_buy_still_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the resting limit buy reading `pending` once the cancel step reads it by id
+    def pending(request: httpx2.Request) -> None:
+        if by_id(request):
+            for order in api.placed:
+                order["state"] = "pending"
+
+    answer_first(http, api, monkeypatch, pending)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: pending before its cancel",
+        f"still open: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+    assert ran.code == STOP_EXIT
+
+
+@pytest.mark.usefixtures("api")
+def test_no_request_asks_for_orders_in_the_pending_state(run_section: RunSection) -> None:
+    ran = run_section()
+
+    assert [r.url for r in ran.official() if r.url.params.get("state") == "pending"] == []
+    assert ran.code == 0
+
+
+def test_a_404_at_the_orders_read_before_its_cancel_stops_with_the_limit_buy_still_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN every read of the order by its id answered 404: the gate's read before the cancel
+    # sees it first
+    answer_first(
+        http,
+        api,
+        monkeypatch,
+        lambda request: FinalGateRefusal(404, {"detail": "Not found."}) if by_id(request) else None,
+    )
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: RequestRefusedError, status 404",
+        f"still open: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+    assert ran.code == STOP_EXIT
+
+
+def test_a_failed_account_read_in_the_cancel_itself_stops_at_the_cancel_with_the_limit_buy_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the account read after the gate's read of the order by id, the library cancel's
+    # own read, answered 500
+    read_by_id: list[httpx2.Request] = []
+
+    def failed_account_read(request: httpx2.Request) -> FinalGateRefusal | None:
+        if by_id(request):
+            read_by_id.append(request)
+        elif read_by_id and str(request.url).split("?", 1)[0] == ACCOUNT_URL:
+            return FinalGateRefusal(500, {"detail": FINAL_GATE_REASON})
+        return None
+
+    answer_first(http, api, monkeypatch, failed_account_read)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: cancel RequestRefusedError, status 500",
+        f"still open: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+    assert ran.code == STOP_EXIT
