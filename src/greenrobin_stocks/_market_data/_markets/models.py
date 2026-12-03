@@ -80,8 +80,8 @@ class EquityOptionsExtendedHours(Model):
 class MarketHours(Model):
     """A market's hours on one day: whether it opens, and when each session opens and closes.
 
-    On a day the market is closed, the times read ``None``. Fields not listed here, such as
-    ``fx_next_open_hours``, stay reachable through ``.raw``.
+    On a day the market is closed, the times read ``None``. Fields not listed here stay
+    reachable through ``.raw``.
 
     Attributes:
         date: The day.
@@ -111,6 +111,7 @@ class MarketHours(Model):
             hours.
         index_options_extended_hours: The index options' extended sessions.
         equity_options_extended_hours: The equity options' extended sessions.
+        fx_next_open_hours: Robinhood's ``fx_next_open_hours`` value, a timezone-aware timestamp.
     """
 
     date: datetime.date | None = date_field()
@@ -142,6 +143,7 @@ class MarketHours(Model):
     equity_options_extended_hours: EquityOptionsExtendedHours | None = model_field(
         EquityOptionsExtendedHours
     )
+    fx_next_open_hours: datetime.datetime | None = timestamp_field()
 
 
 class MoverPriceMovement(Model):

@@ -26,6 +26,7 @@ from greenrobin_stocks import (
     UnknownMarketError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.market_data.markets.fixtures import (
     CURSOR,
@@ -149,8 +150,7 @@ def assert_copied_hours(answer: MarketHours, raw: dict[str, Any]) -> None:
         assert getattr(index, field) == COPIED_TIME, field
     for field in EQUITY_TIMES:
         assert getattr(equity, field) == COPIED_TIME, field
-    assert answer.raw["fx_next_open_hours"] == "2026-01-02T03:04:05Z"
-    assert not hasattr(answer, "fx_next_open_hours")
+    assert answer.fx_next_open_hours == COPIED_TIME
 
 
 # The hours on a date
@@ -164,6 +164,29 @@ def test_the_hours_on_a_date_read_every_field_with_its_kind(client: Client, http
 
     assert_copied_hours(answer, fixture)
     assert sent(http) == [get(hours_url("XNAS"))]
+
+
+# The next currency session, and a key the model doesn't declare
+
+
+@pytest.mark.parametrize("empty", [None, "", ...], ids=["null", "empty", "absent"])
+def test_the_next_currency_session_reads_none_when_absent_null_or_empty(empty: object):
+    fixture = hours()
+    del fixture["fx_next_open_hours"]
+    if empty is not ...:
+        fixture["fx_next_open_hours"] = empty
+
+    assert build(MarketHours, fixture).fx_next_open_hours is None
+
+
+def test_a_key_the_hours_dont_declare_stays_in_raw():
+    fixture = hours()
+    fixture["synthetic_undeclared"] = "synthetic"
+
+    answer = build(MarketHours, fixture)
+
+    assert answer.raw["synthetic_undeclared"] == "synthetic"
+    assert not hasattr(answer, "synthetic_undeclared")
 
 
 # Null and absent times read absent
@@ -188,6 +211,7 @@ def test_null_and_absent_times_read_absent(client: Client, http: HttpMock):
     assert answer.is_open is False
     assert answer.index_options_extended_hours is None
     assert answer.equity_options_extended_hours is None
+    assert answer.fx_next_open_hours is None
     assert answer.late_option_closes_at == COPIED_TIME
 
 
