@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import BankAccount, Client
+from greenrobin_stocks._models.base import build, declared_fields
 from tests.banking.bank_reads.support import (
     ACCOUNTS,
     LISTING_QUERY,
@@ -84,6 +85,26 @@ def test_the_null_and_nested_fields_are_reachable_through_raw_only(client: Clien
         assert key in account.raw
         with pytest.raises(AttributeError):
             getattr(account, key)
+
+
+# The keys the live reads saw only null, named in the class docstring.
+NULL_ONLY = (
+    "document_request",
+    "verification_workflow_id",
+    "verify_micro_deposits",
+    "wire_routing_number",
+    "withdrawal_limit",
+)
+
+
+def test_the_null_only_keys_stay_in_raw_named_in_the_docstring():
+    account = build(BankAccount, relationship() | dict.fromkeys(NULL_ONLY))
+
+    for name in NULL_ONLY:
+        assert name not in declared_fields(BankAccount), name
+        assert not hasattr(account, name), name
+        assert account.raw[name] is None, name
+        assert f"``{name}``" in (BankAccount.__doc__ or ""), name
 
 
 def test_account_and_routing_numbers_keep_their_leading_zeros(client: Client, http: HttpMock):

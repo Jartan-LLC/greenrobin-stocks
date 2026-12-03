@@ -87,7 +87,10 @@ class BankAccount(Model):
         created_at: When it was linked, timezone-aware.
         first_created_at: When it was first linked, timezone-aware.
 
-    Every other field Robinhood sends is in ``raw``.
+    Every other field Robinhood sends is in ``raw``. These fields came back ``null`` in every
+    live read, so they stay in ``.raw``: ``document_request``, ``verification_workflow_id``,
+    ``verify_micro_deposits``, ``wire_routing_number`` and ``withdrawal_limit``. The
+    Limitations page's "Response fields" section says which reads those were.
     """
 
     id: str | None = id_field()

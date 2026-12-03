@@ -22,6 +22,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._accounts._history.models import read_epoch_seconds, series_from_answer
+from greenrobin_stocks._models.base import build, declared_fields
 from tests.accounts.history.support import (
     AMOUNTS,
     OTHER,
@@ -130,6 +131,28 @@ def test_the_keys_left_in_raw_are_not_attributes(client: Client, http: HttpMock)
     assert point.raw["cursor_data"] == at(chart(), 0)["cursor_data"]
     with pytest.raises(AttributeError):
         getattr(point, "cursor_data")  # noqa: B009 -- the name isn't declared
+
+
+# The keys the live reads saw only null or empty, named in the class docstring.
+SERIES_NULL_OR_EMPTY: dict[str, object] = {
+    "benchmark_ids": [],
+    "is_smoothing_enabled": None,
+    "legend_data": None,
+    "line_ordering": [],
+    "performance_baseline": None,
+    "title": "",
+    "weight": None,
+}
+
+
+def test_the_null_or_empty_keys_stay_in_raw_named_in_the_docstring():
+    series = build(PortfolioHistoricalSeries, SERIES_NULL_OR_EMPTY)
+
+    for name, value in SERIES_NULL_OR_EMPTY.items():
+        assert name not in declared_fields(PortfolioHistoricalSeries), name
+        assert not hasattr(series, name), name
+        assert series.raw[name] == value, name
+        assert f"``{name}``" in (PortfolioHistoricalSeries.__doc__ or ""), name
 
 
 # The points: every point of the returns line, in order, with .raw the point as received
