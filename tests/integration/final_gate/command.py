@@ -5,7 +5,8 @@ optional, and the run picks the instrument of a role no option names. ``launch``
 them, logs the client in through the live support, and stops with the setup message when
 the stored session can't be renewed, before any read; otherwise it reads the run's sections
 from the checkout's changes, runs the steps with the collected product steps, and moves the
-passing tag after a run that exits 0 with every step of its chosen sections run.
+passing tag after a run that exits 0 with every step of its chosen sections run and
+answered.
 """
 
 import argparse

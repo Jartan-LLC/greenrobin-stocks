@@ -10,9 +10,11 @@ orders and reads on the owner's key file, the watchlist writes (a temporary list
 duplicate of its name tried, the list renamed and deleted), the product orders,
 the $1 deposit
 and the $1 withdrawal. The XSP orders are last, the buy limit by option id first, so its expected
-rejection costs no other order; the buy limit with the quantity ``"1.0"`` and the debit spread
-off the legs' tick follow the orders they repeat, each taking Robinhood's refusal as its
-answer. A step's session is the market session its order needs to
+rejection costs no other order; the buy limit with the quantity ``"1.0"`` follows the order it
+repeats, taking Robinhood's refusal as its answer. The SPX debit spreads close the run, on
+the same two legs: the on-tick control, then the spread whose net price is off every tick. They
+belong to the XSP part, so the XSP buy limit's rejection ends them too. A step's session is the
+market session its order needs to
 rest or fill. Resting stock orders need none: they are sent good for the day, the library's
 default, and one placed outside regular hours waits for the next open. The extended-hours
 limit needs the extended session, the option orders and the stock round trips need regular
@@ -27,6 +29,9 @@ from typing import Final
 
 from greenrobin_stocks._crypto_trading_api.order_calls import TIMES_IN_FORCE
 from tests.integration.final_gate.safeguards import Session
+
+POLL_SECONDS: Final = 2
+"""How long the run waits between two reads of what it waits on, at every wait."""
 
 
 class Section(enum.Enum):
@@ -159,7 +164,8 @@ XSP_CONTRACT_BUY: Final = Step("XSP buy limit by contract", Section.XSP, Session
 XSP_QUANTITY_BUY: Final = Step("XSP buy limit with quantity 1.0", Section.XSP, Session.REGULAR)
 XSP_STOP_LIMIT_BUY: Final = Step("XSP stop-limit buy", Section.XSP, Session.REGULAR)
 XSP_DEBIT_SPREAD: Final = Step("XSP debit spread", Section.XSP, Session.REGULAR)
-XSP_OFF_TICK_SPREAD: Final = Step("XSP debit spread off the tick", Section.XSP, Session.REGULAR)
+SPX_CONTROL_SPREAD: Final = Step("SPX debit spread on the tick", Section.XSP, Session.REGULAR)
+SPX_OFF_TICK_SPREAD: Final = Step("SPX debit spread off the tick", Section.XSP, Session.REGULAR)
 
 STEPS: Final[tuple[Step, ...]] = (
     ACCOUNT_READS,
@@ -201,6 +207,7 @@ STEPS: Final[tuple[Step, ...]] = (
     XSP_QUANTITY_BUY,
     XSP_STOP_LIMIT_BUY,
     XSP_DEBIT_SPREAD,
-    XSP_OFF_TICK_SPREAD,
+    SPX_CONTROL_SPREAD,
+    SPX_OFF_TICK_SPREAD,
 )
 """Every step, in run order; the run sheet lists the same names in the same order."""

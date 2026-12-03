@@ -27,7 +27,7 @@ from tests.integration.final_gate.output import (
     NO_REQUEST_NOTE,
     REASON_PREFIX,
 )
-from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, NO_OFF_TICK_PAIR, PAIR_WHY
+from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
 from tests.integration.final_gate.run import (
     EVERY_STEP_SKIPPED,
     STOP_EXIT,
@@ -49,6 +49,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_READ_OUTCOMES,
     FINAL_GATE_REASON,
     FINAL_GATE_RESTING_KEYS,
+    FINAL_GATE_SPREAD_KEYS,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_KEYS,
@@ -86,7 +87,12 @@ NO_ACCOUNT_CHECK = "no crypto account check"
 LIMIT = "crypto limit buy"
 TRIP = "crypto round trip"
 XSP = "XSP buy limit"
-OFF_TICK_SPREAD = "XSP debit spread off the tick"
+XSP_ORDERS = (
+    "XSP buy limit",
+    "XSP buy limit by contract",
+    "XSP buy limit with quantity 1.0",
+    "XSP stop-limit buy",
+)
 DEPOSIT = "$1 deposit"
 WITHDRAWAL = "$1 withdrawal"
 CRYPTO_ROWS = (NO_ACCOUNT_CHECK, LIMIT, TRIP)
@@ -641,10 +647,12 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert code == STOP_EXIT
 
 
-FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 1 + 4
+FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 1 + 3
 """The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
-account check, the deposit, the withdrawal and the XSP orders but the spread off the tick,
-which its legs' prices skip."""
+account check, the deposit, the withdrawal and the single-leg XSP orders; the spreads skip on
+the cash account."""
+NOT_LEVEL_3 = "skipped, gate account not margin at option_level_3 (cash, option_level_2)"
+XSP_RESTED = "rested (state confirmed), cancel confirmed"
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
 
 
@@ -659,7 +667,7 @@ def full_run(
         scenario_factory,
         APPROVE * FULL_RUN_APPROVALS,
         crypto_only=False,
-        accounts=with_gate(type="cash"),
+        accounts=with_gate(type="cash", effective_option_level="option_level_2"),
         bank_links=[FINAL_GATE_BANK_LINK],
         **overrides,
     )
@@ -667,7 +675,7 @@ def full_run(
 
 def expected_full_run() -> list[str]:
     outcomes = {
-        "account reads": f"cash, {sum(GATE.day_trades or ())} day trades",
+        "account reads": f"cash, option_level_2, {sum(GATE.day_trades or ())} day trades",
         "penny round trip": "filled",
         "fractional round trip": "filled",
         NO_ACCOUNT_CHECK: "raised before sending",
@@ -676,7 +684,8 @@ def expected_full_run() -> list[str]:
         "product order": "skipped, no product step",
         DEPOSIT: "sent, account matches",
         WITHDRAWAL: "sent, account matches",
-        OFF_TICK_SPREAD: f"skipped, no usable contract: {NO_OFF_TICK_PAIR}",
+        **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
+        **dict.fromkeys(FINAL_GATE_SPREAD_KEYS, NOT_LEVEL_3),
         **FINAL_GATE_READ_OUTCOMES,
     }
     lines: list[str] = []
@@ -689,7 +698,7 @@ def expected_full_run() -> list[str]:
         }:
             continue
         outcome = outcomes.get(step.name, RESTED)
-        if outcome == RESTED:
+        if "cancel confirmed" in outcome:
             lines.append(f"{CANCEL_REPLY_PREFIX}{step.name}: none")
         lines.append(f"{step.name}: {outcome}")
     return lines
@@ -707,7 +716,7 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     assert ran.setup.stdin.read() == ""
     # One order request per order, one cancel per resting order, one deposit and one
     # withdrawal, nothing else
-    later_xsp = [key for key in FINAL_GATE_XSP_KEYS if key != OFF_TICK_SPREAD]
+    later_xsp = [key for key in FINAL_GATE_XSP_KEYS if key not in FINAL_GATE_SPREAD_KEYS]
     resting = (*FINAL_GATE_RESTING_KEYS, *later_xsp)
     for key in (*resting, *FINAL_GATE_TRIP_KEYS):
         assert len(placed(http, key)) == 1, key
@@ -771,7 +780,7 @@ def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
     ran = start(
         final_gate_setup,
         final_gate_scenario,
-        accounts=with_gate(type="cash"),
+        accounts=with_gate(type="cash", effective_option_level="option_level_2"),
         bank_links=[FINAL_GATE_BANK_LINK],
         **overrides,
     )

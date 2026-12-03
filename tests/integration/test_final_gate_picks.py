@@ -16,6 +16,7 @@ import pytest
 from greenrobin_stocks import (
     Client,
     FullLoginRequiredError,
+    OptionTickSchedule,
     QuotedOption,
     RequestRefusedError,
 )
@@ -24,7 +25,6 @@ from greenrobin_stocks._options._lookups.models import OptionInstrument
 from greenrobin_stocks._options._quotes.models import OptionQuote
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.option_reads import contract_of
 from tests.integration.final_gate.picks import (
     CALL_WHY,
     COST_CAP,
@@ -40,6 +40,7 @@ from tests.integration.final_gate.picks import (
     pick_leg,
     pick_off_tick_pair,
     spread_leg,
+    tradable_on_both,
 )
 from tests.integration.final_gate.run import NO_XSP_OPTION, RunArguments, run
 from tests.integration.final_gate_offline import (
@@ -230,41 +231,98 @@ def pair_strikes(found: tuple[QuotedOption, QuotedOption] | None) -> tuple[Decim
     return () if found is None else tuple(strike_of(leg) for leg in found)
 
 
-def test_the_off_tick_pair_is_the_narrowest_gap_whose_spread_prices_off_the_tick() -> None:
-    # 600/601 bids 7.90, half 3.95 on the tick, so 3.94; 600/605 bids 8.40, also off the tick;
-    # 601/605 bids 0.40, below the cutoff
+SPX_TICKS = {"above_tick": "0.10", "below_tick": "0.05", "cutoff_price": "3.00"}
+MULTILEG = build(
+    OptionTickSchedule, {"above_tick": "0.05", "below_tick": "0.05", "cutoff_price": "3.00"}
+)
+
+
+def spx(strike: str, bid: str | None, ask: str | None, **fields: object) -> QuotedOption:
+    """An SPX call at ``strike``, with SPX's leg ticks, tradable on both fields."""
+    option = build(
+        OptionInstrument,
+        {
+            "id": f"5f{int(Decimal(strike)):06x}-0000-4000-8000-000000000000",
+            "chain_symbol": "SPX",
+            "expiration_date": FINAL_GATE_XSP_EXPIRATION,
+            "strike_price": strike,
+            "type": "call",
+            "trade_value_multiplier": "100.0000",
+            "tradability": "tradable",
+            "rhs_tradability": "tradable",
+            "min_ticks": SPX_TICKS,
+            **fields,
+        },
+    )
+    return QuotedOption(option, build(OptionQuote, {"bid_price": bid, "ask_price": ask}))
+
+
+def test_the_off_tick_pair_is_the_narrowest_gap_off_and_above_every_tick() -> None:
+    # 5800/5805 bids 0.18, so 0.09; 5805/5810 bids 0.05, under every tick's cent above it
+    found = [spx("5800", "0.30", "0.35"), spx("5805", "0.10", "0.12"), spx("5810", "0.04", "0.05")]
+
+    assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5800), Decimal(5805))
+
+
+def test_the_off_tick_pair_passes_over_a_pair_above_the_cost_cap() -> None:
+    # 5800/5805 prices 1.19, $119 a spread; 5795/5805 bids 0.28, so 0.14, $14
+    found = [spx("5795", "0.40", "0.45"), spx("5800", "2.50", "2.60"), spx("5805", "0.10", "0.12")]
+
+    assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5795), Decimal(5805))
+
+
+def test_of_equal_gaps_the_off_tick_pair_is_the_lowest_net_price() -> None:
+    # 5800/5805 bids 0.18, so 0.09; 5805/5810 bids 0.14, so 0.07
+    found = [spx("5800", "0.40", "0.45"), spx("5805", "0.20", "0.22"), spx("5810", "0.05", "0.06")]
+
+    assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5805), Decimal(5810))
+
+
+def test_of_equal_gaps_and_prices_the_off_tick_pair_is_the_one_listed_first() -> None:
+    # 5810/5815 and 5800/5805 each bid 0.18, so 0.09; 5805/5810 has no debit
     found = [
-        quoted("600", "9.00", "9.20"),
-        quoted("601", "1.00", "1.10"),
-        quoted("605", "0.50", "0.60"),
+        spx("5810", "0.30", "0.35"),
+        spx("5815", "0.10", "0.12"),
+        spx("5800", "0.30", "0.35"),
+        spx("5805", "0.10", "0.12"),
     ]
-    contract = contract_of(found[0].option)
-    assert contract is not None
 
-    assert pair_strikes(off_tick_pair(found, contract)) == (Decimal(600), Decimal(601))
+    assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5810), Decimal(5815))
 
 
-def test_the_off_tick_pair_is_none_when_every_spread_prices_below_the_cutoff() -> None:
-    found = [quoted("600", "0.80", "0.85"), quoted("605", "0.30", "0.33")]
-    contract = contract_of(found[0].option)
-    assert contract is not None
+def test_the_off_tick_pair_widens_past_the_adjacent_strike_when_no_adjacent_pair_prices() -> None:
+    # 5800/5805 and 5805/5810 leave no debit or under a cent; 5800/5810 bids 0.18, so 0.09
+    found = [spx("5800", "0.30", "0.35"), spx("5805", "0.13", "0.31"), spx("5810", "0.10", "0.12")]
 
-    assert off_tick_pair(found, contract) is None
+    assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5800), Decimal(5810))
 
 
-def test_the_off_tick_pair_keeps_to_the_expiration_and_skips_unquoted_legs() -> None:
-    # GIVEN the only qualifying 1-strike gap on another expiration, and 601 with no quote
-    found = [
-        quoted("600", "9.00", "9.20"),
-        unquoted("601"),
-        quoted("603", "1.00", "1.10"),
-        quoted("700", "9.00", "9.20", expiration="2026-02-20"),
-        quoted("701", "1.00", "1.10", expiration="2026-02-20"),
-    ]
-    contract = contract_of(found[0].option)
-    assert contract is not None
+def test_the_off_tick_pair_is_none_when_no_spread_prices_above_every_tick() -> None:
+    found = [spx("5800", "0.15", "0.20"), spx("5805", "0.05", "0.06")]
 
-    assert pair_strikes(off_tick_pair(found, contract)) == (Decimal(600), Decimal(603))
+    assert off_tick_pair(found, MULTILEG) is None
+
+
+def test_the_off_tick_pair_skips_unquoted_legs() -> None:
+    found = [spx("5800", "0.30", "0.35"), spx("5805", None, None), spx("5810", "0.10", "0.12")]
+    found[1] = QuotedOption(found[1].option, None)
+
+    assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5800), Decimal(5810))
+
+
+@pytest.mark.parametrize(
+    ("fields", "tradable"),
+    [
+        pytest.param({}, True, id="both-tradable"),
+        pytest.param({"rhs_tradability": "untradable"}, False, id="not-on-robinhood"),
+        pytest.param({"tradability": "position_closing_only"}, False, id="closing-only"),
+        pytest.param({"rhs_tradability": None}, False, id="unknown"),
+    ],
+)
+def test_an_spx_leg_must_be_tradable_on_both_fields(
+    fields: dict[str, object], tradable: bool
+) -> None:
+    assert tradable_on_both(spx("5800", "0.30", "0.35", **fields).option) is tradable
 
 
 def test_a_failed_chain_read_picks_no_contract_with_its_error_kind() -> None:
@@ -278,14 +336,13 @@ def test_a_failed_chain_read_picks_no_contract_with_its_error_kind() -> None:
     )
 
 
-def test_a_failed_options_read_picks_neither_off_tick_leg_with_its_error_kind() -> None:
+def test_a_failed_chain_read_picks_neither_spx_leg_with_its_error_kind() -> None:
     error = RequestRefusedError(method="GET", url=f"{API}/options/", status=404, body="")
     roles = ("bought leg", "sold leg")
 
-    picks = pick_off_tick_pair(
-        cast("Client", FailingChains(error)), roles, quoted("600", "9.00", "9.20").option
-    )
+    *picks, multileg = pick_off_tick_pair(cast("Client", FailingChains(error)), roles, TODAY)
 
+    assert multileg is None
     assert [(pick.role, pick.value, pick.why) for pick in picks] == [
         (role, None, "no usable contract: read failed, RequestRefusedError, status 404")
         for role in roles
@@ -339,7 +396,9 @@ def test_an_unnamed_xsp_option_and_its_spread_leg_are_picked_and_traded(
     assert f"XSP option: {contract} 600, bid 0.24, ask 0.27 ({CALL_WHY})" in ran.confirmation
     assert f"XSP spread option: {contract} 605, bid 0.03, ask 0.05 ({LEG_WHY})" in ran.confirmation
     for name in XSP_ORDERS:
-        assert ran.outcome(name) == "rested, cancel confirmed", name
+        outcome = ran.outcome(name)
+        assert outcome is not None, name
+        assert outcome.startswith("rested (state confirmed), cancel confirmed"), name
     sent = [str(request.content) for request in non_gets(http)]
     assert any(FINAL_GATE_XSP_ID in body and FINAL_GATE_XSP_SPREAD_ID in body for body in sent)
     assert ran.code == 0
@@ -359,4 +418,4 @@ def test_with_no_call_meeting_the_rule_the_xsp_steps_skip_with_the_reason(
     for name in (*XSP_ORDERS, *XSP_READS):
         assert ran.outcome(name) == reason, name
     option_posts = [r for r in non_gets(http) if r.url.path == "/options/orders/"]
-    assert len(option_posts) == 1, "only the equity option limit buy"
+    assert not any(FINAL_GATE_XSP_ID in str(r.content) for r in option_posts)

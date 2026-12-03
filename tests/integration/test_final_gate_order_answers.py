@@ -1,12 +1,13 @@
 """The final gate's checks of order forms no live order has tried, offline.
 
-A stock limit buy whose price is written with trailing zeros past its band, an XSP buy limit
-whose quantity is the string ``"1.0"`` and an XSP debit spread at a whole-cent net price off
-the legs' tick each rest and are cancelled at once when Robinhood takes them; when it refuses
-one, the refusal is the step's answer, recorded with its reason line, and the run goes on.
-Every cancel's reply is recorded by its shape: the model's class and the fields it holds, or
-``none``. Every run takes ``final_gate_setup``'s collaborators and ``final_gate_scenario``'s
-answers, as the run core's tests do; each test asserts its own steps' lines only.
+A stock limit buy whose price is written with trailing zeros past its band and an XSP buy
+limit whose quantity is the string ``"1.0"`` each rest and are cancelled at once when Robinhood
+takes them; when it refuses one, the refusal is the step's answer, recorded with its reason
+line, and the run goes on. The SPX spreads' net prices, off every tick and on it, are checked
+here as pure functions; ``test_final_gate_spreads.py`` runs the spread steps. Every cancel's
+reply is recorded by its shape: the model's class and the fields it holds, or ``none``. Every
+run takes ``final_gate_setup``'s collaborators and ``final_gate_scenario``'s answers, as the run
+core's tests do; each test asserts its own steps' lines only.
 """
 
 import dataclasses
@@ -29,15 +30,12 @@ from tests.integration.final_gate.safeguards import (
     OFF_TICK_NONE,
     Quote,
     off_tick_spread_price,
+    on_tick_spread_price,
     with_trailing_zeros,
 )
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_ORDER_IDS,
-    FINAL_GATE_XSP_EXPIRATION,
-    FINAL_GATE_XSP_ID,
-    FINAL_GATE_XSP_OTHER_IDS,
-    FINAL_GATE_XSP_SPREAD_ID,
     FinalGateFactory,
     FinalGateRun,
     FinalGateScenario,
@@ -59,6 +57,8 @@ OPTION_ORDERS_URL = f"{API}/options/orders/"
 APPROVE_ALL = f"{APPROVAL_WORD}\n" * 30
 GATE = FINAL_GATE_ACCOUNTS[1]
 RESTED = "rested, cancel confirmed"
+XSP_RESTED = "rested (state confirmed), cancel confirmed"
+SPREAD_RESTED = f"{XSP_RESTED}, price kept: yes"
 REFUSED = "rejected, RequestRefusedError, status 400"
 
 LIMIT_BUY = "limit buy"
@@ -67,17 +67,22 @@ CONTRACT_BUY = "XSP buy limit by contract"
 QUANTITY = "XSP buy limit with quantity 1.0"
 STOP_LIMIT = "XSP stop-limit buy"
 SPREAD = "XSP debit spread"
-OFF_TICK = "XSP debit spread off the tick"
-BOUGHT_ROLE = "XSP off-tick spread bought leg"
-SOLD_ROLE = "XSP off-tick spread sold leg"
-NO_PAIR = "no pair of the expiration prices a spread off the tick"
-PAIR_WHY = "the narrowest strike gap whose spread prices off the tick, at or above the cutoff"
 
-XSP_TICKS = build(
-    OptionTickSchedule, {"above_tick": "0.05", "below_tick": "0.01", "cutoff_price": "3.00"}
-)
-WIDE_SPREAD = {FINAL_GATE_XSP_ID: ("8.00", "8.20"), FINAL_GATE_XSP_SPREAD_ID: ("1.00", "1.20")}
-"""Leg quotes whose spread bid, 6.80, puts half of it, 3.40, in the band of the 0.05 tick."""
+
+def schedule(below: str, above: str) -> OptionTickSchedule:
+    return build(
+        OptionTickSchedule, {"below_tick": below, "above_tick": above, "cutoff_price": "3.00"}
+    )
+
+
+SPX_LEGS = schedule("0.05", "0.10")
+"""SPX's leg ticks: five cents below 3.00, ten at or above."""
+SPX_MULTILEG = schedule("0.05", "0.05")
+"""SPX's multi-leg tick: five cents at every price."""
+CENT = schedule("0.01", "0.01")
+"""XSP's ticks: a cent at every price."""
+CENT_THEN_NICKEL = schedule("0.01", "0.05")
+"""A cent below 3.00, five cents at or above: no index chain's, for the rule alone."""
 
 
 @dataclass(frozen=True)
@@ -116,7 +121,7 @@ def start(
     return Ran(setup, code, scenario)
 
 
-# The pure parts: the padded price, the off-tick net price and a reply's shape
+# The pure parts: the padded price, the SPX spreads' net prices and a reply's shape
 
 
 @pytest.mark.parametrize(
@@ -131,26 +136,63 @@ def test_the_padded_price_is_the_price_with_two_more_zero_places(price: str, wri
 @pytest.mark.parametrize(
     ("bid", "expected"),
     [
-        pytest.param("6.80", Decimal("3.39"), id="half-the-bid-on-the-tick-steps-a-cent-down"),
-        pytest.param("6.84", Decimal("3.42"), id="half-the-bid-already-off-the-tick"),
-        pytest.param("0.07", OFF_TICK_NONE, id="every-cent-on-the-tick-below-the-cutoff"),
-        pytest.param("6.00", OFF_TICK_NONE, id="a-cent-down-leaves-the-band"),
+        pytest.param("0.18", Decimal("0.09"), id="half-the-bid-off-every-tick"),
+        pytest.param("0.20", Decimal("0.09"), id="half-the-bid-on-the-tick-steps-a-cent-down"),
+        pytest.param("0.12", Decimal("0.06"), id="the-lowest-above-every-tick"),
+        pytest.param("0.10", OFF_TICK_NONE, id="a-cent-down-is-under-the-tick"),
+        pytest.param("6.20", Decimal("3.09"), id="above-the-cutoff-off-ten-and-five-cents"),
+        pytest.param("6.10", Decimal("3.04"), id="three-oh-five-is-on-the-multi-leg-tick"),
         pytest.param(None, NO_QUOTE, id="no-bid"),
     ],
 )
-def test_the_off_tick_net_price_is_the_highest_cent_under_half_the_bid_off_both_legs_ticks(
+def test_the_off_tick_net_price_is_off_and_above_the_legs_and_the_multi_leg_tick(
     bid: str | None, expected: Decimal | str
 ) -> None:
     quote = Quote(None if bid is None else Decimal(bid), Decimal("7.00"))
 
-    assert off_tick_spread_price(quote, XSP_TICKS, XSP_TICKS) == expected
+    assert off_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == expected
 
 
-def test_the_off_tick_net_price_needs_both_legs_ticks() -> None:
-    quote = Quote(Decimal("6.80"), Decimal("7.00"))
+@pytest.mark.parametrize(
+    "ticks",
+    [
+        pytest.param(CENT, id="a-cent-at-every-price"),
+        pytest.param(CENT_THEN_NICKEL, id="a-cent-below-the-cutoff"),
+    ],
+)
+def test_no_net_price_is_off_a_cent_tick(ticks: OptionTickSchedule) -> None:
+    quote = Quote(Decimal("0.18"), Decimal("0.25"))
 
-    assert off_tick_spread_price(quote, XSP_TICKS, None) == NO_QUOTE
-    assert off_tick_spread_price(quote, None, XSP_TICKS) == NO_QUOTE
+    assert off_tick_spread_price(quote, ticks, ticks, ticks) == OFF_TICK_NONE
+
+
+def test_the_off_tick_net_price_needs_every_tick() -> None:
+    quote = Quote(Decimal("0.18"), Decimal("0.25"))
+
+    assert off_tick_spread_price(quote, SPX_LEGS, None, SPX_MULTILEG) == NO_QUOTE
+    assert off_tick_spread_price(quote, None, SPX_LEGS, SPX_MULTILEG) == NO_QUOTE
+    assert off_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, None) == NO_QUOTE
+
+
+@pytest.mark.parametrize(
+    ("bid", "off_tick", "control"),
+    [
+        pytest.param("0.18", "0.09", "0.05", id="below-the-cutoff"),
+        pytest.param("0.12", "0.06", "0.05", id="the-lowest"),
+        pytest.param("6.20", "3.09", "3.00", id="above-the-cutoff"),
+        pytest.param("8.00", "3.99", "3.90", id="higher-up"),
+    ],
+)
+def test_the_controls_price_is_the_off_tick_price_floored_onto_every_tick(
+    bid: str, off_tick: str, control: str
+) -> None:
+    quote = Quote(Decimal(bid), Decimal("9.00"))
+
+    price = on_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG)
+
+    assert off_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == Decimal(off_tick)
+    assert price == Decimal(control)
+    assert Decimal(0) < Decimal(control) < Decimal(off_tick)
 
 
 def test_a_replys_shape_is_its_class_and_held_fields_or_none() -> None:
@@ -199,7 +241,7 @@ def test_a_refused_padded_limit_buy_is_its_answer_and_the_run_goes_on(
     assert ran.outcome(PADDED) == REFUSED
     assert ran.after(PADDED) == masked_reason(REFUSED_FIELD)
     assert ran.outcome("limit sell") == RESTED
-    assert ran.outcome(SPREAD) == RESTED
+    assert ran.outcome(SPREAD) == SPREAD_RESTED
     assert ran.scenario.order_ids[PADDED] not in cancelled_ids(http)
     assert not any(line.startswith(("still open", "stopped at")) for line in ran.outside)
     assert ran.code == 0
@@ -229,7 +271,7 @@ def test_the_quantity_string_buy_rests_after_the_buy_by_contract_with_its_body_b
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario)
 
-    assert ran.outcome(QUANTITY) == RESTED
+    assert ran.outcome(QUANTITY) == XSP_RESTED
     names = [line.split(": ", 1)[0] for line in ran.outside]
     assert names.index(CONTRACT_BUY) < names.index(QUANTITY) < names.index(STOP_LIMIT)
     ((by_contract,), (quantity,)) = placed(http, CONTRACT_BUY), placed(http, QUANTITY)
@@ -253,122 +295,9 @@ def test_a_refused_quantity_string_buy_is_its_answer_and_the_next_xsp_order_goes
 
     assert ran.outcome(QUANTITY) == REFUSED
     assert ran.after(QUANTITY) == masked_reason(REFUSED_FIELD)
-    assert ran.outcome(STOP_LIMIT) == RESTED
+    assert ran.outcome(STOP_LIMIT) == XSP_RESTED
     assert len(placed(http, STOP_LIMIT)) == 1
     assert ran.code == 0
-
-
-# The XSP debit spread off the tick
-
-
-def test_the_off_tick_spread_rests_after_the_spread_a_cent_below_its_net_price(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    http: HttpMock,
-) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, option_quotes=WIDE_SPREAD)
-
-    assert (ran.outcome(SPREAD), ran.outcome(OFF_TICK)) == (RESTED, RESTED)
-    ((spread,), (off_tick,)) = placed(http, SPREAD), placed(http, OFF_TICK)
-    assert (spread["price"], off_tick["price"]) == ("3.40", "3.39")
-    assert off_tick["legs"] == spread["legs"]
-    assert "most it can cost: 339.000000" in ran.screen(OFF_TICK)
-    assert ran.scenario.order_ids[OFF_TICK] in cancelled_ids(http)
-    names = [line.split(": ", 1)[0] for line in ran.outside]
-    assert names.index(SPREAD) < names.index(OFF_TICK)
-
-
-def test_a_refused_off_tick_spread_is_its_answer_with_no_retry(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    http: HttpMock,
-) -> None:
-    ran = start(
-        final_gate_setup,
-        final_gate_scenario,
-        option_quotes=WIDE_SPREAD,
-        answers={OFF_TICK: refusal(REFUSED_FIELD)},
-    )
-
-    assert ran.outcome(OFF_TICK) == REFUSED
-    assert ran.after(OFF_TICK) == masked_reason(REFUSED_FIELD)
-    assert len(placed(http, OFF_TICK)) == 1
-    assert ran.scenario.order_ids[OFF_TICK] not in cancelled_ids(http)
-    assert ran.code == 0
-
-
-def test_with_no_pair_pricing_off_the_tick_the_step_skips_naming_why(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    http: HttpMock,
-) -> None:
-    # GIVEN the default chain, every spread of which prices below the 3.00 cutoff
-    ran = start(final_gate_setup, final_gate_scenario)
-
-    reason = f"no usable contract: {NO_PAIR}"
-    assert f"{BOUGHT_ROLE}: none ({reason})" in ran.confirmation
-    assert f"{SOLD_ROLE}: none ({reason})" in ran.confirmation
-    assert ran.outcome(SPREAD) == RESTED
-    assert ran.outcome(OFF_TICK) == f"skipped, {reason}"
-    assert not ran.screened(OFF_TICK)
-    assert placed(http, OFF_TICK) == []
-
-
-def test_the_off_tick_spread_trades_its_own_picked_legs_the_narrowest_gap_off_the_tick(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    http: HttpMock,
-) -> None:
-    # GIVEN 610 bidding 9.00 and 611 asking 1.10 on the debit spread's expiration: their
-    # spread bids 7.90, half of it 3.95 is on the 0.05 tick, so 3.94; the debit spread's own
-    # legs, 600 and 605, price below the cutoff
-    bought_id, sold_id = FINAL_GATE_XSP_OTHER_IDS[:2]
-    ran = start(
-        final_gate_setup,
-        final_gate_scenario,
-        option_quotes={bought_id: ("9.00", "9.20"), sold_id: ("1.00", "1.10")},
-    )
-
-    contract = f"XSP {FINAL_GATE_XSP_EXPIRATION} call"
-    assert f"{BOUGHT_ROLE}: {contract} 610, bid 9.00, ask 9.20 ({PAIR_WHY})" in ran.confirmation
-    assert f"{SOLD_ROLE}: {contract} 611, bid 1.00, ask 1.10 ({PAIR_WHY})" in ran.confirmation
-    assert ran.outcome(OFF_TICK) == RESTED
-    (off_tick,) = placed(http, OFF_TICK)
-    legs = {leg["side"]: leg["option"] for leg in off_tick["legs"]}
-    assert legs == {
-        "buy": f"{API}/options/instruments/{bought_id}/",
-        "sell": f"{API}/options/instruments/{sold_id}/",
-    }
-    assert off_tick["price"] == "3.94"
-    assert "most it can cost: 394.000000" in ran.screen(OFF_TICK)
-    assert ran.scenario.order_ids[OFF_TICK] in cancelled_ids(http)
-    # AND the debit spread keeps its own legs
-    (spread,) = placed(http, SPREAD)
-    assert {leg["option"] for leg in spread["legs"]} == {
-        f"{API}/options/instruments/{FINAL_GATE_XSP_ID}/",
-        f"{API}/options/instruments/{FINAL_GATE_XSP_SPREAD_ID}/",
-    }
-    assert ran.code == 0
-
-
-def test_the_off_tick_spread_short_of_cash_for_its_own_debit_is_skipped(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    http: HttpMock,
-) -> None:
-    # GIVEN settled cash of 300.00, short of the 394.00 the off-tick spread can cost
-    bought_id, sold_id = FINAL_GATE_XSP_OTHER_IDS[:2]
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    poor = dataclasses.replace(gate, cash="300.00", unsettled_funds="0.00")
-    ran = start(
-        final_gate_setup,
-        final_gate_scenario,
-        accounts=(first, poor, last),
-        option_quotes={bought_id: ("9.00", "9.20"), sold_id: ("1.00", "1.10")},
-    )
-
-    assert ran.outcome(OFF_TICK) == "skipped, settled cash short"
-    assert not ran.screened(OFF_TICK)
 
 
 # Every cancel's reply, by its shape
@@ -401,8 +330,9 @@ def test_each_cancel_reply_is_recorded_by_its_shape_before_its_step_line(
         PADDED: "none",
         QUANTITY: "none",
     }
+    rested = {LIMIT_BUY: RESTED, SPREAD: SPREAD_RESTED, PADDED: RESTED, QUANTITY: XSP_RESTED}
     for name, shape in expected.items():
-        at = outside.index(f"{name}: {RESTED}")
+        at = outside.index(f"{name}: {rested[name]}")
         assert outside[at - 1] == f"cancel reply of {name}: {shape}", name
     assert not any(order_id in line for line in outside for order_id in (limit_id, spread_id))
     assert code == 0
@@ -416,7 +346,7 @@ def test_every_cancel_the_run_sends_has_one_reply_line(
     ran = start(final_gate_setup, final_gate_scenario)
 
     replies = [line for line in ran.outside if line.startswith("cancel reply of ")]
-    rested = [line.split(": ", 1)[0] for line in ran.outside if line.endswith(f": {RESTED}")]
+    rested = [line.split(": ", 1)[0] for line in ran.outside if "cancel confirmed" in line]
     assert replies == [f"cancel reply of {name}: none" for name in rested]
     assert len(replies) == len(cancelled_ids(http))
 

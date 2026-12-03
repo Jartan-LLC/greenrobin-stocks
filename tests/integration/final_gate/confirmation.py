@@ -1,8 +1,8 @@
 """The final-gate tool's confirmation screen: what the run will act on, approved once.
 
 The run shows it after the account reads and the picks, before any order or transfer. It
-names the gate account, its number masked as every screen masks it, the recent day-trade
-count, how the changes were found and each section the run runs with why it was
+names the gate account, its options level and its number masked as every screen masks it, the
+recent day-trade count, how the changes were found and each section the run runs with why it was
 chosen, each role's instrument with why the run trades it, and any $1 bank transfer made
 today, so a re-run shows the transfers an earlier run sent. The owner types the approval
 word once to go on; any other answer stops the run with nothing sent.
@@ -26,6 +26,8 @@ CONFIRMATION_PROMPT: Final = "type approve to go on; anything else stops the run
 CONFIRMATION_DECLINED: Final = "declined; nothing was sent"
 NAMED_ACCOUNT: Final = "named by --account"
 DEFAULT_ACCOUNT: Final = "the listing's default"
+NO_OPTIONS_LEVEL: Final = "no options level"
+"""What the account line shows for a gate account whose record gives no options level."""
 TRANSFERS_PREFIX: Final = "today's $1 transfers: "
 
 _DOLLAR: Final = Decimal(1)
@@ -38,6 +40,7 @@ class Confirmation:
 
     Attributes:
         account_type: The gate account's type.
+        option_level: The gate account's ``effective_option_level``, or ``None``.
         account_number: The gate account's number, which the screen masks.
         others: The listing's other account numbers, which the screen masks too.
         account_named: Whether ``--account`` named the gate account.
@@ -48,6 +51,7 @@ class Confirmation:
     """
 
     account_type: str
+    option_level: str | None
     account_number: str
     others: tuple[str, ...] = field(kw_only=True)
     account_named: bool
@@ -70,7 +74,8 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
     how = NAMED_ACCOUNT if confirmation.account_named else DEFAULT_ACCOUNT
     selection = confirmation.selection
     lines = [
-        f"gate account: {confirmation.account_type}, {ACCOUNT_MASK}, {how}",
+        f"gate account: {confirmation.account_type}, "
+        f"{confirmation.option_level or NO_OPTIONS_LEVEL}, {ACCOUNT_MASK}, {how}",
         f"day trades: {confirmation.day_trades}",
         f"changes since: {selection.base}",
         *(f"section {section.value}: {why}" for section, why in selection.chosen.items()),

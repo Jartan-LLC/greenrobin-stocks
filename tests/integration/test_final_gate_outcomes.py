@@ -30,8 +30,6 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_READ_OUTCOMES,
-    FINAL_GATE_XSP_ID,
-    FINAL_GATE_XSP_SPREAD_ID,
     FinalGateFactory,
     FinalGateRun,
     FinalGateScenarioFactory,
@@ -66,6 +64,14 @@ pytestmark = pytest.mark.unit
 API = "https://api.robinhood.com"
 APPROVE_ALL = f"{APPROVAL_WORD}\n" * 40
 RESTED = "rested, cancel confirmed"
+XSP_RESTED = "rested (state confirmed), cancel confirmed"
+XSP_ORDERS = (
+    "XSP buy limit",
+    "XSP buy limit by contract",
+    "XSP buy limit with quantity 1.0",
+    "XSP stop-limit buy",
+)
+SPREADS = ("XSP debit spread", "SPX debit spread on the tick", "SPX debit spread off the tick")
 FILLED = "filled"
 STOCK_STEPS = [
     step.name for step in STEPS if GATE_SECTIONS[step.section] is GateSection.STOCK_ORDERS
@@ -218,20 +224,15 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    # GIVEN a cash account (both round trips), a crypto account, a bank link, a product step,
-    # XSP legs whose spread prices off the tick too, a stored session whose broken token
-    # Robinhood answers 401, Robinhood's lists for the watchlist writes, and the official
-    # Crypto Trading API with a key file beside the stored session
+    # GIVEN the default margin account at options Level 3 (one day trade, so both round trips
+    # and the spreads run), a crypto account, a bank link, a product step, a stored session
+    # whose broken token Robinhood answers 401, Robinhood's lists for the watchlist writes,
+    # and the official Crypto Trading API with a key file beside the stored session
     WatchlistServer(http).install(monkeypatch)
     OfficialApi(http).install(monkeypatch)
     write_key_file(tmp_path)
     answer_refused_then(http, refresh=refresh_answer())
     scenario = final_gate_scenario(
-        accounts=with_gate(type="cash"),
-        option_quotes={
-            FINAL_GATE_XSP_ID: ("8.00", "8.20"),
-            FINAL_GATE_XSP_SPREAD_ID: ("1.00", "1.20"),
-        },
         crypto_account=True,
         crypto_quote=FINAL_GATE_CRYPTO_QUOTE,
         bank_links=[FINAL_GATE_BANK_LINK],
@@ -282,6 +283,8 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         },
         "crypto API cookies": "none set",
         "crypto API order states": "canceled 5; outside the five known: none",
+        **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
+        **dict.fromkeys(SPREADS, f"{XSP_RESTED}, price kept: yes"),
         **FINAL_GATE_READ_OUTCOMES,
     }
     for step in STEPS:

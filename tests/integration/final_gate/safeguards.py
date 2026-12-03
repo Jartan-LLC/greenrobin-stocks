@@ -12,7 +12,9 @@ A stock price and a stock market buy's collar go through the library's ``shape_p
 Option, spread, crypto and product prices are floored or ceiled on their increment by
 ``_on_step``, an option's increment being the tick the library's ``band_tick`` picks and a
 spread's net price a whole cent. A function that can refuse returns the price or the
-refusal's words, :data:`NO_QUOTE`, :data:`TOO_NEAR` or :data:`OFF_TICK_NONE`.
+refusal's words, :data:`NO_QUOTE`, :data:`TOO_NEAR`, :data:`OFF_TICK_NONE` or
+:data:`ON_TICK_NONE`. An option order's state word is read against :data:`RESTING_WORD` and
+:data:`WAITING_WORDS`, and its price against the one sent (:func:`price_kept`).
 Every product, floor and ceiling is exact: it runs in a decimal context that raises rather
 than round.
 """
@@ -54,7 +56,8 @@ from greenrobin_stocks._stock_orders._placement.increments import QUANTITY_PLACE
 
 NO_QUOTE: Final = "no quote"
 TOO_NEAR: Final = "too near the market"
-OFF_TICK_NONE: Final = "no whole-cent price off the legs' tick"
+OFF_TICK_NONE: Final = "no whole-cent price off and above the legs' and the multi-leg tick"
+ON_TICK_NONE: Final = "no price on every tick below the off-tick one"
 TRAIL_PERCENT: Final = Decimal(50)
 """The trailing stop's trail, in percent."""
 
@@ -67,9 +70,17 @@ SPREAD_TICK: Final = Decimal("0.01")
 STOP_TICKS: Final = 5
 """The fewest ticks an option buy stop sits above the ask, however small the ask."""
 
+RESTING_WORD: Final = "confirmed"
+"""The option order state word that counts as Robinhood having taken the order: the resting
+state of the one recorded order progression on this login. Never a word of
+:data:`WAITING_WORDS`."""
+
+WAITING_WORDS: Final = frozenset({"unconfirmed", "queued"})
+"""The option order state words an XSP or spread step waits out before it reads the order."""
+
 TRADABLE: Final = "tradable"
-"""The one ``tradability`` a sell takes: Robinhood refuses a sell of any other, which stops the
-run."""
+"""The ``tradability`` of an instrument Robinhood takes an order on. A stock sell takes no other:
+Robinhood refuses a sell of any other, which stops the run."""
 
 _HALF: Final = Decimal("0.5")
 _ONE_AND_A_HALF: Final = Decimal("1.5")
@@ -108,6 +119,16 @@ class Session(enum.Enum):
     NONE = "none"
 
 
+class PriceKept(enum.Enum):
+    """Whether Robinhood's answers show the net price an order was sent with; the value is the
+    word a line prints."""
+
+    YES = "yes"
+    NO = "no"
+    UNKNOWN = "unknown"
+    """One of the answers shows no price."""
+
+
 class OrderState(enum.Enum):
     """What an order's re-read says it is, as far as the safeguards care."""
 
@@ -115,7 +136,8 @@ class OrderState(enum.Enum):
     FILLED = "filled"
     PARTLY_FILLED = "partly filled"
     CANCELLED = "cancelled"
-    ENDED = "ended"
+    REJECTED = "rejected"
+    FAILED = "failed"
 
 
 def far_enough(side: PriceSide, price: Decimal, quote: Quote) -> str | None:
@@ -241,24 +263,28 @@ def spread_price(quote: Quote) -> Decimal | str:
 
 
 def off_tick_spread_price(
-    quote: Quote, bought: OptionTickSchedule | None, sold: OptionTickSchedule | None
+    quote: Quote,
+    bought: OptionTickSchedule | None,
+    sold: OptionTickSchedule | None,
+    multileg: OptionTickSchedule | None,
 ) -> Decimal | str:
-    """Choose a debit spread's far net price in whole cents but off both legs' tick.
+    """Choose a debit spread's far net price in whole cents, off and above every tick.
 
     The library holds a spread's net price to whole cents only; this price asks whether
-    Robinhood holds it to the legs' tick too.
+    Robinhood holds it to a tick. It is off the tick each leg's schedule gives at that price
+    and off the chain's multi-leg tick there, and above the largest of them, so it is never a
+    cent or two under a five-cent tick.
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.
         bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
         sold: The ``min_ticks`` of the leg it sells, or ``None``.
+        multileg: The chain's ``min_ticks_multileg``, or ``None``.
 
     Returns:
-        :func:`spread_price`'s price when it is off the tick each leg's schedule gives at
-        that price, else that price less a cent when that one is; :func:`spread_price`'s
-        refusal; :data:`NO_QUOTE` when a leg's schedule gives no tick for the price;
-        :data:`OFF_TICK_NONE` when neither price is off both ticks, as below a cutoff
-        whose tick is a cent.
+        :func:`spread_price`'s price when it meets that rule, else that price less a cent
+        when that one does; :func:`spread_price`'s refusal; :data:`NO_QUOTE` when a schedule
+        gives no tick for the price; :data:`OFF_TICK_NONE` when neither price meets it.
     """
     highest = spread_price(quote)
     if isinstance(highest, str):
@@ -266,14 +292,63 @@ def off_tick_spread_price(
     with localcontext(_exact()):
         candidates = (highest, highest - SPREAD_TICK)
     for price in candidates:
-        if price <= 0:
-            continue
-        ticks = [band_tick(price, schedule) for schedule in (bought, sold)]
-        if None in ticks:
+        ticks = _ticks_at(price, (bought, sold, multileg))
+        if ticks is None:
             return NO_QUOTE
-        if all(_off_step(price, tick[0]) for tick in ticks if tick is not None):
+        if all(_off_step(price, tick) for tick in ticks) and price > max(ticks):
             return price
     return OFF_TICK_NONE
+
+
+def on_tick_spread_price(
+    quote: Quote,
+    bought: OptionTickSchedule | None,
+    sold: OptionTickSchedule | None,
+    multileg: OptionTickSchedule | None,
+) -> Decimal | str:
+    """Choose the on-tick control's net price: the off-tick price floored to every tick.
+
+    Args:
+        quote: The spread's own market, from :func:`spread_quote`.
+        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
+        sold: The ``min_ticks`` of the leg it sells, or ``None``.
+        multileg: The chain's ``min_ticks_multileg``, or ``None``.
+
+    Returns:
+        :func:`off_tick_spread_price`'s price floored to the largest of the three ticks at
+        that price, so it is on each and below the off-tick price; that function's refusal;
+        :data:`NO_QUOTE` when a schedule gives no tick at the floored price;
+        :data:`ON_TICK_NONE` when the floored price isn't above zero or is off a tick there.
+    """
+    off_tick = off_tick_spread_price(quote, bought, sold, multileg)
+    if isinstance(off_tick, str):
+        return off_tick
+    ticks = _ticks_at(off_tick, (bought, sold, multileg))
+    if ticks is None:
+        return NO_QUOTE
+    price = _on_step(off_tick, max(ticks), up=False)
+    landed = _ticks_at(price, (bought, sold, multileg))
+    if landed is None:
+        return NO_QUOTE
+    on_every_tick = price > 0 and not any(_off_step(price, tick) for tick in landed)
+    return price if on_every_tick else ON_TICK_NONE
+
+
+def price_kept(sent: Decimal, placed: Decimal | None, reread: Decimal | None) -> PriceKept:
+    """Tell whether Robinhood kept the net price an order was sent with.
+
+    Args:
+        sent: The price the order sent.
+        placed: The ``price`` of the order's placement answer, or ``None``.
+        reread: The ``price`` of its last re-read, or ``None``.
+
+    Returns:
+        ``YES`` when both equal ``sent``, ``NO`` when both are present and either differs,
+        ``UNKNOWN`` when either is absent.
+    """
+    if placed is None or reread is None:
+        return PriceKept.UNKNOWN
+    return PriceKept.YES if placed == sent and reread == sent else PriceKept.NO
 
 
 def with_trailing_zeros(price: Decimal) -> str:
@@ -539,8 +614,8 @@ def order_state(state: str | None, filled_quantity: Decimal | None) -> OrderStat
         :attr:`OrderState.FILLED` for ``filled``; :attr:`OrderState.PARTLY_FILLED` for any
         other state with a filled quantity above zero, a cancelled one included;
         :attr:`OrderState.CANCELLED` for ``cancelled`` or ``canceled``;
-        :attr:`OrderState.ENDED` for ``rejected`` or ``failed``; :attr:`OrderState.OPEN`
-        for anything else, ``None`` included.
+        :attr:`OrderState.REJECTED` for ``rejected``; :attr:`OrderState.FAILED` for
+        ``failed``; :attr:`OrderState.OPEN` for anything else, ``None`` included.
     """
     if state == "filled":
         return OrderState.FILLED
@@ -548,8 +623,10 @@ def order_state(state: str | None, filled_quantity: Decimal | None) -> OrderStat
         return OrderState.PARTLY_FILLED
     if state in {"cancelled", "canceled"}:
         return OrderState.CANCELLED
-    if state in {"rejected", "failed"}:
-        return OrderState.ENDED
+    if state == "rejected":
+        return OrderState.REJECTED
+    if state == "failed":
+        return OrderState.FAILED
     return OrderState.OPEN
 
 
@@ -593,6 +670,19 @@ def _on_step(value: Decimal, step: Decimal, *, up: bool) -> Decimal:
         if up and remainder:
             quotient += 1
         return quotient * step
+
+
+def _ticks_at(
+    price: Decimal, schedules: tuple[OptionTickSchedule | None, ...]
+) -> list[Decimal] | None:
+    """The tick each schedule gives at ``price``, or ``None`` when one gives none."""
+    ticks: list[Decimal] = []
+    for schedule in schedules:
+        found = band_tick(price, schedule)
+        if found is None:
+            return None
+        ticks.append(found[0])
+    return ticks
 
 
 def _off_step(value: Decimal, step: Decimal) -> bool:

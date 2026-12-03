@@ -17,9 +17,9 @@ the changes chose and ran on a tree whose tracked files have no uncommitted edit
 narrowed by ``--only``, or one that ran with an edit later discarded, leaves the next run's
 base where it was. So does a run in which a step of a chosen section didn't run: skipped,
 held or declined, outside its session or for want of what it needs, a transfer with no answer
-that shows whether it was made, or never reached because its section ended early. Only the
-crypto steps the account's kind rules out don't count, since an account takes one crypto path
-or the other.
+that shows whether it was made, a step whose answer leaves its question open, or never
+reached because its section ended early. Only the crypto steps the account's kind rules out
+don't count, since an account takes one crypto path or the other.
 """
 
 import subprocess
@@ -263,12 +263,13 @@ def record_pass(selection: Selection, git: Git = run_git, *, not_run: Sequence[s
     """Move :data:`PASSED_TAG` to the commit a passing run ran on, when it ran every section.
 
     The tag stays where it is while a tracked file has uncommitted edits, or when a step of a
-    chosen section didn't run.
+    chosen section didn't run or left its question open.
 
     Args:
         selection: The run's selection.
         git: Runs ``git`` in the checkout.
-        not_run: The steps of the chosen sections that didn't run, as the run gives them.
+        not_run: The steps of the chosen sections that didn't run or left their question
+            open, as the run gives them.
 
     Returns:
         The line saying where the tag now is, or why it didn't move.

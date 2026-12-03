@@ -14,6 +14,7 @@ import pytest
 from tests.integration.final_gate.command import parse_arguments
 from tests.integration.final_gate.picks import COST_CAP, DAYS_OUT, MIN_BID
 from tests.integration.final_gate.safeguards import STOP_TICKS
+from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
 from tests.integration.final_gate.steps import (
     DEPOSIT,
     PRODUCT_ORDER,
@@ -139,6 +140,26 @@ def test_each_step_has_its_purpose_safeguard_session_and_expected_answer(step: S
 )
 def test_the_run_sheet_gives_each_pick_threshold_as_its_constant_holds_it(threshold: str) -> None:
     assert threshold in " ".join(read_run_sheet().split())
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("STATE_WAIT_SECONDS", STATE_WAIT_SECONDS),
+        ("HOLD_SECONDS", HOLD_SECONDS),
+    ],
+)
+def test_the_run_sheet_gives_each_wait_and_limit_it_names_as_its_constant_holds_it(
+    name: str, value: int
+) -> None:
+    named = re.findall(rf"(\d+) [a-z ]+ \(`{name}`\)", " ".join(read_run_sheet().split()))
+
+    assert named
+    assert set(named) == {str(value)}
+
+
+def test_the_spreads_screen_note_gives_the_hold_as_its_constant_holds_it() -> None:
+    assert f"held for {HOLD_SECONDS} seconds after it rests" in read_run_sheet()
 
 
 @pytest.mark.parametrize("term", NAMED_TERMS)

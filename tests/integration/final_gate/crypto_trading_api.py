@@ -74,6 +74,7 @@ from tests.integration.final_gate.steps import (
     CRYPTO_API_ORDER_STATES,
     CRYPTO_API_STATE_FILTER,
     CRYPTO_API_STOPS,
+    POLL_SECONDS,
     Step,
 )
 
@@ -90,7 +91,6 @@ APP_HOST: Final = "api.robinhood.com"
 """The app session's host: a cookie whose domain matches it would ride on its requests."""
 
 # As the run waits for its own cancels.
-_POLL_SECONDS: Final = 2
 _CANCEL_WAIT_SECONDS: Final = 60
 _OPEN: Final = "open"
 _CANCELLED: Final = "canceled"
@@ -524,7 +524,7 @@ class CryptoTradingApiSection:
         while (state := self._state_of(step, order_id)) == _OPEN:
             if self._clock.now() >= deadline:
                 self._run.stop(step, f"{_OPEN} when its wait ended")
-            self._clock.sleep(_POLL_SECONDS)
+            self._clock.sleep(POLL_SECONDS)
         if state != _CANCELLED:
             self._run.stop(step, f"{state} after its cancel")
         self._run.mark_closed(opened)

@@ -567,3 +567,36 @@ def test_reason_line_masks_every_listed_number() -> None:
     exc = refused({"account": [f"{OTHER} isn't {ACCOUNT}"]})
 
     assert reason_line(exc, ACCOUNT, (OTHER,)) == "reason: account: {other} isn't {id}"
+
+
+def test_a_held_orders_screen_says_how_long_it_is_held_before_its_cancel() -> None:
+    held = Screen(
+        "a spread",
+        "margin",
+        ACCOUNT,
+        Decimal(9),
+        cancel_at_once=False,
+        others=(),
+        held_seconds=30,
+    )
+
+    lines = request_screen(order_request(), held)
+
+    assert "it is held for 30 seconds after it rests, then cancelled" in lines
+    assert CANCEL_NOTE not in lines
+
+
+@pytest.mark.parametrize(
+    "screen_fields",
+    [
+        pytest.param({"cancel_at_once": True}, id="cancelled-at-once"),
+        pytest.param(
+            {"cancel_at_once": False, "cancelled_by": "a later step"}, id="cancelled-later"
+        ),
+    ],
+)
+def test_a_held_order_cant_also_be_cancelled_at_once_or_by_a_later_step(
+    screen_fields: dict[str, object],
+) -> None:
+    with pytest.raises(ValueError, match="held"):
+        Screen("a spread", "margin", ACCOUNT, None, others=(), held_seconds=30, **screen_fields)  # pyright: ignore[reportArgumentType] -- the clashing fields are the test

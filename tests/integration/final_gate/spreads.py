@@ -1,0 +1,261 @@
+"""The spread steps' reads and answers: what uses nothing of the run but its clock.
+
+The run (``run.py``) places each debit spread, cancels it and decides a stop. This module reads
+a placed spread up to its cancel (:func:`watch_spread`), re-reads an option order through its
+waiting states (:func:`read_while`, which the XSP orders use too), words how the spread ended
+(:class:`Spread`), and says whether that line answers the step's question (:func:`answers`).
+"""
+
+import enum
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final, NamedTuple
+
+from greenrobin_stocks import CryptoOrder, OptionOrder, StockOrder
+from greenrobin_stocks._core.clock import Clock
+from tests.integration.final_gate.output import Outcome, Ran
+from tests.integration.final_gate.safeguards import (
+    RESTING_WORD,
+    WAITING_WORDS,
+    OrderState,
+    PriceKept,
+    order_state,
+    price_kept,
+)
+from tests.integration.final_gate.steps import (
+    POLL_SECONDS,
+    SPX_CONTROL_SPREAD,
+    SPX_OFF_TICK_SPREAD,
+    Step,
+)
+
+STATE_WAIT_SECONDS: Final = 60
+"""How long an XSP or spread order is re-read while its state is a waiting word."""
+HOLD_SECONDS: Final = 30
+"""How long a spread is re-read in its resting state before its cancel: only a resting state
+that holds through it counts as rested."""
+OFF_TICK_REFUSAL_ANSWERS: Final = False
+"""Whether the off-tick spread's POST refusal, and a rejection read after its cancel was sent,
+answer whether Robinhood takes an off-tick net price (#151). Set only once that answer is
+recorded as refused; until then both leave the question open."""
+
+
+class SpreadEnd(enum.Enum):
+    """How a spread step's order ended, one member per state Robinhood left it in."""
+
+    RESTED = "rested"
+    """It rested through its hold, and its cancel was confirmed."""
+    NOT_RESTED = "not rested"
+    """It sat in another open state, and its cancel was confirmed."""
+    REJECTED = "rejected"
+    """Robinhood rejected it before its cancel was sent."""
+    FAILED = "failed"
+    """Robinhood failed it before its cancel was sent."""
+    CANCELLED = "cancelled"
+    """Robinhood cancelled it before its cancel was sent."""
+    REJECTED_AFTER_CANCEL = "rejected after cancel"
+    """Robinhood rejected it after its cancel was sent."""
+    FAILED_AFTER_CANCEL = "failed after cancel"
+    """Robinhood failed it after its cancel was sent."""
+
+
+_BEFORE_CANCEL: Final[Mapping[OrderState, SpreadEnd]] = {
+    OrderState.REJECTED: SpreadEnd.REJECTED,
+    OrderState.FAILED: SpreadEnd.FAILED,
+    OrderState.CANCELLED: SpreadEnd.CANCELLED,
+}
+_AFTER_CANCEL: Final[Mapping[OrderState, SpreadEnd]] = {
+    OrderState.REJECTED: SpreadEnd.REJECTED_AFTER_CANCEL,
+    OrderState.FAILED: SpreadEnd.FAILED_AFTER_CANCEL,
+}
+
+
+def refusal_answers(step: Step) -> bool:
+    """Whether Robinhood refusing a spread step's order answers the question the step asks.
+
+    It decides both refusals: a 4xx answer to the POST, which places nothing and so has no
+    :class:`Spread` (the run reads this when it places the order), and a rejection read after
+    the cancel was sent (:func:`answers` reads this for that end).
+    """
+    return step is SPX_OFF_TICK_SPREAD and OFF_TICK_REFUSAL_ANSWERS
+
+
+def answers(step: Step, end: SpreadEnd, kept: PriceKept | None) -> bool:
+    """Whether a spread step's end answers the question the step asks.
+
+    A rejection after the cancel was sent answers it as :func:`refusal_answers` says. The XSP
+    spread asks whether a spread rests, and SPX's on-tick control whether it rests with its
+    price kept. SPX's off-tick spread asks whether Robinhood takes an off-tick net price (#151):
+    a rest whose price was read answers it, as does a rejection before its cancel.
+
+    Args:
+        step: The spread step, by its row of the step table.
+        end: How its order ended.
+        kept: Its price word, or ``None`` before any re-read.
+
+    Returns:
+        Whether the step's line answers its question.
+    """
+    if end is SpreadEnd.REJECTED_AFTER_CANCEL:
+        return refusal_answers(step)
+    if step is SPX_OFF_TICK_SPREAD:
+        if end is SpreadEnd.RESTED:
+            return kept in {PriceKept.YES, PriceKept.NO}
+        return end is SpreadEnd.REJECTED
+    if step is SPX_CONTROL_SPREAD:
+        return end is SpreadEnd.RESTED and kept is PriceKept.YES
+    return end is SpreadEnd.RESTED
+
+
+@dataclass(frozen=True)
+class Spread:
+    """How a placed spread ended: its step, its words, its end, and its price word once re-read."""
+
+    step: Step
+    words: str
+    end: SpreadEnd
+    kept: PriceKept | None
+
+    @property
+    def answered(self) -> bool:
+        """Whether its line answers its step's question, as :func:`answers` says."""
+        return answers(self.step, self.end, self.kept)
+
+    @property
+    def outcome(self) -> Outcome:
+        """Its step's outcome: its words, open unless they answer the step's question."""
+        return Outcome(self.words, Ran.YES if self.answered else Ran.UNANSWERED)
+
+
+@dataclass(frozen=True)
+class SpreadRead:
+    """An answer about a placed spread: the order, and its price word once it was re-read."""
+
+    order: OptionOrder
+    kept: PriceKept | None
+
+
+@dataclass(frozen=True)
+class StillOpen:
+    """A spread its reads left open: its words so far, and whether it rested through its hold."""
+
+    words: str
+    rested: bool
+
+
+def closed_by_robinhood(step: Step, state: OrderState, kept: PriceKept | None) -> Spread:
+    """How a spread ended that Robinhood rejected, failed or cancelled before its cancel."""
+    named = "" if kept is None else f", price kept: {kept.value}"
+    happened = "cancelled by Robinhood" if state is OrderState.CANCELLED else state.value
+    return Spread(step, f"placed, then {happened}{named}", _BEFORE_CANCEL[state], kept)
+
+
+def after_cancel(step: Step, watched: StillOpen, state: OrderState, kept: PriceKept) -> Spread:
+    """How a spread ended whose cancel was sent, ``state`` being its cancel's read-back."""
+    if state is not OrderState.CANCELLED:
+        happened = f"placed, then {state.value} after the cancel was sent"
+        return Spread(step, f"{happened}, price kept: {kept.value}", _AFTER_CANCEL[state], kept)
+    if watched.rested:
+        words = f"{watched.words}, cancel confirmed, price kept: {kept.value}"
+        return Spread(step, words, SpreadEnd.RESTED, kept)
+    return Spread(step, f"{watched.words}, price kept: {kept.value}", SpreadEnd.NOT_RESTED, kept)
+
+
+class _SpreadPhase(NamedTuple):
+    """A phase of a spread's reads before its cancel.
+
+    Attributes:
+        state_words: The state words the phase reads on through.
+        seconds: How long it reads.
+        when: How a line names a state that isn't resting when the phase ends.
+    """
+
+    state_words: frozenset[str]
+    seconds: int
+    when: str
+
+
+_SPREAD_PHASES: Final = (
+    _SpreadPhase(WAITING_WORDS, STATE_WAIT_SECONDS, "when its wait ended"),
+    _SpreadPhase(frozenset({RESTING_WORD}), HOLD_SECONDS, "during the hold"),
+)
+
+
+def state_word(order: StockOrder | OptionOrder | CryptoOrder) -> str:
+    """An order's state word as a line names it: ``none`` for an order with no state."""
+    return order.state or "none"
+
+
+def _open(order: OptionOrder) -> bool:
+    """Whether the order still rests, by its state and its filled quantity."""
+    return order_state(order.state, order.processed_quantity) is OrderState.OPEN
+
+
+def watch_spread(
+    clock: Clock, placed: OptionOrder, sent: Decimal, reread: Callable[[], OptionOrder]
+) -> SpreadRead | StillOpen:
+    """Read a placed spread up to its cancel: the read that closed it, or how it sat.
+
+    The placement answer is the first read. The spread is read while its state is a waiting
+    word, then through its hold while it rests, then once more, as the cancel of every resting
+    order re-reads it first; the reads stop at the first state that isn't open.
+
+    Args:
+        clock: The clock the reads wait on.
+        placed: The placement answer.
+        sent: The net price sent.
+        reread: One read of the order.
+
+    Returns:
+        The read that closed it, with its price word, or how it sat when its reads ended.
+    """
+    if not _open(placed):
+        return SpreadRead(placed, None)
+
+    def closing(order: OptionOrder) -> SpreadRead:
+        return SpreadRead(order, price_kept(sent, placed.price, order.price))
+
+    order = placed
+    for phase in _SPREAD_PHASES:
+        order = read_while(clock, order, reread, phase.state_words, phase.seconds)
+        if not _open(order):
+            return closing(order)
+        if state_word(order) != RESTING_WORD:
+            last = reread()
+            # The state the phase ended in stands, whatever open state the re-read shows.
+            sat = StillOpen(f"state {state_word(order)} {phase.when}", rested=False)
+            return sat if _open(last) else closing(last)
+    last = reread()
+    if not _open(last):
+        return closing(last)
+    if state_word(last) != RESTING_WORD:
+        return StillOpen(f"state {state_word(last)} at the cancel", rested=False)
+    return StillOpen(f"rested (state {RESTING_WORD})", rested=True)
+
+
+def read_while(
+    clock: Clock,
+    order: OptionOrder,
+    reread: Callable[[], OptionOrder],
+    state_words: frozenset[str],
+    seconds: int,
+) -> OptionOrder:
+    """Re-read an open option order while its state word is in ``state_words``, up to ``seconds``.
+
+    Args:
+        clock: The clock the reads wait on.
+        order: The order in hand.
+        reread: One read of the order.
+        state_words: The state words to read on through.
+        seconds: How long to read.
+
+    Returns:
+        The last read: the first that is closed or has another word, or the one in hand when
+        the time is up.
+    """
+    deadline = clock.now() + seconds
+    while _open(order) and state_word(order) in state_words and clock.now() < deadline:
+        clock.sleep(POLL_SECONDS)
+        order = reread()
+    return order

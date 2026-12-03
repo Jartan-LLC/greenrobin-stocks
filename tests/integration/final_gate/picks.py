@@ -9,26 +9,38 @@ keeps half the bid, the buy limit's price, several ticks above zero; the cap kee
 of a fill small. The debit spread's second leg is the nearest strike further out on the
 bought leg's expiration and type whose quote leaves the spread a price, so its bid, the
 bought leg's bid less the sold leg's ask, is positive and its half at least one cent. The
-debit spread off the tick has its own two legs on that expiration and type: the narrowest
-strike gap whose spread prices at or above the cutoff, where a whole cent can be off the tick.
-An option with no market data yet is never picked, and a spread whose bought leg has none has
-no sold leg.
+SPX spreads, the on-tick control and the spread off the tick, share two calls of SPX's own
+chain (:data:`OFF_TICK_SERIES`), at its nearest expiration at least :data:`DAYS_OUT` days away,
+tradable on both of Robinhood's tradability fields: the narrowest strike gap whose spread
+prices off and above the legs' and the chain's multi-leg tick at a cost of at most
+:data:`COST_CAP`. When no call of that series is tradable and one of SPXW's is, the legs come
+from SPXW, still under the ``SPX`` symbol. An option with no market data yet is never picked,
+and a spread whose bought leg has none has no sold leg.
 
 Whether the thresholds have been checked against a real chain is in the final-gate run
 sheet. A role no contract meets is picked as none, with the reason, and the run skips the
 steps that need it.
 """
 
+import bisect
 import datetime
-from collections.abc import Callable, Iterable
+import heapq
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, TypeVar
+from typing import Final, NamedTuple, TypeVar
 
-from greenrobin_stocks import Client, FullLoginRequiredError, OptionInstrument, QuotedOption
+from greenrobin_stocks import (
+    Client,
+    FullLoginRequiredError,
+    OptionInstrument,
+    OptionTickSchedule,
+    QuotedOption,
+)
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import error_kind
 from tests.integration.final_gate.safeguards import (
+    TRADABLE,
     Quote,
     most_option,
     off_tick_spread_price,
@@ -71,9 +83,24 @@ CALL_WHY: Final = (
     f"ask of at most ${COST_CAP}, at the nearest expiration at least {DAYS_OUT} days out"
 )
 LEG_WHY: Final = "the nearest strike further out that leaves the spread a price"
-NO_OFF_TICK_PAIR: Final = "no pair of the expiration prices a spread off the tick"
+SPX_SYMBOL: Final = "SPX"
+"""The index the SPX spreads are sent under, whichever of its chains their legs are on."""
+
+OFF_TICK_SERIES: Final = "SPX"
+"""The chain the SPX spreads' legs are picked on: SPX's own. Changed to ``SPXW`` (the legs then
+on SPXW, still under the ``SPX`` symbol) only by a reviewed edit, never by a flag."""
+
+SPXW_SERIES: Final = "SPXW"
+"""The index's weekly chain, whose legs are picked when no call of :data:`OFF_TICK_SERIES` is
+tradable."""
+
+NO_OFF_TICK_PAIR: Final = (
+    f"no pair of the expiration prices a spread off and above every tick at most ${COST_CAP}"
+)
+NO_TRADABLE_PAIR: Final = "no tradable index pair"
 OFF_TICK_WHY: Final = (
-    "the narrowest strike gap whose spread prices off the tick, at or above the cutoff"
+    "the narrowest strike gap whose spread prices off and above the legs' and the multi-leg "
+    f"tick at a cost of at most ${COST_CAP}"
 )
 
 
@@ -185,79 +212,152 @@ def spread_leg(found: Iterable[QuotedOption], bought: QuotedOption) -> QuotedOpt
 
 
 def off_tick_pair(
-    found: Iterable[QuotedOption], contract: Contract
+    found: Iterable[QuotedOption], multileg: OptionTickSchedule | None
 ) -> tuple[QuotedOption, QuotedOption] | None:
-    """Choose the legs of the spread that asks whether Robinhood holds a net price to a tick.
-
-    Below a leg's cutoff its tick is often a cent, which every whole-cent price is on, so
-    the spread must price at or above the cutoff: a bought leg near or in the money and a
-    sold leg some strikes further out.
+    """Choose the legs of the spreads that ask whether Robinhood holds a net price to a tick.
 
     Args:
-        found: Options with their market data.
-        contract: The contract whose symbol, expiration and type the legs share.
+        found: Calls of one chain and expiration, with their market data.
+        multileg: The chain's ``min_ticks_multileg``.
 
     Returns:
-        Among the pairs of those options with an id, a whole contract and market data, the
-        sold leg further out of the money than the bought one (above for a call, below for a
-        put), those whose spread ``off_tick_spread_price`` prices; of them, the narrowest strike
-        gap, and of equal gaps the lowest net price, so the debit held is small. ``None`` when
-        no pair qualifies.
+        Among the pairs of those calls with an id, a whole contract and market data, the sold
+        leg at a higher strike than the bought one, those whose spread
+        ``off_tick_spread_price`` prices at a cost, multiplier included, of at most
+        :data:`COST_CAP`; of them, the narrowest strike gap, and of equal gaps the lowest net
+        price, so the debit held is small. ``None`` when no pair qualifies.
     """
     legs: list[tuple[Decimal, QuotedOption, Quote]] = []
-    for other, result, quote in _series(found, contract):
-        # Signed so that further out of the money is the larger value, for a put as for a call.
-        out = other.strike if contract.option_type == "call" else -other.strike
-        legs.append((out, result, quote))
-    best: tuple[Decimal, Decimal, QuotedOption, QuotedOption] | None = None
-    for bought_out, bought, bought_quote in legs:
-        for sold_out, sold, sold_quote in legs:
-            gap = sold_out - bought_out
-            if gap <= 0 or (best is not None and gap > best[0]):
-                continue
-            price = off_tick_spread_price(
-                spread_quote(bought_quote, sold_quote),
-                bought.option.min_ticks,
-                sold.option.min_ticks,
-            )
-            if isinstance(price, Decimal) and (best is None or (gap, price) < best[:2]):
-                best = (gap, price, bought, sold)
-    return None if best is None else (best[2], best[3])
+    for result in found:
+        contract = contract_of(result.option)
+        if contract is None or not result.option.id or result.quote is None:
+            continue
+        legs.append(
+            (contract.strike, result, Quote(result.quote.bid_price, result.quote.ask_price))
+        )
+    by_strike = sorted(range(len(legs)), key=lambda index: legs[index][0])
+    strikes = [legs[index][0] for index in by_strike]
+    # A full chain's pick stops after its first gap that qualifies instead of pricing every
+    # pair. Of equal gaps and prices, the pair first in the listing wins: (bought, sold) by
+    # their places in ``found``.
+    best: tuple[Decimal, Decimal, int, int] | None = None
+    for gap, bought_at, sold_at in _pairs_by_gap(strikes):
+        if best is not None and gap > best[0]:
+            break
+        bought_index, sold_index = by_strike[bought_at], by_strike[sold_at]
+        _, bought, bought_quote = legs[bought_index]
+        _, sold, sold_quote = legs[sold_index]
+        price = off_tick_spread_price(
+            spread_quote(bought_quote, sold_quote),
+            bought.option.min_ticks,
+            sold.option.min_ticks,
+            multileg,
+        )
+        if not isinstance(price, Decimal):
+            continue
+        cost = most_option(price, Decimal(1), bought.option.trade_value_multiplier)
+        found_pair = (gap, price, bought_index, sold_index)
+        if cost <= COST_CAP and (best is None or found_pair < best):
+            best = found_pair
+    return None if best is None else (legs[best[2]][1], legs[best[3]][1])
 
 
-def pick_off_tick_pair(
-    client: Client, roles: tuple[str, str], bought: OptionInstrument
-) -> tuple[Pick, Pick]:
-    """Pick the off-tick spread's bought and sold legs by :func:`off_tick_pair`.
+def _pairs_by_gap(strikes: Sequence[Decimal]) -> Iterator[tuple[Decimal, int, int]]:
+    """Each pair of places in sorted ``strikes``, the sold one at a higher strike, by gap.
 
-    Reads ``bought``'s expiration and type through ``find_options_by_expiration``: GETs
-    only.
+    Yields ``(gap, bought_at, sold_at)``, narrowest gap first, off a heap that holds one pair
+    for each bought place: its next wider pair goes in as it comes out.
+    """
+    gaps: list[tuple[Decimal, int, int]] = []
+    for bought_at, strike in enumerate(strikes):
+        sold_at = bisect.bisect_right(strikes, strike)
+        if sold_at < len(strikes):
+            gaps.append((strikes[sold_at] - strike, bought_at, sold_at))
+    heapq.heapify(gaps)
+    while gaps:
+        gap, bought_at, sold_at = heapq.heappop(gaps)
+        if sold_at + 1 < len(strikes):
+            wider = strikes[sold_at + 1] - strikes[bought_at]
+            heapq.heappush(gaps, (wider, bought_at, sold_at + 1))
+        yield gap, bought_at, sold_at
+
+
+def tradable_on_both(option: OptionInstrument) -> bool:
+    """Whether an option is ``tradable`` on both ``tradability`` and ``rhs_tradability``."""
+    return option.tradability == TRADABLE and option.rhs_tradability == TRADABLE
+
+
+class OffTickLegs(NamedTuple):
+    """The SPX spreads' legs, as :func:`pick_off_tick_pair` picks them.
+
+    Attributes:
+        bought: The bought leg.
+        sold: The sold leg.
+        multileg: The chain's ``min_ticks_multileg`` when a pair was picked, which the send
+            checks the price against again; else no value.
+    """
+
+    bought: Pick
+    sold: Pick
+    multileg: OptionTickSchedule | None
+
+
+def pick_off_tick_pair(client: Client, roles: tuple[str, str], today: datetime.date) -> OffTickLegs:
+    """Pick the SPX spreads' bought and sold legs by :func:`off_tick_pair`.
+
+    Reads SPX's chain through ``get_chains``, then its nearest expiration's calls, with
+    their market data, through ``find_options_by_expiration``: GETs only. The legs are calls
+    of :data:`OFF_TICK_SERIES` tradable on both fields, or, when none of that series is, of
+    :data:`SPXW_SERIES`.
 
     Args:
         client: The gate's client.
         roles: The bought leg's role and the sold leg's.
-        bought: The record of the debit spread's bought leg, whose expiration and type the
-            pair shares.
+        today: Today's date.
 
     Returns:
-        The two legs, each shown as :func:`pick_call` shows a contract; or no value for
-        either, with the reason, when no pair qualifies or the read fails.
+        The two legs, each shown as :func:`pick_call` shows a contract, and the chain's
+        ``min_ticks_multileg``, which the send checks the price against again; or no value
+        for either leg, with the reason, when no expiration, series or pair qualifies or a
+        read fails.
     """
-    contract = contract_of(bought)
-    if contract is None:
-        return _none_of(roles, INCOMPLETE)
 
-    def pick() -> tuple[Pick, Pick]:
+    def pick() -> OffTickLegs:
+        chain = client.get_chains(SPX_SYMBOL)
+        expiration = nearest_expiration(chain.expiration_dates or (), today)
+        if expiration is None:
+            return OffTickLegs(*_none_of(roles, NO_EXPIRATION), None)
         found = client.find_options_by_expiration(
-            contract.symbol, contract.expiration_date, option_type=contract.option_type
+            SPX_SYMBOL, expiration.isoformat(), option_type="call"
         )
         quoted = [result for result in found if isinstance(result, QuotedOption)]
-        pair = off_tick_pair(quoted, contract)
+        legs = _first_tradable_series(quoted)
+        if not legs:
+            return OffTickLegs(*_none_of(roles, NO_TRADABLE_PAIR), None)
+        # SPX's chain record prices SPXW legs too; the run sheet's SPX legs entry says why.
+        pair = off_tick_pair(legs, chain.min_ticks_multileg)
         if pair is None:
-            return _none_of(roles, NO_OFF_TICK_PAIR)
-        return _picked(roles[0], pair[0], OFF_TICK_WHY), _picked(roles[1], pair[1], OFF_TICK_WHY)
+            return OffTickLegs(*_none_of(roles, NO_OFF_TICK_PAIR), None)
+        return OffTickLegs(
+            _picked(roles[0], pair[0], OFF_TICK_WHY),
+            _picked(roles[1], pair[1], OFF_TICK_WHY),
+            chain.min_ticks_multileg,
+        )
 
-    return _reading(pick, lambda reason: _none_of(roles, reason))
+    return _reading(pick, lambda reason: OffTickLegs(*_none_of(roles, reason), None))
+
+
+def _first_tradable_series(quoted: Sequence[QuotedOption]) -> list[QuotedOption]:
+    """The calls of :data:`OFF_TICK_SERIES` tradable on both fields, else of :data:`SPXW_SERIES`."""
+    for series in dict.fromkeys((OFF_TICK_SERIES, SPXW_SERIES)):
+        legs = [
+            result
+            for result in quoted
+            if result.option.chain_symbol == series and tradable_on_both(result.option)
+        ]
+        if legs:
+            return legs
+    return []
 
 
 def _series(

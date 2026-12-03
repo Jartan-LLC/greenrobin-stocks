@@ -39,7 +39,6 @@ from tests.integration.final_gate.steps import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_READ_OUTCOMES,
-    FINAL_GATE_XSP_CHAIN_ID,
     FINAL_GATE_XSP_EXPIRATION,
     FINAL_GATE_XSP_ID,
     FINAL_GATE_XSP_KEYS,
@@ -62,11 +61,23 @@ MARKET_DATA_URL = f"{API}/marketdata/options/"
 XSP_URL = f"{API}/options/instruments/{FINAL_GATE_XSP_ID}/"
 SPREAD_URL = f"{API}/options/instruments/{FINAL_GATE_XSP_SPREAD_ID}/"
 APPROVE = f"{APPROVAL_WORD}\n"
-APPROVE_ALL = APPROVE * 20
+APPROVE_ALL = APPROVE * 30
 RESTED = "rested, cancel confirmed"
-CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD, OFF_TICK_SPREAD = FINAL_GATE_XSP_KEYS
+XSP_RESTED = "rested (state confirmed), cancel confirmed"
+SPREAD_RESTED = f"{XSP_RESTED}, price kept: yes"
+HELD_NOTE = "it is held for 30 seconds after it rests, then cancelled"
+CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD, CONTROL_SPREAD, OFF_TICK_SPREAD = (
+    FINAL_GATE_XSP_KEYS
+)
 RESTING_XSP = (CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD)
-"""The later XSP orders that rest on the default legs; the spread off the tick skips there."""
+"""The later XSP orders; ``test_final_gate_spreads.py`` covers the SPX spreads after them."""
+LINES = {
+    CONTRACT_BUY: XSP_RESTED,
+    QUANTITY_BUY: XSP_RESTED,
+    STOP_LIMIT: XSP_RESTED,
+    SPREAD: SPREAD_RESTED,
+}
+"""Each later XSP order's line when it rests."""
 READS = tuple(FINAL_GATE_READ_OUTCOMES)
 SCREENS_BEFORE_XSP = 9 + 4
 """A default run's screens before the XSP orders': the resting orders' and the round trips'
@@ -195,9 +206,14 @@ def test_the_market_data_check_crosses_one_batch_of_17(
         len(call.request.url.params["instruments"].split(","))
         for call in http.calls
         if call.request.url.path == "/marketdata/options/"
+        and any(
+            option_id in call.request.url.params["instruments"]
+            for option_id in FINAL_GATE_XSP_OTHER_IDS
+        )
     ]
-    # The check's two batches: every option of the contract's expiration and type
-    assert [size for size in batches if size > 1][:2] == [17, 3]
+    # The check's two batches: every option of the contract's expiration and type; the SPX
+    # pick's batch holds no XSP option
+    assert batches[:2] == [17, 3]
 
 
 def test_the_market_data_check_says_so_when_its_options_fit_in_one_batch(
@@ -217,12 +233,9 @@ def test_a_read_only_check_that_fails_prints_its_failure_and_the_run_goes_on(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN the second index read refused: the off-tick pair's pick sends the first, before
-    # any order, and the market-data check the second
-    index_record = {"symbol": "XSP", "tradable_chain_ids": [FINAL_GATE_XSP_CHAIN_ID]}
-    indexes = f"{API}/indexes/"
-    http.get(indexes, query={"symbol": "XSP"}, json={"results": [index_record], "next": None})
-    http.get(indexes, query={"symbol": "XSP"}, json={"detail": "x"}, status=400)
+    # GIVEN the first XSP index read refused, which the market-data check sends; the
+    # scenario's answer follows it
+    http.get(f"{API}/indexes/", query={"symbol": "XSP"}, json={"detail": "x"}, status=400)
 
     ran = start(final_gate_setup, final_gate_scenario)
 
@@ -292,12 +305,13 @@ def test_the_later_xsp_orders_each_rest_through_its_screen_and_are_cancelled_at_
 
     sent = option_orders(http)
     for name in RESTING_XSP:
-        assert ran.outcome(name) == RESTED, name
+        assert ran.outcome(name) == LINES[name], name
         screen = ran.screen(name)
         assert f"most it can cost: {XSP_MOST[name]}" in screen, name
-        assert "it is cancelled at once after it rests" in screen, name
+        note = HELD_NOTE if name == SPREAD else "it is cancelled at once after it rests"
+        assert note in screen, name
         assert len(sent[name]) == 1, name
-    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *RESTING_XSP)]
+    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
     assert cancelled_ids(http)[-len(ids) :] == ids
     assert ran.code == 0
 
@@ -323,7 +337,7 @@ def test_the_buy_limit_by_contract_looks_the_contract_up_and_sends_half_the_bid(
         "strike_price": "600",
         "type": "call",
     }.items() <= searches[-1].items()
-    assert ran.outcome(CONTRACT_BUY) == RESTED
+    assert ran.outcome(CONTRACT_BUY) == XSP_RESTED
 
 
 def test_the_stop_limit_buy_puts_its_stop_and_limit_at_one_and_a_half_times_the_ask(
@@ -417,7 +431,7 @@ def test_a_declined_later_xsp_order_sends_nothing_and_the_next_one_goes_on(
     assert declined not in option_orders(http)
     for name in RESTING_XSP:
         if name != declined:
-            assert ran.outcome(name) == RESTED, name
+            assert ran.outcome(name) == LINES[name], name
     assert ran.code == 0
 
 
@@ -432,7 +446,7 @@ def test_a_rejected_later_xsp_order_stops_the_run_and_places_no_later_one(
 
     assert ran.outcome(STOP_LIMIT) == "rejected, RequestRefusedError, status 400"
     assert ran.outside[-1] == f"stopped at {STOP_LIMIT}: RequestRefusedError, status 400"
-    assert ran.outcome(CONTRACT_BUY) == RESTED
+    assert ran.outcome(CONTRACT_BUY) == XSP_RESTED
     assert SPREAD not in option_orders(http)
     assert ran.code == STOP_EXIT
 
@@ -487,5 +501,5 @@ def test_an_unnamed_spread_option_is_the_nearest_further_strike_that_prices_the_
     ) in ran.confirmation
     (body,) = option_orders(http)[SPREAD]
     assert [leg["option"] for leg in body["legs"]] == [XSP_URL, SPREAD_URL]
-    assert ran.outcome(SPREAD) == "rested, cancel confirmed"
+    assert ran.outcome(SPREAD) == SPREAD_RESTED
     assert ran.code == 0

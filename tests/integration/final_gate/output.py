@@ -38,7 +38,8 @@ class Ran(enum.Enum):
     """Whether a step ran, as the run's closing checks and the passing tag read it."""
 
     YES = "yes"
-    """It sent its request or made its read, whatever the answer."""
+    """It sent its request or made its read; a step that asks Robinhood a question got an
+    answer that settles it."""
     SKIPPED = "skipped"
     """It sent nothing for want of what it needs, or the day-trade count held it."""
     DECLINED = "declined"
@@ -48,6 +49,8 @@ class Ran(enum.Enum):
     UNCONFIRMED = "unconfirmed"
     """Its transfer may have been sent, but no answer of Robinhood's showed whether it was
     made."""
+    UNANSWERED = "unanswered"
+    """It sent a request, and Robinhood's answer leaves the step's question open."""
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,8 @@ NOT_SENT: Final = "not sent, interrupted before its approval"
 
 APPROVAL_PROMPT: Final = "type approve to send it; anything else declines it"
 CANCEL_NOTE: Final = "it is cancelled at once after it rests"
+HOLD_NOTE: Final = "it is held for {} seconds after it rests, then cancelled"
+"""A held order's note, its hold in seconds filled in: a spread is read through its hold first."""
 NO_REQUEST_NOTE: Final = "the library is expected to raise before sending: it builds no request"
 CANCEL_REPLY_PREFIX: Final = "cancel reply of "
 
@@ -91,6 +96,8 @@ class Screen:
         cancelled_by: The name of the later step that cancels the order, for one left resting;
             ``None`` otherwise.
         others: The listing's other account numbers, which the screen masks as ``{other}``.
+        held_seconds: How long the order is held after it rests before its cancel, for a
+            spread; ``None`` otherwise.
     """
 
     step: str
@@ -100,15 +107,19 @@ class Screen:
     cancel_at_once: bool
     cancelled_by: str | None = None
     others: tuple[str, ...] = field(kw_only=True)
+    held_seconds: int | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a screen that says both that the order is cancelled at once and left resting.
+        """Refuse a screen that gives its order more than one way to end.
 
         Raises:
-            ValueError: If ``cancel_at_once`` is true and ``cancelled_by`` names a step.
+            ValueError: If ``cancel_at_once`` is true and ``cancelled_by`` names a step, or
+                ``held_seconds`` is set with either.
         """
         if self.cancel_at_once and self.cancelled_by is not None:
             raise ValueError("a screen's order is cancelled at once or by a later step, not both")
+        if self.held_seconds is not None and (self.cancel_at_once or self.cancelled_by is not None):
+            raise ValueError("a held order is cancelled after its hold, not at once or later")
 
 
 @dataclass(frozen=True)
@@ -426,6 +437,8 @@ def _screen_lines(screen: Screen, shown: list[str]) -> list[str]:
         lines.append(f"most it can cost: {screen.most_cost:f}")
     if screen.cancel_at_once:
         lines.append(CANCEL_NOTE)
+    if screen.held_seconds is not None:
+        lines.append(HOLD_NOTE.format(screen.held_seconds))
     if screen.cancelled_by is not None:
         lines.append(f"it rests until the {screen.cancelled_by} step cancels it")
     return [*lines, APPROVAL_PROMPT, SCREEN_CLOSE]

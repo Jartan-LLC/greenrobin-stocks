@@ -79,13 +79,16 @@ def test_the_screen_shows_the_masked_account_its_day_trades_and_each_pick_before
     ran = start(final_gate_setup, final_gate_scenario)
 
     screen = ran.confirmation
-    assert screen[:2] == ["gate account: margin, {id}, the listing's default", "day trades: 1"]
+    assert screen[:2] == [
+        "gate account: margin, option_level_3, {id}, the listing's default",
+        "day trades: 1",
+    ]
     assert f"resting and penny stock: {FINAL_GATE_STOCK} (given by --stock)" in screen
     assert f"equity option: {FINAL_GATE_OPTION_ID} (given by --option-id)" in screen
     assert screen[-1] == CONFIRMATION_PROMPT
     assert not any(GATE.number in line for line in screen)
     assert ran.lines.index(ran.confirmation[0]) < ran.lines.index("step: limit buy")
-    assert ran.outside[0] == "account reads: margin, 1 day trades"
+    assert ran.outside[0] == "account reads: margin, option_level_3, 1 day trades"
 
 
 def test_a_gate_account_named_by_flag_is_shown_so(
@@ -93,7 +96,7 @@ def test_a_gate_account_named_by_flag_is_shown_so(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, account_number=GATE.number)
 
-    assert ran.confirmation[0] == "gate account: margin, {id}, named by --account"
+    assert ran.confirmation[0] == "gate account: margin, option_level_3, {id}, named by --account"
 
 
 @pytest.mark.parametrize("answer", ["no", "", " approved"])
@@ -106,7 +109,7 @@ def test_any_answer_but_approve_stops_the_run_with_nothing_sent(
     ran = start(final_gate_setup, final_gate_scenario, answer)
 
     assert ran.outside == [
-        "account reads: margin, 1 day trades",
+        "account reads: margin, option_level_3, 1 day trades",
         f"stopped at confirmation: {CONFIRMATION_DECLINED}",
     ]
     assert ran.screens == []

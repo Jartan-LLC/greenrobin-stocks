@@ -34,23 +34,22 @@ from tests.integration.final_gate.run import (
     CANCEL_WAIT_SECONDS,
     EVERY_STEP_SKIPPED,
     FILL_WAIT_SECONDS,
-    POLL_SECONDS,
     STOP_EXIT,
     RunArguments,
     run,
 )
-from tests.integration.final_gate.steps import STEPS, Section
+from tests.integration.final_gate.steps import POLL_SECONDS, STEPS, Section
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_FRACTIONAL,
     FINAL_GATE_OPTION_ID,
     FINAL_GATE_REASON,
     FINAL_GATE_RESTING_KEYS,
+    FINAL_GATE_SPREAD_KEYS,
     FINAL_GATE_STOCK,
     FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_ID,
     FINAL_GATE_XSP_KEYS,
-    FINAL_GATE_XSP_SPREAD_ID,
     FinalGateAccount,
     FinalGateFactory,
     FinalGateRefusal,
@@ -78,7 +77,7 @@ ORDERS_URL = f"{API}/orders/"
 OPTION_ORDERS_URL = f"{API}/options/orders/"
 GATE = FINAL_GATE_ACCOUNTS[1]
 OTHERS = (FINAL_GATE_ACCOUNTS[0], FINAL_GATE_ACCOUNTS[2])
-APPROVE_ALL = f"{APPROVAL_WORD}\n" * 20
+APPROVE_ALL = f"{APPROVAL_WORD}\n" * 30
 DECLINE = "no\n"
 SCREENS_BEFORE_PENNY = 9
 """The approval screens of a default run before the penny buy's: every resting order's."""
@@ -87,13 +86,12 @@ RESTING_SELLS = ("limit sell", "stop-loss sell", "trailing-stop sell")
 OWN_SECTIONS = {Section.RESTING, Section.TAX_LOT, Section.OPTION, Section.ROUND_TRIPS, Section.XSP}
 OWN_STEPS = tuple(step.name for step in STEPS if step.section in OWN_SECTIONS)
 """The order steps of these sections; no test here asserts the other sections' rows."""
-OFF_TICK_SPREAD = "XSP debit spread off the tick"
-RESTING_XSP_KEYS = tuple(key for key in FINAL_GATE_XSP_KEYS if key != OFF_TICK_SPREAD)
-"""The later XSP orders a default run places: its legs' spread prices on the tick, so the
-spread off the tick skips."""
-OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *RESTING_XSP_KEYS)
+OFF_TICK_SPREAD = "SPX debit spread off the tick"
+OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_XSP_KEYS)
 """The orders of those steps a default run places, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
+XSP_RESTED = "rested (state confirmed), cancel confirmed"
+"""An XSP order's line: it names the state word the re-read before its cancel found."""
 READ_REFUSED = FinalGateRefusal(503, "planted")
 READ_REFUSED_KIND = "RetryLaterError, status 503"
 NO_LOT = "skipped, no open lot (the chosen-lot sell of #73 stays proven offline)"
@@ -149,7 +147,7 @@ def test_the_account_reads_line_comes_first_with_the_type_and_count_only(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, accounts=with_gate(day_trades=(1, 1)))
 
-    assert ran.lines[0] == "account reads: margin, 2 day trades"
+    assert ran.lines[0] == "account reads: margin, option_level_3, 2 day trades"
     assert ran.code == 0
 
 
@@ -226,7 +224,9 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
     held_id = scenario.instrument_ids[gate.held]
     assert any(f"/tax_lots/open/{gate.number}/{held_id}/" in url for url in urls)
     bodies = orders(http)
-    assert len(bodies) == len(OWN_ORDER_KEYS)
+    # The spreads run only on the margin Level 3 account, the default
+    spreads = () if gate.effective_option_level else FINAL_GATE_SPREAD_KEYS
+    assert len(bodies) == len([key for key in OWN_ORDER_KEYS if key not in spreads])
     assert all(body["account"] == f"{API}/accounts/{gate.number}/" for body in bodies)
     # AND the sells chose the gate account's own position and lot
     sold = [
@@ -370,7 +370,7 @@ def test_the_day_trade_plan_holds_the_later_round_trip_first_on_margin_only(  # 
 
     assert ran.outcome("penny round trip") == penny
     assert ran.outcome("fractional round trip") == fractional
-    assert ran.outcome("XSP buy limit") == RESTED
+    assert ran.outcome("XSP buy limit") == XSP_RESTED
     held = [
         name
         for name, outcome in (("penny", penny), ("fractional", fractional))
@@ -487,7 +487,7 @@ def test_an_order_without_the_quote_its_check_needs_is_skipped_and_the_run_goes_
             if key in ran.scenario.order_ids:
                 assert placed(http, key) == [], key
     assert ran.outcome(going_on) in {RESTED, "filled"}
-    assert ran.outcome("XSP buy limit") == RESTED
+    assert ran.outcome("XSP buy limit") == XSP_RESTED
     assert ran.code == 0
 
 
@@ -521,7 +521,7 @@ def test_a_failed_read_skips_its_orders_as_not_read_and_the_run_goes_on(
         assert ran.outcome(name) == f"skipped, {read} not read, {READ_REFUSED_KIND}", name
         assert not ran.screened(name)
     assert ran.outcome(going_on) in {RESTED, "filled"}
-    assert ran.outcome("XSP buy limit") == RESTED
+    assert ran.outcome("XSP buy limit") == XSP_RESTED
     assert ran.code == 0
 
 
@@ -553,7 +553,7 @@ def test_a_far_price_shaped_to_zero_is_too_near_the_market_and_skipped(
         assert ran.outcome(name) == "skipped, too near the market", name
         assert not ran.screened(name)
     assert len(orders(http)) == len(OWN_ORDER_KEYS) - len(skipped)
-    assert ran.outcome("XSP buy limit") == RESTED
+    assert ran.outcome("XSP buy limit") == XSP_RESTED
     assert ran.code == 0
 
 
@@ -652,7 +652,7 @@ def test_a_declined_resting_order_sends_nothing_and_the_run_goes_on(
     assert placed(http, "limit buy") == []
     assert ran.scenario.order_ids["limit buy"] not in cancelled_ids(http)
     assert ran.index("limit buy: declined") < ran.index(f"limit sell: {RESTED}")
-    assert ran.outcome("XSP buy limit") == RESTED
+    assert ran.outcome("XSP buy limit") == XSP_RESTED
     assert ran.code == 0
 
 
@@ -669,7 +669,7 @@ def test_a_declined_round_trip_buy_skips_its_sell(
     assert placed(http, "penny round trip sell") == []
     assert ran.lines.count("step: penny round trip") == 1
     assert ran.outcome("fractional round trip") == "filled"
-    assert ran.outcome("XSP buy limit") == RESTED
+    assert ran.outcome("XSP buy limit") == XSP_RESTED
     assert ran.code == 0
 
 
@@ -696,13 +696,15 @@ def test_declining_every_order_sends_nothing_and_exits_zero(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN legs whose spread prices off the tick too, so every order step shows its screen
-    wide = {FINAL_GATE_XSP_ID: ("8.00", "8.20"), FINAL_GATE_XSP_SPREAD_ID: ("1.00", "1.20")}
-    ran = start(final_gate_setup, final_gate_scenario, "", option_quotes=wide)
+    # GIVEN the default scenario, in which every order step shows its screen
+    ran = start(final_gate_setup, final_gate_scenario, "")
 
     assert (OWN_STEPS[0], OWN_STEPS[-1]) == ("limit buy", OFF_TICK_SPREAD)
-    for name in OWN_STEPS:
+    for name in OWN_STEPS[:-1]:
         assert ran.outcome(name) == "declined", name
+    assert ran.outcome(OFF_TICK_SPREAD) == (
+        "skipped, the on-tick control didn't rest with its price kept"
+    )
     assert non_gets(http) == []
     assert ran.code == 0
 
@@ -757,7 +759,8 @@ def test_a_rested_order_is_cancelled_and_reread_until_cancelled_on_the_fake_cloc
     rereads = [call for call in http.calls if call.request.url.path == f"/orders/{order_id}/"]
     # One read before the cancel, then until cancelled
     assert len(rereads) == 4
-    assert ran.setup.clock.waits == [POLL_SECONDS, POLL_SECONDS]
+    # The run's first waits are the limit buy's read-back
+    assert ran.setup.clock.waits[:2] == [POLL_SECONDS, POLL_SECONDS]
     assert ran.index(f"limit buy: {RESTED}") < ran.index(f"limit sell: {RESTED}")
 
 
@@ -1121,17 +1124,18 @@ def test_the_xsp_buy_is_the_first_xsp_order_on_half_the_bid_with_its_cost_multip
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario)
 
-    assert ran.outcome("XSP buy limit") == RESTED
-    assert ran.index("fractional round trip: filled") < ran.index(f"XSP buy limit: {RESTED}")
+    assert ran.outcome("XSP buy limit") == XSP_RESTED
+    assert ran.index("fractional round trip: filled") < ran.index(f"XSP buy limit: {XSP_RESTED}")
     xsp_orders = [body for body in orders(http) if FINAL_GATE_XSP_ID in json.dumps(body)]
     first = xsp_orders[0]
-    assert len(xsp_orders) == 1 + len(RESTING_XSP_KEYS)
+    on_xsp = [key for key in FINAL_GATE_XSP_KEYS if key.startswith("XSP ")]
+    assert len(xsp_orders) == 1 + len(on_xsp)
     assert first["legs"][0]["option"].endswith(f"/{FINAL_GATE_XSP_ID}/")
     assert first["price"] == "0.06"
     assert first["trigger"] == "immediate"
     screen = ran.lines[ran.lines.index("step: XSP buy limit") :]
     assert "most it can cost: 6.000000" in screen[: screen.index(SCREEN_CLOSE)]
-    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *RESTING_XSP_KEYS)]
+    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
     assert cancelled_ids(http)[-len(xsp_ids) :] == xsp_ids
     assert ran.code == 0
 
