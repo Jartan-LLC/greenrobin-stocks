@@ -126,7 +126,11 @@ FILE_SAVING = (
     "export_completed_crypto_orders",
 )
 
-_MONEY = {"deposit_funds_to_robinhood_account", "withdraw_funds_to_bank_account"}
+_MONEY = {
+    "deposit_funds_to_robinhood_account",
+    "withdraw_funds_to_bank_account",
+    "transfer_funds_between_accounts",
+}
 _ACCOUNT_EDIT = {
     "unlink_bank_account",
     "create_watchlist",

@@ -14,6 +14,19 @@ you are willing to have filled.
 The library never reconnects a quote stream. A stream that raises has ended: subscribe again.
 [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) lists what it raises.
 
+## Transfers between accounts move only cash, between individual accounts
+
+[`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts)
+moves cash between the login's own accounts:
+
+- It moves cash only. Moving shares between your accounts is a known gap; the Robinhood app does
+  it.
+- Only accounts whose `brokerage_account_type` is `"individual"` are accepted; any other type,
+  retirement accounts among them, is refused, and IRA contributions and distributions aren't
+  supported.
+
+No call checks a transfer in advance, and the library checks no cash, cutoff or daily limit.
+
 ## Not yet proven against Robinhood
 
 Each item below says what the library does until a live check settles it.
@@ -23,6 +36,21 @@ Each item below says what the library does until a live check settles it.
 The models' fields come from one account's answers, so a field other accounts receive may be
 missing from a model. Every model keeps the payload it was read from, unchanged, in its
 [`.raw`](project:#greenrobin_stocks.StockQuote.raw), so such a field is still reachable there.
+
+### Transfers between accounts
+
+`transfer_funds_between_accounts` sends the same requests as the one transfer between accounts made
+so far through Robinhood's API. Robinhood has answered none of them with a failure yet, so each
+failure raises by the library's rule rather than a recorded answer, a refusal over the account's
+cash, the cutoff or the daily limit included. The
+[error guide](project:error-handling.md#when-an-order-may-have-been-placed) says which failures
+mean the transfer may have been made. Also unknown:
+
+- What approving a request for approval in the Robinhood app does to the transfer that asked for
+  it.
+- What a create reply holding a transfer id and a follow-up for the app means. The method returns
+  it, and its docstring says to find the transfer's record and check its `state`.
+- Whether a `transfer/pre_create/` request without a `transfer/create/` leaves a record.
 
 ### Portfolio history
 
