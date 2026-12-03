@@ -166,9 +166,10 @@ def test_every_record_keeps_its_payload_and_undeclared_keys_stay_in_raw(
     assert order.legs[0].raw == payload["legs"][0]
     assert order.legs[0].executions is not None
     assert order.legs[0].executions[0].raw == payload["legs"][0]["executions"][0]
-    assert order.raw["form_source"] == payload["form_source"]
+    assert order.form_source == payload["form_source"]
+    assert order.raw["agent_id"] == payload["agent_id"]
     with pytest.raises(AttributeError):
-        getattr(order, "form_source")  # noqa: B009 -- the attribute must not exist
+        getattr(order, "agent_id")  # noqa: B009 -- the attribute must not exist
 
 
 def test_both_pages_are_read_in_order_with_only_the_two_page_requests(
