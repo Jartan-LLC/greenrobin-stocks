@@ -360,7 +360,8 @@ only when no order of the run is still open and every round trip is sold back.
     `failed, <exception type>, status <n>` and the run goes on.
 - option orders account filter — `options/orders/` read twice with a raw GET, its
   `account_numbers` blank and then naming the gate account and one other account of the login
-  joined by a comma, then the whole option order history through `get_all_option_orders`.
+  joined by a comma, then the gate account's option order history through
+  `get_all_option_orders`.
   - Purpose: how Robinhood reads the `account_numbers` filter the option order POST and the
     order list send: whether it filters by account, returns every account's orders or refuses.
     The history read shows whether every id the order model holds to the UUID form is one: one
@@ -370,7 +371,8 @@ only when no order of the run is still open and every round trip is sold back.
   - Session: none.
   - Expected answer: `option orders account filter: blank: <n> orders of <k> accounts; two
     named: <n> orders of <k> accounts, <m> of other accounts; history: <n> orders`, a raw
-    read's counts from its answer's first page. A refused read shows `refused, status <n>` in
+    read's counts from its answer's first page, and the history counts only the gate account's
+    orders. A refused read shows `refused, status <n>` in
     its place, a part that failed otherwise `<exception type>, <status>`, and with one
     account the second part reads `skipped, fewer than two accounts`.
 - equity option limit buy — one contract of `--option-id`, a buy limit far below the market.
