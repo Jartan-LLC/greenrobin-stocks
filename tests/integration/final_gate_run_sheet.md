@@ -444,7 +444,7 @@ only when no order of the run is still open and every round trip is sold back.
     `accepted, answered with the first order` means it answered with the resting one.
 - crypto API state filter reads — the order list read with `state` set to `open`, then to
   `partially_filled`, and once unfiltered.
-  - Purpose: whether v1's `state` filter returns the resting order, and how many listed orders
+  - Purpose: whether v2's `state` filter returns the resting order, and how many listed orders
     carry its `client_order_id`.
   - Safeguard: reads only; skipped without a resting order.
   - Session: none.
@@ -453,15 +453,16 @@ only when no order of the run is still open and every round trip is sold back.
     answered; a read that failed reads `failed, <exception type>, status <n>`.
 - crypto API cancel — `cancel_crypto_api_order` of the resting limit buy, then reads of it
   until it is cancelled.
-  - Purpose: the shape of v1's cancel reply (Robinhood's docs show a `text/plain` sentence),
-    and the cancelled order read back.
+  - Purpose: the shape of the cancel's reply, and the cancelled order read back.
   - Safeguard: the order is read first and cancelled only while `open`; the cancel's reply is
     named by its content type and, for JSON, its keys, never its text.
   - Session: none.
-  - Expected answer: `crypto API cancel: cancelled, reply text/plain, status 200; read back
-    canceled`. The reply reads `none` with no body and `JSON, keys <names>` for a JSON
-    object. A failed cancel, an order found filled, or one still open after a minute stops
-    the run with `still open: crypto API limit buy`.
+  - Expected answer: `crypto API cancel: cancelled, reply application/json, status 200; read
+    back canceled`: the v2 cancel answers a JSON string, which the line names by its content
+    type. The reply reads `none, status <n>` with no body, `JSON, keys <names>, status <n>` for
+    a JSON object and `text/plain, status <n>` for text. A failed cancel, an order found
+    filled, or one still open after a minute stops the run with
+    `still open: crypto API limit buy`.
 - crypto API stop-loss buy gtc — `order_crypto_api_stop_loss`: a stop-loss buy of the pair's
   `min_order_size` with `time_in_force` `gtc`, cancelled at once.
   - Purpose: that v1 takes `gtc` on a stop order.
@@ -500,8 +501,9 @@ only when no order of the run is still open and every round trip is sold back.
     api.robinhood.com: yes` (or `no`): `yes` means a cookie scoped to a domain the app's host
     matches, such as `.robinhood.com`.
 - crypto API order states — the owner's whole order list, counted by `state`.
-  - Purpose: the state words the owner's orders hold, against the five the library lists
-    (`open`, `canceled`, `partially_filled`, `filled`, `failed`).
+  - Purpose: the state words the owner's orders hold, those placed in the Robinhood app
+    included, against the five the library lists (`open`, `canceled`, `partially_filled`,
+    `filled`, `failed`).
   - Safeguard: a read only; prints counts and state words, nothing of any order.
   - Session: none.
   - Expected answer: `crypto API order states: canceled <n>, ...; outside the five known:

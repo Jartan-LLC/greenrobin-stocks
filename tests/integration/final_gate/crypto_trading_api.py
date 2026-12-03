@@ -4,7 +4,7 @@ The first step loads the key file from its default place, beside the stored sess
 the live suite's loader; without one, or with one the library can't load, every step skips
 with the reason. The pair is ``--crypto-pair`` quoted in USD. A v1 limit buy of the pair's
 ``min_order_size`` rests at most half the bid, and while it rests a second order reuses its
-client order id and the order list is read with v1's ``state`` filter. The resting order is
+client order id and the order list is read with v2's ``state`` filter. The resting order is
 then cancelled and read back until it is cancelled. Then one stop-loss buy per time in force,
 its stop at least one and a half times the ask, each cancelled at once; the cookies
 ``trading.robinhood.com`` set during the section; and the owner's orders counted by state.
