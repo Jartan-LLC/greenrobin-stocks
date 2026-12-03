@@ -367,7 +367,7 @@ class SyncMethods(SyncCore):
         """Read the tax lots one sell order closed, reading every page.
 
         Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
-        settles. No answer holding lots has been read live from this endpoint yet.
+        settles, so a read before then may return ``[]``.
 
         Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
         ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
@@ -726,7 +726,7 @@ class AsyncMethods(AsyncCore):
         """Read the tax lots one sell order closed, reading every page.
 
         Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
-        settles. No answer holding lots has been read live from this endpoint yet.
+        settles, so a read before then may return ``[]``.
 
         Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
         ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.

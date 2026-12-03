@@ -107,8 +107,7 @@ class SelectedTaxLot(Model):
 class ClosedTaxLot(Model):
     """One tax lot a sell order closed.
 
-    It declares no field; read its data from ``.raw``. No answer holding lots has been read
-    live from this endpoint yet. Its keys are unknown.
+    It declares no field; read its data from ``.raw``.
     """
 
 
