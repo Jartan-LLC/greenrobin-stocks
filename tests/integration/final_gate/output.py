@@ -98,6 +98,8 @@ class Screen:
         others: The listing's other account numbers, which the screen masks as ``{other}``.
         held_seconds: How long the order is held after it rests before its cancel, for a
             spread; ``None`` otherwise.
+        notes: Lines shown after the request and its body, holding no account value, such
+            as where a transfer goes by its listing label.
     """
 
     step: str
@@ -108,6 +110,7 @@ class Screen:
     cancelled_by: str | None = None
     others: tuple[str, ...] = field(kw_only=True)
     held_seconds: int | None = None
+    notes: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse a screen that gives its order more than one way to end.
@@ -401,7 +404,7 @@ def request_screen(request: httpx2.Request, screen: Screen) -> list[str]:
         request.content.decode("utf-8"), screen.account_number, screen.others
     )
     return _screen_lines(
-        screen, [f"request: {request.method} {masked_url}", f"body: {masked_body}"]
+        screen, [f"request: {request.method} {masked_url}", f"body: {masked_body}", *screen.notes]
     )
 
 

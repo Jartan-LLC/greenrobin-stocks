@@ -65,6 +65,10 @@ from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSection
 from tests.integration.final_gate.deposit import Transferred, run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate
+from tests.integration.final_gate.internal_transfer import (
+    NO_SECOND_ACCOUNT,
+    second_account,
+)
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -440,6 +444,7 @@ class _Run:
         self._clock = clock
         self._number = ""
         self._numbers: tuple[str, ...] = ()
+        self._accounts: Sequence[Account] = ()
         self._others: tuple[str, ...] = ()
         self._type = ""
         self._level: str | None = None
@@ -609,6 +614,7 @@ class _Run:
             raise _Stop(name, "day trades not reported")
         self._number, self._type, self._day_trades = number, account.type, count
         self._level = account.effective_option_level
+        self._accounts = accounts
         listed = (other.account_number for other in accounts)
         self._numbers = (number, *(found for found in listed if found and found != number))
         self._others = self._numbers[1:]
@@ -688,6 +694,7 @@ class _Run:
     def _confirm(self, picks: Sequence[Pick]) -> None:
         selected = GateSection.TRANSFERS in self._sections
         transfers = self._todays_transfers() if selected else None
+        internal_to = self._internal_to() if selected else None
         screen = confirmation_screen(
             Confirmation(
                 self._type,
@@ -698,6 +705,7 @@ class _Run:
                 self._arguments.selection,
                 picks,
                 transfers,
+                internal_to,
                 others=self._others,
             )
         )
@@ -716,6 +724,10 @@ class _Run:
             raise
         except Exception as exc:
             return f"{NOT_READ}, {error_kind(exc)}"
+
+    def _internal_to(self) -> str:
+        found = second_account(self._accounts, self._number)
+        return f"none ({NO_SECOND_ACCOUNT})" if found is None else found.described
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:
         try:

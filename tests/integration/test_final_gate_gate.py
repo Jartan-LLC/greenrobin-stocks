@@ -654,3 +654,53 @@ def test_a_window_with_no_restamp_lets_the_request_out_unchanged(
     (sent,) = non_gets(http)
     assert "x-signature" not in sent.headers
     assert "x-timestamp" not in sent.headers
+
+
+# A window of two approvals: two distinct requests, each on its own screen
+
+
+PRE_CREATE = "https://bonfire.robinhood.com/transfer/pre_create/"
+CREATE = "https://bonfire.robinhood.com/transfer/create/"
+
+
+def transfer_post(url: str) -> httpx2.Request:
+    return httpx2.Request("POST", url, json={"id": "planted-id", "amount": "1.00"})
+
+
+def test_a_window_of_two_approvals_asks_on_each_distinct_request_and_refuses_a_third() -> None:
+    out = io.StringIO()
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n{APPROVAL_WORD}\n"), out)
+    approvals: list[str] = []
+
+    with gate.armed(
+        screen(), resend=False, approvals=2, on_approve=lambda: approvals.append("approved")
+    ) as window:
+        gate.check(transfer_post(PRE_CREATE))
+        gate.check(transfer_post(CREATE))
+        with pytest.raises(Refused):
+            gate.check(transfer_post(f"{CREATE}?again"))
+
+    assert out.getvalue().count(SCREEN_OPEN) == 2
+    assert window.approved == ("POST", PRE_CREATE, transfer_post(PRE_CREATE).content)
+    assert approvals == ["approved", "approved"]
+
+
+def test_a_window_of_two_approvals_refuses_an_identical_resend() -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n"), io.StringIO())
+
+    with gate.armed(screen(), resend=False, approvals=2):
+        gate.check(transfer_post(PRE_CREATE))
+        with pytest.raises(Refused):
+            gate.check(transfer_post(PRE_CREATE))
+
+
+def test_a_decline_at_the_second_screen_leaves_the_first_approval_recorded() -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\nno\n"), io.StringIO())
+
+    with gate.armed(screen(), resend=False, approvals=2) as window:
+        gate.check(transfer_post(PRE_CREATE))
+        with pytest.raises(Declined):
+            gate.check(transfer_post(CREATE))
+
+    assert window.approved == ("POST", PRE_CREATE, transfer_post(PRE_CREATE).content)
+    assert len(window.given) == 1

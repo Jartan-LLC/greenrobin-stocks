@@ -105,6 +105,7 @@ section <section>: <why it was chosen>
 section reads: always
 <role>: <instrument> (<why it is traded>)
 left out by --only: <sections>
+$1 internal transfer to: A<n> (<why that account>)
 today's $1 transfers: <direction> <state>, ...
 type approve to go on; anything else stops the run with nothing sent
 ----- end of confirmation screen -----
@@ -115,6 +116,12 @@ its record gives none), and ends `the listing's default` when `--account` didn't
 section shows the paths that chose it, or `--only`. The `left out by --only` line shows only
 when `--only` left out a section the changes chose, and the transfers line only when a $1
 transfer was made today.
+
+When the transfers section runs, `$1 internal transfer to:` names the account the $1 internal
+transfer sends to by its listing label, `A<n>`: the account's place in the login's account
+listing, counting from `A0`. It is the listing's default, or the first other account of type
+`individual` that isn't deactivated, and reads `none (no second individual account)` when no
+account qualifies.
 
 Check before typing `approve`:
 

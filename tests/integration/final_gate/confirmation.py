@@ -3,8 +3,9 @@
 The run shows it after the account reads and the picks, before any order or transfer. It
 names the gate account, its options level and its number masked as every screen masks it, the
 recent day-trade count, how the changes were found and each section the run runs with why it was
-chosen, each role's instrument with why the run trades it, and any $1 bank transfer made
-today, so a re-run shows the transfers an earlier run sent. The owner types the approval
+chosen, each role's instrument with why the run trades it, when the transfers section runs,
+the account the $1 internal transfer goes to, by its listing label, and any $1 bank transfer
+made today, so a re-run shows the transfers an earlier run sent. The owner types the approval
 word once to go on; any other answer stops the run with nothing sent.
 """
 
@@ -29,6 +30,7 @@ DEFAULT_ACCOUNT: Final = "the listing's default"
 NO_OPTIONS_LEVEL: Final = "no options level"
 """What the account line shows for a gate account whose record gives no options level."""
 TRANSFERS_PREFIX: Final = "today's $1 transfers: "
+INTERNAL_TO_PREFIX: Final = "$1 internal transfer to: "
 
 _DOLLAR: Final = Decimal(1)
 _UNKNOWN: Final = "unknown"
@@ -48,6 +50,8 @@ class Confirmation:
         selection: The sections the run runs, and why.
         picks: Each role's instrument, in the order the screen lists them.
         transfers: The transfers line's text after its prefix, or ``None`` for no line.
+        internal_to: The internal transfer line's text after its prefix, or ``None`` for no
+            line.
     """
 
     account_type: str
@@ -59,6 +63,7 @@ class Confirmation:
     selection: Selection
     picks: Sequence[Pick]
     transfers: str | None
+    internal_to: str | None = None
 
 
 def confirmation_screen(confirmation: Confirmation) -> list[str]:
@@ -85,6 +90,8 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
     if selection.left_out:
         left_out = ", ".join(section.value for section in in_order(selection.left_out))
         lines.append(f"left out by --only: {left_out}")
+    if confirmation.internal_to is not None:
+        lines.append(INTERNAL_TO_PREFIX + confirmation.internal_to)
     if confirmation.transfers is not None:
         lines.append(TRANSFERS_PREFIX + confirmation.transfers)
     masked = [

@@ -1,26 +1,25 @@
 """The final-gate tool's approval gate: the one place a request that isn't a read leaves its client.
 
-Every request the tool's client sends goes through ``Gate.check`` before the network. A GET
-and the session's refresh-token request pass; a token request with any other grant, a
-password login's included, is refused in every window, before an approval screen could show it.
-Any other request passes only inside a window the tool opens for it: ``armed`` shows the step's
-one order, transfer or watchlist request on the approval screen and sends it only on the typed
-approval word (with its identical resend after a 401, unless the step refuses that resend, as
-the deposit does). A step whose request carries a signature stamped when it was built passes a restamp, which signs it again
-right after the approval word, so the owner's wait doesn't age the timestamp; the approved method,
-URL and body are those the screen showed.
-``cancelling`` passes the cancel of one order this run placed, and
-``refusing`` refuses every order request, for the no-crypto-account check (#90) and for the
-refresh after a real 401, whose read and refresh are the only requests it lets out. Outside a
-window every other request is refused. A decline or a refusal raises the gate's own exception,
-which is neither a library nor an httpx2 error, so it leaves the order method unchanged with
-nothing sent.
+Every request the tool's client sends goes through ``Gate.check`` before the network. A GET and the
+session's refresh-token request pass; a token request with any other grant, a password login's
+included, is refused in every window, before an approval screen could show it. Any other request
+passes only inside a window the tool opens for it: ``armed`` lets out up to ``approvals`` distinct
+requests of the step (an order, a transfer or a watchlist write; one by default), each shown on its
+own approval screen and sent only on the typed approval word (with its identical resend after a 401,
+unless the step refuses that resend, as the deposit does). A step whose request carries a signature
+stamped when it was built passes a restamp, which signs it again right after the approval word, so
+the owner's wait doesn't age the timestamp; the approved method, URL and body are those the screen
+showed. ``cancelling`` passes the cancel of one order this run placed, and ``refusing`` refuses
+every order request, for the no-crypto-account check (#90) and for the refresh after a real 401,
+whose read and refresh are the only requests it lets out. Outside a window every other request is
+refused. A decline or a refusal raises the gate's own exception, which is neither a library nor an
+httpx2 error, so it leaves the order method unchanged with nothing sent.
 """
 
 import json
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, TextIO, cast
 
 import httpx2
@@ -54,18 +53,25 @@ _Sent = tuple[str, str, bytes]
 
 @dataclass
 class Armed:
-    """An approval window: its screen, whether the resend passes, and the request approved.
+    """An approval window: its screen, whether the resend passes, and the requests approved.
 
     ``approved`` stays ``None`` until the owner types the approval word and ``restamp``, when
     given, has run without raising, so a step interrupted while it is ``None`` sent no order
-    request. ``on_approve`` runs then, before the request is let out.
+    request; it then holds the first request approved, and ``given`` every one. ``on_approve``
+    runs at each approval, before that request is let out.
     """
 
     screen: Screen
     resend: bool
-    approved: _Sent | None = None
     on_approve: Callable[[], None] | None = None
     restamp: Callable[[httpx2.Request], None] | None = None
+    approvals: int = 1
+    given: list[_Sent] = field(default_factory=list[_Sent])
+
+    @property
+    def approved(self) -> _Sent | None:
+        """The first request approved, or ``None`` before any."""
+        return self.given[0] if self.given else None
 
 
 @dataclass(frozen=True)
@@ -161,15 +167,17 @@ class Gate:
         raise Refused
 
     def _check_armed(self, window: Armed, request: httpx2.Request) -> None:
-        if window.approved is not None:
-            if not window.resend or _sent(request) != window.approved:
+        if _sent(request) in window.given:
+            if not window.resend:
                 raise Refused
             return
+        if len(window.given) >= window.approvals:
+            raise Refused
         if not self.ask(request_screen(request, window.screen)):
             raise Declined
         if window.restamp is not None:
             window.restamp(request)
-        window.approved = _sent(request)
+        window.given.append(_sent(request))
         if window.on_approve is not None:
             window.on_approve()
 
@@ -194,8 +202,9 @@ class Gate:
         resend: bool = True,
         on_approve: Callable[[], None] | None = None,
         restamp: Callable[[httpx2.Request], None] | None = None,
+        approvals: int = 1,
     ) -> Generator[Armed, None, None]:
-        """Let out one order request on the owner's approval, and its identical resend.
+        """Let out up to ``approvals`` distinct requests, each on its own approval, and resends.
 
         Args:
             screen: The step and the gate account the approval screen shows.
@@ -211,11 +220,13 @@ class Gate:
                 headers: a step that restamps must not rely on a resend.
                 ``CryptoApiKeysRefusedError`` says whether the library resends the official
                 API's orders, the ones restamped.
+            approvals: How many distinct requests the window asks about, each on its own
+                screen; a request beyond them is refused.
 
         Yields:
             The window, which shows whether its request was approved; it closes on exit.
         """
-        window = Armed(screen, resend, on_approve=on_approve, restamp=restamp)
+        window = Armed(screen, resend, on_approve=on_approve, restamp=restamp, approvals=approvals)
         with self._open(window):
             yield window
 

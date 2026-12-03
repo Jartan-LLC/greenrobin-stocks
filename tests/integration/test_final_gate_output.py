@@ -600,3 +600,14 @@ def test_a_held_order_cant_also_be_cancelled_at_once_or_by_a_later_step(
 ) -> None:
     with pytest.raises(ValueError, match="held"):
         Screen("a spread", "margin", ACCOUNT, None, others=(), held_seconds=30, **screen_fields)  # pyright: ignore[reportArgumentType] -- the clashing fields are the test
+
+
+def test_a_screens_notes_follow_the_request_and_its_body() -> None:
+    noted = Screen(
+        "a step", "margin", ACCOUNT, None, cancel_at_once=False, others=(), notes=("to: A0",)
+    )
+
+    lines = request_screen(order_request(), noted)
+
+    body = next(index for index, line in enumerate(lines) if line.startswith("body: "))
+    assert lines[body + 1] == "to: A0"
