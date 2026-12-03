@@ -19,7 +19,10 @@ class AccountCashBalance(Model):
     """The cash balances of a cash account: an ``Account``'s ``cash_balances``.
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. These
+    fields came back ``null`` in every live read, so they stay in ``.raw``:
+    ``marked_pattern_day_trader_date`` and ``pattern_day_trader_expiry_date``. The
+    Limitations page's "Response fields" section says which reads those were.
 
     Attributes:
         backup_withholding_total: Cash withheld for backup tax withholding.
@@ -88,8 +91,72 @@ class AccountCashBalance(Model):
 class AccountMarginBalance(Model):
     """The margin balances of a margin account: an ``Account``'s ``margin_balances``.
 
-    It declares no field: read its values through ``.raw``.
+    It declares the fields below; every other key is in ``.raw``. Every field may be
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. These
+    fields came back ``null`` in every live read, so they stay in ``.raw``:
+    ``margin_withdrawal_limit``, ``marked_pattern_day_trader_date`` and
+    ``pattern_day_trader_expiry_date``. The Limitations page's "Response fields" section says
+    which reads those were.
+
+    Attributes:
+        cash: The cash balance.
+        cash_available_for_withdrawal: Cash that can be withdrawn.
+        cash_held_for_crypto_orders: Cash held for open crypto orders.
+        cash_held_for_dividends: Cash held for dividends.
+        cash_held_for_nummus_restrictions: Cash held for crypto restrictions.
+        cash_held_for_options_collateral: Cash held as collateral for options.
+        cash_held_for_orders: Cash held for open orders.
+        cash_held_for_restrictions: Cash held for other restrictions.
+        cash_pending_from_options_events: Cash pending from option exercises and assignments.
+        created_at: When the balances were created.
+        crypto_buying_power: Cash available to buy crypto with.
+        eligible_deposit_as_instant: The deposit amount eligible as instant.
+        funding_hold_balance: Cash held for funding.
+        instant_allocated: The instant deposit amount allocated.
+        instant_used: The instant deposit amount used.
+        is_pdt_forever: Whether the account is marked a pattern day trader for good.
+        is_primary_account: Whether this is the login's primary account.
+        net_moving_cash: Net cash moving in or out.
+        outstanding_interest: Interest owed.
+        pending_deposit: Deposits not yet received.
+        portfolio_cash: The cash counted in the portfolio.
+        settled_amount_borrowed: The settled amount borrowed.
+        sma: The special memorandum account balance of a margin account.
+        uncleared_deposits: Deposits not yet cleared.
+        uncleared_nummus_deposits: Crypto deposits not yet cleared.
+        unsettled_debit: Debits not yet settled.
+        unsettled_funds: Funds not yet settled.
+        updated_at: When the balances last changed.
     """
+
+    cash: Decimal | None = number_field()
+    cash_available_for_withdrawal: Decimal | None = number_field()
+    cash_held_for_crypto_orders: Decimal | None = number_field()
+    cash_held_for_dividends: Decimal | None = number_field()
+    cash_held_for_nummus_restrictions: Decimal | None = number_field()
+    cash_held_for_options_collateral: Decimal | None = number_field()
+    cash_held_for_orders: Decimal | None = number_field()
+    cash_held_for_restrictions: Decimal | None = number_field()
+    cash_pending_from_options_events: Decimal | None = number_field()
+    created_at: datetime.datetime | None = timestamp_field()
+    crypto_buying_power: Decimal | None = number_field()
+    eligible_deposit_as_instant: Decimal | None = number_field()
+    funding_hold_balance: Decimal | None = number_field()
+    instant_allocated: Decimal | None = number_field()
+    instant_used: Decimal | None = number_field()
+    is_pdt_forever: bool | None = boolean_field()
+    is_primary_account: bool | None = boolean_field()
+    net_moving_cash: Decimal | None = number_field()
+    outstanding_interest: Decimal | None = number_field()
+    pending_deposit: Decimal | None = number_field()
+    portfolio_cash: Decimal | None = number_field()
+    settled_amount_borrowed: Decimal | None = number_field()
+    sma: Decimal | None = number_field()
+    uncleared_deposits: Decimal | None = number_field()
+    uncleared_nummus_deposits: Decimal | None = number_field()
+    unsettled_debit: Decimal | None = number_field()
+    unsettled_funds: Decimal | None = number_field()
+    updated_at: datetime.datetime | None = timestamp_field()
 
 
 # The brokerage_account_type values Robinhood lists a traditional and a Roth IRA with.
@@ -100,8 +167,13 @@ class Account(Model):
     """One brokerage account of the login, as Robinhood's account listing gives it.
 
     ``is_ira`` says whether the account is an IRA. It declares the fields below; every other
-    key, such as ``nickname``, is in ``.raw``. Every field may be ``None`` when Robinhood
-    leaves it out, sends it null or sends an empty string.
+    key, such as ``rhs_account_number``, is in ``.raw``. Every field may be ``None`` when
+    Robinhood leaves it out, sends it null or sends an empty string. These fields came back
+    ``null`` in every live read, so they stay in ``.raw``: ``advisory_account_variant``,
+    ``cash_available_trading_only_expiry_date``, ``group_id``, ``group_tax_type``,
+    ``group_type``, ``ipo_access_restricted_reason``, ``is_pending_ownership_transition``,
+    ``sbloc_enabled_at`` and ``user_option_level``. The Limitations page's "Response fields"
+    section says which reads those were.
 
     Attributes:
         url: The account's URL, which orders send as their account.
@@ -156,6 +228,30 @@ class Account(Model):
         updated_at: When the account last changed.
         cash_balances: The balances of a cash account.
         margin_balances: The balances of a margin account.
+        affiliate: Robinhood's ``affiliate`` value, as text.
+        agentic_allowed: Robinhood's ``agentic_allowed`` value, a boolean.
+        agentic_audience: Robinhood's ``agentic_audience`` value, as text.
+        car_valid_until: Robinhood's ``car_valid_until`` value, a timezone-aware timestamp.
+        cash_available_trading_only: Robinhood's ``cash_available_trading_only`` value, a boolean.
+        disable_adt: Robinhood's ``disable_adt`` value, a boolean.
+        dynamic_instant_limit: Robinhood's ``dynamic_instant_limit`` value, an exact ``Decimal``.
+        equity_trading_lock: Robinhood's ``equity_trading_lock`` value, as text.
+        has_futures_account: Robinhood's ``has_futures_account`` value, a boolean.
+        ipo_access_restricted: Robinhood's ``ipo_access_restricted`` value, a boolean.
+        is_cboe_pro_trader: Robinhood's ``is_cboe_pro_trader`` value, a boolean.
+        is_limited_margin: Robinhood's ``is_limited_margin`` value, a boolean.
+        is_original: Robinhood's ``is_original`` value, a boolean.
+        nickname: Robinhood's ``nickname`` value, as text.
+        option_trading_lock: Robinhood's ``option_trading_lock`` value, as text.
+        ref_id: Robinhood's ``ref_id`` value, as text.
+        sbloc_enabled: Robinhood's ``sbloc_enabled`` value, a boolean.
+        second_trade_suitability_completed: Robinhood's ``second_trade_suitability_completed``
+            value, a boolean.
+        sweep_enrolled: Robinhood's ``sweep_enrolled`` value, a boolean.
+        user_dynamic_instant_limit: Robinhood's ``user_dynamic_instant_limit`` value, an exact
+            ``Decimal``.
+        user_real_instant_limit: Robinhood's ``user_real_instant_limit`` value, an exact
+            ``Decimal``.
     """
 
     url: str | None = text_field()
@@ -207,6 +303,27 @@ class Account(Model):
     updated_at: datetime.datetime | None = timestamp_field()
     cash_balances: AccountCashBalance | None = model_field(AccountCashBalance)
     margin_balances: AccountMarginBalance | None = model_field(AccountMarginBalance)
+    affiliate: str | None = text_field()
+    agentic_allowed: bool | None = boolean_field()
+    agentic_audience: str | None = text_field()
+    car_valid_until: datetime.datetime | None = timestamp_field()
+    cash_available_trading_only: bool | None = boolean_field()
+    disable_adt: bool | None = boolean_field()
+    dynamic_instant_limit: Decimal | None = number_field()
+    equity_trading_lock: str | None = text_field()
+    has_futures_account: bool | None = boolean_field()
+    ipo_access_restricted: bool | None = boolean_field()
+    is_cboe_pro_trader: bool | None = boolean_field()
+    is_limited_margin: bool | None = boolean_field()
+    is_original: bool | None = boolean_field()
+    nickname: str | None = text_field()
+    option_trading_lock: str | None = text_field()
+    ref_id: str | None = text_field()
+    sbloc_enabled: bool | None = boolean_field()
+    second_trade_suitability_completed: bool | None = boolean_field()
+    sweep_enrolled: bool | None = boolean_field()
+    user_dynamic_instant_limit: Decimal | None = number_field()
+    user_real_instant_limit: Decimal | None = number_field()
 
     @property
     def is_ira(self) -> bool | None:
@@ -258,6 +375,9 @@ class Portfolio(Model):
         unwithdrawable_grants: Grants that can't be withdrawn.
         non_usd_currency_equity: The equity held in currencies other than US dollars.
         is_primary_account: Whether the portfolio is the login's primary account's.
+        display_currency: Robinhood's ``display_currency`` value, as text.
+        last_core_market_value_absolute: Robinhood's ``last_core_market_value_absolute`` value, an
+            exact ``Decimal``.
     """
 
     url: str | None = text_field()
@@ -285,3 +405,5 @@ class Portfolio(Model):
     unwithdrawable_grants: Decimal | None = number_field()
     non_usd_currency_equity: Decimal | None = number_field()
     is_primary_account: bool | None = boolean_field()
+    display_currency: str | None = text_field()
+    last_core_market_value_absolute: Decimal | None = number_field()

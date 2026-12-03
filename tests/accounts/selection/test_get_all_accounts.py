@@ -164,11 +164,10 @@ def test_the_first_account_reads_its_fields_with_their_kinds(client: Client, htt
     assert balances.backup_withholding_total == Decimal("0.0000")
     assert balances.is_primary_account is True
     assert account.margin_balances is None
+    assert account.nickname is None
     assert account.raw["nickname"] == ""
     assert account.raw["rhs_account_number"] == entry["rhs_account_number"]
-    for undeclared in ("nickname", "rhs_account_number"):
-        with pytest.raises(AttributeError):
-            getattr(account, undeclared)
+    assert not hasattr(account, "rhs_account_number")
 
 
 @pytest.mark.parametrize(
