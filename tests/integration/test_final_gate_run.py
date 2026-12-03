@@ -18,7 +18,8 @@ from typing import Any
 import httpx2
 import pytest
 
-from greenrobin_stocks import FullLoginRequiredError
+from greenrobin_stocks import FullLoginRequiredError, StockInstrument, StockQuote, UnknownSymbol
+from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -96,6 +97,8 @@ RESTED = "rested, cancel confirmed"
 READ_REFUSED = FinalGateRefusal(503, "planted")
 READ_REFUSED_KIND = "RetryLaterError, status 503"
 NO_LOT = "skipped, no open lot (the chosen-lot sell of #73 stays proven offline)"
+NO_FIT = "skipped, no held position fits ({} with a whole share available for sells, none kept)"
+"""A resting sell's line when no held position is kept, with the count of fitting ones."""
 
 
 @dataclass(frozen=True)
@@ -454,18 +457,6 @@ HELD_ON_SYMBOL = ("limit sell", "stop-loss sell", "trailing-stop sell", "tax-lot
             STOCK_ON_SYMBOL,
             "limit sell",
             id="buy-stop-no-ask",
-        ),
-        pytest.param(
-            {"quotes": {GATE.held: (None, "38.62")}},
-            HELD_ON_SYMBOL,
-            "stop-limit buy",
-            id="sell-stop-no-bid",
-        ),
-        pytest.param(
-            {"quotes": {GATE.held: ("38.46", None)}},
-            HELD_ON_SYMBOL,
-            "stop-limit buy",
-            id="sell-limit-no-ask",
         ),
         pytest.param(
             {"option_quotes": {FINAL_GATE_OPTION_ID: (None, "0.84")}},
@@ -1239,7 +1230,7 @@ def test_no_held_position_that_fits_skips_each_resting_sell_and_the_tax_lot_sell
     ran = start(final_gate_setup, final_gate_scenario, positions=[position])
 
     for name in RESTING_SELLS:
-        assert ran.outcome(name) == "skipped, no held position fits", name
+        assert ran.outcome(name) == NO_FIT.format(0), name
         assert placed(http, name) == []
     assert ran.outcome("tax-lot limit sell") == NO_LOT
     assert ran.code == 0
@@ -1402,3 +1393,203 @@ def test_the_reason_line_and_the_screens_mask_the_gate_account_number(
     assert reason == masked_reason(REFUSED_FIELD)
     assert any("{id}" in line for line in ran.lines if line.startswith("body: "))
     assert GATE.number not in ran.setup.stdout.getvalue()
+
+
+# The held position a sell keeps: the first fitting one with a tradable, quoted stock
+
+
+DELISTED = "DLSTX"
+OTHER_DELISTED = "DLSTY"
+
+
+def held(symbol: str, available: str = "5.000000", **fields: object) -> dict[str, object]:
+    """A position of the gate account in the positions listing."""
+    return {
+        "symbol": symbol,
+        "account_number": GATE.number,
+        "quantity": available,
+        "shares_available_for_sells": available,
+        **fields,
+    }
+
+
+def calls_to(http: HttpMock, path: str, **query: str) -> int:
+    """How many GETs of ``path`` with ``query`` the run sent."""
+    return sum(
+        1
+        for call in http.calls
+        if call.request.method == "GET"
+        and call.request.url.path == path
+        and all(call.request.url.params.get(key) == value for key, value in query.items())
+    )
+
+
+@pytest.mark.parametrize(
+    ("stock", "overrides"),
+    [
+        pytest.param(held(DELISTED), {"instruments": {DELISTED: None}}, id="delisted"),
+        pytest.param(held(DELISTED, instrument_is_halted=True), {}, id="halted"),
+        pytest.param(
+            held(DELISTED),
+            {"instruments": {DELISTED: {"tradability": "untradable"}}},
+            id="untradable",
+        ),
+        pytest.param(
+            held(DELISTED),
+            {"instruments": {DELISTED: {"tradability": "position_closing_only"}}},
+            id="position-closing-only",
+        ),
+        pytest.param(held(DELISTED), {"quotes": {DELISTED: None}}, id="no-quote-for-a-known-stock"),
+        pytest.param(held(DELISTED), {"quotes": {DELISTED: (None, "9.20")}}, id="no-bid"),
+        pytest.param(held(DELISTED), {"quotes": {DELISTED: ("9.10", None)}}, id="no-ask"),
+    ],
+)
+def test_each_sell_passes_over_a_first_position_it_doesnt_keep_and_sells_the_next(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    stock: dict[str, object],
+    overrides: dict[str, Any],
+) -> None:
+    # GIVEN the passed-over position listed first, quoted unless the case says otherwise
+    quotes = {DELISTED: ("9.10", "9.20"), **overrides.get("quotes", {})}
+    others = {key: value for key, value in overrides.items() if key != "quotes"}
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        positions=[stock, held(GATE.held)],
+        quotes=quotes,
+        **others,
+    )
+
+    for name in (*RESTING_SELLS, "tax-lot limit sell"):
+        (body,) = placed(http, name)
+        assert body["symbol"] == GATE.held, name
+        assert ran.outcome(name) == RESTED, name
+    assert not any(body.get("symbol") == DELISTED for body in orders(http))
+
+
+def test_the_listing_is_read_at_each_sell_and_a_symbol_is_looked_up_once(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        positions=[held(DELISTED), held(GATE.held)],
+        quotes={DELISTED: (None, None)},
+        instruments={DELISTED: None},
+    )
+
+    sells = (*RESTING_SELLS, "tax-lot limit sell")
+    assert calls_to(http, "/positions/", account_number=GATE.number) == len(sells)
+    assert calls_to(http, "/instruments/", symbol=DELISTED) == 1
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize(
+    "instrument",
+    [
+        pytest.param(None, id="unknown"),
+        pytest.param({"tradability": "untradable"}, id="untradable"),
+    ],
+)
+def test_a_tradable_symbol_is_looked_up_at_each_sell_one_passed_over_once_a_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    instrument: Mapping[str, object] | None,
+) -> None:
+    # GIVEN a position passed over by its instrument, then the gate account's tradable one
+    scenario = final_gate_scenario(
+        positions=[held(DELISTED), held(GATE.held)],
+        quotes={DELISTED: (None, None)},
+        instruments={DELISTED: instrument},
+    )
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    look_up = setup.client.get_instruments_by_symbols
+    looked_up: list[str] = []
+
+    def counted(symbols: str) -> list[StockInstrument | UnknownSymbol]:
+        looked_up.append(symbols)
+        return look_up(symbols)
+
+    monkeypatch.setattr(setup.client, "get_instruments_by_symbols", counted)
+
+    code = run(scenario.arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN the passed-over symbol is looked up once a run, the tradable one at each sell
+    sells = calls_to(http, "/positions/", account_number=GATE.number)
+    assert looked_up.count(DELISTED) == 1
+    assert looked_up.count(GATE.held) == sells
+    assert code == 0
+
+
+def test_with_no_position_kept_each_sell_skips_counting_the_fitting_ones(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        positions=[held(DELISTED), held(OTHER_DELISTED), held("FRAKX", "0.500000")],
+        quotes={DELISTED: (None, None), OTHER_DELISTED: (None, None)},
+        instruments={DELISTED: None, OTHER_DELISTED: None},
+    )
+
+    for name in RESTING_SELLS:
+        assert ran.outcome(name) == NO_FIT.format(2), name
+        assert not ran.screened(name)
+    assert ran.outcome("tax-lot limit sell") == NO_LOT
+    assert not any(body.get("side") == "sell" and "tax_lots" in body for body in orders(http))
+    assert ran.code == 0
+
+
+def test_a_quote_without_a_bid_passes_the_position_over_for_its_step_only(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    http: HttpMock,
+) -> None:
+    # GIVEN the held stock's first quote read without a bid, its second with a bid of 40.00
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    read = setup.client.get_stock_quote_by_symbol
+    held_reads: list[str] = []
+
+    def read_quote(symbol: str) -> StockQuote:
+        quote = read(symbol)
+        if symbol != GATE.held:
+            return quote
+        held_reads.append(symbol)
+        changed = {1: {"bid_price": None}, 2: {"bid_price": "40.00"}}.get(len(held_reads), {})
+        return build(StockQuote, {**quote.raw, **changed})
+
+    monkeypatch.setattr(setup.client, "get_stock_quote_by_symbol", read_quote)
+
+    code = run(scenario.arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    ran = Ran(setup, code, scenario)
+    assert ran.outcome("limit sell") == NO_FIT.format(1)
+    # THEN the stop-loss sell prices off its own step's quote: half the new bid
+    assert ran.outcome("stop-loss sell") == RESTED
+    (stop,) = placed(http, "stop-loss sell")
+    assert stop["stop_price"] == "20.00"
+    assert ran.outcome("trailing-stop sell") == RESTED
+
+
+def test_a_failed_instrument_lookup_skips_the_sell_as_not_read(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN the held stock's first instrument lookup refused; the scenario's answer comes after
+    http.get(f"{API}/instruments/", query={"symbol": GATE.held}, status=500, body="planted")
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    kind = "RequestRefusedError, status 500"
+    assert ran.outcome("limit sell") == f"skipped, stock instrument not read, {kind}"
+    assert ran.outcome("stop-loss sell") == RESTED

@@ -4,8 +4,9 @@ Nothing here reads the network. The run reads the quote, account, day trades, ma
 positions and lots, and these functions decide from what it read: how far a price must be
 from the market, the far price itself on the instrument's increment, the most a buy can cost
 and whether settled cash covers it, how many stock round trips the day-trade count allows,
-whether a step's session is open, which held position or lot a sell may use, and what kind
-of state an order is in, and whether a failed request is known to have changed nothing.
+whether a step's session is open, which held positions a sell may use and which of them it
+keeps, which lot the tax-lot sell may use, what kind of state an order is in, and whether a
+failed request is known to have changed nothing.
 
 A stock price and a stock market buy's collar go through the library's ``shape_price``.
 Option, spread, crypto and product prices are floored or ceiled on their increment by
@@ -18,7 +19,7 @@ than round.
 
 import datetime
 import enum
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from decimal import (
     MAX_EMAX,
@@ -42,8 +43,10 @@ from greenrobin_stocks import (
     OptionTickSchedule,
     RequestFailedError,
     RequestRefusedError,
+    StockInstrument,
     StockPosition,
     TaxLot,
+    UnknownSymbol,
 )
 from greenrobin_stocks._option_orders._placement.ticks import band_tick
 from greenrobin_stocks._request.errors import unsent
@@ -63,6 +66,10 @@ SPREAD_TICK: Final = Decimal("0.01")
 
 STOP_TICKS: Final = 5
 """The fewest ticks an option buy stop sits above the ask, however small the ask."""
+
+TRADABLE: Final = "tradable"
+"""The one ``tradability`` a sell takes: Robinhood refuses a sell of any other, which stops the
+run."""
 
 _HALF: Final = Decimal("0.5")
 _ONE_AND_A_HALF: Final = Decimal("1.5")
@@ -448,19 +455,53 @@ def session_open(hours: MarketHours | None, session: Session, now: float) -> boo
     return opens <= datetime.datetime.fromtimestamp(now, datetime.UTC) < closes
 
 
-def fitting_position(positions: Iterable[StockPosition]) -> StockPosition | None:
-    """Choose the held position a resting sell may sell one whole share of.
+@dataclass(frozen=True)
+class FittingPosition:
+    """A held position a sell may sell one whole share of.
+
+    Attributes:
+        symbol: Its symbol.
+        available: Its shares available for sells, at least one.
+    """
+
+    symbol: str
+    available: Decimal
+
+
+def fitting_positions(positions: Iterable[StockPosition]) -> Iterator[FittingPosition]:
+    """Give the held positions a sell may sell one whole share of, in the read's order.
 
     Args:
         positions: The gate account's stock positions, in the read's order.
 
-    Returns:
-        The first with a symbol and at least one share available for sells, or ``None``.
+    Yields:
+        Each with a symbol, at least one share available for sells, and
+        ``instrument_is_halted`` not ``True``.
     """
     for held in positions:
         available = held.shares_available_for_sells
-        if held.symbol and available is not None and available >= 1:
-            return held
+        if (
+            held.symbol
+            and available is not None
+            and available >= 1
+            and held.instrument_is_halted is not True
+        ):
+            yield FittingPosition(held.symbol, available)
+
+
+def tradable_stock(found: StockInstrument | UnknownSymbol | None) -> StockInstrument | None:
+    """Give the instrument of a symbol whose shares Robinhood takes a sell of.
+
+    Args:
+        found: The symbol's instrument lookup: the instrument, ``UnknownSymbol``, or ``None``
+            for no result.
+
+    Returns:
+        ``found`` when it is a ``StockInstrument`` whose ``tradability`` is ``tradable``;
+        ``None`` otherwise.
+    """
+    if isinstance(found, StockInstrument) and found.tradability == TRADABLE:
+        return found
     return None
 
 

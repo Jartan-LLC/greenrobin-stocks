@@ -15,8 +15,10 @@ from greenrobin_stocks import (
     DayTradeHistory,
     MarketHours,
     OptionTickSchedule,
+    StockInstrument,
     StockPosition,
     TaxLot,
+    UnknownSymbol,
 )
 from greenrobin_stocks._models.base import build
 from tests.integration.final_gate.safeguards import (
@@ -24,6 +26,7 @@ from tests.integration.final_gate.safeguards import (
     STOCK_QUANTITY_STEP,
     TOO_NEAR,
     TRAIL_PERCENT,
+    FittingPosition,
     OrderState,
     PriceSide,
     Quote,
@@ -32,7 +35,7 @@ from tests.integration.final_gate.safeguards import (
     day_trade_count,
     far_enough,
     fitting_lot,
-    fitting_position,
+    fitting_positions,
     most_by_dollar,
     most_limit,
     most_market_buy,
@@ -46,6 +49,7 @@ from tests.integration.final_gate.safeguards import (
     step_price,
     stock_price,
     stock_round_trips_allowed,
+    tradable_stock,
 )
 
 pytestmark = pytest.mark.unit
@@ -447,33 +451,60 @@ def test_no_session_is_always_open() -> None:
     assert session_open(hours(is_open=False), Session.NONE, CLOSES.timestamp())
 
 
-def position(symbol: str | None, available: str | None) -> StockPosition:
-    return build(StockPosition, {"symbol": symbol, "shares_available_for_sells": available})
+def position(
+    symbol: str | None, available: str | None, *, halted: bool | None = None
+) -> StockPosition:
+    return build(
+        StockPosition,
+        {"symbol": symbol, "shares_available_for_sells": available, "instrument_is_halted": halted},
+    )
 
 
-def test_fitting_position_skips_fractional_and_held_shares() -> None:
-    fits = position("KEEP", "1")
+def instrument(tradability: str | None = "tradable") -> StockInstrument:
+    return build(StockInstrument, {"symbol": "KEEP", "tradability": tradability})
+
+
+def test_the_fitting_positions_pass_over_fractional_held_unnamed_and_halted_ones_in_order() -> None:
+    first, later = position("KEEP", "1"), position("LATER", "9", halted=False)
     positions = [
         position("FRAC", "0.75"),
         position("HELD", "0"),
         position("NONE", None),
         position(None, "5"),
-        fits,
-        position("LATER", "9"),
+        position("HALT", "4", halted=True),
+        first,
+        later,
     ]
 
-    assert fitting_position(positions) is fits
+    assert list(fitting_positions(positions)) == [
+        FittingPosition("KEEP", D("1")),
+        FittingPosition("LATER", D("9")),
+    ]
 
 
-def test_fitting_position_takes_the_first_in_the_reads_order() -> None:
-    first = position("FIRST", "3")
+def test_no_position_fits_an_empty_or_fractional_listing() -> None:
+    assert list(fitting_positions([position("FRAC", "0.999999"), position("HELD", "0")])) == []
+    assert list(fitting_positions([])) == []
 
-    assert fitting_position([first, position("SECOND", "7")]) is first
+
+def test_a_tradable_instrument_takes_a_sell() -> None:
+    found = instrument()
+
+    assert tradable_stock(found) is found
 
 
-def test_fitting_position_none_fits() -> None:
-    assert fitting_position([position("FRAC", "0.999999"), position("HELD", "0")]) is None
-    assert fitting_position([]) is None
+@pytest.mark.parametrize(
+    "found",
+    [
+        pytest.param(UnknownSymbol("KEEP"), id="unknown-symbol"),
+        pytest.param(None, id="no-lookup"),
+        pytest.param(instrument("untradable"), id="untradable"),
+        pytest.param(instrument("position_closing_only"), id="position-closing-only"),
+        pytest.param(instrument(None), id="no-tradability"),
+    ],
+)
+def test_no_other_lookup_takes_a_sell(found: StockInstrument | UnknownSymbol | None) -> None:
+    assert tradable_stock(found) is None
 
 
 def lot(lot_id: str | None, available: str | None, *, selectable: bool | None = True) -> TaxLot:

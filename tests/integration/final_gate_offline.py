@@ -272,6 +272,10 @@ FinalGateAnswer = Mapping[str, object] | FinalGateRefusal | Exception
 FinalGateDepositReply = FinalGateAnswer | str
 """The deposit's answer: as ``FinalGateAnswer``, or text, a 201 whose raw body it is."""
 
+FinalGateQuote = tuple[str | None, str | None] | FinalGateRefusal | None
+"""A symbol's quote: its bid and ask, a refusal of its reads, or ``None`` for no quote
+(``FinalGateScenarioFactory.__call__``'s ``quotes``)."""
+
 FINAL_GATE_STOCK = "PENYX"
 FINAL_GATE_FRACTIONAL = "FRACX"
 FINAL_GATE_OPTION_ID = "0e000001-0000-4000-8000-0000000000e1"
@@ -341,7 +345,7 @@ _FINAL_GATE_FILLED = {
     "crypto round trip": "12.02",
 }
 
-_FINAL_GATE_QUOTES: dict[str, tuple[str | None, str | None]] = {
+_FINAL_GATE_QUOTES: dict[str, FinalGateQuote] = {
     FINAL_GATE_STOCK: ("0.4268", "0.4392"),
     FINAL_GATE_FRACTIONAL: ("212.11", "212.37"),
     "HELDX": ("38.46", "38.62"),
@@ -441,7 +445,8 @@ class FinalGateScenarioFactory(Protocol):
         day_trades: FinalGateRefusal | None = None,
         positions: Sequence[Mapping[str, object]] | None = None,
         lots: Sequence[Mapping[str, object]] | None = None,
-        quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal] | None = None,
+        quotes: Mapping[str, FinalGateQuote] | None = None,
+        instruments: Mapping[str, Mapping[str, object] | None] | None = None,
         ticks: Mapping[str, str | None] | None = None,
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
@@ -468,7 +473,11 @@ class FinalGateScenarioFactory(Protocol):
         The keywords Args leaves out each set what they name.
 
         Args:
-            quotes: A symbol's bid and ask, or a refusal for its quote reads.
+            quotes: A symbol's bid and ask, a refusal for its quote reads, or ``None``: its
+                instrument is found once, then no more, so the run's lookup finds it and the
+                quote read's own lookup raises ``UnknownSymbolError``.
+            instruments: Fields over a symbol's instrument record (``tradable`` and
+                ``active`` by default), or ``None``: its lookup finds no instrument.
             option_deltas: The delta of an option's market-data entry; null without one.
             answers: An order step's answer, by its key.
             rereads: An order's re-reads, by its key. A resting order's come after its first
@@ -736,25 +745,33 @@ def _final_gate_account(  # noqa: PLR0913 -- one account's answers
 
 def _final_gate_symbols(
     http: HttpMock,
-    quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal],
+    quotes: Mapping[str, FinalGateQuote],
     instrument_ids: Mapping[str, str],
     ticks: Mapping[str, str | None],
+    instruments: Mapping[str, Mapping[str, object] | None],
 ) -> list[str]:
     planted: list[str] = []
     for symbol, answer in quotes.items():
         instrument_id = instrument_ids[symbol]
         instrument_url = f"{API}/instruments/{instrument_id}/"
+        fields = instruments.get(symbol, {})
         instrument = {
             "id": instrument_id,
             "url": instrument_url,
             "symbol": symbol,
             "min_tick_size": ticks.get(symbol),
+            "tradability": "tradable",
+            "state": "active",
+            **(fields or {}),
         }
         http.get(
             f"{API}/instruments/",
             query={"symbol": symbol},
-            json={"results": [instrument]},
+            json={"results": [] if fields is None else [instrument]},
         )
+        if answer is None:
+            http.get(f"{API}/instruments/", query={"symbol": symbol}, json={"results": []})
+            continue
         if isinstance(answer, FinalGateRefusal):
             _final_gate_reply(http, "GET", f"{API}/quotes/?symbols={symbol}", answer)
             _final_gate_reply(http, "GET", f"{API}/marketdata/quotes/{instrument_id}/", answer)
@@ -1131,7 +1148,8 @@ def final_gate_scenario(
         day_trades: FinalGateRefusal | None = None,
         positions: Sequence[Mapping[str, object]] | None = None,
         lots: Sequence[Mapping[str, object]] | None = None,
-        quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal] | None = None,
+        quotes: Mapping[str, FinalGateQuote] | None = None,
+        instruments: Mapping[str, Mapping[str, object] | None] | None = None,
         ticks: Mapping[str, str | None] | None = None,
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
@@ -1172,7 +1190,9 @@ def final_gate_scenario(
                 positions=positions,
                 lots=lots,
             ),
-            *_final_gate_symbols(http, symbol_quotes, instrument_ids, ticks or {}),
+            *_final_gate_symbols(
+                http, symbol_quotes, instrument_ids, ticks or {}, instruments or {}
+            ),
             *known[-1].planted,
             *_final_gate_option_orders(http, listed),
             *_FINAL_GATE_FILLED.values(),

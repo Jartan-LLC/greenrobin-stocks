@@ -38,9 +38,11 @@ step. `make check`, `make test` and `make test-integration` never run the tool.
    - Each buy needs settled cash that covers the most it can cost, read just before it;
      otherwise it is skipped.
    - The resting sells and the tax-lot sell sell a stock the gate account already holds, so
-     the gate buys nothing for them. They need a position with at least one whole share
-     available for sells, and for the tax-lot sell an open lot of it; without one, they are
-     skipped.
+     the gate buys nothing for them. Each takes the first held position with at least one
+     whole share available for sells, not halted, whose stock Robinhood lists as tradable and
+     quotes with a bid and an ask, and the tax-lot sell the first such position with an open
+     lot that fits; without one, they are skipped. A delisted stock doesn't count: hold one
+     whole share of a listed, tradable stock on the gate account.
    - On a margin account, the recent day-trade count decides the stock round trips: with 2
      the fractional round trip is held, with 3 or more both are. A cash account runs both.
 5. Start in regular hours. The extended session spans the regular one, so every session a run
@@ -248,18 +250,19 @@ only when no order of the run is still open and every round trip is sold back.
     line, after which the run goes on. Record which; nothing is retried.
 - limit sell — one whole share of a held position, a sell limit far above the market.
   - Purpose: a resting limit sell, the gate buying nothing for it.
-  - Safeguard: the limit is at least one and a half times the ask; only a position with a whole
-    share available for sells fits; cancelled at once.
+  - Safeguard: the limit is at least one and a half times the ask read in this step; it sells
+    the first held position [Before you start](#before-you-start) item 4 describes; cancelled
+    at once.
   - Session: none.
-  - Expected answer: `limit sell: rested, cancel confirmed`, or
-    `limit sell: skipped, no held position fits`.
+  - Expected answer: `limit sell: rested, cancel confirmed`, or `limit sell: skipped, no held
+    position fits (<n> with a whole share available for sells, none kept)`.
 - stop-loss sell — one whole share of a held position, a stop far below the market.
   - Purpose: a resting stop-loss sell, the gate buying nothing for it.
-  - Safeguard: the stop is at most half the bid; only a position with a whole share available
-    for sells fits; cancelled at once.
+  - Safeguard: the stop is at most half the bid read in this step; it sells the position the
+    limit sell's safeguard describes; cancelled at once.
   - Session: none.
-  - Expected answer: `stop-loss sell: rested, cancel confirmed`, or
-    `stop-loss sell: skipped, no held position fits`.
+  - Expected answer: `stop-loss sell: rested, cancel confirmed`, or `stop-loss sell: skipped,
+    no held position fits (<n> with a whole share available for sells, none kept)`.
 - stop-limit buy — one share of `--stock`, its stop and limit equal, far above the market.
   - Purpose: #47's fix. Under 3.4.16 the stop-limit buy was rejected ("Invalid limit order.")
     because the library added the market-buy collar.
@@ -269,12 +272,11 @@ only when no order of the run is still open and every round trip is sold back.
   - Expected answer: `stop-limit buy: rested, cancel confirmed`.
 - trailing-stop sell — one whole share of a held position, a 50% trailing stop.
   - Purpose: a resting trailing stop.
-  - Safeguard: the trail is 50%; only a position with a whole share available for sells fits;
+  - Safeguard: the trail is 50%; it sells the position the limit sell's safeguard describes;
     cancelled at once.
   - Session: none.
-  - Expected answer: `trailing-stop sell: rested, cancel confirmed`, or
-    `trailing-stop sell: skipped, no held position fits`, or `skipped, no quote` when the held
-    stock has no quote.
+  - Expected answer: `trailing-stop sell: rested, cancel confirmed`, or `trailing-stop sell:
+    skipped, no held position fits (<n> with a whole share available for sells, none kept)`.
 - extended-hours limit buy — one share of `--stock`, a buy limit far below the market, for
   extended hours.
   - Purpose: #46's fix. Under 3.4.16 the extended-hours limit buy was rejected ("Extended hours
@@ -286,8 +288,10 @@ only when no order of the run is still open and every round trip is sold back.
 - tax-lot limit sell — one open lot of a held position, through `order_sell_tax_lot`.
   - Purpose: the live proof of #73, selling the open lots chosen. It is not a round trip and
     adds no day trade.
-  - Safeguard: the limit is at least one and a half times the ask; the lot's quantity is no more
-    than the shares available for sells, so the gate buys nothing for it; cancelled at once.
+  - Safeguard: the limit is at least one and a half times the ask read in this step; it sells
+    a lot of the first position the limit sell's safeguard describes that has an open lot whose
+    quantity is no more than the shares available for sells, so the gate buys nothing for it;
+    cancelled at once.
   - Session: none.
   - Expected answer: `tax-lot limit sell: rested, cancel confirmed`, or
     `tax-lot limit sell: skipped, no open lot (the chosen-lot sell of #73 stays proven offline)`.

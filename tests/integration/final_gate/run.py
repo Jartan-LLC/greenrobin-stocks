@@ -43,6 +43,7 @@ from greenrobin_stocks import (
     StockOrder,
     StockPosition,
     TaxLot,
+    UnknownSymbolError,
 )
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate import option_reads
@@ -95,6 +96,7 @@ from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     STOCK_QUANTITY_STEP,
     TRAIL_PERCENT,
+    FittingPosition,
     OrderState,
     PriceSide,
     Quote,
@@ -103,7 +105,7 @@ from tests.integration.final_gate.safeguards import (
     day_trade_count,
     far_enough,
     fitting_lot,
-    fitting_position,
+    fitting_positions,
     is_refusal,
     most_by_dollar,
     most_limit,
@@ -120,6 +122,7 @@ from tests.integration.final_gate.safeguards import (
     step_price,
     stock_price,
     stock_round_trips_allowed,
+    tradable_stock,
     with_trailing_zeros,
 )
 from tests.integration.final_gate.selection import EVERY_SECTION, Selection, in_order
@@ -412,6 +415,7 @@ class _Run:
         self._off_tick_bought = unusable(OFF_TICK_ROLES[0], NOT_PICKED)
         self._off_tick_sold = unusable(OFF_TICK_ROLES[1], NOT_PICKED)
         self._xsp: OptionInstrument | None = None
+        self._passed_over: set[str] = set()
         self._sections = arguments.selection.sections
         self._trips_allowed = 0
         self._terminal_checked = False
@@ -724,6 +728,9 @@ class _Run:
 
     def _far_stock_price(self, side: PriceSide, symbol: str) -> Decimal:
         quote, tick = self._stock_quote(symbol)
+        return self._far_price(side, quote, tick)
+
+    def _far_price(self, side: PriceSide, quote: Quote, tick: Decimal | None) -> Decimal:
         price = stock_price(side, quote, tick)
         if isinstance(price, str):
             raise _Skip(price)
@@ -753,11 +760,64 @@ class _Run:
             "positions",
         )
 
-    def _held_symbol(self) -> str:
-        held = fitting_position(self._positions())
-        if held is None or held.symbol is None:
-            raise _Skip(NO_POSITION)
-        return held.symbol
+    def _held_stock(self) -> tuple[str, Quote, Decimal | None]:
+        """The first held position a sell keeps: its symbol, its quote read now, its tick."""
+        fitting = list(fitting_positions(self._positions()))
+        for held in fitting:
+            sellable = self._sellable(held)
+            if sellable is not None:
+                return sellable
+        raise _Skip(
+            f"{NO_POSITION} ({len(fitting)} with a whole share available for sells, none kept)"
+        )
+
+    def _sellable(self, held: FittingPosition) -> tuple[str, Quote, Decimal | None] | None:
+        """The position's symbol, quote and tick when a sell keeps it; ``None`` to pass it over.
+
+        A position is passed over for what its reads show of it; a read that fails for any
+        other reason skips the step.
+        """
+        symbol = held.symbol
+        found = self._tradable(symbol)
+        if found is None:
+            return None
+        quote = self._held_quote(symbol)
+        if quote is None or quote.bid is None or quote.ask is None:
+            return None
+        return symbol, quote, found.min_tick_size
+
+    def _tradable(self, symbol: str) -> StockInstrument | None:
+        """The symbol's instrument when it is ``tradable``; ``None`` to pass the position over.
+
+        A failed read skips the step.
+        """
+        # Only a symbol passed over by its instrument is remembered, so a delisted position
+        # isn't looked up again at every sell; a tradable one is looked up in each step, as its
+        # quote is read.
+        if symbol in self._passed_over:
+            return None
+        found = self.skip_unless_read(
+            lambda: self._client.get_instruments_by_symbols(symbol), "stock instrument"
+        )
+        instrument = tradable_stock(found[0] if found else None)
+        if instrument is None:
+            self._passed_over.add(symbol)
+        return instrument
+
+    def _held_quote(self, symbol: str) -> Quote | None:
+        """The symbol's quote; ``None`` to pass the position over when its symbol is unknown.
+
+        Any other failed read skips the step.
+        """
+        try:
+            quote = self._client.get_stock_quote_by_symbol(symbol)
+        except UnknownSymbolError:
+            return None
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            raise _Skip(f"stock quote not read, {error_kind(exc)}") from None
+        return Quote(quote.bid_price, quote.ask_price)
 
     def check_terminal(self, step: Step) -> None:
         if self._terminal_checked:
@@ -968,8 +1028,8 @@ class _Run:
         )
 
     def _limit_sell(self, step: Step) -> str:
-        symbol = self._held_symbol()
-        price = self._far_stock_price(PriceSide.ABOVE, symbol)
+        symbol, quote, tick = self._held_stock()
+        price = self._far_price(PriceSide.ABOVE, quote, tick)
         return self._rest(
             step,
             None,
@@ -978,8 +1038,8 @@ class _Run:
         )
 
     def _stop_loss_sell(self, step: Step) -> str:
-        symbol = self._held_symbol()
-        price = self._far_stock_price(PriceSide.BELOW, symbol)
+        symbol, quote, tick = self._held_stock()
+        price = self._far_price(PriceSide.BELOW, quote, tick)
         return self._rest(
             step,
             None,
@@ -1004,9 +1064,7 @@ class _Run:
         )
 
     def _trailing_stop_sell(self, step: Step) -> str:
-        symbol = self._held_symbol()
-        # Read for its skip alone: a stock without a quote isn't ordered, as at every stock step.
-        self._stock_quote(symbol)
+        symbol, _, _ = self._held_stock()
         return self._rest(
             step,
             None,
@@ -1032,9 +1090,9 @@ class _Run:
         )
 
     def _tax_lot_sell(self, step: Step) -> str:
-        symbol, lot = self._open_lot()
+        symbol, lot, quote, tick = self._open_lot()
         chosen = [{"open_lot_id": lot.open_lot_id, "quantity": lot.quantity_available}]
-        price = self._far_stock_price(PriceSide.ABOVE, symbol)
+        price = self._far_price(PriceSide.ABOVE, quote, tick)
         return self._rest(
             step,
             None,
@@ -1044,14 +1102,15 @@ class _Run:
             self._stock_orders,
         )
 
-    def _open_lot(self) -> tuple[str, TaxLot]:
-        for held in self._positions():
-            available = held.shares_available_for_sells
-            if not held.symbol or available is None or available < 1:
+    def _open_lot(self) -> tuple[str, TaxLot, Quote, Decimal | None]:
+        for held in fitting_positions(self._positions()):
+            sellable = self._sellable(held)
+            if sellable is None:
                 continue
-            lot = fitting_lot(self._lots(held.symbol), available)
+            symbol, quote, tick = sellable
+            lot = fitting_lot(self._lots(symbol), held.available)
             if lot is not None:
-                return held.symbol, lot
+                return symbol, lot, quote, tick
         raise _Skip(NO_LOT)
 
     def _lots(self, symbol: str) -> list[TaxLot]:
