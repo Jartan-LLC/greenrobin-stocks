@@ -299,12 +299,8 @@ and [`cancel_all_crypto_api_orders`](project:#greenrobin_stocks.Client.cancel_al
 read the account's whole crypto order history, a request a page, so a long history costs many
 requests against Robinhood's rate limit.
 
-Unchecked until a live run, for keys and endpoints:
-
-- that creating an API credential on Robinhood's website works as
-  [Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
-  describes;
-- that a holding reads through `CryptoApiHolding`: the live reads found no holdings.
+Unchecked until a live run, for the reads: that a holding reads through `CryptoApiHolding`,
+since the live reads found no holdings.
 
 For orders:
 
