@@ -15,6 +15,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import _banking
 from greenrobin_stocks._banking import _activity, _bank_reads, _bank_records, _transfers
+from greenrobin_stocks._banking._transfers import routines
 from greenrobin_stocks._core import AsyncCore, SyncCore, new_sync_state
 from greenrobin_stocks._core.seam import _members
 from tests.client.test_core_imports import imported
@@ -27,7 +28,7 @@ SLOT_DIR = Path(_banking.__file__).parent
 SUBPACKAGES = (_transfers, _bank_reads, _activity)
 PARTS = (_bank_records, *SUBPACKAGES)
 EXPORTS = ("BankAccount", "BankTransfer")
-CHECKS = ("check_bank_id", "check_relationship_url")
+CHECKS = ("check_bank_id", "check_relationship_url", "check_amount", "refuse_ira")
 
 
 def modules_of(part: ModuleType) -> list[Path]:
@@ -111,6 +112,15 @@ def test_the_checks_are_package_private(name: str):
     for namespace in (*PARTS, _banking, greenrobin_stocks):
         assert name not in namespace.__all__
     assert not hasattr(greenrobin_stocks, name)
+
+
+def test_the_transfers_check_the_amount_with_the_shared_check():
+    assert routines.check_amount is _bank_records.check_amount
+    assert not hasattr(routines, "MAX_PLACES")
+
+
+def test_the_transfers_refuse_an_ira_with_the_shared_check():
+    assert routines.refuse_ira is _bank_records.refuse_ira
 
 
 # Import direction
