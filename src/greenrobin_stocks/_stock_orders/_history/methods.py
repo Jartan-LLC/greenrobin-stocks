@@ -124,8 +124,8 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
                 generator raises it too. Also when a number field's value is a ``float``, a ``bool``
                 or another type that can't be read exactly, another field's value is neither
-                ``None`` nor of the field's type, a time field's ``datetime`` has no time zone, or
-                ``symbol`` isn't a ``str``.
+                ``None`` nor of the field's type, a whole-number field's value is a ``bool``, a time
+                field's ``datetime`` has no time zone, or ``symbol`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
             UnknownSymbolError: Robinhood doesn't know the symbol.
@@ -252,8 +252,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
                 generator raises it too. Also when a number field's value is a ``float``, a ``bool``
                 or another type that can't be read exactly, another field's value is neither
-                ``None`` nor of the field's type, a time field's ``datetime`` has no time zone, or
-                ``symbol`` isn't a ``str``.
+                ``None`` nor of the field's type, a whole-number field's value is a ``bool``, a time
+                field's ``datetime`` has no time zone, or ``symbol`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
                 lists several and marks none or several as the default.
             UnknownSymbolError: Robinhood doesn't know the symbol.

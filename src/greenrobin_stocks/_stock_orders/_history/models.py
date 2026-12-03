@@ -6,6 +6,7 @@ from decimal import Decimal
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
+    count_field,
     date_field,
     id_field,
     model_field,
@@ -37,7 +38,9 @@ class StockOrderExecution(Model):
     """One fill of a stock order.
 
     Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
-    sends is in ``.raw``.
+    sends is in ``.raw``. These fields came back ``null`` or empty in every live read, so they
+    stay in ``.raw``: ``ftt_fee``, ``ftt_fx_fee``, ``ipo_access_execution_rank`` and
+    ``sales_taxes``. The Limitations page's "Response fields" section says which reads those were.
 
     Attributes:
         id: The fill's id.
@@ -71,7 +74,17 @@ class StockOrder(Model):
 
     Its instrument, position and account are its fields' ids and URLs; reading an order
     reads none of them. Every field may be ``None`` when Robinhood leaves it out, and every
-    other key Robinhood sends, such as ``order_form_type``, is in ``.raw``.
+    other key Robinhood sends is in ``.raw``. These fields came back ``null`` or empty in
+    every live read, so they stay in ``.raw``: ``agent_display_name``, ``agent_id``,
+    ``approval_id``, ``canceled_agent_id``, ``canceled_agent_name``, ``ftt_fees``,
+    ``ftt_fx_fees``, ``investment_schedule_id``, ``ipo_access_lower_collared_price``,
+    ``ipo_access_lower_price``, ``ipo_access_requested_quantity``,
+    ``ipo_access_upper_collared_price``, ``ipo_access_upper_price``,
+    ``last_trail_price_source``, ``parent_advanced_order_contingency_type``,
+    ``parent_advanced_order_id``, ``pending_cancel_open_agent``, ``replaces``,
+    ``requested_notional_amount``, ``root_advanced_order_contingency_type``,
+    ``root_advanced_order_id``, ``sales_taxes`` and ``stop_triggered_at``. The Limitations
+    page's "Response fields" section says which reads those were.
 
     Attributes:
         id: The order's id.
@@ -109,6 +122,27 @@ class StockOrder(Model):
         created_at: When it was placed.
         updated_at: When it last changed.
         last_transaction_at: When it last filled or changed state.
+        account_number_rhs: Robinhood's ``account_number_rhs`` value, as text.
+        has_ipo_access_custom_price_limit: Robinhood's ``has_ipo_access_custom_price_limit`` value,
+            a boolean.
+        ipo_access_cancellation_reason: Robinhood's ``ipo_access_cancellation_reason`` value, as
+            text.
+        is_editable: Robinhood's ``is_editable`` value, a boolean.
+        is_ipo_access_order: Robinhood's ``is_ipo_access_order`` value, a boolean.
+        is_ipo_access_price_finalized: Robinhood's ``is_ipo_access_price_finalized`` value, a
+            boolean.
+        is_primary_account: Robinhood's ``is_primary_account`` value, a boolean.
+        is_visible_to_user: Robinhood's ``is_visible_to_user`` value, a boolean.
+        last_update_version: Robinhood's ``last_update_version`` value, a whole number.
+        order_form_type: Robinhood's ``order_form_type`` value, as text.
+        order_form_version: Robinhood's ``order_form_version`` value, a whole number.
+        override_day_trade_checks: Robinhood's ``override_day_trade_checks`` value, a boolean.
+        override_dtbp_checks: Robinhood's ``override_dtbp_checks`` value, a boolean.
+        placed_agent: Robinhood's ``placed_agent`` value, as text.
+        response_category: Robinhood's ``response_category`` value, as text.
+        tax_lot_selection_type: Robinhood's ``tax_lot_selection_type`` value, as text.
+        user_cancel_request_state: Robinhood's ``user_cancel_request_state`` value, as text.
+        user_uuid: Robinhood's ``user_uuid`` value, as text.
     """
 
     id: str | None = id_field()
@@ -146,3 +180,21 @@ class StockOrder(Model):
     created_at: datetime.datetime | None = timestamp_field()
     updated_at: datetime.datetime | None = timestamp_field()
     last_transaction_at: datetime.datetime | None = timestamp_field()
+    account_number_rhs: str | None = text_field()
+    has_ipo_access_custom_price_limit: bool | None = boolean_field()
+    ipo_access_cancellation_reason: str | None = text_field()
+    is_editable: bool | None = boolean_field()
+    is_ipo_access_order: bool | None = boolean_field()
+    is_ipo_access_price_finalized: bool | None = boolean_field()
+    is_primary_account: bool | None = boolean_field()
+    is_visible_to_user: bool | None = boolean_field()
+    last_update_version: int | None = count_field()
+    order_form_type: str | None = text_field()
+    order_form_version: int | None = count_field()
+    override_day_trade_checks: bool | None = boolean_field()
+    override_dtbp_checks: bool | None = boolean_field()
+    placed_agent: str | None = text_field()
+    response_category: str | None = text_field()
+    tax_lot_selection_type: str | None = text_field()
+    user_cancel_request_state: str | None = text_field()
+    user_uuid: str | None = text_field()

@@ -59,8 +59,9 @@ def find_orders(
             of the listed accounts, or matches two of them only when letter case is ignored.
         TypeError: A number field's value is a ``float``, a ``bool`` or another type the
             numeric-input rule refuses, another field's value is neither ``None`` nor of the field's
-            declared type, a time field's ``datetime`` is naive, ``symbol`` isn't a ``str``, or
-            ``account_number`` isn't a ``str``, or a sequence of ``str``.
+            declared type, a whole-number field's value is a ``bool``, a time field's ``datetime``
+            is naive, ``symbol`` isn't a ``str``, or ``account_number`` isn't a ``str``, or a
+            sequence of ``str``.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The symbol's instrument has no id.
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
@@ -80,11 +81,15 @@ def find_orders(
     for name, value in filters.items():
         if value is None or name not in _DECLARED:
             continue
+        expected_type = _VALUE_TYPES[name]
+        # A bool is an int to isinstance; True would match a whole-number field's 1.
+        bool_for_int = isinstance(value, bool) and expected_type is int
         if name in NUMBER_FIELDS:
             wanted[name] = check_number(value, name)
-        elif not isinstance(value, _VALUE_TYPES[name]):
-            expected = _VALUE_TYPES[name].__name__
-            msg = f"{name} must be a {expected} or None, not {type(value).__name__}"
+        elif not isinstance(value, expected_type) or bool_for_int:
+            expected = expected_type.__name__
+            article = "an" if expected[0] in "aeiou" else "a"
+            msg = f"{name} must be {article} {expected} or None, not {type(value).__name__}"
             raise TypeError(msg)
         elif isinstance(value, datetime.datetime) and value.utcoffset() is None:
             # The model reads every timestamp with a time zone, and a naive datetime never

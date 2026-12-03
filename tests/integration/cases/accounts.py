@@ -110,7 +110,7 @@ def _chosen_lot_sell(ctx: CaseContext) -> tuple[str, str]:
     for sell in cast("list[object]", sells):
         if not isinstance(sell, StockOrder):
             raise TypeError("the source holds no StockOrder list")
-        if sell.raw.get("tax_lot_selection_type") not in {"fifo", None}:
+        if sell.tax_lot_selection_type not in {"fifo", None}:
             if sell.account is None:
                 raise TypeError("the source's sell names no account")
             return given(sell.id), sell.account.rstrip("/").rsplit("/", 1)[-1]

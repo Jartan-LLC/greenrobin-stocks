@@ -145,8 +145,8 @@ def test_each_models_docstring_lists_its_fields_and_raw(model: type[Model]):
 
 
 def test_the_stock_order_docstring_names_an_undeclared_key():
-    assert "order_form_type" in (models.StockOrder.__doc__ or "")
-    assert "order_form_type" not in declared_fields(models.StockOrder)
+    assert "ftt_fees" in (models.StockOrder.__doc__ or "")
+    assert "ftt_fees" not in declared_fields(models.StockOrder)
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])

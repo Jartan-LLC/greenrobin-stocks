@@ -409,7 +409,7 @@ class SyncMethods(SyncCore):
         """Read the tax lots one sell order selected, reading every page.
 
         Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
-        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
+        ``tax_lot_selection_type`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -450,7 +450,7 @@ class SyncMethods(SyncCore):
         settles, so a read before then may return ``[]``.
 
         Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
-        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
+        ``tax_lot_selection_type`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -851,7 +851,7 @@ class AsyncMethods(AsyncCore):
         """Read the tax lots one sell order selected, reading every page.
 
         Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
-        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
+        ``tax_lot_selection_type`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -894,7 +894,7 @@ class AsyncMethods(AsyncCore):
         settles, so a read before then may return ``[]``.
 
         Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
-        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
+        ``tax_lot_selection_type`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
