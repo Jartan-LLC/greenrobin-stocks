@@ -13,11 +13,19 @@ import pytest
 
 from greenrobin_stocks import (
     ConnectionFailedError,
+    CryptoOrder,
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
+    StockOrder,
     UnexpectedResponseError,
+    UnreadableFieldError,
 )
+from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
+from greenrobin_stocks._crypto.placement import PLACED_OUTCOME, order_of_reply
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request.entries import Answer
 from tests.integration.final_gate.output import (
     DECLINED,
     FILLED,
@@ -32,6 +40,7 @@ from tests.integration.final_gate.output import (
     Screen,
     call_screen,
     closing_lines,
+    error_kind,
     mask_account,
     reason_line,
     reason_text,
@@ -407,3 +416,102 @@ def test_closing_lines_list_only_what_is_left(
     still_open: list[str], unfinished: list[str], expected: list[str]
 ) -> None:
     assert closing_lines(still_open, unfinished) == expected
+
+
+# The library's fixed detail in a failure line
+
+
+def unreadable(model: type[CryptoOrder | StockOrder], fields: dict[str, object]) -> Exception:
+    """What building ``model`` from ``fields`` raises, built by the library itself."""
+    with pytest.raises(UnreadableFieldError) as raised:
+        build(model, fields)
+    return raised.value
+
+
+def crypto_reply_error(value: JSONValue) -> UnexpectedResponseError:
+    """What the crypto order's 201 reply ``value`` raises, as the library's placement reads it."""
+    with pytest.raises(UnexpectedResponseError) as raised:
+        order_of_reply(Answer(201, value), url=CRYPTO_ORDERS_URL, outcome=PLACED_OUTCOME)
+    return raised.value
+
+
+PLANTED_PRICE = "PLANTED-9.87"
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        pytest.param(
+            UnexpectedResponseError(
+                method="POST", url=ORDERS_URL, status=201, body=MESSAGE, detail="body is not JSON"
+            ),
+            "UnexpectedResponseError, status 201, body is not JSON",
+            id="a-body-not-json",
+        ),
+        pytest.param(
+            crypto_reply_error({"id": "0a0000ff-0000-4000-8000-0000000000ff", "price": []}),
+            "UnexpectedResponseError, status 201, the order may have been placed, but its reply "
+            "can't be read: CryptoOrder.price: expected a decimal number",
+            id="b-a-field-unreadable",
+        ),
+        pytest.param(
+            crypto_reply_error({"state": "unconfirmed"}),
+            "UnexpectedResponseError, status 201, the order may have been placed, but its reply "
+            "can't be read: it has no order id",
+            id="c-no-order-id",
+        ),
+        pytest.param(
+            UnexpectedResponseError(
+                method="GET", url=ORDERS_URL, body={"results": None}, detail="no results list"
+            ),
+            "UnexpectedResponseError, no status, no results list",
+            id="no-status",
+        ),
+        pytest.param(
+            UnexpectedResponseError(method="POST", url=ORDERS_URL, status=200, body={}),
+            "UnexpectedResponseError, status 200",
+            id="no-detail",
+        ),
+    ],
+)
+def test_error_kind_adds_an_unexpected_answers_fixed_detail(exc: Exception, expected: str) -> None:
+    assert error_kind(exc) == expected
+
+
+def test_error_kind_adds_an_unreadable_fields_message_and_never_its_value() -> None:
+    exc = unreadable(StockOrder, {"price": [PLANTED_PRICE]})
+
+    assert (
+        error_kind(exc)
+        == "UnreadableFieldError, no status, StockOrder.price: expected a decimal number"
+    )
+    assert PLANTED_PRICE not in error_kind(exc)
+
+
+def test_error_kind_never_holds_a_planted_body_or_query_value() -> None:
+    exc = UnexpectedResponseError(
+        method="GET",
+        url=f"{ACCOUNT_URL}?token={TOKEN}",
+        status=200,
+        body={"detail": MESSAGE},
+        detail="page has no results list",
+    )
+
+    kind = error_kind(exc)
+
+    assert kind == "UnexpectedResponseError, status 200, page has no results list"
+    assert not any(value in kind for value in (MESSAGE, TOKEN, ACCOUNT))
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        RequestRefusedError(method="POST", url=ORDERS_URL, status=400, body={}, detail=MESSAGE),
+        RetryLaterError(method="GET", url=ORDERS_URL, status=429, body={}),
+        RequestTimeoutError(method="POST", url=ORDERS_URL, detail=MESSAGE),
+    ],
+    ids=["refused", "retry-later", "timeout"],
+)
+def test_error_kind_adds_no_detail_for_other_kinds(exc: Exception) -> None:
+    assert error_kind(exc).count(",") == 1
+    assert MESSAGE not in error_kind(exc)

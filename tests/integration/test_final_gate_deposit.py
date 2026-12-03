@@ -373,7 +373,7 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
         ),
         pytest.param(
             "<html>planted, not json</html>",
-            "unconfirmed, UnexpectedResponseError, status 201",
+            "unconfirmed, UnexpectedResponseError, status 201, body is not JSON",
             None,
             False,
             id="unreadable",

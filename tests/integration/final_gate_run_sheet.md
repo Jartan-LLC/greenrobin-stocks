@@ -192,8 +192,12 @@ value.
 
 A read an order step needs that fails, such as the market hours, a quote, the held positions
 or a product's account, skips the step as `skipped, <read> not read, <exception type>, status
-<n>`. The read-only option checks place nothing and show no approval screen. Each XSP order is
-placed only when no order of the run is still open and every round trip is sold back.
+<n>`. Wherever a line names an exception type and its status, an `UnexpectedResponseError`
+adds the library's fixed reason after them, such as `body is not JSON`, and an
+`UnreadableFieldError` the model, the field's path and the kind of value expected, such as
+`CryptoOrder.price: expected a decimal number`; neither shows a value from the answer. The
+read-only option checks place nothing and show no approval screen. Each XSP order is placed
+only when no order of the run is still open and every round trip is sold back.
 
 - account reads — the gate account's type and recent day-trade count, read before any order.
   - Purpose: the account type and the day-trade count (equity and option day trades together)
@@ -216,9 +220,11 @@ placed only when no order of the run is still open and every round trip is sold 
   - Session: none.
   - Expected answer: `refresh after a real 401: renewed after the 401, pair rotated, read
     answered` (or `refresh token kept`); the renewed pair is now the stored session.
-    - `refresh after a real 401: refresh refused`: the run stops with the setup instruction.
-      Run `python -m tests.integration.setup_session` with the owner present to approve the
-      login, then re-run.
+    - `refresh after a real 401: refresh refused, <exception type>, status <n>, body keys
+      <names>` (the body's key names only when Robinhood answered with a JSON object): the run
+      stops with the setup instruction. Run `python -m tests.integration.setup_session` with
+      the owner present to approve the login, then re-run. `refresh refused, no cause` means
+      Robinhood answered the refresh with success but without both tokens.
     - `read answered with the broken token, no renewal`, or `failed, <exception type>, status
       <n>`: the run fails with `failed: refresh after a real 401`. Record it; it is the
       answer.
@@ -494,9 +500,9 @@ placed only when no order of the run is still open and every round trip is sold 
   - Expected answer: `watchlist create: created, reply Watchlist, fields <names>; owner
     matches profile: yes`, the list's `owner` compared with the `user/` profile's id, read
     once after the create (`no` when it differs or is absent; neither id is printed).
-    - `watchlist create: sent, may have been made, UnreadableFieldError, no status`: the reply
-      was empty and the library raised after the list was made. That answers the question;
-      the rename and the delete still run.
+    - `watchlist create: sent, may have been made, UnreadableFieldError, no status, Watchlist:
+      expected a JSON object`: the reply was empty and the library raised after the list was
+      made. That answers the question; the rename and the delete still run.
     - A refusal prints its reason line and skips the rest with `skipped, no list created`.
 - watchlist duplicate create — `create_watchlist` once more with the same name.
   - Purpose: whether Robinhood refuses a second list with a name already used.

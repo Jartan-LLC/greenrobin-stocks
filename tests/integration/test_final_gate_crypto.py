@@ -793,3 +793,30 @@ def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
         if account.cash and account.unsettled_funds:
             settled = Decimal(account.cash) - Decimal(account.unsettled_funds)
             assert str(settled) not in everything, settled
+
+
+def test_a_crypto_order_reply_with_an_unreadable_field_names_its_path_and_no_value(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN the limit buy's answer holding a price the model can't read (the harness answers 200)
+    planted = "PLANTED-price-qk"
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        crypto_account=True,
+        answers={LIMIT: {"price": [planted]}},
+    )
+
+    kind = (
+        "UnexpectedResponseError, status 200, the order may have been placed, but its reply "
+        "can't be read: CryptoOrder.price: expected a decimal number"
+    )
+    assert ran.outside[-3:] == [
+        f"{LIMIT}: rejected, {kind}",
+        f"stopped at {LIMIT}: {kind}",
+        f"still open: {LIMIT}",
+    ]
+    assert planted not in ran.setup.stdout.getvalue()
+    assert ran.code == STOP_EXIT

@@ -9,8 +9,10 @@ session's refresh. Robinhood answers the read 401; the session hook then sends t
 grant, which carries the refused token's ``Authorization`` as every refresh carries the
 current one, and the read once more. The renewed pair replaces the stored session, as any
 renewal's does. A refused refresh raises ``FullLoginRequiredError``, which stops the run with
-the setup instruction. A read that fails otherwise, or is answered with the broken token,
-puts the session back as it was and fails the step. The outcome names no token or value.
+the setup instruction; its step line names the refusal the error chains, by
+``output.error_kind`` and its body's key names, or says there is none. A read that fails
+otherwise, or is answered with the broken token, puts the session back as it was and fails the
+step. The outcome names no token or value.
 """
 
 import dataclasses
@@ -18,13 +20,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
-from greenrobin_stocks import Client, FullLoginRequiredError
+from greenrobin_stocks import Client, FullLoginRequiredError, RequestRefusedError
 from greenrobin_stocks._sessions.state import SessionState, make_current, replace_current
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
     Outcome,
     Screen,
+    body_keys,
+    error_kind,
     failed,
     note_screen,
     skipped,
@@ -37,7 +41,11 @@ RENEWED_ROTATED: Final = "renewed after the 401, pair rotated, read answered"
 RENEWED_KEPT: Final = "renewed after the 401, refresh token kept, read answered"
 NOT_RENEWED: Final = "read answered with the broken token, no renewal"
 REFRESH_REFUSED: Final = "refresh refused"
-"""The step's outcome when the refresh is refused, printed before the setup instruction."""
+"""The start of the step's outcome when the refresh is refused, printed before the setup
+instruction."""
+NO_CAUSE: Final = "no cause"
+"""What the refused line names when the error chains no refusal: in this step, a refresh
+answered with success but without both tokens."""
 
 SCREEN_LINES: Final = (
     "call: load_user_profile(), with the access token replaced in memory by a made-up one",
@@ -46,6 +54,24 @@ SCREEN_LINES: Final = (
     "the renewed pair replaces the stored session; if Robinhood refuses the refresh, the run "
     "stops and the session needs setup_session with the owner present",
 )
+
+
+def refused_outcome(error: FullLoginRequiredError) -> str:
+    """Word the step's outcome when the session can't be renewed.
+
+    Args:
+        error: What the step's read raised.
+
+    Returns:
+        ``refresh refused, <error_kind of the chained cause>``, with ``, body keys <names>``
+        after it for a ``RequestRefusedError`` whose body is a JSON object; ``refresh refused,
+        no cause`` when the error chains nothing.
+    """
+    cause = error.__cause__
+    if cause is None:
+        return f"{REFRESH_REFUSED}, {NO_CAUSE}"
+    keys = body_keys(cause.body) if isinstance(cause, RequestRefusedError) else None
+    return f"{REFRESH_REFUSED}, {error_kind(cause)}" + ("" if keys is None else f", {keys}")
 
 
 @dataclass(frozen=True)

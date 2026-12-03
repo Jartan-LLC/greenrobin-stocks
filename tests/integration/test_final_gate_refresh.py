@@ -157,10 +157,46 @@ def test_a_refused_refresh_stops_the_run_with_the_setup_instruction(
 
     ran = start(final_gate_setup, final_gate_scenario, tmp_path)
 
-    assert ran.outside[-2:] == [f"{STEP}: refresh refused", SETUP_MESSAGE]
+    assert ran.outside[-2:] == [
+        f"{STEP}: refresh refused, RequestRefusedError, status 400, body keys error",
+        SETUP_MESSAGE,
+    ]
     assert ran.code == STOP_EXIT
     assert [method for method, _, _ in sent(http)] == ["GET", "POST"]
     assert ran.saved_access_token() == PLANTED_ACCESS_TOKEN
+
+
+def test_a_refused_refresh_names_its_body_keys_and_no_value(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+) -> None:
+    planted = "PLANTED-grant-reason-qv"
+    answer_refused_then(http, refresh=FinalGateRefusal(401, {"detail": planted, "code": planted}))
+
+    ran = start(final_gate_setup, final_gate_scenario, tmp_path)
+
+    assert (
+        ran.outcome(STEP)
+        == "refresh refused, RequestRefusedError, status 401, body keys detail, code"
+    )
+    assert planted not in ran.setup.stdout.getvalue()
+
+
+def test_a_refresh_answered_without_both_tokens_is_refused_with_no_cause(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+) -> None:
+    # GIVEN the refresh answered 200 with an access token and no refresh token
+    answer_refused_then(http, refresh={"access_token": NEW_ACCESS_TOKEN, "token_type": "Bearer"})
+
+    ran = start(final_gate_setup, final_gate_scenario, tmp_path)
+
+    assert ran.outside[-2:] == [f"{STEP}: refresh refused, no cause", SETUP_MESSAGE]
+    assert ran.code == STOP_EXIT
 
 
 def test_a_declined_screen_sends_nothing_and_leaves_the_token(

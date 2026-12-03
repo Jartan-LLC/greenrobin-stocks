@@ -90,7 +90,7 @@ from tests.integration.final_gate.picks import (
     unusable,
 )
 from tests.integration.final_gate.products import ProductOrder, ProductStep
-from tests.integration.final_gate.refresh_check import REFRESH_REFUSED, check_refresh
+from tests.integration.final_gate.refresh_check import check_refresh, refused_outcome
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     STOCK_QUANTITY_STEP,
@@ -1311,8 +1311,8 @@ class _Run:
                 account_number=self._number,
                 check_terminal=lambda: self.check_terminal(step),
             )
-        except FullLoginRequiredError:
-            self._write([step_line(step.name, REFRESH_REFUSED)])
+        except FullLoginRequiredError as error:
+            self._write([step_line(step.name, refused_outcome(error))])
             raise
         if checked.failed:
             self._failures.append(f"{FAILED_STEP}{step.name}")

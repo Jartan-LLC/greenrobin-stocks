@@ -185,7 +185,7 @@ def test_a_declined_withdrawal_sends_nothing(
         ),
         pytest.param(
             "<html>planted, not json</html>",
-            "unconfirmed, UnexpectedResponseError, status 201",
+            "unconfirmed, UnexpectedResponseError, status 201, body is not JSON",
             None,
             False,
             id="unreadable",

@@ -1,9 +1,14 @@
 """Everything the final-gate tool prints: step lines, the approval screen and the reason line.
 
 A step line holds a step's name and its outcome in the live suite's report terms: kinds,
-exception class names and HTTP statuses. The approval screen and the reason line are the
-only places a request or Robinhood's message appears, and both show the gate account's
-number as ``{id}``. Nothing here reads an exception's own message or a request's headers.
+exception class names and HTTP statuses, and the library's fixed detail of two error types. The
+approval screen and the reason line are the only places a request or Robinhood's message
+appears, and both show the gate account's number as ``{id}``. Nothing here reads a request's
+headers, or an exception's own message beyond that detail: the part an
+``UnexpectedResponseError`` adds after its URL and status, and an ``UnreadableFieldError``'s
+message. Neither holds a body, header or query value; two of those details carry a word from
+the answer, a page link's host origin and a login challenge's kind, neither of them account
+data.
 An outcome of a step that didn't run is an :class:`Outcome` whose ``ran`` says why, so the run
 reads whether a step ran from that field and never from the words.
 """
@@ -16,7 +21,7 @@ from typing import Final, cast
 
 import httpx2
 
-from greenrobin_stocks import RequestRefusedError
+from greenrobin_stocks import RequestRefusedError, UnexpectedResponseError, UnreadableFieldError
 from greenrobin_stocks._models.base import Model
 from tests.integration.report import NO_STATUS, held_fields, status_text
 
@@ -158,14 +163,13 @@ def skipped(reason: str) -> Outcome:
 
 
 def rejected(exc: BaseException) -> str:
-    """Word the outcome of an order call that raised, by class and status only.
+    """Word the outcome of an order call that raised, as :func:`error_kind` names the error.
 
     Args:
         exc: What the call raised.
 
     Returns:
-        ``rejected, <class name>, status <n>`` when ``exc.status`` is an ``int`` (not a
-        ``bool``), else ``rejected, <class name>, no status``.
+        ``rejected, <error_kind's words>``.
     """
     return f"rejected, {error_kind(exc)}"
 
@@ -177,37 +181,69 @@ def unconfirmed(exc: BaseException) -> Outcome:
         exc: What the transfer call raised.
 
     Returns:
-        ``unconfirmed, <class name>, status <n>``, or ``unconfirmed, <class name>, no
-        status``, as :func:`rejected` words them, a step not proven to have run.
+        ``unconfirmed, <error_kind's words>``, a step not proven to have run.
     """
     return Outcome(f"unconfirmed, {error_kind(exc)}", Ran.UNCONFIRMED)
 
 
 def failed(exc: BaseException) -> str:
-    """Word the outcome of a read-only step whose read raised, by class and status only.
+    """Word the outcome of a read-only step whose read raised, as :func:`error_kind` names it.
 
     Args:
         exc: What the read raised.
 
     Returns:
-        ``failed, <class name>, status <n>``, or ``failed, <class name>, no status``, as
-        :func:`rejected` words them.
+        ``failed, <error_kind's words>``.
     """
     return f"failed, {error_kind(exc)}"
 
 
 def error_kind(exc: BaseException) -> str:
-    """Name an error by its class and HTTP status only.
+    """Name an error by its class and HTTP status, and the library's fixed detail when it has one.
 
     Args:
         exc: The error.
 
     Returns:
         ``<class name>, status <n>`` when ``exc.status`` is an ``int`` (not a ``bool``),
-        else ``<class name>, no status``.
+        else ``<class name>, no status``; then ``, <detail>`` for an
+        ``UnexpectedResponseError`` whose message ends with a detail after its URL and status,
+        and for an ``UnreadableFieldError``, whose message names the model, the field's path
+        and the kind of value expected.
     """
     status = status_text(exc)
-    return f"{type(exc).__name__}, {NO_STATUS if status is None else f'status {status}'}"
+    kind = f"{type(exc).__name__}, {NO_STATUS if status is None else f'status {status}'}"
+    detail = _fixed_detail(exc)
+    return kind if detail is None else f"{kind}, {detail}"
+
+
+def _fixed_detail(exc: BaseException) -> str | None:
+    message = exc.args[0] if exc.args and isinstance(exc.args[0], str) else ""
+    if isinstance(exc, UnreadableFieldError):
+        return message or None
+    if not isinstance(exc, UnexpectedResponseError):
+        return None
+    # The message is "<phrase>: <METHOD> <redacted URL>[, status <n>][: <detail>]"; the head is
+    # rebuilt from the attributes, so the URL is never parsed.
+    head = f"{exc.method} {exc.url}" + ("" if exc.status is None else f", status {exc.status}")
+    _, found, detail = message.partition(f"{head}: ")
+    return detail if found and detail else None
+
+
+def body_keys(body: object) -> str | None:
+    """Name the keys of a JSON object body, never a value.
+
+    Args:
+        body: An answer's body, as a request error holds it.
+
+    Returns:
+        ``body keys <names>`` for a mapping, its keys in order joined by commas (``none`` for
+        an empty one); ``None`` for any other body.
+    """
+    if not isinstance(body, Mapping):
+        return None
+    keys = cast("Mapping[object, object]", body)
+    return f"body keys {', '.join(str(key) for key in keys) or 'none'}"
 
 
 def reply_shape(reply: object) -> str:
