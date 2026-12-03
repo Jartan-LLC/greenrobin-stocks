@@ -21,6 +21,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client
+from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
 from tests.conftest import API, HttpMock
 from tests.harness import FakeClock, build_client
 from tests.integration.final_gate.confirmation import CONFIRMATION_CLOSE, CONFIRMATION_OPEN
@@ -509,6 +510,7 @@ class FinalGateScenarioFactory(Protocol):
         crypto_quote: tuple[str | None, str | None] | FinalGateRefusal = (None, None),
         crypto_pair: Mapping[str, object] | None = None,
         transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
+        unified_transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | Exception = (),
     ) -> FinalGateScenario:
         """Register the scenario.
 
@@ -540,6 +542,8 @@ class FinalGateScenarioFactory(Protocol):
             transfers: The bank transfer listing, which the confirmation screen and the
                 withdrawal's read-back read; by default the withdrawal's record, made before
                 the fake clock's day.
+            unified_transfers: The login's transfer history records (``get_unified_transfers``),
+                or a refusal or a raised error at the read; empty by default.
         """
         ...
 
@@ -1313,6 +1317,7 @@ def final_gate_scenario(
         crypto_quote: tuple[str | None, str | None] | FinalGateRefusal = (None, None),
         crypto_pair: Mapping[str, object] | None = None,
         transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
+        unified_transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | Exception = (),
     ) -> FinalGateScenario:
         listed = tuple(accounts)
         posted.clear()
@@ -1363,6 +1368,12 @@ def final_gate_scenario(
             withdrawal_reply=withdrawal_reply,
             transfers=transfers,
         )
+        history = (
+            unified_transfers
+            if isinstance(unified_transfers, FinalGateRefusal | Exception)
+            else {"results": list(unified_transfers), "next": None}
+        )
+        _final_gate_reply(http, "GET", UNIFIED_TRANSFERS_URL, history)
         transfer_answers.clear()
         transfer_answers.update(answers_by_direction)
         planted += transfer_planted

@@ -69,7 +69,9 @@ step. `make check`, `make test` and `make test-integration` never run the tool.
    `SpanNotListedError` when the chart's span list doesn't list `week`, and `PointOrderError`
    when the timestamps don't strictly increase.
 7. On a re-run after a transfer was sent, decline its screen, or leave the transfers out with
-   `--only`. The confirmation screen lists the $1 transfers made today.
+   `--only`. The confirmation screen lists the $1 bank and internal transfers made today. A login
+   may make 10 internal transfers a day (`INTERNAL_TRANSFERS_A_DAY`); with none left and a
+   second account to send to, the run stops at the account reads before any order.
 
 A run places orders only in the sections its changes reach since the last passing run:
 [Which sections a run runs](#which-sections-a-run-runs) says how they are chosen.
@@ -106,7 +108,7 @@ section reads: always
 <role>: <instrument> (<why it is traded>)
 left out by --only: <sections>
 $1 internal transfer to: A<n> (<why that account>)
-today's $1 transfers: <direction> <state>, ...
+today's $1 transfers: <direction> <state>, internal <state>, A<n> to A<n>, ...
 type approve to go on; anything else stops the run with nothing sent
 ----- end of confirmation screen -----
 ```
@@ -121,7 +123,13 @@ When the transfers section runs, `$1 internal transfer to:` names the account th
 transfer sends to by its listing label, `A<n>`: the account's place in the login's account
 listing, counting from `A0`. It is the listing's default, or the first other account of type
 `individual` that isn't deactivated, and reads `none (no second individual account)` when no
-account qualifies.
+account qualifies. The transfers line lists the day's $1 bank transfers by direction and state,
+then its $1 internal transfers by state and the two accounts' labels (`unlisted` for an account
+the listing doesn't hold). The day is the New York day the run falls in, counted generously:
+from 04:00 UTC on that date for 25 hours. When the bank transfers or the transfer history
+can't be read, the line reads `not read, <exception type>, status <n>`; with a second account
+to send the internal transfer to, a failed history read stops the run at the account reads
+instead.
 
 Check before typing `approve`:
 
@@ -228,7 +236,10 @@ only when no order of the run is still open and every round trip is sold back.
     type that is neither `cash` nor `margin`, an `--account` the listing doesn't hold, or no
     single default account. In a full run it also stops on an `--xsp-option-id` contract that
     isn't on XSP, and, on a `margin` account at `option_level_3`, on an `--xsp-spread-option-id`
-    contract that isn't.
+    contract that isn't. When the transfers section runs and the login has a second account
+    to send the internal transfer to, it also stops on a transfer history read that fails and
+    when no internal transfer is left today (`stopped at account reads: no internal transfer
+    left today`).
   - Session: none.
   - Expected answer: `account reads: <type>, <options level>, <count> day trades`, for
     example `account reads: margin, option_level_3, 0 day trades`, with `no options level` when

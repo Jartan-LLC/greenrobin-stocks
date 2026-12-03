@@ -3,23 +3,24 @@
 The run shows it after the account reads and the picks, before any order or transfer. It
 names the gate account, its options level and its number masked as every screen masks it, the
 recent day-trade count, how the changes were found and each section the run runs with why it was
-chosen, each role's instrument with why the run trades it, when the transfers section runs,
-the account the $1 internal transfer goes to, by its listing label, and any $1 bank transfer
-made today, so a re-run shows the transfers an earlier run sent. The owner types the approval
-word once to go on; any other answer stops the run with nothing sent.
+chosen, each role's instrument with why the run trades it, and, when the transfers section
+runs, the account the $1 internal transfer goes to, by its listing label, and any $1 bank or
+internal transfer made in the run's day (``transfer_day.day_window``), so a re-run shows the
+transfers an earlier run sent. The owner types the approval word once to go on; any other
+answer stops the run with nothing sent.
 """
 
-import datetime
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final
 
-from greenrobin_stocks import BankTransfer
+from greenrobin_stocks import BankTransfer, UnifiedTransfer
 from tests.integration.final_gate.output import ACCOUNT_MASK, mask_account
 from tests.integration.final_gate.picks import Pick
 from tests.integration.final_gate.selection import Selection, in_order
 from tests.integration.final_gate.steps import GateSection
+from tests.integration.final_gate.transfer_day import DayWindow, in_window, internal_in
 
 CONFIRMATION_OPEN: Final = "----- confirmation screen -----"
 CONFIRMATION_CLOSE: Final = "----- end of confirmation screen -----"
@@ -34,6 +35,7 @@ INTERNAL_TO_PREFIX: Final = "$1 internal transfer to: "
 
 _DOLLAR: Final = Decimal(1)
 _UNKNOWN: Final = "unknown"
+_UNLISTED: Final = "unlisted"
 
 
 @dataclass(frozen=True)
@@ -100,31 +102,36 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
     return [CONFIRMATION_OPEN, *masked, CONFIRMATION_PROMPT, CONFIRMATION_CLOSE]
 
 
-def todays_transfers(transfers: Iterable[BankTransfer], today: datetime.date) -> str | None:
-    """Word the $1 bank transfers made today, for the confirmation screen.
+def todays_transfers(
+    bank: Iterable[BankTransfer],
+    internal: Iterable[UnifiedTransfer],
+    labels: Mapping[str, str],
+    window: DayWindow,
+) -> str | None:
+    """Word the $1 transfers made in the run's day, for the confirmation screen.
 
     Args:
-        transfers: The login's bank transfers.
-        today: Today's date, in UTC as Robinhood's timestamps are.
+        bank: The login's bank transfers.
+        internal: The login's transfer history records.
+        labels: Each listed account number's ``A<n>`` label.
+        window: The run's day, from ``transfer_day.day_window``.
 
     Returns:
-        ``<direction> <state>`` for each transfer of $1 created today, or whose creation
-        time is absent or unreadable, joined by commas; ``None`` when there is none.
+        ``<direction> <state>`` for each $1 bank transfer in the day, then ``internal <state>,
+        <from> to <to>`` for each $1 internal transfer, the accounts by their labels
+        (``unlisted`` for an account the listing doesn't hold), joined by commas; ``None``
+        when there is none. A record whose creation time is absent or unreadable counts.
     """
     found = [
         f"{transfer.direction or _UNKNOWN} {transfer.state or _UNKNOWN}"
-        for transfer in transfers
-        if transfer.amount == _DOLLAR and _maybe_on(transfer, today)
+        for transfer in bank
+        if transfer.amount == _DOLLAR and in_window(transfer.raw.get("created_at"), window)
+    ]
+    found += [
+        f"internal {record.state or _UNKNOWN}, "
+        f"{labels.get(record.originating_account_id or '', _UNLISTED)} to "
+        f"{labels.get(record.receiving_account_id or '', _UNLISTED)}"
+        for record in internal_in(internal, window)
+        if record.amount == _DOLLAR
     ]
     return ", ".join(found) if found else None
-
-
-def _maybe_on(transfer: BankTransfer, today: datetime.date) -> bool:
-    created: object = transfer.raw.get("created_at")
-    try:
-        moment = datetime.datetime.fromisoformat(str(created))
-    except ValueError:
-        return True
-    if moment.tzinfo is not None:
-        moment = moment.astimezone(datetime.UTC)
-    return moment.date() == today

@@ -50,6 +50,7 @@ from greenrobin_stocks import (
     StockOrder,
     StockPosition,
     TaxLot,
+    UnifiedTransfer,
     UnknownSymbolError,
 )
 from greenrobin_stocks._core.clock import Clock
@@ -67,6 +68,8 @@ from tests.integration.final_gate.deposit import Transferred, run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.internal_transfer import (
     NO_SECOND_ACCOUNT,
+    SecondAccount,
+    listing_labels,
     second_account,
 )
 from tests.integration.final_gate.option_reads import Contract, contract_of
@@ -190,6 +193,11 @@ from tests.integration.final_gate.steps import (
     Section,
     Step,
 )
+from tests.integration.final_gate.transfer_day import (
+    INTERNAL_TRANSFERS_A_DAY,
+    day_window,
+    internal_today,
+)
 from tests.integration.final_gate.watchlists import WatchlistSection
 from tests.integration.final_gate.withdrawal import run_withdrawal
 from tests.integration.live_login import SETUP_MESSAGE
@@ -225,6 +233,7 @@ NOT_PICKED: Final = "not picked"
 NO_XSP_OPTION: Final = "no XSP option"
 NOT_READ: Final = "not read"
 CONTROL_NOT_RESTED: Final = "the on-tick control didn't rest with its price kept"
+NO_INTERNAL_LEFT: Final = "no internal transfer left today"
 
 STOCK_ROLE: Final = "resting and penny stock"
 FRACTIONAL_ROLE: Final = "fractional stock"
@@ -406,6 +415,20 @@ class _OrderKind:
     reread: Callable[[str], _Order]
 
 
+@dataclass(frozen=True)
+class _HistoryRecords:
+    """The transfer history as read at the account reads."""
+
+    records: Sequence[UnifiedTransfer]
+
+
+@dataclass(frozen=True)
+class _HistoryNotRead:
+    """A transfer history read at the account reads that failed, with its error."""
+
+    error: Exception
+
+
 def _filled_quantity(order: _Order) -> Decimal | None:
     if isinstance(order, OptionOrder):
         return order.processed_quantity
@@ -445,6 +468,9 @@ class _Run:
         self._number = ""
         self._numbers: tuple[str, ...] = ()
         self._accounts: Sequence[Account] = ()
+        self._second: SecondAccount | None = None
+        # None when the transfers section doesn't run.
+        self._history: _HistoryRecords | _HistoryNotRead | None = None
         self._others: tuple[str, ...] = ()
         self._type = ""
         self._level: str | None = None
@@ -608,6 +634,10 @@ class _Run:
         number = account.account_number
         if number is None:
             raise _Stop(name, "no single default account")
+        # Set before the checks below, so any line they print can mask the listing's numbers.
+        listed = (other.account_number for other in accounts)
+        self._numbers = (number, *(found for found in listed if found and found != number))
+        self._others = self._numbers[1:]
         history = self._stopping(name, lambda: self._client.get_day_trades(account_number=number))
         count = day_trade_count(history)
         if count is None:
@@ -615,12 +645,38 @@ class _Run:
         self._number, self._type, self._day_trades = number, account.type, count
         self._level = account.effective_option_level
         self._accounts = accounts
-        listed = (other.account_number for other in accounts)
-        self._numbers = (number, *(found for found in listed if found and found != number))
-        self._others = self._numbers[1:]
+        self._second = second_account(accounts, number)
+        if GateSection.TRANSFERS in self._sections:
+            self._history = self._read_history()
+            self._check_internal_left(self._history)
         self._trips_allowed = stock_round_trips_allowed(account.type, count)
         level = self._level or NO_OPTIONS_LEVEL
         self._write([step_line(name, f"{account.type}, {level}, {count} day trades")])
+
+    def _read_history(self) -> _HistoryRecords | _HistoryNotRead:
+        """Read the transfer history for the daily stop and the confirmation screen."""
+        try:
+            return _HistoryRecords(self._client.get_unified_transfers())
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            return _HistoryNotRead(exc)
+
+    def _check_internal_left(self, history: _HistoryRecords | _HistoryNotRead) -> None:
+        """Stop the run when the internal transfer can't be known to have one left today.
+
+        Without a second account the internal transfer only skips, so there is nothing to
+        guard: the confirmation screen shows a failed read as ``not read``, as it does a failed
+        bank transfers read. With one, a failed read stops the run, since the count can't be
+        made, and so do :data:`INTERNAL_TRANSFERS_A_DAY` made today.
+        """
+        if self._second is None:
+            return
+        if isinstance(history, _HistoryNotRead):
+            raise _Stop(ACCOUNT_READS.name, error_kind(history.error))
+        window = day_window(self._clock.now())
+        if internal_today(history.records, window) >= INTERNAL_TRANSFERS_A_DAY:
+            raise _Stop(ACCOUNT_READS.name, NO_INTERNAL_LEFT)
 
     def _gate_account(self, accounts: Sequence[Account]) -> Account:
         named = self._arguments.account_number
@@ -692,9 +748,9 @@ class _Run:
         return given(role, named, flag) if named else default(role, value, why)
 
     def _confirm(self, picks: Sequence[Pick]) -> None:
-        selected = GateSection.TRANSFERS in self._sections
-        transfers = self._todays_transfers() if selected else None
-        internal_to = self._internal_to() if selected else None
+        history = self._history
+        transfers = None if history is None else self._todays_transfers(history)
+        internal_to = self._internal_to() if GateSection.TRANSFERS in self._sections else None
         screen = confirmation_screen(
             Confirmation(
                 self._type,
@@ -716,17 +772,21 @@ class _Run:
     def _utc_today(self) -> datetime.date:
         return datetime.datetime.fromtimestamp(self._clock.now(), datetime.UTC).date()
 
-    def _todays_transfers(self) -> str | None:
-        today = self._utc_today()
+    def _todays_transfers(self, history: _HistoryRecords | _HistoryNotRead) -> str | None:
+        if isinstance(history, _HistoryNotRead):
+            return f"{NOT_READ}, {error_kind(history.error)}"
+        window = day_window(self._clock.now())
+        labels = listing_labels(self._accounts)
         try:
-            return todays_transfers(self._client.get_bank_transfers(), today)
+            bank = self._client.get_bank_transfers()
+            return todays_transfers(bank, history.records, labels, window)
         except FullLoginRequiredError:
             raise
         except Exception as exc:
             return f"{NOT_READ}, {error_kind(exc)}"
 
     def _internal_to(self) -> str:
-        found = second_account(self._accounts, self._number)
+        found = self._second
         return f"none ({NO_SECOND_ACCOUNT})" if found is None else found.described
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:

@@ -24,6 +24,7 @@ from tests.integration.final_gate.steps import (
     Section,
     Step,
 )
+from tests.integration.final_gate.transfer_day import INTERNAL_TRANSFERS_A_DAY
 
 pytestmark = pytest.mark.unit
 
@@ -147,6 +148,7 @@ def test_the_run_sheet_gives_each_pick_threshold_as_its_constant_holds_it(thresh
     [
         ("STATE_WAIT_SECONDS", STATE_WAIT_SECONDS),
         ("HOLD_SECONDS", HOLD_SECONDS),
+        ("INTERNAL_TRANSFERS_A_DAY", INTERNAL_TRANSFERS_A_DAY),
     ],
 )
 def test_the_run_sheet_gives_each_wait_and_limit_it_names_as_its_constant_holds_it(
