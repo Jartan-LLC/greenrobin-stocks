@@ -14,6 +14,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import build
+from tests.declared_keys import assert_last_declared_fields
 from tests.options.lookups.fixtures import (
     AAPL_ID,
     CHAIN_ID,
@@ -76,6 +77,7 @@ def test_an_undeclared_chain_field_is_reachable_through_raw_only():
 
 def test_an_option_reads_every_declared_field():
     payload = option()
+    payload["synthetic_undeclared"] = "synthetic"
 
     model = build(OptionInstrument, payload)
 
@@ -97,7 +99,46 @@ def test_an_option_reads_every_declared_field():
     expires = model.expiration_datetime
     assert expires is not None
     assert expires.utcoffset() == datetime.timedelta(hours=-5)
-    assert "long_strategy_code" in model.raw
+    assert model.raw["synthetic_undeclared"] == "synthetic"
+    assert not hasattr(model, "synthetic_undeclared")
+
+
+# Each key the option declares from the live reads: the value sent, and the value read.
+OPTION_KEYS: dict[str, tuple[object, object]] = {
+    "formatted_strike_price": ("$122.56", "$122.56"),
+    "long_strategy_code": ("synthetic_long_code", "synthetic_long_code"),
+    "original_expiration_date": ("2026-01-02", datetime.date(2026, 1, 2)),
+    "short_strategy_code": ("synthetic_short_code", "synthetic_short_code"),
+}
+
+
+def test_an_option_reads_each_key_seen_set_live_with_its_kind():
+    payload = option()
+    payload.update({name: value for name, (value, _) in OPTION_KEYS.items()})
+
+    model = build(OptionInstrument, payload)
+
+    for name, (_, expected) in OPTION_KEYS.items():
+        value = getattr(model, name)
+        assert (value, type(value)) == (expected, type(expected)), name
+
+
+def test_the_keys_seen_set_live_are_the_options_last_declared_fields():
+    assert_last_declared_fields(OptionInstrument, OPTION_KEYS)
+
+
+@pytest.mark.parametrize("empty", [None, "", ...], ids=["null", "empty", "absent"])
+def test_an_options_key_seen_set_live_reads_none_when_absent_null_or_empty(empty: object):
+    payload = option()
+    for name in OPTION_KEYS:
+        del payload[name]
+        if empty is not ...:
+            payload[name] = empty
+
+    model = build(OptionInstrument, payload)
+
+    for name in OPTION_KEYS:
+        assert getattr(model, name) is None, name
 
 
 @pytest.mark.parametrize(
