@@ -21,14 +21,14 @@ is a 4xx refusal of its POST, and a line that doesn't answer the step's question
 A read-only option check places nothing: one that fails prints its failure and the run goes on.
 
 Every read and order that takes an account number gets the gate account's, apart from the
-account-filter check's one read naming a second account of the login, a GET. Each order this
-run places is cancelled, or sold back, before the next step, and a cancel names only an id
-this run recorded; a resting order is re-read first, so a fill is a round trip to unwind. An
-order counts as possibly open from the moment its approval is typed. A step that fails, or a
-chosen section whose every order step was skipped, fails the run with a closing line. The run
-prints step lines, the approval screens (through the gate), the reason line after a rejection
-Robinhood answered, each cancel's reply by its shape (``output.reply_shape``), and the closing
-lists, by step name only.
+account-filter check's one read and the internal transfer's validation read and two POSTs,
+which also name a second account of the login. Each order this run places is cancelled, or
+sold back, before the next step, and a cancel names only an id this run recorded; a resting
+order is re-read first, so a fill is a round trip to unwind. An order counts as possibly open
+from the moment its approval is typed. A step that fails, or a chosen section whose every order
+step was skipped, fails the run with a closing line. The run prints step lines, the approval
+screens (through the gate), the reason line after a rejection Robinhood answered, each cancel's
+reply by its shape (``output.reply_shape``), and the closing lists, by step name only.
 """
 
 import datetime
@@ -64,12 +64,13 @@ from tests.integration.final_gate.confirmation import (
 )
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSection
-from tests.integration.final_gate.deposit import Transferred, run_deposit
+from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.internal_transfer import (
     NO_SECOND_ACCOUNT,
     SecondAccount,
     listing_labels,
+    run_internal_transfer,
     second_account,
 )
 from tests.integration.final_gate.option_reads import Contract, contract_of
@@ -167,6 +168,7 @@ from tests.integration.final_gate.steps import (
     FRACTIONAL_ROUND_TRIP,
     GATE_SECTIONS,
     INDEX_CHAIN,
+    INTERNAL_TRANSFER,
     LIMIT_BUY,
     LIMIT_BUY_TRAILING_ZEROS,
     LIMIT_SELL,
@@ -197,6 +199,12 @@ from tests.integration.final_gate.transfer_day import (
     INTERNAL_TRANSFERS_A_DAY,
     day_window,
     internal_today,
+)
+from tests.integration.final_gate.transfer_result import (
+    GoesOn,
+    NeedsFullLogin,
+    Stops,
+    Transferred,
 )
 from tests.integration.final_gate.watchlists import WatchlistSection
 from tests.integration.final_gate.withdrawal import run_withdrawal
@@ -597,6 +605,8 @@ class _Run:
                 self._run_deposit(step)
             elif step is WITHDRAWAL:
                 self._run_withdrawal(step)
+            elif step is INTERNAL_TRANSFER:
+                self._run_internal_transfer(step)
             elif not self._run_step(step, self._runners[step]):
                 return
 
@@ -860,6 +870,12 @@ class _Run:
             raise _Skip(refusal)
 
     def check_cash(self, most: Decimal) -> None:
+        short = self.cash_short(most)
+        if short is not None:
+            raise _Skip(short)
+
+    def cash_short(self, most: Decimal) -> str | None:
+        """Why the gate account's settled cash doesn't cover ``most``; ``None`` when it does."""
         try:
             account = self._client.load_account_profile(account_number=self._number)
         except FullLoginRequiredError:
@@ -868,8 +884,7 @@ class _Run:
             settled = None
         else:
             settled = settled_cash(account)
-        if not covers(most, settled):
-            raise _Skip(CASH_SHORT)
+        return None if covers(most, settled) else CASH_SHORT
 
     def _positions(self) -> list[StockPosition]:
         return self.skip_unless_read(
@@ -1647,13 +1662,7 @@ class _Run:
             account=self._gate_account_value(),
             check_terminal=lambda: self.check_terminal(step),
         )
-        self._record_transfer(step, deposited)
-
-    def _record_transfer(self, step: Step, transferred: Transferred) -> None:
-        outcome = _outcome(transferred.outcome)
-        self._outcomes.append((step, outcome))
-        reason = transferred.reason
-        self._write([step_line(step.name, outcome), *([reason] if reason else [])])
+        self._end_transfer(step, deposited)
 
     def _run_withdrawal(self, step: Step) -> None:
         withdrawn = run_withdrawal(
@@ -1663,10 +1672,32 @@ class _Run:
             account=self._gate_account_value(),
             check_terminal=lambda: self.check_terminal(step),
         )
-        self._record_transfer(step, withdrawn)
-        if withdrawn.stop is not None:
-            raise _Stop(step.name, withdrawn.stop)
-        if withdrawn.failed:
+        self._end_transfer(step, withdrawn)
+
+    def _run_internal_transfer(self, step: Step) -> None:
+        moved = run_internal_transfer(
+            step,
+            client=self._client,
+            gate=self._gate,
+            to=self._second,
+            account=self._gate_account_value(),
+            cash_short=self.cash_short,
+            check_terminal=lambda: self.check_terminal(step),
+            clock=self._clock,
+        )
+        self._end_transfer(step, moved)
+
+    def _end_transfer(self, step: Step, transferred: Transferred) -> None:
+        """Record a transfer step's lines, then the stop or the failure it gives."""
+        outcome = transferred.outcome
+        self._outcomes.append((step, outcome))
+        reason = transferred.reason
+        self._write([step_line(step.name, outcome), *([reason] if reason else [])])
+        if isinstance(transferred.run, Stops):
+            raise _Stop(step.name, transferred.run.cause)
+        if isinstance(transferred.run, NeedsFullLogin):
+            raise transferred.run.error
+        if transferred.run is GoesOn.FAILS_RUN:
             self._failures.append(f"{FAILED_STEP}{step.name}")
 
     def _held_back(self, step: Step) -> bool:

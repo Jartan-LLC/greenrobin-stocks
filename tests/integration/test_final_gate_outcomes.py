@@ -263,6 +263,7 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         PRODUCT_LINE: RESTED,
         "$1 deposit": "sent, account matches",
         "$1 withdrawal": "sent, account matches",
+        "$1 internal transfer": "sent, read back, state completed",
         "refresh after a real 401": "renewed after the 401, pair rotated, read answered",
         "watchlist create": (
             "created, reply Watchlist, fields id, display_name; owner matches profile: yes"

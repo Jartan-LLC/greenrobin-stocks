@@ -27,7 +27,7 @@ from tests.integration.final_gate.deposit import (
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, run, run_ended
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import WITHDRAWAL, GateSection
+from tests.integration.final_gate.steps import INTERNAL_TRANSFER, WITHDRAWAL, GateSection
 from tests.integration.final_gate.withdrawal import (
     CASH_SHORT,
     NOT_FOUND,
@@ -112,7 +112,9 @@ def test_an_approved_withdrawal_is_sent_once_from_the_gate_account_and_read_back
     (screen,) = [block for block in ran.screens if f"step: {NAME}" in block]
     assert f"request: POST {FINAL_GATE_TRANSFERS}" in screen
     after = http.calls[[call.request for call in http.calls].index(sent) + 1 :]
-    assert [str(call.request.url).split("?")[0] for call in after] == [FINAL_GATE_TRANSFERS]
+    urls = [str(call.request.url).split("?")[0] for call in after]
+    assert urls[0] == FINAL_GATE_TRANSFERS
+    assert urls.count(FINAL_GATE_TRANSFERS) == 1
     assert ran.outcome(NAME) == ACCOUNT_MATCHES
     assert ran.code == 0
 
@@ -210,7 +212,7 @@ def test_a_failed_withdrawal_is_sent_once_and_only_a_refusal_counts_as_run(  # n
     ran = FinalGateRun(setup, ended.code)
     assert ran.outcome(NAME) == outcome
     following = ran.outside[ran.outside.index(f"{NAME}: {outcome}") + 1 :]
-    assert following[:1] == ([reason] if reason else [])
+    assert following[:1] == ([reason] if reason else [f"{INTERNAL_TRANSFER.name}: declined"])
     assert len(withdrawals(http)) == 1
     assert ended.code == 0
     assert (NAME not in ended.not_run) is proven

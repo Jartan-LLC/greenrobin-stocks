@@ -1,14 +1,14 @@
 """Everything the final-gate tool prints: step lines, the approval screen and the reason line.
 
 A step line holds a step's name and its outcome in the live suite's report terms: kinds, exception
-class names and HTTP statuses, and the library's fixed detail of two error types. The approval
-screen and the reason line are the only places a request or Robinhood's message appears, and both
-mask every account number the login's listing holds: the gate account's as ``{id}``, any other as
-``{other}``. Nothing here reads a request's headers, or an exception's own message beyond that
-detail: the part an ``UnexpectedResponseError`` adds after its URL and status, and an
-``UnreadableFieldError``'s message. Neither holds a body, header or query value; two of those
-details carry a word from the answer, a page link's host origin and a login challenge's kind,
-neither of them account data.
+class names and HTTP statuses, the library's fixed detail of two error types, and the key names,
+never the values, of an ``UnexpectedResponseError``'s JSON object body. The approval screen and the
+reason line are the only places a request or Robinhood's message appears, and both mask every
+account number the login's listing holds: the gate account's as ``{id}``, any other as ``{other}``.
+Nothing here reads a request's headers, or an exception's own message beyond that detail: the part
+an ``UnexpectedResponseError`` adds after its URL and status, and an ``UnreadableFieldError``'s
+message. Neither holds a body, header or query value; two of those details carry a word from the
+answer, a page link's host origin and a login challenge's kind, neither of them account data.
 
 An outcome of a step that didn't run is an :class:`Outcome` whose ``ran`` says why, so the run
 reads whether a step ran from that field and never from the words.
@@ -47,8 +47,8 @@ class Ran(enum.Enum):
     RULED_OUT = "ruled out"
     """The account's kind rules it out: an account takes one crypto path or the other."""
     UNCONFIRMED = "unconfirmed"
-    """Its transfer may have been sent, but no answer of Robinhood's showed whether it was
-    made."""
+    """Its transfer may have been made, but no answer of Robinhood's showed that it was, or,
+    for the internal transfer, that it completed."""
     UNANSWERED = "unanswered"
     """It sent a request, and Robinhood's answer leaves the step's question open."""
 
@@ -140,9 +140,17 @@ class GateAccount:
     type: str
     others: tuple[str, ...]
 
-    def screen(self, step: str) -> Screen:
+    def screen(self, step: str, notes: tuple[str, ...] = ()) -> Screen:
         """Give the approval screen of a step that places no order: no cost, nothing to cancel."""
-        return Screen(step, self.type, self.number, None, cancel_at_once=False, others=self.others)
+        return Screen(
+            step,
+            self.type,
+            self.number,
+            None,
+            cancel_at_once=False,
+            others=self.others,
+            notes=notes,
+        )
 
 
 @dataclass(frozen=True)
@@ -286,6 +294,28 @@ def body_keys(body: object) -> str | None:
         return None
     keys = cast("Mapping[object, object]", body)
     return f"body keys {', '.join(str(key) for key in keys) or 'none'}"
+
+
+def error_with_body_keys(exc: BaseException) -> str:
+    """Name an error by its class, its status and its JSON object body's keys.
+
+    The internal transfer's step line names an error so. Unlike :func:`error_kind`, it gives no
+    status for an error without one and no detail, and names an ``UnexpectedResponseError``'s
+    JSON object body by its keys (:func:`body_keys`).
+
+    Args:
+        exc: The error.
+
+    Returns:
+        ``<class name>[, status <n>][, body keys <names>]``.
+    """
+    status = status_text(exc)
+    keys = body_keys(exc.body) if isinstance(exc, UnexpectedResponseError) else None
+    return ", ".join(
+        part
+        for part in (type(exc).__name__, None if status is None else f"status {status}", keys)
+        if part is not None
+    )
 
 
 def reply_shape(reply: object) -> str:

@@ -32,6 +32,7 @@ from tests.integration.final_gate.output import (
 )
 from tests.integration.final_gate.safeguards import is_refusal
 from tests.integration.final_gate.steps import Step
+from tests.integration.final_gate.transfer_result import Transferred
 
 DEPOSIT_AMOUNT: Final = Decimal(1)
 """The deposit's amount in dollars, which the library sends as ``amount=1``."""
@@ -114,25 +115,6 @@ def routing_unproven(link: BankAccount, account_number: str) -> str | None:
     return LINKED_TO_GATE_ACCOUNT if linked == account_number else None
 
 
-@dataclass(frozen=True)
-class Transferred:
-    """How a transfer step ended, and what that means for the run.
-
-    Attributes:
-        outcome: The step's outcome, which its step line words.
-        reason: The reason line after a refusal Robinhood answered; ``None`` otherwise.
-        failed: Whether the step failed: for the withdrawal, the transfers not read back,
-            the record not among them, or the record naming no account.
-        stop: The stop's cause when the withdrawal's record names another account; ``None``
-            otherwise.
-    """
-
-    outcome: str | Outcome
-    reason: str | None = None
-    failed: bool = False
-    stop: str | None = None
-
-
 def transfer_error(exc: Exception, account: GateAccount) -> Transferred:
     """Give how a transfer ended whose call raised after its approval.
 
@@ -147,7 +129,7 @@ def transfer_error(exc: Exception, account: GateAccount) -> Transferred:
         ``unconfirmed`` and the step doesn't count as run. The reason line follows when
         Robinhood sent one.
     """
-    outcome = rejected(exc) if is_refusal(exc) else unconfirmed(exc)
+    outcome = Outcome(rejected(exc)) if is_refusal(exc) else unconfirmed(exc)
     return Transferred(outcome, reason_line(exc, account.number, account.others))
 
 
@@ -248,4 +230,4 @@ def run_deposit(
         raise
     except Exception as exc:
         return transfer_error(exc, account)
-    return Transferred(deposit_outcome(record, account.number))
+    return Transferred(Outcome(deposit_outcome(record, account.number)))

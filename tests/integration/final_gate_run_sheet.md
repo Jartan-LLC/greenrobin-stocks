@@ -6,9 +6,10 @@ answer, and what to do after a stop. The last three sections cover two live-test
 
 The tool places real orders on the owner's Robinhood account and moves real money: run it only
 with the owner present. Each order, each watchlist write, the deposit and the withdrawal show
-their exact request on an approval screen first, and the refresh after a real 401 shows the
-call it makes. Nothing is sent until the owner types `approve`; any other answer declines that
-step. `make check`, `make test` and `make test-integration` never run the tool.
+their exact request on an approval screen first, the $1 internal transfer shows each of its two
+requests on a screen of its own, and the refresh after a real 401 shows the call it makes.
+Nothing is sent until the owner types `approve`; any other answer declines that step.
+`make check`, `make test` and `make test-integration` never run the tool.
 
 ## Before you start
 
@@ -33,7 +34,9 @@ step. `make check`, `make test` and `make test-integration` never run the tool.
    linked to: pass that other account with `--account`. Only then does a transfer prove that
    `account_id` routes the money; with the link's own account, it proves only that Robinhood
    accepts the form, so the tool skips it. The withdrawal also needs $1 of the gate account's
-   cash both available for withdrawal and settled.
+   cash both available for withdrawal and settled. The $1 internal transfer needs the gate
+   account itself of type `individual`, a second listed account of type `individual` that
+   isn't deactivated, and $1 of settled cash on the gate account; it needs no bank link.
 4. Check the account can cover the steps:
    - Each buy needs settled cash that covers the most it can cost, read just before it;
      otherwise it is skipped.
@@ -642,6 +645,59 @@ only when no order of the run is still open and every round trip is sold back.
     - Skipped as the deposit is without a usable link, and with
       `skipped, cash available for withdrawal short of $1` or
       `skipped, withdrawable cash not read`.
+- $1 internal transfer — one $1 transfer from the gate account to a second account of the
+  login through `transfer_funds_between_accounts`, after the withdrawal.
+  - Purpose: confirms that Robinhood moves cash between two of the login's accounts, from
+    the account sent as `from_account_number` to the one sent as `to_account_number`.
+  - Safeguard:
+    - The second account is the one the confirmation screen names, `A<n>`, its place in the
+      account listing; without one, `skipped, no second individual account`. Settled cash on
+      the gate account must cover $1; otherwise `skipped, settled cash short`.
+    - The library reads the listing, the accounts offered for transfers and Robinhood's
+      validation of the transfer, then sends two POSTs with the same body. Each POST shows on
+      a screen of its own, with the line `to: A<n> (<why that account>)`, the gate account as
+      `{id}` and the second account as `{other}`. Each is sent only on the typed approval, and
+      once. The tool never resends either, after a 401 either.
+    - Afterwards the tool reads the transfer history and finds the transfer's record by its
+      id. A `pending` record is read again for up to 60 seconds (`READ_BACK_SECONDS`).
+  - Session: any.
+  - Expected answer: `$1 internal transfer: sent, read back, state completed`, the record
+    naming the gate account as the sender and the second account as the receiver. Otherwise:
+    - `sent, read back, state <word>` (`none` when the record has no state): the transfer
+      was made but didn't complete while the tool read it, such as one sent after the day's
+      cutoff. It counts as `unconfirmed`: read the app's transfer history before a re-run.
+    - `sent, accounts differ`: the record doesn't name the gate account as the sender and the
+      second account as the receiver: it names another account, the two the wrong way round,
+      or no account. The run stops at once with `stopped at $1 internal transfer: the
+      transfer's record doesn't name the gate account as sender and the second account as
+      receiver`.
+    - `sent, amount differs`: the record gives another amount than the $1 sent, or none. The
+      run stops at once with `stopped at $1 internal transfer: the transfer's record doesn't
+      show the $1 sent`.
+    - `sent, not read back, UnreadableFieldError; check the app's history`: the transfer
+      history holds a value the library can't read, which may be this transfer's own. The run
+      stops at once with `stopped at $1 internal transfer: the transfer history holds a value
+      the library can't read`.
+    - `sent, not read back, FullLoginRequiredError; check the app's history`: the stored
+      session couldn't be renewed after the transfer was sent. The run stops at once with the
+      setup command to run; read the app's transfer history before a re-run.
+    - `sent, no record; check the app's history`, or for any other failed read `sent, not read
+      back, <exception type>, status <n>; check the app's history`: the step and the run fail,
+      since the transfer was sent and its record isn't shown.
+    - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx
+      refusal, which leaves the step's question open. If the reason names a verification
+      workflow, don't approve it in the app; read the app's transfer history before any
+      re-run.
+    - `unconfirmed, <exception type>[, status <n>][, body keys <names>]`: any other failure
+      after the first approval, such as a 5xx answer, a timeout, or an answer the library
+      can't use, named by its keys only. The transfer may have been made: read the app's
+      transfer history before a re-run.
+    - `skipped, not sent, <exception type>[, status <n>][, body keys <names>]`: a read before
+      the first screen failed, the validation didn't accept the transfer, or the library
+      refused an account, such as one not offered for transfers; nothing was sent.
+    - `declined after pre_create`: you declined the second screen, so the transfer itself
+      wasn't sent. The first request had gone out. pre_create makes no record of its own in
+      the transfer history; read the app's transfer history before a re-run all the same.
 - XSP buy limit — one contract of `--xsp-option-id`, a buy limit by option id through
   `order_buy_option_limit_by_id`, far below the market, the first XSP order.
   - Purpose: the live proof of #83, orders on index options such as XSP, here by option id.
@@ -786,7 +842,9 @@ safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
      `renamed`.
 2. After any deposit or withdrawal line other than `sent, account matches`, `declined` or a
    skip, read the bank transfers in the app before any new transfer: the transfer may have
-   been made.
+   been made. After any internal transfer line other than `sent, read back, state completed`,
+   `declined` or a skip, `declined after pre_create` included, read the app's transfer history
+   the same way.
 3. Re-run only once everything is unwound. On a re-run after a transfer was sent, decline its
    screen or leave the transfers out with `--only`.
 
@@ -856,7 +914,8 @@ by its flag.
 - `--crypto-pair`: the crypto pair's asset code.
 - `--account`: the gate account's number. Without it the gate account is the one the account
   listing marks as default. Every read and order that takes an account number names the gate
-  account, and the deposit goes into it.
+  account, and the deposit goes into it. The internal transfer also names its second account,
+  shown as `{other}`.
 - `--only SECTION`: run only this section's steps, whatever changed; repeat it per section.
   The sections are `stock-orders`, `option-orders`, `crypto`, `crypto-trading-api`,
   `transfers`, `products`, `session`, `watchlists` and `reads`; the read-only checks run either

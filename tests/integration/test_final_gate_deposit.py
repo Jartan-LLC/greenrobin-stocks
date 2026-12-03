@@ -132,10 +132,14 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
 ) -> Ran:
     """Run the transfers, the deposit's link and reply given, other sections' steps unscreened."""
     overrides.setdefault("bank_links", [FINAL_GATE_BANK_LINK])
-    # No withdrawable cash, so the withdrawal after the deposit skips unscreened.
+    # No withdrawable cash, so the withdrawal after the deposit skips unscreened, and no
+    # account typed individual, so the internal transfer after it finds no second account.
     overrides.setdefault(
         "accounts",
-        tuple(dataclasses.replace(account, withdrawable=None) for account in FINAL_GATE_ACCOUNTS),
+        tuple(
+            dataclasses.replace(account, withdrawable=None, brokerage_account_type="joint")
+            for account in FINAL_GATE_ACCOUNTS
+        ),
     )
     symbols = (
         FINAL_GATE_STOCK,
@@ -537,14 +541,15 @@ def test_usable_link_needs_exactly_one_linked_verified_link_with_a_url() -> None
     assert usable_link([bank(url=None)]) is None
 
 
-def test_steps_hold_the_deposit_row_once_then_the_withdrawal_then_the_xsp_buy() -> None:
+def test_steps_hold_the_deposit_row_once_then_the_withdrawal_and_the_internal_transfer() -> None:
     names = [step.name for step in STEPS]
 
     assert names.count(STEP_NAME) == 1
     row = STEPS[names.index(STEP_NAME)]
     assert (row.section, row.session) == (Section.TRANSFERS, Session.NONE)
     assert names.index("$1 withdrawal") == names.index(STEP_NAME) + 1
-    assert names.index(XSP_NAME) == names.index(STEP_NAME) + 2
+    assert names.index("$1 internal transfer") == names.index(STEP_NAME) + 2
+    assert names.index(XSP_NAME) == names.index(STEP_NAME) + 3
 
 
 def test_the_deposit_line_follows_the_product_line_and_comes_before_the_xsp_buys(

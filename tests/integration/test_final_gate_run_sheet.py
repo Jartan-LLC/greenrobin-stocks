@@ -12,11 +12,13 @@ from pathlib import Path
 import pytest
 
 from tests.integration.final_gate.command import parse_arguments
+from tests.integration.final_gate.internal_transfer import READ_BACK_SECONDS
 from tests.integration.final_gate.picks import COST_CAP, DAYS_OUT, MIN_BID
 from tests.integration.final_gate.safeguards import STOP_TICKS
 from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
 from tests.integration.final_gate.steps import (
     DEPOSIT,
+    INTERNAL_TRANSFER,
     PRODUCT_ORDER,
     STEPS,
     WITHDRAWAL,
@@ -108,8 +110,9 @@ def test_the_transfers_sit_between_the_product_step_and_the_closing_xsp_orders()
     deposit = names.index(DEPOSIT.name)
     assert names[deposit - 1] == PRODUCT_ORDER.name
     assert names[deposit + 1] == WITHDRAWAL.name
-    assert names[deposit + 2] == XSP_BUY.name
-    assert names[deposit + 2 :] == [step.name for step in STEPS if step.section is Section.XSP]
+    assert names[deposit + 2] == INTERNAL_TRANSFER.name
+    assert names[deposit + 3] == XSP_BUY.name
+    assert names[deposit + 3 :] == [step.name for step in STEPS if step.section is Section.XSP]
 
 
 def test_a_section_appended_after_the_steps_changes_no_step() -> None:
@@ -149,6 +152,7 @@ def test_the_run_sheet_gives_each_pick_threshold_as_its_constant_holds_it(thresh
         ("STATE_WAIT_SECONDS", STATE_WAIT_SECONDS),
         ("HOLD_SECONDS", HOLD_SECONDS),
         ("INTERNAL_TRANSFERS_A_DAY", INTERNAL_TRANSFERS_A_DAY),
+        ("READ_BACK_SECONDS", READ_BACK_SECONDS),
     ],
 )
 def test_the_run_sheet_gives_each_wait_and_limit_it_names_as_its_constant_holds_it(

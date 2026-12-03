@@ -1,21 +1,73 @@
-"""The final gate's $1 internal transfer: the second account it names, and its listing label.
+"""The final gate's $1 internal transfer: one $1 move from the gate account to a second account.
 
-The second account is the listing's default, when it isn't the gate account, is an
-``individual`` account and isn't deactivated; otherwise the first other listed account that
-passes the same check. Screens never show its number: they name it by its listing label,
-``A<n>``, its place in ``get_all_accounts()``'s order counting from ``A0``.
+The second account is the one :func:`second_account` chooses. Screens never show its number:
+they name it by its listing label (:func:`listing_labels`).
+
+``transfer_funds_between_accounts`` sends reads, then two POSTs with the same body; the gate
+asks about each POST on its own screen and refuses any resend. Which line the step gives
+depends on how far the window got and what the call raised: a 4xx refusal is a line whose
+question stays open, any other failure before the first approval sends nothing, and any other
+failure after it leaves the transfer possibly made (``unconfirmed``). A line names an error as
+:func:`error_with_body_keys` does. After create, the transfer's record is read back by its id;
+:func:`_read_back` gives which reads answer the step, fail it or stop the run.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Final
 
-from greenrobin_stocks import Account
+from greenrobin_stocks import (
+    Account,
+    Client,
+    FullLoginRequiredError,
+    UnifiedTransfer,
+    UnreadableFieldError,
+)
+from greenrobin_stocks._core.clock import Clock
+from tests.integration.final_gate.gate import Armed, Declined, Gate
+from tests.integration.final_gate.output import (
+    DECLINED,
+    GateAccount,
+    Outcome,
+    Ran,
+    error_with_body_keys,
+    reason_line,
+    skipped,
+)
+from tests.integration.final_gate.safeguards import is_refusal
+from tests.integration.final_gate.steps import POLL_SECONDS, Step
+from tests.integration.final_gate.transfer_result import (
+    GoesOn,
+    NeedsFullLogin,
+    Stops,
+    Transferred,
+)
 
 INDIVIDUAL: Final = "individual"
 DEFAULT_WHY: Final = "the listing's default"
 OTHER_WHY: Final = "the first other individual account"
 NO_SECOND_ACCOUNT: Final = "no second individual account"
+NOT_GATE_TO_SECOND: Final = (
+    "the transfer's record doesn't name the gate account as sender "
+    "and the second account as receiver"
+)
+"""The stop's cause when the record read back doesn't name the two accounts sent, in their roles:
+another account, the two the wrong way round, or no account at all."""
+
+AMOUNT: Final = Decimal(1)
+NOT_ONE_DOLLAR: Final = "the transfer's record doesn't show the $1 sent"
+"""The stop's cause when the record read back gives another amount, or none."""
+HISTORY_UNREADABLE: Final = "the transfer history holds a value the library can't read"
+"""The stop's cause when the history read after the transfer raises ``UnreadableFieldError``: the
+transfer's own record may be the one, so its amount and accounts aren't shown."""
+COMPLETED: Final = "completed"
+"""The one record state that shows the transfer was made."""
+PENDING: Final = "pending"
+READ_BACK_SECONDS: Final = 60
+"""How long a ``pending`` record is read again before the step words what it found."""
+CHECK_HISTORY: Final = "check the app's history"
+DECLINED_AFTER_PRE_CREATE: Final = Outcome("declined after pre_create", Ran.DECLINED)
 
 
 @dataclass(frozen=True)
@@ -88,3 +140,138 @@ def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccou
         if other is not None:
             return other
     return None
+
+
+def run_internal_transfer(  # noqa: PLR0913 -- the run's collaborators the step needs
+    step: Step,
+    *,
+    client: Client,
+    gate: Gate,
+    to: SecondAccount | None,
+    account: GateAccount,
+    cash_short: Callable[[Decimal], str | None],
+    check_terminal: Callable[[], None],
+    clock: Clock,
+) -> Transferred:
+    """Run the internal transfer step: $1 to the second account, then its record read back.
+
+    Args:
+        step: The internal transfer's row of the step table.
+        client: The run's client, every non-GET request through ``gate``.
+        gate: The approval gate.
+        to: The account the $1 goes to, as :func:`second_account` chose it; ``None`` when
+            none passes its check.
+        account: The gate account, the account the $1 leaves, which the approval screens and
+            the reason line show.
+        cash_short: The run's check that settled cash covers an amount: why it doesn't, or
+            ``None`` when it does.
+        check_terminal: The run's first-arm check that its input is a terminal.
+        clock: The run's clock, for the read-back's wait.
+
+    Returns:
+        How the step ended. The transfer method is called at most once, whatever happens.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed before create is answered; the
+            run stops on it. Once create is answered, the step's ``run`` is
+            :class:`NeedsFullLogin` instead, so its line says the $1 was sent.
+    """
+    if to is None:
+        return Transferred(skipped(NO_SECOND_ACCOUNT))
+    short = cash_short(AMOUNT)
+    if short is not None:
+        return Transferred(skipped(short))
+    check_terminal()
+    screen = account.screen(step.name, notes=(f"to: {to.described}",))
+    window: Armed | None = None
+    try:
+        with gate.armed(screen, resend=False, approvals=2) as window:
+            made = client.transfer_funds_between_accounts(
+                AMOUNT, from_account_number=account.number, to_account_number=to.number
+            )
+    except Declined:
+        return Transferred(DECLINED_AFTER_PRE_CREATE if _approved(window) else DECLINED)
+    except FullLoginRequiredError:
+        raise
+    except Exception as exc:
+        return _failed(exc, window, account)
+    try:
+        return _read_back(
+            client, str(made.transfer_id), sender=account.number, receiver=to.number, clock=clock
+        )
+    except FullLoginRequiredError as exc:
+        return Transferred(Outcome(_not_read_back(exc)), run=NeedsFullLogin(exc))
+
+
+def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
+    """How the step ended when the transfer call raised ``exc`` in or after ``window``."""
+    if is_refusal(exc):
+        outcome = Outcome(f"rejected, {error_with_body_keys(exc)}", Ran.UNANSWERED)
+        return Transferred(outcome, reason_line(exc, account.number, account.others))
+    if not _approved(window):
+        return Transferred(skipped(f"not sent, {error_with_body_keys(exc)}"))
+    return Transferred(Outcome(f"unconfirmed, {error_with_body_keys(exc)}", Ran.UNCONFIRMED))
+
+
+def _approved(window: Armed | None) -> bool:
+    """Whether the window let a request out: from then on the transfer may have been made."""
+    return window is not None and window.approved is not None
+
+
+def _read_back(
+    client: Client, transfer_id: str, *, sender: str, receiver: str, clock: Clock
+) -> Transferred:
+    """Read the transfer's record back by its id, again while it is ``pending``.
+
+    Each read is checked in this order, the first that holds deciding: a history not read
+    (a stop when the library can't read a value, a failure otherwise), no record with the id
+    (a failure), a record not naming ``sender`` then ``receiver`` (a stop), then an amount other
+    than $1 (a stop); so a record wrong in both accounts and amount reads ``accounts differ``.
+    A record that passes is read again while ``pending``, for up to :data:`READ_BACK_SECONDS`;
+    only ``completed`` answers the step.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed; the caller words the step's line.
+    """
+    deadline = clock.now() + READ_BACK_SECONDS
+    while True:
+        try:
+            records = client.get_unified_transfers()
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            unreadable = isinstance(exc, UnreadableFieldError)
+            run = Stops(HISTORY_UNREADABLE) if unreadable else GoesOn.FAILS_RUN
+            return Transferred(Outcome(_not_read_back(exc)), run=run)
+        record = _with_id(records, transfer_id)
+        if record is None:
+            return Transferred(Outcome(f"sent, no record; {CHECK_HISTORY}"), run=GoesOn.FAILS_RUN)
+        mismatch = _mismatch(record, sender=sender, receiver=receiver)
+        if mismatch is not None:
+            return mismatch
+        if record.state != PENDING or clock.now() >= deadline:
+            ran = Ran.YES if record.state == COMPLETED else Ran.UNCONFIRMED
+            return Transferred(Outcome(f"sent, read back, state {record.state or 'none'}", ran))
+        clock.sleep(POLL_SECONDS)
+
+
+def _not_read_back(exc: Exception) -> str:
+    """The step's words when the history read after the transfer raised ``exc``."""
+    return f"sent, not read back, {error_with_body_keys(exc)}; {CHECK_HISTORY}"
+
+
+def _mismatch(record: UnifiedTransfer, *, sender: str, receiver: str) -> Transferred | None:
+    """How the step ends on a record that doesn't show the $1 sent; ``None`` when it does."""
+    if record.originating_account_id != sender or record.receiving_account_id != receiver:
+        return Transferred(Outcome("sent, accounts differ"), run=Stops(NOT_GATE_TO_SECOND))
+    # The record's currency isn't checked: no read has recorded the value an internal
+    # transfer's record carries there, and a wrong guess would stop a live run after the money
+    # moved.
+    if record.amount != AMOUNT:
+        return Transferred(Outcome("sent, amount differs"), run=Stops(NOT_ONE_DOLLAR))
+    return None
+
+
+def _with_id(records: Sequence[UnifiedTransfer], transfer_id: str) -> UnifiedTransfer | None:
+    """The first record whose id is ``transfer_id``, compared exactly, as the account ids are."""
+    return next((record for record in records if record.id == transfer_id), None)

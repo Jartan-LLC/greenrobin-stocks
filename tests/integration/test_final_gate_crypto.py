@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, CryptoOrder, RequestRefusedError
+from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -37,7 +38,13 @@ from tests.integration.final_gate.run import (
 )
 from tests.integration.final_gate.safeguards import Session
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
-from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection, Section
+from tests.integration.final_gate.steps import (
+    GATE_SECTIONS,
+    INTERNAL_TRANSFER,
+    STEPS,
+    GateSection,
+    Section,
+)
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
@@ -647,10 +654,10 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert code == STOP_EXIT
 
 
-FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 1 + 3
+FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 2 + 1 + 3
 """The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
-account check, the deposit, the withdrawal and the single-leg XSP orders; the spreads skip on
-the cash account."""
+account check, the deposit, the withdrawal, the internal transfer's two and the single-leg XSP
+orders; the spreads skip on the cash account."""
 NOT_LEVEL_3 = "skipped, gate account not margin at option_level_3 (cash, option_level_2)"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
@@ -684,6 +691,7 @@ def expected_full_run() -> list[str]:
         "product order": "skipped, no product step",
         DEPOSIT: "sent, account matches",
         WITHDRAWAL: "sent, account matches",
+        INTERNAL_TRANSFER.name: "sent, read back, state completed",
         **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
         **dict.fromkeys(FINAL_GATE_SPREAD_KEYS, NOT_LEVEL_3),
         **FINAL_GATE_READ_OUTCOMES,
@@ -714,8 +722,8 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     assert ran.outside == expected_full_run()
     assert ran.code == 0
     assert ran.setup.stdin.read() == ""
-    # One order request per order, one cancel per resting order, one deposit and one
-    # withdrawal, nothing else
+    # One order request per order, one cancel per resting order, one deposit, one withdrawal
+    # and the internal transfer's two POSTs, nothing else
     later_xsp = [key for key in FINAL_GATE_XSP_KEYS if key not in FINAL_GATE_SPREAD_KEYS]
     resting = (*FINAL_GATE_RESTING_KEYS, *later_xsp)
     for key in (*resting, *FINAL_GATE_TRIP_KEYS):
@@ -724,8 +732,10 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     assert sorted(cancelled_ids(http)) == sorted(resting_ids)
     transfers = [r for r in non_gets(http) if str(r.url) == FINAL_GATE_TRANSFERS]
     assert len(transfers) == 2
+    internal = [r for r in non_gets(http) if str(r.url) in (PRE_CREATE_URL, CREATE_URL)]
+    assert len(internal) == 2
     orders = len(resting) + len(FINAL_GATE_TRIP_KEYS)
-    assert len(non_gets(http)) == orders + len(resting) + len(transfers)
+    assert len(non_gets(http)) == orders + len(resting) + len(transfers) + len(internal)
     assert crypto_orders(http) == []
     # Each round trip's sell is exactly its buy's filled quantity
     for trip, filled in _FILLED_BY_TRIP.items():
@@ -763,9 +773,13 @@ PLANTED_RUNS = [
     pytest.param(
         {"crypto_account": True, "answers": {LIMIT: refusal(REFUSED_FIELD)}}, id="crypto-rejection"
     ),
-    pytest.param({"crypto_only": False, "typed": APPROVE * 20}, id="full-run"),
+    pytest.param({"crypto_only": False, "typed": APPROVE * FULL_RUN_APPROVALS}, id="full-run"),
     pytest.param(
-        {"crypto_only": False, "typed": APPROVE * 20, "answers": {XSP: refusal(REFUSED_FIELD)}},
+        {
+            "crypto_only": False,
+            "typed": APPROVE * FULL_RUN_APPROVALS,
+            "answers": {XSP: refusal(REFUSED_FIELD)},
+        },
         id="full-run-xsp-rejected",
     ),
 ]

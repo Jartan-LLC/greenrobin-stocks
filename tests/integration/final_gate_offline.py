@@ -22,6 +22,12 @@ import pytest
 
 from greenrobin_stocks import Client
 from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
+from greenrobin_stocks._banking._internal_transfers.routine import (
+    CREATE_URL,
+    PRE_CREATE_URL,
+    TRANSFER_ACCOUNTS_URL,
+    VALIDATION_URL,
+)
 from tests.conftest import API, HttpMock
 from tests.harness import FakeClock, build_client
 from tests.integration.final_gate.confirmation import CONFIRMATION_CLOSE, CONFIRMATION_OPEN
@@ -246,6 +252,7 @@ class FinalGateAccount:
             reads.
         withdrawable: Its cash available for withdrawal, as sent.
         effective_option_level: Its options level in effect, as sent.
+        deactivated: Its deactivated marker, as sent.
     """
 
     number: str
@@ -260,6 +267,7 @@ class FinalGateAccount:
     brokerage_account_type: str | None = "individual"
     withdrawable: str | None = "25.00"
     effective_option_level: str | None = None
+    deactivated: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -275,6 +283,11 @@ FinalGateAnswer = Mapping[str, object] | FinalGateRefusal | Exception
 
 FinalGateDepositReply = FinalGateAnswer | str
 """The deposit's answer: as ``FinalGateAnswer``, or text, a 201 whose raw body it is."""
+
+FinalGateRecordRead = Mapping[str, object] | Sequence[Mapping[str, object]] | None
+"""One read of the transfer history after the internal transfer's create: fields over the
+transfer's record, several such for as many records with its id, in order, or ``None`` for no
+record of it (``FinalGateScenarioFactory.__call__``'s ``internal_readback``)."""
 
 FinalGateQuote = tuple[str | None, str | None] | FinalGateRefusal | None
 """A symbol's quote: its bid and ask, a refusal of its reads, or ``None`` for no quote
@@ -511,6 +524,14 @@ class FinalGateScenarioFactory(Protocol):
         crypto_pair: Mapping[str, object] | None = None,
         transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
         unified_transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | Exception = (),
+        transfer_accounts: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
+        transfer_validation: FinalGateAnswer | None = None,
+        pre_create_reply: FinalGateAnswer | None = None,
+        create_reply: FinalGateAnswer | None = None,
+        internal_readback: Sequence[FinalGateRecordRead]
+        | FinalGateRefusal
+        | Exception
+        | None = None,
     ) -> FinalGateScenario:
         """Register the scenario.
 
@@ -544,6 +565,19 @@ class FinalGateScenarioFactory(Protocol):
                 the fake clock's day.
             unified_transfers: The login's transfer history records (``get_unified_transfers``),
                 or a refusal or a raised error at the read; empty by default.
+            transfer_accounts: Replaces the accounts offered for transfers between accounts,
+                by default each listed account as a brokerage account whose ``account_id`` is
+                its number; or a refusal of the read.
+            transfer_validation: Replaces the internal transfer's validation answer, by
+                default ``isSuccess`` true.
+            pre_create_reply: Replaces the internal transfer's pre-create answer, by default
+                an empty action list.
+            create_reply: Fields over the internal transfer's create answer, which by default
+                gives the sent ``id`` as its ``transfer_id``; or a refusal or a raised error.
+            internal_readback: The history's reads after create, in order, the last
+                repeating, each a ``FinalGateRecordRead``; or a refusal or a raised error at
+                every read. By default one record of the sent transfer, ``completed``, after
+                ``unified_transfers``' records.
         """
         ...
 
@@ -720,6 +754,7 @@ def _final_gate_accounts(  # noqa: PLR0913 -- the account answers a scenario var
             "unsettled_funds": account.unsettled_funds,
             "cash_available_for_withdrawal": account.withdrawable,
             "effective_option_level": account.effective_option_level,
+            "deactivated": account.deactivated,
         }
         for account in listed
     ]
@@ -1132,6 +1167,113 @@ def _final_gate_transfer_reply(http: HttpMock, answer: FinalGateDepositReply) ->
         _final_gate_reply(http, "POST", FINAL_GATE_TRANSFERS, answer)
 
 
+@dataclass(frozen=True)
+class _FinalGateInternal:
+    """The internal transfer's answers from create on: create's, then the history's."""
+
+    history: Sequence[Mapping[str, object]]
+    create_reply: FinalGateAnswer | None
+    readback: Sequence[FinalGateRecordRead] | FinalGateRefusal | Exception | None
+
+
+def _final_gate_internal(  # noqa: PLR0913 -- one answer per request of the transfer
+    http: HttpMock,
+    listed: Sequence[FinalGateAccount],
+    *,
+    unified_transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | Exception,
+    transfer_accounts: Sequence[Mapping[str, object]] | FinalGateRefusal | None,
+    validation: FinalGateAnswer | None,
+    pre_create: FinalGateAnswer | None,
+    create_reply: FinalGateAnswer | None,
+    readback: Sequence[FinalGateRecordRead] | FinalGateRefusal | Exception | None,
+) -> _FinalGateInternal:
+    """Plant the transfer history's first read and the internal transfer's answers up to
+    pre-create; give what create and the reads after it answer."""
+    history = (
+        unified_transfers
+        if isinstance(unified_transfers, FinalGateRefusal | Exception)
+        else {"results": list(unified_transfers), "next": None}
+    )
+    _final_gate_reply(http, "GET", UNIFIED_TRANSFERS_URL, history)
+    offered = (
+        transfer_accounts
+        if isinstance(transfer_accounts, FinalGateRefusal)
+        else {
+            "results": list(
+                transfer_accounts
+                if transfer_accounts is not None
+                else [
+                    {"account_number": account.number, "account_id": account.number, "type": "rhs"}
+                    for account in listed
+                ]
+            ),
+            "next": None,
+        }
+    )
+    _final_gate_reply(http, "GET", TRANSFER_ACCOUNTS_URL, offered)
+    _final_gate_reply(
+        http, "GET", VALIDATION_URL, {"isSuccess": True} if validation is None else validation
+    )
+    _final_gate_reply(
+        http,
+        "POST",
+        PRE_CREATE_URL,
+        {"pre_transfer_actions": []} if pre_create is None else pre_create,
+    )
+    earlier = (
+        () if isinstance(unified_transfers, FinalGateRefusal | Exception) else unified_transfers
+    )
+    return _FinalGateInternal(earlier, create_reply, readback)
+
+
+def _final_gate_transfer_post(
+    http: HttpMock,
+    request: httpx2.Request,
+    by_direction: Mapping[str, FinalGateDepositReply],
+    internal: Sequence[_FinalGateInternal],
+) -> None:
+    """Answer a bank transfer's POST by its direction, and the internal transfer's create."""
+    url = str(request.url).split("?", 1)[0]
+    if request.method == "POST" and url == FINAL_GATE_TRANSFERS:
+        direction = dict(parse_qsl(request.content.decode())).get("direction", "")
+        _final_gate_transfer_reply(http, by_direction[direction])
+    elif request.method == "POST" and url == CREATE_URL:
+        _final_gate_created(http, request, internal[-1])
+
+
+def _final_gate_created(
+    http: HttpMock, request: httpx2.Request, internal: _FinalGateInternal
+) -> None:
+    """Answer create, and register the history's reads after it, holding the sent transfer."""
+    sent = json.loads(request.content)
+    answer = internal.create_reply
+    reply = {"transfer_id": sent["id"], "post_transfer_action": None}
+    if answer is None or isinstance(answer, Mapping):
+        _final_gate_reply(http, "POST", CREATE_URL, {**reply, **(answer or {})})
+    else:
+        _final_gate_reply(http, "POST", CREATE_URL, answer)
+    made = {
+        "id": sent["id"],
+        "transfer_type": "internal",
+        "direction": "push",
+        "state": "completed",
+        "amount": "1.00",
+        "originating_account_id": sent["source"]["id"],
+        "receiving_account_id": sent["sink"]["id"],
+        "created_at": _final_gate_iso(FakeClock().now(), 0),
+    }
+    readback: Sequence[FinalGateRecordRead] | FinalGateRefusal | Exception = (
+        [{}] if internal.readback is None else internal.readback
+    )
+    if isinstance(readback, FinalGateRefusal | Exception):
+        _final_gate_reply(http, "GET", UNIFIED_TRANSFERS_URL, readback)
+        return
+    for read in readback:
+        found = [] if read is None else [read] if isinstance(read, Mapping) else list(read)
+        records = [*internal.history, *({**made, **fields} for fields in found)]
+        http.get(UNIFIED_TRANSFERS_URL, json={"results": records, "next": None})
+
+
 def _final_gate_crypto(
     http: HttpMock,
     *,
@@ -1262,6 +1404,7 @@ def final_gate_scenario(
     answers_by_key: dict[str, object] = {}
     option_reads: dict[str, list[Mapping[str, object]]] = {}
     transfer_answers: dict[str, FinalGateDepositReply] = {}
+    internal: list[_FinalGateInternal] = []
     posted: list[httpx2.Request] = []
     known: list[_FinalGateOptions] = []
     handle = http.handle
@@ -1274,9 +1417,7 @@ def final_gate_scenario(
             http.get(url, query=query, json=_final_gate_market_data(query, known[-1]))
         elif request.method == "GET" and url == _FINAL_GATE_OPTION_SEARCH:
             http.get(url, query=query, json=_final_gate_search(query, known[-1].searchable))
-        if request.method == "POST" and url == FINAL_GATE_TRANSFERS:
-            direction = dict(parse_qsl(request.content.decode())).get("direction", "")
-            _final_gate_transfer_reply(http, transfer_answers[direction])
+        _final_gate_transfer_post(http, request, transfer_answers, internal)
         if request.method == "POST" and url in _FINAL_GATE_ORDER_URLS:
             posted.append(request)
             key = final_gate_order_keys(posted)[-1]
@@ -1318,6 +1459,14 @@ def final_gate_scenario(
         crypto_pair: Mapping[str, object] | None = None,
         transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
         unified_transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | Exception = (),
+        transfer_accounts: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
+        transfer_validation: FinalGateAnswer | None = None,
+        pre_create_reply: FinalGateAnswer | None = None,
+        create_reply: FinalGateAnswer | None = None,
+        internal_readback: Sequence[FinalGateRecordRead]
+        | FinalGateRefusal
+        | Exception
+        | None = None,
     ) -> FinalGateScenario:
         listed = tuple(accounts)
         posted.clear()
@@ -1368,12 +1517,18 @@ def final_gate_scenario(
             withdrawal_reply=withdrawal_reply,
             transfers=transfers,
         )
-        history = (
-            unified_transfers
-            if isinstance(unified_transfers, FinalGateRefusal | Exception)
-            else {"results": list(unified_transfers), "next": None}
+        internal.append(
+            _final_gate_internal(
+                http,
+                listed,
+                unified_transfers=unified_transfers,
+                transfer_accounts=transfer_accounts,
+                validation=transfer_validation,
+                pre_create=pre_create_reply,
+                create_reply=create_reply,
+                readback=internal_readback,
+            )
         )
-        _final_gate_reply(http, "GET", UNIFIED_TRANSFERS_URL, history)
         transfer_answers.clear()
         transfer_answers.update(answers_by_direction)
         planted += transfer_planted

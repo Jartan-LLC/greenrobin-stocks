@@ -13,12 +13,18 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import httpx2
 import pytest
 
 from greenrobin_stocks import FullLoginRequiredError, StockInstrument, StockQuote, UnknownSymbol
+from greenrobin_stocks._banking._internal_transfers.routine import (
+    CREATE_URL,
+    PRE_CREATE_URL,
+    VALIDATION_URL,
+)
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
@@ -38,13 +44,28 @@ from tests.integration.final_gate.run import (
     RunArguments,
     run,
 )
-from tests.integration.final_gate.steps import POLL_SECONDS, STEPS, Section
+from tests.integration.final_gate.selection import EVERY_SECTION
+from tests.integration.final_gate.steps import (
+    CRYPTO_API_STOPS,
+    CRYPTO_LIMIT_BUY,
+    DEPOSIT,
+    INTERNAL_TRANSFER,
+    POLL_SECONDS,
+    STEPS,
+    WATCHLIST_DUPLICATE,
+    WITHDRAWAL,
+    XSP_BUY,
+    Section,
+)
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
+    FINAL_GATE_BANK_LINK,
+    FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_FRACTIONAL,
     FINAL_GATE_OPTION_ID,
     FINAL_GATE_REASON,
     FINAL_GATE_RESTING_KEYS,
+    FINAL_GATE_SESSION_DIR,
     FINAL_GATE_SPREAD_KEYS,
     FINAL_GATE_STOCK,
     FINAL_GATE_TRIP_KEYS,
@@ -66,6 +87,8 @@ from tests.integration.final_gate_offline import (
     with_gate,
 )
 from tests.integration.live_login import SETUP_MESSAGE
+from tests.integration.test_final_gate_crypto_trading_api import OfficialApi, write_key_file
+from tests.integration.test_final_gate_watchlists import WatchlistServer
 
 pytestmark = pytest.mark.unit
 
@@ -78,6 +101,8 @@ OPTION_ORDERS_URL = f"{API}/options/orders/"
 GATE = FINAL_GATE_ACCOUNTS[1]
 OTHERS = (FINAL_GATE_ACCOUNTS[0], FINAL_GATE_ACCOUNTS[2])
 APPROVE_ALL = f"{APPROVAL_WORD}\n" * 30
+INTERNAL_TRANSFER_URLS = (VALIDATION_URL, PRE_CREATE_URL, CREATE_URL)
+"""The internal transfer's requests that name the second account."""
 DECLINE = "no\n"
 SCREENS_BEFORE_PENNY = 9
 """The approval screens of a default run before the penny buy's: every resting order's."""
@@ -178,21 +203,25 @@ def test_a_failed_or_unknown_account_read_stops_with_nothing_sent(
 
 
 @pytest.mark.parametrize(
-    ("named", "gate"),
+    ("named", "gate", "links"),
     [
-        pytest.param(None, FINAL_GATE_ACCOUNTS[1], id="default"),
-        pytest.param(FINAL_GATE_ACCOUNTS[2].number, FINAL_GATE_ACCOUNTS[2], id="named"),
+        # The scenario's bank transfer records name the default account, so only the default
+        # gate account runs the transfers
+        pytest.param(None, FINAL_GATE_ACCOUNTS[1], [FINAL_GATE_BANK_LINK], id="default"),
+        pytest.param(FINAL_GATE_ACCOUNTS[2].number, FINAL_GATE_ACCOUNTS[2], [], id="named"),
     ],
 )
-def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_orders(
+def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_orders(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
     named: str | None,
     gate: FinalGateAccount,
+    links: list[Mapping[str, object]],
 ) -> None:
-    # GIVEN the default listing: the default second, each account with its own records
-    scenario = final_gate_scenario()
+    # GIVEN the default listing: the default second, each account with its own records, and
+    # for the default gate account a bank link, so the transfers run too
+    scenario = final_gate_scenario(bank_links=links)
     arguments = dataclasses.replace(scenario.arguments, account_number=named)
     setup = final_gate_setup(APPROVE_ALL)
 
@@ -205,16 +234,23 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
     )
 
     # THEN no request names another account but the account-filter check's one read of two
-    # named accounts, a GET; each that names one names the gate's
+    # named accounts, a GET, and the internal transfer's validation read and two POSTs, which
+    # name the second account; each that names one names the gate's
     named_two = [
         call.request
         for call in http.calls
         if "," in call.request.url.params.get("account_numbers", "")
     ]
     assert [request.method for request in named_two] == ["GET"]
+    internal = [
+        call.request
+        for call in http.calls
+        if str(call.request.url).split("?", 1)[0] in INTERNAL_TRANSFER_URLS
+    ]
+    assert [request.method for request in internal] == (["GET", "POST", "POST"] if links else [])
     others = [account.number for account in FINAL_GATE_ACCOUNTS if account is not gate]
     for call in http.calls:
-        if call.request in named_two:
+        if call.request in named_two or call.request in internal:
             continue
         sent = f"{call.request.url} {call.request.content.decode()}"
         assert not any(number in sent for number in others), sent
@@ -1616,3 +1652,53 @@ def test_a_reason_naming_another_listed_account_shows_it_as_other(
     )
     for account in ran.scenario.accounts:
         assert account.number not in ran.setup.stdout.getvalue()
+
+
+def test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # GIVEN a run of every section on the default listing, where each kind of step that prints
+    # Robinhood's reason is refused with one naming the gate account and both others: a crypto
+    # API order, the watchlist duplicate, the three transfers and the XSP buy limit, whose
+    # refusal ends only its part, last. The other orders rest. Of the requests a screen shows,
+    # only the internal transfer's name another listed account: its POSTs name the second
+    others = [account.number for account in OTHERS]
+    named = FinalGateRefusal(
+        400, {"account": [f"{GATE.number} named beside {others[0]} and {others[1]}"]}
+    )
+    reason = f"{REASON_PREFIX}account: {{id}} named beside {{other}} and {{other}}"
+    gfw = CRYPTO_API_STOPS[2]
+    OfficialApi(http, stops={gfw.name.rsplit(" ", 1)[1]: named}).install(monkeypatch)
+    WatchlistServer(http, duplicate=named).install(monkeypatch)
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    scenario = final_gate_scenario(
+        bank_links=[FINAL_GATE_BANK_LINK],
+        crypto_account=True,
+        crypto_quote=FINAL_GATE_CRYPTO_QUOTE,
+        answers={XSP_BUY.name: named},
+        deposit_reply=named,
+        withdrawal_reply=named,
+        create_reply=named,
+    )
+    setup = final_gate_setup(APPROVE_ALL * 2, confirm=APPROVAL_WORD)
+    arguments = dataclasses.replace(scenario.arguments, selection=EVERY_SECTION)
+
+    # WHEN the run goes through every step
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN each refused step's reason line shows the gate account as {id} and the others as
+    # {other}, and the internal transfer's screens show the second account as {other}
+    ran = Ran(setup, code, scenario)
+    for step in (gfw, WATCHLIST_DUPLICATE, DEPOSIT, WITHDRAWAL, INTERNAL_TRANSFER, XSP_BUY):
+        assert ran.after_line(f"{step.name}: {ran.outcome(step.name)}") == reason, step.name
+    assert ran.screened(CRYPTO_LIMIT_BUY.name)
+    internal = [screen for screen in ran.screens if f"step: {INTERNAL_TRANSFER.name}" in screen]
+    assert len(internal) == 2
+    assert all(any("{other}" in line for line in screen) for screen in internal)
+    # AND no listed account's number is printed anywhere, screens included
+    printed = setup.stdout.getvalue()
+    assert [account.number for account in scenario.accounts if account.number in printed] == []

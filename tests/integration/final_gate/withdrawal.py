@@ -26,7 +26,6 @@ from tests.integration.final_gate.deposit import (
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
-    Transferred,
     TransferSkip,
     account_number_in,
     transfer_error,
@@ -36,11 +35,13 @@ from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
     GateAccount,
+    Outcome,
     error_kind,
     skipped,
 )
 from tests.integration.final_gate.safeguards import settled_cash
 from tests.integration.final_gate.steps import Step
+from tests.integration.final_gate.transfer_result import GoesOn, Stops, Transferred
 
 WITHDRAWAL_AMOUNT: Final = Decimal(1)
 """The withdrawal's amount in dollars, which the library sends as ``amount=1``."""
@@ -139,7 +140,7 @@ def run_withdrawal(
     except Exception as exc:
         return transfer_error(exc, account)
     if record is None:
-        return Transferred(NO_RECORD)
+        return Transferred(Outcome(NO_RECORD))
     return _read_back(client, record, account.number)
 
 
@@ -149,14 +150,16 @@ def _read_back(client: Client, record: BankTransfer, account_number: str) -> Tra
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return Transferred(f"{NOT_READ_BACK}, {error_kind(exc)}", failed=True)
+        return Transferred(Outcome(f"{NOT_READ_BACK}, {error_kind(exc)}"), run=GoesOn.FAILS_RUN)
     found = _with_id(transfers, record.id)
     if found is None:
-        return Transferred(NOT_FOUND, failed=True)
-    outcome = readback_outcome(found, account_number)
-    if outcome == ACCOUNT_DIFFERS:
-        return Transferred(outcome, stop=OTHER_ACCOUNT)
-    return Transferred(outcome, failed=outcome == ACCOUNT_NOT_SHOWN)
+        return Transferred(Outcome(NOT_FOUND), run=GoesOn.FAILS_RUN)
+    words = readback_outcome(found, account_number)
+    if words == ACCOUNT_DIFFERS:
+        return Transferred(Outcome(words), run=Stops(OTHER_ACCOUNT))
+    if words == ACCOUNT_NOT_SHOWN:
+        return Transferred(Outcome(words), run=GoesOn.FAILS_RUN)
+    return Transferred(Outcome(words))
 
 
 def _with_id(transfers: Sequence[BankTransfer], transfer_id: str | None) -> BankTransfer | None:

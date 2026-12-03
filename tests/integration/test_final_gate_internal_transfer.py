@@ -1,27 +1,40 @@
-"""The final gate's $1 internal transfer, offline: the second account it names and its label.
+"""The final gate's $1 internal transfer, offline: the second account, the step, the day's count.
 
-The parts that need no library transfer method run here: which listed account receives the
-$1, its ``A<n>`` label, and the confirmation screen's line naming it. Account numbers are the
-scenario's planted ones; no screen or line may show them.
+Which listed account receives the $1 and its ``A<n>`` label; the step's two approval screens,
+its line for each answer of the transfer's requests and of its record read back; and the
+login's internal transfers today. Account numbers are the scenario's planted ones; no screen
+or line may show them.
 """
 
 import dataclasses
+import json
 from typing import Any
 
+import httpx2
 import pytest
 
 from greenrobin_stocks import Account, FullLoginRequiredError
+from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
+from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
 from greenrobin_stocks._models.base import build
+from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import TRANSFERS_PREFIX
+from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.internal_transfer import (
+    CHECK_HISTORY,
     DEFAULT_WHY,
+    HISTORY_UNREADABLE,
+    NO_SECOND_ACCOUNT,
+    NOT_GATE_TO_SECOND,
+    NOT_ONE_DOLLAR,
     OTHER_WHY,
+    READ_BACK_SECONDS,
     listing_labels,
     second_account,
 )
-from tests.integration.final_gate.run import STOP_EXIT, run
+from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, Ended, run, run_ended
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import GateSection
+from tests.integration.final_gate.steps import INTERNAL_TRANSFER, POLL_SECONDS, GateSection
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FinalGateAccount,
@@ -29,8 +42,12 @@ from tests.integration.final_gate_offline import (
     FinalGateRefusal,
     FinalGateRun,
     FinalGateScenarioFactory,
+    masked_reason,
+    non_gets,
+    refusal,
 )
 from tests.integration.live_login import SETUP_MESSAGE
+from tests.integration.test_final_gate_crypto import full_run
 
 pytestmark = pytest.mark.unit
 
@@ -326,3 +343,503 @@ def test_the_confirmation_lists_todays_dollar_internal_transfer_by_its_labels(
     ran = start(final_gate_setup, final_gate_scenario, unified_transfers=[dollar])
 
     assert "today's $1 transfers: internal completed, A0 to A1" in ran.confirmation
+
+
+# The $1 internal transfer: two screens, one per POST, then the record read back
+
+APPROVE_BOTH = f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n"
+SECOND = FINAL_GATE_ACCOUNTS[0]
+"""The default listing's second account: the first other individual account, ``A0``."""
+SECOND_NOTE = f"to: A0 ({OTHER_WHY})"
+COMPLETED = "sent, read back, state completed"
+PLANTED = "PLANTED-internal-value-qz"
+
+
+def transfer(
+    setup_factory: FinalGateFactory,
+    scenario_factory: FinalGateScenarioFactory,
+    typed: str = APPROVE_BOTH,
+    **overrides: Any,
+) -> tuple[Ran, Ended]:
+    """Run the transfers section alone, no bank link, so the internal transfer is its one step
+    with a screen."""
+    scenario = scenario_factory(**overrides)
+    arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
+    setup = setup_factory(typed, confirm=APPROVAL_WORD)
+    ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+    return Ran(setup, ended.code), ended
+
+
+def internal_posts(http: HttpMock) -> list[httpx2.Request]:
+    return [r for r in non_gets(http) if str(r.url) in {PRE_CREATE_URL, CREATE_URL}]
+
+
+def test_an_approved_transfer_sends_both_posts_once_and_reads_its_record_back_completed(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == COMPLETED
+    pre_create, create = internal_posts(http)
+    assert [str(pre_create.url), str(create.url)] == [PRE_CREATE_URL, CREATE_URL]
+    assert pre_create.content == create.content
+    body = json.loads(create.content)
+    assert (body["amount"], body["source"]["id"], body["sink"]["id"]) == (
+        "1.00",
+        GATE,
+        SECOND.number,
+    )
+    screens = [s for s in ran.screens if f"step: {INTERNAL_TRANSFER.name}" in s]
+    assert [f"request: POST {PRE_CREATE_URL}" in s for s in screens] == [True, False]
+    assert [f"request: POST {CREATE_URL}" in s for s in screens] == [False, True]
+    assert all(SECOND_NOTE in s for s in screens)
+    assert not any(account.number in line for account in FINAL_GATE_ACCOUNTS for line in ran.lines)
+    assert INTERNAL_TRANSFER.name not in ended.not_run
+    assert ended.code == 0
+
+
+def test_the_screens_name_a_second_account_that_isnt_the_default_by_its_label(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    first, gate, last = FINAL_GATE_ACCOUNTS
+    accounts = (dataclasses.replace(first, deactivated=True), gate, last)
+
+    ran, _ = transfer(final_gate_setup, final_gate_scenario, accounts=accounts)
+
+    screens = [s for s in ran.screens if f"step: {INTERNAL_TRANSFER.name}" in s]
+    assert [f"to: A2 ({OTHER_WHY})" in s for s in screens] == [True, True]
+    assert "{other}" in "\n".join(screens[0])
+    assert ran.outcome(INTERNAL_TRANSFER.name) == COMPLETED
+
+
+@pytest.mark.parametrize(
+    ("overrides", "outcome"),
+    [
+        pytest.param(
+            {
+                "accounts": (
+                    dataclasses.replace(SECOND, brokerage_account_type="joint"),
+                    *FINAL_GATE_ACCOUNTS[1:2],
+                    dataclasses.replace(FINAL_GATE_ACCOUNTS[2], deactivated=True),
+                )
+            },
+            f"skipped, {NO_SECOND_ACCOUNT}",
+            id="no-second-account",
+        ),
+        pytest.param(
+            {
+                "accounts": (
+                    SECOND,
+                    dataclasses.replace(
+                        FINAL_GATE_ACCOUNTS[1], cash="0.50", unsettled_funds="0.00"
+                    ),
+                    FINAL_GATE_ACCOUNTS[2],
+                )
+            },
+            "skipped, settled cash short",
+            id="cash-short",
+        ),
+    ],
+)
+def test_without_a_second_account_or_a_settled_dollar_nothing_is_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    outcome: str,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, **overrides)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
+    assert not any(f"step: {INTERNAL_TRANSFER.name}" in s for s in ran.screens)
+    assert internal_posts(http) == []
+    assert INTERNAL_TRANSFER.name in ended.not_run
+
+
+@pytest.mark.parametrize(
+    ("overrides", "outcome"),
+    [
+        pytest.param(
+            {"transfer_accounts": FinalGateRefusal(500, {"detail": PLANTED})},
+            "skipped, not sent, RequestRefusedError, status 500",
+            id="a-failed-read",
+        ),
+        pytest.param(
+            {"transfer_validation": {"isSuccess": False, "message": PLANTED}},
+            "skipped, not sent, UnexpectedResponseError, body keys isSuccess, message",
+            id="an-unusable-validation-answer",
+        ),
+        pytest.param(
+            {
+                "transfer_accounts": [
+                    {
+                        "account_number": SECOND.number,
+                        "account_id": SECOND.number,
+                        "type": "ira_roth",
+                    },
+                    {"account_number": GATE, "account_id": GATE, "type": "rhs"},
+                ]
+            },
+            "skipped, not sent, ValueError",
+            id="a-retirement-account",
+        ),
+    ],
+)
+def test_a_failure_before_any_post_skips_with_nothing_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    outcome: str,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, **overrides)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
+    assert internal_posts(http) == []
+    assert not any(PLANTED in line for line in ran.lines)
+    assert INTERNAL_TRANSFER.name in ended.not_run
+
+
+@pytest.mark.parametrize(
+    ("overrides", "typed", "posts"),
+    [
+        pytest.param(
+            {"transfer_validation": refusal("detail")}, APPROVE_BOTH, 0, id="at-the-validation-read"
+        ),
+        pytest.param({"pre_create_reply": refusal("detail")}, APPROVE_BOTH, 1, id="at-pre-create"),
+        pytest.param({"create_reply": refusal("detail")}, APPROVE_BOTH, 2, id="at-create"),
+    ],
+)
+def test_a_4xx_refusal_is_a_line_with_its_reason_that_leaves_the_question_open(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    typed: str,
+    posts: int,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, typed, **overrides)
+
+    outcome = "rejected, RequestRefusedError, status 400"
+    assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
+    following = ran.outside[ran.outside.index(f"{INTERNAL_TRANSFER.name}: {outcome}") + 1]
+    assert following == masked_reason("detail")
+    assert len(internal_posts(http)) == posts
+    assert INTERNAL_TRANSFER.name in ended.not_run
+    assert ended.code == 0
+
+
+@pytest.mark.parametrize(
+    ("overrides", "outcome"),
+    [
+        pytest.param(
+            {"create_reply": FinalGateRefusal(500, {"detail": PLANTED})},
+            "unconfirmed, RequestRefusedError, status 500",
+            id="a-5xx-at-create",
+        ),
+        pytest.param(
+            {"create_reply": httpx2.ReadTimeout("planted")},
+            "unconfirmed, RequestTimeoutError",
+            id="a-timeout-at-create",
+        ),
+        pytest.param(
+            {"create_reply": {"transfer_id": None, "note": PLANTED}},
+            "unconfirmed, UnexpectedResponseError, status 200, body keys transfer_id, "
+            "post_transfer_action, note",
+            id="a-2xx-without-a-transfer-id",
+        ),
+        pytest.param(
+            {"pre_create_reply": {"pre_transfer_actions": [{"kind": PLANTED}]}},
+            "unconfirmed, UnexpectedResponseError, status 200, body keys pre_transfer_actions",
+            id="pre-create-asking-for-an-action",
+        ),
+    ],
+)
+def test_any_other_failure_after_an_approval_is_unconfirmed_and_shows_no_value(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    overrides: dict[str, Any],
+    outcome: str,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, **overrides)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
+    assert not any(PLANTED in line for line in ran.lines)
+    assert INTERNAL_TRANSFER.name in ended.not_run
+    assert ended.code == 0
+
+
+def test_a_decline_at_the_first_screen_sends_nothing(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, "no\n")
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == "declined"
+    assert internal_posts(http) == []
+    assert INTERNAL_TRANSFER.name in ended.not_run
+
+
+def test_a_decline_at_the_second_screen_is_declined_after_pre_create_and_sends_no_create(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, f"{APPROVAL_WORD}\nno\n")
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == "declined after pre_create"
+    assert [str(r.url) for r in non_gets(http)] == [PRE_CREATE_URL]
+    assert INTERNAL_TRANSFER.name in ended.not_run
+    assert ended.code == 0
+
+
+@pytest.mark.parametrize(
+    ("readback", "outcome", "reads"),
+    [
+        pytest.param([{"state": "pending"}, {}], COMPLETED, 2, id="pending-then-completed"),
+        # read at once, then every POLL_SECONDS until READ_BACK_SECONDS have passed
+        pytest.param(
+            [{"state": "pending"}],
+            "sent, read back, state pending",
+            1 + READ_BACK_SECONDS // POLL_SECONDS,
+            id="pending-too-long",
+        ),
+        pytest.param([{"state": "frozen"}], "sent, read back, state frozen", 1, id="unseen"),
+        pytest.param([{"state": None}], "sent, read back, state none", 1, id="no-state"),
+    ],
+)
+def test_the_record_read_back_answers_only_when_completed(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    readback: list[dict[str, object]],
+    outcome: str,
+    reads: int,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, internal_readback=readback)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
+    history = [c for c in http.calls if str(c.request.url).split("?")[0] == UNIFIED_TRANSFERS_URL]
+    # the account reads' read comes first
+    assert len(history) == 1 + reads
+    assert (INTERNAL_TRANSFER.name in ended.not_run) is (outcome != COMPLETED)
+    assert ended.code == 0
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param(
+            {"receiving_account_id": FINAL_GATE_ACCOUNTS[2].number}, id="another-receiver"
+        ),
+        pytest.param(
+            {"originating_account_id": FINAL_GATE_ACCOUNTS[2].number}, id="another-sender"
+        ),
+        # Wrong in both: the account check comes first, so the line names the accounts
+        pytest.param(
+            {"receiving_account_id": FINAL_GATE_ACCOUNTS[2].number, "amount": "2.00"},
+            id="another-receiver-and-another-amount",
+        ),
+        pytest.param(
+            {
+                "originating_account_id": FINAL_GATE_ACCOUNTS[0].number,
+                "receiving_account_id": FINAL_GATE_ACCOUNTS[1].number,
+            },
+            id="swapped",
+        ),
+        pytest.param(
+            {"receiving_account_id": f"{FINAL_GATE_ACCOUNTS[0].number}7"},
+            id="a-receiver-whose-number-extends-the-seconds",
+        ),
+        # A record that names neither account doesn't show where the money went
+        pytest.param(
+            {"originating_account_id": None, "receiving_account_id": None}, id="no-account-ids"
+        ),
+    ],
+)
+def test_a_record_not_naming_the_gate_then_the_second_account_stops_the_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    fields: dict[str, object],
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, internal_readback=[fields])
+
+    assert ran.outside[-2:] == [
+        f"{INTERNAL_TRANSFER.name}: sent, accounts differ",
+        f"stopped at {INTERNAL_TRANSFER.name}: {NOT_GATE_TO_SECOND}",
+    ]
+    assert not any(account.number in line for account in FINAL_GATE_ACCOUNTS for line in ran.lines)
+    assert ended.code == STOP_EXIT
+
+
+def test_of_two_records_with_the_transfers_id_the_first_is_read_back(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    # GIVEN the history holding the transfer's id twice: first completed from the gate account
+    # to the second account, then naming another receiver
+    twice: list[dict[str, object]] = [{}, {"receiving_account_id": FINAL_GATE_ACCOUNTS[2].number}]
+
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, internal_readback=[twice])
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == COMPLETED
+    assert ended.code == 0
+
+
+@pytest.mark.parametrize(
+    ("readback", "outcome"),
+    [
+        pytest.param([None], "sent, no record; check the app's history", id="no-record"),
+        pytest.param(
+            FinalGateRefusal(500, {"detail": PLANTED}),
+            "sent, not read back, RequestRefusedError, status 500; check the app's history",
+            id="a-failed-read",
+        ),
+    ],
+)
+def test_a_transfer_not_read_back_fails_the_step_and_the_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    readback: object,
+    outcome: str,
+) -> None:
+    ran, _ = transfer(final_gate_setup, final_gate_scenario, internal_readback=readback)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
+    assert ran.outside[-1] == f"{FAILED_STEP}{INTERNAL_TRANSFER.name}"
+    assert ran.code == STOP_EXIT
+
+
+def test_a_full_offline_run_ends_with_exit_0_and_the_internal_transfer_read_back_completed(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+) -> None:
+    # GIVEN the scenario's defaults: an empty history at the account reads, and create's
+    # answer adding a completed record of the transfer it names
+    ran = full_run(final_gate_setup, final_gate_scenario)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == COMPLETED
+    # pre_create's screen, then create's
+    assert len([s for s in ran.screens if f"step: {INTERNAL_TRANSFER.name}" in s]) == 2
+    assert not any(line.startswith(TRANSFERS_PREFIX) for line in ran.confirmation)
+    assert ran.code == 0
+
+
+def test_a_record_of_another_transfer_between_the_same_accounts_isnt_read_as_this_one(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    # GIVEN an earlier completed $1 transfer from the gate account to the second one, and no
+    # record of this run's transfer
+    earlier = {
+        "id": "0c0000ee-0000-4000-8000-0000000000ee",
+        "transfer_type": "internal",
+        "direction": "push",
+        "state": "completed",
+        "amount": "1.00",
+        "originating_account_id": GATE,
+        "receiving_account_id": FINAL_GATE_ACCOUNTS[0].number,
+        "created_at": "2023-11-13T15:00:00Z",
+    }
+
+    ran, _ = transfer(
+        final_gate_setup, final_gate_scenario, unified_transfers=[earlier], internal_readback=[None]
+    )
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == "sent, no record; check the app's history"
+    assert ran.outside[-1] == f"{FAILED_STEP}{INTERNAL_TRANSFER.name}"
+
+
+def test_a_401_at_create_sends_no_second_create(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN create answered 401: the library renews the session and would send create again
+    ran, ended = transfer(
+        final_gate_setup, final_gate_scenario, create_reply=refusal("detail", 401)
+    )
+
+    assert [str(r.url) for r in internal_posts(http)] == [PRE_CREATE_URL, CREATE_URL]
+    assert ran.outcome(INTERNAL_TRANSFER.name) == "unconfirmed, Refused"
+    assert INTERNAL_TRANSFER.name in ended.not_run
+
+
+@pytest.mark.parametrize(
+    ("overrides", "line"),
+    [
+        pytest.param({"create_reply": FullLoginRequiredError()}, None, id="at-create"),
+        # create was answered, so the $1 moved: the step's line says so before the stop
+        pytest.param(
+            {"internal_readback": FullLoginRequiredError()},
+            f"sent, not read back, FullLoginRequiredError; {CHECK_HISTORY}",
+            id="at-the-read-back",
+        ),
+    ],
+)
+def test_a_full_login_needed_stops_the_run_with_the_setup_message(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    line: str | None,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, **overrides)
+
+    assert ended.code == STOP_EXIT
+    assert ran.outside[-1] == SETUP_MESSAGE
+    assert ran.outcome(INTERNAL_TRANSFER.name) == line
+    assert [str(r.url) for r in internal_posts(http)] == [PRE_CREATE_URL, CREATE_URL]
+
+
+@pytest.mark.parametrize(
+    "amount",
+    [
+        pytest.param("2.00", id="more"),
+        pytest.param("0.99", id="less"),
+        pytest.param(None, id="absent"),
+    ],
+)
+def test_a_record_whose_amount_isnt_the_dollar_sent_stops_the_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    amount: str | None,
+) -> None:
+    ran, ended = transfer(
+        final_gate_setup, final_gate_scenario, internal_readback=[{"amount": amount}]
+    )
+
+    assert ran.outside[-2:] == [
+        f"{INTERNAL_TRANSFER.name}: sent, amount differs",
+        f"stopped at {INTERNAL_TRANSFER.name}: {NOT_ONE_DOLLAR}",
+    ]
+    assert ended.code == STOP_EXIT
+
+
+@pytest.mark.parametrize("amount", ["1", "1.00", "1.000"])
+def test_the_dollar_is_read_as_a_number_whatever_its_form(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    amount: str,
+) -> None:
+    ran, _ = transfer(final_gate_setup, final_gate_scenario, internal_readback=[{"amount": amount}])
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == COMPLETED
+
+
+def test_a_history_the_library_cant_read_after_the_transfer_stops_the_run(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    # GIVEN the transfer's record read back with an amount no decimal reads: the library
+    # refuses the whole history, so the record can't be told apart from the others
+    ran, ended = transfer(
+        final_gate_setup, final_gate_scenario, internal_readback=[{"amount": "PLANTED-abc"}]
+    )
+
+    assert ran.outside[-2:] == [
+        f"{INTERNAL_TRANSFER.name}: sent, not read back, UnreadableFieldError; {CHECK_HISTORY}",
+        f"stopped at {INTERNAL_TRANSFER.name}: {HISTORY_UNREADABLE}",
+    ]
+    assert not any("PLANTED" in line for line in ran.lines)
+    assert ended.code == STOP_EXIT

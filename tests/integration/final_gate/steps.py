@@ -8,8 +8,8 @@ the equity option, the stock round trips, the crypto section (the no-crypto-acco
 #90, or the crypto orders once a crypto account exists), the official Crypto Trading API's
 orders and reads on the owner's key file, the watchlist writes (a temporary list created, a
 duplicate of its name tried, the list renamed and deleted), the product orders,
-the $1 deposit
-and the $1 withdrawal. The XSP orders are last, the buy limit by option id first, so its expected
+the $1 deposit, the $1 withdrawal and the $1 internal transfer to a second account of the
+login. The XSP orders are last, the buy limit by option id first, so its expected
 rejection costs no other order; the buy limit with the quantity ``"1.0"`` follows the order it
 repeats, taking Robinhood's refusal as its answer. The SPX debit spreads close the run, on
 the same two legs: the on-tick control, then the spread whose net price is off every tick. They
@@ -159,6 +159,7 @@ WATCHLIST_DELETE: Final = Step("watchlist delete", Section.WATCHLISTS, Session.N
 PRODUCT_ORDER: Final = Step("product order", Section.PRODUCT, Session.NONE)
 DEPOSIT: Final = Step("$1 deposit", Section.TRANSFERS, Session.NONE)
 WITHDRAWAL: Final = Step("$1 withdrawal", Section.TRANSFERS, Session.NONE)
+INTERNAL_TRANSFER: Final = Step("$1 internal transfer", Section.TRANSFERS, Session.NONE)
 XSP_BUY: Final = Step("XSP buy limit", Section.XSP, Session.REGULAR)
 XSP_CONTRACT_BUY: Final = Step("XSP buy limit by contract", Section.XSP, Session.REGULAR)
 XSP_QUANTITY_BUY: Final = Step("XSP buy limit with quantity 1.0", Section.XSP, Session.REGULAR)
@@ -202,6 +203,7 @@ STEPS: Final[tuple[Step, ...]] = (
     PRODUCT_ORDER,
     DEPOSIT,
     WITHDRAWAL,
+    INTERNAL_TRANSFER,
     XSP_BUY,
     XSP_CONTRACT_BUY,
     XSP_QUANTITY_BUY,
