@@ -33,9 +33,55 @@ Each item below says what the library does until a live check settles it.
 
 ### Response fields
 
-The models' fields come from one account's answers, so a field other accounts receive may be
-missing from a model. Every model keeps the payload it was read from, unchanged, in its
-[`.raw`](project:#greenrobin_stocks.StockQuote.raw), so such a field is still reachable there.
+The models' fields come from the answers read for four accounts of one login, so a field other
+accounts receive may be missing from a model. Every model keeps the payload it was read from,
+unchanged, in its [`.raw`](project:#greenrobin_stocks.StockQuote.raw), so such a field is still
+reachable there.
+
+These [`StockInstrument`](project:#greenrobin_stocks.StockInstrument) fields were read only outside
+market hours: `account_type_tradabilities`, `affiliate`, `affiliate_tradability`,
+`all_day_tradability`, `bloomberg_unique`, `car_required`, `country`,
+`default_preset_percent_limit`, `extended_hours_fractional_tradability`, `fractional_tradability`,
+`high_risk_maintenance_ratio`, `ipo_access_supports_dsp`, `is_high_investment_risk`,
+`is_high_risk_for_social`, `is_spac`, `is_test`, `issuer_type`, `low_risk_maintenance_ratio`,
+`notional_estimated_quantity_decimals`, `reserved_buying_power_percent_immediate`,
+`reserved_buying_power_percent_queued`, `rhs_tradability`, `short_selling_tradability`,
+`tax_security_type` and `tradeable`. If Robinhood sends one of them in another form during market
+hours, reading that instrument raises `UnreadableFieldError`.
+
+[`MarketHours`](project:#greenrobin_stocks.MarketHours)'s `fx_next_open_hours` was read only in the
+New York Stock Exchange's hours for one weekday and the next, before the exchange opened. If
+Robinhood sends it in another form for another market, a weekend or a holiday, or while the
+exchange is open, reading those hours raises `UnreadableFieldError`.
+
+These [`OptionInstrument`](project:#greenrobin_stocks.OptionInstrument) fields were read only from
+active options of one stock, all expiring on the same day: `formatted_strike_price`,
+`long_strategy_code`, `original_expiration_date` and `short_strategy_code`. If an option in another
+state, such as an expired one, sends one of them in another form, reading that option raises
+`UnreadableFieldError`.
+
+These models' answers hold further keys that no field declares and this page doesn't name; they are
+only in `.raw`, their types unchecked: `BankTransfer`, `CryptoAccount`, `CryptoPosition`,
+`CurrencyPair`, `Dividend`, `NotificationDevice`, `OptionChain`, `OptionOrder`,
+`PortfolioHistoricalSeries`, `Referral`, `ReferralReward`, `StockInstrument`, `StockOrder`,
+`UnifiedTransfer`, `UserProfile` and `Watchlist`.
+
+These keys were set on a single record in the live reads, too few to settle their types, so they are
+only in `.raw`: [`AccountMarginBalance`](project:#greenrobin_stocks.AccountMarginBalance)'s
+`day_trade_buying_power`, `day_trade_buying_power_held_for_orders`, `day_trade_ratio`,
+`day_trades_protection`, `gold_equity_requirement`, `intraday_leverage_enabled`, `leverage_enabled`,
+`margin_limit`, `overnight_buying_power`, `overnight_buying_power_held_for_orders`,
+`overnight_ratio`, `pending_debit_card_debits`, `short_cash`, `short_cash_held`,
+`short_unsettled_credit`, `short_unsettled_debit`, `start_of_day_dtbp`,
+`start_of_day_overnight_buying_power` and `unallocated_margin_cash`, and
+[`StockOrder`](project:#greenrobin_stocks.StockOrder)'s `last_trail_price_updated_at`.
+
+These keys hold an object, or a list of objects, whose keys the live reads didn't record by name, so
+they are only in `.raw`: [`Account`](project:#greenrobin_stocks.Account)'s `instant_eligibility`,
+[`BankAccount`](project:#greenrobin_stocks.BankAccount)'s `available_payment_rails`,
+[`PortfolioHistoricalSeries`](project:#greenrobin_stocks.PortfolioHistoricalSeries)'s
+`default_display` and `overlays`, and [`StockOrder`](project:#greenrobin_stocks.StockOrder)'s
+`last_trail_price`.
 
 ### Transfers between accounts
 
@@ -142,6 +188,26 @@ POST.
 
 Whether Robinhood accepts an order that closes a position on an option whose `state` isn't
 `"active"` is unknown. The library sends such a close when the order names the option by its id.
+
+### Stock and option orders
+
+None of these [`StockOrder`](project:#greenrobin_stocks.StockOrder) fields has been read from an
+open order: `account_number_rhs`, `has_ipo_access_custom_price_limit`,
+`ipo_access_cancellation_reason`, `is_editable`, `is_ipo_access_order`,
+`is_ipo_access_price_finalized`, `is_primary_account`, `is_visible_to_user`, `last_update_version`,
+`order_form_type`, `order_form_version`, `override_day_trade_checks`, `override_dtbp_checks`,
+`placed_agent`, `response_category`, `tax_lot_selection_type`, `user_cancel_request_state` and
+`user_uuid`. If an open order sends one of them in another form, reading that order raises
+`UnreadableFieldError`.
+
+None of these [`OptionOrder`](project:#greenrobin_stocks.OptionOrder) fields, nor
+[`OptionOrderLeg`](project:#greenrobin_stocks.OptionOrderLeg)'s `long_strategy_code` and
+`short_strategy_code`, has been read from an open order: `account_number_rhs`,
+`average_net_premium_paid`, `client_ask_at_submission`, `client_bid_at_submission`, `contract_fees`,
+`derived_state`, `estimated_total_net_amount`, `estimated_total_net_amount_direction`,
+`form_source`, `gold_savings`, `is_replaceable`, `market_hours`, `placed_agent`, `pro_trader_fees`,
+`strategy` and `trade_value_multiplier`. If an open order sends one of them in another form, reading
+that order raises `UnreadableFieldError`.
 
 ### Crypto orders
 
