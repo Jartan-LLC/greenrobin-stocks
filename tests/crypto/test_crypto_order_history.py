@@ -29,7 +29,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.history import read_orders
 from greenrobin_stocks._crypto.reads import read_pairs
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import build, declared_fields
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
     ACCOUNTS_URL,
@@ -209,6 +209,23 @@ def test_the_details_read_an_order_with_every_recorded_key(client: Client, http:
     assert order.raw == sent
 
 
+@pytest.mark.parametrize("name", ["entered_amount", "book_gain_loss"])
+def test_a_held_set_key_stays_in_raw(name: str):
+    sent = recorded_order()
+
+    order = build(CryptoOrder, sent)
+
+    assert name not in declared_fields(CryptoOrder)
+    assert not hasattr(order, name)
+    assert order.raw[name] == sent[name]
+
+
+def test_the_monetization_model_reads_as_text():
+    order = build(CryptoOrder, recorded_order())
+
+    assert order.monetization_model == "synthetic_monetization_model"
+
+
 # An absent, null or empty field reads None, and nothing raises
 
 
@@ -216,7 +233,7 @@ def test_the_details_read_an_order_with_every_recorded_key(client: Client, http:
     "field",
     [
         *("average_price", "cancel_url", "canceled_at", "entered_price", "state_group"),
-        *("speculative", "executions"),
+        *("speculative", "executions", "monetization_model"),
     ],
 )
 @pytest.mark.parametrize("form", [REMOVED, None, ""], ids=["absent", "null", "empty"])
