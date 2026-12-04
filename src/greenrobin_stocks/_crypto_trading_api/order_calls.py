@@ -6,8 +6,8 @@ placement seen working live; v2's placement takes an ``account_number``. The lis
 read and the cancels use v2 (``ORDERS_PATH``), since v1's reads don't see the orders v1 places.
 v2's list and by-id read take the account's number, so each call that uses them first reads the
 account the keys belong to, every time, and takes only its ``account_number``
-(``_account_number``); v2's cancel takes none, and the single cancel reads the order by id
-first (``_cancel``).
+(``read_account_number``, in ``reads``); v2's cancel takes none, and the single cancel reads
+the order by id first (``_cancel``).
 
 A placement checks its input in two stages before its POST: first everything that needs no
 data, before any request; then, after the pair's read, each quantity and price against the
@@ -40,7 +40,7 @@ from greenrobin_stocks._crypto_trading_api.order_errors import (
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api.read_models import CryptoApiTradingPair
 from greenrobin_stocks._crypto_trading_api.reads import (
-    ACCOUNT_PATH,
+    read_account_number,
     trading_pairs_for_normalized_symbols,
 )
 from greenrobin_stocks._crypto_trading_api.signed import (
@@ -55,7 +55,6 @@ from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._models.time_input import check_instant
 from greenrobin_stocks._request import (
     CancelAllError,
-    IncompleteResponseError,
     JSONValue,
     RequestFailedError,
     RequestRefusedError,
@@ -438,36 +437,11 @@ def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
     return query
 
 
-def _account_number(state: ClientState) -> Routine[str]:
-    """Read the number of the account the client's keys belong to; only that field is read.
-
-    Not ``CryptoApiAccount``: building it would let an account value the call doesn't use stop
-    an order read or cancel.
-
-    Raises:
-        UnexpectedResponseError: The account answer isn't a JSON object.
-        IncompleteResponseError: It has no ``account_number``, or an empty one or one that
-            isn't text.
-    """
-    answer = yield from signed_request(state, "GET", ACCOUNT_PATH)
-    if not isinstance(answer, dict):
-        raise UnexpectedResponseError(
-            method="GET",
-            url=OFFICIAL_HOST + ACCOUNT_PATH,
-            body=answer,
-            detail="the account answer isn't an object",
-        )
-    number = answer.get("account_number")
-    if not isinstance(number, str) or not number.strip():
-        raise IncompleteResponseError("account_number")
-    return number
-
-
 def _filtered_orders(
     state: ClientState, filters: Sequence[tuple[str, object]]
 ) -> Routine[list[CryptoApiOrder]]:
     query = _query(filters)
-    number = yield from _account_number(state)
+    number = yield from read_account_number(state)
     items = yield from signed_pages(state, ORDERS_PATH, params={"account_number": number, **query})
     return [build(CryptoApiOrder, item) for item in items]
 
@@ -491,7 +465,7 @@ def _open_items(state: ClientState) -> Routine[list[JSONValue]]:
     # The list is the account's whole crypto order history, the app's orders included, and each
     # page costs one GET against Robinhood's rate limit (100 requests a minute). A long enough
     # history fails on that limit first, and a larger page through v2's ``limit`` is the lever.
-    number = yield from _account_number(state)
+    number = yield from read_account_number(state)
     items = yield from signed_pages(state, ORDERS_PATH, params={"account_number": number})
     return [item for item in items if _is_open(item)]
 
@@ -503,7 +477,7 @@ def _open_orders(state: ClientState) -> Routine[list[CryptoApiOrder]]:
 
 def _read_order_answer(state: ClientState, checked: str) -> Routine[JSONValue | None]:
     """Read the order ``checked``, an id already checked, on the keys' account; unbuilt."""
-    number = yield from _account_number(state)
+    number = yield from read_account_number(state)
     return (
         yield from signed_request(
             state, "GET", f"{ORDERS_PATH}{checked}/", params={"account_number": number}

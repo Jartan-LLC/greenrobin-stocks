@@ -1,7 +1,9 @@
-"""The reads the official API's orders build on, run through each client's driver.
+"""The reads the official API's orders build on.
 
 ``trading_pairs_for_normalized_symbols`` takes symbols already normalized and sends them as
-given; ``_account`` is the account read. Both are v1 and package-private.
+given, and ``_account`` is the account read; both run here through each client's driver.
+``read_account_number`` reads only the account's number; ``test_orders_account.py`` runs it
+through its callers. Each is v1 and package-private.
 """
 
 from decimal import Decimal
@@ -143,7 +145,9 @@ def test_both_routines_raise_as_the_public_reads_do(client: Client, http: HttpMo
         pairs_for(client, ("BTC-USD",))
 
 
-@pytest.mark.parametrize("name", ["trading_pairs_for_normalized_symbols", "_account"])
+@pytest.mark.parametrize(
+    "name", ["trading_pairs_for_normalized_symbols", "_account", "read_account_number"]
+)
 def test_the_routines_are_in_no_all(name: str):
     assert callable(getattr(reads, name))
     assert name not in greenrobin_stocks.__all__

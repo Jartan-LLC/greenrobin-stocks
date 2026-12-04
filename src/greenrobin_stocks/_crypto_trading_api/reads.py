@@ -10,12 +10,14 @@ doesn't list, and best bid/ask also for one it doesn't quote, rather than leave 
 is there in case an answer leaves a symbol out anyway. A list read raises
 ``UnexpectedResponseError`` for a page or answer with no ``results`` list, a ``next`` link off
 the official host or back to a page already read, or results it can't match to what it asked for.
-Every other answer or result is built into its model, which raises ``UnreadableFieldError`` for
-one that isn't an object or holds a value it can't read, and reads a missing field as ``None``.
-Only the estimated price checks its fields, raising ``IncompleteResponseError`` for an estimate
-with no ``symbol``, ``side`` or ``quantity``.
+Every other answer or result is built into its model, except the account answer
+``read_account_number`` reads. A model raises ``UnreadableFieldError`` for an answer that isn't an
+object or holds a value it can't read, and reads a missing field as ``None``. ``_estimated_price``
+also raises ``IncompleteResponseError`` for an estimate with no ``symbol``, ``side`` or
+``quantity``, and ``read_account_number`` checks the account's number, as its docstring says.
 
-``trading_pairs_for_normalized_symbols``, the read the orders build on, is in no ``__all__``.
+``read_account_number`` and ``trading_pairs_for_normalized_symbols``, which other modules
+import, are in no ``__all__``.
 """
 
 from collections.abc import Iterable, Sequence
@@ -141,6 +143,31 @@ def _account(state: ClientState) -> Routine[CryptoApiAccount]:
     """
     answer = yield from signed_request(state, "GET", ACCOUNT_PATH)
     return build(CryptoApiAccount, answer)
+
+
+def read_account_number(state: ClientState) -> Routine[str]:
+    """Read the number of the account the client's keys belong to; only that field is read.
+
+    Not ``CryptoApiAccount``: building it would let an account value the call doesn't use stop
+    an order read or cancel.
+
+    Raises:
+        UnexpectedResponseError: The account answer isn't a JSON object.
+        IncompleteResponseError: It has no ``account_number``, or an empty one or one that
+            isn't text.
+    """
+    answer = yield from signed_request(state, "GET", ACCOUNT_PATH)
+    if not isinstance(answer, dict):
+        raise UnexpectedResponseError(
+            method="GET",
+            url=OFFICIAL_HOST + ACCOUNT_PATH,
+            body=answer,
+            detail="the account answer isn't an object",
+        )
+    number = answer.get("account_number")
+    if not isinstance(number, str) or not number.strip():
+        raise IncompleteResponseError("account_number")
+    return number
 
 
 def _trading_pairs(state: ClientState) -> Routine[list[CryptoApiTradingPair]]:
