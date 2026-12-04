@@ -169,6 +169,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     `cancel_all_crypto_api_orders` tries to cancel those too. Cancel-all goes on after a failed
     cancel and raises `CancelAllError` when any open order was not cancelled; [Error handling]
     gives the cases that stop it.
+  - Placement, the account, the trading pairs and the prices go through the API's v1 endpoints. Not
+    included: v2's fee-tier orders and its exchange prices ([limitations]).
   - Numbers in these models are `Decimal`, but one Robinhood sends as a JSON number, rather
     than a string, is read through a float, so a value with more than about 15 significant
     digits is rounded.
