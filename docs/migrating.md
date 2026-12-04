@@ -1263,20 +1263,26 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   the `BankTransfer` it returns.
 - `find_options_by_expiration`, argument `expirationDate`: renamed to `expiration_date`.
 - `find_options_by_expiration`, argument `info`: removed; read the field as an attribute of the
-  `QuotedOption` models it returns.
+  `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
+  `high_fill_rate_sell_price`, `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are
+  only in that quote's `.raw`.
 - `find_options_by_expiration`, argument `inputSymbols`: renamed to `input_symbols`.
 - `find_options_by_expiration`, argument `optionType`: renamed to `option_type`, keyword-only.
 - `find_options_by_expiration_and_strike`, argument `expirationDate`: renamed to `expiration_date`.
 - `find_options_by_expiration_and_strike`, argument `info`: removed; read the field as an attribute
-  of the `QuotedOption` models it returns.
+  of the `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
+  `high_fill_rate_sell_price`, `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are
+  only in that quote's `.raw`.
 - `find_options_by_expiration_and_strike`, argument `inputSymbols`: renamed to `input_symbols`.
 - `find_options_by_expiration_and_strike`, argument `optionType`: renamed to `option_type`,
   keyword-only.
 - `find_options_by_expiration_and_strike`, argument `strikePrice`: renamed to `strike_price`.
 - `find_options_by_specific_profitability`, argument `expirationDate`: renamed to
   `expiration_date`, keyword-only.
-- `find_options_by_specific_profitability`, argument `info`: removed; read the field as an
-  attribute of the `QuotedOption` models it returns.
+- `find_options_by_specific_profitability`, argument `info`: removed; read the field as an attribute
+  of the `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
+  `high_fill_rate_sell_price`, `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are
+  only in that quote's `.raw`.
 - `find_options_by_specific_profitability`, argument `inputSymbols`: renamed to `input_symbols`.
 - `find_options_by_specific_profitability`, argument `optionType`: renamed to `option_type`,
   keyword-only.
@@ -1289,7 +1295,9 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `find_options_by_specific_profitability`, argument `typeProfit`: renamed to `type_profit`,
   keyword-only.
 - `find_options_by_strike`, argument `info`: removed; read the field as an attribute of the
-  `QuotedOption` models it returns.
+  `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
+  `high_fill_rate_sell_price`, `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are
+  only in that quote's `.raw`.
 - `find_options_by_strike`, argument `inputSymbols`: renamed to `input_symbols`.
 - `find_options_by_strike`, argument `optionType`: renamed to `option_type`, keyword-only.
 - `find_options_by_strike`, argument `strikePrice`: renamed to `strike_price`.
@@ -1419,13 +1427,15 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   the `OptionInstrument` it returns.
 - `get_option_market_data`, argument `expirationDate`: renamed to `expiration_date`.
 - `get_option_market_data`, argument `info`: removed; read the field as an attribute of the
-  `OptionQuote` models it returns.
+  `OptionQuote` models it returns, except `high_fill_rate_buy_price`, `high_fill_rate_sell_price`,
+  `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are only in their `.raw`.
 - `get_option_market_data`, argument `inputSymbols`: renamed to `input_symbols`.
 - `get_option_market_data`, argument `optionType`: renamed to `option_type`.
 - `get_option_market_data`, argument `strikePrice`: renamed to `strike_price`.
 - `get_option_market_data_by_id`, argument `id`: renamed to `option_id`.
 - `get_option_market_data_by_id`, argument `info`: removed; read the field as an attribute of the
-  `OptionQuote` it returns.
+  `OptionQuote` it returns, except `high_fill_rate_buy_price`, `high_fill_rate_sell_price`,
+  `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are only in its `.raw`.
 - `get_pricebook_by_id`, argument `info`: removed; read the field as an attribute of the
   `Pricebook` it returns.
 - `get_pricebook_by_symbol`, argument `info`: removed; read the field as an attribute of the

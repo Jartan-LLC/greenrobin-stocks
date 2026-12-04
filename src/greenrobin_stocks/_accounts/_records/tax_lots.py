@@ -83,7 +83,8 @@ class SelectedTaxLot(Model):
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
     Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the
     selection and lot ids, the term and the date are text, as sent. Each field is a key
-    Robinhood's answers have been seen to carry.
+    Robinhood's answers have been seen to carry. This field came back ``null`` in every live
+    read, so it stays in ``.raw``: ``tax_cost_basis_per_share``.
 
     Attributes:
         id: The selection's id.
@@ -93,7 +94,6 @@ class SelectedTaxLot(Model):
         order_id: The id of the order that selected the lot.
         original_quantity: The shares the lot held when it was selected.
         active_quantity: The shares of the lot the order sells.
-        tax_cost_basis_per_share: The lot's tax cost basis per share.
         term: The lot's holding term.
         tax_lot_open_date: When the lot was opened, as Robinhood wrote it.
     """
@@ -105,7 +105,6 @@ class SelectedTaxLot(Model):
     order_id: str | None = id_field()
     original_quantity: Decimal | None = number_field()
     active_quantity: Decimal | None = number_field()
-    tax_cost_basis_per_share: Decimal | None = number_field()
     term: str | None = text_field()
     tax_lot_open_date: str | None = text_field()
 

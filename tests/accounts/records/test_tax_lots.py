@@ -63,6 +63,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
@@ -488,7 +489,7 @@ def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
     [lot] = client.get_selected_tax_lots(ORDER_ID, account_number=SECOND)
 
     assert isinstance(lot, SelectedTaxLot)
-    for name in ("original_quantity", "active_quantity", "tax_cost_basis_per_share"):
+    for name in ("original_quantity", "active_quantity"):
         value = getattr(lot, name)
         assert isinstance(value, Decimal), name
         assert value == Decimal(entry[name]), name
@@ -497,6 +498,19 @@ def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
     for name in ("id", "open_lot_id", "account_number", "term", "tax_lot_open_date"):
         assert getattr(lot, name) == entry[name], name
     assert lot.raw == entry
+
+
+def test_a_selected_lots_basis_per_share_stays_in_raw_named_in_the_docstring(
+    client: Client, http: HttpMock
+):
+    entry = selected_lot(1)
+    answer_listing(http, accounts())
+    answer_pages(http, order_lots_url("selected"), [entry], **order_lot_query(SECOND))
+
+    [lot] = client.get_selected_tax_lots(ORDER_ID, account_number=SECOND)
+
+    sent = {"tax_cost_basis_per_share": entry["tax_cost_basis_per_share"]}
+    assert_kept_in_raw(SelectedTaxLot, lot, sent)
 
 
 def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
