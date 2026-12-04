@@ -20,29 +20,21 @@ class CardTransaction(Model):
     """One transaction on the debit card.
 
     No recorded reply has shown these fields, so their names and types are unconfirmed.
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty.
+    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Robinhood's
+    ``category``, ``completed_at``, ``description``, ``id`` and ``initiated_at`` aren't
+    attributes: read them from ``.raw`` when the answer holds them.
 
     Attributes:
-        id: The transaction's id.
-        description: What the transaction was for.
-        category: The transaction's category.
         direction: The transaction's direction.
         state: The transaction's state.
         amount: The amount.
-        initiated_at: When it was initiated, timezone-aware.
-        completed_at: When it completed, timezone-aware.
 
     Every other field Robinhood sends is in ``raw``.
     """
 
-    id: str | None = text_field()
-    description: str | None = text_field()
-    category: str | None = text_field()
     direction: str | None = text_field()
     state: str | None = text_field()
     amount: Decimal | None = number_field()
-    initiated_at: datetime.datetime | None = timestamp_field()
-    completed_at: datetime.datetime | None = timestamp_field()
 
 
 class StockLoanPayment(Model):

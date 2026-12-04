@@ -30,6 +30,7 @@ from tests.banking.activity.support import (
     page,
 )
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 
 pytestmark = pytest.mark.unit
 
@@ -71,22 +72,26 @@ def test_a_card_record_is_read_as_a_card_transaction(client: Client, http: HttpM
     assert len(transactions) == 1
     transaction = transactions[0]
     assert type(transaction) is CardTransaction
-    assert transaction.id == "CARD1"
-    assert transaction.description == "Synthetic merchant purchase"
-    assert transaction.category == "synthetic_category"
     assert transaction.direction == "debit"
     assert transaction.state == "completed"
     assert transaction.amount == Decimal("42.80")
     assert str(transaction.amount) == "42.80"
-    assert transaction.initiated_at == datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.UTC)
-    assert transaction.completed_at == datetime.datetime(2026, 1, 3, 4, 5, 6, tzinfo=datetime.UTC)
-    for stamp in (transaction.initiated_at, transaction.completed_at):
-        assert stamp is not None
-        assert stamp.utcoffset() == UTC
     assert transaction.raw["merchant"] == {"name": "Synthetic Merchant"}
     assert transaction.raw["extra"] == "synthetic"
     with pytest.raises(AttributeError):
         getattr(transaction, "merchant")  # noqa: B009 -- the lookup is the case
+
+
+def test_a_card_records_keys_no_live_reply_has_shown_stay_in_raw_as_sent(
+    client: Client, http: HttpMock
+):
+    record = card_record()
+    http.get(CARD_TRANSACTIONS_URL, json=page([record]))
+
+    (transaction,) = client.get_card_transactions()
+
+    moved = ("category", "completed_at", "description", "id", "initiated_at")
+    assert_kept_in_raw(CardTransaction, transaction, {name: record[name] for name in moved})
 
 
 # #18, the captured card page sends no type parameter
@@ -197,36 +202,24 @@ def test_the_captured_margin_interest_page_reads_empty(client: Client, http: Htt
     only_get(http, MARGIN_INTEREST_URL)
 
 
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [("amount", "abc"), ("initiated_at", "not a time")],
-)
-def test_an_unreadable_card_field_raises_naming_the_model_and_field(
-    client: Client, http: HttpMock, field: str, value: str
-):
-    http.get(CARD_TRANSACTIONS_URL, json=page([card_record(**{field: value})]))
+def test_an_unreadable_card_field_raises_naming_the_model_and_field(client: Client, http: HttpMock):
+    http.get(CARD_TRANSACTIONS_URL, json=page([card_record(amount="abc")]))
 
     with pytest.raises(UnreadableFieldError) as caught:
         client.get_card_transactions()
 
-    assert_unreadable(caught.value, f"CardTransaction.{field}", value)
+    assert_unreadable(caught.value, "CardTransaction.amount", "abc")
 
 
-def test_a_card_record_holding_only_an_id_reads_every_other_field_absent(
-    client: Client, http: HttpMock
-):
+def test_a_card_record_holding_only_an_id_reads_every_field_absent(client: Client, http: HttpMock):
     http.get(CARD_TRANSACTIONS_URL, json=page([{"id": "CARD1"}]))
 
     [transaction] = client.get_card_transactions()
 
-    assert transaction.id == "CARD1"
-    assert transaction.description is None
     assert transaction.amount is None
-    assert transaction.category is None
     assert transaction.direction is None
     assert transaction.state is None
-    assert transaction.initiated_at is None
-    assert transaction.completed_at is None
+    assert transaction.raw == {"id": "CARD1"}
 
 
 def test_an_interest_direction_never_seen_reads_as_sent(client: Client, http: HttpMock):

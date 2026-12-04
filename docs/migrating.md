@@ -1331,7 +1331,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   `BankTransfer` models it returns.
 - `get_card_transactions`, argument `cardType`: removed; it had no effect, so drop it.
 - `get_card_transactions`, argument `info`: removed; read the field as an attribute of the
-  `CardTransaction` models it returns.
+  `CardTransaction` models it returns, except `category`, `completed_at`, `description`, `id` and
+  `initiated_at`, which are only in their `.raw`, when the answer holds them.
 - `get_chains`, argument `info`: removed; read the field as an attribute of the `OptionChain` it
   returns.
 - `get_crypto_currency_pairs`, argument `info`: removed; read the field as an attribute of the

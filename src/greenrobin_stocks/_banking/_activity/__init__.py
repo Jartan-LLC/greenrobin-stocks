@@ -56,6 +56,9 @@ class SyncMethods(SyncCore):
     def get_card_transactions(self) -> list[CardTransaction]:
         """List the debit card's transactions, from every page, with no filter.
 
+        Only ``direction``, ``state`` and ``amount`` are modelled; every other key stays in
+        ``.raw``.
+
         Returns:
             Every ``CardTransaction``, in Robinhood's order; ``[]`` when there is none.
 
@@ -171,6 +174,9 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def get_card_transactions(self) -> list[CardTransaction]:
         """List the debit card's transactions, from every page, with no filter.
+
+        Only ``direction``, ``state`` and ``amount`` are modelled; every other key stays in
+        ``.raw``.
 
         Returns:
             Every ``CardTransaction``, in Robinhood's order; ``[]`` when there is none.
