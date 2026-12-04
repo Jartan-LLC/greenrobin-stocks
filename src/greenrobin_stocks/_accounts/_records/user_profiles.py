@@ -115,7 +115,8 @@ class InvestmentProfile(Model):
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string. The
     income and net worth fields are ranges, such as ``"1_11111"``, so they are text, kept
-    as sent.
+    as sent. This field came back ``null`` in every live read, so it stays in ``.raw``:
+    ``interested_in_options``.
 
     Attributes:
         user: The URL of the profile's user.
@@ -134,7 +135,6 @@ class InvestmentProfile(Model):
         suitability_verified: Whether suitability was verified.
         professional_trader: Whether the user is a professional trader.
         understand_option_spreads: Whether the user understands option spreads.
-        interested_in_options: Whether the user is interested in options.
         updated_at: When the profile last changed.
     """
 
@@ -154,7 +154,6 @@ class InvestmentProfile(Model):
     suitability_verified: bool | None = boolean_field()
     professional_trader: bool | None = boolean_field()
     understand_option_spreads: bool | None = boolean_field()
-    interested_in_options: bool | None = boolean_field()
     updated_at: datetime.datetime | None = timestamp_field()
 
 
@@ -162,7 +161,9 @@ class SecurityProfile(Model):
     """The login's security profile: disclosures, affiliations and consents.
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string. These
+    fields came back ``null`` in every live read, so they stay in ``.raw``:
+    ``security_affiliated_address_subject`` and ``security_affiliated_requires_duplicates``.
 
     Attributes:
         user: The URL of the profile's user.
@@ -171,7 +172,6 @@ class SecurityProfile(Model):
         security_affiliated_firm_name: The affiliated firm's name.
         security_affiliated_person_name: The affiliated person's name.
         security_affiliated_address: The affiliated firm's address.
-        security_affiliated_address_subject: Whom the affiliated address belongs to.
         stock_loan_consent_status: The stock loan consent status.
         rhs_stock_loan_consent_status: The Robinhood Securities stock loan consent status.
         object_to_disclosure: Whether the user objects to disclosure to issuers.
@@ -180,8 +180,6 @@ class SecurityProfile(Model):
         security_affiliated_employee: Whether the user works for an affiliated firm.
         agreed_to_rhs: Whether the user agreed to Robinhood Securities' terms.
         agreed_to_rhs_margin: Whether the user agreed to its margin terms.
-        security_affiliated_requires_duplicates: Whether the affiliated firm asks for
-            duplicate statements.
         updated_at: When the profile last changed.
     """
 
@@ -191,7 +189,6 @@ class SecurityProfile(Model):
     security_affiliated_firm_name: str | None = text_field()
     security_affiliated_person_name: str | None = text_field()
     security_affiliated_address: str | None = text_field()
-    security_affiliated_address_subject: str | None = text_field()
     stock_loan_consent_status: str | None = text_field()
     rhs_stock_loan_consent_status: str | None = text_field()
     object_to_disclosure: bool | None = boolean_field()
@@ -200,7 +197,6 @@ class SecurityProfile(Model):
     security_affiliated_employee: bool | None = boolean_field()
     agreed_to_rhs: bool | None = boolean_field()
     agreed_to_rhs_margin: bool | None = boolean_field()
-    security_affiliated_requires_duplicates: bool | None = boolean_field()
     updated_at: datetime.datetime | None = timestamp_field()
 
 

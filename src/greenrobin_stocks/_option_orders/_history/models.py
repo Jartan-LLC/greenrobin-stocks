@@ -20,14 +20,14 @@ class OptionOrderExecution(Model):
     """One fill of an option order's leg.
 
     Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
-    sends is in ``.raw``.
+    sends is in ``.raw``. This field came back ``null`` in every live read, so it stays in
+    ``.raw``: ``trade_date``.
 
     Attributes:
         id: The fill's id.
         price: The price per contract share.
         quantity: The contracts filled.
         settlement_date: The day the fill settles.
-        trade_date: The day the fill was traded.
         timestamp: When the fill happened.
     """
 
@@ -35,7 +35,6 @@ class OptionOrderExecution(Model):
     price: Decimal | None = number_field()
     quantity: Decimal | None = number_field()
     settlement_date: datetime.date | None = date_field()
-    trade_date: datetime.date | None = date_field()
     timestamp: datetime.datetime | None = timestamp_field()
 
 

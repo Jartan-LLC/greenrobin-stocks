@@ -61,6 +61,7 @@ ORDER_NULL_OR_EMPTY: dict[str, object] = {
     "parent_advanced_order_contingency_type": None,
     "parent_advanced_order_id": None,
     "pending_cancel_open_agent": None,
+    "reject_reason": None,
     "replaces": None,
     "requested_notional_amount": None,
     "root_advanced_order_contingency_type": None,

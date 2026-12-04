@@ -47,6 +47,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 
 pytestmark = pytest.mark.unit
 
@@ -362,7 +363,6 @@ def test_the_non_zero_position_reads_its_kinds(client: Client, http: HttpMock):
     assert position.created_at == UPDATED
     assert position.updated_at == UPDATED
     assert position.clearing_average_cost == Decimal("0.64")
-    assert position.clearing_intraday_realized_gain_loss is None
     assert position.avg_cost_affected_reason is None
     assert position.raw == entry
 
@@ -547,3 +547,13 @@ def test_read_positions_raises_on_a_failed_page_with_no_list(client: Client, htt
 
     with pytest.raises(RequestRefusedError):
         client._run(_records.read_positions(client._state, asked, open_only=True))
+
+
+def test_a_positions_clearing_figures_stay_in_raw_named_in_the_docstring():
+    sent = {
+        "clearing_intraday_realized_gain_loss": None,
+        "clearing_interday_net_proceeds": None,
+        "clearing_interday_close_quantity": None,
+    }
+
+    assert_kept_in_raw(StockPosition, build(StockPosition, sent), sent)

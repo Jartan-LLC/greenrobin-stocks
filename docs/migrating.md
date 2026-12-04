@@ -1307,19 +1307,23 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_all_open_crypto_orders`, argument `info`: removed; read the field as an attribute of the
   `CryptoOrder` models it returns, except `fees`, which is only in their `.raw`.
 - `get_all_open_option_orders`, argument `info`: removed; read the field as an attribute of the
-  `OptionOrder` models it returns.
+  `OptionOrder` models it returns, except an execution's `trade_date`, which is only in that
+  execution's `.raw`.
 - `get_all_open_stock_orders`, argument `info`: removed; read the field as an attribute of the
-  `StockOrder` models it returns.
+  `StockOrder` models it returns, except `reject_reason`, which is only in their `.raw`.
 - `get_all_option_orders`, argument `info`: removed; read the field as an attribute of the
-  `OptionOrder` models it returns.
+  `OptionOrder` models it returns, except an execution's `trade_date`, which is only in that
+  execution's `.raw`.
 - `get_all_option_positions`, argument `info`: removed; read the field as an attribute of the
   `OptionPosition` models it returns.
 - `get_all_positions`, argument `info`: removed; read the field as an attribute of the
-  `StockPosition` models it returns.
+  `StockPosition` models it returns, except `clearing_interday_close_quantity`,
+  `clearing_interday_net_proceeds` and `clearing_intraday_realized_gain_loss`, which are only in
+  their `.raw`.
 - `get_all_stock_orders`, argument `info`: removed; read the field as an attribute of the
-  `StockOrder` models it returns.
+  `StockOrder` models it returns, except `reject_reason`, which is only in their `.raw`.
 - `get_all_watchlists`, argument `info`: removed; read the field as an attribute of the `Watchlist`
-  models it returns.
+  models it returns, except `display_description`, which is only in their `.raw`.
 - `get_bank_account_info`, argument `id`: renamed to `bank_id`.
 - `get_bank_account_info`, argument `info`: removed; read the field as an attribute of the
   `BankAccount` it returns.
@@ -1350,7 +1354,7 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_documents`, argument `info`: removed; read the field as an attribute of the `Document`
   models it returns.
 - `get_earnings`, argument `info`: removed; read the field as an attribute of the `Earnings` models
-  it returns.
+  it returns, except a call's `broadcast_url`, which is only in that call's `.raw`.
 - `get_events`, argument `info`: removed; read the field as an attribute of the `OptionEvent`
   models it returns.
 - `get_fundamentals`, argument `info`: removed; read the field as an attribute of the
@@ -1390,13 +1394,15 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_markets`, argument `info`: removed; read the field as an attribute of the `Market` models it
   returns.
 - `get_news`, argument `info`: removed; read the field as an attribute of the `NewsArticle` models
-  it returns.
+  it returns, except `updated_at`, which is only in their `.raw`.
 - `get_notifications`, argument `info`: removed; read the field as an attribute of the
   `NotificationDevice` models it returns.
 - `get_open_option_positions`, argument `info`: removed; read the field as an attribute of the
   `OptionPosition` models it returns.
 - `get_open_stock_positions`, argument `info`: removed; read the field as an attribute of the
-  `StockPosition` models it returns.
+  `StockPosition` models it returns, except `clearing_interday_close_quantity`,
+  `clearing_interday_net_proceeds` and `clearing_intraday_realized_gain_loss`, which are only in
+  their `.raw`.
 - `get_option_historicals`, argument `expirationDate`: renamed to `expiration_date`.
 - `get_option_historicals`, argument `info`: removed; read the field as an attribute of the
   `OptionHistoricalBar` models it returns.
@@ -1460,12 +1466,13 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `load_crypto_profile`, argument `info`: removed; read the field as an attribute of the
   `CryptoAccount` it returns.
 - `load_investment_profile`, argument `info`: removed; read the field as an attribute of the
-  `InvestmentProfile` it returns.
+  `InvestmentProfile` it returns, except `interested_in_options`, which is only in its `.raw`.
 - `load_portfolio_profile`, argument `info`: removed; read the field as an attribute of the
   `Portfolio` it returns, except `intraday_excess_maintenance`, `is_primary_account` and
   `non_usd_currency_equity`, which are only in its `.raw`, when the answer holds them.
 - `load_security_profile`, argument `info`: removed; read the field as an attribute of the
-  `SecurityProfile` it returns.
+  `SecurityProfile` it returns, except `security_affiliated_address_subject` and
+  `security_affiliated_requires_duplicates`, which are only in its `.raw`.
 - `load_user_profile`, argument `info`: removed; read the field as an attribute of the
   `UserProfile` it returns.
 - `login`, argument `expiresIn`: removed; pass `expires_in` to the client instead:

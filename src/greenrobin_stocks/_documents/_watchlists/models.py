@@ -19,12 +19,12 @@ class Watchlist(Model):
     """One of the login's watchlists.
 
     Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
-    listed here stay reachable through ``.raw``.
+    listed here stay reachable through ``.raw``. This field came back ``null`` in every live
+    read, so it stays in ``.raw``: ``display_description``.
 
     Attributes:
         id: The list's id.
         display_name: The list's name, as the caller names it to read or edit it.
-        display_description: The list's description, if it has one.
         item_count: How many items the list holds.
         created_at: When the list was created.
         updated_at: When the list last changed.
@@ -32,7 +32,6 @@ class Watchlist(Model):
 
     id: str | None = id_field()
     display_name: str | None = text_field()
-    display_description: str | None = text_field()
     item_count: int | None = count_field()
     created_at: datetime.datetime | None = timestamp_field()
     updated_at: datetime.datetime | None = timestamp_field()

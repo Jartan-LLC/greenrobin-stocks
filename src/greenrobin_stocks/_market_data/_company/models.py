@@ -336,16 +336,15 @@ class EarningsReport(Model):
 class EarningsCall(Model):
     """A quarter's earnings call.
 
-    Fields not listed here stay reachable through ``.raw``.
+    Fields not listed here stay reachable through ``.raw``. This field came back ``null`` in
+    every live read, so it stays in ``.raw``: ``broadcast_url``.
 
     Attributes:
         datetime: When the call is held.
-        broadcast_url: The URL of the live broadcast.
         replay_url: The URL of the recording.
     """
 
     datetime: dt.datetime | None = timestamp_field()
-    broadcast_url: str | None = text_field()
     replay_url: str | None = text_field()
 
 
@@ -388,7 +387,8 @@ class NewsArticle(Model):
     """A news article about a stock.
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``.
+    Fields not listed here stay reachable through ``.raw``. This field came back ``null`` in
+    every live read, so it stays in ``.raw``: ``updated_at``.
 
     Attributes:
         uuid: The article's id.
@@ -404,7 +404,6 @@ class NewsArticle(Model):
         currency_id: The id Robinhood gives the article's currency, as sent.
         num_clicks: How many times the article was opened.
         published_at: When the article was published.
-        updated_at: When the article was last changed.
         related_instruments: The ids of the instruments the article is about, as sent.
     """
 
@@ -421,7 +420,6 @@ class NewsArticle(Model):
     currency_id: str | None = text_field()
     num_clicks: int | None = count_field()
     published_at: dt.datetime | None = timestamp_field()
-    updated_at: dt.datetime | None = timestamp_field()
     related_instruments: list[str] | None = converted_field(_instrument_ids)
 
 

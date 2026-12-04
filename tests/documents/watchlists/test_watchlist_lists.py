@@ -18,7 +18,9 @@ from greenrobin_stocks import (
     UnreadableFieldError,
     Watchlist,
 )
+from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 from tests.documents.watchlists.support import (
     LIST_1,
     LIST_2,
@@ -61,7 +63,6 @@ def test_the_committed_reply_reads_as_watchlists(client: Client, http: HttpMock)
     assert first.item_count == entries[0]["item_count"]
     assert first.created_at == datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
     assert first.updated_at == datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
-    assert first.display_description is None
 
 
 def test_fields_the_model_does_not_declare_stay_in_raw(client: Client, http: HttpMock):
@@ -74,12 +75,13 @@ def test_fields_the_model_does_not_declare_stay_in_raw(client: Client, http: Htt
     assert not hasattr(only, "icon_emoji")
 
 
-def test_a_present_description_reads_as_text(client: Client, http: HttpMock):
+def test_a_present_description_stays_in_raw_as_sent(client: Client, http: HttpMock):
     register_lists(http, [watchlist(LIST_1, display_description="Synthetic notes")])
 
     (only,) = client.get_all_watchlists()
 
-    assert only.display_description == "Synthetic notes"
+    assert only.raw["display_description"] == "Synthetic notes"
+    assert not hasattr(only, "display_description")
 
 
 # No lists read []
@@ -203,3 +205,9 @@ def test_the_area_logs_nothing_of_its_own(
     names = {record.name for record in caplog.records}
     assert any(name.startswith("greenrobin_stocks._request") for name in names)
     assert not any(name.startswith("greenrobin_stocks._documents") for name in names)
+
+
+def test_a_lists_description_stays_in_raw_named_in_the_docstring():
+    sent = {"display_description": None}
+
+    assert_kept_in_raw(Watchlist, build(Watchlist, sent), sent)

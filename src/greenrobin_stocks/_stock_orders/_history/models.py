@@ -81,8 +81,8 @@ class StockOrder(Model):
     ``ipo_access_lower_price``, ``ipo_access_requested_quantity``,
     ``ipo_access_upper_collared_price``, ``ipo_access_upper_price``,
     ``last_trail_price_source``, ``parent_advanced_order_contingency_type``,
-    ``parent_advanced_order_id``, ``pending_cancel_open_agent``, ``replaces``,
-    ``requested_notional_amount``, ``root_advanced_order_contingency_type``,
+    ``parent_advanced_order_id``, ``pending_cancel_open_agent``, ``reject_reason``,
+    ``replaces``, ``requested_notional_amount``, ``root_advanced_order_contingency_type``,
     ``root_advanced_order_id``, ``sales_taxes`` and ``stop_triggered_at``. The Limitations
     page's "Response fields" section says which reads those were.
 
@@ -103,7 +103,6 @@ class StockOrder(Model):
         trigger: ``"immediate"``, or ``"stop"`` for a stop order.
         market_hours: The session it may fill in, such as ``"regular_hours"``.
         position_effect: Whether it opens or closes a position.
-        reject_reason: Why Robinhood rejected it, if it did.
         extended_hours: Whether it may fill outside regular hours.
         quantity: The shares ordered.
         cumulative_quantity: The shares filled so far.
@@ -161,7 +160,6 @@ class StockOrder(Model):
     trigger: str | None = text_field()
     market_hours: str | None = text_field()
     position_effect: str | None = text_field()
-    reject_reason: str | None = text_field()
     extended_hours: bool | None = boolean_field()
     quantity: Decimal | None = number_field()
     cumulative_quantity: Decimal | None = number_field()

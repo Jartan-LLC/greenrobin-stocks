@@ -189,7 +189,7 @@ def test_a_time_field_refuses_a_naive_datetime_before_sending(
     assert http.calls == []
 
 
-@pytest.mark.parametrize("keyword", ["stat", "ftt_fees"])
+@pytest.mark.parametrize("keyword", ["stat", "ftt_fees", "reject_reason"])
 def test_a_keyword_that_isnt_a_field_is_refused_before_sending(
     client: Client, http: HttpMock, keyword: str
 ):
