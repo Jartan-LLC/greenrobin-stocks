@@ -147,8 +147,6 @@ def transfer(
         "ach_relationship": relationship,
         "ref_id": str(uuid4()),
     }
-    # It isn't confirmed that Robinhood reads account_id; the deposit and withdrawal
-    # docstrings say what happens if it doesn't.
     form["account_id"] = yield from check_transfer_account(state, number)
     answer = yield from post(state, TRANSFERS_URL, form, outcome=TRANSFER_OUTCOME)
     return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)

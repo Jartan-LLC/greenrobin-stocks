@@ -49,9 +49,9 @@ class SyncMethods(SyncCore):
                 (``Account.account_number``). ``None`` names the default account. The call
                 first reads the account listing and refuses an IRA, an account whose type
                 Robinhood didn't send and an unlisted number, then sends the account's number,
-                in the listing's spelling, as ``account_id``. It isn't confirmed that Robinhood
-                reads ``account_id`` on a deposit; if it doesn't, the money moves into the
-                account Robinhood chooses, which the IRA check didn't cover.
+                in the listing's spelling, as ``account_id``. Robinhood records the transfer against
+                the account ``account_id`` names, even when the bank link is linked to another
+                account.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -125,9 +125,9 @@ class SyncMethods(SyncCore):
                 (``Account.account_number``). ``None`` names the default account. The call
                 first reads the account listing and refuses an IRA, an account whose type
                 Robinhood didn't send and an unlisted number, then sends the account's number,
-                in the listing's spelling, as ``account_id``. It isn't confirmed that Robinhood
-                reads ``account_id`` on a withdrawal; if it doesn't, the money moves out of
-                the account Robinhood chooses, which the IRA check didn't cover.
+                in the listing's spelling, as ``account_id``. Robinhood records the transfer against
+                the account ``account_id`` names, even when the bank link is linked to another
+                account.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -239,9 +239,9 @@ class AsyncMethods(AsyncCore):
                 (``Account.account_number``). ``None`` names the default account. The call
                 first reads the account listing and refuses an IRA, an account whose type
                 Robinhood didn't send and an unlisted number, then sends the account's number,
-                in the listing's spelling, as ``account_id``. It isn't confirmed that Robinhood
-                reads ``account_id`` on a deposit; if it doesn't, the money moves into the
-                account Robinhood chooses, which the IRA check didn't cover.
+                in the listing's spelling, as ``account_id``. Robinhood records the transfer against
+                the account ``account_id`` names, even when the bank link is linked to another
+                account.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -315,9 +315,9 @@ class AsyncMethods(AsyncCore):
                 (``Account.account_number``). ``None`` names the default account. The call
                 first reads the account listing and refuses an IRA, an account whose type
                 Robinhood didn't send and an unlisted number, then sends the account's number,
-                in the listing's spelling, as ``account_id``. It isn't confirmed that Robinhood
-                reads ``account_id`` on a withdrawal; if it doesn't, the money moves out of
-                the account Robinhood chooses, which the IRA check didn't cover.
+                in the listing's spelling, as ``account_id``. Robinhood records the transfer against
+                the account ``account_id`` names, even when the bank link is linked to another
+                account.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
