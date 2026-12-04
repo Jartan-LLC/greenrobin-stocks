@@ -1,9 +1,15 @@
 """Check a model's declared keys, and the keys it leaves in ``.raw``."""
 
+import dataclasses
 import re
 from collections.abc import Iterable, Mapping
 
 from greenrobin_stocks._models.base import Model, declared_fields
+
+
+def declared_kinds(model: type) -> dict[str, object]:
+    """Return each field ``model`` declares, with the kind its field specifier set."""
+    return {f.name: f.metadata["greenrobin_stocks.kind"] for f in dataclasses.fields(model)}
 
 
 def assert_last_declared_fields(model: type[Model], keys: Iterable[str]) -> None:

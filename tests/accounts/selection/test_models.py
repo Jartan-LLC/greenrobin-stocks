@@ -1,6 +1,5 @@
 """The account listing's models, built from the copied fixtures and synthetic variants of them."""
 
-import dataclasses
 import datetime
 from decimal import Decimal
 
@@ -9,7 +8,7 @@ import pytest
 from greenrobin_stocks import Account, AccountCashBalance, AccountMarginBalance, Portfolio
 from greenrobin_stocks._models.base import Model, build, declared_fields
 from tests.accounts.selection.support import ABSENT, edited, entries, portfolio
-from tests.declared_keys import assert_kept_in_raw, assert_last_declared_fields
+from tests.declared_keys import assert_kept_in_raw, assert_last_declared_fields, declared_kinds
 
 pytestmark = pytest.mark.unit
 
@@ -225,13 +224,9 @@ def test_the_margin_balances_other_keys_stay_in_raw():
         assert f"``{name}``" in (AccountMarginBalance.__doc__ or ""), name
 
 
-def kinds(model: type) -> dict[str, object]:
-    """Each declared field's kind, as its specifier set it."""
-    return {f.name: f.metadata["greenrobin_stocks.kind"] for f in dataclasses.fields(model)}
-
-
 def test_the_margin_balances_declare_each_shared_key_with_the_cash_balances_kind():
-    margin, cash, account = kinds(AccountMarginBalance), kinds(AccountCashBalance), kinds(Account)
+    margin = declared_kinds(AccountMarginBalance)
+    cash, account = declared_kinds(AccountCashBalance), declared_kinds(Account)
 
     assert tuple(sorted(MARGIN_KEYS)) == declared_fields(AccountMarginBalance)
     for name, kind in margin.items():

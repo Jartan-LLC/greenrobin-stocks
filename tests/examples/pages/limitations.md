@@ -74,6 +74,9 @@ only in `.raw`: [`AccountMarginBalance`](project:#greenrobin_stocks.AccountMargi
 `overnight_ratio`, `pending_debit_card_debits`, `short_cash`, `short_cash_held`,
 `short_unsettled_credit`, `short_unsettled_debit`, `start_of_day_dtbp`,
 `start_of_day_overnight_buying_power` and `unallocated_margin_cash`,
+[`ClosedTaxLot`](project:#greenrobin_stocks.ClosedTaxLot)'s `close_date`, `close_fee`,
+`close_lot_id`, `close_order_uuid`, `close_tran_type`, `fees`, `is_gk_sync`, `open_fee`,
+`realized_gain_loss` and `tax_gain_loss`,
 [`CurrencyPair`](project:#greenrobin_stocks.CurrencyPair)'s `quote_fee`, and
 [`StockOrder`](project:#greenrobin_stocks.StockOrder)'s `last_trail_price_updated_at`.
 [`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder)'s `entered_amount` is only in `.raw` for
