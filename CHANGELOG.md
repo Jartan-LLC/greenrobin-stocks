@@ -144,15 +144,16 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   subscribe again.
 - The official Crypto Trading API on both clients (#86). Its requests are signed with API keys
   and need no app login. The account, pairs, prices and the library's placement were checked
-  live against Robinhood. The order list, by-id read and cancels were checked live only through
-  calls made directly to Robinhood's v2 endpoints. The rest is built from Robinhood's published
-  request and answer shapes ([limitations]).
+  live against Robinhood. The order list, by-id read, cancels and the holdings read were checked
+  live only through calls made directly to Robinhood's v2 endpoints. The rest is built from
+  Robinhood's published request and answer shapes ([limitations]).
   - Keys: `set_crypto_api_keys`, and `save_crypto_api_keys`/`load_crypto_api_keys` with a
     private key file (0600) beside the session file. The [authentication guide] says how to
     get the keys.
   - Account, trading pairs and holdings: `get_crypto_api_account`,
     `get_crypto_api_trading_pairs`, `get_crypto_api_trading_pairs_by_symbols` and
-    `get_crypto_api_holdings`.
+    `get_crypto_api_holdings`. `get_crypto_api_holdings` reads the holdings through the API's v2
+    endpoint, on the account the keys belong to.
   - Prices: `get_crypto_api_best_bid_ask` and `get_crypto_api_estimated_price`.
   - Orders: `order_crypto_api_market`, `order_crypto_api_limit`, `order_crypto_api_stop_loss`
     and `order_crypto_api_stop_limit`. Market orders go by quantity, the others by quantity or

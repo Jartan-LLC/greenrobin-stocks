@@ -28,6 +28,7 @@ from greenrobin_stocks._crypto_trading_api import reads
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
+from tests.crypto_trading_api.orders_support import ACCOUNT, HOLDINGS
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
     FAKE_PRIVATE_KEY,
@@ -336,11 +337,12 @@ def case_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def refused_client(http: HttpMock, tmp_path: Path, clock: FakeClock) -> Client:
-    """A harness ``Client`` with no key file, whose mock answers every read path 401."""
+    """A harness ``Client`` with no key file, whose mock answers every v1 read path 401; the
+    holdings case is refused at its account read.
+    """
     for path in (
         reads.ACCOUNT_PATH,
         reads.TRADING_PAIRS_PATH,
-        reads.HOLDINGS_PATH,
         reads.BEST_BID_ASK_PATH,
         reads.ESTIMATED_PRICE_PATH,
     ):
@@ -376,6 +378,9 @@ def test_every_case_reports_no_access_on_a_401_mock_with_signed_gets_only(
     for method in READS:
         assert outcomes[method] == Value(NoAccessRefused()), method
     assert len(http.calls) == len(READS)
+    paths = [call.request.url.raw_path.decode() for call in http.calls]
+    assert paths.count(ACCOUNT) == 2, "the account read and the holdings read each read the account"
+    assert not any(path.startswith(HOLDINGS) for path in paths)
     for call in http.calls:
         assert call.request.method == "GET"
         assert call.request.url.host == "trading.robinhood.com"
