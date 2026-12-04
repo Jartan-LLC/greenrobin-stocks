@@ -282,12 +282,11 @@ against a scripted WebSocket. These are unknown:
 
 ### The official Crypto Trading API
 
-The `crypto_api` methods, their keys, reads and orders, were checked live on 2026-12-01 for the
-account, the trading pairs, the prices and the library's v1 placement, a filled market round
-trip included. Robinhood's v2 order list, by-id read and cancel of an order placed through v1
-were checked too, but called directly, not through this library. Robinhood's v2 holdings read was
-checked the same way on 2026-12-03. The rest has been tested only against Robinhood's published
-request and answer shapes, with mocked answers.
+The `crypto_api` methods, their keys, reads and orders, were checked live on 2026-12-04 for the
+holdings, and on 2026-12-01 for the account, the trading pairs, the prices and the library's v1
+placement, a filled market round trip included. Robinhood's v2 order list, by-id read and cancel of
+an order placed through v1 were checked too, but called directly, not through this library. The rest
+has been tested only against Robinhood's published request and answer shapes, with mocked answers.
 [Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
 says how to start. After any failure of an order, look for its `client_order_id` before placing it
 again, as [`CryptoApiOrderSentError`](project:error-handling.md#cryptoapiordersenterror) says.
@@ -311,10 +310,7 @@ and [`cancel_all_crypto_api_orders`](project:#greenrobin_stocks.Client.cancel_al
 read the account's whole crypto order history, a request a page, so a long history costs many
 requests against Robinhood's rate limit.
 
-Unchecked until a live run, for the reads: that `get_crypto_api_holdings` returns the holdings
-the account has.
-
-For orders:
+Unchecked until a live run, for orders:
 
 - that stop orders take each of `gtc` (the library's default), `gfd`, `gfw` and `gfm`, the times
   in force v1's schema lists for them;

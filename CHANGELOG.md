@@ -143,10 +143,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   stream ended) or `QuoteStreamTimeoutError` (150 seconds of silence), both `QuoteStreamError`,
   subscribe again.
 - The official Crypto Trading API on both clients (#86). Its requests are signed with API keys
-  and need no app login. The account, pairs, prices and the library's placement were checked
-  live against Robinhood. The order list, by-id read, cancels and the holdings read were checked
-  live only through calls made directly to Robinhood's v2 endpoints. The rest is built from
-  Robinhood's published request and answer shapes ([limitations]).
+  and need no app login. The holdings read, the account, pairs, prices and the library's placement
+  were checked live against Robinhood. The order list, by-id read and cancels were checked live only
+  through calls made directly to Robinhood's v2 endpoints. The rest is built from Robinhood's
+  published request and answer shapes ([limitations]).
   - Keys: `set_crypto_api_keys`, and `save_crypto_api_keys`/`load_crypto_api_keys` with a
     private key file (0600) beside the session file. The [authentication guide] says how to
     get the keys.
