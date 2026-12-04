@@ -54,7 +54,6 @@ PORTFOLIO_NUMBER_FIELDS = (
     "excess_maintenance",
     "excess_margin_with_uncleared_deposits",
     "excess_maintenance_with_uncleared_deposits",
-    "intraday_excess_maintenance",
     "equity_previous_close",
     "portfolio_equity_previous_close",
     "adjusted_equity_previous_close",
@@ -62,7 +61,6 @@ PORTFOLIO_NUMBER_FIELDS = (
     "withdrawable_amount",
     "unwithdrawable_deposits",
     "unwithdrawable_grants",
-    "non_usd_currency_equity",
 )
 NULL_IN_FIXTURE = (
     "extended_hours_market_value",
@@ -72,7 +70,6 @@ NULL_IN_FIXTURE = (
     "excess_maintenance",
     "excess_margin_with_uncleared_deposits",
     "excess_maintenance_with_uncleared_deposits",
-    "intraday_excess_maintenance",
 )
 
 
@@ -134,7 +131,6 @@ def test_the_portfolio_reads_its_fields_with_their_kinds(client: Client, http: H
     assert result.start_date == datetime.date(2026, 1, 2)
     assert result.account == URLS[0]
     assert result.url == f"{PORTFOLIOS}{DEFAULT}/"
-    assert result.is_primary_account is True
     assert result.raw == record
 
 

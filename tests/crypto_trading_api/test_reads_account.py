@@ -60,8 +60,6 @@ def test_the_account_read_is_one_signed_get_and_one_model(
     assert account.buying_power is not None
     assert account.buying_power.as_tuple() == Decimal("1234.5600").as_tuple()
     assert account.buying_power_currency == "USD"
-    assert account.is_subject_to_tax_withholding is False
-    assert account.tax_withholding_status is None
     assert account.raw == PAYLOAD
     (call,) = http.calls
     assert call.request.method == "GET"

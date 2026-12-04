@@ -1462,7 +1462,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `load_investment_profile`, argument `info`: removed; read the field as an attribute of the
   `InvestmentProfile` it returns.
 - `load_portfolio_profile`, argument `info`: removed; read the field as an attribute of the
-  `Portfolio` it returns.
+  `Portfolio` it returns, except `intraday_excess_maintenance`, `is_primary_account` and
+  `non_usd_currency_equity`, which are only in its `.raw`, when the answer holds them.
 - `load_security_profile`, argument `info`: removed; read the field as an attribute of the
   `SecurityProfile` it returns.
 - `load_user_profile`, argument `info`: removed; read the field as an attribute of the

@@ -1,6 +1,7 @@
-"""Check that a model's key dict covers the fields declared after its earlier ones."""
+"""Check a model's declared keys, and the keys it leaves in ``.raw``."""
 
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Mapping
 
 from greenrobin_stocks._models.base import Model, declared_fields
 
@@ -17,3 +18,23 @@ def assert_last_declared_fields(model: type[Model], keys: Iterable[str]) -> None
     """
     names = tuple(keys)
     assert declared_fields(model)[-len(names) :] == names
+
+
+def assert_kept_in_raw(model: type[Model], read: Model, sent: Mapping[str, object]) -> None:
+    """Assert that each key of ``sent`` is no field of ``model``, only in ``read.raw`` as sent.
+
+    Each key must also be named in the class docstring as ``name`` (in double backticks), and
+    not as an ``Attributes:`` entry.
+
+    Args:
+        model: The model the keys must not be declared on.
+        read: A model of that class built from an answer holding the keys.
+        sent: Each key with the value the answer held.
+    """
+    doc = model.__doc__ or ""
+    for name, value in sent.items():
+        assert name not in declared_fields(model), name
+        assert not hasattr(read, name), name
+        assert read.raw[name] == value, name
+        assert f"``{name}``" in doc, name
+        assert re.search(rf"^\s*{re.escape(name)}:", doc, re.MULTILINE) is None, name

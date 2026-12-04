@@ -9,7 +9,7 @@ import pytest
 from greenrobin_stocks import Account, AccountCashBalance, AccountMarginBalance, Portfolio
 from greenrobin_stocks._models.base import Model, build, declared_fields
 from tests.accounts.selection.support import ABSENT, edited, entries, portfolio
-from tests.declared_keys import assert_last_declared_fields
+from tests.declared_keys import assert_kept_in_raw, assert_last_declared_fields
 
 pytestmark = pytest.mark.unit
 
@@ -272,6 +272,18 @@ def test_a_portfolios_key_seen_set_live_reads_none_when_absent_null_or_empty(emp
 
     for name in PORTFOLIO_KEYS:
         assert getattr(model, name) is None, name
+
+
+def test_the_portfolios_keys_its_read_doesnt_send_are_no_attributes_and_stay_in_raw():
+    sent = {
+        "intraday_excess_maintenance": "12.50",
+        "is_primary_account": True,
+        "non_usd_currency_equity": "0.0000",
+    }
+
+    model = build(Portfolio, {**portfolio(), **sent})
+
+    assert_kept_in_raw(Portfolio, model, sent)
 
 
 @pytest.mark.parametrize(
