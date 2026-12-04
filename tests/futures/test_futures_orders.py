@@ -5,32 +5,26 @@ camelCase orders in a ``results`` list, and ``next`` a cursor token sent back as
 ``cursor`` query parameter beside ``contractType=OUTRIGHT`` on every page.
 """
 
-import datetime
 import inspect
-from decimal import Decimal
 
 import pytest
 
 from greenrobin_stocks import (
     Client,
     FuturesAccount,
-    FuturesAmount,
     FuturesOrder,
-    FuturesOrderLeg,
-    FuturesRealizedPnl,
     IncompleteResponseError,
     RequestRefusedError,
     UnexpectedResponseError,
     UnreadableFieldError,
 )
 from greenrobin_stocks._futures._reads.futures_routines import read_futures_orders
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import build, declared_fields
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 from tests.futures.fixtures.futures_payloads import (
     ACCOUNTS_URL,
-    CONTRACT_ID,
     HEADER,
-    LEG_ID,
     ORDER_ID,
     SECOND_ACCOUNT_ID,
     SECOND_ORDER_ID,
@@ -53,6 +47,21 @@ pytestmark = pytest.mark.unit
 
 FIRST_PAGE = {"contractType": "OUTRIGHT"}
 CURSOR = "c3ludGhldGljLWN1cnNvcg=="
+# The order's keys besides its id, which no live reply has shown.
+MOVED = (
+    "averagePrice",
+    "createdAt",
+    "filledQuantity",
+    "orderLegs",
+    "orderState",
+    "positionEffectAtPlacementTime",
+    "quantity",
+    "realizedPnl",
+    "totalCommission",
+    "totalFee",
+    "totalGoldSavings",
+    "updatedAt",
+)
 
 
 @pytest.fixture
@@ -84,49 +93,18 @@ def test_the_orders_of_every_page_read_as_models(client: Client, http: HttpMock)
     assert sent_header(http, HEADER[0]) == [HEADER[1]] * 3
 
 
+# The keys no live reply has shown
+
+
 @pytest.mark.usefixtures("futures_account")
-def test_an_orders_fields_read_exactly(client: Client, http: HttpMock):
-    sent = order(quantity="0.5", averagePrice="-0.000001")
+def test_an_orders_keys_other_than_its_id_stay_in_raw_as_sent(client: Client, http: HttpMock):
+    sent = order()
     http.get(orders_url(), json=page(sent))
 
     (found,) = client.get_all_futures_orders()
 
-    assert found.orderState == "FILLED"
-    assert found.positionEffectAtPlacementTime == "CLOSING"
-    for name, text in (("quantity", "0.5"), ("filledQuantity", "2"), ("averagePrice", "-0.000001")):
-        value = getattr(found, name)
-        assert isinstance(value, Decimal)
-        assert value.as_tuple() == Decimal(text).as_tuple()
-    assert found.createdAt == datetime.datetime(2026, 11, 18, 14, 30, tzinfo=datetime.UTC)
-    assert found.updatedAt == datetime.datetime(
-        2026, 11, 18, 14, 30, 1, 250000, tzinfo=datetime.UTC
-    )
-    assert found.orderLegs is not None
-    (leg,) = found.orderLegs
-    assert isinstance(leg, FuturesOrderLeg)
-    assert (leg.legId, leg.contractId, leg.orderSide, leg.contractType) == (
-        LEG_ID,
-        CONTRACT_ID,
-        "SELL",
-        "OUTRIGHT",
-    )
-    assert (leg.ratioQuantity, leg.averagePrice) == (Decimal(1), Decimal("6012.250000"))
-    assert isinstance(found.realizedPnl, FuturesRealizedPnl)
-    loss = found.realizedPnl.realizedPnl
-    assert isinstance(loss, FuturesAmount)
-    assert (loss.amount, loss.currency) == (Decimal("-12.500000"), "USD")
-    assert str(loss.amount) == "-12.500000"
-    without_fees = found.realizedPnl.realizedPnlWithoutFees
-    assert without_fees is not None
-    assert without_fees.amount == Decimal("-10.000000")
-    for name, text in (
-        ("totalFee", "2.500000"),
-        ("totalCommission", "1.250000"),
-        ("totalGoldSavings", "0.000000"),
-    ):
-        money = getattr(found, name)
-        assert isinstance(money, FuturesAmount)
-        assert str(money.amount) == text
+    assert declared_fields(FuturesOrder) == ("orderId",)
+    assert_kept_in_raw(FuturesOrder, found, {k: v for k, v in sent.items() if k in MOVED})
 
 
 # An account with no order
@@ -202,10 +180,10 @@ def test_a_cursor_that_isnt_text_raises(client: Client, http: HttpMock):
 
 
 @pytest.mark.usefixtures("futures_account")
-def test_an_unreadable_order_field_raises_naming_it(client: Client, http: HttpMock):
-    http.get(orders_url(), json=page(order(totalFee={"amount": "two", "currency": "USD"})))
+def test_an_unreadable_order_id_raises_naming_it(client: Client, http: HttpMock):
+    http.get(orders_url(), json=page(order(order_id="synthetic-not-a-uuid")))
 
-    with pytest.raises(UnreadableFieldError, match=r"FuturesOrder\.totalFee\.amount"):
+    with pytest.raises(UnreadableFieldError, match=r"FuturesOrder\.orderId"):
         client.get_all_futures_orders()
 
 

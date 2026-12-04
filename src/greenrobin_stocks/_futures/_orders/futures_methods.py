@@ -27,7 +27,7 @@ class SyncMethods(SyncCore):
             The order Robinhood sends back, or ``None`` when its answer is empty: no body, or
             an empty object. Its ``orderId`` isn't compared with ``order_id``. ``None`` means
             only that Robinhood accepted the request, not that the order is cancelled: read
-            it with ``get_all_futures_orders`` to confirm.
+            it with ``get_all_futures_orders`` and check its ``.raw["orderState"]`` to confirm.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -70,7 +70,7 @@ class AsyncMethods(AsyncCore):
             The order Robinhood sends back, or ``None`` when its answer is empty: no body, or
             an empty object. Its ``orderId`` isn't compared with ``order_id``. ``None`` means
             only that Robinhood accepted the request, not that the order is cancelled: read
-            it with ``get_all_futures_orders`` to confirm.
+            it with ``get_all_futures_orders`` and check its ``.raw["orderState"]`` to confirm.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.

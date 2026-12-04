@@ -99,18 +99,16 @@ class EventContractOrder(Model):
 
     Only the order's id, legs and position effect are modelled, not its state, price or
     quantity; every other key stays in ``.raw``. Every field is ``None`` when Robinhood
-    leaves it out, sends ``null`` or sends ``""``.
+    leaves it out, sends ``null`` or sends ``""``. Robinhood's ``id`` isn't an attribute:
+    read it from ``.raw`` when the answer holds it.
 
     Attributes:
-        orderId: The order's id, a hyphenated UUID; Robinhood may send it as ``id``
-            instead.
-        id: The order's id, where Robinhood sends it under this key.
+        orderId: The order's id, a hyphenated UUID.
         orderLegs: The order's legs.
         positionEffectAtPlacementTime: Whether the order opened or closed a position when
             placed, as text: ``"OPENING"`` or ``"CLOSING"``.
     """
 
     orderId: str | None = id_field()
-    id: str | None = id_field()
     orderLegs: list[EventContractOrderLeg] | None = model_list_field(EventContractOrderLeg)
     positionEffectAtPlacementTime: str | None = text_field()

@@ -252,6 +252,8 @@ class SyncMethods(SyncCore):
 
         It reads the futures account, then every page of its orders. Every call reads them again.
 
+        Only ``orderId`` is modelled; every other key stays in ``.raw``.
+
         Returns:
             Every order, in Robinhood's order; ``[]`` when there is none, or when the login has
             no futures account.
@@ -513,6 +515,8 @@ class AsyncMethods(AsyncCore):
         """Read every order of the login's futures account.
 
         It reads the futures account, then every page of its orders. Every call reads them again.
+
+        Only ``orderId`` is modelled; every other key stays in ``.raw``.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there is none, or when the login has

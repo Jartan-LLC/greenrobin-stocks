@@ -256,10 +256,11 @@ for a login with several futures or event-contract accounts, has been tested onl
 answers: no login with more than one has been read.
 
 After `cancel_futures_order`, read the order back with
-[`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
-cancelling again. A cancel that returns `None` tells you only that Robinhood accepted the request,
-and one that raises `UnexpectedResponseError` because its answer isn't an order may have been
-accepted.
+[`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) and check its
+state in `.raw["orderState"]` before cancelling again:
+[`FuturesOrder`](project:#greenrobin_stocks.FuturesOrder) models only the order's id. A cancel
+that returns `None` tells you only that Robinhood accepted the request, and one that raises
+`UnexpectedResponseError` because its answer isn't an order may have been accepted.
 
 ### Quote streams
 
