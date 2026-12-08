@@ -81,10 +81,10 @@ lifetime, so a session whose lifetime is 60 seconds or less renews before every 
 ``keep_alive_age``, in seconds, a positive finite number or ``None``, is the keep-alive: a
 session older than it whose issue time is known is renewed before the client's next call. Its
 default, ``86400`` (24 hours), is the token lifetime a login asks for by default; Robinhood
-doesn't say how long a session lasts. ``None`` turns the keep-alive off. Zero, a
-negative number, NaN or infinity raise ``ValueError``, and another type ``TypeError``, each
-naming the setting. A session of unknown age, such as one from a token login, gets no
-keep-alive until its first renewal."""
+doesn't say how long a session lasts. ``None`` turns the keep-alive off. Zero, a negative number,
+NaN, infinity or an ``int`` too large for a ``float`` raise ``ValueError``, and another type
+``TypeError``, each naming the setting. A session of unknown age, such as one from a token login,
+gets no keep-alive until its first renewal."""
 
 
 class SessionConstructArgs(TypedDict):
@@ -461,8 +461,8 @@ def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> N
     Raises:
         TypeError: A setting has a type it doesn't accept, ``keep_alive_age`` included; the
             message names it.
-        ValueError: ``expires_in`` is below 1, or ``keep_alive_age`` is zero, negative, NaN or
-            infinite; the message names it.
+        ValueError: ``expires_in`` is below 1, or ``keep_alive_age`` is zero, negative, NaN,
+            infinite or an ``int`` too large for a ``float``; the message names it.
         RuntimeError: ``session_path`` is unset and there is no home directory.
     """
     resolved = resolve_settings(settings)

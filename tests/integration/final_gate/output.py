@@ -81,6 +81,8 @@ class Screen:
         account_number: The gate account's number, which the screen masks as ``{id}``.
         most_cost: The most the buy can cost, or ``None`` for a sell.
         cancel_at_once: Whether the order is cancelled at once after it rests.
+        cancelled_by: The name of the later step that cancels the order, for one left resting;
+            ``None`` otherwise.
     """
 
     step: str
@@ -88,6 +90,16 @@ class Screen:
     account_number: str
     most_cost: Decimal | None
     cancel_at_once: bool
+    cancelled_by: str | None = None
+
+    def __post_init__(self) -> None:
+        """Refuse a screen that says both that the order is cancelled at once and left resting.
+
+        Raises:
+            ValueError: If ``cancel_at_once`` is true and ``cancelled_by`` names a step.
+        """
+        if self.cancel_at_once and self.cancelled_by is not None:
+            raise ValueError("a screen's order is cancelled at once or by a later step, not both")
 
 
 @dataclass(frozen=True)
@@ -351,6 +363,8 @@ def _screen_lines(screen: Screen, shown: list[str]) -> list[str]:
         lines.append(f"most it can cost: {screen.most_cost:f}")
     if screen.cancel_at_once:
         lines.append(CANCEL_NOTE)
+    if screen.cancelled_by is not None:
+        lines.append(f"it rests until the {screen.cancelled_by} step cancels it")
     return [*lines, APPROVAL_PROMPT, SCREEN_CLOSE]
 
 

@@ -7,9 +7,10 @@ numeric-input rule first, whose ``TypeError`` and ``ValueError`` reach the calle
 No check bounds a quantity or price below that rule's 100 digits: the library has no
 source for Robinhood's size limits, so an order too large is left to Robinhood to refuse.
 
-:func:`single_leg_order` checks one single-leg call's arguments in signature order and
-returns a :class:`SingleLegSpec` holding only checked values; every later stage reads the
-spec, never the raw arguments. Building a spec directly runs no check.
+:func:`single_leg_order` checks that one single-leg call's prices match its kind, then its
+arguments in signature order, and returns a :class:`SingleLegSpec` holding only checked
+values; every later stage reads the spec, never the raw arguments. Building a spec directly
+runs no check.
 
 >>> check_choice("open", "position_effect", POSITION_EFFECTS)
 'open'
@@ -272,7 +273,7 @@ class SingleLegArgs:
 def single_leg_order(
     side: Side, kind: OrderKind, target: RawContract | IdTarget, args: SingleLegArgs
 ) -> SingleLegSpec:
-    """Check one single-leg call's arguments in signature order and describe the order.
+    """Check one single-leg call's prices against ``kind``, then its arguments, and describe it.
 
     The checks run in this order, raising at the first failure: the prices given against
     ``kind``, ``quantity``, ``position_effect``, ``credit_or_debit`` and its side rule, each

@@ -182,8 +182,9 @@ check sends no request.
 
 ## Steps
 
-Each resting order is placed at least 50% from the market and cancelled at once, and the cancel
-is confirmed before the next step. What each cancel answered is printed before the step's line
+Each resting order is placed at least 50% from the market and cancelled at once, except the
+crypto API limit buy, which rests until the `crypto API cancel` step; each cancel is confirmed
+before the run goes on. What each cancel answered is printed before the step's line
 as `cancel reply of <step>: <shape>`: `none` for no body or `{}`, or the model the library built
 and the fields it holds, such as `StockOrder, fields id, state, ...`, never a value. Before the
 cancel the tool re-reads the order: one that filled meanwhile stops the run as a round trip
@@ -400,8 +401,9 @@ account, skips the step as `skipped, <read> not read, <exception type>, status <
     strings, and which `time_in_force` its answer reports by default.
   - Safeguard: the limit is at most half the bid (the bid with the sell spread), on the pair's
     `quote_increment`; the crypto account's buying power covers the most it can cost; its
-    approval screen shows the POST and its body. The order rests until the cancel step, and
-    counts as still open from the approval until the cancel reads it back cancelled.
+    approval screen shows the POST and its body, and says the order rests until the `crypto
+    API cancel` step cancels it. The order counts as still open from the approval until the
+    cancel reads it back cancelled.
   - Session: none.
   - Expected answer: `crypto API limit buy: resting, time in force answered: <word>` (`none`
     when the answer gives none). Without a key file every step of the section reads

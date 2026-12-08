@@ -98,8 +98,8 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[CryptoOrder | None
 
     Raises:
         UnexpectedResponseError: The reply can't be read as an order, or is a non-empty
-            object with no order id. Robinhood may have cancelled it, so this is a
-            ``RequestFailedError`` and ``body`` holds the reply.
+            object with no order id. Robinhood may have cancelled it, and ``body`` holds the
+            reply.
     """
     url = order_cancel_url(order_id)
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)

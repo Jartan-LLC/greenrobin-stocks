@@ -126,7 +126,8 @@ class AsyncMethods(AsyncCore):
         """Load the keys from a key file, as ``Client``'s does, off the event loop.
 
         On Windows the file sits in your user profile, and the library writes it without
-        POSIX modes.
+        POSIX modes. The file's mode isn't checked on load: a key file other users can read
+        loads without a warning, so keep it ``0600``, as ``save_crypto_api_keys`` leaves it.
 
         Args:
             path: The file to read instead, used as given.

@@ -230,9 +230,13 @@ def test_a_docstring_gives_a_pair_increment_too_long_to_write_to_the_data_error(
     value_error = raises.split(" ValueError: ", maxsplit=1)[1].split(" NoCryptoAccountError: ")[0]
     data_error = raises.split(" UnusableCryptoDataError: ", maxsplit=1)[1]
 
+    # A limit order reads no quote, so only the others name the quote among the data.
+    named = "account or pair" if name in LIMIT else "account, pair or quote"
+
     assert "decimal places" not in value_error
     assert "increment with too many" not in value_error
-    assert data_error.startswith("Robinhood's account, pair or quote data can't place the order")
+    assert data_error.startswith(f"Robinhood's {named} data can't place the order")
+    assert name not in LIMIT or "quote" not in raises
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

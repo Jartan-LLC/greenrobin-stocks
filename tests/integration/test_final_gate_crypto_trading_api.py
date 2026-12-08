@@ -30,6 +30,7 @@ from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
 from tests.integration.final_gate.command import launch
 from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.output import CANCEL_NOTE
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
 from tests.integration.final_gate.selection import PASSED_TAG, selecting
 from tests.integration.final_gate.steps import GateSection
@@ -415,6 +416,18 @@ def test_each_write_is_shown_on_its_screen_far_from_the_market_and_cancelled_onc
         assert json.loads(block[block.index(f"request: POST {ORDERS_URL}") + 1][6:]) == body
     assert "most it can cost: 0.3000001" in ran.screens[0]
     assert not any(line.startswith("most it can cost") for line in ran.screens[2])
+
+
+def test_the_limit_buys_screen_names_the_step_that_cancels_it_and_the_others_cancel_at_once(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    ran = run_section()
+
+    limit, *others = ran.screens
+    assert f"it rests until the {CANCEL} step cancels it" in limit
+    assert CANCEL_NOTE not in limit
+    assert [CANCEL_NOTE in block for block in others] == [True] * len(others)
 
 
 def test_without_a_key_file_every_step_skips_and_the_section_fails_the_run(

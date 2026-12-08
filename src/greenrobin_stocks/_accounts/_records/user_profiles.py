@@ -85,7 +85,8 @@ class BasicProfile(Model):
         marital_status: The marital status.
         citizenship: The citizenship.
         country_of_residence: The country of residence.
-        tax_id_ssn: The tax id, when Robinhood sends one.
+        tax_id_ssn: The account holder's tax id, when Robinhood sends one. It is sensitive:
+            keep it out of logs and files.
         date_of_birth: The date of birth.
         number_dependents: The number of dependents.
         signup_as_rhs: Whether the user signed up through Robinhood Securities.

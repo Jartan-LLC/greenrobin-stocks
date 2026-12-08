@@ -136,8 +136,9 @@ class SyncMethods(SyncCore):
                 ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
                 session is renewed. A success reply that can't be read as an order, or is a
                 non-empty object with no order id, raises ``UnexpectedResponseError`` with the
-                status and the reply as ``body``: the cancel may have been accepted, so re-read
-                the order rather than cancel it again.
+                status and the reply as ``body``. In that case, or after a timeout, a dropped
+                connection or a 5xx once the POST was sent, the cancel may have been accepted,
+                so re-read the order rather than cancel it again.
         """
         return self._run(cancel_one_option_order(self._state, order_id))
 
@@ -313,8 +314,9 @@ class AsyncMethods(AsyncCore):
                 ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
                 session is renewed. A success reply that can't be read as an order, or is a
                 non-empty object with no order id, raises ``UnexpectedResponseError`` with the
-                status and the reply as ``body``: the cancel may have been accepted, so re-read
-                the order rather than cancel it again.
+                status and the reply as ``body``. In that case, or after a timeout, a dropped
+                connection or a 5xx once the POST was sent, the cancel may have been accepted,
+                so re-read the order rather than cancel it again.
         """
         return await self._run(cancel_one_option_order(self._state, order_id))
 

@@ -504,12 +504,12 @@ class SyncMethods(SyncCore):
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
                 price or quantity off the pair's increment raises it after the account and pairs
-                reads; no quote or order is sent.
+                reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
+                order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a 4xx refusal or a 5xx, with Robinhood's status and
                 body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
@@ -590,14 +590,13 @@ class SyncMethods(SyncCore):
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
                 limit price off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent. An ``amount_in_dollars`` too large for the limit price,
-                whose quantity is too long to send, raises it after those reads; no quote or order
-                is sent.
+                order is sent. An ``amount_in_dollars`` too large for the limit price, whose
+                quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
+                order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a 4xx refusal or a 5xx, with Robinhood's status and
                 body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
@@ -832,12 +831,12 @@ class SyncMethods(SyncCore):
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
                 price or quantity off the pair's increment raises it after the account and pairs
-                reads; no quote or order is sent.
+                reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
+                order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a 4xx refusal or a 5xx, with Robinhood's status and
                 body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
@@ -920,14 +919,13 @@ class SyncMethods(SyncCore):
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
                 limit price off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent. An ``amount_in_dollars`` too large for the limit price,
-                whose quantity is too long to send, raises it after those reads; no quote or order
-                is sent.
+                order is sent. An ``amount_in_dollars`` too large for the limit price, whose
+                quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
+                order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a 4xx refusal or a 5xx, with Robinhood's status and
                 body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
@@ -1663,12 +1661,12 @@ class AsyncMethods(AsyncCore):
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
                 price or quantity off the pair's increment raises it after the account and pairs
-                reads; no quote or order is sent.
+                reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
+                order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a 4xx refusal or a 5xx, with Robinhood's status and
                 body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
@@ -1749,14 +1747,13 @@ class AsyncMethods(AsyncCore):
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
                 limit price off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent. An ``amount_in_dollars`` too large for the limit price,
-                whose quantity is too long to send, raises it after those reads; no quote or order
-                is sent.
+                order is sent. An ``amount_in_dollars`` too large for the limit price, whose
+                quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
+                order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a 4xx refusal or a 5xx, with Robinhood's status and
                 body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
@@ -1991,12 +1988,12 @@ class AsyncMethods(AsyncCore):
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
                 price or quantity off the pair's increment raises it after the account and pairs
-                reads; no quote or order is sent.
+                reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
+                order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a 4xx refusal or a 5xx, with Robinhood's status and
                 body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of
@@ -2079,14 +2076,13 @@ class AsyncMethods(AsyncCore):
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
                 limit price off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent. An ``amount_in_dollars`` too large for the limit price,
-                whose quantity is too long to send, raises it after those reads; no quote or order
-                is sent.
+                order is sent. An ``amount_in_dollars`` too large for the limit price, whose
+                quantity is too long to send, raises it after those reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
-            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
-                no order is sent.
+            UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
+                order is sent.
             RequestFailedError: A request failed, the order's POST included: its kind, such as
                 ``RequestRefusedError`` for a 4xx refusal or a 5xx, with Robinhood's status and
                 body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A failure of

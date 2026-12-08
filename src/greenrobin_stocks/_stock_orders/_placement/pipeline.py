@@ -113,7 +113,7 @@ def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockO
             was sent, except a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
         UnexpectedResponseError: The success reply has no body, isn't a JSON object, holds a
             value a field can't read, or has no order id. Robinhood may have placed the
-            order, so this is a ``RequestFailedError``, and ``body`` holds the reply.
+            order, and ``body`` holds the reply.
     """
     answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=_PLACED_OUTCOME)
     return order_of_reply(answer, url=ORDERS_URL, outcome=_PLACED_OUTCOME)
