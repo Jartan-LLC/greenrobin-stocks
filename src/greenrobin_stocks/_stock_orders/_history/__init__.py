@@ -5,7 +5,9 @@ This sub-package holds the history methods of ``SyncMethods`` and ``AsyncMethods
 shares, re-imported below. Of that vocabulary, ``check_order_id`` is the accounts slot's
 tax-lot order-id check, re-imported, so both slots refuse an order id by one rule.
 
-``_cancels``, ``_placement`` and ``_tax_lots`` import the vocabulary from here.
+``_cancels``, ``_placement`` and ``_tax_lots`` import the vocabulary from here;
+``greenrobin_stocks._stock_orders`` re-imports ``list_order_items``: a slot that needs it
+imports it from there.
 Only the classes in ``__all__`` are exported from the package.
 """
 

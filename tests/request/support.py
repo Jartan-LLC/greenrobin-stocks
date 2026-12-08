@@ -22,7 +22,7 @@ import httpx2
 
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import OMITTED, ClientState, Routine
-from greenrobin_stocks._request import JSONValue, paginate, request, request_document
+from greenrobin_stocks._request import JSONValue, paginate, read_document, request
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION
 
@@ -221,7 +221,7 @@ def every_kind(state: ClientState) -> Routine[list[object]]:
         (yield from request(state, "GET", URL)),
         (yield from request(state, "POST", URL, json=JSON_PAYLOAD)),
         (yield from request(state, "DELETE", URL)),
-        (yield from request_document(state, DOCUMENT)),
+        (yield from read_document(state, DOCUMENT)),
         (yield from paginate(state, PAGES)),
     ]
 

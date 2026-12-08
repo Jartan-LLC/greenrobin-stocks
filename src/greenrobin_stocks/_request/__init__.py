@@ -29,8 +29,8 @@ from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._request import recordfilter as recordfilter
 
 # The routines an area's methods send through, imported from here; not exported.
+from greenrobin_stocks._request.entries import read_document as read_document
 from greenrobin_stocks._request.entries import request as request
-from greenrobin_stocks._request.entries import request_document as request_document
 from greenrobin_stocks._request.errors import (
     CancelAllError,
     ConnectionFailedError,
@@ -44,8 +44,10 @@ from greenrobin_stocks._request.errors import (
 from greenrobin_stocks._request.hooks import NO_SESSION_HOOK as NO_SESSION_HOOK
 from greenrobin_stocks._request.hooks import SessionHook as SessionHook
 
-# Not exported: ``paginate``; and ``is_robinhood_url`` with ``parsed_url``, which areas use
-# to check a caller's URL before sending it the session's headers.
+# Not exported: ``paginate``; and ``is_robinhood_url`` with ``parsed_url``, or
+# ``is_robinhood_link`` for a URL as text, which areas use to check a caller's URL before
+# sending it the session's headers.
+from greenrobin_stocks._request.pagination import is_robinhood_link as is_robinhood_link
 from greenrobin_stocks._request.pagination import is_robinhood_url as is_robinhood_url
 from greenrobin_stocks._request.pagination import paginate as paginate
 from greenrobin_stocks._request.pagination import parsed_url as parsed_url

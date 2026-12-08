@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from typing import ClassVar
 
 from greenrobin_stocks._core import GreenrobinStocksError
-from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.settings import BACKOFF_TEXT, MAX_RETRIES, MAX_RETRY_WAIT
 
 
@@ -51,7 +51,7 @@ class RequestFailedError(GreenrobinStocksError):
             detail: A short fixed reason, added at the end of the message.
         """
         self.method = method.upper()
-        self.url = redact_url(url)
+        self.url = redacted_url(url)
         self.status = status
         self.body = body
         message = f"{self._phrase}: {self.method} {self.url}"

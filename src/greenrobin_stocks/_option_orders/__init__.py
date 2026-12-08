@@ -50,6 +50,9 @@ from greenrobin_stocks._option_orders._history import (
     build_option_order as build_option_order,
 )
 from greenrobin_stocks._option_orders._history import (
+    list_option_order_items as list_option_order_items,
+)
+from greenrobin_stocks._option_orders._history import (
     list_option_orders as list_option_orders,
 )
 from greenrobin_stocks._option_orders._history import (

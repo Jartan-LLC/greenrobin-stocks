@@ -25,8 +25,8 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._request import install_session_hook, paginate, request, request_document
-from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request import install_session_hook, paginate, read_document, request
+from greenrobin_stocks._request.redaction import redacted_url
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.request.leak_check import leak_check
@@ -97,7 +97,7 @@ def asking(method: str, *, url: str = ASKED, **parts: object) -> Make:
 
 
 def reading_document(state: ClientState) -> Routine[object]:
-    return request_document(state, ASKED)
+    return read_document(state, ASKED)
 
 
 def reading_pages(state: ClientState) -> Routine[object]:
@@ -361,4 +361,4 @@ def test_an_account_number_in_path_query_and_fragment_shows_as_the_rule_gives_it
     ids=["full-width-hash-in-userinfo", "unclosed-bracket"],
 )
 def test_a_url_urlsplit_refuses_is_redacted_whole(url: str):
-    assert redact_url(url) == "<unparsable URL>"
+    assert redacted_url(url) == "<unparsable URL>"

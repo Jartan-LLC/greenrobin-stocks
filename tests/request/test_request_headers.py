@@ -18,7 +18,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._request import request, request_document, useragent
+from greenrobin_stocks._request import read_document, request, useragent
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.request.support import (
@@ -120,7 +120,7 @@ def test_bodyless_requests_carry_no_content_type(client: Client, http: HttpMock)
 
     client._run(request(client._state, "GET", URL))
     client._run(request(client._state, "DELETE", URL))
-    client._run(request_document(client._state, DOCUMENT))
+    client._run(read_document(client._state, DOCUMENT))
     client._run(request(client._state, "POST", URL))
 
     assert [content_type(call.request) for call in http.calls] == [None] * 4

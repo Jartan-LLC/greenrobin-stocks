@@ -12,7 +12,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, RetryLaterError
 from greenrobin_stocks._core import set_clock
-from greenrobin_stocks._request import paginate, request, request_document
+from greenrobin_stocks._request import paginate, read_document, request
 from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
 from greenrobin_stocks._request.settings import BACKOFF, MAX_RETRIES, MAX_RETRY_WAIT
 from greenrobin_stocks._request.values import Method
@@ -196,7 +196,7 @@ def test_a_document_read_answered_429_is_retried(
     http.get(DOCUMENT, status=429, headers={"Retry-After": "1"})
     http.get(DOCUMENT, body=PDF)
 
-    assert client._run(request_document(client._state, DOCUMENT)) == PDF
+    assert client._run(read_document(client._state, DOCUMENT)) == PDF
     assert harness_run.clock.waits == [1.0]
     assert len(http.calls) == 2
 

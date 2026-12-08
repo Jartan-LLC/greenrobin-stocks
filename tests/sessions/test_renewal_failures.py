@@ -23,7 +23,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RetryLaterError,
 )
-from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS
 from greenrobin_stocks._sessions.state import SessionState
@@ -276,7 +276,7 @@ def assert_held_off(client: GuardedClient, http: HttpMock, trigger: str, left: f
         client.fetch_sample()
     assert requests_sent(http) == sends_before_the_refresh(trigger)
     error = excinfo.value
-    assert (error.method, error.url) == ("POST", redact_url(TOKEN_URL))
+    assert (error.method, error.url) == ("POST", redacted_url(TOKEN_URL))
     assert (error.status, error.body, error.retry_after) == (None, None, left)
 
 

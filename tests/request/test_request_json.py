@@ -12,7 +12,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._request import JSONValue, paginate, request, request_document
+from greenrobin_stocks._request import JSONValue, paginate, read_document, request
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock, sent
 from tests.request.support import (
@@ -305,7 +305,7 @@ def test_with_the_default_hook_every_entry_sends_the_same_request_hooked_or_not(
 
     results = [
         client._run(request(client._state, "GET", URL, params={"k": "v"}, hooked=hooked)),
-        client._run(request_document(client._state, URL, params={"k": "v"}, hooked=hooked)),
+        client._run(read_document(client._state, URL, params={"k": "v"}, hooked=hooked)),
         client._run(paginate(client._state, URL, params={"k": "v"}, hooked=hooked)),
     ]
 

@@ -16,7 +16,7 @@ from contextvars import ContextVar
 import httpx2
 
 from greenrobin_stocks._core import Routine, send
-from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.redaction import redacted_url
 
 SENDING: ContextVar[bool] = ContextVar("greenrobin_stocks_sending", default=False)
 
@@ -38,7 +38,7 @@ def send_gated(request: httpx2.Request) -> Routine[httpx2.Response]:
 
 
 def _redacted(value: object) -> object:
-    return redact_url(str(value)) if isinstance(value, httpx2.URL) else value
+    return redacted_url(str(value)) if isinstance(value, httpx2.URL) else value
 
 
 class HttpxRecordFilter(logging.Filter):

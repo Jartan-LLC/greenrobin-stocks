@@ -1,0 +1,24 @@
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": "facade05-0000-4000-8000-000000000001",
+      "url": "https://api.robinhood.com/documents/facade05-0000-4000-8000-000000000001/",
+      "account": "https://api.robinhood.com/accounts/122222222/",
+      "type": "trade_confirm",
+      "download_url": "https://api.robinhood.com/documents/facade05-0000-4000-8000-000000000001/download/",
+      "date": "2026-01-02",
+      "insert_1_url": "",
+      "insert_2_url": "",
+      "insert_3_url": "",
+      "insert_4_url": "",
+      "insert_5_url": "",
+      "insert_6_url": "",
+      "filetype": "xxx",
+      "updated_at": "2026-01-02T03:04:05.000000-05:00",
+      "created_at": "2026-01-02T03:04:05.000000-05:00",
+      "is_from_rhs": true
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "id": "facade16-0000-4000-8000-000000000004",
+  "migrated": false,
+  "results": [
+    {
+      "child_sort_direction": "ascending",
+      "child_sort_order": "xxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "display_description": null,
+      "display_name": "xxxxxxxxxxxxxxxxx",
+      "id": "facade16-0000-4000-8000-000000000002",
+      "owner_type": "xxxxxx",
+      "parent_lists": [],
+      "read_permission": "xxxxxxx",
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "allowed_object_types": [
+        "xxxxxxxxxxxxxxx"
+      ],
+      "icon_emoji": "x",
+      "owner": "facade15-0000-4000-8000-000000000001",
+      "item_count": 1,
+      "child_info": {
+        "child_type": "none",
+        "children": []
+      },
+      "followed": true,
+      "default_expanded": true,
+      "related_lists": [],
+      "hero_images": null
+    },
+    {
+      "child_sort_direction": "ascending",
+      "child_sort_order": "xxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "display_description": null,
+      "display_name": "xxxxxxxxxxxxx",
+      "id": "facade16-0000-4000-8000-000000000001",
+      "owner_type": "xxxxxx",
+      "parent_lists": [],
+      "read_permission": "xxxxxxx",
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "allowed_object_types": [
+        "xxxxxxxxxxxxx",
+        "xxxxxxx",
+        "xxxxxxxxxxxxxxx",
+        "xxxxx",
+        "xxxxxxxxxx",
+        "xxxxxxxxxxxxxxx"
+      ],
+      "icon_emoji": "x",
+      "owner": "facade15-0000-4000-8000-000000000001",
+      "item_count": 1,
+      "child_info": {
+        "child_type": "item",
+        "children": []
+      },
+      "followed": true,
+      "default_expanded": true,
+      "related_lists": [],
+      "hero_images": null
+    },
+    {
+      "child_sort_direction": "ascending",
+      "child_sort_order": "xxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "display_description": null,
+      "display_name": "xxxxxxxxxxxxxxxx",
+      "id": "facade16-0000-4000-8000-000000000003",
+      "owner_type": "xxxxxx",
+      "parent_lists": [],
+      "read_permission": "xxxxxxx",
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "allowed_object_types": [
+        "xxxxxxxxxxxxx",
+        "xxxxxxx",
+        "xxxxxxxxxxxxxxx",
+        "xxxxx",
+        "xxxxxxxxxx",
+        "xxxxxxxxxxxxxxx"
+      ],
+      "icon_emoji": "x",
+      "owner": "facade15-0000-4000-8000-000000000001",
+      "item_count": 1,
+      "child_info": {
+        "child_type": "item",
+        "children": []
+      },
+      "followed": true,
+      "default_expanded": true,
+      "related_lists": [],
+      "hero_images": null
+    }
+  ]
+}
