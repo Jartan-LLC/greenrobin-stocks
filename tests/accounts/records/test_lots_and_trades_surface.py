@@ -200,7 +200,7 @@ RAISES: dict[str, set[str]] = {
         "UnknownSymbolError",
         "IncompleteResponseError",
     },
-    **{name: {*READ, "DefaultAccountError"} for name in ORDER_LOT_READS},
+    **{name: {*READ, "DefaultAccountError", "RequestRefusedError"} for name in ORDER_LOT_READS},
 }
 
 

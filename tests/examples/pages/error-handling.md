@@ -328,6 +328,15 @@ sent. `field` and `reason` say what can't be used.
 `GreenrobinStocksError`. Several of the login's watchlists have the name asked for, so none is
 picked, and nothing is sent after the lists are read. Rename one of them in Robinhood.
 
+### WatchlistKindError
+
+[`WatchlistKindError`](project:#greenrobin_stocks.WatchlistKindError) derives from
+`GreenrobinStocksError`. The watchlist named isn't of the kind the method takes:
+`get_watchlist_by_name` was given an options watchlist, or `get_option_watchlist_by_name` a list of
+another kind. Nothing is sent after the lists are read; read the list with the other method.
+`post_symbols_to_watchlist` and `delete_symbols_from_watchlist` raise it for an options watchlist,
+and nothing is posted: the library doesn't add or remove items on one.
+
 ### UnknownSymbolsError
 
 [`UnknownSymbolsError`](project:#greenrobin_stocks.UnknownSymbolsError) derives from

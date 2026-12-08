@@ -22,7 +22,6 @@ from greenrobin_stocks import (
 from greenrobin_stocks._market_data import (
     InstrumentRef,
     instrument_refs_for_symbols,
-    latest_price_for_symbol,
     quote_for_symbol,
     quotes_for_symbols,
     select_price,
@@ -429,58 +428,6 @@ def test_quote_for_an_unknown_symbol_raises_naming_it(
 def test_quote_for_a_bad_symbol_is_refused_before_any_request(client: Client, http: HttpMock):
     with pytest.raises(ValueError, match=r"^symbol is empty after trimming$"):
         client._run(quote_for_symbol(client._state, " "))
-    assert http.calls == []
-
-
-# latest_price_for_symbol
-
-
-@pytest.mark.parametrize(
-    ("options", "expected"),
-    [
-        ({}, "123.450000"),
-        ({"include_extended_hours": False}, "121.000000"),
-        ({"price_type": "ask_price"}, "122.600000"),
-        ({"price_type": "bid_price"}, "122.500000"),
-    ],
-    ids=["defaults", "regular-hours", "ask", "bid"],
-)
-def test_the_latest_price_for_a_symbol(
-    client: Client, http: HttpMock, options: dict[str, Any], expected: str
-):
-    answer_quotes(http, "AAPL", json=quotes(quote(**SESSION_PRICES)))
-
-    price = client._run(latest_price_for_symbol(client._state, "aapl", **options))
-
-    assert price == Decimal(expected)
-    assert sent(http) == [("GET", QUOTES, {"symbols": "AAPL"})]
-
-
-def test_the_latest_price_for_an_unknown_symbol_raises(client: Client, http: HttpMock):
-    answer_quotes(http, "ZZZZ", json=quotes(None))
-
-    with pytest.raises(UnknownSymbolError) as raised:
-        client._run(latest_price_for_symbol(client._state, "ZZZZ"))
-
-    assert raised.value.symbol == "ZZZZ"
-
-
-def test_a_missing_latest_price_for_a_symbol_raises_naming_it(client: Client, http: HttpMock):
-    answer_quotes(http, "AAPL", json=quotes(quote(bid_price=None)))
-
-    with pytest.raises(IncompleteResponseError) as raised:
-        client._run(latest_price_for_symbol(client._state, "AAPL", price_type="bid_price"))
-
-    assert (raised.value.field, raised.value.subject) == ("bid_price", "AAPL")
-
-
-def test_a_bad_price_type_for_a_symbol_is_refused_before_any_request(
-    client: Client, http: HttpMock
-):
-    with pytest.raises(ValueError, match=r"^price_type "):
-        client._run(
-            latest_price_for_symbol(client._state, "AAPL", price_type="last_price")  # pyright: ignore[reportArgumentType] -- refused input
-        )
     assert http.calls == []
 
 

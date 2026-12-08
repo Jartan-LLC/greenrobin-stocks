@@ -65,6 +65,23 @@ order raises
 [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) after the POST.
 Meanwhile, price a spread on its legs' tick.
 
+### Option spread orders
+
+As of December 2026, Robinhood's
+[support article on options Level 3](https://robinhood.com/us/en/support/articles/advanced-options-strategies/)
+puts spreads, straddles and strangles at Level 3, and makes Level 3 available in margin accounts,
+not in cash accounts or Robinhood Retirement.
+[`order_option_spread`](project:#greenrobin_stocks.Client.order_option_spread) sends a spread as
+given, whatever the account's level. `load_account_profile(account_number=...)` gives the account's
+options level as `effective_option_level` (`"option_level_3"` at Level 3) and its kind as `type`
+(`"margin"` for a margin account).
+
+No spread order has yet been accepted by Robinhood in a live check. The one sent so far came from
+a cash account at options Level 2 and was refused with status 400 and the detail "Something Went
+Wrong". That detail doesn't tell a refusal of the account's level from a fault in the order sent.
+A refusal raises [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) after the
+POST.
+
 ### A close on an option that isn't active
 
 Whether Robinhood accepts an order that closes a position on an option whose `state` isn't

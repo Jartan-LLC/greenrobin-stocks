@@ -1,4 +1,4 @@
-"""The routines every watchlist method shares: the lists read and the name resolution.
+"""The routines every watchlist method shares: the lists read, the name resolution and the kind.
 
 Each routine runs over a client's ``ClientState`` and sends through the request path, which
 raises every failure. None catches, logs or remembers anything.
@@ -9,6 +9,7 @@ from greenrobin_stocks._documents._keys import read_key
 from greenrobin_stocks._documents._watchlists.errors import (
     AmbiguousWatchlistError,
     UnknownWatchlistError,
+    WatchlistKindError,
 )
 from greenrobin_stocks._documents._watchlists.models import Watchlist
 from greenrobin_stocks._models.base import build
@@ -24,11 +25,23 @@ def read_watchlists(state: ClientState) -> Routine[list[Watchlist]]:
     return [build(Watchlist, item) for item in items]
 
 
-def resolve_list_id(state: ClientState, name: str) -> Routine[str]:
-    """Read the lists and return the id of the one whose ``display_name`` is exactly ``name``.
+def is_option_watchlist(watchlist: Watchlist) -> bool:
+    """Tell whether ``watchlist`` is an options watchlist: it allows option strategies only.
 
-    The caller checks ``name`` first. Only ``display_name`` is read from a record before it
-    is matched (see ``_keys``); an unreadable ``display_name`` raises.
+    >>> from greenrobin_stocks._models.base import build
+    >>> is_option_watchlist(build(Watchlist, {"allowed_object_types": ["option_strategy"]}))
+    True
+    >>> is_option_watchlist(build(Watchlist, {"allowed_object_types": ["instrument"]}))
+    False
+    """
+    return watchlist.raw.get("allowed_object_types") == ["option_strategy"]
+
+
+def resolve_list(state: ClientState, name: str) -> Routine[tuple[str, Watchlist]]:
+    """Read the lists and return the id and record of the one whose ``display_name`` is ``name``.
+
+    The name matches exactly; the caller checks ``name`` first. Only ``display_name`` is read
+    from a record before it is matched (see ``_keys``); an unreadable ``display_name`` raises.
 
     Raises:
         UnknownWatchlistError: No list has the name.
@@ -46,4 +59,33 @@ def resolve_list_id(state: ClientState, name: str) -> Routine[str]:
     match = build(Watchlist, matches[0])
     if match.id is None:
         raise IncompleteResponseError("id", subject=name)
-    return match.id
+    return match.id, match
+
+
+def resolve_list_id(state: ClientState, name: str) -> Routine[str]:
+    """Read the lists and return the id of the one whose ``display_name`` is exactly ``name``.
+
+    Raises:
+        As ``resolve_list``.
+    """
+    list_id, _ = yield from resolve_list(state, name)
+    return list_id
+
+
+def resolve_list_id_of_kind(state: ClientState, name: str, *, want_options: bool) -> Routine[str]:
+    """Return the id of the list a read names, which must be an options watchlist or must not be.
+
+    Args:
+        state: The client's state.
+        name: The list's name, already checked.
+        want_options: Whether the read needs an options watchlist.
+
+    Raises:
+        WatchlistKindError: The list is of the other kind; nothing else is sent.
+        Otherwise as ``resolve_list``.
+    """
+    list_id, match = yield from resolve_list(state, name)
+    is_options = is_option_watchlist(match)
+    if is_options is not want_options:
+        raise WatchlistKindError(name, options=is_options)
+    return list_id

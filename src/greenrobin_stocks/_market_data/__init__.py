@@ -76,9 +76,6 @@ from greenrobin_stocks._market_data._lookups import (
     instruments_for_ids as instruments_for_ids,
 )
 from greenrobin_stocks._market_data._lookups import (
-    latest_price_for_symbol as latest_price_for_symbol,
-)
-from greenrobin_stocks._market_data._lookups import (
     normalize_symbol as normalize_symbol,
 )
 from greenrobin_stocks._market_data._lookups import (

@@ -300,9 +300,6 @@ class SyncMethods(SyncCore):
     def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
         """Read one stock's open tax lots in one account, reading every page.
 
-        It reads the stock's latest price before the lots, as Robinhood requires the price
-        with the lots request.
-
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             account_number: The account's number, or ``None`` for the default account.
@@ -314,7 +311,7 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default.
             UnknownSymbolError: Robinhood doesn't know ``symbol``.
-            IncompleteResponseError: The quote has no price.
+            IncompleteResponseError: The instrument has no id.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``.
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
                 ASCII letters and digits only.
@@ -333,6 +330,9 @@ class SyncMethods(SyncCore):
         self, order_id: str, *, account_number: str | None = None
     ) -> list[SelectedTaxLot]:
         """Read the tax lots one sell order selected, reading every page.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -354,6 +354,8 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_order_lots(self._state, order_id, account_number, SelectedTaxLot))
@@ -365,7 +367,10 @@ class SyncMethods(SyncCore):
         """Read the tax lots one sell order closed, reading every page.
 
         Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
-        settles. No response from this endpoint has been checked yet.
+        settles, so a read before then may return ``[]``.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -387,6 +392,8 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))
@@ -650,9 +657,6 @@ class AsyncMethods(AsyncCore):
     async def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
         """Read one stock's open tax lots in one account, reading every page.
 
-        It reads the stock's latest price before the lots, as Robinhood requires the price
-        with the lots request.
-
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
             account_number: The account's number, or ``None`` for the default account.
@@ -664,7 +668,7 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default.
             UnknownSymbolError: Robinhood doesn't know ``symbol``.
-            IncompleteResponseError: The quote has no price.
+            IncompleteResponseError: The instrument has no id.
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``.
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
                 ASCII letters and digits only.
@@ -683,6 +687,9 @@ class AsyncMethods(AsyncCore):
         self, order_id: str, *, account_number: str | None = None
     ) -> list[SelectedTaxLot]:
         """Read the tax lots one sell order selected, reading every page.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -704,6 +711,8 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(
@@ -717,7 +726,10 @@ class AsyncMethods(AsyncCore):
         """Read the tax lots one sell order closed, reading every page.
 
         Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
-        settles. No response from this endpoint has been checked yet.
+        settles, so a read before then may return ``[]``.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``.raw["tax_lot_selection_type"]`` is ``"fifo"`` or ``None``.
 
         Args:
             order_id: The order's id.
@@ -739,6 +751,8 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))

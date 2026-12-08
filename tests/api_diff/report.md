@@ -284,9 +284,12 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `Document`: model
 - `Watchlist`: model
 - `WatchlistItem`: model
+- `OptionWatchlistItem`: model
+- `OptionWatchlistPrice`: model
 - `WatchlistEdit`: model
 - `UnknownWatchlistError`: exception
 - `AmbiguousWatchlistError`: exception
+- `WatchlistKindError`: exception
 - `UnknownSymbolsError`: exception
 - `UnknownContract`: type
 - `UnknownContractError`: exception
@@ -447,6 +450,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_option_market_data(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str) -> list[OptionQuote | UnknownSymbol]`
 - `Client.get_option_market_data_by_id(option_id: str) -> OptionQuote`
 - `Client.get_option_order_info(order_id: str) -> OptionOrder`
+- `Client.get_option_watchlist_by_name(name: str) -> list[OptionWatchlistItem]`
 - `Client.get_pricebook_by_id(stock_id: str) -> Pricebook`
 - `Client.get_pricebook_by_symbol(symbol: str) -> Pricebook`
 - `Client.get_quotes(input_symbols: str | collections.abc.Iterable[str]) -> list[StockQuote | UnknownSymbol]`
@@ -649,6 +653,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_option_market_data(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str) -> list[OptionQuote | UnknownSymbol]`
 - `async AsyncClient.get_option_market_data_by_id(option_id: str) -> OptionQuote`
 - `async AsyncClient.get_option_order_info(order_id: str) -> OptionOrder`
+- `async AsyncClient.get_option_watchlist_by_name(name: str) -> list[OptionWatchlistItem]`
 - `async AsyncClient.get_pricebook_by_id(stock_id: str) -> Pricebook`
 - `async AsyncClient.get_pricebook_by_symbol(symbol: str) -> Pricebook`
 - `async AsyncClient.get_quotes(input_symbols: str | collections.abc.Iterable[str]) -> list[StockQuote | UnknownSymbol]`

@@ -48,6 +48,11 @@ class SyncMethods(SyncCore):
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
+        The library sends a spread as given, without checking the account's options level;
+        ``load_account_profile(account_number=...)`` gives that level as
+        ``effective_option_level``. The Limitations page's "Option spread orders" section gives the
+        level Robinhood requires for spreads.
+
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
@@ -297,6 +302,11 @@ class AsyncMethods(AsyncCore):
 
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
+
+        The library sends a spread as given, without checking the account's options level;
+        ``load_account_profile(account_number=...)`` gives that level as
+        ``effective_option_level``. The Limitations page's "Option spread orders" section gives the
+        level Robinhood requires for spreads.
 
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).

@@ -1,12 +1,15 @@
 """The trading-record tests' lookups, URLs and synthetic tax lots.
 
-The instrument and quote answers are the captured ones, copied once and reduced to one
-synthetic symbol, ``ABCD``, and one synthetic instrument id; the quote's two extended-hours
-prices are null, so the latest price is its ``last_trade_price``, which each case sets.
-No tax-lot payload was captured, so the lots are synthetic, with the keys reported in
-upstream robin_stocks PR 1648 (never seen in an answer here) and the captured pages'
-encodings: decimal strings for amounts and quantities, JSON booleans, UUIDs for the
-instrument and order ids, and the lot ids and dates as strings.
+The instrument answer is the captured one, copied once and reduced to one synthetic symbol,
+``ABCD``, and one synthetic instrument id.
+No tax-lot payload was captured: the live reads recorded key names and value forms only, so
+the lots are synthetic. An open lot has the keys live answers carried, less ``is_wash_sale``,
+which ``TaxLot`` doesn't declare and whose type no recorded answer shows, plus ``order_id``,
+which no live lot carried and ``TaxLot`` doesn't declare, so a case can check that it stays in
+``.raw``. A selected lot and a closed lot each have the keys a live answer carried.
+Every lot has the live answers' encodings: decimal strings for amounts and quantities, JSON
+booleans, UUIDs for the instrument and order ids, and the lot ids and dates as strings. A
+closed lot's two keys the live answer sent as null are null.
 """
 
 from typing import Any
@@ -19,12 +22,9 @@ INSTRUMENT_ID = "0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b"
 ORDER_ID = "6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 
 INSTRUMENTS = f"{API}/instruments/"
-QUOTES = f"{API}/quotes/"
 MARGIN_CALLS = f"{API}/margin/calls/"
 
 INSTRUMENT_REQUEST = get(INSTRUMENTS, symbol=SYMBOL)
-QUOTE_REQUEST = get(QUOTES, symbols=SYMBOL)
-# The open-lot query, but for the price each case computes.
 OPEN_LOT_QUERY = {"sort_type": "date", "sort_direction": "DESC", "fetch_max_abs_values": "true"}
 
 
@@ -44,27 +44,25 @@ def order_lot_query(number: str) -> dict[str, str]:
     return {"account_number": number, "fetch_max_abs_values": "true"}
 
 
-def open_lots_request(number: str, price: str) -> Request:
-    return get(open_lots_url(number), **OPEN_LOT_QUERY, price=price)
+def open_lots_request(number: str) -> Request:
+    return get(open_lots_url(number), **OPEN_LOT_QUERY)
 
 
 def order_lots_request(kind: str, number: str) -> Request:
     return get(order_lots_url(kind), **order_lot_query(number))
 
 
-def answer_instrument(http: HttpMock, *, known: bool = True) -> None:
-    """Answer ``ABCD``'s instrument lookup: its instrument, or no result when not ``known``."""
+def answer_instrument(http: HttpMock, *, known: bool = True, with_id: bool = True) -> None:
+    """Answer ``ABCD``'s instrument lookup: its instrument, or no result when not ``known``.
+
+    Without ``with_id``, the instrument's ``id`` is null.
+    """
     answer = load("instrument")
     if not known:
         answer["results"] = []
+    elif not with_id:
+        answer["results"][0]["id"] = None
     http.get(INSTRUMENTS, query={"symbol": SYMBOL}, json=answer)
-
-
-def answer_quote(http: HttpMock, price: str | None) -> None:
-    """Answer ``ABCD``'s quote, whose latest price is ``price`` (none when ``None``)."""
-    answer = load("quote")
-    answer["results"][0]["last_trade_price"] = price
-    http.get(QUOTES, query={"symbols": SYMBOL}, json=answer)
 
 
 def lot_uuid(n: int) -> str:
@@ -73,7 +71,7 @@ def lot_uuid(n: int) -> str:
 
 
 def open_lot(n: int, number: str = FIRST) -> dict[str, Any]:
-    """The ``n``-th synthetic open lot of ``ABCD`` in ``number``'s account, with the keys PR 1648 reports."""
+    """The ``n``-th synthetic open lot of ``ABCD`` in ``number``'s account, with ``order_id``."""
     return {
         "account_number": number,
         "instrument_id": INSTRUMENT_ID,
@@ -93,7 +91,7 @@ def open_lot(n: int, number: str = FIRST) -> dict[str, Any]:
 
 
 def selected_lot(n: int, number: str = FIRST) -> dict[str, Any]:
-    """The ``n``-th synthetic lot ``ORDER_ID`` selected, with the keys PR 1648 reports."""
+    """The ``n``-th synthetic lot ``ORDER_ID`` selected, with the keys a live answer carried."""
     return {
         "id": f"SL-{n:04d}",
         "original_quantity": f"{n}.50000000",
@@ -109,10 +107,28 @@ def selected_lot(n: int, number: str = FIRST) -> dict[str, Any]:
 
 
 def closed_lot(n: int, number: str = FIRST) -> dict[str, Any]:
-    """The ``n``-th synthetic lot ``ORDER_ID`` closed: issue 73 names no key, so these are guesses."""
+    """The ``n``-th synthetic lot ``ORDER_ID`` closed, with the keys a live answer carried."""
     return {
         "account_number": number,
-        "open_lot_id": f"OL-{n:04d}",
-        "order_id": ORDER_ID,
+        "book_cost_basis": "18.52",
+        "book_proceeds": "20.10",
+        "close_date": "2026-02-03",
+        "close_fee": "0.02",
+        "close_lot_id": f"5e6f7a8b-9c0d-4e1f-8a2b-{n:012d}",
+        "close_order_uuid": ORDER_ID,
+        "close_tran_type": "sell",
+        "cost_per_share": None,
+        "fees": "0.02",
+        "instrument_id": INSTRUMENT_ID,
+        "is_gk_sync": True,
+        "is_wash_sale": None,
+        "open_date": "2026-01-02",
+        "open_fee": "0.00",
+        "open_lot_id": f"7a8b9c0d-1e2f-4a3b-8c4d-{n:012d}",
+        "open_tran_type": "buy",
         "quantity": f"{n}.00000000",
+        "realized_gain_loss": "1.58",
+        "tax_cost_basis": "18.5185",
+        "tax_gain_loss": "1.5815",
+        "term": "short_term",
     }

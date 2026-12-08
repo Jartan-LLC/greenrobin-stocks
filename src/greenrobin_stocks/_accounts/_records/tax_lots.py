@@ -1,24 +1,17 @@
 """Tax lots as response models: a stock's open lots, and the lots an order selected or closed.
 
 Each read resolves its account once, then reads every page of its lots. The open-lot read
-also sends the stock's latest price, which Robinhood requires, written as ``lot_price``
-writes it.
+looks up the stock's instrument after the account and before the lots.
 """
 
-import decimal
 import re
 from decimal import Decimal
 from typing import TypeVar
 
-from greenrobin_stocks._accounts._records.figures import written
 from greenrobin_stocks._accounts._records.urls import OrderLotKind, open_lots_url, order_lots_url
 from greenrobin_stocks._accounts._selection import resolve_account_number
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import (
-    instrument_id_for_symbol,
-    latest_price_for_symbol,
-    normalize_symbol,
-)
+from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_symbol
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -43,15 +36,13 @@ class TaxLot(Model):
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
     Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot
-    id, the term and the date are text, as sent. The field names are those reported in
-    upstream robin_stocks PR 1648. No response from this endpoint has been checked yet. A
-    field Robinhood names otherwise reads as ``None``.
+    id, the term and the date are text, as sent. Each field is a key Robinhood's answers
+    have been seen to carry.
 
     Attributes:
         open_lot_id: The lot's id, which a sell of specific lots names.
         account_number: The number of the account holding the lot.
         instrument_id: The id of the lot's instrument.
-        order_id: The id of the order that opened the lot.
         open_tran_type: The kind of transaction that opened the lot.
         quantity: The shares in the lot.
         quantity_available: The shares of the lot that can be sold.
@@ -67,7 +58,6 @@ class TaxLot(Model):
     open_lot_id: str | None = text_field()
     account_number: str | None = text_field()
     instrument_id: str | None = id_field()
-    order_id: str | None = id_field()
     open_tran_type: str | None = text_field()
     quantity: Decimal | None = number_field()
     quantity_available: Decimal | None = number_field()
@@ -86,9 +76,8 @@ class SelectedTaxLot(Model):
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
     Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the
-    selection and lot ids, the term and the date are text, as sent. The field names are
-    those reported in upstream robin_stocks PR 1648. No response from this endpoint has
-    been checked yet. A field Robinhood names otherwise reads as ``None``.
+    selection and lot ids, the term and the date are text, as sent. Each field is a key
+    Robinhood's answers have been seen to carry.
 
     Attributes:
         id: The selection's id.
@@ -118,8 +107,7 @@ class SelectedTaxLot(Model):
 class ClosedTaxLot(Model):
     """One tax lot a sell order closed.
 
-    It declares no field; read its data from ``.raw``. No response from this endpoint has
-    been checked yet. Its keys are unknown.
+    It declares no field; read its data from ``.raw``.
     """
 
 
@@ -163,34 +151,13 @@ def check_order_id(value: object) -> str:
     return value
 
 
-def lot_price(price: Decimal) -> str:
-    """Write the price the open-lot read sends: rounded half up, to 2 places from $1, else 4.
-
-    The threshold applies to the unrounded price, so ``0.99995`` is written ``1.0000``. The
-    rounding runs in a context of its own, so the caller's ``decimal`` context changes no
-    digit.
-
-    Args:
-        price: The stock's latest price.
-
-    Returns:
-        The price as a plain decimal string.
-
-    >>> [lot_price(Decimal(p)) for p in ("12.345678", "0.38125", "1", "0.99995")]
-    ['12.35', '0.3813', '1.00', '1.0000']
-    """
-    with decimal.localcontext(decimal.Context(prec=decimal.MAX_PREC)):
-        step = Decimal("0.01") if price >= 1 else Decimal("0.0001")
-        return written(price.quantize(step, rounding=decimal.ROUND_HALF_UP))
-
-
 def read_open_lots(
     state: ClientState, symbol: str, account_number: str | None
 ) -> Routine[list[TaxLot]]:
     """Read one stock's open tax lots in one account, every page.
 
-    The account is resolved, then the symbol's instrument and its latest price are read,
-    then the lots; a failure at any step stops the call before the tax-lot request.
+    The account is resolved, then the symbol's instrument is read, then the lots; a failure
+    at any step stops the call before the tax-lot request.
 
     Args:
         state: The client's state.
@@ -208,23 +175,17 @@ def read_open_lots(
             letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnknownSymbolError: Robinhood doesn't know the symbol.
-        IncompleteResponseError: The quote has no price.
+        IncompleteResponseError: The instrument has no id.
         UnreadableFieldError: A lot holds a value its model can't read, or the default
             account has no number or one that isn't ASCII letters and digits.
     """
     sent = normalize_symbol(symbol)
     number = yield from resolve_account_number(state, account_number)
     instrument_id = yield from instrument_id_for_symbol(state, sent)
-    price = yield from latest_price_for_symbol(state, sent)
     entries = yield from paginate(
         state,
         open_lots_url(number, instrument_id),
-        params={
-            "sort_type": "date",
-            "sort_direction": "DESC",
-            "fetch_max_abs_values": "true",
-            "price": lot_price(price),
-        },
+        params={"sort_type": "date", "sort_direction": "DESC", "fetch_max_abs_values": "true"},
     )
     return [build(TaxLot, entry) for entry in entries]
 

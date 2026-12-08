@@ -40,9 +40,6 @@ from greenrobin_stocks._market_data._lookups.models import StockQuote as StockQu
 from greenrobin_stocks._market_data._lookups.quotes import (
     instrument_refs_for_symbols as instrument_refs_for_symbols,
 )
-from greenrobin_stocks._market_data._lookups.quotes import (
-    latest_price_for_symbol as latest_price_for_symbol,
-)
 from greenrobin_stocks._market_data._lookups.quotes import quote_for_symbol as quote_for_symbol
 from greenrobin_stocks._market_data._lookups.quotes import (
     quotes_for_symbols as quotes_for_symbols,

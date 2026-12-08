@@ -39,7 +39,6 @@ PRIVATE_NAMES = (
     "instrument_refs_for_symbols",
     "quotes_for_symbols",
     "quote_for_symbol",
-    "latest_price_for_symbol",
     "select_price",
     "symbol_by_url",
 )

@@ -1,4 +1,8 @@
-"""The watchlists' exceptions: a name that matches no list or several, and unknown symbols."""
+"""The watchlists' exceptions.
+
+They are raised for a name that matches no list or several, for a list of the other kind, and
+for unknown symbols.
+"""
 
 from collections.abc import Iterable
 
@@ -52,6 +56,48 @@ class AmbiguousWatchlistError(GreenrobinStocksError):
         """
         self.name = name
         super().__init__(f"several watchlists are named {name!r}")
+
+
+class WatchlistKindError(GreenrobinStocksError):
+    """The watchlist named isn't of the kind the method reads or edits.
+
+    An options watchlist is a ``Watchlist`` whose ``.raw["allowed_object_types"]`` is exactly
+    ``["option_strategy"]``. ``get_watchlist_by_name`` raises this for an options watchlist,
+    and ``get_option_watchlist_by_name`` for a list of another kind; ``post_symbols_to_watchlist``
+    and ``delete_symbols_from_watchlist`` raise it for an options watchlist, since the library
+    doesn't add or remove items on one; given an empty ``input_symbols``, they send nothing,
+    return ``[]`` and don't raise it. Each raises it after the lists are read, before anything
+    else is sent.
+
+    Example:
+        >>> from greenrobin_stocks import WatchlistKindError
+        >>> print(WatchlistKindError("Opts", options=True))
+        the watchlist 'Opts' is an options watchlist; read it with get_option_watchlist_by_name (the library doesn't edit its items)
+        >>> print(WatchlistKindError("Tech", options=False))
+        the watchlist 'Tech' isn't an options watchlist; read it with get_watchlist_by_name
+
+    Attributes:
+        name: The name asked for.
+        options: Whether the list named is an options watchlist.
+    """
+
+    def __init__(self, name: str, *, options: bool) -> None:
+        """Build the exception for the list named ``name``.
+
+        Args:
+            name: The name asked for.
+            options: Whether the list named is an options watchlist.
+        """
+        self.name = name
+        self.options = options
+        if options:
+            ending = (
+                "; read it with get_option_watchlist_by_name (the library doesn't edit its items)"
+            )
+        else:
+            ending = "; read it with get_watchlist_by_name"
+        kind = "is" if options else "isn't"
+        super().__init__(f"the watchlist {name!r} {kind} an options watchlist{ending}")
 
 
 class UnknownSymbolsError(GreenrobinStocksError):

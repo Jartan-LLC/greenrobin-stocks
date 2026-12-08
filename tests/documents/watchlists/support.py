@@ -57,6 +57,14 @@ def watchlist(list_id: str = LIST_1, name: str = "Tech", **overrides: Any) -> di
     return _with(entry, overrides)
 
 
+def option_watchlist(
+    list_id: str = LIST_1, name: str = "Options", **overrides: Any
+) -> dict[str, Any]:
+    """The committed first list as an options watchlist: ``allowed_object_types`` is exactly
+    ``["option_strategy"]``."""
+    return watchlist(list_id, name, allowed_object_types=["option_strategy"], **overrides)
+
+
 def item(item_id: str = ITEM_1, list_id: str = LIST_1, **overrides: Any) -> dict[str, Any]:
     """The committed first item with ``item_id`` and ``list_id`` set, then ``overrides``.
 
@@ -65,6 +73,41 @@ def item(item_id: str = ITEM_1, list_id: str = LIST_1, **overrides: Any) -> dict
     entry: dict[str, Any] = copy.deepcopy(load("get_watchlist_by_name", 2)["results"][0])
     entry["id"] = item_id
     entry["list_id"] = list_id
+    return _with(entry, overrides)
+
+
+def option_price(amount: str) -> dict[str, Any]:
+    """A synthetic price object of an options watchlist item, with the keys a live item carried."""
+    return {
+        "amount": amount,
+        "currency_code": "USD",
+        "currency_id": "c0000000-0000-4000-8000-000000000001",
+    }
+
+
+def option_item(item_id: str = ITEM_1, list_id: str = LIST_1, **overrides: Any) -> dict[str, Any]:
+    """A synthetic options watchlist item, then ``overrides``; ``REMOVED`` leaves a field out.
+
+    No options item is committed as a fixture. Its keys and their formats are those of the one
+    item a live read showed; every value is made up.
+    """
+    entry: dict[str, Any] = {
+        "id": item_id,
+        "list_id": list_id,
+        "object_id": "0b7e0000-0000-4000-8000-000000000001",
+        "object_type": "option_strategy",
+        "owner_type": "synthetic",
+        "strategy": "synthetic_strategy",
+        "strategy_code": "0c9a0000-0000-4000-8000-000000000001_L1",
+        "chain_symbol": "ZZQA",
+        "name": "Synthetic option",
+        "created_at": "2026-01-02T03:04:05.000000Z",
+        "updated_at": "2026-01-02T03:04:05.000000Z",
+        "weight": "1.5",
+        "open_price": option_price("0.45"),
+        "open_price_direction": "synthetic",
+        "open_price_without_tvm": option_price("0.40"),
+    }
     return _with(entry, overrides)
 
 
@@ -89,6 +132,20 @@ def register_lists(http: HttpMock, *pages: list[dict[str, Any]]) -> None:
         following = lists_link(index + 1) if index < len(pages) else None
         query = {} if index == 1 else {"cursor": str(index)}
         http.get(LISTS_URL, query=query, json=page(results, following))
+
+
+def option_items_link(list_id: str, number: int) -> str:
+    """The ``next`` link to page ``number`` of an options watchlist's items."""
+    return f"{ITEMS_URL}?list_id={list_id}&load_all_attributes=false&cursor={number}"
+
+
+def register_option_items(http: HttpMock, list_id: str, *pages: list[dict[str, Any]]) -> None:
+    """Register an options watchlist's item pages, each ``next`` linking to the following one."""
+    first = {"list_id": list_id, "load_all_attributes": "false"}
+    for index, results in enumerate(pages, start=1):
+        following = option_items_link(list_id, index + 1) if index < len(pages) else None
+        query = first if index == 1 else {**first, "cursor": str(index)}
+        http.get(ITEMS_URL, query=query, json=page(results, following))
 
 
 def register_items(http: HttpMock, list_id: str, *pages: list[dict[str, Any]]) -> None:

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import cast
 
 from greenrobin_stocks._documents._account_documents.models import Document
+from greenrobin_stocks._documents._watchlists.lists import is_option_watchlist
 from greenrobin_stocks._documents._watchlists.models import Watchlist
 from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
@@ -16,6 +17,14 @@ from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 class NoTypedDocument(Exception):  # noqa: N818 -- the skip line names it as the reason
     """No document the source read has a type, so there is no type to download.
+
+    The account's state, not a failure: the case skips on it.
+    """
+
+
+class OnlyOptionWatchlists(Exception):  # noqa: N818 -- the skip line names it as the reason
+    """Every watchlist the source read is an options watchlist, so ``get_watchlist_by_name``
+    has no list to read.
 
     The account's state, not a failure: the case skips on it.
     """
@@ -63,9 +72,27 @@ def _export_crypto_orders(ctx: CaseContext) -> object:
     return _saved(ctx)
 
 
+def _watchlists(ctx: CaseContext) -> list[Watchlist]:
+    first(ctx.source_value, Watchlist)  # refuses an empty source, as every sourced case does
+    lists = cast("list[object]", ctx.source_value)
+    if not all(isinstance(watchlist, Watchlist) for watchlist in lists):
+        raise TypeError("the source holds no Watchlist list")
+    return cast("list[Watchlist]", lists)
+
+
 def _watchlist_by_name(ctx: CaseContext) -> object:
-    watchlist = first(ctx.source_value, Watchlist)
-    return ctx.client.get_watchlist_by_name(given(watchlist.display_name))
+    # An options watchlist refuses this read, so the case takes the first list of another kind.
+    other = [w for w in _watchlists(ctx) if not is_option_watchlist(w)]
+    if not other:
+        raise OnlyOptionWatchlists("every watchlist is an options watchlist")
+    return ctx.client.get_watchlist_by_name(given(other[0].display_name))
+
+
+def _option_watchlist_by_name(ctx: CaseContext) -> object:
+    options = [w for w in _watchlists(ctx) if is_option_watchlist(w)]
+    if not options:
+        raise TypeError("the source holds no options watchlist")
+    return ctx.client.get_option_watchlist_by_name(given(options[0].display_name))
 
 
 CASES = (
@@ -81,7 +108,15 @@ CASES = (
     ReadCase("export_completed_stock_orders", _export_stock_orders),
     ReadCase("export_completed_option_orders", _export_option_orders),
     ReadCase("export_completed_crypto_orders", _export_crypto_orders),
-    ReadCase("get_watchlist_by_name", _watchlist_by_name, source="get_all_watchlists"),
+    ReadCase(
+        "get_watchlist_by_name",
+        _watchlist_by_name,
+        source="get_all_watchlists",
+        skip_on=(OnlyOptionWatchlists,),
+    ),
+    ReadCase(
+        "get_option_watchlist_by_name", _option_watchlist_by_name, source="get_all_watchlists"
+    ),
 )
 
 NEVER_CALL = (
