@@ -1,10 +1,12 @@
-"""The spread steps' reads and answers: what uses nothing of the run but its clock.
+"""The spread steps' rules, reads and answers: what uses nothing of the run but its clock.
 
-The run (``run.py``) places each debit spread, cancels it and decides a stop. This module reads
-a placed spread up to its cancel (:func:`watch_spread`), re-reads an option order through its
-waiting states (:func:`read_while`, which the XSP orders use too), words how the spread ended
-(:class:`Spread`), and says whether that line answers the step's question (:func:`answers`,
-and :func:`refusal_answers` for a refusal of the POST).
+:data:`SPREAD_RULES` holds each spread step's rules in one table: what it sends and which of
+its ends answer its question. The spread section (``spread_section.py``) places each debit
+spread by its rule, and the run cancels it and decides a stop. This module reads a placed spread
+up to its cancel (:func:`watch_spread`), re-reads an option order through its waiting states
+(:func:`read_while`, which the XSP orders use too), words how the spread ended
+(:class:`Spread`), and says whether that line answers the step's question (:func:`answers`, and
+:func:`refusal_answers` for a refusal of the POST).
 """
 
 import enum
@@ -13,16 +15,34 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, NamedTuple
 
-from greenrobin_stocks import CryptoOrder, OptionOrder, RequestRefusedError, StockOrder
+from greenrobin_stocks import (
+    CryptoOrder,
+    OptionInstrument,
+    OptionOrder,
+    OptionTickSchedule,
+    RequestRefusedError,
+    StockOrder,
+)
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.output import Outcome, Ran, reason_text
+from tests.integration.final_gate.picks import (
+    COST_CAP,
+    SCHEDULE_COST_CAP,
+    SPX_SYMBOL,
+    XSP_SYMBOL,
+    schedule_price,
+)
 from tests.integration.final_gate.safeguards import (
     RESTING_WORD,
     WAITING_WORDS,
     OrderState,
     PriceKept,
+    Quote,
+    off_tick_spread_price,
+    on_tick_spread_price,
     order_state,
     price_kept,
+    spread_price,
 )
 from tests.integration.final_gate.steps import (
     POLL_SECONDS,
@@ -44,8 +64,123 @@ TICK_REASON: Final = "min tick"
 Robinhood refused the off-tick spread's POST with ``detail: Price does not satisfy the min
 tick value.`` in a live run whose on-tick control, on the same legs, rested with its price
 kept. A reason worded otherwise leaves the question open."""
-_TICK_STEPS: Final = frozenset({SPX_OFF_TICK_SPREAD, SPX_SCHEDULE_SPREAD})
-"""The steps whose question is about the net price's tick, so a refusal naming it answers."""
+
+
+class SpreadLegs(enum.Enum):
+    """Which picked legs a spread step sends."""
+
+    XSP = "XSP"
+    """The XSP option and the XSP spread option."""
+    SPX = "SPX"
+    """SPX's two legs that the on-tick control and the off-tick spread share."""
+    SCHEDULE = "SPX at $3.05"
+    """SPX's two legs of the spread at $3.05."""
+
+
+NetPrice = Callable[
+    [Quote, OptionInstrument, OptionInstrument, OptionTickSchedule | None], Decimal | str
+]
+"""A spread step's net price from the spread's quote, its two legs' records and the chain's
+multi-leg tick, or the reason none holds."""
+
+
+def _xsp_price(
+    quote: Quote, _bought: OptionInstrument, _sold: OptionInstrument, _multileg: object
+) -> Decimal | str:
+    return spread_price(quote)
+
+
+def _on_tick_price(
+    quote: Quote,
+    bought: OptionInstrument,
+    sold: OptionInstrument,
+    multileg: OptionTickSchedule | None,
+) -> Decimal | str:
+    return on_tick_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
+
+
+def _off_tick_price(
+    quote: Quote,
+    bought: OptionInstrument,
+    sold: OptionInstrument,
+    multileg: OptionTickSchedule | None,
+) -> Decimal | str:
+    return off_tick_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
+
+
+_PRICED_REST: Final = frozenset({PriceKept.YES, PriceKept.NO})
+
+
+@dataclass(frozen=True)
+class SpreadRule:
+    """One spread step's rules: what it sends, and which of its ends answer its question.
+
+    Attributes:
+        symbol: The underlying the spread is sent under.
+        legs: Which picked legs it sends.
+        price: Its net price, from quotes read again just before the order.
+        cap: The most it may cost, checked at the pick and again at the send.
+        rest_answers: The price words with which a rest answers the step.
+        rejection_answers: Whether Robinhood's rejection before the cancel answers it.
+        refusal_by_reason: Whether a 4xx refusal of its POST answers it when the reason names
+            the tick (:func:`refusal_answers`).
+        control: Whether later steps wait on this step's answer.
+        after_control: Whether the step runs only once the control answered.
+    """
+
+    symbol: str
+    legs: SpreadLegs
+    price: NetPrice
+    cap: Decimal
+    rest_answers: frozenset[PriceKept]
+    rejection_answers: bool = False
+    refusal_by_reason: bool = False
+    control: bool = False
+    after_control: bool = False
+
+
+SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
+    XSP_DEBIT_SPREAD: SpreadRule(
+        XSP_SYMBOL, SpreadLegs.XSP, _xsp_price, COST_CAP, rest_answers=frozenset(PriceKept)
+    ),
+    SPX_CONTROL_SPREAD: SpreadRule(
+        SPX_SYMBOL,
+        SpreadLegs.SPX,
+        _on_tick_price,
+        COST_CAP,
+        rest_answers=frozenset({PriceKept.YES}),
+        control=True,
+    ),
+    SPX_OFF_TICK_SPREAD: SpreadRule(
+        SPX_SYMBOL,
+        SpreadLegs.SPX,
+        _off_tick_price,
+        COST_CAP,
+        rest_answers=_PRICED_REST,
+        rejection_answers=True,
+        refusal_by_reason=True,
+        after_control=True,
+    ),
+    SPX_SCHEDULE_SPREAD: SpreadRule(
+        SPX_SYMBOL,
+        SpreadLegs.SCHEDULE,
+        schedule_price,
+        SCHEDULE_COST_CAP,
+        rest_answers=_PRICED_REST,
+        refusal_by_reason=True,
+        after_control=True,
+    ),
+}
+"""Each spread step's rules, in the order the steps run.
+
+The XSP spread asks whether a spread rests, and SPX's on-tick control whether it rests with its
+price kept; the off-tick spread and the spread at $3.05 run only once the control did. The
+off-tick spread asks whether Robinhood takes an off-tick net price (#151): a rest whose price
+was read answers it, as does a rejection before its cancel, since its legs are the control's,
+which just rested, and its debit passed the cash check. The spread at $3.05 asks whether
+Robinhood holds a net price to the multi-leg tick or the legs': only a rest whose price was read
+answers it, since its legs and its $305 debit aren't the control's, so a rejection with no reason
+could be for them. A refusal of either's POST answers it only when its reason names the tick."""
 
 
 class SpreadEnd(enum.Enum):
@@ -81,9 +216,8 @@ _AFTER_CANCEL: Final[Mapping[OrderState, SpreadEnd]] = {
 def refusal_answers(step: Step, exc: BaseException) -> bool:
     """Whether Robinhood's 4xx refusal of a spread step's POST answers the step's question.
 
-    A refused POST places nothing, so it has no :class:`Spread`. Only the off-tick spread's
-    refusal and the $3.05 spread's can answer, that Robinhood refuses an off-tick net price
-    (#151), or holds $3.05 to the legs' ten-cent tick, and only when its reason, read as the
+    A refused POST places nothing, so it has no :class:`Spread`. Only a step whose rule has
+    ``refusal_by_reason`` can be answered so, and only when the refusal's reason, read as the
     reason line reads it, contains :data:`TICK_REASON`: a refusal for any other rule, such as
     buying power or market hours, leaves the question open.
 
@@ -94,22 +228,17 @@ def refusal_answers(step: Step, exc: BaseException) -> bool:
     Returns:
         Whether the refusal answers the step's question.
     """
-    if step not in _TICK_STEPS or not isinstance(exc, RequestRefusedError):
+    if not SPREAD_RULES[step].refusal_by_reason or not isinstance(exc, RequestRefusedError):
         return False
     return TICK_REASON in reason_text(exc.body).casefold()
 
 
 def answers(step: Step, end: SpreadEnd, kept: PriceKept | None) -> bool:
-    """Whether a spread step's end answers the question the step asks.
+    """Whether a spread step's end answers the question the step asks, by its rule.
 
-    The XSP spread asks whether a spread rests, and SPX's on-tick control whether it rests with
-    its price kept. SPX's off-tick spread asks whether Robinhood takes an off-tick net price
-    (#151): a rest whose price was read answers it, as does a rejection before its cancel,
-    since its legs are the control's, which just rested, and its debit passed the cash check. A
-    rejection after the cancel was sent carries no reason, so it answers no step. SPX's spread
-    at $3.05 asks whether Robinhood holds a net price to the multi-leg tick or the legs': only a
-    rest whose price was read answers it, since its legs and its debit aren't the control's, so
-    a rejection with no reason could be for them.
+    A rest answers when its price word is one of the rule's ``rest_answers``, and a rejection
+    before the cancel when the rule has ``rejection_answers``; :data:`SPREAD_RULES` says why for
+    each step. A rejection after the cancel was sent carries no reason, so it answers no step.
 
     Args:
         step: The spread step, by its row of the step table.
@@ -119,14 +248,10 @@ def answers(step: Step, end: SpreadEnd, kept: PriceKept | None) -> bool:
     Returns:
         Whether the step's line answers its question.
     """
-    priced_rest = end is SpreadEnd.RESTED and kept in {PriceKept.YES, PriceKept.NO}
-    if step is SPX_CONTROL_SPREAD:
-        return end is SpreadEnd.RESTED and kept is PriceKept.YES
-    if step is SPX_OFF_TICK_SPREAD:
-        return priced_rest or end is SpreadEnd.REJECTED
-    if step is SPX_SCHEDULE_SPREAD:
-        return priced_rest
-    return step is XSP_DEBIT_SPREAD and end is SpreadEnd.RESTED
+    rule = SPREAD_RULES[step]
+    if end is SpreadEnd.RESTED:
+        return kept in rule.rest_answers
+    return end is SpreadEnd.REJECTED and rule.rejection_answers
 
 
 @dataclass(frozen=True)

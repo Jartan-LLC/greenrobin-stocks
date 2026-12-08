@@ -153,6 +153,10 @@ class OrderState(enum.Enum):
     FAILED = "failed"
 
 
+FILLED_STATES: Final = frozenset({OrderState.FILLED, OrderState.PARTLY_FILLED})
+"""The order states a resting order's step stops on: a fill is a position to unwind."""
+
+
 def far_enough(side: PriceSide, price: Decimal, quote: Quote) -> str | None:
     """Check that a price is far enough from the market to neither fill nor trigger.
 
@@ -780,3 +784,15 @@ def _exact() -> Context:
         flags=[],
         traps=[Inexact, InvalidOperation, DivisionByZero, Overflow],
     )
+
+
+def required_id(value: str | None) -> str:
+    """Give an order id the run has already checked is present.
+
+    Raises:
+        RuntimeError: The id is missing after all, a fault in the tool, not Robinhood's answer.
+    """
+    if not value:
+        msg = "an order id the run checked is missing"
+        raise RuntimeError(msg)
+    return value

@@ -13,10 +13,10 @@ The steps that ask Robinhood whether it takes a form (a price with trailing zero
 quantity ``"1.0"``) take its 4xx refusal as their answer: the step line and the reason line
 record it, and the run goes on. The debit spreads (XSP's, then SPX's on-tick control and
 SPX's off-tick spread on the same legs, then SPX's spread at $3.05 on legs of its own, the one
-order allowed to cost up to $305) run only on a ``margin`` account at ``option_level_3``. Each
-reads the order until it leaves a waiting state, holds a resting one, and words what it found;
-a rejected, failed or cancelled order there is a line, not a stop, as is a 4xx refusal of its
-POST, and a line that doesn't answer the step's question (``spreads.answers``, or
+order allowed to cost up to $305) are the spread section's (``spread_section.py``), each by its
+rule in ``spreads.SPREAD_RULES``; the run gives it the approval, the cancel and the stops. A
+rejected, failed or cancelled spread is a line, not a stop, as is a 4xx refusal of its POST,
+and a line that doesn't answer the step's question (``spreads.answers``, or
 ``spreads.refusal_answers`` for a refused POST) leaves it open (:attr:`Ran.UNANSWERED`).
 A read-only option check places nothing: one that fails prints its failure and the run goes on.
 
@@ -45,7 +45,6 @@ from greenrobin_stocks import (
     FullLoginRequiredError,
     OptionInstrument,
     OptionOrder,
-    OptionTickSchedule,
     StockInstrument,
     StockOrder,
     StockPosition,
@@ -95,26 +94,24 @@ from tests.integration.final_gate.output import (
     stop_lines,
 )
 from tests.integration.final_gate.picks import (
-    COST_CAP,
     DEFAULT_CRYPTO_PAIR,
     DEFAULT_STOCK,
-    OVER_CAP,
+    NOT_PICKED,
     PAIR_WHY,
-    SCHEDULE_COST_CAP,
-    SPX_SYMBOL,
     STOCK_WHY,
+    XSP_SYMBOL,
     Pick,
     default,
     given,
     pick_call,
     pick_leg,
     pick_spx_legs,
-    schedule_price,
     unusable,
 )
 from tests.integration.final_gate.products import ProductOrder, ProductStep
 from tests.integration.final_gate.refresh_check import check_refresh, refused_outcome
 from tests.integration.final_gate.safeguards import (
+    FILLED_STATES,
     NO_QUOTE,
     STOCK_QUANTITY_STEP,
     TRAIL_PERCENT,
@@ -134,16 +131,12 @@ from tests.integration.final_gate.safeguards import (
     most_limit,
     most_market_buy,
     most_option,
-    off_tick_spread_price,
-    on_tick_spread_price,
     option_price,
     order_state,
-    price_kept,
+    required_id,
     sent_nothing,
     session_open,
     settled_cash,
-    spread_price,
-    spread_quote,
     step_price,
     stock_price,
     stock_round_trips_allowed,
@@ -151,17 +144,14 @@ from tests.integration.final_gate.safeguards import (
     with_trailing_zeros,
 )
 from tests.integration.final_gate.selection import EVERY_SECTION, Selection, in_order
+from tests.integration.final_gate.spread_section import SpreadSection, spreads_allowed
 from tests.integration.final_gate.spreads import (
     HOLD_SECONDS,
     STATE_WAIT_SECONDS,
-    Spread,
-    SpreadRead,
-    after_cancel,
-    closed_by_robinhood,
+    SpreadLegs,
     read_while,
     refusal_answers,
     state_word,
-    watch_spread,
 )
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
@@ -182,9 +172,6 @@ from tests.integration.final_gate.steps import (
     PENNY_ROUND_TRIP,
     POLL_SECONDS,
     REFRESH_AFTER_401,
-    SPX_CONTROL_SPREAD,
-    SPX_OFF_TICK_SPREAD,
-    SPX_SCHEDULE_SPREAD,
     STEPS,
     STOP_LIMIT_BUY,
     STOP_LOSS_SELL,
@@ -193,7 +180,6 @@ from tests.integration.final_gate.steps import (
     WITHDRAWAL,
     XSP_BUY,
     XSP_CONTRACT_BUY,
-    XSP_DEBIT_SPREAD,
     XSP_QUANTITY_BUY,
     XSP_STOP_LIMIT_BUY,
     GateSection,
@@ -227,7 +213,6 @@ step's reason; it fails the run."""
 
 CANCEL_WAIT_SECONDS: Final = 60
 FILL_WAIT_SECONDS: Final = 120
-OPTION_LEVEL_3: Final = "option_level_3"
 MARKET: Final = "XNYS"
 """The market whose hours decide whether a step's session is open."""
 
@@ -236,16 +221,13 @@ CASH_SHORT: Final = "settled cash short"
 NO_POSITION: Final = "no held position fits"
 NO_LOT: Final = "no open lot (the chosen-lot sell of #73 stays proven offline)"
 XSP_HELD_BACK: Final = "round trip unfinished or order open"
-XSP_SYMBOL: Final = "XSP"
 NO_PRODUCT_STEP: Final = "no product step"
 NOT_ENABLED: Final = "product not enabled"
 NO_CONTRACT: Final = "no contract named"
 XSP_INCOMPLETE: Final = "XSP option's contract incomplete"
 REJECTED: Final = "rejected"
-NOT_PICKED: Final = "not picked"
 NO_XSP_OPTION: Final = "no XSP option"
 NOT_READ: Final = "not read"
-CONTROL_NOT_RESTED: Final = "the on-tick control didn't rest with its price kept"
 NO_INTERNAL_LEFT: Final = "no internal transfer left today"
 
 STOCK_ROLE: Final = "resting and penny stock"
@@ -268,7 +250,6 @@ no-crypto-account check does."""
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
 _ENDED: Final = frozenset({OrderState.REJECTED, OrderState.FAILED})
 """The states Robinhood ends an order in itself; at a spread, a line, not a stop."""
-_FILLS: Final = frozenset({OrderState.FILLED, OrderState.PARTLY_FILLED})
 
 _T = TypeVar("_T")
 _Order = StockOrder | OptionOrder | CryptoOrder
@@ -494,16 +475,6 @@ class _Run:
         self._pair = arguments.crypto_pair or DEFAULT_CRYPTO_PAIR
         self._option = unusable(OPTION_ROLE, NOT_PICKED)
         self._xsp_pick = unusable(XSP_ROLE, NOT_PICKED)
-        self._spread = unusable(SPREAD_ROLE, NOT_PICKED)
-        self._off_tick_bought = unusable(OFF_TICK_ROLES[0], NOT_PICKED)
-        self._off_tick_sold = unusable(OFF_TICK_ROLES[1], NOT_PICKED)
-        self._schedule_bought = unusable(SCHEDULE_ROLES[0], NOT_PICKED)
-        self._schedule_sold = unusable(SCHEDULE_ROLES[1], NOT_PICKED)
-        self._multileg: OptionTickSchedule | None = None
-        # Set only by the on-tick control's step, which STEPS runs before the off-tick and the
-        # $3.05 spreads' steps that read it. It stays False when the control skips, is declined
-        # or refused, so they then skip too.
-        self._control_answered = False
         self._xsp: OptionInstrument | None = None
         self._passed_over: set[str] = set()
         self._sections = arguments.selection.sections
@@ -538,11 +509,9 @@ class _Run:
             XSP_CONTRACT_BUY: self._xsp_contract_buy,
             XSP_QUANTITY_BUY: self._xsp_quantity_buy,
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
-            XSP_DEBIT_SPREAD: self._xsp_debit_spread,
-            SPX_CONTROL_SPREAD: self._spx_control_spread,
-            SPX_OFF_TICK_SPREAD: self._spx_off_tick_spread,
-            SPX_SCHEDULE_SPREAD: self._spx_schedule_spread,
         }
+        self._spreads = SpreadSection(self, client=client, clock=clock)
+        self._runners.update(self._spreads.runners())
         crypto = CryptoSection(self, client=client, gate=gate, pair=self._pair)
         self._runners.update(crypto.runners())
         api = CryptoTradingApiSection(self, client=client, gate=gate, clock=clock, pair=self._pair)
@@ -739,7 +708,7 @@ class _Run:
             self._xsp_pick = pick_call(self._client, XSP_ROLE, XSP_SYMBOL, today)
             self._xsp = self._xsp_pick.option
         picks.append(self._xsp_pick)
-        if options and self._spreads_allowed():
+        if options and spreads_allowed(self._type, self._level):
             picks += [self._pick_spread(), *self._pick_spx(today)]
         if sections & {GateSection.CRYPTO, GateSection.CRYPTO_TRADING_API}:
             pair = arguments.crypto_pair
@@ -750,18 +719,19 @@ class _Run:
         named = self._arguments.xsp_spread_option_id
         if named:
             self._xsp_instrument(SPREAD_ROLE, named)
-            self._spread = given(SPREAD_ROLE, named, "--xsp-spread-option-id")
+            spread = given(SPREAD_ROLE, named, "--xsp-spread-option-id")
         elif self._xsp is None:
-            self._spread = unusable(SPREAD_ROLE, NO_XSP_OPTION)
+            spread = unusable(SPREAD_ROLE, NO_XSP_OPTION)
         else:
-            self._spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
-        return self._spread
+            spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
+        self._spreads.set_legs(SpreadLegs.XSP, self._xsp_pick, spread)
+        return spread
 
     def _pick_spx(self, today: datetime.date) -> list[Pick]:
         legs = pick_spx_legs(self._client, OFF_TICK_ROLES, SCHEDULE_ROLES, today)
-        self._off_tick_bought, self._off_tick_sold = legs.off_tick
-        self._schedule_bought, self._schedule_sold = legs.schedule
-        self._multileg = legs.multileg
+        self._spreads.set_legs(SpreadLegs.SPX, *legs.off_tick)
+        self._spreads.set_legs(SpreadLegs.SCHEDULE, *legs.schedule)
+        self._spreads.set_multileg(legs.multileg)
         return [*legs.off_tick, *legs.schedule]
 
     @staticmethod
@@ -840,7 +810,7 @@ class _Run:
         except Exception as exc:
             raise _Skip(f"{what} not read, {error_kind(exc)}") from None
 
-    def _check_session(self, step: Step) -> None:
+    def check_session(self, step: Step) -> None:
         if step.session is Session.NONE:
             return
         hours = self.skip_unless_read(
@@ -1075,7 +1045,7 @@ class _Run:
             self._unfinished.remove(step.name)
 
     def _record_surprise(self, step: Step, state: OrderState, *, waited: bool = False) -> _Stop:
-        if state in _FILLS:
+        if state in FILLED_STATES:
             self._mark_unfinished(step)
         if state in _ENDED | {OrderState.FILLED, OrderState.CANCELLED}:
             self.mark_closed(step)
@@ -1096,7 +1066,7 @@ class _Run:
         state = _state(order)
         if state is not OrderState.OPEN:
             raise self._record_surprise(step, state)
-        self._cancel_order(step, self._required(order.id), kind)
+        self._cancel_order(step, required_id(order.id), kind)
         return RESTED
 
     def _cancel_order(self, step: Step, order_id: str, kind: _OrderKind) -> _Order:
@@ -1259,7 +1229,7 @@ class _Run:
 
     def _extended_hours_buy(self, step: Step) -> str:
         symbol = self._stock
-        self._check_session(step)
+        self.check_session(step)
         price = self._far_stock_price(PriceSide.BELOW, symbol)
         most = most_limit(price, _ONE)
         self.check_cash(most)
@@ -1341,7 +1311,7 @@ class _Run:
         """
         screen = self._screen(step, most, cancel_at_once=True)
         order = self._place(step, screen, place, on_refusal=on_refusal)
-        order_id = self._required(order.id)
+        order_id = required_id(order.id)
         order = read_while(
             self._clock,
             order,
@@ -1411,157 +1381,11 @@ class _Run:
             ),
         )
 
-    def _xsp_debit_spread(self, step: Step) -> Outcome:
-        found = self._spread_order(
-            step,
-            XSP_SYMBOL,
-            self._spread_legs(self._xsp_pick, self._spread),
-            lambda quote, _bought, _sold: spread_price(quote),
-            COST_CAP,
-        )
-        return found.outcome
-
-    def _spx_control_spread(self, step: Step) -> Outcome:
-        found = self._spread_order(
-            step,
-            SPX_SYMBOL,
-            self._spread_legs(self._off_tick_bought, self._off_tick_sold),
-            lambda quote, bought, sold: on_tick_spread_price(
-                quote, bought.min_ticks, sold.min_ticks, self._multileg
-            ),
-            COST_CAP,
-        )
-        self._control_answered = found.answered
-        return found.outcome
-
-    def _spx_off_tick_spread(self, step: Step) -> Outcome:
-        return self._spx_after_control(
-            step,
-            (self._off_tick_bought, self._off_tick_sold),
-            lambda quote, bought, sold: off_tick_spread_price(
-                quote, bought.min_ticks, sold.min_ticks, self._multileg
-            ),
-            COST_CAP,
-        )
-
-    def _spx_schedule_spread(self, step: Step) -> Outcome:
-        return self._spx_after_control(
-            step,
-            (self._schedule_bought, self._schedule_sold),
-            lambda quote, bought, sold: schedule_price(quote, bought, sold, self._multileg),
-            SCHEDULE_COST_CAP,
-        )
-
-    def _spx_after_control(
-        self,
-        step: Step,
-        legs: tuple[Pick, Pick],
-        net_price: Callable[[Quote, OptionInstrument, OptionInstrument], Decimal | str],
-        cap: Decimal,
-    ) -> Outcome:
-        """Send an SPX spread that runs only once the on-tick control answered its question."""
-        leg_ids = self._spread_legs(*legs)
-        if not self._control_answered:
-            raise _Skip(CONTROL_NOT_RESTED)
-        return self._spread_order(step, SPX_SYMBOL, leg_ids, net_price, cap).outcome
-
-    def _spread_legs(self, bought: Pick, sold: Pick) -> tuple[str, str]:
-        """The two legs' option ids; a skip unless the account takes spreads and none is open."""
-        self._check_spread_account()
-        self._check_none_open()
-        return self._usable(bought), self._usable(sold)
-
-    def _spreads_allowed(self) -> bool:
-        return self._type == "margin" and self._level == OPTION_LEVEL_3
-
-    def _check_spread_account(self) -> None:
-        if not self._spreads_allowed():
-            level = self._level or NO_OPTIONS_LEVEL
-            raise _Skip(f"gate account not margin at {OPTION_LEVEL_3} ({self._type}, {level})")
-
-    def _spread_order(
-        self,
-        step: Step,
-        symbol: str,
-        leg_ids: tuple[str, str],
-        net_price: Callable[[Quote, OptionInstrument, OptionInstrument], Decimal | str],
-        cap: Decimal,
-    ) -> Spread:
-        """Place a spread priced by ``net_price`` on quotes read again, skipped above ``cap``.
-
-        The cap is checked here as well as at the pick: quotes that move between the two change
-        the price sent.
-        """
-        bought_id, sold_id = leg_ids
-        self._check_session(step)
-        bought, bought_quote = self._option_quote(bought_id)
-        sold, sold_quote = self._option_quote(sold_id)
-        quote = spread_quote(bought_quote, sold_quote)
-        price = net_price(quote, bought, sold)
-        if isinstance(price, str):
-            raise _Skip(price)
-        self.check_far(PriceSide.BELOW, price, quote)
-        most = most_option(price, _ONE, bought.trade_value_multiplier)
-        if most > cap:
-            raise _Skip(OVER_CAP.format(cap=cap))
-        self.check_cash(most)
-        legs = [
-            {"option_id": bought_id, "effect": "open", "action": "buy", "ratio_quantity": 1},
-            {"option_id": sold_id, "effect": "open", "action": "sell", "ratio_quantity": 1},
-        ]
-        screen = self._screen(step, most, cancel_at_once=False, held_seconds=HOLD_SECONDS)
-        placed = self._place(
-            step,
-            screen,
-            lambda: self._client.order_option_debit_spread(
-                symbol, 1, price, spread=legs, account_number=self._number
-            ),
-            on_refusal=_OnRefusal.BY_REASON,
-        )
-        return self._spread_rest(step, placed, price)
-
-    def _spread_rest(self, step: Step, placed: OptionOrder, sent: Decimal) -> Spread:
-        """Read a placed spread until it rests, ends or its wait ends, then cancel it.
-
-        Robinhood's rejection, failure or cancel at any read ends the step with a line and no
-        stop; a fill stops the run as at every resting order. The last read decides the line.
-        """
-        order_id = self._required(placed.id)
-        watched = watch_spread(
-            self._clock,
-            placed,
-            sent,
-            lambda: self._stopping(step.name, lambda: self._client.get_option_order_info(order_id)),
-        )
-        if isinstance(watched, SpreadRead):
-            state = _state(watched.order)
-            if state in _FILLS:
-                raise self._record_surprise(step, state)
-            self.mark_closed(step)
-            return closed_by_robinhood(step, state, watched.kept)
-        after = self._spread_cancel(step, order_id)
-        kept = price_kept(sent, placed.price, after.price)
-        return after_cancel(step, watched, _state(after), kept)
-
-    def _spread_cancel(self, step: Step, order_id: str) -> OptionOrder:
-        """Cancel the spread and give its read-back: cancelled, or a state Robinhood ended it in."""
-        self._send_cancel(step, order_id, lambda: self._client.cancel_option_order(order_id))
-        order = self._await(
-            step,
-            lambda: self._client.get_option_order_info(order_id),
-            _state,
-            OrderState.CANCELLED,
-            CANCEL_WAIT_SECONDS,
-            ends=_ENDED,
-        )
-        self.mark_closed(step)
-        return order
-
     def _xsp_ready(self) -> str:
-        self._check_none_open()
+        self.check_none_open()
         return self._usable(self._xsp_pick)
 
-    def _check_none_open(self) -> None:
+    def check_none_open(self) -> None:
         if self._still_open or self._unfinished:
             raise _Skip(XSP_HELD_BACK)
 
@@ -1579,7 +1403,7 @@ class _Run:
             raise _Skip(pick.why)
         return pick.value
 
-    def _option_quote(self, option_id: str) -> tuple[OptionInstrument, Quote]:
+    def option_quote(self, option_id: str) -> tuple[OptionInstrument, Quote]:
         instrument = self.skip_unless_read(
             lambda: self._client.get_option_instrument_data_by_id(option_id), "option instrument"
         )
@@ -1591,8 +1415,8 @@ class _Run:
     def _far_option_order(
         self, step: Step, option_id: str, side: PriceSide
     ) -> tuple[Decimal, Decimal]:
-        self._check_session(step)
-        instrument, quote = self._option_quote(option_id)
+        self.check_session(step)
+        instrument, quote = self.option_quote(option_id)
         price = option_price(side, quote, instrument.min_ticks)
         if isinstance(price, str):
             raise _Skip(price)
@@ -1747,7 +1571,7 @@ class _Run:
         if self._held_back(step):
             return HELD
         symbol = self._stock
-        self._check_session(step)
+        self.check_session(step)
         quote, tick = self._stock_quote(symbol)
         if quote.ask is None:
             raise _Skip(NO_QUOTE)
@@ -1767,7 +1591,7 @@ class _Run:
         if self._held_back(step):
             return HELD
         symbol = self._fractional
-        self._check_session(step)
+        self.check_session(step)
         quote, _ = self._stock_quote(symbol)
         if quote.ask is None:
             raise _Skip(NO_QUOTE)
@@ -1800,7 +1624,7 @@ class _Run:
             raise _Stop(step.name, "filled with no quantity")
         self._mark_unfinished(step)
         try:
-            self._check_session(step)
+            self.check_session(step)
         except _Skip as skip:
             raise _Stop(step.name, skip.reason) from None
         sell_screen = self._screen(step, None, cancel_at_once=False)
@@ -1809,7 +1633,7 @@ class _Run:
         return FILLED
 
     def _filled(self, step: Step, placed: _Order, reread: Callable[[str], _Order]) -> _Order:
-        order_id = self._required(placed.id)
+        order_id = required_id(placed.id)
         order = self._await(
             step, lambda: reread(order_id), _state, OrderState.FILLED, FILL_WAIT_SECONDS
         )
@@ -1818,6 +1642,37 @@ class _Run:
 
     # The rest of crypto.OrderRun, crypto_trading_api.ApiRun and watchlists.EditRun: the run's
     # own steps use their other methods too.
+
+    def place_spread(
+        self, step: Step, most: Decimal, place: Callable[[], OptionOrder | None]
+    ) -> OptionOrder:
+        screen = self._screen(step, most, cancel_at_once=False, held_seconds=HOLD_SECONDS)
+        return self._place(step, screen, place, on_refusal=_OnRefusal.BY_REASON)
+
+    def stop_unless_read(self, step: Step, read: Callable[[], _T]) -> _T:
+        return self._stopping(step.name, read)
+
+    def surprise(self, step: Step, state: OrderState) -> NoReturn:
+        raise self._record_surprise(step, state)
+
+    def cancel_option(self, step: Step, order_id: str) -> OptionOrder:
+        """Cancel the option order and give its read-back: cancelled, or a state Robinhood ended
+        it in."""
+        self._send_cancel(step, order_id, lambda: self._client.cancel_option_order(order_id))
+        order = self._await(
+            step,
+            lambda: self._client.get_option_order_info(order_id),
+            _state,
+            OrderState.CANCELLED,
+            CANCEL_WAIT_SECONDS,
+            ends=_ENDED,
+        )
+        self.mark_closed(step)
+        return order
+
+    @property
+    def options_level(self) -> str | None:
+        return self._level
 
     @property
     def account_type(self) -> str:
@@ -1854,10 +1709,3 @@ class _Run:
         reread: Callable[[str], _Order],
     ) -> str:
         return self._rest(step, most, place, _OrderKind(cancel, reread))
-
-    @staticmethod
-    def _required(value: str | None) -> str:
-        if not value:
-            msg = "an order id the run checked is missing"
-            raise RuntimeError(msg)
-        return value

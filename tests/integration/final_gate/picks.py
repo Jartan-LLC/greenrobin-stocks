@@ -81,6 +81,7 @@ OUT_OF_THE_MONEY_DELTA: Final = Decimal("0.5")
 """A call is out of the money when its delta is below this."""
 
 NONE_SHOWN: Final = "none"
+NOT_PICKED: Final = "not picked"
 NO_USABLE_CONTRACT: Final = "no usable contract"
 NO_EXPIRATION: Final = f"no expiration at least {DAYS_OUT} days out"
 NO_CALL: Final = "no call meets the rule"
@@ -97,6 +98,9 @@ CALL_WHY: Final = (
     f"ask of at most ${COST_CAP}, at the nearest expiration at least {DAYS_OUT} days out"
 )
 LEG_WHY: Final = f"the nearest strike further out that leaves the spread a price with {HEADROOM}"
+XSP_SYMBOL: Final = "XSP"
+"""The index the XSP orders and the XSP spread are sent under."""
+
 SPX_SYMBOL: Final = "SPX"
 """The index the SPX spreads are sent under, whichever of its chains their legs are on."""
 
