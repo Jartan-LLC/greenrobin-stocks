@@ -419,20 +419,24 @@ def test_the_request_hook_records_timeout_as_given(cls: type[Client | AsyncClien
 def test_the_constructor_passes_timeout_to_the_request_hook_unchanged(
     cls: type[Client | AsyncClient], monkeypatch: pytest.MonkeyPatch
 ):
-    received: list[tuple[ClientState, object]] = []
+    received: list[tuple[ClientState, object, object]] = []
 
-    def record(state: ClientState, timeout: float) -> None:
-        received.append((state, timeout))
+    def record(state: ClientState, *, timeout: float, max_retries: int) -> None:
+        received.append((state, timeout, max_retries))
 
     monkeypatch.setattr(_request, "construct", record)
+    retries = object()
 
-    clients = [cls(), cls(timeout=None), cls(timeout=5)]  # pyright: ignore[reportArgumentType] -- None reaches the hook, which refuses it
+    clients = [cls(), cls(timeout=None), cls(timeout=5, max_retries=retries)]  # pyright: ignore[reportArgumentType] -- None and an object reach the hook, which refuses them
 
-    assert [state for state, _ in received] == [client._state for client in clients]
-    timeouts = [timeout for _, timeout in received]
+    assert [state for state, _, _ in received] == [client._state for client in clients]
+    timeouts = [timeout for _, timeout, _ in received]
     assert timeouts[0] is OMITTED
     assert timeouts[1] is None
     assert timeouts[2] == 5
+    max_retries = [given for _, _, given in received]
+    assert max_retries[:2] == [_request.MAX_RETRIES, _request.MAX_RETRIES]
+    assert max_retries[2] is retries
 
 
 def test_a_raising_hook_fails_construction_and_closes_the_clients_own_httpx2_client(
@@ -440,7 +444,7 @@ def test_a_raising_hook_fails_construction_and_closes_the_clients_own_httpx2_cli
 ):
     states: list[ClientState] = []
 
-    def refuse(state: ClientState, timeout: float) -> None:
+    def refuse(state: ClientState, *, timeout: float, max_retries: int) -> None:
         states.append(state)
         raise ValueError("timeout must be positive")
 
@@ -458,7 +462,7 @@ def test_a_raising_hook_fails_construction_and_closes_the_clients_own_httpx2_cli
 def test_a_raising_hook_leaves_a_caller_built_httpx2_client_open(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    def refuse(state: ClientState, timeout: float) -> None:
+    def refuse(state: ClientState, *, timeout: float, max_retries: int) -> None:
         raise ValueError("refused")
 
     monkeypatch.setattr(_request, "construct", refuse)
@@ -544,6 +548,7 @@ def test_both_constructors_take_the_same_parameters():
     assert [name for name, _, _ in shape(Client)] == [
         "http_client",
         "timeout",
+        "max_retries",
         "session_path",
         "session_name",
         "store_session",
@@ -552,6 +557,7 @@ def test_both_constructors_take_the_same_parameters():
         "keep_alive_age",
     ]
     assert "timeout: float = <default>," in str(inspect.signature(Client))
+    assert "max_retries: int = 3," in str(inspect.signature(Client))
 
 
 # Closing

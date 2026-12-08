@@ -71,11 +71,13 @@ def close(client: greenrobin_stocks.Client | greenrobin_stocks.AsyncClient) -> N
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_both_constructors_take_the_eight_keyword_only_settings(cls: ClientClass):
-    parameters = list(inspect.signature(cls.__init__, eval_str=True).parameters.values())[1:]
+def test_both_constructors_take_their_settings_keyword_only(cls: ClientClass):
+    own = ["http_client", *[n for n, _, _ in AFTER_HTTP_CLIENT]]
+    every = list(inspect.signature(cls.__init__, eval_str=True).parameters.values())[1:]
+    parameters = [p for p in every if p.name in own]
 
-    assert [p.name for p in parameters] == ["http_client", *[n for n, _, _ in AFTER_HTTP_CLIENT]]
-    assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in parameters)
+    assert [p.name for p in parameters] == own
+    assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in every)
     http_client, *rest = parameters
     assert http_client.default is None
     assert http_client.annotation == HTTP_CLIENT[cls]
@@ -148,7 +150,7 @@ def test_a_wrong_typed_setting_reaches_the_hook_unchecked_and_is_not_stored(
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_request_hook_still_receives_timeout_alone(
+def test_the_request_hook_still_receives_timeout_and_max_retries(
     cls: ClientClass, sessions_hook: HookCalls, monkeypatch: pytest.MonkeyPatch
 ):
     request_hook = HookCalls()
@@ -159,8 +161,11 @@ def test_the_request_hook_still_receives_timeout_alone(
     close(timed)
     close(default)
 
-    assert request_hook.calls == [(timed._state, (5,), {}), (default._state, (OMITTED,), {})]
-    assert request_hook.calls[1][1][0] is OMITTED
+    assert request_hook.calls == [
+        (timed._state, (), {"timeout": 5, "max_retries": _request.MAX_RETRIES}),
+        (default._state, (), {"timeout": OMITTED, "max_retries": _request.MAX_RETRIES}),
+    ]
+    assert request_hook.calls[1][2]["timeout"] is OMITTED
     assert [kwargs for _, _, kwargs in sessions_hook.calls] == [DEFAULTS, DEFAULTS]
 
 

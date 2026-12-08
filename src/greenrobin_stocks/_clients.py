@@ -61,10 +61,14 @@ SLOTS = (
 
 
 def _construct(
-    state: ClientState, timeout: float, **settings: Unpack[_sessions.SessionConstructArgs]
+    state: ClientState,
+    *,
+    timeout: float,
+    max_retries: int,
+    **settings: Unpack[_sessions.SessionConstructArgs],
 ) -> None:
     # Each hook is read from its slot module when it runs, so a test can observe every call.
-    _request.construct(state, timeout)
+    _request.construct(state, timeout=timeout, max_retries=max_retries)
     _models.construct(state)
     _sessions.construct(state, **settings)
     _market_data.construct(state)
@@ -120,6 +124,7 @@ class Client(
         *,
         http_client: httpx2.Client | None = None,
         timeout: float = OMITTED,
+        max_retries: int = _request.MAX_RETRIES,
         session_path: str | os.PathLike[str] | None = None,
         session_name: str = "",
         store_session: bool = True,
@@ -137,6 +142,7 @@ class Client(
                 custom transport, used as given and never reconfigured. By default the
                 client builds its own ``httpx2.Client``, which follows redirects.
             timeout: The client's request timeout, in seconds.{timeout_doc}
+            max_retries: The client's retry limit.{max_retries_doc}
             session_path: The directory the session file is kept in.
             session_name: A suffix added to the session file's name.
             store_session: Whether the session is stored in that file.
@@ -148,7 +154,8 @@ class Client(
         try:
             _construct(
                 self._state,
-                timeout,
+                timeout=timeout,
+                max_retries=max_retries,
                 session_path=session_path,
                 session_name=session_name,
                 store_session=store_session,
@@ -201,6 +208,7 @@ class AsyncClient(
         *,
         http_client: httpx2.AsyncClient | None = None,
         timeout: float = OMITTED,
+        max_retries: int = _request.MAX_RETRIES,
         session_path: str | os.PathLike[str] | None = None,
         session_name: str = "",
         store_session: bool = True,
@@ -218,6 +226,7 @@ class AsyncClient(
                 custom transport, used as given and never reconfigured. By default the
                 client builds its own ``httpx2.AsyncClient``, which follows redirects.
             timeout: The client's request timeout, in seconds.{timeout_doc}
+            max_retries: The client's retry limit.{max_retries_doc}
             session_path: The directory the session file is kept in.
             session_name: A suffix added to the session file's name.
             store_session: Whether the session is stored in that file.
@@ -230,7 +239,8 @@ class AsyncClient(
         self._state = new_async_state(http_client)
         _construct(
             self._state,
-            timeout,
+            timeout=timeout,
+            max_retries=max_retries,
             session_path=session_path,
             session_name=session_name,
             store_session=store_session,
@@ -270,7 +280,11 @@ def complete_doc(owner: object, **fragments: str) -> None:
 
 for _cls in (Client, AsyncClient):
     complete_doc(_cls, client_doc=client_doc(slot.CLIENT_DOC for slot in SLOTS))
-    complete_doc(_cls.__init__, timeout_doc=_request.TIMEOUT_DOC)
+    complete_doc(
+        _cls.__init__,
+        timeout_doc=_request.TIMEOUT_DOC,
+        max_retries_doc=_request.MAX_RETRIES_DOC,
+    )
 
 check_members(Client, SyncCore, [slot.SyncMethods for slot in SLOTS])
 check_members(AsyncClient, AsyncCore, [slot.AsyncMethods for slot in SLOTS])

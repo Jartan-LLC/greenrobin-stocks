@@ -184,7 +184,8 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     if json is not None and data is not None:
         msg = "pass the body as json= or as data=, not both: json= and data= were given"
         raise ValueError(msg)
-    hook = state.get(RequestSettings).session_hook if hooked else None
+    settings = state.get(RequestSettings)
+    hook = settings.session_hook if hooked else None
     retries, waited, resent, sends = 0, 0.0, False, 0
     while True:
         # The hook's calls stay outside every handler, so its exceptions pass unchained.
@@ -204,7 +205,13 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         asked = retry_after_seconds(
             next(iter(response.headers.get_list("Retry-After")), None), now=state.clock.now()
         )
-        pause = retry_wait(method=method, retries=retries, waited=waited, asked=asked)
+        pause = retry_wait(
+            method=method,
+            retries=retries,
+            waited=waited,
+            asked=asked,
+            max_retries=settings.max_retries,
+        )
         if pause is None:
             raise RetryLaterError(
                 method=method,

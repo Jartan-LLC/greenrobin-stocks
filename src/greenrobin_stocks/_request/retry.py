@@ -6,7 +6,7 @@ Pure functions: no effect, no state.
 import email.utils
 from datetime import UTC
 
-from greenrobin_stocks._request.settings import BACKOFF, MAX_RETRIES, MAX_RETRY_WAIT
+from greenrobin_stocks._request.settings import BACKOFF, MAX_RETRY_WAIT
 
 
 def retry_after_seconds(value: str | None, *, now: float) -> float | None:
@@ -41,7 +41,14 @@ def retry_after_seconds(value: str | None, *, now: float) -> float | None:
     return max(0.0, date.timestamp() - now)
 
 
-def retry_wait(*, method: str, retries: int, waited: float, asked: float | None) -> float | None:
+def retry_wait(
+    *,
+    method: str,
+    retries: int,
+    waited: float,
+    asked: float | None,
+    max_retries: int,
+) -> float | None:
     """Return how long to wait before sending a request answered 429 or 503 again.
 
     Args:
@@ -49,15 +56,17 @@ def retry_wait(*, method: str, retries: int, waited: float, asked: float | None)
         retries: The retries this logical request has used.
         waited: The seconds it has waited before them.
         asked: The wait ``Retry-After`` asked for, or ``None`` when none was readable.
+        max_retries: The client's retry limit.
 
     Returns:
-        The wait, ``asked`` or else the backoff step for this retry; ``None`` to give up:
-        for a method other than GET, once ``MAX_RETRIES`` are used, or when the wait is
-        longer than what is left of ``MAX_RETRY_WAIT``.
+        The wait, ``asked`` or else the backoff step for this retry, the last step for
+        every retry past the steps; ``None`` to give up: for a method other than GET, once
+        ``max_retries`` are used, or when the wait is longer than what is left of
+        ``MAX_RETRY_WAIT``.
     """
-    if method != "GET" or retries >= MAX_RETRIES:
+    if method != "GET" or retries >= max_retries:
         return None
-    pause = BACKOFF[retries] if asked is None else asked
+    pause = BACKOFF[min(retries, len(BACKOFF) - 1)] if asked is None else asked
     if pause > MAX_RETRY_WAIT - waited:
         return None
     return pause

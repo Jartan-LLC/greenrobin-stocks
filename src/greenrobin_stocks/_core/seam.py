@@ -16,15 +16,15 @@ and its ``tests/<slot>/`` tree. A slot fills the same five names, which the comp
   other class a caller names. The root star-imports each slot and merges its ``__all__``,
   in slot order, after the root's own names.
 - ``construct``: the construction hook, called once per new client with its
-  ``ClientState`` (``_request``'s also with ``timeout``, ``_sessions``' also with the
-  session settings ``_sessions.SessionConstructArgs`` lists, by keyword, every other
-  slot's with the state alone), every slot's in slot order. A hook validates the settings
-  it owns, raising ``TypeError`` or ``ValueError`` naming the parameter, and registers its
-  slot's state class with its defaults (``state.register``). It touches only its own
-  slot's state and sends nothing. A slot with nothing to set leaves the body empty.
+  ``ClientState`` (``_request``'s also with ``timeout`` and ``max_retries``, ``_sessions``'
+  also with the session settings ``_sessions.SessionConstructArgs`` lists, each by keyword,
+  every other slot's with the state alone), every slot's in slot order. A hook validates the
+  settings it owns, raising ``TypeError`` or ``ValueError`` naming the parameter, and
+  registers its slot's state class with its defaults (``state.register``). It touches only
+  its own slot's state and sends nothing. A slot with nothing to set leaves the body empty.
 - ``CLIENT_DOC``: a section added to both clients' docstrings, the slots' sections in slot
-  order, or ``""``. ``_request`` also fills ``TIMEOUT_DOC``, the detail of the
-  constructors' ``timeout`` entry.
+  order, or ``""``. ``_request`` also fills ``TIMEOUT_DOC`` and ``MAX_RETRIES_DOC``,
+  the details of the constructors' ``timeout`` and ``max_retries`` entries.
 
 A slot imports ``_core``, its own submodules and other slots' private routines; never
 ``_clients`` or the package root.

@@ -9,18 +9,19 @@ the package root read the same way in each slot:
   parameters of its ``SyncMethods`` twin.
 - ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
   exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state and its ``timeout``, first of
-  all the slots' hooks.
+- ``construct``: called once with each new client's state, its ``timeout`` and its
+  ``max_retries``, first of all the slots' hooks.
 - ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
 
-This slot alone also fills ``TIMEOUT_DOC``, since ``timeout`` is its setting.
+This slot alone also fills ``TIMEOUT_DOC`` and ``MAX_RETRIES_DOC``, since ``timeout`` and
+``max_retries`` are its settings.
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-The construction hook checks ``timeout`` and registers the client's ``RequestSettings``:
-the timeout and the session hook, ``NO_SESSION_HOOK`` until the session side installs its
-own with ``install_session_hook``. ``SessionHook``, ``NO_SESSION_HOOK`` and
-``install_session_hook`` are imported from here and are in no ``__all__``. The fragments
-state the limits ``settings.py`` holds.
+The construction hook checks ``timeout`` and ``max_retries`` and registers the client's
+``RequestSettings``: the timeout, the retry limit and the session hook, ``NO_SESSION_HOOK``
+until the session side installs its own with ``install_session_hook``. ``SessionHook``,
+``NO_SESSION_HOOK`` and ``install_session_hook`` are imported from here and are in no
+``__all__``. The fragments state the limits ``settings.py`` holds.
 """
 
 from greenrobin_stocks._core import AsyncCore, SyncCore
@@ -52,6 +53,8 @@ from greenrobin_stocks._request.pagination import is_robinhood_url as is_robinho
 from greenrobin_stocks._request.pagination import paginate as paginate
 from greenrobin_stocks._request.pagination import parsed_url as parsed_url
 from greenrobin_stocks._request.settings import CLIENT_DOC as CLIENT_DOC
+from greenrobin_stocks._request.settings import MAX_RETRIES as MAX_RETRIES
+from greenrobin_stocks._request.settings import MAX_RETRIES_DOC as MAX_RETRIES_DOC
 from greenrobin_stocks._request.settings import TIMEOUT_DOC as TIMEOUT_DOC
 from greenrobin_stocks._request.settings import RequestSettings as RequestSettings
 from greenrobin_stocks._request.settings import construct as construct
