@@ -112,7 +112,9 @@ def test_the_transfers_sit_between_the_product_step_and_the_closing_xsp_orders()
     assert names[deposit + 1] == WITHDRAWAL.name
     assert names[deposit + 2] == INTERNAL_TRANSFER.name
     assert names[deposit + 3] == XSP_BUY.name
-    assert names[deposit + 3 :] == [step.name for step in STEPS if step.section is Section.XSP]
+    assert names[deposit + 3 :] == [
+        step.name for step in STEPS if step.section is Section.INDEX_OPTIONS
+    ]
 
 
 def test_a_section_appended_after_the_steps_changes_no_step() -> None:

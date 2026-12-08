@@ -175,7 +175,7 @@ def test_the_later_xsp_orders_follow_the_xsp_buy_limit_in_regular_hours_and_end_
 
     assert names[names.index(XSP_BUY.name) :] == [XSP_BUY.name, *FINAL_GATE_XSP_KEYS]
     later = [step for step in STEPS if step.name in FINAL_GATE_XSP_KEYS]
-    assert all(step.section is Section.XSP for step in later)
+    assert all(step.section is Section.INDEX_OPTIONS for step in later)
     assert all(step.session is Session.REGULAR for step in later)
 
 

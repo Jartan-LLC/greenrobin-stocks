@@ -108,7 +108,13 @@ SCREENS_BEFORE_PENNY = 9
 """The approval screens of a default run before the penny buy's: every resting order's."""
 
 RESTING_SELLS = ("limit sell", "stop-loss sell", "trailing-stop sell")
-OWN_SECTIONS = {Section.RESTING, Section.TAX_LOT, Section.OPTION, Section.ROUND_TRIPS, Section.XSP}
+OWN_SECTIONS = {
+    Section.RESTING,
+    Section.TAX_LOT,
+    Section.OPTION,
+    Section.ROUND_TRIPS,
+    Section.INDEX_OPTIONS,
+}
 OWN_STEPS = tuple(step.name for step in STEPS if step.section in OWN_SECTIONS)
 """The order steps of these sections; no test here asserts the other sections' rows."""
 OFF_TICK_SPREAD = "SPX debit spread off the tick"

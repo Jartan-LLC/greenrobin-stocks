@@ -260,7 +260,7 @@ def test_a_module_without_a_steps_tuple_is_named(
 def test_the_product_row_comes_before_the_xsp_buy() -> None:
     sections = [step.section for step in STEPS]
 
-    assert sections.index(Section.PRODUCT) < sections.index(Section.XSP)
+    assert sections.index(Section.PRODUCT) < sections.index(Section.INDEX_OPTIONS)
     assert STEPS[sections.index(Section.PRODUCT)].name == STEP_NAME
 
 

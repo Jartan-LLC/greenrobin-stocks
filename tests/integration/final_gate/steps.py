@@ -50,7 +50,8 @@ class Section(enum.Enum):
     WATCHLISTS = "watchlists"
     PRODUCT = "product"
     TRANSFERS = "transfers"
-    XSP = "XSP"
+    INDEX_OPTIONS = "index options"
+    """XSP's orders and the debit spreads, on XSP and SPX: index options."""
 
 
 class GateSection(enum.Enum):
@@ -85,7 +86,7 @@ GATE_SECTIONS: Final[Mapping[Section, GateSection]] = {
     Section.WATCHLISTS: GateSection.WATCHLISTS,
     Section.PRODUCT: GateSection.PRODUCTS,
     Section.TRANSFERS: GateSection.TRANSFERS,
-    Section.XSP: GateSection.OPTION_ORDERS,
+    Section.INDEX_OPTIONS: GateSection.OPTION_ORDERS,
 }
 """The selectable section of each part of the run."""
 
@@ -161,14 +162,22 @@ PRODUCT_ORDER: Final = Step("product order", Section.PRODUCT, Session.NONE)
 DEPOSIT: Final = Step("$1 deposit", Section.TRANSFERS, Session.NONE)
 WITHDRAWAL: Final = Step("$1 withdrawal", Section.TRANSFERS, Session.NONE)
 INTERNAL_TRANSFER: Final = Step("$1 internal transfer", Section.TRANSFERS, Session.NONE)
-XSP_BUY: Final = Step("XSP buy limit", Section.XSP, Session.REGULAR)
-XSP_CONTRACT_BUY: Final = Step("XSP buy limit by contract", Section.XSP, Session.REGULAR)
-XSP_QUANTITY_BUY: Final = Step("XSP buy limit with quantity 1.0", Section.XSP, Session.REGULAR)
-XSP_STOP_LIMIT_BUY: Final = Step("XSP stop-limit buy", Section.XSP, Session.REGULAR)
-XSP_DEBIT_SPREAD: Final = Step("XSP debit spread", Section.XSP, Session.REGULAR)
-SPX_CONTROL_SPREAD: Final = Step("SPX debit spread on the tick", Section.XSP, Session.REGULAR)
-SPX_OFF_TICK_SPREAD: Final = Step("SPX debit spread off the tick", Section.XSP, Session.REGULAR)
-SPX_SCHEDULE_SPREAD: Final = Step("SPX debit spread at $3.05", Section.XSP, Session.REGULAR)
+XSP_BUY: Final = Step("XSP buy limit", Section.INDEX_OPTIONS, Session.REGULAR)
+XSP_CONTRACT_BUY: Final = Step("XSP buy limit by contract", Section.INDEX_OPTIONS, Session.REGULAR)
+XSP_QUANTITY_BUY: Final = Step(
+    "XSP buy limit with quantity 1.0", Section.INDEX_OPTIONS, Session.REGULAR
+)
+XSP_STOP_LIMIT_BUY: Final = Step("XSP stop-limit buy", Section.INDEX_OPTIONS, Session.REGULAR)
+XSP_DEBIT_SPREAD: Final = Step("XSP debit spread", Section.INDEX_OPTIONS, Session.REGULAR)
+SPX_CONTROL_SPREAD: Final = Step(
+    "SPX debit spread on the tick", Section.INDEX_OPTIONS, Session.REGULAR
+)
+SPX_OFF_TICK_SPREAD: Final = Step(
+    "SPX debit spread off the tick", Section.INDEX_OPTIONS, Session.REGULAR
+)
+SPX_SCHEDULE_SPREAD: Final = Step(
+    "SPX debit spread at $3.05", Section.INDEX_OPTIONS, Session.REGULAR
+)
 
 STEPS: Final[tuple[Step, ...]] = (
     ACCOUNT_READS,
