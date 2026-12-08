@@ -8,6 +8,7 @@ and the two clients' parity with no edit.
 import importlib
 import inspect
 import pkgutil
+from collections.abc import Callable
 from types import ModuleType
 
 import pytest
@@ -23,6 +24,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._futures import _orders
 from greenrobin_stocks._futures._reads.errors import Product
+from tests.docstring_raises import ENTRY
 from tests.integration import registry
 from tests.integration.cases import futures as futures_cases
 from tests.integration.registry import Kind, NeverCall
@@ -32,11 +34,41 @@ pytestmark = pytest.mark.unit
 CANCELS = ("cancel_futures_order",)
 EXPORTS = ("NoContractAccountError",)
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
+# The cancel's Raises entries for a failure before the cancel is sent, by how each must end.
+REFUSED_BEFORE_SENDING = {
+    "LoginRequiredError": "nothing is sent.",
+    "NoContractAccountError": "no cancel is sent.",
+    "TypeError": "nothing is sent.",
+    "ValueError": "Nothing is sent.",
+    "UnreadableFieldError": "no cancel is sent.",
+    "IncompleteResponseError": "no cancel is sent.",
+}
+# The cancel's warnings before its sections: a real order, and read before cancelling again.
+CANCEL_WARNINGS = (
+    "acts on a real order: there is no sandbox.",
+    "read the orders with ``get_all_futures_orders`` before cancelling again.",
+)
 
 
 def _doc(cls: type, name: str) -> str:
     """The method's docstring with its line breaks and indents collapsed to single spaces."""
     return " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
+
+
+def _raises_entries(function: Callable[..., object]) -> dict[str, str]:
+    """Each ``Raises:`` entry's text by its name, whitespace collapsed."""
+    lines = (inspect.getdoc(function) or "").splitlines()
+    assert "Raises:" in lines, f"{function.__qualname__} has no Raises section"
+    entries: dict[str, list[str]] = {}
+    current: list[str] = []
+    for line in lines[lines.index("Raises:") + 1 :]:
+        if line and not line.startswith(" "):
+            break
+        entry = ENTRY.match(line)
+        if entry is not None:
+            current = entries.setdefault(entry.group(1), [])
+        current.append(line)
+    return {name: " ".join(" ".join(text).split()) for name, text in entries.items()}
 
 
 def _orders_modules() -> list[ModuleType]:
@@ -125,16 +157,13 @@ def test_the_cancel_is_never_called_as_an_order_and_not_uncovered():
     assert set(CANCELS).isdisjoint(registry.uncovered(Client, registry.collect()))
 
 
-# What the docstring says
+# What the docstring names and warns of
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstring_warns_it_acts_on_a_real_order(cls: type):
+def test_the_cancel_docstring_names_what_it_raises(cls: type):
     doc = _doc(cls, "cancel_futures_order")
 
-    assert "real order" in doc
-    assert "after a 401" in doc
-    assert "``get_all_futures_orders``" in doc
     for raised in (
         "LoginRequiredError",
         "NoContractAccountError",
@@ -143,3 +172,22 @@ def test_the_cancel_docstring_warns_it_acts_on_a_real_order(cls: type):
         "RequestFailedError",
     ):
         assert f"{raised}:" in doc
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_cancel_docstring_keeps_its_safety_sentences(cls: type[Client] | type[AsyncClient]):
+    entries = _raises_entries(cls.cancel_futures_order)
+
+    for name, ending in REFUSED_BEFORE_SENDING.items():
+        assert entries[name].endswith(ending), name
+    assert "The cancel may have been accepted;" in entries["UnexpectedResponseError"]
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_cancel_docstring_warns_of_a_real_order_and_reading_before_cancelling_again(
+    cls: type[Client] | type[AsyncClient],
+):
+    doc = _doc(cls, "cancel_futures_order")
+
+    for warning in CANCEL_WARNINGS:
+        assert warning in doc, warning

@@ -11,12 +11,13 @@ import pytest
 
 import greenrobin_stocks
 import greenrobin_stocks._options as slot
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import AmbiguousOptionError, AsyncClient, Client
 from greenrobin_stocks._core.removed import REMOVED_NAMES
 from greenrobin_stocks._options import _lookups, _quotes
 from greenrobin_stocks._options._lookups import indexes
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
+from tests.docstring_raises import raised
 from tests.options.index.payloads import INDEX_SYMBOLS
 
 pytestmark = pytest.mark.unit
@@ -36,9 +37,9 @@ METHODS = (
     "find_options_by_expiration_and_strike",
     "find_options_by_specific_profitability",
 )
-# The methods besides get_chains whose call, or a sibling's, raises on a contract two chains list.
+# The methods that raise on an index's several chains or on a contract two of them list.
 AMBIGUITY_METHODS = (
-    "find_tradable_options",
+    "get_chains",
     "get_option_instrument_data",
     "get_option_market_data",
     "get_option_historicals",
@@ -72,19 +73,10 @@ def test_each_docstring_names_the_five_index_symbols(client: type, method: str):
     assert [symbol for symbol in INDEX_SYMBOLS if symbol not in doc] == []
 
 
-@CLIENTS
-def test_get_chains_states_which_chain_an_index_gives(client: type):
-    doc = doc_of(client, "get_chains")
-    assert "whose symbol is the index's own" in doc
-    assert "AmbiguousOptionError" in doc
-
-
 @pytest.mark.parametrize("method", AMBIGUITY_METHODS)
 @CLIENTS
-def test_the_other_docstrings_name_the_several_chain_ambiguity(client: type, method: str):
-    doc = doc_of(client, method)
-    assert "AmbiguousOptionError" in doc
-    assert "chains" in doc
+def test_each_ambiguity_raiser_names_ambiguous_option_error_in_raises(client: type, method: str):
+    assert AmbiguousOptionError in raised(getattr(client, method))
 
 
 # indexes.py's imports and names

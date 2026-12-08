@@ -117,11 +117,12 @@ def options_by_profitability(
 ) -> Routine[list[QuotedOption | UnknownSymbol]]:
     """Find each ticker's options whose chance of profit lies in the range asked.
 
+    Raises what ``find_quoted`` raises, and the input errors below.
+
     Args:
         state: The client's state.
         input_symbols: One ticker or several.
-        keywords: The finder's keywords: ``expiration_date``, ``strike_price``,
-            ``option_type``, ``type_profit``, ``profit_floor`` and ``profit_ceiling``.
+        keywords: The finder's keywords, as ``ProfitabilityKeywords`` lists them.
 
     Returns:
         As ``find_quoted`` returns them, keeping only the date, strike and type asked
@@ -131,12 +132,6 @@ def options_by_profitability(
         TypeError: A keyword the finder doesn't take, or an argument of a type its rule
             refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
-        NoTradableChainError: As ``find_quoted`` raises it.
-        UnexpectedResponseError: As ``find_quoted`` raises it.
-        IncompleteResponseError: As ``find_quoted`` raises it.
-        OptionNotFoundError: As ``find_quoted`` raises it.
-        UnreadableFieldError: As ``find_quoted`` raises it.
-        RequestFailedError: As ``find_quoted`` raises it.
     """
     unknown = [name for name in keywords if name not in _KEYWORDS]
     if unknown:

@@ -124,10 +124,7 @@ class Fundamentals(Model):
 
 
 def fundamentals_with_symbol(payload: Mapping[str, Any], symbol: str) -> Fundamentals:
-    """Build ``Fundamentals`` from ``payload``, its ``symbol`` reading ``symbol``.
-
-    ``.raw`` stays ``payload``, unchanged: the symbol is set on the model beside it, as the
-    model base sets its own attributes.
+    """Build ``Fundamentals`` from ``payload``, with ``symbol`` set beside an unchanged ``.raw``.
 
     Example:
         >>> from greenrobin_stocks._market_data._company.models import fundamentals_with_symbol
@@ -139,9 +136,6 @@ def fundamentals_with_symbol(payload: Mapping[str, Any], symbol: str) -> Fundame
     Args:
         payload: A fundamentals record as Robinhood sent it.
         symbol: The symbol the record answers.
-
-    Returns:
-        The model.
 
     Raises:
         UnreadableFieldError: A field's value can't be read as its kind.

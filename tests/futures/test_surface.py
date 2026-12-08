@@ -45,17 +45,16 @@ METHODS = {
     "get_event_contract_quote_by_id": "contract_id",
     "get_event_contract_quotes_by_id": "contract_ids",
 }
-# The account reads: each method takes no parameter, and the product its docstring names
-# as missing when it says what the method returns with no account.
-ACCOUNT_METHODS = {
-    "load_futures_profile": "futures",
-    "get_all_futures_positions": "futures",
-    "get_all_futures_orders": "futures",
-    "get_futures_pnl": "futures",
-    "load_event_contract_profile": "event-contract",
-    "get_all_event_contract_positions": "event-contract",
-    "get_all_event_contract_orders": "event-contract",
-}
+# The account reads: each method takes no parameter.
+ACCOUNT_METHODS = (
+    "load_futures_profile",
+    "get_all_futures_positions",
+    "get_all_futures_orders",
+    "get_futures_pnl",
+    "load_event_contract_profile",
+    "get_all_event_contract_positions",
+    "get_all_event_contract_orders",
+)
 EXPORTS = {
     "UnknownContractError": "exception",
     "UnknownContract": "type",
@@ -172,12 +171,12 @@ def test_each_method_documents_what_it_raises(cls: type, name: str):
         assert raised in doc
 
 
-# The refused characters, as each docstring lists them, follow the check
+# The refused characters, as the check's docstring lists them, follow the check
 
 
 def _refused_sentence() -> str:
-    """What ``checked_identifier`` refuses, built from its tuples in the docstrings' words."""
-    # The docstrings name the backslash in words, first; every other character in its order.
+    """What ``checked_identifier`` refuses, built from its tuples in its docstring's words."""
+    # The docstring names the backslash in words, first; every other character in its order.
     refused = sorted(checks._REFUSED, key=lambda character: character != "\\")
     named = ["a backslash" if c == "\\" else f"``{c}``" for c in refused]
     listed = f"{', '.join(named[:-1])} or {named[-1]}"
@@ -193,19 +192,6 @@ def test_the_check_lists_what_it_refuses():
     assert _refused_sentence() in _collapsed(inspect.getdoc(checks.checked_identifier))
 
 
-@pytest.mark.parametrize("mixin", [_futures.SyncMethods, _futures.AsyncMethods])
-def test_each_method_that_refuses_a_value_lists_what_the_check_refuses(mixin: type):
-    refusing = {
-        name: _collapsed(inspect.getdoc(member))
-        for name, member in inspect.getmembers(mixin, inspect.isfunction)
-        if not name.startswith("_") and "ValueError:" in (inspect.getdoc(member) or "")
-    }
-
-    assert set(refusing) == {*METHODS, "cancel_futures_order"}
-    for name, doc in refusing.items():
-        assert _refused_sentence() in doc, name
-
-
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
 def test_each_account_method_is_on_both_clients_with_no_parameter(name: str):
     sync, coroutine = getattr(Client, name), getattr(AsyncClient, name)
@@ -218,12 +204,12 @@ def test_each_account_method_is_on_both_clients_with_no_parameter(name: str):
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
-def test_each_account_method_says_what_it_returns_with_no_account(cls: type, name: str):
-    doc = " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
+def test_each_account_method_documents_what_it_raises(cls: type, name: str):
+    doc = inspect.getdoc(getattr(cls, name)) or ""
 
-    assert f"the login has no {ACCOUNT_METHODS[name]} account" in doc
-    assert "LoginRequiredError" in doc
-    assert "RequestFailedError" in doc
+    assert "\nRaises:\n" in doc
+    for raised in ("LoginRequiredError", "RequestFailedError"):
+        assert raised in doc
 
 
 @pytest.mark.parametrize(

@@ -95,38 +95,19 @@ def select_price(
     price_type: PriceType | None = None,
     include_extended_hours: bool = True,
 ) -> Decimal:
-    """Pick a quote's latest price, by ``get_latest_price``'s rule, raising when it is missing.
+    """Pick a quote's latest price by ``get_latest_price``'s rule, raising when it is missing.
 
-    ``get_latest_price`` marks a missing price with ``NoPrice`` instead; a caller that needs
-    the price calls this.
-
-    The price picked:
-
-    - ``price_type`` set: that field, whatever ``include_extended_hours`` says.
-    - ``include_extended_hours=False``: ``last_trade_price``.
-    - Otherwise: ``last_non_reg_trade_price`` when it is present and either
-      ``last_trade_price`` is absent or both venue times are present and
-      ``venue_last_non_reg_trade_time`` is the later; else
-      ``last_extended_hours_trade_price`` when present; else ``last_trade_price``.
-
-    The quote gives no time for ``last_extended_hours_trade_price``, so it isn't compared.
+    ``get_latest_price`` states the rule, and marks a missing price with ``NoPrice``; this
+    raises instead, for a caller that needs the price. The quote gives no time for
+    ``last_extended_hours_trade_price``, so the rule never compares it.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError, StockQuote
         >>> from greenrobin_stocks._market_data import select_price
         >>> from greenrobin_stocks._models.base import build
-        >>> quote = build(StockQuote, {
-        ...     "symbol": "AAPL", "ask_price": "1.25", "last_trade_price": "1.20",
-        ...     "venue_last_trade_time": "2026-01-02T20:00:00Z",
-        ...     "last_non_reg_trade_price": "1.22",
-        ...     "venue_last_non_reg_trade_time": "2026-01-03T01:00:00Z",
-        ... })
+        >>> quote = build(StockQuote, {"symbol": "AAPL", "last_trade_price": "1.20"})
         >>> select_price(quote)
-        Decimal('1.22')
-        >>> select_price(quote, include_extended_hours=False)
         Decimal('1.20')
-        >>> select_price(quote, price_type="ask_price")
-        Decimal('1.25')
         >>> try:
         ...     select_price(quote, price_type="bid_price")
         ... except IncompleteResponseError as error:

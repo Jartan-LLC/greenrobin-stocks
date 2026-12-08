@@ -105,18 +105,15 @@ class OptionQuote(Model):
 class QuotedOption:
     """An option a finder found, with its market data.
 
-    ``.quote`` is ``None`` when Robinhood has no market data for the option yet, such as an
-    option listed ahead of its issue date: its market-data answer holds ``null`` in the
-    option's place.
-
-    ``.option`` and ``.quote`` each keep their own ``.raw``. ``.raw`` here is the option's
-    record updated with its market-data entry, so ``result.raw["ask_price"]`` reads the
-    entry's ask price. Where both payloads have a key, such as ``state``, ``.raw`` holds
-    the market data's. With no quote, ``.raw`` holds the option's record only.
+    ``.raw`` is the option's record updated with its market-data entry, so
+    ``result.raw["ask_price"]`` reads the entry's ask price; where both have a key, such as
+    ``state``, the market data's wins. With no quote, ``.raw`` is the option's record only.
+    ``.option`` and ``.quote`` each keep their own ``.raw``.
 
     Attributes:
         option: The option, as the search answered it.
-        quote: The option's market data, or ``None`` when Robinhood has none for it.
+        quote: The option's market data; ``None`` when Robinhood has none for it yet, such as
+            for an option listed ahead of its issue date.
     """
 
     option: OptionInstrument

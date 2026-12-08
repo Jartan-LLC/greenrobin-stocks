@@ -47,20 +47,16 @@ class SyncMethods(SyncCore):
             The contract.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the symbol: Robinhood answers
                 404, or with no contract.
             IncompleteResponseError: The contract found has no id; ``subject`` is the
                 symbol, trimmed and upper-cased.
-            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``symbol`` isn't a ``str``.
+            ValueError: ``symbol`` is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return self._run(read_futures_contract(self._state, symbol))
 
@@ -77,20 +73,16 @@ class SyncMethods(SyncCore):
             The contract.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the id: Robinhood answers 404,
                 or with no contract.
             IncompleteResponseError: The contract found has no id; ``subject`` is the id,
                 trimmed and lower-cased.
-            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_id`` isn't a ``str``.
+            ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
+                as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return self._run(read_futures_contract_by_id(self._state, contract_id))
 
@@ -118,17 +110,13 @@ class SyncMethods(SyncCore):
             sent.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             TypeError: Neither criterion is given, or one isn't a ``str`` or an iterable of
-                ``str``; nothing is sent.
-            ValueError: An id is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+                ``str``.
+            ValueError: An id is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return self._run(
             read_futures_contracts(self._state, contract_ids=contract_ids, product_ids=product_ids)
@@ -148,21 +136,17 @@ class SyncMethods(SyncCore):
             The quote.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the symbol, or Robinhood has no
                 quote for the contract found; either way ``symbol`` is set and
                 ``contract_id`` is ``None``.
             IncompleteResponseError: The contract found has no id; ``subject`` is the
                 symbol, trimmed and upper-cased.
-            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``symbol`` isn't a ``str``.
+            ValueError: ``symbol`` is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return self._run(read_futures_quote_by_symbol(self._state, symbol))
 
@@ -179,19 +163,15 @@ class SyncMethods(SyncCore):
             The quote.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when the answer holds a quote for an id not
                 asked, or two quotes for one id.
             UnknownContractError: Robinhood answers 404, or with no quote for the id.
-            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_id`` isn't a ``str``.
+            ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
+                as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return self._run(read_futures_quote_by_id(self._state, contract_id))
 
@@ -201,9 +181,8 @@ class SyncMethods(SyncCore):
     ) -> list[FuturesQuote | UnknownContract]:
         """Read the quotes of several futures contracts by id, in one request.
 
-        Each distinct id is sent once, lower-cased, and each quote is matched to its id by
-        the quote's ``instrument_id``, not by its place in the answer. A contract Robinhood
-        leaves out, or answers with ``null``, is reported, not raised for.
+        Each distinct id is sent once, lower-cased. A contract Robinhood leaves out, or answers
+        with ``null``, is reported, not raised for.
 
         Args:
             contract_ids: One contract id, or several.
@@ -213,19 +192,14 @@ class SyncMethods(SyncCore):
             ``UnknownContract`` naming the id; ``[]`` for no ids, with nothing sent.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when the answer holds a quote for an id not
                 asked, or two quotes for one id.
-            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
-                is sent.
-            ValueError: An id is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
+            ValueError: An id is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return self._run(read_futures_quotes_by_id(self._state, contract_ids))
 
@@ -233,18 +207,15 @@ class SyncMethods(SyncCore):
     def load_futures_profile(self) -> FuturesAccount | None:
         """Read the login's futures account.
 
-        It reads Robinhood's list of the login's Ceres accounts, every page, and takes the first
-        ``FUTURES`` entry. Every call reads it again; nothing is remembered.
+        When Robinhood lists more than one, the first is returned. Every call reads it again;
+        nothing is remembered.
 
         Returns:
             The futures account, or ``None`` when the login has no futures account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when an account entry isn't an object.
         """
@@ -254,23 +225,19 @@ class SyncMethods(SyncCore):
     def get_all_futures_positions(self) -> list[FuturesPosition]:
         """Read the positions of the login's futures account.
 
-        It reads the futures account, then every page of its positions. No position field is
-        modelled, quantity included: read each through ``.raw``. No position is left out: no
-        recorded answer shows which field holds a position's size, so no read of open
-        positions alone is offered. Every call reads them again.
+        It reads the futures account, then every page of its positions. Every position Robinhood
+        sends is returned, none filtered out. No position field is modelled, quantity included:
+        read each through ``.raw``. Every call reads them again.
 
         Returns:
-            Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
-            nothing sent after the accounts read, when the login has no futures account.
+            Every position, in Robinhood's order; ``[]`` when there is none, or when the login
+            has no futures account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The futures account has no id; nothing further is sent.
+            IncompleteResponseError: The futures account has no id.
         """
         return self._run(read_login_futures_positions(self._state))
 
@@ -278,21 +245,17 @@ class SyncMethods(SyncCore):
     def get_all_futures_orders(self) -> list[FuturesOrder]:
         """Read every order of the login's futures account.
 
-        It reads the futures account, then every page of its orders, each page after the
-        first by Robinhood's cursor. Every call reads them again.
+        It reads the futures account, then every page of its orders. Every call reads them again.
 
         Returns:
-            Every order, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
-            nothing sent after the accounts read, when the login has no futures account.
+            Every order, in Robinhood's order; ``[]`` when there is none, or when the login has
+            no futures account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The futures account has no id; nothing further is sent.
+            IncompleteResponseError: The futures account has no id.
         """
         return self._run(read_login_futures_orders(self._state))
 
@@ -300,21 +263,17 @@ class SyncMethods(SyncCore):
     def get_futures_pnl(self) -> FuturesPnl | None:
         """Read the profit, loss and cost basis of the login's futures account.
 
-        It reads the futures account, then its P&L. No field of the answer is shown by public
-        evidence, so read it through ``.raw``. Every call reads it again.
+        It reads the futures account, then its P&L. No field is modelled: read the answer
+        through ``.raw``. Every call reads it again.
 
         Returns:
-            The P&L, or ``None``, with nothing sent after the accounts read, when the login has
-            no futures account.
+            The P&L, or ``None`` when the login has no futures account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The futures account has no id; nothing further is sent.
+            IncompleteResponseError: The futures account has no id.
         """
         return self._run(read_login_futures_pnl(self._state))
 
@@ -337,20 +296,16 @@ class AsyncMethods(AsyncCore):
             The contract.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the symbol: Robinhood answers
                 404, or with no contract.
             IncompleteResponseError: The contract found has no id; ``subject`` is the
                 symbol, trimmed and upper-cased.
-            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``symbol`` isn't a ``str``.
+            ValueError: ``symbol`` is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return await self._run(read_futures_contract(self._state, symbol))
 
@@ -367,20 +322,16 @@ class AsyncMethods(AsyncCore):
             The contract.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the id: Robinhood answers 404,
                 or with no contract.
             IncompleteResponseError: The contract found has no id; ``subject`` is the id,
                 trimmed and lower-cased.
-            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_id`` isn't a ``str``.
+            ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
+                as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return await self._run(read_futures_contract_by_id(self._state, contract_id))
 
@@ -408,17 +359,13 @@ class AsyncMethods(AsyncCore):
             sent.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             TypeError: Neither criterion is given, or one isn't a ``str`` or an iterable of
-                ``str``; nothing is sent.
-            ValueError: An id is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+                ``str``.
+            ValueError: An id is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return await self._run(
             read_futures_contracts(self._state, contract_ids=contract_ids, product_ids=product_ids)
@@ -438,21 +385,17 @@ class AsyncMethods(AsyncCore):
             The quote.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownContractError: No futures contract has the symbol, or Robinhood has no
                 quote for the contract found; either way ``symbol`` is set and
                 ``contract_id`` is ``None``.
             IncompleteResponseError: The contract found has no id; ``subject`` is the
                 symbol, trimmed and upper-cased.
-            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``symbol`` isn't a ``str``.
+            ValueError: ``symbol`` is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return await self._run(read_futures_quote_by_symbol(self._state, symbol))
 
@@ -469,19 +412,15 @@ class AsyncMethods(AsyncCore):
             The quote.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when the answer holds a quote for an id not
                 asked, or two quotes for one id.
             UnknownContractError: Robinhood answers 404, or with no quote for the id.
-            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_id`` isn't a ``str``.
+            ValueError: ``contract_id`` is empty once trimmed, or can't be sent as given, such
+                as ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return await self._run(read_futures_quote_by_id(self._state, contract_id))
 
@@ -491,9 +430,8 @@ class AsyncMethods(AsyncCore):
     ) -> list[FuturesQuote | UnknownContract]:
         """Read the quotes of several futures contracts by id, in one request.
 
-        Each distinct id is sent once, lower-cased, and each quote is matched to its id by
-        the quote's ``instrument_id``, not by its place in the answer. A contract Robinhood
-        leaves out, or answers with ``null``, is reported, not raised for.
+        Each distinct id is sent once, lower-cased. A contract Robinhood leaves out, or answers
+        with ``null``, is reported, not raised for.
 
         Args:
             contract_ids: One contract id, or several.
@@ -503,19 +441,14 @@ class AsyncMethods(AsyncCore):
             ``UnknownContract`` naming the id; ``[]`` for no ids, with nothing sent.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when the answer holds a quote for an id not
                 asked, or two quotes for one id.
-            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
-                is sent.
-            ValueError: An id is empty once trimmed, holds whitespace, a control
-                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
-                nothing is sent.
+            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``.
+            ValueError: An id is empty once trimmed, or can't be sent as given, such as
+                ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken.
         """
         return await self._run(read_futures_quotes_by_id(self._state, contract_ids))
 
@@ -523,18 +456,15 @@ class AsyncMethods(AsyncCore):
     async def load_futures_profile(self) -> FuturesAccount | None:
         """Read the login's futures account.
 
-        It reads Robinhood's list of the login's Ceres accounts, every page, and takes the first
-        ``FUTURES`` entry. Every call reads it again; nothing is remembered.
+        When Robinhood lists more than one, the first is returned. Every call reads it again;
+        nothing is remembered.
 
         Returns:
             The futures account, or ``None`` when the login has no futures account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnexpectedResponseError: Also when an account entry isn't an object.
         """
@@ -544,23 +474,19 @@ class AsyncMethods(AsyncCore):
     async def get_all_futures_positions(self) -> list[FuturesPosition]:
         """Read the positions of the login's futures account.
 
-        It reads the futures account, then every page of its positions. No position field is
-        modelled, quantity included: read each through ``.raw``. No position is left out: no
-        recorded answer shows which field holds a position's size, so no read of open
-        positions alone is offered. Every call reads them again.
+        It reads the futures account, then every page of its positions. Every position Robinhood
+        sends is returned, none filtered out. No position field is modelled, quantity included:
+        read each through ``.raw``. Every call reads them again.
 
         Returns:
-            Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
-            nothing sent after the accounts read, when the login has no futures account.
+            Every position, in Robinhood's order; ``[]`` when there is none, or when the login
+            has no futures account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The futures account has no id; nothing further is sent.
+            IncompleteResponseError: The futures account has no id.
         """
         return await self._run(read_login_futures_positions(self._state))
 
@@ -568,21 +494,17 @@ class AsyncMethods(AsyncCore):
     async def get_all_futures_orders(self) -> list[FuturesOrder]:
         """Read every order of the login's futures account.
 
-        It reads the futures account, then every page of its orders, each page after the
-        first by Robinhood's cursor. Every call reads them again.
+        It reads the futures account, then every page of its orders. Every call reads them again.
 
         Returns:
-            Every order, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
-            nothing sent after the accounts read, when the login has no futures account.
+            Every order, in Robinhood's order; ``[]`` when there is none, or when the login has
+            no futures account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The futures account has no id; nothing further is sent.
+            IncompleteResponseError: The futures account has no id.
         """
         return await self._run(read_login_futures_orders(self._state))
 
@@ -590,20 +512,16 @@ class AsyncMethods(AsyncCore):
     async def get_futures_pnl(self) -> FuturesPnl | None:
         """Read the profit, loss and cost basis of the login's futures account.
 
-        It reads the futures account, then its P&L. No field of the answer is shown by public
-        evidence, so read it through ``.raw``. Every call reads it again.
+        It reads the futures account, then its P&L. No field is modelled: read the answer
+        through ``.raw``. Every call reads it again.
 
         Returns:
-            The P&L, or ``None``, with nothing sent after the accounts read, when the login has
-            no futures account.
+            The P&L, or ``None`` when the login has no futures account.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A page that fails fails the whole read.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            IncompleteResponseError: The futures account has no id; nothing further is sent.
+            IncompleteResponseError: The futures account has no id.
         """
         return await self._run(read_login_futures_pnl(self._state))
