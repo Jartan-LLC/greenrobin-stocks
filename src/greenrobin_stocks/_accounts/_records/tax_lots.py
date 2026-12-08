@@ -83,8 +83,8 @@ class SelectedTaxLot(Model):
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
     Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the
     selection and lot ids, the term and the date are text, as sent. Each field is a key
-    Robinhood's answers have been seen to carry. This field came back ``null`` in every live
-    read, so it stays in ``.raw``: ``tax_cost_basis_per_share``.
+    Robinhood's answers have been seen to carry. ``tax_cost_basis_per_share`` came back
+    ``null`` in every live read, so it stays in ``.raw``.
 
     Attributes:
         id: The selection's id.
@@ -116,8 +116,8 @@ class ClosedTaxLot(Model):
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
     Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot
     id, the term and the date are text, as sent. Each field is a key Robinhood's answers
-    have been seen to carry. These fields came back ``null`` in every live read, so they
-    stay in ``.raw``: ``cost_per_share`` and ``is_wash_sale``.
+    have been seen to carry. ``cost_per_share`` and ``is_wash_sale`` came back ``null`` in
+    every live read, so they stay in ``.raw``.
 
     Attributes:
         account_number: The number of the account holding the lot.
