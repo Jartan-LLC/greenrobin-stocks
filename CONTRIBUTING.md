@@ -45,8 +45,12 @@ fetches a version you don't have.
 A PR doesn't need them run; a maintainer runs them (`make test-integration`) when a change
 calls for it, from a stored session: the run sheet's
 [Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says how to
-set one up. `make drift-check`, a read-only check of Robinhood's answers against the
-library's models, logs in from the same session; see the run sheet's
+set one up. The official Crypto Trading API cases read the account only with a key file
+saved beside the stored session (see
+[Keys for the official Crypto Trading API](docs/authentication.md#keys-for-the-official-crypto-trading-api));
+without one, they check only that Robinhood refuses made-up keys. `make drift-check`, a
+read-only check of Robinhood's answers against the library's models, logs in from the same
+session; see the run sheet's
 [Drift check](tests/integration/final_gate_run_sheet.md#drift-check).
 
 Don't run the integration tests, the drift check, the session setup

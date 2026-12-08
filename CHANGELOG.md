@@ -164,6 +164,55 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   it, and `QuoteStreamTimeoutError` after 150 seconds of silence; both derive from
   `QuoteStreamError`, so one `except` clause catches either. It never reconnects, so subscribe
   again after either.
+- Official Crypto Trading API keys on both clients (#86): `set_crypto_api_keys`, and
+  `save_crypto_api_keys`/`load_crypto_api_keys` with a private key file (0600) beside the
+  session file; `CryptoApiKeysMissingError` when none are held. This and the official-API items
+  below are built from Robinhood's published request and answer shapes and not yet confirmed
+  against Robinhood.
+- Official Crypto Trading API requests are signed with those keys and need no app login
+  (#86); `CryptoApiKeysRefusedError` when Robinhood refuses the keys or the signature.
+- Official Crypto Trading API reads of the crypto account, trading pairs and holdings on
+  both clients (#86): `get_crypto_api_account`, `get_crypto_api_trading_pairs`,
+  `get_crypto_api_trading_pairs_by_symbols` and `get_crypto_api_holdings`, returning
+  `CryptoApiAccount`, `CryptoApiTradingPair` and `CryptoApiHolding`, with `Decimal`
+  increments, sizes and quantities; the by-symbols read gives an `UnknownSymbol` entry for a
+  symbol Robinhood leaves out; every page is read, or the call raises. In these and the
+  other official-API models, a number Robinhood sends as a string reads exactly, and one it
+  sends as a JSON number is read through a float, so a value with more than about 15
+  significant digits is rounded.
+- Official Crypto Trading API best bid and ask and estimated prices on both clients (#86):
+  `get_crypto_api_best_bid_ask` and `get_crypto_api_estimated_price`, returning
+  `CryptoApiBidAsk`, with an `UnknownSymbol` entry for a symbol Robinhood leaves out, and
+  `CryptoApiEstimatedPrice`; the quantity is sent exactly as given, and a bad symbol, quantity
+  or side is refused before anything is sent.
+- Official Crypto Trading API crypto orders on both clients (#86): `order_crypto_api_market`,
+  `order_crypto_api_limit`, `order_crypto_api_stop_loss` and `order_crypto_api_stop_limit`,
+  returning `CryptoApiOrder`, market orders by quantity and the others by quantity or dollar
+  amount, the stop orders taking `time_in_force` `"gtc"` (good till cancelled, the default),
+  `"gfd"`, `"gfw"` or `"gfm"`, in any case; every quantity, amount and price is sent as given
+  or refused before the order is sent (the pair is read first, for its increments;
+  `CryptoApiPairUnusableError` when they can't be used), and for an order by dollar amount
+  Robinhood decides the quantity it buys or sells; the order is sent once, and a failure after
+  sending raises a `CryptoApiOrderSentError` carrying the client order id as `client_order_id`.
+  The keyword-only `client_order_id` sends an id of your own, so you know it whatever
+  interrupts the call, and a blank one is refused before anything is sent; without it a fresh
+  UUID4 is sent.
+- Official Crypto Trading API order list with filters, open orders, one order and cancels (one
+  or all) on both clients (#86): `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
+  `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.
+  The order list's `created_at_start`, `created_at_end`, `updated_at_start` and
+  `updated_at_end` take a string, sent stripped, an aware `datetime`, sent in UTC, or a
+  `datetime.date`, sent as midnight UTC; a naive `datetime` raises `TypeError` and a blank
+  string `ValueError`, before anything is sent.
+  A cancel that raises `RequestFailedError` doesn't stop cancel-all: it tries every open order
+  it can name, then raises `CancelAllError`, naming the ids cancelled and the ids that failed.
+  A cancel answered 401 (`CryptoApiKeysRefusedError`) is the exception: it stops the run, the
+  cancels left aren't sent, and the error carries a note counting the orders cancelled, failed
+  and not attempted.
+  An open order it can't read, or with no usable id, isn't cancelled, and the others still
+  are; `CancelAllError` is then raised even when no cancel failed, its `uncancelled` counting
+  such orders: cancel them in the Robinhood app. Any other exception stops the run at once.
+  Either way, the orders cancelled stay cancelled: read the open orders to see what is left.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,
@@ -194,14 +243,15 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `ImportError`, also a `GreenrobinStocksError`, that names `Client` and the migration guide;
   any other missing name, such as `set_output`, raises an `AttributeError`.
 - Breaking: Python 3.11 or later is required.
-- Breaking: requests go through httpx2. The package installs `httpx2` with its `ws` extra, and
-  `httpcore2` and `wsproto`, which httpx2 and that extra require anyway; `requests`, `pyotp`,
-  `python-dotenv` and `cryptography` are no longer installed with it, so install them yourself if
-  your code uses them. 4.0.0 no longer trusts certifi's certificate bundle or reads
-  `REQUESTS_CA_BUNDLE`: the httpx2 client a `Client` or `AsyncClient` builds trusts the
-  certificates in `SSL_CERT_FILE` or `SSL_CERT_DIR` when either is set, and otherwise the system's
-  certificate store. Set `SSL_CERT_FILE` where you set `REQUESTS_CA_BUNDLE`, or pass an
-  `http_client` built with `verify=` set to an `ssl.SSLContext`.
+- Breaking: requests go through httpx2. The package installs `httpx2` with its `ws` extra,
+  `httpcore2` and `wsproto`, which httpx2 and that extra require anyway, and `PyNaCl`, which signs
+  requests to the official Crypto Trading API; `requests`, `pyotp`, `python-dotenv` and
+  `cryptography` are no longer installed with it, so install them yourself if your code uses them.
+  4.0.0 no longer trusts certifi's certificate bundle or reads `REQUESTS_CA_BUNDLE`: the httpx2
+  client a `Client` or `AsyncClient` builds trusts the certificates in `SSL_CERT_FILE` or
+  `SSL_CERT_DIR` when either is set, and otherwise the system's certificate store. Set
+  `SSL_CERT_FILE` where you set `REQUESTS_CA_BUNDLE`, or pass an `http_client` built with `verify=`
+  set to an `ssl.SSLContext`.
 - Breaking: results are models with attribute access instead of dictionaries: read
   `quote.ask_price`, not `quote["ask_price"]`. Each model keeps the payload as received in
   `.raw`, fields the model doesn't declare included. A field that is absent, null or `""`
@@ -345,9 +395,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit
   order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order
   open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or
-  option market order given `"gtc"` raises `ValueError` before anything is sent (#48). Crypto
-  orders keep `"gtc"` as their default, as in 3.4.0, a crypto market order included, and take
-  no other value (see crypto orders below).
+  option market order given `"gtc"` raises `ValueError` before anything is sent (#48). The
+  crypto orders through the Robinhood app's API, `order_crypto` and the `order_buy_crypto_` and
+  `order_sell_crypto_` methods, keep `"gtc"` as their default, as in 3.4.0, a crypto market
+  order included, and take no other value (see crypto orders below). The official Crypto
+  Trading API's stop orders take `"gtc"`, the default, `"gfd"`, `"gfw"` or `"gfm"`.
 - Breaking: stock orders. `market_hours` is the one argument for the session (#46): pass
   `market_hours="extended_hours"` where you passed `extendedHours=True`; only a limit order
   may run outside regular hours. A fractional quantity is accepted only on a market order in
@@ -583,7 +635,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - The package is marked `Development Status :: 4 - Beta`, because 4.0.0 is a rewrite that has
   not yet been hardened by time in use.
 - The package metadata lists its author, Jonathan Carter, and its maintainer, Jartan LLC (#57).
-- The package description says it is an unofficial client of Robinhood's private API (#53).
+- The package description says it is an unofficial client of Robinhood's private API (#53)
+  and of its official Crypto Trading API (#86).
 
 ### Removed
 

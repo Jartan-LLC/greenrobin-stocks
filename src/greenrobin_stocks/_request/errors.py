@@ -18,10 +18,12 @@ class RequestFailedError(GreenrobinStocksError):
 
     A failed request raises one of its kinds: ``RequestRefusedError``, ``UnexpectedResponseError``,
     ``RequestTimeoutError`` or ``ConnectionFailedError``; a cancel-all with a failed cancel, or with
-    an open order it couldn't cancel, raises ``CancelAllError``. The message names the kind, the
-    method, the redacted URL, the status when Robinhood answered, and a short reason. It never holds
-    the response body, a header value or a query value, so it is safe to log; read the body from
-    ``body``. An order method's failure may carry in ``__notes__`` the note the method documents.
+    an open order it couldn't cancel, raises ``CancelAllError``, except that an official Crypto
+    Trading API cancel answered 401 stops ``cancel_all_crypto_api_orders`` with
+    ``CryptoApiKeysRefusedError`` instead. The message names the kind, the method, the redacted URL,
+    the status when Robinhood answered, and a short reason. It never holds the response body, a
+    header value or a query value, so it is safe to log; read the body from ``body``. An order
+    method's failure may carry in ``__notes__`` the note the method documents.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.
@@ -259,15 +261,17 @@ RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
 class CancelAllError(RequestFailedError):
     """A cancel-all cancelled what it could, and a cancel failed or an open order was left.
 
-    Each cancel was tried, whether or not an earlier one failed, and resent only after a 401.
+    Each cancel was tried, whether or not an earlier one failed. A cancel through the API the
+    Robinhood app uses is resent only after a 401, once the session is renewed; one through
+    the official Crypto Trading API is never resent.
     An open order whose id or record can't be read isn't cancelled but counted in
     ``uncancelled``, and the others are still cancelled: cancel it in the Robinhood app.
     When a cancel failed, the exception the first failed cancel raised is the ``__cause__``,
-    and ``method``, ``url``, ``status`` and ``body`` are its. They are usually the cancel's own,
-    but the session refresh's when the session renewal before the cancel or after its 401
-    failed without ending the session, such as a refresh answered 429 or 503. When no cancel
-    failed, they are the open-order read's, with no status, and ``body`` may hold the records
-    of the open orders not cancelled.
+    and ``method``, ``url``, ``status`` and ``body`` are its. They are the cancel's own, except
+    through the app's API when the session renewal before the cancel or after its 401 failed
+    without ending the session, such as a refresh answered 429 or 503: then they are the
+    session refresh's. When no cancel failed, they are the open-order read's, with no status,
+    and ``body`` may hold the records of the open orders not cancelled.
     A cancel that timed out or got an answer the call can't read may still have gone through:
     read the open orders, or for stock orders ``get_all_stock_orders``, to see what is left. The
     message gives how many cancels failed and the kind of the first failure, and how many open

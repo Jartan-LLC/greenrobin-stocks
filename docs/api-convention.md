@@ -263,8 +263,9 @@ account.
 
 **Reason:** a caller with several accounts must be able to place every kind of stock and option
 order in any of them; in 3.4.16, `order_buy_trailing_stop` and `order_sell_trailing_stop` couldn't.
-Crypto orders go to the login's crypto account, which 3.4.16 finds without an account number, and
-a keyword-only parameter added later breaks no call.
+Crypto orders go to the one crypto account, which needs no account number: the login's, which
+3.4.16 finds without one, or for the `crypto_api` methods, the API key's. A keyword-only parameter
+added later breaks no call.
 
 **Mark:** Checked — constrains parameter name, parameter kind, parameter default
 
@@ -584,7 +585,7 @@ where 4.0.0 keeps it (N-7).
 |---|---|---|---|
 | Keyword-only options: the crypto order functions take `time_in_force` and `jsonify` by position | Every option of every order method is keyword-only, `time_in_force` included. No method takes `jsonify` | A-2, R-4, R-5 | See A-2 and R-4 |
 | Leading arguments in different orders across `order`, `order_option_spread` and `order_buy_option_limit` | One order: what is traded, the amount, the order's choices, the prices; an option's contract keyword-only. The signatures below apply it | A-1 | Order methods that take the same kinds of argument take them in the same order, and a strike can't be passed where a price goes |
-| `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the login's one crypto account |
+| `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the one crypto account: the login's, or for the `crypto_api` methods, the API key's |
 | Spread legs take the camelCase keys `expirationDate` and `optionType` | Spread legs take `expiration_date` and `option_type`. Their other keys stay: `strike`, `effect`, `action`, `ratio_quantity` | N-3 | The two keys break the snake_case every other name uses; renamed, they match the parameters of a single-leg option order. The other keys already follow it, so renaming them would cost callers an edit and fix nothing |
 
 Beside #59, the single-leg option order methods that take a contract make `option_type` required,

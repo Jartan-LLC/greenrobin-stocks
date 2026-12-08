@@ -6,15 +6,17 @@
 
 <!-- start: included in docs/index.md -->
 
-An unofficial Python client for Robinhood's private API. Log in, read account, market, crypto
-and futures data, place stock, option and crypto orders, and stream live quotes.
+An unofficial Python client for Robinhood's private API and its official Crypto Trading API. Log
+in, read account, market, crypto and futures data, place stock, option and crypto orders, and
+stream live quotes.
 
 ## Disclaimer
 
 - greenrobin-stocks is not affiliated with, endorsed by or supported by Robinhood.
   "Robinhood" is a trademark of Robinhood Markets, Inc.
-- It uses Robinhood's private API, which can change or break without notice. Automated use
-  of that API may breach Robinhood's customer agreement.
+- It uses Robinhood's private API for everything except its Crypto Trading API methods. The
+  private API can change or break without notice, and automated use of it may breach
+  Robinhood's customer agreement.
 - Robinhood may restrict accounts that trade through unofficial clients.
 - Orders placed with it are real trades, made at your own risk. Nothing here is financial
   advice. It is provided as is, without warranty; see the
@@ -29,8 +31,11 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 
 greenrobin-stocks has two clients with the same methods: `Client`, and `AsyncClient`, whose
 methods are coroutines. It also reads futures and event-contract data and cancels futures
-orders. Install it with `pip install greenrobin-stocks`; Quick start below has a first
-program.
+orders. Both clients also read and trade crypto through Robinhood's official Crypto Trading
+API, with your own API keys and no login; the
+[authentication guide](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#keys-for-the-official-crypto-trading-api)
+says how to give a client its keys.
+Install it with `pip install greenrobin-stocks`; Quick start below has a first program.
 
 The [support contract](https://jartan-llc.github.io/greenrobin-stocks/support.html)
 says which versions get bug and security fixes and how a public name is deprecated. The

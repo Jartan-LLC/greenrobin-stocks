@@ -1,0 +1,549 @@
+"""Crypto data through the official Crypto Trading API: the account, pairs, holdings and prices.
+
+Every read sends only signed GETs to the v1 endpoints, through ``signed_request`` and
+``signed_pages``; none falls back to the app's private crypto endpoints or the session's
+request path. A paginated read follows every ``next`` link and returns every page's results, or
+raises. Several symbols go in the path's query, the ``symbol`` key repeated once per symbol, and
+come back matched by their ``symbol`` field, in the order asked, an unknown one marked
+``UnknownSymbol`` in its place. A list read raises ``UnexpectedResponseError`` for a page or
+answer with no ``results`` list, a ``next`` link off the official host or back to a page already
+read, or results it can't match to what it asked for.
+Every other answer or result is built into its model, which raises ``UnreadableFieldError`` for
+one that isn't an object or holds a value it can't read, and reads a missing field as ``None``.
+Only the estimated price checks its fields, raising ``IncompleteResponseError`` for an estimate
+with no ``symbol``, ``side`` or ``quantity``.
+
+``trading_pairs_for_normalized_symbols``, the read the orders build on, is in no ``__all__``.
+"""
+
+from collections.abc import Iterable, Sequence
+from decimal import Decimal
+from typing import TypeVar
+from urllib.parse import urlencode
+
+from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
+from greenrobin_stocks._crypto_trading_api.checks import choice, positive
+from greenrobin_stocks._crypto_trading_api.read_models import (
+    CryptoApiAccount,
+    CryptoApiBidAsk,
+    CryptoApiEstimatedPrice,
+    CryptoApiHolding,
+    CryptoApiTradingPair,
+)
+from greenrobin_stocks._crypto_trading_api.signed import (
+    OFFICIAL_HOST,
+    signed_pages,
+    signed_request,
+)
+from greenrobin_stocks._market_data import (
+    Symbols,
+    UnknownSymbol,
+    normalize_symbol,
+    normalize_symbols,
+)
+from greenrobin_stocks._models.base import Model, build
+from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._request import IncompleteResponseError, JSONValue, UnexpectedResponseError
+
+_M = TypeVar("_M", bound=Model)
+
+ACCOUNT_PATH = "/api/v1/crypto/trading/accounts/"
+TRADING_PAIRS_PATH = "/api/v1/crypto/trading/trading_pairs/"
+HOLDINGS_PATH = "/api/v1/crypto/trading/holdings/"
+BEST_BID_ASK_PATH = "/api/v1/crypto/marketdata/best_bid_ask/"
+ESTIMATED_PRICE_PATH = "/api/v1/crypto/marketdata/estimated_price/"
+
+# The single sides of the book an estimated price is asked for; v1's "both" isn't one.
+ESTIMATE_SIDES = ("bid", "ask")
+
+
+def _symbols_query(symbols: Iterable[str]) -> str:
+    return urlencode([("symbol", symbol) for symbol in symbols])
+
+
+def _unexpected(path: str, body: object, detail: str) -> UnexpectedResponseError:
+    return UnexpectedResponseError(method="GET", url=OFFICIAL_HOST + path, body=body, detail=detail)
+
+
+def _results(answer: JSONValue | None, path: str) -> list[JSONValue]:
+    """Return the answer's ``results`` list.
+
+    Raises:
+        UnexpectedResponseError: The answer isn't an object with a ``results`` list.
+    """
+    results = answer.get("results") if isinstance(answer, dict) else None
+    if not isinstance(results, list):
+        raise _unexpected(path, answer, "no results list")
+    return results
+
+
+def _by_symbol(
+    symbols: Sequence[str], items: Sequence[JSONValue], model: type[_M], *, path: str, body: object
+) -> list[_M | UnknownSymbol]:
+    """Match each result to the symbol its ``symbol`` field names, never by position.
+
+    Raises:
+        UnexpectedResponseError: A result isn't an object, names no symbol or a symbol not
+            asked, or names a symbol another result already answered; the error's
+            ``body`` is ``body``.
+    """
+    asked = set(symbols)
+    found: dict[str, _M] = {}
+    for item in items:
+        if not isinstance(item, dict):
+            raise _unexpected(path, body, "a result isn't an object")
+        symbol = item.get("symbol")
+        # The detail is fixed: a symbol not asked is a value from the answer.
+        if not isinstance(symbol, str) or symbol not in asked:
+            raise _unexpected(path, body, "a result's symbol matches no symbol sent")
+        if symbol in found:
+            raise _unexpected(path, body, "two results have the same symbol")
+        found[symbol] = build(model, item)
+    return [found[symbol] if symbol in found else UnknownSymbol(symbol) for symbol in symbols]
+
+
+def trading_pairs_for_normalized_symbols(
+    state: ClientState, symbols: Sequence[str]
+) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
+    """Read the v1 trading pairs of symbols already normalized, matched in their order.
+
+    Args:
+        state: The client's state.
+        symbols: The distinct symbols, trimmed and upper-cased; they are sent as given.
+
+    Returns:
+        One entry per symbol, in order: its pair, or ``UnknownSymbol`` when the answer
+        leaves it out. ``[]``, with nothing sent, for no symbols.
+
+    Raises:
+        UnreadableFieldError: A pair holds a value its model can't read.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered a page 401.
+        RequestRefusedError: Robinhood refused a page with another status.
+        UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
+            ``next`` link leaves the official host or repeats a page; or a result isn't an
+            object, or names no symbol, one not asked, or one twice.
+        RequestTimeoutError: A page got no answer in time.
+        ConnectionFailedError: A page couldn't reach Robinhood.
+    """
+    if not symbols:
+        return []
+    items = yield from signed_pages(state, f"{TRADING_PAIRS_PATH}?{_symbols_query(symbols)}")
+    return _by_symbol(symbols, items, CryptoApiTradingPair, path=TRADING_PAIRS_PATH, body=items)
+
+
+def _account(state: ClientState) -> Routine[CryptoApiAccount]:
+    """Read the v1 crypto trading account the client's keys belong to.
+
+    Args:
+        state: The client's state.
+
+    Returns:
+        The account.
+
+    Raises:
+        UnreadableFieldError: The answer isn't an object, or holds a value the model
+            can't read.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered 401.
+        RequestRefusedError: Robinhood refused the request with another status.
+        UnexpectedResponseError: The answer isn't JSON.
+        RequestTimeoutError: No answer came in time.
+        ConnectionFailedError: The request couldn't reach Robinhood.
+    """
+    answer = yield from signed_request(state, "GET", ACCOUNT_PATH)
+    return build(CryptoApiAccount, answer)
+
+
+def _trading_pairs(state: ClientState) -> Routine[list[CryptoApiTradingPair]]:
+    items = yield from signed_pages(state, TRADING_PAIRS_PATH)
+    return [build(CryptoApiTradingPair, item) for item in items]
+
+
+def _trading_pairs_by_symbols(
+    state: ClientState, input_symbols: object
+) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
+    symbols = normalize_symbols(input_symbols)
+    return (yield from trading_pairs_for_normalized_symbols(state, symbols))
+
+
+def _holdings(state: ClientState) -> Routine[list[CryptoApiHolding]]:
+    items = yield from signed_pages(state, HOLDINGS_PATH)
+    return [build(CryptoApiHolding, item) for item in items]
+
+
+def _best_bid_ask(
+    state: ClientState, input_symbols: object
+) -> Routine[list[CryptoApiBidAsk | UnknownSymbol]]:
+    symbols = normalize_symbols(input_symbols)
+    if not symbols:
+        return []
+    answer = yield from signed_request(
+        state, "GET", f"{BEST_BID_ASK_PATH}?{_symbols_query(symbols)}"
+    )
+    results = _results(answer, BEST_BID_ASK_PATH)
+    return _by_symbol(symbols, results, CryptoApiBidAsk, path=BEST_BID_ASK_PATH, body=answer)
+
+
+def _same_quantity(estimate: CryptoApiEstimatedPrice, quantity: Decimal) -> bool:
+    # A JSON number arrives as a float, so a longer quantity matches at the float's precision.
+    answered = estimate.raw.get("quantity")
+    return estimate.quantity == quantity or (
+        isinstance(answered, float) and answered == float(quantity)
+    )
+
+
+def _estimated_price(
+    state: ClientState, symbol: object, quantity: object, side: object
+) -> Routine[CryptoApiEstimatedPrice]:
+    checked_symbol = normalize_symbol(symbol)
+    checked_quantity = positive(quantity, "quantity")
+    checked_side = choice(side, "side", ESTIMATE_SIDES)
+    query = urlencode(
+        [
+            ("symbol", checked_symbol),
+            ("side", checked_side),
+            ("quantity", plain_decimal(checked_quantity)),
+        ]
+    )
+    answer = yield from signed_request(state, "GET", f"{ESTIMATED_PRICE_PATH}?{query}")
+    results = _results(answer, ESTIMATED_PRICE_PATH)
+    if len(results) != 1:
+        raise _unexpected(ESTIMATED_PRICE_PATH, answer, "not exactly one estimate")
+    estimate = build(CryptoApiEstimatedPrice, results[0])
+    for field, value in (
+        ("symbol", estimate.symbol),
+        ("side", estimate.side),
+        ("quantity", estimate.quantity),
+    ):
+        if value is None:
+            raise IncompleteResponseError(field, subject=checked_symbol)
+    if (
+        estimate.symbol != checked_symbol
+        or estimate.side != checked_side
+        or not _same_quantity(estimate, checked_quantity)
+    ):
+        raise _unexpected(
+            ESTIMATED_PRICE_PATH,
+            answer,
+            "the estimate isn't for the symbol, side and quantity sent",
+        )
+    return estimate
+
+
+class SyncMethods(SyncCore):
+    """The official Crypto Trading API reads on ``Client``."""
+
+    def get_crypto_api_account(self) -> CryptoApiAccount:
+        """Read the crypto trading account your API keys belong to, through the official API.
+
+        The request is signed with the keys the client holds; no app login is needed.
+
+        Returns:
+            The account, with its buying power as a ``Decimal``: exact when Robinhood sends
+            it as a string, rounded past about 15 significant digits when it sends a JSON
+            number, which is read through a float.
+
+        Raises:
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the request with another status.
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            UnexpectedResponseError: The answer isn't JSON.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return self._run(_account(self._state))
+
+    def get_crypto_api_trading_pairs(self) -> list[CryptoApiTradingPair]:
+        """Read every trading pair the official API trades, with its increments and limits.
+
+        Every page is read; the call returns every pair, in Robinhood's order, or raises.
+
+        Returns:
+            The pairs; ``[]`` when there are none.
+
+        Raises:
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host or repeats a page.
+            UnreadableFieldError: A pair holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
+        """
+        return self._run(_trading_pairs(self._state))
+
+    def get_crypto_api_trading_pairs_by_symbols(
+        self, input_symbols: Symbols
+    ) -> list[CryptoApiTradingPair | UnknownSymbol]:
+        """Read the trading pairs of the symbols you name, such as ``"BTC-USD"``.
+
+        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol.
+
+        Args:
+            input_symbols: One pair symbol, or an iterable of them.
+
+        Returns:
+            One entry per distinct symbol, in the order first asked: its pair, or
+            ``UnknownSymbol`` when Robinhood's answer leaves it out. ``[]``, with nothing
+            sent, for an empty iterable.
+
+        Raises:
+            TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
+            ValueError: A symbol is empty after trimming; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host or repeats a page; or a result isn't
+                an object, or names no symbol, one not asked, or one twice.
+            UnreadableFieldError: A pair holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
+        """
+        return self._run(_trading_pairs_by_symbols(self._state, input_symbols))
+
+    def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
+        """Read every crypto asset the account holds, through the official API.
+
+        Every page is read; the call returns every holding, or raises.
+
+        Returns:
+            The holdings, quantities as ``Decimal``; ``[]`` when there are none. A quantity
+            Robinhood sends as a string is exact; one it sends as a JSON number is read
+            through a float, so one with more than about 15 significant digits is rounded.
+
+        Raises:
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host or repeats a page.
+            UnreadableFieldError: A holding holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
+        """
+        return self._run(_holdings(self._state))
+
+    def get_crypto_api_best_bid_ask(
+        self, input_symbols: Symbols
+    ) -> list[CryptoApiBidAsk | UnknownSymbol]:
+        """Read the best bid and ask, with Robinhood's spreads, of the pairs you name.
+
+        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol.
+
+        Args:
+            input_symbols: One pair symbol, such as ``"BTC-USD"``, or an iterable of them.
+
+        Returns:
+            One entry per distinct symbol, in the order first asked: its prices, or
+            ``UnknownSymbol`` when Robinhood's answer leaves it out. ``[]``, with nothing
+            sent, for an empty iterable.
+
+        Raises:
+            TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
+            ValueError: A symbol is empty after trimming; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the request with another status.
+            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
+                result isn't an object, or names no symbol, one not asked, or one twice;
+                ``status`` is ``None`` unless the answer isn't JSON.
+            UnreadableFieldError: A result holds a value its model can't read.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return self._run(_best_bid_ask(self._state, input_symbols))
+
+    def get_crypto_api_estimated_price(
+        self, symbol: str, quantity: Decimal | str | int, side: str
+    ) -> CryptoApiEstimatedPrice:
+        """Read the estimated price of a quantity of one pair on one side of the book.
+
+        The quantity is sent exactly as given, never rounded: ``Decimal("0.00012300")`` is
+        sent as ``0.00012300``. Every argument is checked before anything is sent.
+
+        Args:
+            symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
+            quantity: The quantity, greater than zero, as a ``Decimal``, a ``str`` or an
+                ``int``.
+            side: ``"bid"`` for the price you would sell at, or ``"ask"`` for the price you
+                would buy at.
+
+        Returns:
+            The estimate for the symbol, side and quantity sent.
+
+        Raises:
+            TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
+                ``bool``, a ``float`` or another type; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
+                decimal number greater than zero, or ``side`` is neither ``"bid"`` nor
+                ``"ask"``; nothing is sent.
+            IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
+                ``quantity``.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the request with another status, an
+                unknown symbol it refuses included.
+            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or
+                doesn't hold exactly one estimate for the symbol, side and quantity sent, a
+                symbol Robinhood leaves out included; ``status`` is ``None`` unless the answer
+                isn't JSON.
+            UnreadableFieldError: The estimate holds a value its model can't read.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return self._run(_estimated_price(self._state, symbol, quantity, side))
+
+
+class AsyncMethods(AsyncCore):
+    """The official Crypto Trading API reads on ``AsyncClient``, as coroutines."""
+
+    async def get_crypto_api_account(self) -> CryptoApiAccount:
+        """Read the crypto trading account your API keys belong to, as ``Client``'s does.
+
+        Returns:
+            The account.
+
+        Raises:
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the request with another status.
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            UnexpectedResponseError: The answer isn't JSON.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return await self._run(_account(self._state))
+
+    async def get_crypto_api_trading_pairs(self) -> list[CryptoApiTradingPair]:
+        """Read every trading pair the official API trades, as ``Client``'s does.
+
+        Returns:
+            The pairs; ``[]`` when there are none.
+
+        Raises:
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host or repeats a page.
+            UnreadableFieldError: A pair holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
+        """
+        return await self._run(_trading_pairs(self._state))
+
+    async def get_crypto_api_trading_pairs_by_symbols(
+        self, input_symbols: Symbols
+    ) -> list[CryptoApiTradingPair | UnknownSymbol]:
+        """Read the trading pairs of the symbols you name, as ``Client``'s does.
+
+        Args:
+            input_symbols: One pair symbol, or an iterable of them.
+
+        Returns:
+            One entry per distinct symbol, in the order first asked: its pair, or
+            ``UnknownSymbol``.
+
+        Raises:
+            TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
+            ValueError: A symbol is empty after trimming; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host or repeats a page; or a result isn't
+                an object, or names no symbol, one not asked, or one twice.
+            UnreadableFieldError: A pair holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
+        """
+        return await self._run(_trading_pairs_by_symbols(self._state, input_symbols))
+
+    async def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
+        """Read every crypto asset the account holds, as ``Client``'s does.
+
+        Returns:
+            The holdings; ``[]`` when there are none.
+
+        Raises:
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host or repeats a page.
+            UnreadableFieldError: A holding holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
+        """
+        return await self._run(_holdings(self._state))
+
+    async def get_crypto_api_best_bid_ask(
+        self, input_symbols: Symbols
+    ) -> list[CryptoApiBidAsk | UnknownSymbol]:
+        """Read the best bid and ask of the pairs you name, as ``Client``'s does.
+
+        Args:
+            input_symbols: One pair symbol, or an iterable of them.
+
+        Returns:
+            One entry per distinct symbol, in the order first asked: its prices, or
+            ``UnknownSymbol``.
+
+        Raises:
+            TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
+            ValueError: A symbol is empty after trimming; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the request with another status.
+            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
+                result isn't an object, or names no symbol, one not asked, or one twice;
+                ``status`` is ``None`` unless the answer isn't JSON.
+            UnreadableFieldError: A result holds a value its model can't read.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return await self._run(_best_bid_ask(self._state, input_symbols))
+
+    async def get_crypto_api_estimated_price(
+        self, symbol: str, quantity: Decimal | str | int, side: str
+    ) -> CryptoApiEstimatedPrice:
+        """Read the estimated price of a quantity on one side, as ``Client``'s does.
+
+        The quantity is sent exactly as given, never rounded.
+
+        Args:
+            symbol: The pair's symbol, such as ``"BTC-USD"``.
+            quantity: The quantity, greater than zero, as a ``Decimal``, a ``str`` or an
+                ``int``.
+            side: ``"bid"`` or ``"ask"``.
+
+        Returns:
+            The estimate for the symbol, side and quantity sent.
+
+        Raises:
+            TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
+                ``bool``, a ``float`` or another type; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
+                decimal number greater than zero, or ``side`` is neither ``"bid"`` nor
+                ``"ask"``; nothing is sent.
+            IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
+                ``quantity``.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the request with another status, an
+                unknown symbol it refuses included.
+            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or
+                doesn't hold exactly one estimate for the symbol, side and quantity sent, a
+                symbol Robinhood leaves out included; ``status`` is ``None`` unless the answer
+                isn't JSON.
+            UnreadableFieldError: The estimate holds a value its model can't read.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return await self._run(_estimated_price(self._state, symbol, quantity, side))

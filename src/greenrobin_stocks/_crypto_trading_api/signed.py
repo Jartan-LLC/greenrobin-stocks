@@ -1,0 +1,203 @@
+"""Signed requests to the official Crypto Trading API: what the reads and orders send through.
+
+``signed_exchange``, ``signed_request`` and ``signed_pages`` send through the request path's
+signed mode, which ``_request/signing.py`` states. The signer here adds the headers the
+official API requires: ``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's
+``now``) and ``x-signature`` (the standard base64 of the Ed25519 signature over the API key,
+the timestamp, the path with its query, the method and the body bytes, joined with no
+separator). It reads no clock and keeps nothing between sends.
+
+Package-private: in no ``__all__``.
+"""
+
+import base64
+from collections.abc import Mapping
+from typing import TypeVar
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._crypto_trading_api.errors import (
+    CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
+)
+from greenrobin_stocks._crypto_trading_api.keys import CryptoApiKeys, CryptoTradingApiState
+from greenrobin_stocks._request import (
+    JSONValue,
+    RequestRefusedError,
+    Signer,
+    SigningInput,
+    paginate,
+)
+from greenrobin_stocks._request.entries import Answer, exchange
+from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
+from greenrobin_stocks._request.values import Method, QueryParams
+
+_T = TypeVar("_T")
+
+OFFICIAL_HOST = f"https://{SIGNED_PAGE_HOST}"
+
+# Without its leading slash a path would join onto the host name, sending the keys elsewhere.
+_PATH_PREFIX = "/api/"
+_UNAUTHORIZED = 401
+
+
+def _check_path(path: str) -> None:
+    """Refuse ``path`` unless it starts with ``/api/``.
+
+    Raises:
+        ValueError: ``path`` doesn't start with ``/api/``.
+    """
+    if not path.startswith(_PATH_PREFIX):
+        msg = "path must be the official API's path, starting /api/"
+        raise ValueError(msg)
+
+
+def _signer(state: ClientState) -> Signer:
+    """Read the client's keys once and return the signer for this call.
+
+    Raises:
+        CryptoApiKeysMissingError: The client holds no keys.
+    """
+    keys = state.get(CryptoTradingApiState).keys
+    if keys is None:
+        raise CryptoApiKeysMissingError
+    return lambda signing: _signed_headers(keys, signing)
+
+
+def _signed_headers(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, str]:
+    timestamp = str(int(signing.now))
+    message = (keys.api_key + timestamp + signing.path + signing.method).encode("utf-8")
+    signature = keys.signing_key.sign(message + signing.body).signature
+    return {
+        "x-api-key": keys.api_key,
+        "x-timestamp": timestamp,
+        "x-signature": base64.b64encode(signature).decode("ascii"),
+    }
+
+
+def _keys_checked(routine: Routine[_T]) -> Routine[_T]:
+    """Run ``routine``, raising its 401 refusal as ``CryptoApiKeysRefusedError``.
+
+    Raises:
+        CryptoApiKeysRefusedError: ``routine`` raised a ``RequestRefusedError`` with status
+            401.
+    """
+    try:
+        result = yield from routine
+    except RequestRefusedError as error:
+        if error.status != _UNAUTHORIZED:
+            raise
+        refused = error
+    else:
+        return result
+    # Raised once the handler has exited, so the refusal chains nothing.
+    raise CryptoApiKeysRefusedError(
+        method=refused.method, url=refused.url, status=refused.status, body=refused.body
+    )
+
+
+def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a caller may pass
+    state: ClientState,
+    method: Method,
+    path: str,
+    *,
+    params: QueryParams | None = None,
+    json: JSONValue | None = None,
+    plain_text_ok: bool = False,
+) -> Routine[Answer]:
+    """Send one signed request to ``OFFICIAL_HOST + path``; return its status and answer.
+
+    The keys are read once, before anything is sent, and sign every send of the call,
+    retries included. Everything else is as ``request`` does it: the bound, the GET retry
+    on 429 and 503, no resend of a POST, the ``User-Agent``.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method.
+        path: The operation's path, starting ``/api/``; its own query is kept.
+        params: Query parameters, each replacing a key of the path's own query.
+        json: A body sent as JSON.
+        plain_text_ok: As ``request`` takes it: ``True`` takes a 2xx ``text/plain`` answer
+            whose body isn't JSON as success; ``False``, the default, raises for it.
+
+    Returns:
+        The final status and the decoded answer, ``None`` for a POST, PATCH or DELETE
+        answered with no body, and for a 2xx ``text/plain`` answer whose body isn't JSON
+        when ``plain_text_ok``.
+
+    Raises:
+        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
+        RequestRefusedError: Any other status outside 200 to 299, a 403 and a redirect's
+            3XX included.
+        UnexpectedResponseError: As ``request`` raises it, so not for a 2xx ``text/plain``
+            body that isn't JSON when ``plain_text_ok``.
+        RequestTimeoutError: As ``request`` raises it.
+        ConnectionFailedError: As ``request`` raises it.
+    """
+    _check_path(path)
+    signer = _signer(state)
+    sent = exchange(
+        state,
+        method,
+        OFFICIAL_HOST + path,
+        params=params,
+        json=json,
+        data=None,
+        hooked=False,
+        signer=signer,
+        plain_text_ok=plain_text_ok,
+    )
+    return (yield from _keys_checked(sent))
+
+
+def signed_request(
+    state: ClientState, method: Method, path: str, *, params: QueryParams | None = None
+) -> Routine[JSONValue | None]:
+    """Send one signed request with no body as ``signed_exchange`` does; return its answer.
+
+    Raises:
+        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
+        RequestRefusedError: Any other status outside 200 to 299.
+        UnexpectedResponseError: As ``signed_exchange`` raises it.
+        RequestTimeoutError: As ``signed_exchange`` raises it.
+        ConnectionFailedError: As ``signed_exchange`` raises it.
+    """
+    answer = yield from signed_exchange(state, method, path, params=params)
+    return answer.value
+
+
+def signed_pages(
+    state: ClientState, path: str, *, params: QueryParams | None = None
+) -> Routine[list[JSONValue]]:
+    """Read every page from ``OFFICIAL_HOST + path`` on, signed, following ``next`` links.
+
+    Each page's request is signed over its own path and query; a ``next`` link is followed
+    only to the official host on its default port, with no userinfo, and any other is
+    refused before another request is sent, as is one back to a page already read. The keys
+    are read once, before anything is sent.
+
+    Args:
+        state: The client's state.
+        path: The first page's path, starting ``/api/``.
+        params: The first page's query parameters.
+
+    Returns:
+        Every page's ``results`` items, in page order.
+
+    Raises:
+        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered a page 401; nothing is resent.
+        RequestRefusedError: Any other status outside 200 to 299, for any page.
+        UnexpectedResponseError: As ``paginate`` raises it, an off-host ``next`` or one that
+            repeats a page included.
+        RequestTimeoutError: As ``paginate`` raises it.
+        ConnectionFailedError: As ``paginate`` raises it.
+    """
+    _check_path(path)
+    signer = _signer(state)
+    pages = paginate(state, OFFICIAL_HOST + path, params=params, hooked=False, signer=signer)
+    return (yield from _keys_checked(pages))

@@ -1,0 +1,168 @@
+"""Shared fixtures of the official-API order tests: synthetic v1 shapes and request checks.
+
+Holds no test. The pair is ``DOGE-USD``, whose ``quote_increment`` of ``0.000001`` allows a
+sub-$1 price and whose ``asset_increment`` is ``1``. Every id is a made-up UUID and no
+account number is real. Numbers v1 gives as JSON numbers keep at most 15
+significant digits, since a JSON number decodes as a float.
+"""
+
+import json
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import Client
+from greenrobin_stocks._crypto_trading_api import order_calls
+from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
+from greenrobin_stocks._crypto_trading_api.reads import TRADING_PAIRS_PATH
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from tests.conftest import HttpMock
+from tests.crypto_trading_api.support import (
+    FAKE_API_KEY,
+    FAKE_PRIVATE_KEY,
+    FAKE_VERIFY_KEY,
+    assert_signed,
+)
+from tests.request.test_request_json import TOO_DEEP
+
+SYMBOL = "DOGE-USD"
+PAIRS_URL = OFFICIAL_HOST + TRADING_PAIRS_PATH
+PAIR_READ_PATH = f"{TRADING_PAIRS_PATH}?symbol={SYMBOL}"
+ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
+CLIENT_ORDER_ID = "aaaaaaaa-0000-4000-8000-000000000001"
+ORDER_ID = "bbbbbbbb-0000-4000-8000-000000000001"
+ACCOUNT_NUMBER = "synthetic-account-0001"
+# 2xx cancel answers that are neither JSON nor v1's text/plain sentence, as a gateway or
+# proxy might send them: (Content-Type, body).
+NOT_V1_TEXT = [
+    pytest.param("text/html", "<html><body>Maintenance</body></html>", id="html"),
+    pytest.param("application/json", '{"detail": ', id="truncated-json"),
+    pytest.param("application/json", TOO_DEEP, id="nested-too-deep"),
+    pytest.param("application/octet-stream", "synthetic", id="octet-stream"),
+    pytest.param("", "synthetic", id="empty-content-type"),
+]
+
+ENDED_STATES = ["canceled", "filled", "failed"]
+# Fields the order model can't read: a malformed decimal and a malformed timestamp.
+UNREADABLE_FIELDS = [
+    pytest.param({"average_price": "synthetic"}, id="decimal"),
+    pytest.param({"created_at": "synthetic"}, id="timestamp"),
+]
+
+
+def doge_pair(**fields: Any) -> dict[str, Any]:
+    """The v1 ``DOGE-USD`` pair, its increments as decimal strings; ``fields`` replace keys."""
+    pair = {
+        "symbol": SYMBOL,
+        "asset_code": "DOGE",
+        "quote_code": "USD",
+        "quote_increment": "0.000001",
+        "asset_increment": "1",
+        "min_order_size": "1",
+        "max_order_size": "1000000",
+        "status": "tradable",
+    }
+    pair.update(fields)
+    return pair
+
+
+def page(results: list[Any], next_link: str | None = None) -> dict[str, Any]:
+    """One v1 page of ``results``."""
+    return {"next": next_link, "previous": None, "results": results}
+
+
+def order(**fields: Any) -> dict[str, Any]:
+    """A synthetic v1 order, open, with one fill; ``fields`` replace keys."""
+    answer = {
+        "id": ORDER_ID,
+        "account_number": ACCOUNT_NUMBER,
+        "symbol": SYMBOL,
+        "client_order_id": CLIENT_ORDER_ID,
+        "side": "buy",
+        "type": "limit",
+        "state": "open",
+        "average_price": 0.1234,
+        "filled_asset_quantity": 25.0,
+        "created_at": "2026-11-19T01:02:03.456789-04:00",
+        "updated_at": "2026-11-19T01:02:04Z",
+        "executions": [
+            {
+                "effective_price": "0.123400",
+                "quantity": "25.00",
+                "timestamp": "2026-11-19T01:02:04Z",
+            }
+        ],
+        "limit_order_config": {"asset_quantity": "100", "limit_price": "0.123400"},
+    }
+    answer.update(fields)
+    return answer
+
+
+def without(item: dict[str, Any], key: str) -> dict[str, Any]:
+    """``item`` without ``key``."""
+    return {k: v for k, v in item.items() if k != key}
+
+
+# Raw orders cancel-all and the open orders take as open, each unreadable, with the field its
+# error names: a state outside the ended ones, no state, a state that isn't text, and an item
+# that isn't an object.
+UNREADABLE_OPEN = [
+    pytest.param(
+        order(state="open", average_price="synthetic"), "CryptoApiOrder.average_price", id="open"
+    ),
+    pytest.param(
+        order(state="partially_filled", created_at="synthetic"),
+        "CryptoApiOrder.created_at",
+        id="partially-filled",
+    ),
+    pytest.param(
+        order(state="pending", average_price="synthetic"),
+        "CryptoApiOrder.average_price",
+        id="unlisted-state",
+    ),
+    pytest.param(
+        without(order(created_at="synthetic"), "state"), "CryptoApiOrder.created_at", id="no-state"
+    ),
+    pytest.param(order(state=5), "CryptoApiOrder.state", id="state-a-number"),
+    pytest.param(order(state=["filled"]), "CryptoApiOrder.state", id="state-a-list"),
+    pytest.param(["filled"], "CryptoApiOrder", id="not-an-object"),
+]
+
+
+def serve_pair(http: HttpMock, **fields: Any) -> None:
+    """Answer the pair read of ``DOGE-USD`` with its pair, ``fields`` replacing keys."""
+    http.get(PAIRS_URL, query={"symbol": SYMBOL}, json=page([doge_pair(**fields)]))
+
+
+def keyed(client: Client) -> Client:
+    """``client``, given the fake keys."""
+    client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+    return client
+
+
+def fix_client_order_id(monkeypatch: pytest.MonkeyPatch, value: str = CLIENT_ORDER_ID) -> None:
+    """Make every placement's client order id ``value``."""
+    monkeypatch.setattr(order_calls, "new_client_order_id", lambda: value)
+
+
+def compact(body: object) -> bytes:
+    """``body`` as the compact JSON bytes a request carries."""
+    return json.dumps(body, separators=(",", ":")).encode()
+
+
+def raw_path(request: httpx2.Request) -> str:
+    """The request's path and query, as sent."""
+    return request.url.raw_path.decode("ascii")
+
+
+def assert_signed_request(request: httpx2.Request, now: float) -> None:
+    """``request`` went to the official host, signed with the fake keys at ``now``."""
+    assert request.url.host == "trading.robinhood.com"
+    assert "Authorization" not in request.headers
+    assert_signed(request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=now)
+
+
+def methods_sent(http: HttpMock) -> list[tuple[str, str]]:
+    """Each request the mock received, as its method and path with query, in order."""
+    return [(call.request.method, raw_path(call.request)) for call in http.calls]

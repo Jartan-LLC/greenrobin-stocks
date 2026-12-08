@@ -52,9 +52,10 @@ number and amount in them is made up.
 ### Create a Client and call its methods
 
 Install `greenrobin-stocks` on Python 3.11 or later: `pip install greenrobin-stocks`. It installs
-`httpx2` with its `ws` extra, and `httpcore2` and `wsproto`, which httpx2 and that extra require
-anyway; `requests`, `pyotp`, `python-dotenv` and `cryptography`, which 3.4.0 installed, are no
-longer installed with it, so install any of them your own code imports.
+`httpx2` with its `ws` extra, `httpcore2` and `wsproto`, which httpx2 and that extra require
+anyway, and `PyNaCl`, which signs requests to the official Crypto Trading API; `requests`, `pyotp`,
+`python-dotenv` and `cryptography`, which 3.4.0 installed, are no longer installed with it, so
+install any of them your own code imports.
 
 4.0.0 no longer trusts certifi's certificate bundle or reads `REQUESTS_CA_BUNDLE`. The httpx2 client
 a `Client` or `AsyncClient` builds trusts the certificates in `SSL_CERT_FILE` or `SSL_CERT_DIR` when
@@ -297,7 +298,8 @@ rejection body. The exceptions come in three levels:
   answer the call can't use, such as one that isn't JSON or is a page without its `results` list,
   raises `UnexpectedResponseError`; a timeout `RequestTimeoutError`; any other transport failure
   `ConnectionFailedError`. A cancel-all with a failed cancel, or an open order it couldn't
-  cancel, raises `CancelAllError`. A read over
+  cancel, raises `CancelAllError`, except that an official Crypto Trading API cancel answered 401
+  stops `cancel_all_crypto_api_orders` with `CryptoApiKeysRefusedError` instead. A read over
   several pages returns every page or raises.
 - `IncompleteResponseError`, for a record that lacks a field the call needs, and
   `UnreadableFieldError`, for a field whose value the library can't read or an answer that should
@@ -980,12 +982,13 @@ logging.getLogger("greenrobin_stocks").setLevel(logging.WARNING)
 Every stock and option order method defaults to `time_in_force="gfd"` (good for the day), where
 3.4.0 defaulted to `"gtc"` (good till cancelled), except in `order_buy_fractional_by_quantity`,
 `order_buy_fractional_by_price`, `order_sell_fractional_by_quantity` and
-`order_sell_fractional_by_price`, which already defaulted to `"gfd"`. A stock or option order
-placed without `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a
-limit order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order
-open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or option
-market order given `"gtc"` raises `ValueError` before anything is sent. Crypto orders keep `"gtc"`
-as their default, as in 3.4.0, a crypto market order included, and take no other value: a crypto
+`order_sell_fractional_by_price`, which already defaulted to `"gfd"`. A stock or option order placed
+without `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit
+order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order open
+until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or option market
+order given `"gtc"` raises `ValueError` before anything is sent. The crypto orders that replace
+3.4.0's, `order_crypto` and the `order_buy_crypto_` and `order_sell_crypto_` methods, keep `"gtc"`
+as their default, as in 3.4.0, a crypto market order included, and take no other value: such an
 order given another `time_in_force`, such as `"gfd"`, raises `ValueError` before anything is sent,
 where 3.4.0 sent it. Drop the argument or pass `"gtc"`; `"GTC"` is taken too. A crypto call that
 passes no `time_in_force`, or `"gtc"`, needs no change.

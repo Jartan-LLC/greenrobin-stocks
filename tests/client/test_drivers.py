@@ -44,12 +44,20 @@ Handler = Callable[[httpx2.Request], Any]
 T = TypeVar("T")
 
 
-def state_for(kind: Kind, handler: Handler, *, follow_redirects: bool = False) -> ClientState:
+def state_for(
+    kind: Kind,
+    handler: Handler,
+    *,
+    follow_redirects: bool = False,
+    auth: tuple[str, str] | None = None,
+) -> ClientState:
     transport = httpx2.MockTransport(handler)
     if kind == "sync":
-        return new_sync_state(httpx2.Client(transport=transport, follow_redirects=follow_redirects))
+        return new_sync_state(
+            httpx2.Client(transport=transport, follow_redirects=follow_redirects, auth=auth)
+        )
     return new_async_state(
-        httpx2.AsyncClient(transport=transport, follow_redirects=follow_redirects)
+        httpx2.AsyncClient(transport=transport, follow_redirects=follow_redirects, auth=auth)
     )
 
 
@@ -124,6 +132,71 @@ def test_send_keeps_the_httpx2_clients_own_redirect_setting(kind: Kind, follow: 
     assert (response.status_code, response.url.path) == (
         (200, "/to/") if follow else (302, "/from/")
     )
+
+
+def redirecting_from_to(sent: list[str]) -> Handler:
+    """A handler redirecting ``/from/`` to ``/to/``, recording each path the transport got."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.url.path)
+        if request.url.path == "/from/":
+            return httpx2.Response(302, headers={"Location": "/to/"})
+        return httpx2.Response(200)
+
+    return handler
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_send_that_refuses_redirects_returns_the_302_on_a_client_that_follows_them(kind: Kind):
+    sent: list[str] = []
+    state = state_for(kind, redirecting_from_to(sent), follow_redirects=True)
+
+    def routine() -> Routine[httpx2.Response]:
+        request = state.http.build_request("GET", "https://h.test/from/")
+        return (yield from send(request, follow_redirects=False))
+
+    response = run(kind, state, routine())
+
+    assert (response.status_code, response.url.path) == (302, "/from/")
+    assert response.next_request is not None
+    assert response.next_request.url == "https://h.test/to/"
+    assert sent == ["/from/"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_send_that_follows_redirects_follows_them_on_a_client_that_does_not(kind: Kind):
+    sent: list[str] = []
+    state = state_for(kind, redirecting_from_to(sent), follow_redirects=False)
+
+    def routine() -> Routine[httpx2.Response]:
+        request = state.http.build_request("GET", "https://h.test/from/")
+        return (yield from send(request, follow_redirects=True))
+
+    response = run(kind, state, routine())
+
+    assert (response.status_code, response.url.path) == (200, "/to/")
+    assert sent == ["/from/", "/to/"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("client_auth", [True, False])
+def test_a_send_carries_the_httpx2_clients_auth_unless_it_turns_it_off(
+    kind: Kind, client_auth: bool
+):
+    sent: list[str | None] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.headers.get("Authorization"))
+        return httpx2.Response(200)
+
+    state = state_for(kind, handler, auth=("user", "pass"))
+
+    def routine() -> Routine[httpx2.Response]:
+        return (yield from send(state.http.build_request("GET", URL), client_auth=client_auth))
+
+    run(kind, state, routine())
+
+    assert sent == (["Basic dXNlcjpwYXNz"] if client_auth else [None])
 
 
 def test_the_sync_driver_sends_in_the_calling_thread_with_the_routines_context():

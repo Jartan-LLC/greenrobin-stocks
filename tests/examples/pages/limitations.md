@@ -53,6 +53,30 @@ meanwhile.
     Robinhood's keepalives arrive, raises no `QuoteStreamTimeoutError` either.
   - Whether Robinhood ends a stream while your code spends a minute or more on one update,
     since the library sends its keepalive only while the loop waits for the next one.
+- **The official Crypto Trading API.** The `crypto_api` methods, their keys, reads and orders, are
+  not yet proven against Robinhood, as of 4.0.0: they have been tested only against Robinhood's
+  published request and answer shapes, with mocked answers ([Keys for the official Crypto Trading
+  API](project:authentication.md#keys-for-the-official-crypto-trading-api) says how to start).
+  Unchecked until a live run:
+  - Keys and endpoints: that creating an API credential on Robinhood's website works as that
+    section describes, and that the v1 endpoints are still served.
+  - Orders: that v1 takes an order's numbers as the decimal strings the library sends, where its
+    schema shows JSON numbers; that a limit order is placed without a time in force, which v1's
+    [published schema](https://docs.robinhood.com/crypto/trading/#tag/Trading/operation/api_v1_post_crypto_trading_order)
+    leaves out of `limit_order_config`; that stop orders take each of `gtc` (the library's
+    default), `gfd`, `gfw` and `gfm`, the times in force v1's schema lists for them;
+    what quantity Robinhood buys or sells for an order by dollar amount, which the library sends
+    as given, because v1's docs give `quote_amount` no step; that v1 takes a `client_order_id`
+    that isn't a UUID (if it doesn't, such an id is refused only once the order is sent); that
+    v1 refuses a second order with a `client_order_id` already used; and that a 401 or 4xx
+    answer to an order's POST always means Robinhood refused the order and didn't place it, as
+    [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it. Until then,
+    after any failure, look for the order's `client_order_id` before placing it again.
+  - Cancels and the order list: that a cancel is answered with a `text/plain` sentence, not JSON
+    (the cancel then returns `None`); that the order list's `state` filter returns the orders in
+    that state; and that an order that has ended is always `canceled`, `filled` or `failed`,
+    since cancel-all and `get_all_open_crypto_api_orders` count an order in any other state as
+    open.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.

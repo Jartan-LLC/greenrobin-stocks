@@ -13,6 +13,9 @@ from typing import TYPE_CHECKING, cast
 if TYPE_CHECKING:
     from greenrobin_stocks._sessions import SessionConstructArgs
 
+# The session file's name ends with this; another slot's file beside it is named from it.
+SESSION_FILE_SUFFIX = ".session.json"
+
 
 @dataclass(frozen=True, slots=True)
 class SessionSettings:
@@ -83,7 +86,7 @@ def _directory(value: object) -> Path:
 def _file_name(value: object) -> str:
     if not isinstance(value, str):
         raise _refuse("session_name", "a str", value)
-    return f"robinhood{value}.session.json"
+    return f"robinhood{value}{SESSION_FILE_SUFFIX}"
 
 
 def _store_session(value: object) -> bool:

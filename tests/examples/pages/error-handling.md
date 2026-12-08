@@ -37,10 +37,13 @@ your own code; it doesn't catch `TypeError` or `ValueError`
 
 Derives from `GreenrobinStocksError`. A request to Robinhood failed. Each failure raises one of
 the kinds below; a cancel-all with a failed cancel, or with an open order it couldn't cancel,
-raises `CancelAllError`. It carries `method`, the redacted `url`, `status` (the HTTP status, or
-`None` without an answer) and `body` (Robinhood's answer, or `None` without one). The message
-names the kind, the method, the redacted URL, the status when Robinhood answered and a short
-reason; it never holds the response body, a header value or a query value, so it is safe to log.
+raises `CancelAllError`, except that an official Crypto Trading API cancel answered 401 stops
+`cancel_all_crypto_api_orders` with
+[`CryptoApiKeysRefusedError`](#cryptoapikeysrefusederror) instead. It carries `method`, the
+redacted `url`, `status` (the HTTP status, or `None` without an answer) and `body` (Robinhood's
+answer, or `None` without one). The message names the kind, the method, the redacted URL, the
+status when Robinhood answered and a short reason; it never holds the response body, a header
+value or a query value, so it is safe to log.
 [Never logged](project:logging.md#never-logged) gives the redaction rule. Read the answer from
 `body`. When the POST of an order or a bank transfer fails after it was sent, other than by a 4xx
 refusal, the exception carries a note saying the order may have been placed, or the transfer
@@ -60,7 +63,9 @@ a POST, PATCH or DELETE again, and an order's or a transfer's error carries a no
 Look it up before sending it again; for an order, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts, since an order that filled in the meantime is no longer open
+crypto counterparts, since an order that filled in the meantime is no longer open. For an
+official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
+instead
 ([`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError)).
 
 ### RetryLaterError
@@ -84,19 +89,28 @@ says which requests are retried
 
 Derives from `RequestFailedError`. Robinhood answered with a success status and a body the call
 can't use: not JSON where JSON is expected, a page without a `results` list, a `next` link off
-Robinhood's HTTPS hosts, a `next` link or cursor that would ask again for a page already read, a
-`next` cursor that is empty or not a string, or entries that don't match what was asked one to
-one, such as a batched answer whose results don't match the values sent. `status` and `body` hold
-that answer; when the call finds the wrong shape after the request returned, `status` is `None`
-and `body` holds the answer or the records read from it. An answer whose content encoding can't be
-decoded raises it with no status or body. It points to a change on Robinhood's side: report it
-with the method and URL from the message
+Robinhood's HTTPS hosts (for an official Crypto Trading API read, off `trading.robinhood.com`), a
+`next` link or cursor that would ask again for a page already read, a `next` cursor that is empty or
+not a string, or entries that don't match what was asked one to one, such as a batched answer whose
+results don't match the values sent. `status` and `body` hold that answer; when the call finds the
+wrong shape after the request returned, `status` is `None` and `body` holds the answer or the
+records read from it. An answer whose content encoding can't be decoded raises it with no status or
+body. It points to a change on Robinhood's side: report it with the method and URL from the message
 ([`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError)).
 
 From [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), an answer
 that isn't an order means the cancel may have been accepted: read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
-cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says.
+cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says. An
+official-API cancel's answer that isn't JSON or `text/plain`, can't be read as an order, or is a
+non-empty object with no order id or another order's id raises it too. For
+`cancel_crypto_api_order`, or as the cause of `cancel_all_crypto_api_orders`'s `CancelAllError`
+after a failed cancel, it means the cancel may have been accepted: read the order back with
+[`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info) before
+cancelling again. A `CancelAllError` raised with no failed cancel is for open orders it couldn't
+read or name, which weren't cancelled and which its `uncancelled` counts; its cause is then an
+`UnexpectedResponseError` for the open-order read, with no status or body. Cancel those orders in
+the Robinhood app.
 
 ### RequestTimeoutError
 
@@ -107,7 +121,9 @@ or other request that changes something may still have reached Robinhood: the li
 sends a POST, PATCH or DELETE again. Look it up before sending it again; for an order, among
 the [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts, since an order that filled in the meantime is no longer open
+crypto counterparts, since an order that filled in the meantime is no longer open. For an
+official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
+instead
 ([`RequestTimeoutError`](project:#greenrobin_stocks.RequestTimeoutError)).
 
 ### ConnectionFailedError
@@ -119,7 +135,9 @@ timeout, a request that changes something may have reached Robinhood and is neve
 look it up before sending it again; for an order, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts, since an order that filled in the meantime is no longer open
+crypto counterparts, since an order that filled in the meantime is no longer open. For an
+official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
+instead
 ([`ConnectionFailedError`](project:#greenrobin_stocks.ConnectionFailedError)).
 
 ### CancelAllError
@@ -127,7 +145,8 @@ crypto counterparts, since an order that filled in the meantime is no longer ope
 Derives from `RequestFailedError`. A cancel-all, such as `cancel_all_stock_orders`, cancelled
 every open order it could, and at least one cancel failed or at least one open order couldn't be
 cancelled: one with no id, an id it can't use, or a record it can't read. Each cancel was sent
-whether or not an earlier one failed, and sent again only after a 401. `cancelled_ids` lists the
+whether or not an earlier one failed; one through the API the Robinhood app uses is sent again
+only after a 401, and one through the official Crypto Trading API never. `cancelled_ids` lists the
 orders whose cancel Robinhood accepted and `failed_ids` those whose cancel failed, both in the
 order sent; `uncancelled` counts the open orders it couldn't cancel, `0` when it tried them all.
 When a cancel failed, the first failed cancel's exception is its `__cause__`, and `method`,
@@ -139,6 +158,16 @@ open orders weren't cancelled, never an order id. Cancel those orders in the Rob
 cancel that timed out or got an answer the call can't read may still have gone through: read
 the open orders to see what is left before cancelling again
 ([`CancelAllError`](project:#greenrobin_stocks.CancelAllError)).
+
+From `cancel_all_crypto_api_orders`, an open order it couldn't read can be found with
+`get_all_crypto_api_orders`, which raises `UnreadableFieldError`, naming the model and the
+field, for any order in the list it can't read. Narrow the list with its filters:
+`state="open"`, then `state="partially_filled"`, the two open states the API publishes (that
+filter isn't yet confirmed against Robinhood); an order in a state the API doesn't publish, or
+in none, has no `state` filter. Split a list that still raises by `symbol`, `side` or a
+`created_at_start` and `created_at_end` window: the narrowest list that raises brackets the
+symbol, side and creation time of the order. Then cancel it in the Robinhood app, or with
+`cancel_crypto_api_order` by the id its placement returned.
 
 ## Login and session
 
@@ -270,8 +299,9 @@ Robinhood before trading crypto
 ### UnknownCryptoPairError
 
 Derives from `GreenrobinStocksError`. No crypto currency pair has the asset symbol or the pair
-id asked for. `symbol` holds the symbol as given, or `None` for a lookup by id, and `crypto_id`
-the id, or `None` for a lookup by symbol. Check the symbol or id
+id asked for, through the app's API or the official Crypto Trading API; an order call that
+raises it sent no order. `symbol` holds the symbol as given, or `None` for a lookup by id, and
+`crypto_id` the id, or `None` for a lookup by symbol. Check the symbol or id
 ([`UnknownCryptoPairError`](project:#greenrobin_stocks.UnknownCryptoPairError)).
 
 ### UnusableCryptoDataError
@@ -362,6 +392,122 @@ taken as dead and its connection is closed. A quiet market doesn't raise it: whe
 Robinhood's stream sent a keepalive every few seconds, and the client asks it for a 60-second
 keepalive timeout. Subscribe again
 ([`QuoteStreamTimeoutError`](project:#greenrobin_stocks.QuoteStreamTimeoutError)).
+
+## Official Crypto Trading API
+
+### CryptoApiKeysMissingError
+
+Derives from `GreenrobinStocksError` only. The client holds no keys for Robinhood's official
+Crypto Trading API: `save_crypto_api_keys` was called before any were given, so no file was
+written, or a request to the official API was asked for, so nothing was sent. Give the client
+its keys with
+[`set_crypto_api_keys`](project:#greenrobin_stocks.Client.set_crypto_api_keys), or load them
+with [`load_crypto_api_keys`](project:#greenrobin_stocks.Client.load_crypto_api_keys), first
+([`CryptoApiKeysMissingError`](project:#greenrobin_stocks.CryptoApiKeysMissingError)).
+
+### CryptoApiKeysRefusedError
+
+Derives from `RequestRefusedError`, so `except RequestRefusedError` catches it too. Robinhood
+answered an official Crypto Trading API request 401. A signed request has no session to renew,
+so the library takes the 401 as Robinhood refusing the API key or the signature, which carries
+a timestamp. `status` and `body` hold Robinhood's answer; neither the message nor an
+attribute holds a key or the signature. Nothing is sent again. Check the keys you gave the
+client and the machine's clock, then call again. Raised by a cancel in
+`cancel_all_crypto_api_orders`, it stops the run: the orders cancelled before it stay
+cancelled, the cancels left aren't sent, and a note on it counts the orders cancelled, failed
+and not attempted. Read the open orders again to see what is left
+([`CryptoApiKeysRefusedError`](project:#greenrobin_stocks.CryptoApiKeysRefusedError)).
+
+### CryptoApiPairUnusableError
+
+Derives from `GreenrobinStocksError` only. An official Crypto Trading API placement read the
+trading pair, and the increment the order needs, `asset_increment` for a quantity or
+`quote_increment` for a price, is absent, zero or negative, so no value can be checked against
+it. Nothing else was sent. `symbol` and `field` name the pair and the increment; the order
+can't be placed on that pair until Robinhood gives a usable increment
+([`CryptoApiPairUnusableError`](project:#greenrobin_stocks.CryptoApiPairUnusableError)).
+
+### CryptoApiOrderSentError
+
+Derives from `GreenrobinStocksError` only. An official Crypto Trading API order's POST went out,
+then the call failed, so Robinhood may have placed the order. A 401
+(`CryptoApiOrderKeysRefusedError`) or a 4xx refusal (`CryptoApiOrderRefusedError`) is taken as
+Robinhood refusing the order, which then wasn't placed, but no live run has checked this
+([Limitations](project:limitations.md#not-yet-proven-against-robinhood) lists it), and an
+intermediary's 4xx after the order reached Robinhood isn't ruled out. `client_order_id` holds the
+client order id the POST carried; the message leaves it out, as
+[Never logged](project:logging.md#never-logged) asks of a request exception's message. Every
+exception raised after the POST is one of the kinds below: each is also the kind the library raises
+for that failure, so `except RequestTimeoutError` still catches a timeout, and one
+`except CryptoApiOrderSentError` catches them all. The order is never sent again. After any of them,
+look for its `client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing
+it again. An interrupted placement raises none of these and carries no id: a cancelled task, a
+timeout around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after the POST may
+have gone out. To know the id then, give the placement your own `client_order_id` and keep it, and
+look for it the same way. Without one, read `get_all_crypto_api_orders(created_at_start=...)` from
+an aware `datetime` noted before the placement, and look for an order with the same symbol, side
+and amount
+([`CryptoApiOrderSentError`](project:#greenrobin_stocks.CryptoApiOrderSentError)).
+
+### CryptoApiOrderRefusedError
+
+Derives from `RequestRefusedError` and `CryptoApiOrderSentError`. Robinhood answered the
+order's POST with a 4xx other than 401 and 429, a 5xx other than 503, or a redirect, which the
+library doesn't follow. `status` and `body` hold Robinhood's answer, as for any
+`RequestRefusedError`: for a rejected order, its reason. The order is not sent again. A 4xx with
+Robinhood's reason in `body` is taken as the order not placed; no live run has checked this
+([Limitations](project:limitations.md#not-yet-proven-against-robinhood) lists it), and
+an intermediary's 4xx after the order reached Robinhood isn't ruled out. After a 5xx or a
+redirect it may have been placed. Either way, `client_order_id` holds the id the POST carried,
+so look for it among the orders `get_all_crypto_api_orders()` returns before placing the order
+again
+([`CryptoApiOrderRefusedError`](project:#greenrobin_stocks.CryptoApiOrderRefusedError)).
+
+### CryptoApiOrderRetryLaterError
+
+Derives from `RetryLaterError` and `CryptoApiOrderSentError`. Robinhood answered the order's
+POST 429 or 503. A POST is never sent again, so this is raised at once; `retry_after` holds the
+wait Robinhood asked for. `client_order_id` holds the id the POST carried: look for it among
+the orders `get_all_crypto_api_orders()` returns before placing the order again
+([`CryptoApiOrderRetryLaterError`](project:#greenrobin_stocks.CryptoApiOrderRetryLaterError)).
+
+### CryptoApiOrderKeysRefusedError
+
+Derives from `CryptoApiKeysRefusedError` and `CryptoApiOrderSentError`. The order's POST was
+answered 401, taken as Robinhood refusing the API key or the signature, as for
+`CryptoApiKeysRefusedError`, and the order as not placed; no live run has checked this
+([Limitations](project:limitations.md#not-yet-proven-against-robinhood) lists it), and an
+intermediary's 401 after the order reached Robinhood isn't ruled out. Check the keys and the
+machine's clock. `client_order_id` holds the id the POST carried: look for it among the orders
+`get_all_crypto_api_orders()` returns before placing the order again
+([`CryptoApiOrderKeysRefusedError`](project:#greenrobin_stocks.CryptoApiOrderKeysRefusedError)).
+
+### CryptoApiOrderTimeoutError
+
+Derives from `RequestTimeoutError` and `CryptoApiOrderSentError`. The order's POST got no
+answer in time; the message names the httpx2 timeout's class. Robinhood may have received the
+order. `client_order_id` holds the id the POST carried: look for it among the orders
+`get_all_crypto_api_orders()` returns before placing the order again
+([`CryptoApiOrderTimeoutError`](project:#greenrobin_stocks.CryptoApiOrderTimeoutError)).
+
+### CryptoApiOrderConnectionFailedError
+
+Derives from `ConnectionFailedError` and `CryptoApiOrderSentError`. The order's POST failed in
+transport, such as a broken connection, after it may have reached Robinhood. `client_order_id`
+holds the id the POST carried: look for it among the orders `get_all_crypto_api_orders()`
+returns before placing the order again
+([`CryptoApiOrderConnectionFailedError`](project:#greenrobin_stocks.CryptoApiOrderConnectionFailedError)).
+
+### CryptoApiOrderUnexpectedResponseError
+
+Derives from `UnexpectedResponseError` and `CryptoApiOrderSentError`. Robinhood answered the
+order's POST with a success status and a body that isn't a readable order: not JSON, JSON that
+can't be read as an order (no JSON object, or a field the model can't read, which the message
+names without its value), or JSON with no order id, such as `{}`. The order may have been
+placed, and the message says so. `status` and `body` hold that answer. `client_order_id` holds
+the id the POST carried: look for it among the orders `get_all_crypto_api_orders()` returns
+before placing the order again
+([`CryptoApiOrderUnexpectedResponseError`](project:#greenrobin_stocks.CryptoApiOrderUnexpectedResponseError)).
 
 ## Values refused before sending
 

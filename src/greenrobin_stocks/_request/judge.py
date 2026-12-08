@@ -5,7 +5,8 @@ The rules, by final status:
 - 200 to 299, empty body: ``None`` for a POST, PATCH or DELETE, ``b""`` for a document,
   and an unexpected answer for a GET.
 - 200 to 299, a JSON body: the decoded value; a document's bytes, undecoded.
-- 200 to 299, a body that isn't JSON: an unexpected answer; a document's bytes.
+- 200 to 299, a body that isn't JSON: an unexpected answer, or ``None`` for a
+  ``text/plain`` one when the entry opts in (``plain_text_ok``); a document's bytes.
 - Any other status, a redirect left unfollowed included: refused.
 
 "Empty" means no bytes at all; whitespace is a body that isn't JSON.
@@ -41,6 +42,11 @@ def response_body(response: httpx2.Response) -> object:
     return response.text if value is _NotJSON.NOT_JSON else value
 
 
+def _is_plain_text(response: httpx2.Response) -> bool:
+    media_type = response.headers.get("Content-Type", "").partition(";")[0]
+    return media_type.strip().lower() == "text/plain"
+
+
 def _refuse_failure(response: httpx2.Response, *, method: str, url: str) -> None:
     if not response.is_success:
         raise RequestRefusedError(
@@ -49,7 +55,7 @@ def _refuse_failure(response: httpx2.Response, *, method: str, url: str) -> None
 
 
 def json_result(
-    response: httpx2.Response, *, method: str, url: str, empty_ok: bool
+    response: httpx2.Response, *, method: str, url: str, empty_ok: bool, plain_text_ok: bool = False
 ) -> JSONValue | None:
     """Return the decoded body of a successful answer.
 
@@ -58,19 +64,26 @@ def json_result(
         method: The request's method, for the message.
         url: The URL the routine asked for, for the message.
         empty_ok: An empty body gives ``None`` rather than an unexpected answer.
+        plain_text_ok: A ``text/plain`` body that isn't JSON, an empty one included, gives
+            ``None`` rather than an unexpected answer; a body of any other type that isn't
+            JSON is still one.
 
     Returns:
-        The decoded JSON value, or ``None`` for an empty body when ``empty_ok``.
+        The decoded JSON value, or ``None`` for an empty body when ``empty_ok`` or a
+        ``text/plain`` body that isn't JSON when ``plain_text_ok``.
 
     Raises:
         RequestRefusedError: The status is outside 200 to 299.
-        UnexpectedResponseError: The body isn't JSON.
+        UnexpectedResponseError: The body isn't JSON, unless it is ``text/plain`` and
+            ``plain_text_ok`` is on.
     """
     _refuse_failure(response, method=method, url=url)
     if empty_ok and not response.content:
         return None
     value = _decoded(response.content)
     if value is _NotJSON.NOT_JSON:
+        if plain_text_ok and _is_plain_text(response):
+            return None
         raise UnexpectedResponseError(
             method=method,
             url=url,

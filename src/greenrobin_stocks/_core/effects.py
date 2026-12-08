@@ -19,9 +19,19 @@ _T = TypeVar("_T")
 
 @dataclass(frozen=True, slots=True)
 class SendEffect:
-    """Send ``request`` on the client's httpx2 client, as it is; the answer is the response."""
+    """Send ``request`` on the client's httpx2 client, as it is; the answer is the response.
+
+    Attributes:
+        request: The request to send.
+        follow_redirects: Whether this send follows redirects. ``None`` keeps the httpx2
+            client's own setting; ``True`` or ``False`` overrides it for this send only.
+        client_auth: Whether the httpx2 client's own ``auth`` applies to this send; ``False``
+            sends it with ``auth=None``, so that ``auth`` adds no ``Authorization``.
+    """
 
     request: httpx2.Request
+    follow_redirects: bool | None = None
+    client_auth: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,17 +112,24 @@ class LockHandle(Protocol):
         ...
 
 
-def send(request: httpx2.Request) -> Routine[httpx2.Response]:
+def send(
+    request: httpx2.Request, *, follow_redirects: bool | None = None, client_auth: bool = True
+) -> Routine[httpx2.Response]:
     """Send ``request`` and return the response.
 
     Args:
         request: The request, built with the client's httpx2 client and complete: the driver
-            adds no header, timeout, auth or redirect setting.
+            adds no header, timeout or auth.
+        follow_redirects: Whether this send follows redirects. ``None``, the default, keeps
+            the httpx2 client's own setting. ``False`` returns a redirect as the response,
+            ``next_request`` set, after one send and no hop; ``True`` follows it.
+        client_auth: Whether the httpx2 client's own ``auth`` applies to this send.
+            ``True``, the default, keeps it; ``False`` sends with ``auth=None``.
 
     Returns:
         The response, as the httpx2 client returned it.
     """
-    response = yield SendEffect(request)
+    response = yield SendEffect(request, follow_redirects, client_auth)
     return cast("httpx2.Response", response)
 
 

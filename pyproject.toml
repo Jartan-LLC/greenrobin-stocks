@@ -7,7 +7,7 @@ name = "greenrobin-stocks"
 # Read from src/greenrobin_stocks/__init__.py, so `__version__` stays the one source and
 # works where the package metadata isn't shipped (a Nuitka standalone build).
 dynamic = ["version"]
-description = "An unofficial Python client for Robinhood's private API"
+description = "An unofficial Python client for Robinhood's private API and official Crypto Trading API"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -33,6 +33,8 @@ dependencies = [
     "httpx2[ws]>=2.16.2", # the HTTP client; its ws extra provides the quote stream's WebSocket
     "httpcore2>=2.16.2", # httpx2's transport; a quote stream on Client or AsyncClient turns a stalled write into its WriteError
     "wsproto>=1.2", # httpx2's WebSocket protocol; a quote stream catches its LocalProtocolError, which httpx2 raises unwrapped
+    # 1.6.2 bundles the libsodium fix for GHSA-mrfv-m5wm-5w6w.
+    "PyNaCl>=1.6.2", # Ed25519: the official Crypto Trading API (#86) signs with it; stdlib has none
 ]
 
 [project.urls]

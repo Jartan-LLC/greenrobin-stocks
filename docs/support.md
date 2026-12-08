@@ -21,8 +21,10 @@ by its runtime effect, under the usual semantic-versioning rules.
 greenrobin-stocks supports Python 3.11, 3.12, 3.13 and 3.14. The lowest is the one the package
 declares in `requires-python` (`>=3.11`).
 
-greenrobin-stocks is pure Python and is tested on Linux. It is expected to work on any operating
-system those Python versions run on, but makes no promise about any platform other than Linux.
+greenrobin-stocks is pure Python and is tested on Linux. Its only compiled dependencies are
+PyNaCl, which signs the official Crypto Trading API's requests, and PyNaCl's own dependency cffi.
+It is expected to work on any operating system those Python versions and PyNaCl run on, but makes
+no promise about any platform other than Linux.
 
 A Python version stays supported until its CPython end of life. After that date, a minor or major
 release may drop it; a patch release never does. The changelog announces the drop, and the

@@ -4,7 +4,10 @@ Each pass of ``attempt_with`` calls the hook, builds the request anew from the s
 and runs the send step through ``send_attempt``. ``attempt`` is that loop with
 ``send_following`` as its step; the quote stream's upgrade gives it a step that opens a
 WebSocket, whose answer is a connection or a response. ``build_request`` is the only place a
-request is built. ``attempt`` ends at the final response; judging it is the caller's.
+request is built, and so the only place a signed request is signed. ``attempt`` ends at the
+final response; judging it is the caller's.
+
+With ``signer=`` a request is sent in the signed mode, which ``signing.py`` states.
 
 Records go to this module's logger, ``greenrobin_stocks._request.attempt``: one DEBUG per
 send with the method, the redacted URL the routine asked for and the final status or the
@@ -33,6 +36,7 @@ from greenrobin_stocks._request.recordfilter import send_gated
 from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
 from greenrobin_stocks._request.settings import RequestSettings, request_timeout
+from greenrobin_stocks._request.signing import Signer, SigningInput
 from greenrobin_stocks._request.useragent import USER_AGENT
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
 
@@ -80,8 +84,9 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     json: JSONValue | None,
     data: FormData | None,
     headers: Mapping[str, str] | None = None,
+    signer: Signer | None = None,
 ) -> httpx2.Request:
-    """Build one request on the state's httpx2 client.
+    """Build one request on the state's httpx2 client, and sign it when ``signer`` is given.
 
     The query is the URL's own, then ``params``, each key of ``params`` replacing the
     URL's: passed whole as ``params``, it survives a caller-built client's default
@@ -90,6 +95,14 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     ``headers`` over them, then with the library's ``User-Agent``, which replaces the httpx2
     client's own. The request carries its bound (``request_timeout``), so a redirect hop
     keeps it.
+
+    A signed request carries no ``Authorization``: neither the package's, set at login, nor
+    one the httpx2 client adds as a default header. It carries no ``Cookie`` either, neither
+    from the httpx2 client's cookie jar nor from its default headers. Once it is built,
+    ``signer`` is called with its ``SigningInput``: its method, its URL's ``raw_path`` (the
+    path and query as sent), its content (the body bytes httpx2 serialized, ``b""`` when
+    none) and ``state.clock.now()``. The headers it returns are added to this request only,
+    over the others.
 
     Args:
         state: The client's state.
@@ -101,12 +114,14 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         headers: This request's own headers, each replacing a package header of that name;
             not ``Authorization`` or ``User-Agent``, in any letter case, which ``attempt``
             refuses.
+        signer: Signs the built request, for the signed mode; ``None``, the default, signs
+            nothing.
     """
     sent = state.headers()
     sent.pop("Content-Type", None)
     sent.update(headers or {})
     sent["User-Agent"] = USER_AGENT
-    return state.http.build_request(
+    built = state.http.build_request(
         method,
         url,
         params=httpx2.URL(url).params.merge(params or {}),
@@ -115,17 +130,34 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         headers=sent,
         timeout=request_timeout(state.get(RequestSettings), state.http),
     )
+    if signer is not None:
+        built.headers.pop("Authorization", None)
+        built.headers.pop("Cookie", None)
+        signing = SigningInput(
+            method=built.method,
+            path=built.url.raw_path.decode("ascii"),
+            body=built.content,
+            now=state.clock.now(),
+        )
+        built.headers.update(signer(signing))
+    return built
 
 
-def send_following(request: httpx2.Request) -> Routine[httpx2.Response]:
+def send_following(request: httpx2.Request, *, signed: bool = False) -> Routine[httpx2.Response]:
     """Send ``request``, then each redirect the httpx2 client left for its caller to follow.
 
     httpx2 sets ``next_request`` only when its client doesn't follow redirects itself; that
     request carries httpx2's own method change, body and ``Authorization`` handling.
 
+    With ``signed=True`` the request is sent once, with redirects and the httpx2 client's own
+    ``auth`` off whatever the client's settings, so a redirect is the response and no hop is
+    sent.
+
     Raises:
         httpx2.TooManyRedirects: The response after ``MAX_HOPS`` redirects is one more.
     """
+    if signed:
+        return (yield from send_gated(request, follow_redirects=False, client_auth=False))
     response = yield from send_gated(request)
     for _ in range(MAX_HOPS):
         if response.next_request is None:
@@ -207,6 +239,7 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     data: FormData | None,
     hooked: bool,
     headers: Mapping[str, str] | None = None,
+    signer: Signer | None = None,
 ) -> Routine[httpx2.Response]:
     """Send one logical request and return its final response, unless a 429 or 503 is left.
 
@@ -215,6 +248,10 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     answered 429 or 503 waits and is sent again within the retry limits. The resend and the
     retries count apart, and no other answer or failure is sent again. Each send is built
     from the same parts, ``headers`` included.
+
+    A signed request (``signer`` given) calls no hook, whatever ``hooked`` says, so a 401 is
+    final; it is signed anew for each send, and sent with redirects and the httpx2 client's
+    own ``auth`` off, so a redirect is final too and no hop is sent.
 
     Args:
         state: The client's state.
@@ -225,6 +262,8 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         data: A body sent as a form; not with ``json``.
         hooked: Whether the session hook runs around this request.
         headers: This request's own headers, as ``build_request`` takes them.
+        signer: Signs each send, as ``build_request`` takes it; ``None`` for an unsigned
+            request.
 
     Raises:
         ValueError: Both ``json`` and ``data`` are given, or ``headers`` names
@@ -246,11 +285,16 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
 
     def build() -> httpx2.Request:
         return build_request(
-            state, method, url, params=params, json=json, data=data, headers=headers
+            state, method, url, params=params, json=json, data=data, headers=headers, signer=signer
         )
 
+    def send(request: httpx2.Request) -> Routine[httpx2.Response]:
+        return send_following(request, signed=signer is not None)
+
     return (
-        yield from attempt_with(state, method, url, hooked=hooked, build=build, send=send_following)
+        yield from attempt_with(
+            state, method, url, hooked=hooked and signer is None, build=build, send=send
+        )
     )
 
 

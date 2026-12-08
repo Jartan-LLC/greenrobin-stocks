@@ -1,7 +1,8 @@
 # greenrobin-stocks
 
-An unofficial Python client for Robinhood's private API. Log in, read account, market, crypto
-and futures data, place stock, option and crypto orders, and stream live quotes.
+An unofficial Python client for Robinhood's private API and its official Crypto Trading API. Log
+in, read account, market, crypto and futures data, place stock, option and crypto orders, and
+stream live quotes.
 
 ## Rules
 
