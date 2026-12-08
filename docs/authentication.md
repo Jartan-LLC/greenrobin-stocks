@@ -269,8 +269,8 @@ Robinhood has dropped authenticator apps and asks for app approval at every full
 greenrobin-stocks hasn't checked this against Robinhood itself, but 4.0.0 treats TOTP login as
 no longer offered and removes the parameter: neither `login` nor `login_with_tokens` takes it,
 and a call that passes `mfa_code=` raises `TypeError` before sending anything. Approve the
-login in the app or enter the SMS code instead. The migration guide lists this removal with
-the library's other changes.
+login in the app or enter the SMS code instead. The [migration guide](migrating.md) lists this
+removal with the library's other changes.
 
 ## Refreshing a stored session at login
 

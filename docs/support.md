@@ -41,4 +41,4 @@ A deprecated public name emits `DeprecationWarning` for at least one minor relea
 removed only in a major release.
 
 This rule applies from 4.0.0 on. 4.0.0 itself renames and removes names without deprecated
-aliases, and the migration guide lists each of those changes.
+aliases, and the [migration guide](migrating.md) lists each of those changes.

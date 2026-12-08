@@ -1,7 +1,7 @@
 """The package-level names 3.4.16 exported and 4.0.0 removed, and the error each raises.
 
 ``REMOVED_NAMES`` is 3.4.16's ``__all__``. The package root raises ``RemovedNameError`` for
-each of them, and the tests read this one constant, so no second list exists.
+each of them.
 """
 
 from typing import Final, cast
