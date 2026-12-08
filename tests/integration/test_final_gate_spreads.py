@@ -778,7 +778,7 @@ def test_the_series_constant_set_to_spxw_sends_spxw_legs_under_the_spx_symbol(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(picks, "OFF_TICK_SERIES", "SPXW")
+    monkeypatch.setattr(picks, "SPX_LEGS_SERIES", "SPXW")
     start(final_gate_setup, final_gate_scenario)
 
     (control,) = placed(http, CONTROL)

@@ -10,7 +10,7 @@ of a fill small. The debit spread's second leg is the nearest strike further out
 bought leg's expiration and type whose quote leaves the spread a price, so its bid, the
 bought leg's bid less the sold leg's ask, is positive and its half at least one cent. The
 SPX spreads, the on-tick control and the spread off the tick, share two calls of SPX's own
-chain (:data:`OFF_TICK_SERIES`), at its nearest expiration at least :data:`DAYS_OUT` days away,
+chain (:data:`SPX_LEGS_SERIES`), at its nearest expiration at least :data:`DAYS_OUT` days away,
 tradable on both of Robinhood's tradability fields: the narrowest strike gap whose spread
 prices off and above the legs' and the chain's multi-leg tick at a cost of at most
 :data:`COST_CAP`. Each spread's legs must also price with each leg's quote moved against the
@@ -100,12 +100,12 @@ LEG_WHY: Final = f"the nearest strike further out that leaves the spread a price
 SPX_SYMBOL: Final = "SPX"
 """The index the SPX spreads are sent under, whichever of its chains their legs are on."""
 
-OFF_TICK_SERIES: Final = "SPX"
+SPX_LEGS_SERIES: Final = "SPX"
 """The chain the SPX spreads' legs are picked on: SPX's own. Changed to ``SPXW`` (the legs then
 on SPXW, still under the ``SPX`` symbol) only by a reviewed edit, never by a flag."""
 
 SPXW_SERIES: Final = "SPXW"
-"""The index's weekly chain, whose legs are picked when no call of :data:`OFF_TICK_SERIES` is
+"""The index's weekly chain, whose legs are picked when no call of :data:`SPX_LEGS_SERIES` is
 tradable."""
 
 NO_OFF_TICK_PAIR: Final = (
@@ -340,13 +340,7 @@ def _narrowest_pair(
     Pairs take two calls with an id, a whole contract and market data, the sold leg at a higher
     strike; ``rank`` gives a pair no rank to pass it over.
     """
-    legs: list[_Leg] = []
-    for result in found:
-        contract = contract_of(result.option)
-        if contract is None or not result.option.id or result.quote is None:
-            continue
-        quote = Quote(result.quote.bid_price, result.quote.ask_price)
-        legs.append(_Leg(contract.strike, result, quote))
+    legs = [_Leg(contract.strike, result, quote) for contract, result, quote in _priced(found)]
     by_strike = sorted(range(len(legs)), key=lambda index: legs[index].strike)
     strikes = [legs[index].strike for index in by_strike]
     # A full chain's pick stops after its first gap that qualifies instead of ranking every
@@ -416,7 +410,7 @@ def pick_spx_legs(
 
     Reads SPX's chain through ``get_chains``, then its nearest expiration's calls, with
     their market data, through ``find_options_by_expiration``: GETs only, one read for both
-    pairs. The legs are calls of :data:`OFF_TICK_SERIES` tradable on both fields, or, when none
+    pairs. The legs are calls of :data:`SPX_LEGS_SERIES` tradable on both fields, or, when none
     of that series is, of :data:`SPXW_SERIES`.
 
     Args:
@@ -471,8 +465,8 @@ def _pair_picks(
 
 
 def _first_tradable_series(quoted: Sequence[QuotedOption]) -> list[QuotedOption]:
-    """The calls of :data:`OFF_TICK_SERIES` tradable on both fields, else of :data:`SPXW_SERIES`."""
-    for series in dict.fromkeys((OFF_TICK_SERIES, SPXW_SERIES)):
+    """The calls of :data:`SPX_LEGS_SERIES` tradable on both fields, else of :data:`SPXW_SERIES`."""
+    for series in (SPX_LEGS_SERIES, SPXW_SERIES):
         legs = [
             result
             for result in quoted
@@ -487,15 +481,21 @@ def _series(
     found: Iterable[QuotedOption], contract: Contract
 ) -> list[tuple[Contract, QuotedOption, Quote]]:
     """Each option of ``contract``'s symbol, expiration and type with an id and market data."""
-    kept: list[tuple[Contract, QuotedOption, Quote]] = []
+    series = (contract.symbol, contract.expiration_date, contract.option_type)
+    return [
+        (other, result, quote)
+        for other, result, quote in _priced(found)
+        if (other.symbol, other.expiration_date, other.option_type) == series
+    ]
+
+
+def _priced(found: Iterable[QuotedOption]) -> Iterator[tuple[Contract, QuotedOption, Quote]]:
+    """Each of ``found`` with a whole contract, an id and market data, with its contract and quote."""
     for result in found:
-        other = contract_of(result.option)
-        if other is None or not result.option.id or result.quote is None:
+        contract = contract_of(result.option)
+        if contract is None or not result.option.id or result.quote is None:
             continue
-        series = (other.symbol, other.expiration_date, other.option_type)
-        if series == (contract.symbol, contract.expiration_date, contract.option_type):
-            kept.append((other, result, Quote(result.quote.bid_price, result.quote.ask_price)))
-    return kept
+        yield contract, result, Quote(result.quote.bid_price, result.quote.ask_price)
 
 
 def _none_of(roles: tuple[str, str], reason: str) -> tuple[Pick, Pick]:
