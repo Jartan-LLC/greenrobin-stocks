@@ -530,7 +530,9 @@ class _Run:
 
     def run(self) -> int:
         try:
-            self._read_account()
+            account_line = self._read_account()
+            self._read_transfers()
+            self._write([account_line])
             self._confirm(self._pick())
             self._run_steps()
         except _Stop as stop:
@@ -618,7 +620,11 @@ class _Run:
         self._stdout.write("".join(f"{line}\n" for line in lines))
         self._stdout.flush()
 
-    def _read_account(self) -> None:
+    def _read_account(self) -> str:
+        """Read the gate account, its day trades and the listing; give the account reads' line.
+
+        The line is written after the transfer checks, which stop the run before it.
+        """
         name = ACCOUNT_READS.name
         accounts = self._stopping(name, self._client.get_all_accounts)
         account = self._gate_account(accounts)
@@ -639,12 +645,15 @@ class _Run:
         self._level = account.effective_option_level
         self._accounts = accounts
         self._second = second_account(accounts, number)
+        self._trips_allowed = stock_round_trips_allowed(account.type, count)
+        level = self._level or NO_OPTIONS_LEVEL
+        return step_line(name, f"{account.type}, {level}, {count} day trades")
+
+    def _read_transfers(self) -> None:
+        """Read the transfer history and apply the daily stop, when the transfers section runs."""
         if GateSection.TRANSFERS in self._sections:
             self._history = self._read_history()
             self._check_internal_left(self._history)
-        self._trips_allowed = stock_round_trips_allowed(account.type, count)
-        level = self._level or NO_OPTIONS_LEVEL
-        self._write([step_line(name, f"{account.type}, {level}, {count} day trades")])
 
     def _read_history(self) -> _HistoryRecords | _HistoryNotRead:
         """Read the transfer history for the daily stop and the confirmation screen."""
