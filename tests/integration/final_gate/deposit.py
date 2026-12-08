@@ -12,7 +12,7 @@ value of the record reaches a step line: an outcome holds only fixed words, an e
 and its HTTP status. No outcome stops the run.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
@@ -21,7 +21,7 @@ import httpx2
 
 from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequiredError
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Declined, Gate
+from tests.integration.final_gate.gate import Declined
 from tests.integration.final_gate.output import (
     DECLINED,
     GateAccount,
@@ -33,7 +33,7 @@ from tests.integration.final_gate.output import (
 )
 from tests.integration.final_gate.safeguards import is_refusal
 from tests.integration.final_gate.steps import Step
-from tests.integration.final_gate.transfer_result import Transferred
+from tests.integration.final_gate.transfer_result import TransferContext, Transferred
 
 DEPOSIT_AMOUNT: Final = Decimal(1)
 """The deposit's amount in dollars, which the library sends as ``amount=1``."""
@@ -187,24 +187,12 @@ def deposit_outcome(record: BankTransfer | None, account_number: str) -> str:
     return ACCOUNT_MATCHES if shown == account_number else ACCOUNT_DIFFERS
 
 
-def run_deposit(
-    step: Step,
-    *,
-    client: Client,
-    gate: Gate,
-    account: GateAccount,
-    check_terminal: Callable[[], None],
-) -> Transferred:
+def run_deposit(step: Step, context: TransferContext) -> Transferred:
     """Run the deposit step: read the links, arm the gate, deposit once.
 
     Args:
         step: The deposit's row of the step table.
-        client: The run's client, every non-GET request through ``gate``.
-        gate: The approval gate.
-        account: The gate account, the account the money goes into, which the approval
-            screen and the reason line show.
-        check_terminal: The run's first-arm check that its input is a terminal; it raises
-            the run's stop when it isn't.
+        context: The run's collaborators; its gate account is the account the money goes into.
 
     Returns:
         How the step ended. It is skipped, with nothing sent, when the link's account isn't
@@ -213,10 +201,11 @@ def run_deposit(
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
+    client, gate, account = context.client, context.gate, context.account
     link = transfer_link(client, account.number)
     if isinstance(link, TransferSkip):
         return Transferred(skipped(link.reason))
-    check_terminal()
+    context.check_terminal()
     try:
         with gate.armed(account.screen(step.name), resend=False):
             record = client.deposit_funds_to_robinhood_account(

@@ -12,7 +12,7 @@ failure after it leaves the transfer possibly made (``unconfirmed``). A line nam
 :func:`_read_back` gives which reads answer the step, fail it or stop the run.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
@@ -26,7 +26,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Armed, Declined, Gate
+from tests.integration.final_gate.gate import Armed, Declined
 from tests.integration.final_gate.output import (
     DECLINED,
     GateAccount,
@@ -42,6 +42,7 @@ from tests.integration.final_gate.transfer_result import (
     GoesOn,
     NeedsFullLogin,
     Stops,
+    TransferContext,
     Transferred,
 )
 
@@ -143,31 +144,16 @@ def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccou
     return None
 
 
-def run_internal_transfer(  # noqa: PLR0913 -- the run's collaborators the step needs
-    step: Step,
-    *,
-    client: Client,
-    gate: Gate,
-    to: SecondAccount | None,
-    account: GateAccount,
-    cash_short: Callable[[Decimal], str | None],
-    check_terminal: Callable[[], None],
-    clock: Clock,
+def run_internal_transfer(
+    step: Step, context: TransferContext, *, to: SecondAccount | None
 ) -> Transferred:
     """Run the internal transfer step: $1 to the second account, then its record read back.
 
     Args:
         step: The internal transfer's row of the step table.
-        client: The run's client, every non-GET request through ``gate``.
-        gate: The approval gate.
+        context: The run's collaborators; its gate account is the account the $1 leaves.
         to: The account the $1 goes to, as :func:`second_account` chose it; ``None`` when
             none passes its check.
-        account: The gate account, the account the $1 leaves, which the approval screens and
-            the reason line show.
-        cash_short: The run's check that settled cash covers an amount: why it doesn't, or
-            ``None`` when it does.
-        check_terminal: The run's first-arm check that its input is a terminal.
-        clock: The run's clock, for the read-back's wait.
 
     Returns:
         How the step ended. The transfer method is called at most once, whatever happens.
@@ -177,12 +163,13 @@ def run_internal_transfer(  # noqa: PLR0913 -- the run's collaborators the step 
             run stops on it. Once create is answered, the step's ``run`` is
             :class:`NeedsFullLogin` instead, so its line says the $1 was sent.
     """
+    client, gate, account = context.client, context.gate, context.account
     if to is None:
         return Transferred(skipped(NO_SECOND_ACCOUNT))
-    short = cash_short(AMOUNT)
+    short = context.cash_short(AMOUNT)
     if short is not None:
         return Transferred(skipped(short))
-    check_terminal()
+    context.check_terminal()
     screen = account.screen(step.name, notes=(f"to: {to.described}",))
     window: Armed | None = None
     try:
@@ -198,7 +185,11 @@ def run_internal_transfer(  # noqa: PLR0913 -- the run's collaborators the step 
         return _failed(exc, window, account)
     try:
         return _read_back(
-            client, str(made.transfer_id), sender=account.number, receiver=to.number, clock=clock
+            client,
+            str(made.transfer_id),
+            sender=account.number,
+            receiver=to.number,
+            clock=context.clock,
         )
     except FullLoginRequiredError as exc:
         return Transferred(Outcome(_not_read_back(exc)), run=NeedsFullLogin(exc))

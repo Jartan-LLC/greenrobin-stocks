@@ -1,15 +1,43 @@
-"""What a transfer step gives the run: its outcome, and whether the run goes on or stops.
+"""What a transfer step takes from the run and gives it back.
 
-The $1 deposit, the $1 withdrawal and the $1 internal transfer each return a
-:class:`Transferred`, and the run records each the same way: the step line, the reason line
-when there is one, then the stop or the failure its ``run`` gives.
+The $1 deposit, the $1 withdrawal and the $1 internal transfer each take a
+:class:`TransferContext` and return a :class:`Transferred`, and the run records each the same
+way: the step line, the reason line when there is one, then the stop or the failure its ``run``
+gives.
 """
 
 import enum
+from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import Decimal
 
-from greenrobin_stocks import FullLoginRequiredError
-from tests.integration.final_gate.output import Outcome
+from greenrobin_stocks import Client, FullLoginRequiredError
+from greenrobin_stocks._core.clock import Clock
+from tests.integration.final_gate.gate import Gate
+from tests.integration.final_gate.output import GateAccount, Outcome
+
+
+@dataclass(frozen=True)
+class TransferContext:
+    """What a transfer step uses of the run.
+
+    Attributes:
+        client: The run's client, every non-GET request through ``gate``.
+        gate: The approval gate.
+        account: The gate account, which the approval screens and the reason line show.
+        check_terminal: The run's first-arm check that its input is a terminal; it raises the
+            run's stop when it isn't.
+        cash_short: The run's check that settled cash covers an amount: why it doesn't, or
+            ``None`` when it does.
+        clock: The run's clock, for a read-back's wait.
+    """
+
+    client: Client
+    gate: Gate
+    account: GateAccount
+    check_terminal: Callable[[], None]
+    cash_short: Callable[[Decimal], str | None]
+    clock: Clock
 
 
 class GoesOn(enum.Enum):

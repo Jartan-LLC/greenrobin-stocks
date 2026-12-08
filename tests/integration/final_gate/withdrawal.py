@@ -16,7 +16,7 @@ transfers can't be read back, or the record isn't found or names no account in e
 As for the deposit, no value of a record reaches a step line.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Final
 
@@ -32,17 +32,21 @@ from tests.integration.final_gate.deposit import (
     transfer_error,
     transfer_link,
 )
-from tests.integration.final_gate.gate import Declined, Gate
+from tests.integration.final_gate.gate import Declined
 from tests.integration.final_gate.output import (
     DECLINED,
-    GateAccount,
     Outcome,
     error_kind,
     skipped,
 )
 from tests.integration.final_gate.safeguards import settled_cash
 from tests.integration.final_gate.steps import Step
-from tests.integration.final_gate.transfer_result import GoesOn, Stops, Transferred
+from tests.integration.final_gate.transfer_result import (
+    GoesOn,
+    Stops,
+    TransferContext,
+    Transferred,
+)
 
 WITHDRAWAL_AMOUNT: Final = Decimal(1)
 """The withdrawal's amount in dollars, which the library sends as ``amount=1``."""
@@ -100,23 +104,12 @@ def readback_outcome(record: BankTransfer, account_number: str) -> str:
     return ACCOUNT_MATCHES if all(number == account_number for number in named) else ACCOUNT_DIFFERS
 
 
-def run_withdrawal(
-    step: Step,
-    *,
-    client: Client,
-    gate: Gate,
-    account: GateAccount,
-    check_terminal: Callable[[], None],
-) -> Transferred:
+def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
     """Run the withdrawal step: read the links and the cash, withdraw once, read it back.
 
     Args:
         step: The withdrawal's row of the step table.
-        client: The run's client, every non-GET request through ``gate``.
-        gate: The approval gate.
-        account: The gate account, the account the money leaves, which the approval screen
-            and the reason line show.
-        check_terminal: The run's first-arm check that its input is a terminal.
+        context: The run's collaborators; its gate account is the account the money leaves.
 
     Returns:
         How the step ended. The withdrawal method is called at most once, whatever happens
@@ -125,10 +118,11 @@ def run_withdrawal(
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
+    client, gate, account = context.client, context.gate, context.account
     ready = _link_or_reason(client, account.number)
     if isinstance(ready, TransferSkip):
         return Transferred(skipped(ready.reason))
-    check_terminal()
+    context.check_terminal()
     try:
         with gate.armed(account.screen(step.name), resend=False):
             record = client.withdraw_funds_to_bank_account(

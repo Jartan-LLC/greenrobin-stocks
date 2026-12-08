@@ -196,6 +196,7 @@ from tests.integration.final_gate.transfer_result import (
     GoesOn,
     NeedsFullLogin,
     Stops,
+    TransferContext,
     Transferred,
 )
 from tests.integration.final_gate.watchlists import WatchlistSection
@@ -511,6 +512,13 @@ class _Run:
             XSP_QUANTITY_BUY: self._xsp_quantity_buy,
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
         }
+        self._transfers: dict[Step, Callable[[Step, TransferContext], Transferred]] = {
+            DEPOSIT: run_deposit,
+            WITHDRAWAL: run_withdrawal,
+            INTERNAL_TRANSFER: lambda step, context: run_internal_transfer(
+                step, context, to=self._second
+            ),
+        }
         self._spreads = SpreadSection(self, client=client, clock=clock)
         self._runners.update(self._spreads.runners())
         crypto = CryptoSection(self, client=client, gate=gate, pair=self._pair)
@@ -580,12 +588,8 @@ class _Run:
             self._at = step.name
             if step.section is Section.PRODUCT:
                 self._run_products(step)
-            elif step is DEPOSIT:
-                self._run_deposit(step)
-            elif step is WITHDRAWAL:
-                self._run_withdrawal(step)
-            elif step is INTERNAL_TRANSFER:
-                self._run_internal_transfer(step)
+            elif step in self._transfers:
+                self._end_transfer(step, self._transfers[step](step, self._transfer_context(step)))
             elif not self._run_step(step, self._runners[step]):
                 return
 
@@ -1494,38 +1498,15 @@ class _Run:
             self._failures.append(f"{FAILED_STEP}{step.name}")
         return checked.outcome
 
-    def _run_deposit(self, step: Step) -> None:
-        deposited = run_deposit(
-            step,
-            client=self._client,
-            gate=self._gate,
-            account=self.gate_account,
-            check_terminal=lambda: self.check_terminal(step),
+    def _transfer_context(self, step: Step) -> TransferContext:
+        return TransferContext(
+            self._client,
+            self._gate,
+            self.gate_account,
+            lambda: self.check_terminal(step),
+            self.cash_short,
+            self._clock,
         )
-        self._end_transfer(step, deposited)
-
-    def _run_withdrawal(self, step: Step) -> None:
-        withdrawn = run_withdrawal(
-            step,
-            client=self._client,
-            gate=self._gate,
-            account=self.gate_account,
-            check_terminal=lambda: self.check_terminal(step),
-        )
-        self._end_transfer(step, withdrawn)
-
-    def _run_internal_transfer(self, step: Step) -> None:
-        moved = run_internal_transfer(
-            step,
-            client=self._client,
-            gate=self._gate,
-            to=self._second,
-            account=self.gate_account,
-            cash_short=self.cash_short,
-            check_terminal=lambda: self.check_terminal(step),
-            clock=self._clock,
-        )
-        self._end_transfer(step, moved)
 
     def _end_transfer(self, step: Step, transferred: Transferred) -> None:
         """Record a transfer step's lines, then the stop or the failure it gives."""
