@@ -455,8 +455,8 @@ says which of these calls are not yet proven.
 ### Creating the keys
 
 The API credential is made in your crypto account's settings, so a crypto account comes first.
-Robinhood opens one when you sign its Crypto Customer Agreement; the app may ask you to sign it
-when you start your first crypto buy.
+If you have none, the app may ask you to sign its Crypto Customer Agreement when you start your
+first crypto buy.
 
 The snippet below saves a file holding the private key. Before running it, add two entries to
 your `.gitignore`: `*.crypto-api-keys.json`, and `.*.crypto-api-keys.json.*.tmp`, the temporary
@@ -486,7 +486,7 @@ with greenrobin_stocks.Client() as rh:
     rh.save_crypto_api_keys()
     print("Keys saved.")
     rh.get_crypto_api_account()
-    print("keys accepted")
+    print("Keys accepted.")
 ```
 
 If the snippet stops before it prints that the keys were saved, the private key is gone while
@@ -496,9 +496,9 @@ run the snippet again.
 If the first read raises `CryptoApiKeysRefusedError`:
 
 1. Check the machine's clock ([Errors](#errors)).
-2. If the clock is right, wait a minute and make the read once more, from the saved keys: on a
-   new `Client`, call `load_crypto_api_keys()`, then `get_crypto_api_account()`. Don't run the
-   snippet again for this: it would replace the saved file.
+2. If the clock is right, make the read once more, from the saved keys: on a new `Client`,
+   call `load_crypto_api_keys()`, then `get_crypto_api_account()`. Don't run the snippet again
+   for this: it would replace the saved file.
 3. If it is refused again, delete the credential and the [keys file](#the-keys-file), and run
    the snippet again.
 

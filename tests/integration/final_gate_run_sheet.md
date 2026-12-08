@@ -192,8 +192,8 @@ The gates run in this order:
    crypto-section-alone run (`--only crypto`) gives the no crypto account check (#90: a crypto
    order with no crypto account raises before anything is sent) its live proof: the step line
    reads `no crypto account check: raised before sending`.
-2. Then the owner opens the crypto account: Robinhood opens one when its Crypto Customer
-   Agreement is signed, and the app may ask for that at the start of a first crypto buy.
+2. Then the owner opens the crypto account. On 2026-12-01, with none yet, the app asked for its
+   Crypto Customer Agreement at the start of a first BTC buy.
 3. Then the full final gate runs, once the crypto account exists. Its crypto section finds the
    account and places the crypto orders.
 

@@ -48,6 +48,7 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def answer_account(request: httpx2.Request) -> httpx2.Response:
     assert str(request.url) == OFFICIAL_HOST + ACCOUNT_PATH
+    assert request.headers["x-api-key"] == API_KEY
     return httpx2.Response(
         200,
         json={
@@ -87,7 +88,7 @@ def test_the_snippet_saves_both_keys_and_prints_neither_the_private_key_nor_the_
     assert saved["private_key"] not in printed
     assert saved["private_key"].rstrip("=") not in printed
     assert PLANTED_ACCOUNT_NUMBER not in printed
-    assert printed.splitlines()[-1] == "keys accepted"
+    assert printed.splitlines()[-1] == "Keys accepted."
     # The one key printed is the public key of the saved private key
     (public,) = re.findall(r"^Public key: (\S+)$", printed, re.MULTILINE)
     seed = base64.b64decode(saved["private_key"])
@@ -107,3 +108,22 @@ def test_the_saved_keys_load_back_and_the_file_is_private(
         client.close()
     if sys.platform != "win32":
         assert (home / KEY_FILE).stat().st_mode & 0o777 == 0o600
+
+
+def test_the_read_made_again_from_the_saved_keys_reads_the_account(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the keys the snippet saved
+    for http in run_snippet(monkeypatch):
+        http.close()
+
+    # WHEN a new client loads them and reads the account, as the refusal recovery says
+    client = greenrobin_stocks.Client()
+    try:
+        client.load_crypto_api_keys()
+        account = client.get_crypto_api_account()
+    finally:
+        client.close()
+
+    # THEN the read, signed with the saved API key, gives the account
+    assert account.account_number == PLANTED_ACCOUNT_NUMBER
