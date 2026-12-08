@@ -53,6 +53,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_CRYPTO_PAIR,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_CRYPTO_SMALLEST,
+    FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_READ_OUTCOMES,
     FINAL_GATE_REASON,
     FINAL_GATE_RESTING_KEYS,
@@ -73,6 +74,7 @@ from tests.integration.final_gate_offline import (
     placed,
     refusal,
     with_gate,
+    with_transfer_gate,
 )
 
 pytestmark = pytest.mark.unit
@@ -674,7 +676,8 @@ def full_run(
         scenario_factory,
         APPROVE * FULL_RUN_APPROVALS,
         crypto_only=False,
-        accounts=with_gate(type="cash", effective_option_level="option_level_2"),
+        accounts=with_transfer_gate(type="cash", effective_option_level="option_level_2"),
+        named_account=FINAL_GATE_GATE_NUMBER,
         bank_links=[FINAL_GATE_BANK_LINK],
         **overrides,
     )
@@ -794,7 +797,8 @@ def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
     ran = start(
         final_gate_setup,
         final_gate_scenario,
-        accounts=with_gate(type="cash", effective_option_level="option_level_2"),
+        accounts=with_transfer_gate(type="cash", effective_option_level="option_level_2"),
+        named_account=FINAL_GATE_GATE_NUMBER,
         bank_links=[FINAL_GATE_BANK_LINK],
         **overrides,
     )

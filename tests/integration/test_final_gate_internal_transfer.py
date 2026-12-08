@@ -22,12 +22,14 @@ from tests.integration.final_gate.confirmation import TRANSFERS_PREFIX
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.internal_transfer import (
     CHECK_HISTORY,
+    DEFAULT_DEACTIVATED,
+    DEFAULT_IS_GATE,
+    DEFAULT_NOT_INDIVIDUAL,
     DEFAULT_WHY,
     HISTORY_UNREADABLE,
-    NO_SECOND_ACCOUNT,
+    NO_SINGLE_DEFAULT,
     NOT_GATE_TO_SECOND,
     NOT_ONE_DOLLAR,
-    OTHER_WHY,
     READ_BACK_SECONDS,
     listing_labels,
     second_account,
@@ -37,6 +39,7 @@ from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INTERNAL_TRANSFER, POLL_SECONDS, GateSection
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
+    FINAL_GATE_TRANSFER_ACCOUNTS,
     FinalGateAccount,
     FinalGateFactory,
     FinalGateRefusal,
@@ -52,6 +55,7 @@ from tests.integration.test_final_gate_crypto import full_run
 pytestmark = pytest.mark.unit
 
 GATE = "5QR42257"
+TRANSFER_ACCOUNTS = FINAL_GATE_TRANSFER_ACCOUNTS
 TRANSFERS_ONLY = selecting({GateSection.TRANSFERS}, "--only")
 
 
@@ -77,40 +81,42 @@ def test_the_listings_default_receives_the_transfer_when_it_passes_the_check() -
 
     found = second_account(listed, GATE)
 
-    assert found is not None
+    assert not isinstance(found, str)
     assert (found.number, found.label, found.why) == ("5QR71113", "A2", DEFAULT_WHY)
 
 
 @pytest.mark.parametrize(
-    "default",
+    ("default", "reason"),
     [
-        pytest.param({"account_number": GATE}, id="the-default-is-the-gate-account"),
-        pytest.param({"brokerage_account_type": "ira_roth"}, id="the-default-is-an-ira"),
-        pytest.param({"brokerage_account_type": "joint"}, id="the-default-is-joint"),
-        pytest.param({"deactivated": True}, id="the-default-is-deactivated"),
+        pytest.param({"account_number": GATE}, DEFAULT_IS_GATE, id="the-default-is-the-gate"),
+        pytest.param({"brokerage_account_type": "ira_roth"}, DEFAULT_NOT_INDIVIDUAL, id="an-ira"),
+        pytest.param({"brokerage_account_type": "joint"}, DEFAULT_NOT_INDIVIDUAL, id="joint"),
+        pytest.param({"deactivated": True}, DEFAULT_DEACTIVATED, id="deactivated"),
     ],
 )
-def test_otherwise_the_first_other_passing_account_receives_it(default: dict[str, Any]) -> None:
+def test_a_default_that_doesnt_qualify_sends_to_no_other_account(
+    default: dict[str, Any], reason: str
+) -> None:
+    # Another individual account is listed, but only the default may receive the transfer
     fields = {"account_number": "5QR00001", "is_default": True, **default}
     number = str(fields.pop("account_number"))
+    listed = [account(number, **fields), account(GATE), account("5QR00004")]
+
+    assert second_account(listed, GATE) == reason
+
+
+@pytest.mark.parametrize(
+    "defaults",
+    [pytest.param((False, False), id="none"), pytest.param((True, True), id="two")],
+)
+def test_without_a_single_default_no_account_receives_it(defaults: tuple[bool, bool]) -> None:
     listed = [
-        account(number, **fields),
-        account("5QR00002", deactivated=True),
+        account("5QR00001", is_default=defaults[0]),
         account(GATE),
-        account("5QR00003", brokerage_account_type="ira_traditional"),
-        account("5QR00004"),
+        account("5QR00004", is_default=defaults[1]),
     ]
 
-    found = second_account(listed, GATE)
-
-    assert found is not None
-    assert (found.number, found.label, found.why) == ("5QR00004", "A4", OTHER_WHY)
-
-
-def test_without_a_passing_account_none_receives_it() -> None:
-    listed = [account(GATE, is_default=True), account("5QR00009", brokerage_account_type="joint")]
-
-    assert second_account(listed, GATE) is None
+    assert second_account(listed, GATE) == NO_SINGLE_DEFAULT
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,6 +127,8 @@ class Ran(FinalGateRun):
 def start(
     setup_factory: FinalGateFactory, scenario_factory: FinalGateScenarioFactory, **overrides: Any
 ) -> Ran:
+    overrides.setdefault("accounts", TRANSFER_ACCOUNTS)
+    overrides.setdefault("named_account", GATE)
     scenario = scenario_factory(**overrides)
     arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
     setup = setup_factory("", confirm="no")
@@ -131,27 +139,22 @@ def start(
 def test_the_confirmation_names_the_second_account_by_its_label_never_its_number(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
-    # GIVEN the default listing: the gate account is the default, so the first other
-    # individual account, A0, receives the transfer
+    # GIVEN the transfer listing: the gate account is named, and the default, A0, receives it
     ran = start(final_gate_setup, final_gate_scenario)
 
-    assert f"$1 internal transfer to: A0 ({OTHER_WHY})" in ran.confirmation
+    assert f"$1 internal transfer to: A0 ({DEFAULT_WHY})" in ran.confirmation
     assert not any(other.number in line for other in FINAL_GATE_ACCOUNTS for line in ran.lines)
 
 
 def test_without_a_second_individual_account_the_confirmation_says_so(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    accounts = (
-        dataclasses.replace(first, brokerage_account_type="ira_roth"),
-        gate,
-        dataclasses.replace(last, brokerage_account_type="joint"),
-    )
+    first, gate, last = TRANSFER_ACCOUNTS
+    accounts = (dataclasses.replace(first, brokerage_account_type="ira_roth"), gate, last)
 
     ran = start(final_gate_setup, final_gate_scenario, accounts=accounts)
 
-    assert "$1 internal transfer to: none (no second individual account)" in ran.confirmation
+    assert f"$1 internal transfer to: none ({DEFAULT_NOT_INDIVIDUAL})" in ran.confirmation
 
 
 def test_without_the_transfers_section_the_confirmation_names_no_second_account(
@@ -190,12 +193,8 @@ def test_with_ten_internal_transfers_today_and_no_second_account_the_run_goes_on
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
     # GIVEN no second individual account, so the internal transfer would only skip
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    accounts = (
-        dataclasses.replace(first, brokerage_account_type="ira_roth"),
-        gate,
-        dataclasses.replace(last, brokerage_account_type="joint"),
-    )
+    first, gate, last = TRANSFER_ACCOUNTS
+    accounts = (dataclasses.replace(first, brokerage_account_type="ira_roth"), gate, last)
 
     ran = start(
         final_gate_setup,
@@ -205,7 +204,7 @@ def test_with_ten_internal_transfers_today_and_no_second_account_the_run_goes_on
     )
 
     assert ran.lines[0].startswith("account reads: ")
-    assert "$1 internal transfer to: none (no second individual account)" in ran.confirmation
+    assert f"$1 internal transfer to: none ({DEFAULT_NOT_INDIVIDUAL})" in ran.confirmation
 
 
 def test_yesterdays_and_other_transfers_dont_count(
@@ -242,12 +241,11 @@ def test_a_failed_transfer_history_read_stops_the_run_at_the_account_reads(
 @pytest.mark.parametrize(
     "accounts",
     [
-        pytest.param(FINAL_GATE_ACCOUNTS, id="with-a-second-account"),
+        pytest.param(TRANSFER_ACCOUNTS, id="with-a-second-account"),
         pytest.param(
             (
-                dataclasses.replace(FINAL_GATE_ACCOUNTS[0], brokerage_account_type="ira_roth"),
-                FINAL_GATE_ACCOUNTS[1],
-                dataclasses.replace(FINAL_GATE_ACCOUNTS[2], brokerage_account_type="joint"),
+                dataclasses.replace(TRANSFER_ACCOUNTS[0], brokerage_account_type="ira_roth"),
+                *TRANSFER_ACCOUNTS[1:],
             ),
             id="without-one",
         ),
@@ -306,12 +304,8 @@ def test_without_a_second_account_a_failed_history_read_is_the_screens_not_read_
     words: str,
 ) -> None:
     # GIVEN no second individual account, so no internal transfer can run
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    accounts = (
-        dataclasses.replace(first, brokerage_account_type="ira_roth"),
-        gate,
-        dataclasses.replace(last, brokerage_account_type="joint"),
-    )
+    first, gate, last = TRANSFER_ACCOUNTS
+    accounts = (dataclasses.replace(first, brokerage_account_type="ira_roth"), gate, last)
 
     ran = start(final_gate_setup, final_gate_scenario, accounts=accounts, unified_transfers=history)
 
@@ -343,9 +337,9 @@ def test_the_confirmation_lists_todays_dollar_internal_transfer_by_its_labels(
 
 
 APPROVE_BOTH = f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n"
-SECOND = FINAL_GATE_ACCOUNTS[0]
-"""The default listing's second account: the first other individual account, ``A0``."""
-SECOND_NOTE = f"to: A0 ({OTHER_WHY})"
+SECOND = TRANSFER_ACCOUNTS[0]
+"""The transfer listing's second account: its default, ``A0``."""
+SECOND_NOTE = f"to: A0 ({DEFAULT_WHY})"
 COMPLETED = "sent, read back, state completed"
 PLANTED = "PLANTED-internal-value-qz"
 
@@ -358,6 +352,8 @@ def transfer(
 ) -> tuple[Ran, Ended]:
     """Run the transfers section alone, no bank link, so the internal transfer is its one step
     with a screen."""
+    overrides.setdefault("accounts", TRANSFER_ACCOUNTS)
+    overrides.setdefault("named_account", GATE)
     scenario = scenario_factory(**overrides)
     arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
     setup = setup_factory(typed, confirm=APPROVAL_WORD)
@@ -395,16 +391,20 @@ def test_an_approved_transfer_sends_both_posts_once_and_reads_its_record_back_co
     assert ended.code == 0
 
 
-def test_the_screens_name_a_second_account_that_isnt_the_default_by_its_label(
+def test_the_screens_name_the_default_by_its_label_wherever_it_is_listed(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    accounts = (dataclasses.replace(first, deactivated=True), gate, last)
+    first, gate, last = TRANSFER_ACCOUNTS
+    accounts = (
+        dataclasses.replace(first, is_default=False),
+        gate,
+        dataclasses.replace(last, is_default=True),
+    )
 
     ran, _ = transfer(final_gate_setup, final_gate_scenario, accounts=accounts)
 
     screens = [s for s in ran.screens if f"step: {INTERNAL_TRANSFER.name}" in s]
-    assert [f"to: A2 ({OTHER_WHY})" in s for s in screens] == [True, True]
+    assert [f"to: A2 ({DEFAULT_WHY})" in s for s in screens] == [True, True]
     assert "{A2}" in "\n".join(screens[0])
     assert ran.outcome(INTERNAL_TRANSFER.name) == COMPLETED
 
@@ -415,22 +415,19 @@ def test_the_screens_name_a_second_account_that_isnt_the_default_by_its_label(
         pytest.param(
             {
                 "accounts": (
-                    dataclasses.replace(SECOND, brokerage_account_type="joint"),
-                    *FINAL_GATE_ACCOUNTS[1:2],
-                    dataclasses.replace(FINAL_GATE_ACCOUNTS[2], deactivated=True),
+                    dataclasses.replace(SECOND, deactivated=True),
+                    *TRANSFER_ACCOUNTS[1:],
                 )
             },
-            f"skipped, {NO_SECOND_ACCOUNT}",
-            id="no-second-account",
+            f"skipped, {DEFAULT_DEACTIVATED}",
+            id="the-default-is-deactivated",
         ),
         pytest.param(
             {
                 "accounts": (
                     SECOND,
-                    dataclasses.replace(
-                        FINAL_GATE_ACCOUNTS[1], cash="0.50", unsettled_funds="0.00"
-                    ),
-                    FINAL_GATE_ACCOUNTS[2],
+                    dataclasses.replace(TRANSFER_ACCOUNTS[1], cash="0.50", unsettled_funds="0.00"),
+                    TRANSFER_ACCOUNTS[2],
                 )
             },
             "skipped, settled cash short",
@@ -863,7 +860,7 @@ def test_a_ctrl_c_once_the_transfer_is_approved_says_money_may_have_moved(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # GIVEN a Ctrl-C while the approved create request is being sent
-    scenario = final_gate_scenario()
+    scenario = final_gate_scenario(accounts=TRANSFER_ACCOUNTS, named_account=GATE)
     answer = http.handle
 
     def interrupt_create(request: httpx2.Request) -> httpx2.Response:

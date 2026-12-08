@@ -67,7 +67,7 @@ from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSect
 from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
 from tests.integration.final_gate.internal_transfer import (
-    NO_SECOND_ACCOUNT,
+    NO_SINGLE_DEFAULT,
     SecondAccount,
     listing_labels,
     run_internal_transfer,
@@ -471,7 +471,7 @@ class _Run:
         self._number = ""
         self._numbers: tuple[str, ...] = ()
         self._accounts: Sequence[Account] = ()
-        self._second: SecondAccount | None = None
+        self._second: SecondAccount | str = NO_SINGLE_DEFAULT
         # None when the transfers section doesn't run.
         self._history: _HistoryRecords | _HistoryNotRead | None = None
         self._others: Mapping[str, str] = {}
@@ -681,7 +681,7 @@ class _Run:
         bank transfers read. With one, a failed read stops the run, since the count can't be
         made, and so do :data:`INTERNAL_TRANSFERS_A_DAY` made today.
         """
-        if self._second is None:
+        if not isinstance(self._second, SecondAccount):
             return
         if isinstance(history, _HistoryNotRead):
             raise _Stop(ACCOUNT_READS.name, error_kind(history.error))
@@ -798,7 +798,7 @@ class _Run:
 
     def _internal_to(self) -> str:
         found = self._second
-        return f"none ({NO_SECOND_ACCOUNT})" if found is None else found.described
+        return f"none ({found})" if isinstance(found, str) else found.described
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:
 

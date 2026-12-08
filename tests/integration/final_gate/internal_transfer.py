@@ -54,8 +54,10 @@ from tests.integration.final_gate.transfer_result import (
 
 INDIVIDUAL: Final = "individual"
 DEFAULT_WHY: Final = "the listing's default"
-OTHER_WHY: Final = "the first other individual account"
-NO_SECOND_ACCOUNT: Final = "no second individual account"
+NO_SINGLE_DEFAULT: Final = "no single default account"
+DEFAULT_IS_GATE: Final = "the default account is the gate account"
+DEFAULT_NOT_INDIVIDUAL: Final = "the default account isn't individual"
+DEFAULT_DEACTIVATED: Final = "the default account is deactivated"
 NOT_GATE_TO_SECOND: Final = (
     "the transfer's record doesn't name the gate account as sender "
     "and the second account as receiver"
@@ -86,7 +88,7 @@ class SecondAccount:
     Attributes:
         number: Its account number, sent but never shown.
         label: Its listing label, ``A<n>``.
-        why: Why it was chosen: :data:`DEFAULT_WHY` or :data:`OTHER_WHY`.
+        why: Why it was chosen: :data:`DEFAULT_WHY`.
     """
 
     number: str
@@ -115,52 +117,45 @@ def listing_labels(accounts: Sequence[Account]) -> Mapping[str, str]:
     }
 
 
-def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccount | None:
-    """Choose the account the internal transfer sends to.
+def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccount | str:
+    """Choose the account the internal transfer sends to: the login's default account.
+
+    Only the default may receive it, since the owner can tell it apart in the app (the account
+    it opens on, and the one the bank transfers record) without the tool printing a number.
 
     Args:
         accounts: The login's accounts, in ``get_all_accounts()``'s order.
         gate_number: The gate account's number.
 
     Returns:
-        The listing's default when it passes the check (an account other than the gate
-        account, ``individual``, not deactivated), else the first listed account that does;
-        ``None`` when none does.
+        The listing's one default account when it isn't the gate account, is ``individual``
+        and isn't deactivated; else why not: :data:`NO_SINGLE_DEFAULT`,
+        :data:`DEFAULT_IS_GATE`, :data:`DEFAULT_NOT_INDIVIDUAL` or :data:`DEFAULT_DEACTIVATED`.
     """
-    labels = listing_labels(accounts)
-
-    def chosen(account: Account, why: str) -> SecondAccount | None:
-        """``account`` as the second account when it passes the check, else ``None``."""
-        number = account.account_number
-        if (
-            not number
-            or number == gate_number
-            or account.brokerage_account_type != INDIVIDUAL
-            or account.deactivated is True
-        ):
-            return None
-        return SecondAccount(number, labels[number], why)
-
     defaults = [account for account in accounts if account.is_default is True]
-    if len(defaults) == 1 and (default := chosen(defaults[0], DEFAULT_WHY)) is not None:
-        return default
-    for account in accounts:
-        other = chosen(account, OTHER_WHY)
-        if other is not None:
-            return other
-    return None
+    number = defaults[0].account_number if len(defaults) == 1 else None
+    if not number:
+        return NO_SINGLE_DEFAULT
+    default = defaults[0]
+    if number == gate_number:
+        return DEFAULT_IS_GATE
+    if default.brokerage_account_type != INDIVIDUAL:
+        return DEFAULT_NOT_INDIVIDUAL
+    if default.deactivated is True:
+        return DEFAULT_DEACTIVATED
+    return SecondAccount(number, listing_labels(accounts)[number], DEFAULT_WHY)
 
 
 def run_internal_transfer(
-    step: Step, context: TransferContext, *, to: SecondAccount | None
+    step: Step, context: TransferContext, *, to: SecondAccount | str
 ) -> Transferred:
     """Run the internal transfer step: $1 to the second account, then its record read back.
 
     Args:
         step: The internal transfer's row of the step table.
         context: The run's collaborators; its gate account is the account the $1 leaves.
-        to: The account the $1 goes to, as :func:`second_account` chose it; ``None`` when
-            none passes its check.
+        to: The account the $1 goes to, as :func:`second_account` chose it, or why no account
+            receives it.
 
     Returns:
         How the step ended. The transfer method is called at most once, whatever happens.
@@ -171,8 +166,8 @@ def run_internal_transfer(
             :class:`NeedsFullLogin` instead, so its line says the $1 was sent.
     """
     client, gate, account = context.client, context.gate, context.account
-    if to is None:
-        return Transferred(skipped(NO_SECOND_ACCOUNT))
+    if isinstance(to, str):
+        return Transferred(skipped(to))
     short = context.cash_short(AMOUNT)
     if short is not None:
         return Transferred(skipped(short))

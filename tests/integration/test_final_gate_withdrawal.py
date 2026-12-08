@@ -39,6 +39,8 @@ from tests.integration.final_gate.withdrawal import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
+    FINAL_GATE_GATE_NUMBER,
+    FINAL_GATE_TRANSFER_ACCOUNTS,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_WITHDRAWAL_ID,
     FinalGateDepositReply,
@@ -213,7 +215,12 @@ def test_a_failed_withdrawal_is_sent_once_and_only_a_refusal_counts_as_run(  # n
     reason: str | None,
     proven: bool,
 ) -> None:
-    scenario = final_gate_scenario(bank_links=[FINAL_GATE_BANK_LINK], withdrawal_reply=reply)
+    scenario = final_gate_scenario(
+        accounts=FINAL_GATE_TRANSFER_ACCOUNTS,
+        named_account=FINAL_GATE_GATE_NUMBER,
+        bank_links=[FINAL_GATE_BANK_LINK],
+        withdrawal_reply=reply,
+    )
     arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
     setup = final_gate_setup(DECLINE_DEPOSIT_THEN_APPROVE, confirm=APPROVAL_WORD)
 

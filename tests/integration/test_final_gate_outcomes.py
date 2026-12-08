@@ -29,7 +29,9 @@ from tests.integration.final_gate.steps import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_QUOTE,
+    FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_READ_OUTCOMES,
+    FINAL_GATE_TRANSFER_ACCOUNTS,
     FinalGateFactory,
     FinalGateRun,
     FinalGateScenarioFactory,
@@ -238,6 +240,8 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
     write_key_file(tmp_path)
     answer_refused_then(http, refresh=refresh_answer())
     scenario = final_gate_scenario(
+        accounts=FINAL_GATE_TRANSFER_ACCOUNTS,
+        named_account=FINAL_GATE_GATE_NUMBER,
         crypto_account=True,
         crypto_quote=FINAL_GATE_CRYPTO_QUOTE,
         bank_links=[FINAL_GATE_BANK_LINK],

@@ -62,12 +62,14 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_FRACTIONAL,
+    FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_OPTION_ID,
     FINAL_GATE_REASON,
     FINAL_GATE_RESTING_KEYS,
     FINAL_GATE_SESSION_DIR,
     FINAL_GATE_SPREAD_KEYS,
     FINAL_GATE_STOCK,
+    FINAL_GATE_TRANSFER_ACCOUNTS,
     FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_ID,
     FINAL_GATE_XSP_KEYS,
@@ -210,12 +212,24 @@ def test_a_failed_or_unknown_account_read_stops_with_nothing_sent(
 
 
 @pytest.mark.parametrize(
-    ("named", "gate", "links"),
+    ("named", "gate", "links", "accounts"),
     [
-        # The scenario's bank transfer records name the default account, so only the default
-        # gate account runs the transfers
-        pytest.param(None, FINAL_GATE_ACCOUNTS[1], [FINAL_GATE_BANK_LINK], id="default"),
-        pytest.param(FINAL_GATE_ACCOUNTS[2].number, FINAL_GATE_ACCOUNTS[2], [], id="named"),
+        # The internal transfer goes to the listing's default, so the transfers run with the
+        # default A0 and the gate account named
+        pytest.param(
+            FINAL_GATE_GATE_NUMBER,
+            FINAL_GATE_TRANSFER_ACCOUNTS[1],
+            [FINAL_GATE_BANK_LINK],
+            FINAL_GATE_TRANSFER_ACCOUNTS,
+            id="transfers",
+        ),
+        pytest.param(
+            FINAL_GATE_ACCOUNTS[2].number,
+            FINAL_GATE_ACCOUNTS[2],
+            [],
+            FINAL_GATE_ACCOUNTS,
+            id="named",
+        ),
     ],
 )
 def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_orders(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
@@ -225,11 +239,12 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
     named: str | None,
     gate: FinalGateAccount,
     links: list[Mapping[str, object]],
+    accounts: tuple[FinalGateAccount, ...],
 ) -> None:
-    # GIVEN the default listing: the default second, each account with its own records, and
-    # for the default gate account a bank link, so the transfers run too
-    scenario = final_gate_scenario(bank_links=links)
-    arguments = dataclasses.replace(scenario.arguments, account_number=named)
+    # GIVEN a listing of three accounts, each with its own records, the gate account named, and
+    # for the transfers case a bank link, so the transfers run too
+    scenario = final_gate_scenario(bank_links=links, accounts=accounts, named_account=named)
+    arguments = scenario.arguments
     setup = final_gate_setup(APPROVE_ALL)
 
     # WHEN the run goes through every step
@@ -255,7 +270,7 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
         if str(call.request.url).split("?", 1)[0] in INTERNAL_TRANSFER_URLS
     ]
     assert [request.method for request in internal] == (["GET", "POST", "POST"] if links else [])
-    others = [account.number for account in FINAL_GATE_ACCOUNTS if account is not gate]
+    others = [account.number for account in FINAL_GATE_ACCOUNTS if account.number != gate.number]
     for call in http.calls:
         if call.request in named_two or call.request in internal:
             continue
@@ -1698,6 +1713,8 @@ def test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run(
     WatchlistServer(http, duplicate=named).install(monkeypatch)
     write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
     scenario = final_gate_scenario(
+        accounts=FINAL_GATE_TRANSFER_ACCOUNTS,
+        named_account=FINAL_GATE_GATE_NUMBER,
         bank_links=[FINAL_GATE_BANK_LINK],
         crypto_account=True,
         crypto_quote=FINAL_GATE_CRYPTO_QUOTE,

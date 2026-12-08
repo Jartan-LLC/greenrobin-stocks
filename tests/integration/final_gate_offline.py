@@ -520,6 +520,7 @@ class FinalGateScenarioFactory(Protocol):
         self,
         *,
         accounts: Sequence[FinalGateAccount] = FINAL_GATE_ACCOUNTS,
+        named_account: str | None = None,
         listing: FinalGateRefusal | None = None,
         day_trades: FinalGateRefusal | None = None,
         positions: Sequence[Mapping[str, object]] | None = None,
@@ -562,6 +563,8 @@ class FinalGateScenarioFactory(Protocol):
         The keywords Args leaves out each set what they name.
 
         Args:
+            named_account: The gate account's number, which the run is told with ``--account``,
+                so the listing's default can be another account; the default when ``None``.
             quotes: A symbol's bid and ask, a refusal for its quote reads, or ``None``: its
                 instrument is found once, then no more, so the run's lookup finds it and the
                 quote read's own lookup raises ``UnknownSymbolError``.
@@ -674,6 +677,22 @@ def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
     return (first, dataclasses.replace(gate, **changes), last)
 
 
+FINAL_GATE_TRANSFER_ACCOUNTS: tuple[FinalGateAccount, ...] = (
+    dataclasses.replace(FINAL_GATE_ACCOUNTS[0], is_default=True),
+    dataclasses.replace(FINAL_GATE_ACCOUNTS[1], is_default=False),
+    FINAL_GATE_ACCOUNTS[2],
+)
+"""The listing a run that sends the internal transfer uses: A0 is the default, which receives
+it, and the gate account, A1, is named with ``--account``."""
+FINAL_GATE_GATE_NUMBER = FINAL_GATE_ACCOUNTS[1].number
+
+
+def with_transfer_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
+    """The transfer listing with the gate account, its second, changed."""
+    first, gate, last = FINAL_GATE_TRANSFER_ACCOUNTS
+    return (first, dataclasses.replace(gate, **changes), last)
+
+
 def refusal(field: str, status: int = 400) -> FinalGateRefusal:
     """A refusal whose body holds, under ``field``, the planted reason and the gate's number."""
     return FinalGateRefusal(
@@ -760,11 +779,17 @@ def _final_gate_iso(clock_now: float, offset: int) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _final_gate_default(listed: Sequence[FinalGateAccount]) -> str:
+    """The number of the account the listing marks as default, or ``""``."""
+    return next((account.number for account in listed if account.is_default is True), "")
+
+
 def _final_gate_accounts(  # noqa: PLR0913 -- the account answers a scenario varies
     http: HttpMock,
     listed: Sequence[FinalGateAccount],
     instrument_ids: Mapping[str, str],
     *,
+    named_account: str | None,
     listing: FinalGateRefusal | None,
     day_trades: FinalGateRefusal | None,
     positions: Sequence[Mapping[str, object]] | None,
@@ -788,7 +813,7 @@ def _final_gate_accounts(  # noqa: PLR0913 -- the account answers a scenario var
     ]
     listing_answer = listing or {"results": entries, "next": None}
     _final_gate_reply(http, "GET", f"{API}/accounts/", listing_answer)
-    gate_number = next((account.number for account in listed if account.is_default is True), "")
+    gate_number = named_account or _final_gate_default(listed)
     for account, entry in zip(listed, entries, strict=True):
         is_gate = account.number == gate_number
         planted += _final_gate_account(
@@ -1464,6 +1489,7 @@ def final_gate_scenario(
     def make(  # noqa: PLR0913 -- the factory's keywords
         *,
         accounts: Sequence[FinalGateAccount] = FINAL_GATE_ACCOUNTS,
+        named_account: str | None = None,
         listing: FinalGateRefusal | None = None,
         day_trades: FinalGateRefusal | None = None,
         positions: Sequence[Mapping[str, object]] | None = None,
@@ -1515,6 +1541,7 @@ def final_gate_scenario(
                 http,
                 listed,
                 instrument_ids,
+                named_account=named_account,
                 listing=listing,
                 day_trades=day_trades,
                 positions=positions,
@@ -1540,7 +1567,7 @@ def final_gate_scenario(
             before_cancel=before_cancel or {},
             order_reads=order_reads or {},
         )
-        gate_number = next((account.number for account in listed if account.is_default is True), "")
+        gate_number = named_account or _final_gate_default(listed)
         answers_by_direction, transfer_planted = _final_gate_transfers(
             http,
             gate_number,
@@ -1582,6 +1609,7 @@ def final_gate_scenario(
             xsp_option_id=FINAL_GATE_XSP_ID,
             xsp_spread_option_id=FINAL_GATE_XSP_SPREAD_ID,
             crypto_pair=FINAL_GATE_CRYPTO_PAIR,
+            account_number=named_account,
             selection=selecting(sections, SCENARIO_SECTIONS),
         )
         planted += order_ids.values()

@@ -35,8 +35,9 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
    `account_id` routes the money; with the link's own account, it proves only that Robinhood
    accepts the form, so the tool skips it. The withdrawal also needs $1 of the gate account's
    cash both available for withdrawal and settled. The $1 internal transfer needs the gate
-   account itself of type `individual`, a second listed account of type `individual` that
-   isn't deactivated, and $1 of settled cash on the gate account; it needs no bank link.
+   account itself of type `individual`, named with `--account`, the login's default account of
+   type `individual`, not deactivated and other than the gate account, and $1 of settled cash on
+   the gate account; it needs no bank link.
 4. Check the account can cover the steps:
    - Each buy needs settled cash that covers the most it can cost, read just before it;
      otherwise it is skipped.
@@ -128,16 +129,18 @@ transfer was made today.
 
 When the transfers section runs, `$1 internal transfer to:` names the account the $1 internal
 transfer sends to by its listing label, `A<n>`: the account's place in the login's account
-listing, counting from `A0`. An account qualifies when it isn't the gate account, is of type
-`individual` and isn't deactivated. It is the listing's default when the login has one default
-account and it qualifies, else the first listed account that qualifies, and reads `none (no
-second individual account)` when none does. The transfers line lists the day's $1 bank transfers
-by direction and state, then its $1 internal transfers by state and the two accounts' labels
-(`unlisted` for an account the listing doesn't hold). The day is the New York day the run falls
-in, counted generously: from 04:00 UTC on that date for 25 hours. When the bank transfers or the
-transfer history can't be read, the line reads `not read, <exception type>, status <n>`; with a
-second account to send the internal transfer to, a failed history read stops the run at the
-account reads instead.
+listing, counting from `A0`. It is always the login's default account, the one the app opens on
+and the one the bank transfers record, when that account isn't the gate account, is of type
+`individual` and isn't deactivated; so a run that sends it names its gate account with
+`--account`. Otherwise the line reads `none (<reason>)`: `no single default account`, `the
+default account is the gate account`, `the default account isn't individual` or `the default
+account is deactivated`. The transfers line lists the day's $1 bank transfers by direction and
+state, then its $1 internal transfers by state and the two accounts' labels (`unlisted` for an
+account the listing doesn't hold). The day is the New York day the run falls in, counted
+generously: from 04:00 UTC on that date for 25 hours. When the bank transfers or the transfer
+history can't be read, the line reads `not read, <exception type>, status <n>`; with a second
+account to send the internal transfer to, a failed history read stops the run at the account
+reads instead.
 
 Check before typing `approve`:
 
@@ -148,9 +151,9 @@ Check before typing `approve`:
   contract meets shows `none` with the reason, and the steps that need it are skipped.
 - Today's $1 transfers. If an earlier run sent one, decline that transfer's screen this run,
   or leave the transfers out with `--only`.
-- The `$1 internal transfer to: A<n>` line, when the transfers section runs: `A<n>` is the
-  account's place in the login's account listing, `A0` the listing's first. Check that it is
-  the account you mean the $1 to reach.
+- The `$1 internal transfer to: A<n>` line, when the transfers section runs: the $1 goes to the
+  login's default account, the one the app opens on. Check that it is the account you mean the
+  $1 to reach.
 - The legs of the SPX debit spread at $3.05, when the option orders run. Its order may cost up
   to $305 (`SCHEDULE_COST_CAP`), the one order above $100, and a full run needs about $310
   settled.
@@ -671,9 +674,10 @@ only when no order of the run is still open and every round trip is sold back.
   - Purpose: confirms that Robinhood moves cash between two of the login's accounts, from
     the account sent as `from_account_number` to the one sent as `to_account_number`.
   - Safeguard:
-    - The second account is the one the confirmation screen names, `A<n>`, its place in the
-      account listing; without one, `skipped, no second individual account`. Settled cash on
-      the gate account must cover $1; otherwise `skipped, settled cash short`.
+    - The second account is the login's default account, which the confirmation screen names
+      as `A<n>`, its place in the account listing; when the default doesn't qualify, `skipped,
+      <reason>` with the confirmation line's reason. Settled cash on the gate account must cover
+      $1; otherwise `skipped, settled cash short`.
     - The library reads the listing, the accounts offered for transfers and Robinhood's
       validation of the transfer, then sends two POSTs with the same body. Each POST shows on
       a screen of its own, with the line `to: A<n> (<why that account>)`, the gate account as
