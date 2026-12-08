@@ -77,6 +77,17 @@ class SpreadLegs(enum.Enum):
     """SPX's two legs of the spread at $3.05."""
 
 
+class SpreadOrder(enum.Enum):
+    """Where a spread step stands to the on-tick control, which the others may wait on."""
+
+    ALONE = "alone"
+    """It runs on its own rules."""
+    CONTROL = "control"
+    """It is the control: the steps after it wait on its answer."""
+    AFTER_CONTROL = "after control"
+    """It runs only once the control answered."""
+
+
 NetPrice = Callable[
     [Quote, OptionInstrument, OptionInstrument, OptionTickSchedule | None], Decimal | str
 ]
@@ -124,8 +135,7 @@ class SpreadRule:
         rejection_answers: Whether Robinhood's rejection before the cancel answers it.
         refusal_by_reason: Whether a 4xx refusal of its POST answers it when the reason names
             the tick (:func:`refusal_answers`).
-        control: Whether later steps wait on this step's answer.
-        after_control: Whether the step runs only once the control answered.
+        order: Where it stands to the control: alone, the control, or after it.
     """
 
     symbol: str
@@ -135,8 +145,7 @@ class SpreadRule:
     rest_answers: frozenset[PriceKept]
     rejection_answers: bool = False
     refusal_by_reason: bool = False
-    control: bool = False
-    after_control: bool = False
+    order: SpreadOrder = SpreadOrder.ALONE
 
 
 SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
@@ -149,7 +158,7 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
         _on_tick_price,
         COST_CAP,
         rest_answers=frozenset({PriceKept.YES}),
-        control=True,
+        order=SpreadOrder.CONTROL,
     ),
     SPX_OFF_TICK_SPREAD: SpreadRule(
         SPX_SYMBOL,
@@ -159,7 +168,7 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
         rest_answers=_PRICED_REST,
         rejection_answers=True,
         refusal_by_reason=True,
-        after_control=True,
+        order=SpreadOrder.AFTER_CONTROL,
     ),
     SPX_SCHEDULE_SPREAD: SpreadRule(
         SPX_SYMBOL,
@@ -168,7 +177,7 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
         SCHEDULE_COST_CAP,
         rest_answers=_PRICED_REST,
         refusal_by_reason=True,
-        after_control=True,
+        order=SpreadOrder.AFTER_CONTROL,
     ),
 }
 """Each spread step's rules, in the order the steps run.
@@ -179,7 +188,7 @@ off-tick spread asks whether Robinhood takes an off-tick net price (#151): a res
 was read answers it, as does a rejection before its cancel, since its legs are the control's,
 which just rested, and its debit passed the cash check. The spread at $3.05 asks whether
 Robinhood holds a net price to the multi-leg tick or the legs': only a rest whose price was read
-answers it, since its legs and its $305 debit aren't the control's, so a rejection with no reason
+answers it, since its legs and its debit of up to $310 aren't the control's, so a rejection with no reason
 could be for them. A refusal of either's POST answers it only when its reason names the tick."""
 
 

@@ -33,6 +33,7 @@ from tests.integration.final_gate.spreads import (
     SPREAD_RULES,
     Spread,
     SpreadLegs,
+    SpreadOrder,
     SpreadRead,
     SpreadRule,
     after_cancel,
@@ -151,10 +152,11 @@ class SpreadSection:
     def _run_spread(self, step: Step) -> Outcome:
         rule = SPREAD_RULES[step]
         leg_ids = self._leg_ids(rule)
-        if rule.after_control and not (self._control is not None and self._control.answered):
+        waits = rule.order is SpreadOrder.AFTER_CONTROL
+        if waits and not (self._control is not None and self._control.answered):
             self._run.skip(CONTROL_NOT_RESTED)
         found = self._order(step, rule, leg_ids)
-        if rule.control:
+        if rule.order is SpreadOrder.CONTROL:
             self._control = found
         return found.outcome
 
