@@ -312,7 +312,7 @@ def test_a_missing_file_raises_file_not_found_naming_it_and_keeps_the_keys(
     with pytest.raises(FileNotFoundError) as excinfo:
         logged_out_client.load_crypto_api_keys()
 
-    assert str(key_dir / DEFAULT_NAME) in str(excinfo.value)
+    assert excinfo.value.filename == str(key_dir / DEFAULT_NAME)
     assert held(harness_run.client) is previous
 
 

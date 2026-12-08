@@ -13,10 +13,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from release_step import SDIST, WHEEL, WRONG_FILES, artifact
+from release_step import SDIST, WHEEL, WRONG_FILES, artifact, posix_shell
 from workflow_text import step_script
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, posix_shell]
 
 PUBLISH = "publish-pypi.yml"
 

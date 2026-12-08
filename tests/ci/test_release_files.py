@@ -9,9 +9,9 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from release_step import SDIST, SHA, WHEEL, WRONG_FILES, Given, run_step
+from release_step import SDIST, SHA, WHEEL, WRONG_FILES, Given, posix_shell, run_step
 
-pytestmark = pytest.mark.unit
+pytestmark = [pytest.mark.unit, posix_shell]
 
 JQ = r'.[] | "\(.databaseId) \(.status) \(.conclusion)"'
 NO_RELEASE = (
