@@ -1,13 +1,13 @@
 <!-- markdownlint-disable-next-line MD041 -->
-Each section below starts from a symptom, says what is happening and how to recover, and links
-the page or reference entry it rests on.
+Each section starts from what you see and says how to recover.
+[Error handling](project:error-handling.md) starts from the exception instead.
 
 ## The login waits for an approval
 
 Robinhood asked to verify the login: approve it in the Robinhood app while `login` waits, or
 enter the code Robinhood sends by SMS or email when it asks on the terminal.
-[Logging in](project:authentication.md#logging-in) gives the waits, the switch to SMS and
-what a failed verification raises.
+[Logging in](project:authentication.md#logging-in) gives the waits, the switch to SMS and what a
+failed verification raises.
 
 ## The session can no longer be renewed
 
@@ -17,23 +17,27 @@ and never logs in with a password by itself; each later call that needs the sess
 again without sending anything. Call `login()` again with your username and password, which may
 need approval in the Robinhood app.
 
-A session renews only when a client makes a call, so one nobody uses can outlive its tokens. A
-scheduled job keeps it alive by logging in from the session file and calling `refresh_token()`
-more often than the session lasts, as
-[Refreshing from a scheduled job](project:authentication.md#refreshing-from-a-scheduled-job)
-shows; a script that runs every few days can rely on the keep-alive instead, as
-[Keeping a session alive](project:authentication.md#keeping-a-session-alive) says.
+A session renews only when a client makes a call, so one nobody uses can outlive its tokens. To
+keep it alive:
+
+- from a scheduled job, log in from the session file and call `refresh_token()` more often than
+  the session lasts, as
+  [Refreshing from a scheduled job](project:authentication.md#refreshing-from-a-scheduled-job)
+  shows;
+- from a script that runs every few days, rely on the keep-alive, as
+  [Keeping a session alive](project:authentication.md#keeping-a-session-alive) says.
 
 ## Robinhood is rate-limiting requests
 
 Robinhood answers 429 (too many requests) or 503 (unavailable). The library retries a GET
 answered so, waiting as Robinhood's `Retry-After` asks; it never retries a POST, PATCH or
-DELETE, which raise at once. The number of retries is the client's `max_retries` setting, and
-the total wait and the backoff are fixed; [`Client`](project:#greenrobin_stocks.Client) states
-the numbers. When the retries or the wait run out, the call raises
-[`RetryLaterError`](project:error-handling.md#retrylatererror), whose
-[`retry_after`](project:#greenrobin_stocks.RetryLaterError.retry_after) holds the seconds
-Robinhood last asked to wait: wait before calling again.
+DELETE, which raise at once. The number of retries is the client's `max_retries` setting, and the
+total wait and the backoff are fixed; [`Client`](project:#greenrobin_stocks.Client) states the
+numbers.
+
+When the retries or the wait run out, the call raises
+[`RetryLaterError`](project:error-handling.md#retrylatererror). Wait before calling again, at
+least the seconds in its [`retry_after`](project:#greenrobin_stocks.RetryLaterError.retry_after).
 
 For other retry behaviour, such as retrying other statuses, pass `http_client=` with your own
 httpx2 client and its own transport.
@@ -42,13 +46,30 @@ httpx2 client and its own transport.
 
 A call raises [`RequestTimeoutError`](project:error-handling.md#requesttimeouterror): connecting,
 sending, or waiting for the answer took longer than the client's `timeout=` setting, whose
-default [`Client`](project:#greenrobin_stocks.Client) states. Pass a larger `timeout=` when you
-build the client if your network is slow.
+default [`Client`](project:#greenrobin_stocks.Client) states. If your network is slow, pass a
+larger `timeout=` when you build the client.
 
-An order request that timed out may still have been placed: the library never sends it again.
-Look among the open orders and the recent order history before placing it again, as the
-[`RequestTimeoutError`](project:error-handling.md#requesttimeouterror) entry says: an order that
-filled in the meantime is no longer open.
+An order that timed out may still have been placed, and the library never sends it again. Look
+among the open orders and the order history before placing it again, as
+[When an order may have been placed](project:error-handling.md#when-an-order-may-have-been-placed)
+says.
+
+## A crypto cancel-all leaves an unreadable order
+
+`cancel_all_crypto_api_orders` raised
+[`CancelAllError`](project:error-handling.md#cancelallerror) with `uncancelled` above `0`: an open
+order it couldn't read was not cancelled. To find it:
+
+1. Call `get_all_crypto_api_orders` with `state="open"`, then with `state="partially_filled"`,
+   the two open states the API publishes. It raises `UnreadableFieldError`, naming the model and
+   the field, for any order in the list it can't read. The `state` filter isn't yet confirmed
+   against Robinhood, and an order in a state the API doesn't publish, or in none, has no `state`
+   filter.
+2. Split a list that still raises by `symbol`, `side`, or a `created_at_start` and
+   `created_at_end` window. The narrowest list that raises brackets the order's symbol, side and
+   creation time.
+3. Cancel the order in the Robinhood app, or with `cancel_crypto_api_order` by the id its
+   placement returned.
 
 ## Seeing what the library is doing
 

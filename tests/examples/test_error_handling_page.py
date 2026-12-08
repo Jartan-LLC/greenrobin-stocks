@@ -1,17 +1,25 @@
 """The error-handling page has an entry for every exception class the package exports.
 
 The page's canonical text ships in the sdist under ``tests/examples/pages/``, so the test
-reads it there. It checks only that each exported exception has a heading: an exception a
-later change exports fails it until that change adds the exception's entry.
+reads it there. It checks that each exported exception has a heading, so an exception a
+later change exports fails it until that change adds the exception's entry, and that the
+base class each entry names is one of the class's direct bases, so re-parenting a class
+fails it until the page follows.
 """
 
 import inspect
+import re
 from pathlib import Path
 
 import greenrobin_stocks
 from tests.examples.test_examples import closes, opening_fence
 
 PAGE = Path(__file__).parent / "pages" / "error-handling.md"
+
+# An entry opens with its linked class name, then the base it derives from.
+_STATED_BASE = re.compile(
+    r"\[`(?P<name>\w+)`\]\(project:#greenrobin_stocks\.(?P=name)\)\s+derives\s+from\s+`(?P<base>\w+)`"
+)
 
 
 def _headings(markdown: str) -> set[str]:
@@ -47,3 +55,20 @@ def test_every_exported_exception_has_an_entry() -> None:
     missing = _exported_exceptions() - headings
 
     assert not missing, f"no heading on {PAGE.name} for: {', '.join(sorted(missing))}"
+
+
+def test_every_entry_names_a_direct_base_of_its_class() -> None:
+    stated = {
+        match["name"]: match["base"]
+        for match in _STATED_BASE.finditer(PAGE.read_text(encoding="utf-8"))
+    }
+
+    unstated = _exported_exceptions() - stated.keys()
+    wrong = {
+        name: base
+        for name, base in stated.items()
+        if base not in {parent.__name__ for parent in getattr(greenrobin_stocks, name).__bases__}
+    }
+
+    assert not unstated, f"no 'derives from' on {PAGE.name} for: {', '.join(sorted(unstated))}"
+    assert not wrong, f"{PAGE.name} names a base that isn't a direct base: {wrong}"

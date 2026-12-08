@@ -1,10 +1,12 @@
 <!-- markdownlint-disable-next-line MD041 -->
-Each example below is a whole program: it imports the library, builds its client, logs in and
-does one common task. Each comes twice, first on `Client`, then on `AsyncClient`, whose methods
-have the same names and arguments and are awaited inside a coroutine run by `asyncio.run`.
-Replace `"username"` and `"password"` with your Robinhood login;
+Each example is a whole program for one common task, first on `Client`, then on
+`AsyncClient`, whose methods have the same names and arguments and are awaited inside a
+coroutine run by `asyncio.run`. Replace `"username"` and `"password"` with your Robinhood login;
 [Logging in](project:authentication.md#logging-in) says what happens when Robinhood asks you to
 approve it.
+
+The examples that place or cancel an order act on your account: there is no sandbox
+([Limitations](project:limitations.md#no-sandbox)).
 
 Responses are models: read a field by its attribute, and read a field the model doesn't name
 through its `.raw`, the payload Robinhood sent, unchanged.
@@ -12,10 +14,9 @@ through its `.raw`, the payload Robinhood sent, unchanged.
 ## Read the holdings of an account
 
 `build_holdings` returns the holdings of the account Robinhood marks as the default, keyed by
-symbol; pass `account_number=` for another account. A holding is computed by the library from
-the position, its instrument, its quote and its account's portfolio, so its `.raw` holds only
-the holding's own fields
-([`Holding`](project:#greenrobin_stocks.Holding) lists them).
+symbol; pass `account_number=` for another account. The library computes a holding from the
+position, its instrument, its quote and its account's portfolio, so its `.raw` holds only the
+holding's own fields ([`Holding`](project:#greenrobin_stocks.Holding) lists them).
 
 ```python
 from greenrobin_stocks import Client
@@ -83,12 +84,12 @@ asyncio.run(main())
 
 ## Place a limit buy
 
-The order is real: there is no sandbox, so it is placed in your account and buys the share if
-it fills ([Limitations](project:limitations.md)). Pass the price as a string or a `Decimal`,
-never a `float`; a price off the increments Robinhood accepts is refused before anything is
-sent ([`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)). The order comes
-back as a [`StockOrder`](project:#greenrobin_stocks.StockOrder); keep its `id` to look it up or
-cancel it later.
+The order is real: it is placed in your account and buys the share if it fills. Pass the price
+as a string or a `Decimal`, never a `float`; a price off the increments Robinhood accepts is
+refused before anything is sent
+([`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)). The order comes back
+as a [`StockOrder`](project:#greenrobin_stocks.StockOrder); keep its `id` to look it up or cancel
+it later.
 
 ```python
 from greenrobin_stocks import Client
@@ -117,11 +118,10 @@ asyncio.run(main())
 
 ## Look up an order and read its state
 
-`get_stock_order_info` reads one order by its id, such as the `id` of the order placed above.
-Its `state` says where it is, such as `"unconfirmed"`, `"filled"` or `"cancelled"`, and
-`cumulative_quantity` how many shares have filled so far
-([`get_stock_order_info`](project:#greenrobin_stocks.Client.get_stock_order_info)). Replace the
-placeholder id with your order's `id`.
+`get_stock_order_info` reads one order by its id: replace the placeholder id with your order's
+`id`, such as the one placed above. Its `state` says where the order is, such as
+`"unconfirmed"`, `"filled"` or `"cancelled"`, and `cumulative_quantity` how many shares have
+filled so far ([`get_stock_order_info`](project:#greenrobin_stocks.Client.get_stock_order_info)).
 
 ```python
 from greenrobin_stocks import Client
@@ -150,11 +150,10 @@ asyncio.run(main())
 
 ## Cancel an open order
 
-The cancel is real: there is no sandbox, and it cancels the order in your account
-([Limitations](project:limitations.md)). `cancel_stock_order` sends one cancel and returns
-`None` when Robinhood accepts it; look the order up afterwards to read its state
-([`cancel_stock_order`](project:#greenrobin_stocks.Client.cancel_stock_order)). Replace the
-placeholder id with the `id` of the open order, as read above.
+The cancel is real: it cancels the order in your account. Replace the placeholder id with the
+`id` of the open order. `cancel_stock_order` sends one cancel and returns `None`, or the order
+Robinhood sends back, when Robinhood accepts it; look the order up afterwards to read its state
+([`cancel_stock_order`](project:#greenrobin_stocks.Client.cancel_stock_order)).
 
 ```python
 from greenrobin_stocks import Client
@@ -181,17 +180,16 @@ asyncio.run(main())
 
 ## Catch a refused order
 
-The order is real: there is no sandbox, and Robinhood decides whether to accept it
-([Limitations](project:limitations.md)). When Robinhood refuses an order, for example for lack
-of buying power, the call raises
-[`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError): its `status` is the
-HTTP status Robinhood answered with and its `body` Robinhood's answer, which gives the reason.
-An order refused with a 4xx status and Robinhood's reason was not placed. After a 5xx answer,
-such as 500, 502 or 504, the order may still have been placed, and the library never sends it
-again: look it up among the
-[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
-[order history](project:#greenrobin_stocks.Client.get_all_stock_orders) before placing it
-again, since an order that filled in the meantime is no longer open.
+The order is real: it is placed in your account if Robinhood accepts it. When Robinhood refuses
+an order, for example for lack of buying power, the call raises
+[`RequestRefusedError`](project:error-handling.md#requestrefusederror): its `status` is the HTTP
+status Robinhood answered with and its `body` Robinhood's answer, which gives the reason.
+
+An order refused with a 4xx status was not placed. After a 5xx answer, such as 500, 502 or 504,
+the order may still have been placed, and the library never sends it again: look it up before
+placing it again, as
+[When an order may have been placed](project:error-handling.md#when-an-order-may-have-been-placed)
+says.
 
 ```python
 from greenrobin_stocks import Client, RequestRefusedError
