@@ -171,11 +171,7 @@ class ContractTarget:
 
 @dataclass(frozen=True, slots=True)
 class IdTarget:
-    """An option named by its id, as given; the lookup checks it.
-
-    The id is checked before the order's first request by the lookup's own rule: a
-    single-leg order's lookup is that request, and a spread checks every leg's id before
-    any leg's. A check here would only repeat it.
+    """An option named by its id, as given; the lookup checks it before any request.
 
     Attributes:
         option_id: The option id, of whatever type the caller gave.
@@ -275,12 +271,8 @@ def single_leg_order(
 ) -> SingleLegSpec:
     """Check one single-leg call's prices against ``kind``, then its arguments, and describe it.
 
-    The checks run in this order, raising at the first failure: the prices given against
-    ``kind``, ``quantity``, ``position_effect``, ``credit_or_debit`` and its side rule, each
-    price, ``expiration_date``, ``strike`` and ``option_type`` (by contract), ``account_number``
-    when given, ``time_in_force``, and that a market order's ``time_in_force`` isn't ``"gtc"``.
-    ``symbol`` and ``option_id`` are left to the lookup, which checks them before its first
-    request.
+    Each check raises at the first failure. ``symbol`` and ``option_id`` are left to the
+    lookup, which checks them before its first request.
 
     Args:
         side: The leg's side, from the method.

@@ -29,31 +29,24 @@ class SyncMethods(SyncCore):
         """Read the option order history, every page of it.
 
         With no ``account_number``, the history covers every account of the login; with
-        one, only that account's orders. Each leg carries its contract's expiry, strike and
-        type; no option instrument is read.
+        one, only that account's orders.
 
         Args:
             account_number: Only this account's orders.
-            start_date: Only the orders updated at or after it. A ``datetime`` with a time
-                zone is sent in UTC, written ``YYYY-MM-DDTHH:MM:SSZ``; a ``datetime.date``
-                means midnight UTC that day; a ``str`` is sent as given, surrounding
-                whitespace removed, such as ``"2026-01-02"``.
+            start_date: Only the orders updated at or after it. A ``datetime`` must have a time
+                zone; a ``datetime.date`` means midnight UTC that day; a ``str``, such as
+                ``"2026-01-02"``, is sent as given, surrounding whitespace removed.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a
-                ``datetime`` without a time zone, whose moment depends on the zone it is read
-                in, or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date``
-                is an empty or blank string, or a ``datetime`` outside the years 1 to 9999 in
-                UTC; nothing is sent.
-            RequestFailedError: A page's request failed; no partial list is returned. Its
-                kind, such as ``RequestRefusedError`` for an error status,
-                ``RequestTimeoutError``, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a page that can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a ``datetime``
+                without a time zone or isn't a ``datetime``, ``datetime.date`` or ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is an
+                empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(
@@ -71,12 +64,12 @@ class SyncMethods(SyncCore):
             The order.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``order_id`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: The request failed, a 404 for an unknown order included.
-                Its kind, such as ``RequestRefusedError`` for an error status, says how.
+                letter, a digit or ``-``.
+            RequestFailedError: A request failed.
+            RequestRefusedError: No order has that id (a 404).
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_option_order(self._state, order_id))
@@ -85,34 +78,25 @@ class SyncMethods(SyncCore):
     def get_all_open_option_orders(self, *, account_number: str | None = None) -> list[OptionOrder]:
         """Read the open option orders: those Robinhood still lets the caller cancel.
 
-        Only the orders updated since 365 days and 12 hours before the call are read, so
-        the read stays short as the history grows. Robinhood's "Placing an options trade"
-        support article
-        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says, as of
-        November 2026, that a good-til-canceled option order stays open for 90 days. The window
-        is longer because the errors are unequal: a window too short can leave a resting order
-        unlisted, while one too long only costs pages of history. An open order last updated
-        before the window is not returned; ``cancel_all_option_orders`` reads the whole history,
-        so it cancels such an order too. With no ``account_number``, every account's open orders
-        are read; with one, only that account's.
+        Only the orders updated in the last 365 days and 12 hours are read; as of November 2026,
+        Robinhood keeps a good-til-canceled option order open for 90 days, so such an order is
+        inside that window. An open order last updated earlier is not returned, but
+        ``cancel_all_option_orders`` reads the whole history and cancels it too. With no
+        ``account_number``, every account's open orders are read; with one, only that account's.
 
         Args:
             account_number: Only this account's open orders.
 
         Returns:
-            The open orders, in Robinhood's order: every order except one whose ``cancel_url``
-            is absent, ``null`` or empty. ``[]`` when none is open.
+            The orders with a ``cancel_url``, in Robinhood's order; ``[]`` when none is open.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-            RequestFailedError: A page's request failed; no partial list is returned. Its
-                kind, such as ``RequestRefusedError`` for an error status,
-                ``RequestTimeoutError``, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a page that can't be read, says how.
-            UnreadableFieldError: An open order holds a value a field can't read. Only the
-                open orders are read into models, so a closed order's record stops nothing.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits.
+            RequestFailedError: A request failed.
+            UnreadableFieldError: An open order holds a value a field can't read. A closed order is
+                skipped unread.
         """
         return self._run(list_open_option_orders(self._state, account_number=account_number))
 
@@ -131,14 +115,11 @@ class SyncMethods(SyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: The cancel failed. Its kind, such as ``RequestRefusedError``
-                when Robinhood refused it, with its status and body, or
-                ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
-                session is renewed. A success reply that can't be read as an order, or is a
-                non-empty object with no order id, raises ``UnexpectedResponseError`` with the
-                status and the reply as ``body``. In that case, or after a timeout, a dropped
-                connection or a 5xx once the POST was sent, the cancel may have been accepted,
-                so re-read the order rather than cancel it again.
+            RequestFailedError: A request failed. A success reply that can't be read as an order,
+                or is a non-empty object with no order id, raises ``UnexpectedResponseError`` with
+                the reply as ``body``. In that case, or after a timeout, a dropped connection or a
+                5xx once the POST was sent, the cancel may have been accepted, so re-read the order
+                rather than cancel it again.
         """
         return self._run(cancel_one_option_order(self._state, order_id))
 
@@ -149,48 +130,40 @@ class SyncMethods(SyncCore):
         It reads the whole order history, not only the window ``get_all_open_option_orders``
         reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
-        account's. Before the first cancel, given an ``account_number``, every open order it
-        can read must name that account: an order in another account, or naming none,
-        cancels nothing. An open order with no id, or whose record can't be read, can't be
-        cancelled by id: the others are still cancelled, then ``CancelAllError`` counts it in
-        ``uncancelled``, naming no id; cancel those orders in the Robinhood app. Each cancel is
-        one POST, resent only after a 401, never after a timeout, and its reply is read as
-        ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
-        order with an id is tried, then ``CancelAllError`` names the ids cancelled and the ids
-        that failed, such as an order that filled between the read and its cancel. A cancel
-        whose success reply can't be read as an order, or is a non-empty object with no order
-        id, fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. Only a
-        ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
-        session renewal before a cancel, stops the run at once and sends none of the rest. A
-        note on it says the cancel it stopped may have been accepted and counts the orders
-        cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a task
-        cancellation carries no such note. The orders cancelled stay cancelled; re-read the
-        open orders (``get_all_open_option_orders``) to see what is left.
+        account's, and if any open order it can read names another account or none, nothing is
+        cancelled. An order the history lists more than once is cancelled once.
+
+        Each order is cancelled as ``cancel_option_order`` cancels it. A cancel that raises
+        ``RequestFailedError`` doesn't stop the rest: every open order with an id is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order that
+        filled between the read and its cancel. A cancel whose reply can't be read counts as
+        failed, though Robinhood may have accepted it. An open order with no id, or whose record
+        can't be read, is counted in ``uncancelled``, not cancelled: cancel it in the Robinhood app.
+
+        Any other exception, such as a session renewal that needs a full login, stops the run at
+        once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
+        stopped during may have been accepted: call this again to cancel the rest, or read
+        ``get_all_option_orders`` for the orders that still have a ``cancel_url``, though that read
+        raises ``UnreadableFieldError`` if any order in the history can't be read.
 
         Args:
             account_number: Only this account's open orders.
 
         Returns:
-            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
-            when none is open, and then no cancel is sent.
+            The open orders, as read before cancelling, when every cancel succeeded and every
+            open order could be named; ``[]`` when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-            UnexpectedResponseError: Given an ``account_number``, an open order's
-                ``account_number`` isn't that one: Robinhood didn't keep to the account asked
-                for. No cancel is sent; ``body`` holds the order, and the message names no
-                account.
-            CancelAllError: At least one cancel failed, or an open order had no id or a
-                record that can't be read, after every other cancel was sent. The first
-                failed cancel is its ``__cause__``, or with none, an
-                ``UnexpectedResponseError`` for the history read; ``uncancelled`` counts
-                the orders with no cancel sent.
-            RequestFailedError: The history read failed; no cancel is sent. Its kind, such
-                as ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
-                can't be read, says how.
+            UnexpectedResponseError: Given an ``account_number``, an open order is in another
+                account or names none; no cancel is sent, ``body`` holds the order, and the
+                message names no account.
+            CancelAllError: After every cancel was tried, at least one had failed or an open order
+                couldn't be named. Its ``cancelled_ids``, ``failed_ids`` and ``uncancelled`` say
+                which.
+            RequestFailedError: The history read failed; no cancel is sent.
         """
         return self._run(cancel_open_option_orders(self._state, account_number=account_number))
 
@@ -205,31 +178,24 @@ class AsyncMethods(AsyncCore):
         """Read the option order history, every page of it.
 
         With no ``account_number``, the history covers every account of the login; with
-        one, only that account's orders. Each leg carries its contract's expiry, strike and
-        type; no option instrument is read.
+        one, only that account's orders.
 
         Args:
             account_number: Only this account's orders.
-            start_date: Only the orders updated at or after it. A ``datetime`` with a time
-                zone is sent in UTC, written ``YYYY-MM-DDTHH:MM:SSZ``; a ``datetime.date``
-                means midnight UTC that day; a ``str`` is sent as given, surrounding
-                whitespace removed, such as ``"2026-01-02"``.
+            start_date: Only the orders updated at or after it. A ``datetime`` must have a time
+                zone; a ``datetime.date`` means midnight UTC that day; a ``str``, such as
+                ``"2026-01-02"``, is sent as given, surrounding whitespace removed.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a
-                ``datetime`` without a time zone, whose moment depends on the zone it is read
-                in, or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date``
-                is an empty or blank string, or a ``datetime`` outside the years 1 to 9999 in
-                UTC; nothing is sent.
-            RequestFailedError: A page's request failed; no partial list is returned. Its
-                kind, such as ``RequestRefusedError`` for an error status,
-                ``RequestTimeoutError``, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a page that can't be read, says how.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a ``datetime``
+                without a time zone or isn't a ``datetime``, ``datetime.date`` or ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is an
+                empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(
@@ -247,12 +213,12 @@ class AsyncMethods(AsyncCore):
             The order.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``order_id`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: The request failed, a 404 for an unknown order included.
-                Its kind, such as ``RequestRefusedError`` for an error status, says how.
+                letter, a digit or ``-``.
+            RequestFailedError: A request failed.
+            RequestRefusedError: No order has that id (a 404).
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_option_order(self._state, order_id))
@@ -263,34 +229,25 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionOrder]:
         """Read the open option orders: those Robinhood still lets the caller cancel.
 
-        Only the orders updated since 365 days and 12 hours before the call are read, so
-        the read stays short as the history grows. Robinhood's "Placing an options trade"
-        support article
-        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says, as of
-        November 2026, that a good-til-canceled option order stays open for 90 days. The window
-        is longer because the errors are unequal: a window too short can leave a resting order
-        unlisted, while one too long only costs pages of history. An open order last updated
-        before the window is not returned; ``cancel_all_option_orders`` reads the whole history,
-        so it cancels such an order too. With no ``account_number``, every account's open orders
-        are read; with one, only that account's.
+        Only the orders updated in the last 365 days and 12 hours are read; as of November 2026,
+        Robinhood keeps a good-til-canceled option order open for 90 days, so such an order is
+        inside that window. An open order last updated earlier is not returned, but
+        ``cancel_all_option_orders`` reads the whole history and cancels it too. With no
+        ``account_number``, every account's open orders are read; with one, only that account's.
 
         Args:
             account_number: Only this account's open orders.
 
         Returns:
-            The open orders, in Robinhood's order: every order except one whose ``cancel_url``
-            is absent, ``null`` or empty. ``[]`` when none is open.
+            The orders with a ``cancel_url``, in Robinhood's order; ``[]`` when none is open.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-            RequestFailedError: A page's request failed; no partial list is returned. Its
-                kind, such as ``RequestRefusedError`` for an error status,
-                ``RequestTimeoutError``, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a page that can't be read, says how.
-            UnreadableFieldError: An open order holds a value a field can't read. Only the
-                open orders are read into models, so a closed order's record stops nothing.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits.
+            RequestFailedError: A request failed.
+            UnreadableFieldError: An open order holds a value a field can't read. A closed order is
+                skipped unread.
         """
         return await self._run(list_open_option_orders(self._state, account_number=account_number))
 
@@ -309,14 +266,11 @@ class AsyncMethods(AsyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: The cancel failed. Its kind, such as ``RequestRefusedError``
-                when Robinhood refused it, with its status and body, or
-                ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
-                session is renewed. A success reply that can't be read as an order, or is a
-                non-empty object with no order id, raises ``UnexpectedResponseError`` with the
-                status and the reply as ``body``. In that case, or after a timeout, a dropped
-                connection or a 5xx once the POST was sent, the cancel may have been accepted,
-                so re-read the order rather than cancel it again.
+            RequestFailedError: A request failed. A success reply that can't be read as an order,
+                or is a non-empty object with no order id, raises ``UnexpectedResponseError`` with
+                the reply as ``body``. In that case, or after a timeout, a dropped connection or a
+                5xx once the POST was sent, the cancel may have been accepted, so re-read the order
+                rather than cancel it again.
         """
         return await self._run(cancel_one_option_order(self._state, order_id))
 
@@ -329,48 +283,40 @@ class AsyncMethods(AsyncCore):
         It reads the whole order history, not only the window ``get_all_open_option_orders``
         reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
-        account's. Before the first cancel, given an ``account_number``, every open order it
-        can read must name that account: an order in another account, or naming none,
-        cancels nothing. An open order with no id, or whose record can't be read, can't be
-        cancelled by id: the others are still cancelled, then ``CancelAllError`` counts it in
-        ``uncancelled``, naming no id; cancel those orders in the Robinhood app. Each cancel is
-        one POST, resent only after a 401, never after a timeout, and its reply is read as
-        ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
-        order with an id is tried, then ``CancelAllError`` names the ids cancelled and the ids
-        that failed, such as an order that filled between the read and its cancel. A cancel
-        whose success reply can't be read as an order, or is a non-empty object with no order
-        id, fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. Only a
-        ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
-        session renewal before a cancel, stops the run at once and sends none of the rest. A
-        note on it says the cancel it stopped may have been accepted and counts the orders
-        cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a task
-        cancellation carries no such note. The orders cancelled stay cancelled; re-read the
-        open orders (``get_all_open_option_orders``) to see what is left.
+        account's, and if any open order it can read names another account or none, nothing is
+        cancelled. An order the history lists more than once is cancelled once.
+
+        Each order is cancelled as ``cancel_option_order`` cancels it. A cancel that raises
+        ``RequestFailedError`` doesn't stop the rest: every open order with an id is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order that
+        filled between the read and its cancel. A cancel whose reply can't be read counts as
+        failed, though Robinhood may have accepted it. An open order with no id, or whose record
+        can't be read, is counted in ``uncancelled``, not cancelled: cancel it in the Robinhood app.
+
+        Any other exception, such as a session renewal that needs a full login, stops the run at
+        once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
+        stopped during may have been accepted: call this again to cancel the rest, or read
+        ``get_all_option_orders`` for the orders that still have a ``cancel_url``, though that read
+        raises ``UnreadableFieldError`` if any order in the history can't be read.
 
         Args:
             account_number: Only this account's open orders.
 
         Returns:
-            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
-            when none is open, and then no cancel is sent.
+            The open orders, as read before cancelling, when every cancel succeeded and every
+            open order could be named; ``[]`` when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-            UnexpectedResponseError: Given an ``account_number``, an open order's
-                ``account_number`` isn't that one: Robinhood didn't keep to the account asked
-                for. No cancel is sent; ``body`` holds the order, and the message names no
-                account.
-            CancelAllError: At least one cancel failed, or an open order had no id or a
-                record that can't be read, after every other cancel was sent. The first
-                failed cancel is its ``__cause__``, or with none, an
-                ``UnexpectedResponseError`` for the history read; ``uncancelled`` counts
-                the orders with no cancel sent.
-            RequestFailedError: The history read failed; no cancel is sent. Its kind, such
-                as ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
-                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
-                can't be read, says how.
+            UnexpectedResponseError: Given an ``account_number``, an open order is in another
+                account or names none; no cancel is sent, ``body`` holds the order, and the
+                message names no account.
+            CancelAllError: After every cancel was tried, at least one had failed or an open order
+                couldn't be named. Its ``cancelled_ids``, ``failed_ids`` and ``uncancelled`` say
+                which.
+            RequestFailedError: The history read failed; no cancel is sent.
         """
         return await self._run(
             cancel_open_option_orders(self._state, account_number=account_number)

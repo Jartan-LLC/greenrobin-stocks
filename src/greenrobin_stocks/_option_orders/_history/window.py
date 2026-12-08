@@ -4,17 +4,20 @@ import datetime
 import math
 from typing import Final
 
+# ``get_all_open_option_orders`` states the good-til-canceled lifetime from Robinhood's "Placing
+# an options trade" support article
+# (https://robinhood.com/us/en/support/articles/placing-an-options-trade/). The window is longer
+# than that lifetime because the errors are unequal: one too short can leave a resting order
+# unlisted, one too long only costs pages of history.
 WINDOW_DAYS: Final = 365
 
 
 def open_window_start(now: float) -> str:
     """Return the ``updated_at[gte]`` bound the open-order read sends.
 
-    The bound is ``now``, rounded down to the second, less ``WINDOW_DAYS`` days and 12
-    hours, written as a UTC timestamp. The window must reach at least ``WINDOW_DAYS``
-    calendar days back in US Eastern Time and at most one day more. Eastern days are 24
-    hours, give or take one across a daylight-saving change, so half a day further back
-    keeps the bound inside both limits by at least 11 hours, with no time-zone database.
+    The extra 12 hours keep the window between ``WINDOW_DAYS`` and ``WINDOW_DAYS`` + 1
+    calendar days in US Eastern Time across a daylight-saving change, with no time-zone
+    database.
 
     Example:
         >>> open_window_start(1_700_000_000.0)

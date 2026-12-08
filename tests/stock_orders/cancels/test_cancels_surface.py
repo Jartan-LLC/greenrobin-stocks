@@ -7,12 +7,22 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, LoginRequiredError, StockOrder
+from greenrobin_stocks import (
+    AsyncClient,
+    CancelAllError,
+    Client,
+    LoginRequiredError,
+    RequestFailedError,
+    StockOrder,
+    UnexpectedResponseError,
+)
 from greenrobin_stocks._stock_orders import _cancels
+from greenrobin_stocks._stock_orders._cancels.window import LOOKBACK_SECONDS
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 from tests.stock_orders.cancels.support import (
     FULL_QUERY,
     ORDERS_URL,
@@ -21,6 +31,7 @@ from tests.stock_orders.cancels.support import (
     open_orders,
     page,
 )
+from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
@@ -34,31 +45,37 @@ CALLS = [
 CANCELS_DIR = Path(_cancels.__file__).parent
 OWN_MODULES = sorted(CANCELS_DIR.rglob("*.py"))
 SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
-# Held literally by the open-orders read's docstring.
-WINDOW_PHRASES = (
-    "365 days",
-    "365 days and 12 hours",
-    "US Eastern Time",
-    "last updated more than about 365 days ago",
-    "90-day",
-    "stop-loss, stop-limit or trailing-stop",
-    "every account",
-    "cancel",
-    "``cancel_all_stock_orders`` reads without this bound",
-)
-# Held literally by cancel-all's docstring.
-CANCEL_ALL_PHRASES = (
-    "whole order history",
-    "last updated more than 365 days ago is cancelled too",
-    "A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the run goes on to the next.",
-    "stop-loss, stop-limit or trailing-stop",
-    "every account",
-)
+CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
+CANCEL_RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    RequestFailedError,
+}
+RAISES = {
+    "cancel_stock_order": CANCEL_RAISES,
+    "cancel_all_stock_orders": CANCEL_RAISES | {UnexpectedResponseError, CancelAllError},
+}
+# Each Raises entry refused before a cancel is sent, with the sentence saying so.
+REFUSED_BEFORE_SENDING = {
+    "cancel_stock_order": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+    },
+    "cancel_all_stock_orders": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+        "UnexpectedResponseError": "; no cancel is sent,",
+        "RequestFailedError": "; no cancel is sent.",
+    },
+}
 
 
-def doc(name: str) -> str:
+def doc(cls: type, name: str) -> str:
     """The method's docstring with its line breaks and indents collapsed to single spaces."""
-    return " ".join((getattr(Client, name).__doc__ or "").split())
+    return " ".join((getattr(cls, name).__doc__ or "").split())
 
 
 # The login guard
@@ -130,39 +147,51 @@ def test_no_function_of_cancels_silences_a_size_rule():
 # The docstrings
 
 
-@pytest.mark.parametrize("phrase", WINDOW_PHRASES)
-def test_the_open_orders_docstring_states_the_window_and_what_it_leaves_out(phrase: str):
-    assert phrase in doc("get_all_open_stock_orders")
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_the_docstring_states_the_window_the_constant_sets(name: str):
+    assert f"the last {LOOKBACK_SECONDS // 86_400} days" in doc(Client, name)
 
 
-@pytest.mark.parametrize("phrase", CANCEL_ALL_PHRASES)
-def test_cancel_alls_docstring_states_it_reads_the_whole_history(phrase: str):
-    assert phrase in doc("cancel_all_stock_orders")
-    assert "365 days and 12 hours" not in doc("cancel_all_stock_orders")
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", RAISES)
+def test_each_cancels_raises_section_names_each_error_it_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == RAISES[name]
 
 
-def test_cancel_alls_docstring_says_how_a_failure_leaves_the_orders():
-    text = doc("cancel_all_stock_orders")
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", REFUSED_BEFORE_SENDING)
+def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):
+    found = entries(getattr(cls, name))
 
-    assert "in the order read" in text
-    assert "every open order it can name is tried" in text
-    assert "cancel it in the Robinhood app" in text
-    assert "read ``get_all_stock_orders`` for the orders that still have a ``cancel`` URL" in text
-    assert "CancelAllError:" in text
-    assert "``uncancelled``" in text
-    for name in ("IncompleteResponseError", "UnreadableFieldError"):
-        assert f"{name}:" not in text, name
+    for entry, sentence in REFUSED_BEFORE_SENDING[name].items():
+        assert sentence in found[entry], entry
 
 
-def test_cancels_docstring_states_its_results_and_refusals():
-    text = doc("cancel_stock_order")
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_cancel_alls_docstring_warns_a_stopped_run_may_have_cancelled(cls: type):
+    text = doc(cls, "cancel_all_stock_orders")
 
-    assert "resent only after a 401" in text
-    assert "``None``" in text
-    assert "StockOrder" in text
-    for name in ("LoginRequiredError", "TypeError", "ValueError", "RequestFailedError"):
-        assert f"{name}:" in text, name
-    assert "``UnexpectedResponseError`` with the status and the reply as ``body``" in text
+    assert "the cancel it stopped during may have been accepted" in text
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_cancel_alls_docstring_warns_an_unread_cancel_may_have_been_accepted(cls: type):
+    text = doc(cls, "cancel_all_stock_orders")
+
+    assert (
+        "one whose reply can't be read counts as failed, though Robinhood may have accepted it"
+        in text
+    )
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_cancels_request_failed_entry_warns_the_cancel_may_have_been_accepted(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert (
+        "the cancel may have been accepted, so re-read the order rather than cancel it again."
+        in entries(cls.cancel_stock_order)["RequestFailedError"]
+    )
 
 
 # No state, no export, no records

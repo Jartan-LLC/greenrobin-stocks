@@ -8,12 +8,22 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client, LoginRequiredError
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    IncompleteResponseError,
+    LoginRequiredError,
+    RequestFailedError,
+    RequestRefusedError,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._models.base import Model, declared_fields
 from greenrobin_stocks._stock_orders import _history
 from greenrobin_stocks._stock_orders._history import models
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 from tests.stock_orders.history.fixtures import ACCOUNT_1, ORDERS_URL, register_list
 
 pytestmark = pytest.mark.unit
@@ -123,18 +133,33 @@ def test_the_stock_order_docstring_names_an_undeclared_key():
     assert "order_form_type" not in declared_fields(models.StockOrder)
 
 
-def test_the_method_docstrings_state_their_rules():
-    history = Client.get_all_stock_orders.__doc__ or ""
-    matching = Client.find_stock_orders.__doc__ or ""
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_find_stock_orders_raises_section_names_each_error_it_raises(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert raised(cls.find_stock_orders) == {
+        LoginRequiredError,
+        ValueError,
+        TypeError,
+        UnknownSymbolError,
+        IncompleteResponseError,
+        RequestFailedError,
+        UnreadableFieldError,
+    }
 
-    assert "every account" in history
-    assert "updated at or after" in history
-    assert "symbol" in matching
-    assert "TypeError" in matching
-    assert "float" in matching
-    assert "ValueError" in matching
-    assert "every account" in matching
-    assert "``[]``" in matching
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_get_stock_order_infos_raises_section_names_each_error_it_raises(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert raised(cls.get_stock_order_info) == {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        RequestFailedError,
+        RequestRefusedError,
+        UnreadableFieldError,
+    }
 
 
 # No records of the slot's own

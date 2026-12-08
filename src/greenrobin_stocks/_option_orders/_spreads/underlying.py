@@ -14,14 +14,10 @@ def check_leg_underlyings(
     """Refuse a leg named by id whose option is not an option of the spread's underlying.
 
     A leg by id names its option without the spread's ``symbol``, so its found option is
-    checked against it. For one of the index symbols SPX, NDX, VIX, RUT and XSP, the option's
-    ``chain_id`` must be one of the chains the index's record lists, compared ignoring case,
-    whatever its ``chain_symbol`` (an SPX spread takes an SPXW option); an option without
-    ``chain_id`` is refused. That takes one ``indexes/`` read, sent only when the spread has a
-    leg by id, and the record read's errors reach the caller unchanged. For every other
-    symbol, the option's ``chain_symbol`` must equal ``symbol``, an absent one refused too,
-    and no request is sent. The rule runs once per spread, after the legs' lookups and before
-    the account read.
+    checked against it. For an index symbol, the option's ``chain_id`` must be one of the
+    chains the index's record lists, whatever its ``chain_symbol``; that costs one ``indexes/``
+    read, sent only when the spread has a leg by id. For any other symbol, the option's
+    ``chain_symbol`` must equal ``symbol``. An option missing the compared field is refused.
 
     Args:
         state: The client's state.

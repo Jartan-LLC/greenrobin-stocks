@@ -13,10 +13,14 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import (
     AsyncClient,
+    CancelAllError,
     Client,
     LoginRequiredError,
     OptionOrder,
+    RequestFailedError,
     RequestRefusedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import Model
 from greenrobin_stocks._option_orders import _history
@@ -24,6 +28,7 @@ from greenrobin_stocks._option_orders._history import models
 from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
     OPTION_ORDERS_URL,
@@ -34,6 +39,7 @@ from tests.option_orders.history.fixtures import (
     two_pages,
 )
 from tests.request.leak_check import leak_check
+from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
@@ -262,51 +268,85 @@ def test_the_option_order_docstring_names_an_undeclared_key():
     assert "form_source" not in field_names(models.OptionOrder)
 
 
-def test_the_open_orders_docstring_states_the_window_its_source_and_its_reason():
+def test_the_open_orders_docstring_states_the_window_the_constant_sets():
     doc = text_of(Client.get_all_open_option_orders.__doc__)
 
-    assert f"since {WINDOW_DAYS} days and 12 hours before the call" in doc
-    assert '"Placing an options trade"' in doc
-    assert "https://robinhood.com/us/en/support/articles/placing-an-options-trade/" in doc
-    assert "90 days" in doc
-    assert "a window too short can leave a resting order unlisted" in doc
-    assert "one too long only costs pages of history" in doc
-    assert "``cancel_all_option_orders`` reads the whole history" in doc
+    assert f"{WINDOW_DAYS} days and 12 hours" in doc
 
 
-def test_the_cancel_all_docstring_says_it_reads_the_whole_history():
-    doc = text_of(Client.cancel_all_option_orders.__doc__)
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_get_option_order_infos_raises_section_names_each_error_it_raises(
+    cls: type[Client] | type[AsyncClient],
+):
+    assert raised(cls.get_option_order_info) == {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        RequestFailedError,
+        RequestRefusedError,
+        UnreadableFieldError,
+    }
 
-    assert "It reads the whole order history" in doc
-    assert "last updated before that window" in doc
+
+CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
+CANCEL_RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    RequestFailedError,
+}
+RAISES = {
+    "cancel_option_order": CANCEL_RAISES,
+    "cancel_all_option_orders": CANCEL_RAISES | {UnexpectedResponseError, CancelAllError},
+}
+# Each Raises entry refused before a cancel is sent, with the sentence saying so.
+REFUSED_BEFORE_SENDING = {
+    "cancel_option_order": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+    },
+    "cancel_all_option_orders": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+        "UnexpectedResponseError": "; no cancel is sent,",
+        "RequestFailedError": "; no cancel is sent.",
+    },
+}
 
 
-@pytest.mark.parametrize("name", ACCOUNT_METHODS)
-def test_the_account_methods_say_no_account_number_covers_every_account(name: str):
-    doc = text_of(getattr(Client, name).__doc__)
-
-    assert "With no ``account_number``, " in doc
-    assert "every account" in doc
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", RAISES)
+def test_each_cancels_raises_section_names_each_error_it_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == RAISES[name]
 
 
-def test_the_cancel_docstrings_state_what_they_return_and_where_they_stop():
-    one = text_of(Client.cancel_option_order.__doc__)
-    every = text_of(Client.cancel_all_option_orders.__doc__)
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", REFUSED_BEFORE_SENDING)
+def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):
+    found = entries(getattr(cls, name))
 
-    assert "``None`` when Robinhood's answer is empty" in one
-    assert "the cancel may have been accepted" in one
-    assert "fails too, as ``UnexpectedResponseError``" in every
-    assert "by each order's id" in every
-    assert "A failed cancel doesn't stop the rest" in every
-    assert "an order that filled between the read and its cancel" in every
-    assert "The orders cancelled stay cancelled" in every
-    assert "Only a ``RequestFailedError`` counts as a failed cancel" in every
-    assert "counts the orders cancelled, failed and not attempted, naming no id" in every
-    assert "an order in another account, or naming none, cancels nothing" in every
-    assert "cancel those orders in the Robinhood app" in every
-    assert "CancelAllError:" in every
-    for not_raised in ("IncompleteResponseError:", "UnreadableFieldError:"):
-        assert not_raised not in every
+    for entry, sentence in REFUSED_BEFORE_SENDING[name].items():
+        assert sentence in found[entry], entry
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_cancel_docstrings_warn_a_cancel_may_have_been_accepted(
+    cls: type[Client] | type[AsyncClient],
+):
+    one = entries(cls.cancel_option_order)["RequestFailedError"]
+    every = text_of(cls.cancel_all_option_orders.__doc__)
+
+    assert (
+        "the cancel may have been accepted, so re-read the order rather than cancel it again."
+        in one
+    )
+    assert "the cancel it stopped during may have been accepted" in every
+    assert (
+        "A cancel whose reply can't be read counts as failed, though Robinhood may have accepted it."
+        in every
+    )
 
 
 # No records of the slot's own, and no leak of an account number or an order id

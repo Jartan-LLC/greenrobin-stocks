@@ -1,7 +1,7 @@
 """The open option orders, the cancel and the cancel-all routines.
 
 Robinhood's ``cancel_url`` is only read, never requested: every cancel is a POST to
-``OPTION_ORDERS_URL`` plus the order's checked id. :func:`cancel_open_option_orders` states
+``OPTION_ORDERS_URL`` plus the order's checked id. ``Client.cancel_all_option_orders`` states
 cancel-all's rules.
 """
 
@@ -52,12 +52,10 @@ def list_open_option_orders(
 def build_open_orders(items: Iterable[JSONValue]) -> list[OptionOrder]:
     """Build the open orders among the list's items, in the order received.
 
-    An order is open while Robinhood gives it a ``cancel_url``: an item is skipped when its
-    ``cancel_url`` is absent, ``null`` or ``""``, which the model reads as none. Only the
-    other items are built, so a closed order the model can't read stops nothing, while the
-    open-order read and cancel-all still agree on which orders are open. An item that isn't
-    an object, or whose ``cancel_url`` isn't a string, can't be shown closed, so it is built
-    and refused here; cancel-all counts it instead.
+    An order is open while it has a ``cancel_url``: an item whose ``cancel_url`` is absent,
+    ``null`` or ``""`` is skipped before it is built, so a closed order the model can't read
+    stops nothing. An item that isn't an object, or whose ``cancel_url`` isn't a string, can't
+    be shown closed, so it is built and refused.
 
     Raises:
         UnreadableFieldError: An item kept isn't an object or holds a field the model can't
@@ -114,21 +112,14 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[OptionOrder | None
 def cancel_open_option_orders(
     state: ClientState, *, account_number: str | None = None
 ) -> Routine[list[OptionOrder]]:
-    """Cancel every open order by its id, in order, each once, whatever the others' outcome.
+    """Cancel every open order once, by its id: ``cancel_all_option_orders``'s routine.
 
-    The open orders are read from the whole history, not the open-order window, and every
-    page is read before the first POST. Only the items :func:`build_open_orders` would keep
-    are built. An open order with no id, or one the model can't read, can't be cancelled by
-    id, so it is counted and the others are still cancelled; the model reads only a UUID as
-    an id, so an id that can't name an order makes its record unreadable. An order the
-    history lists more than once is cancelled and returned once. Each cancel is sent with
-    :func:`send_cancel`, so a failed request and a success reply that holds no order with an
-    id both count as a failed cancel. Any other exception stops the run at once and
-    propagates with a note saying the cancel it stopped may have been accepted, counting the
-    orders cancelled, failed and not attempted, and giving the orders counted. Only an
-    ``Exception`` is noted: a ``KeyboardInterrupt`` or a task cancellation mostly arrives
-    while a request is out, where the driver sees it and closes the routine, so it carries no
-    note.
+    ``Client.cancel_all_option_orders`` states the rules a caller sees. Every page of the
+    whole history is read before the first POST, and only the items :func:`build_open_orders`
+    would keep are built; an order listed twice is cancelled once. The model reads only a UUID
+    as an id, so every POST names an order: a record with another id is unreadable and
+    counted. A ``KeyboardInterrupt`` or a task cancellation gets no note: it mostly arrives
+    while a request is out, where the driver closes the routine.
 
     Args:
         state: The client's state.
@@ -245,7 +236,8 @@ def _stopped_note(cancelled: int, failed: int, untried: int, uncancelled: int) -
     note = (
         "Cancel-all stopped during a cancel, which may have been accepted."
         f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}."
-        " Read the open orders (get_all_open_option_orders) to see which still stand."
+        " Run cancel_all_option_orders again to cancel the rest, or read get_all_option_orders"
+        " for the orders that still have a cancel_url."
     )
     if uncancelled:
         note += f" {uncancelled_text(uncancelled)}."

@@ -478,7 +478,6 @@ CONTRACT_CALLS: list[SingleLeg] = [
 CONTRACT_METHODS = [name for name, _, _ in CONTRACT_CALLS]
 ID_METHODS = [f"{name}_by_id" for name in CONTRACT_METHODS]
 SINGLE_LEG_METHODS = CONTRACT_METHODS + ID_METHODS
-PRICED_METHODS = [name for name in SINGLE_LEG_METHODS if "_market" not in name]
 SPREAD_METHODS = ["order_option_spread", "order_option_credit_spread", "order_option_debit_spread"]
 
 

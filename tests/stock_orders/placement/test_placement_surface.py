@@ -8,14 +8,25 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    DefaultAccountError,
+    IncompleteResponseError,
+    LoginRequiredError,
+    RequestFailedError,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._core import REMOVED_NAMES, AsyncCore, SyncCore
 from greenrobin_stocks._stock_orders import _placement
 from greenrobin_stocks._stock_orders._placement import methods
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
+from tests.docstring_raises import raised
 from tests.harness import HarnessRun
+from tests.stock_orders.docstring_entries import entries
 from tests.stock_orders.placement.support import CALLS, METHODS, answer_placement
 
 pytestmark = pytest.mark.unit
@@ -24,52 +35,19 @@ PLACEMENT_DIR = Path(_placement.__file__).parent
 MODULES = sorted(PLACEMENT_DIR.glob("*.py"))
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
+# The safety warning every RequestFailedError entry states: the may-have-been-placed note with
+# where to look.
 EVERY_METHOD = [
-    "With no account_number, the order goes to the account Robinhood marks as the default; "
-    "DefaultAccountError is raised when the listing marks none or several.",
-    "Each argument is checked on its own before anything is sent. The checks that need "
-    "Robinhood's records, the instrument's tick or the quote, run after those reads and before "
-    "the order is sent.",
-    "market_hours picks the session the order trades in",
-    "Each number is a Decimal, a str or an int, sent exactly as given, and must be greater "
-    "than zero; a float or a bool raises TypeError.",
-    "The order Robinhood accepted, as a StockOrder.",
-    "LoginRequiredError: The client isn't logged in; nothing is sent.",
-    "DefaultAccountError: Without account_number, the listing marks none or several accounts "
-    "as the default; no order is sent.",
-    "UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.",
-    "ValueError: The symbol is empty or holds a comma; a number isn't a finite number greater "
-    "than zero; a choice isn't one of its accepted values; account_number isn't ASCII letters "
-    "and digits",
-    "RequestFailedError: A request failed, the order's one POST included: RequestRefusedError "
-    "gives Robinhood's status and body.",
-    "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or a "
-    'dropped connection, carries the note "The order may have been placed, so read the open '
-    'orders and the recent order history before placing it again." in __notes__; a 4xx refusal '
-    "and a POST never sent, such as a refused connection, carry none.",
-    "A success reply to the POST that can't be read as an order, or has no order id, raises "
-    "UnexpectedResponseError with the status and the reply as body, its message ending with the "
-    "same advice.",
-    "Only a 401 resends the POST, once, with the same body and ref_id, after the session is "
-    "renewed. The recent order history is get_all_stock_orders; an order that filled is no "
-    "longer open, so the open orders alone won't show it.",
-    "UnreadableFieldError: A read before the order's POST answered with a value a field can't "
-    "read; no order is sent.",
+    'carries the note "The order may have been placed, so read the open orders and the recent '
+    'order history before placing it again."',
+    "The recent order history is get_all_stock_orders; an order that filled is no longer open, "
+    "so the open orders alone won't show it.",
 ]
-PRICE_RULE = [
-    "A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when "
-    "the instrument has a min_tick_size, a price is also a whole multiple of it.",
-    "A price off its increment is refused with ValueError and never rounded.",
+# The day-order expiry warning, in its paragraph.
+GFD_ONLY = [
+    "time_in_force is gfd (good for the day); this method refuses gtc (good till cancelled), so a "
+    "market order that hasn't filled expires at the close."
 ]
-REGULAR_ONLY = [
-    "this method accepts only regular_hours and refuses any other session before anything is "
-    "sent, since the library sends only limit orders outside regular hours."
-]
-EVERY_SESSION = [
-    "regular_hours, extended_hours or all_day_hours, each accepted here, since a limit order "
-    "trades in every session."
-]
-GFD_OR_GTC = ["time_in_force is gfd (good for the day), the default, or gtc (good till cancelled)."]
 LIMIT_EXPIRY = [
     "With gfd an order that hasn't filled expires at the close; pass gtc to keep it open."
 ]
@@ -77,112 +55,56 @@ STOP_EXPIRY = [
     "With gfd an order that hasn't filled expires at the close, so a protective stop must pass gtc "
     "to stay in place."
 ]
-GFD_ONLY = [
-    "time_in_force is gfd (good for the day); this method refuses gtc (good till cancelled), so a "
-    "market order that hasn't filled expires at the close instead of resting and filling on a "
-    "later day."
-]
-COLLAR = ["A market buy is sent as a limit order at the ask rounded up to its increment"]
-TRAILING = ["The trail is sent as written.", "trail_type is percentage"]
-TRAILING_BUY = [
-    "The stop price is the last regular-hours trade price plus the trail, rounded down to its "
-    "increment, toward the market, so the trail is never wider than asked.",
-    "The limit price is the stop price times 1.05, rounded up.",
-    "The order is refused when the last trade price isn't above zero, and when the rounded stop "
-    "price isn't above the last trade price",
-]
-TRAILING_SELL = [
-    "The stop price is the last regular-hours trade price less the trail, rounded up to its "
-    "increment, toward the market, so the trail is never wider than asked.",
-    "The order is refused when the last trade price isn't above zero, when the stop price would "
-    "be at or below zero, and when the rounded stop price isn't below the last trade price",
-]
-TRAILING_BOTH = [
-    "The stop price is computed from the last regular-hours trade price: less the trail for a "
-    "sell, plus the trail for a buy.",
-    "It is rounded toward the market to its increment, up for a sell and down for a buy, so "
-    "the trail is never wider than asked.",
-    "A buy's limit price is its stop price times 1.05, rounded up.",
-    "The order is refused when the last trade price isn't above zero, when a sell's stop price "
-    "would be at or below zero, and when the rounded stop price isn't below the last trade price "
-    "for a sell or above it for a buy",
-]
-DOLLAR = [
-    "rounded up to 6 decimal places, so the order is never under the amount and is over it "
-    "by at most one 0.000001-share step times the price. An amount under $1 is refused.",
-]
-SIDE = ["side is buy or sell."]
-NONE_NUMBER = ["a number is None, a float, a bool or another refused type; nothing is sent."]
-NONE_PRICE = [
-    *NONE_NUMBER,
-    "A None price raises TypeError; only order reads a None price as none given.",
-]
 
 RULES: dict[str, list[str]] = {
-    "order_buy_market": [*REGULAR_ONLY, *COLLAR, *GFD_ONLY],
-    "order_sell_market": [*REGULAR_ONLY, *GFD_ONLY],
-    "order_buy_fractional_by_quantity": [*REGULAR_ONLY, *COLLAR, *GFD_ONLY],
-    "order_sell_fractional_by_quantity": [*REGULAR_ONLY, *GFD_ONLY],
-    "order_buy_fractional_by_price": [
-        *REGULAR_ONLY,
-        *COLLAR,
-        *GFD_ONLY,
-        *DOLLAR,
-        "divided by the ask",
-    ],
-    "order_sell_fractional_by_price": [
-        *REGULAR_ONLY,
-        *GFD_ONLY,
-        *DOLLAR,
-        "divided by the bid",
-        "The rounded-up quantity can exceed the shares held, in which case Robinhood refuses "
-        "the order.",
-    ],
-    "order_buy_limit": [*EVERY_SESSION, *GFD_OR_GTC, *LIMIT_EXPIRY, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_limit": [*EVERY_SESSION, *GFD_OR_GTC, *LIMIT_EXPIRY, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_trailing_stop": [
-        *REGULAR_ONLY,
-        *GFD_OR_GTC,
-        *STOP_EXPIRY,
-        *TRAILING,
-        *TRAILING_BUY,
-        *NONE_NUMBER,
-    ],
-    "order_sell_trailing_stop": [
-        *REGULAR_ONLY,
-        *GFD_OR_GTC,
-        *STOP_EXPIRY,
-        *TRAILING,
-        *TRAILING_SELL,
-        *NONE_NUMBER,
-        "the stop price would be at or below zero",
-    ],
-    "order_trailing_stop": [
-        *REGULAR_ONLY,
-        *GFD_OR_GTC,
-        *STOP_EXPIRY,
-        *TRAILING,
-        *TRAILING_BOTH,
-        *SIDE,
-        *NONE_NUMBER,
-    ],
-    "order": [
-        *GFD_OR_GTC,
-        *STOP_EXPIRY,
-        *PRICE_RULE,
-        *COLLAR,
-        *SIDE,
-        "This method accepts regular_hours, extended_hours or all_day_hours for a limit order; "
-        "for any other kind it accepts only regular_hours and refuses any other session before "
-        "anything is sent, since the library sends only limit orders outside regular hours.",
-        "gtc is refused for a market order, buy or sell, so one can't rest and fill on a later day.",
-        "The kind follows from the prices given",
-    ],
+    "order_buy_market": GFD_ONLY,
+    "order_sell_market": GFD_ONLY,
+    "order_buy_fractional_by_quantity": GFD_ONLY,
+    "order_sell_fractional_by_quantity": GFD_ONLY,
+    "order_buy_fractional_by_price": GFD_ONLY,
+    "order_sell_fractional_by_price": GFD_ONLY,
+    "order_buy_limit": LIMIT_EXPIRY,
+    "order_sell_limit": LIMIT_EXPIRY,
+    "order_buy_stop_loss": STOP_EXPIRY,
+    "order_sell_stop_loss": STOP_EXPIRY,
+    "order_buy_stop_limit": STOP_EXPIRY,
+    "order_sell_stop_limit": STOP_EXPIRY,
+    "order_buy_trailing_stop": STOP_EXPIRY,
+    "order_sell_trailing_stop": STOP_EXPIRY,
+    "order_trailing_stop": STOP_EXPIRY,
+    "order": STOP_EXPIRY,
 }
+RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    DefaultAccountError,
+    UnknownSymbolError,
+    IncompleteResponseError,
+    RequestFailedError,
+    UnreadableFieldError,
+}
+
+# Each Raises entry refused before the order is sent, with the sentence saying so.
+REFUSED_BEFORE_SENDING = {
+    "LoginRequiredError": "; nothing is sent.",
+    "TypeError": "; nothing is sent.",
+    "ValueError": "; no order is sent.",
+    "DefaultAccountError": "; no order is sent.",
+    "UnknownSymbolError": "; no order is sent.",
+    "IncompleteResponseError": "; no order is sent.",
+    "UnreadableFieldError": "; no order is sent.",
+}
+# These refuse every value before the first request; the others can refuse a price off the
+# instrument's tick, which is read first.
+CHECKED_BEFORE_ANY_REQUEST = [
+    "order_buy_market",
+    "order_sell_market",
+    "order_buy_fractional_by_quantity",
+    "order_sell_fractional_by_quantity",
+    "order_buy_fractional_by_price",
+    "order_sell_fractional_by_price",
+]
 
 
 def doc(cls: type, name: str) -> str:
@@ -198,8 +120,35 @@ def test_the_rules_cover_every_method():
 def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, name: str):
     text = doc(cls, name)
 
-    for rule in [*EVERY_METHOD, *RULES[name]]:
+    for rule in RULES[name]:
         assert words(rule) in text, rule
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
+    entry = words(entries(getattr(cls, name))["RequestFailedError"])
+
+    for warning in EVERY_METHOD:
+        assert words(warning) in entry, warning
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_raises_section_names_each_error_a_placement_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == RAISES
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name: str):
+    found = entries(getattr(cls, name))
+    expected = dict(REFUSED_BEFORE_SENDING)
+    if name in CHECKED_BEFORE_ANY_REQUEST:
+        expected["ValueError"] = "; nothing is sent."
+
+    for entry, sentence in expected.items():
+        assert sentence in found[entry], entry
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -230,7 +179,6 @@ def test_the_reference_page_documents_each_method_with_its_rules_under_both_clie
         begin = starts[name]
         end = min((start for start in starts.values() if start > begin), default=len(section))
         text = words(section[begin:end])
-        assert words(EVERY_METHOD[0]) in text, name
         for rule in RULES[name]:
             assert words(rule) in text, (name, rule)
 

@@ -70,14 +70,12 @@ class OptionOrderLeg(Model):
 class OptionOrder(Model):
     """An option order, as Robinhood records it: placed, open, filled or cancelled.
 
-    Each leg carries its contract's expiry, strike and type, so reading an order reads no
-    option instrument. Every field may be ``None`` when Robinhood leaves it out, and every
-    other key Robinhood sends, such as ``form_source``, is in ``.raw``.
+    Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
+    sends, such as ``form_source``, is in ``.raw``.
 
     Attributes:
         id: The order's id.
-        ref_id: The reference id the order was placed with, as text: the client that placed
-            it chose it, so it isn't held to the UUID form ``id`` is.
+        ref_id: The reference id the placing client chose; not always a UUID.
         chain_id: The id of the option chain it trades.
         account_number: The account it was placed in.
         chain_symbol: The chain's underlying symbol.

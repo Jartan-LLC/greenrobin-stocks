@@ -96,20 +96,15 @@ def list_stock_orders(
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
-        start_date: Only orders updated at or after it, a point in time sent as
-            ``check_instant`` writes it.
+        start_date: Only orders updated at or after it, as ``list_order_items`` takes it.
 
     Returns:
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a naive
-            ``datetime`` or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing is
-            sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
-            an empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC;
-            nothing is sent.
-        RequestFailedError: A page's request failed; no partial list is returned.
+        TypeError: A filter of a type ``list_order_items`` refuses.
+        ValueError: A filter value ``list_order_items`` refuses.
+        RequestFailedError: A request failed.
         UnreadableFieldError: An order holds a field the model can't read.
     """
     items = yield from list_order_items(state, account_number=account_number, start_date=start_date)
@@ -165,10 +160,11 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
         The order's model.
 
     Raises:
-        TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+        TypeError: ``order_id`` isn't a ``str``.
         ValueError: ``order_id`` is empty or holds a character other than an ASCII
-            letter, a digit or ``-``; nothing is sent.
-        RequestFailedError: The request failed, a 404 included.
+            letter, a digit or ``-``.
+        RequestFailedError: A request failed.
+        RequestRefusedError: No order has that id (a 404).
         UnreadableFieldError: The order holds a field the model can't read.
     """
     checked = check_order_id(order_id)
