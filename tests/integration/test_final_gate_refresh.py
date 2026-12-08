@@ -117,7 +117,7 @@ def test_a_401_to_the_broken_token_is_answered_by_one_refresh_and_the_read_is_an
     broken = f"Bearer {BROKEN_ACCESS_TOKEN}"
     assert sent(http) == [
         ("GET", USER, broken),
-        ("POST", wire.TOKEN_URL, broken),
+        ("POST", wire.TOKEN_URL, None),
         ("GET", USER, f"Bearer {NEW_ACCESS_TOKEN}"),
     ]
     (token_post,) = non_gets(http)

@@ -227,11 +227,12 @@ class SyncMethods(SyncCore):
         """Renew the session once, and save the new pair for every sharer of the session file.
 
         A scheduled job calls this to keep a stored session alive; the authentication guide
-        shows how. The refresh rotates the pair: every other copy of the old tokens stops
-        working. When another sharer of the session file saved a new pair after the call
-        started, the call takes that pair instead and sends nothing. The new pair is not handed
-        back. With ``store_session`` off, the new pair stays in memory. A new pair that can't be
-        saved doesn't raise: a WARNING names the file, and the client goes on with the pair.
+        shows how. The refresh rotates the pair, so every other copy of the old tokens stops
+        working: the refresh token at once, the access token within minutes. When another
+        sharer of the session file saved a new pair after the call started, the call takes that
+        pair instead and sends nothing. The new pair is not handed back. With ``store_session``
+        off, the new pair stays in memory. A new pair that can't be saved doesn't raise: a
+        WARNING names the file, and the client goes on with the pair.
 
         Raises:
             LoginRequiredError: The client is not logged in.
@@ -382,11 +383,12 @@ class AsyncMethods(AsyncCore):
         """Renew the session once, and save the new pair for every sharer of the session file.
 
         A scheduled job calls this to keep a stored session alive; the authentication guide
-        shows how. The refresh rotates the pair: every other copy of the old tokens stops
-        working. When another sharer of the session file saved a new pair after the call
-        started, the call takes that pair instead and sends nothing. The new pair is not handed
-        back. With ``store_session`` off, the new pair stays in memory. A new pair that can't be
-        saved doesn't raise: a WARNING names the file, and the client goes on with the pair.
+        shows how. The refresh rotates the pair, so every other copy of the old tokens stops
+        working: the refresh token at once, the access token within minutes. When another
+        sharer of the session file saved a new pair after the call started, the call takes that
+        pair instead and sends nothing. The new pair is not handed back. With ``store_session``
+        off, the new pair stays in memory. A new pair that can't be saved doesn't raise: a
+        WARNING names the file, and the client goes on with the pair.
 
         Raises:
             LoginRequiredError: The client is not logged in.

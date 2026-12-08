@@ -47,7 +47,9 @@ brings back a session the client has left; storing on, it still saves a pair Rob
 rotated to, since the file's pair no longer works.
 
 The refresh is sent unhooked: the session hook would call ``renew``, whose named lock isn't
-re-entrant.
+re-entrant. It is sent without the session's ``Authorization``: a refresh grant needs no bearer,
+and one carrying a bearer Robinhood had just answered 401 failed live on 2026-12-01, where the
+same refresh token sent with none was accepted.
 
 The session hook's two calls are ``before_request``, which renews a session that is stale, as
 its docstring defines it, or due for the keep-alive; and ``after_unauthorized``, which renews
@@ -397,7 +399,9 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
     failure: RequestFailedError | None = None
     renewed: SessionRecord | None = None
     try:
-        answer = yield from request(state, "POST", wire.TOKEN_URL, json=body, hooked=False)
+        answer = yield from request(
+            state, "POST", wire.TOKEN_URL, json=body, hooked=False, authorized=False
+        )
     except RetryLaterError:
         raise
     except RequestFailedError as error:

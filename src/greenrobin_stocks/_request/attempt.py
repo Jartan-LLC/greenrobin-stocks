@@ -85,6 +85,7 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     data: FormData | None,
     headers: Mapping[str, str] | None = None,
     signer: Signer | None = None,
+    authorized: bool = True,
 ) -> httpx2.Request:
     """Build one request on the state's httpx2 client, and sign it when ``signer`` is given.
 
@@ -110,6 +111,7 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
             refuses.
         signer: Signs the built request, for the signed mode; ``None``, the default, signs
             nothing.
+        authorized: Whether the request carries ``Authorization``, as ``request`` takes it.
     """
     sent = state.headers()
     sent.pop("Content-Type", None)
@@ -124,8 +126,9 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         headers=sent,
         timeout=request_timeout(state.get(RequestSettings), state.http),
     )
-    if signer is not None:
+    if not authorized or signer is not None:
         built.headers.pop("Authorization", None)
+    if signer is not None:
         built.headers.pop("Cookie", None)
         signing = SigningInput(
             method=built.method,
@@ -234,6 +237,7 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     hooked: bool,
     headers: Mapping[str, str] | None = None,
     signer: Signer | None = None,
+    authorized: bool = True,
 ) -> Routine[httpx2.Response]:
     """Send one logical request and return its final response, unless a 429 or 503 is left.
 
@@ -258,11 +262,12 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         headers: This request's own headers, as ``build_request`` takes them.
         signer: Signs each send, as ``build_request`` takes it; ``None`` for an unsigned
             request.
+        authorized: Whether the request carries ``Authorization``, as ``build_request`` takes it.
 
     Raises:
-        ValueError: Both ``json`` and ``data`` are given, or ``headers`` names
-            ``Authorization`` or ``User-Agent``, in any letter case; neither the hook nor a
-            send runs.
+        ValueError: Both ``json`` and ``data`` are given, ``headers`` names ``Authorization``
+            or ``User-Agent`` in any letter case, or ``authorized`` is False on a hooked
+            request without ``signer``; neither the hook nor a send runs.
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
@@ -276,10 +281,22 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         # Names only: a value may be a token.
         msg = f"a request's headers= may not set {', '.join(refused)}"
         raise ValueError(msg)
+    if not authorized and hooked and signer is None:
+        # The hook's 401 call matches the refused request to the session by its Authorization.
+        msg = "a request sent with authorized=False needs hooked=False"
+        raise ValueError(msg)
 
     def build() -> httpx2.Request:
         return build_request(
-            state, method, url, params=params, json=json, data=data, headers=headers, signer=signer
+            state,
+            method,
+            url,
+            params=params,
+            json=json,
+            data=data,
+            headers=headers,
+            signer=signer,
+            authorized=authorized,
         )
 
     def send(request: httpx2.Request) -> Routine[httpx2.Response]:

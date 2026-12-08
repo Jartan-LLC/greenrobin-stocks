@@ -167,6 +167,18 @@ def test_a_header_naming_authorization_raises_before_the_hook_runs(client: Clien
     assert http.calls == []
 
 
+def test_authorized_false_on_a_hooked_request_raises_before_the_hook_runs(
+    client: Client, http: HttpMock
+):
+    hook = hooked(client, http)
+
+    with pytest.raises(ValueError, match=r"authorized=False .* hooked=False"):
+        client._run(request(client._state, "GET", URL, authorized=False))
+
+    assert hook.records == []
+    assert http.calls == []
+
+
 # A hook's exception propagates unchanged, and nothing more is sent
 
 

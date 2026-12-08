@@ -32,6 +32,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     hooked: bool,
     headers: Mapping[str, str] | None = None,
     signer: Signer | None = None,
+    authorized: bool = True,
     plain_text_ok: bool = False,
 ) -> Routine[Answer]:
     """Do what ``request`` does, keeping the final status beside the value.
@@ -46,6 +47,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         hooked: Whether the session hook runs around this request.
         headers: This request's own headers, as ``request`` takes them.
         signer: Signs each send, as ``request`` takes it.
+        authorized: Whether the request carries ``Authorization``, as ``request`` takes it.
         plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON as ``None``, as
             ``request`` takes it.
 
@@ -62,6 +64,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         hooked=hooked,
         headers=headers,
         signer=signer,
+        authorized=authorized,
     )
     value = json_result(
         response, method=method, url=url, empty_ok=method != "GET", plain_text_ok=plain_text_ok
@@ -127,6 +130,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
     hooked: bool = True,
     headers: Mapping[str, str] | None = None,
     signer: Signer | None = None,
+    authorized: bool = True,
     plain_text_ok: bool = False,
 ) -> Routine[JSONValue | None]:
     """Send a GET, POST, PATCH or DELETE and return the decoded JSON answer.
@@ -145,8 +149,11 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         headers: This request's own headers, sent on each of its sends beside the package
             headers, each replacing a package header of that name; not ``Authorization``
             or ``User-Agent``, in any letter case.
-        signer: Signs each send, for the signed mode; ``None``, the default, sends the
-            request with the client's login.
+        signer: Signs each send, for the signed mode; ``None``, the default, sends it
+            unsigned, with the client's login unless ``authorized`` is False.
+        authorized: Whether the request carries ``Authorization``; ``False`` sends none,
+            neither the client's login nor a default header of its httpx2 client. A signed
+            request carries none, whatever ``authorized`` is.
         plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON, an empty one
             included, as success and return ``None``; any other body that isn't JSON still
             raises ``UnexpectedResponseError``.
@@ -165,8 +172,9 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
-        ValueError: Both ``json`` and ``data`` are given, or ``headers`` names
-            ``Authorization`` or ``User-Agent``; nothing is sent.
+        ValueError: Both ``json`` and ``data`` are given, ``headers`` names ``Authorization``
+            or ``User-Agent`` in any letter case, or ``authorized`` is False on a hooked
+            request without ``signer``; nothing is sent.
     """
     answer = yield from exchange(
         state,
@@ -178,6 +186,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         hooked=hooked,
         headers=headers,
         signer=signer,
+        authorized=authorized,
         plain_text_ok=plain_text_ok,
     )
     return answer.value
