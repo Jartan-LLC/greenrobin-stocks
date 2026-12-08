@@ -61,6 +61,7 @@ PATHS = [
     pytest.param(["examples/guide.md"], NONE, id="nested Markdown"),
     pytest.param(["README.md"], PYTHON, id="README.md"),
     pytest.param(["docs/README.md"], NONE, id="README.md not at the root"),
+    pytest.param(["docs/api-convention.md"], PYTHON, id="convention page"),
     pytest.param(["src/app/README.md"], PYTHON, id="Markdown under src/"),
     pytest.param(["tests/README.md"], PYTHON, id="Markdown under tests/"),
     pytest.param(["docs/src/page.md"], NONE, id="src/ not at the root"),
