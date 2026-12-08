@@ -9,9 +9,10 @@ guide rule heading or an entry kind. They check that each listed entry holds, no
 are complete: the repository records no 3.4.0 signature to compare with, so a 3.4.0 function or
 argument a list leaves out is for review to catch. A method's ``**`` keywords are read from its
 docstring, so a test checks that list against the keys of the ``Unpack[...]`` TypedDict the
-method types them with. Each ``info`` entry that names keys as only in ``.raw`` is checked
-against the model it names: no key may be a declared field, each must be named in the model's
-docstring, and every entry for one model must name the same keys. The sdist ships no
+method types them with. Each removed ``info`` argument's entry is checked against the model it
+names: an entry that lists keys as only in ``.raw`` lists exactly the keys the model's docstring
+keeps there, an entry that lists none is for a model whose docstring keeps none, or points to the
+docstring, and every entry for one model reads the same. The sdist ships no
 ``docs/migrating.md``, so the module is skipped there.
 """
 
@@ -52,12 +53,16 @@ ARGUMENT = re.compile(
 CALL = re.compile(r"\brh\.(\w+)\(")
 CONSTRUCTOR_SPAN = re.compile(r"`(greenrobin_stocks\.(?:Async)?Client\([^`]*\))`")
 DOC_KEYWORD = re.compile(r"^\s*- ``(\w+)``:", re.MULTILINE)
-# A removed info argument: the model whose attributes replace it, and the keys only in .raw,
-# the model's own or those of the nested model a holder ("a quote's") names.
+# A removed info argument, in one of the authoring comment's three forms: the model whose
+# attributes replace it, then nothing, or the keys only in .raw (the model's own, or those of
+# the nested model a holder such as "a quote's" names), or a pointer to the model's docstring.
 INFO = re.compile(
     r"`(?P<function>\w+)`, argument `info`: removed; read the field as an attribute of the"
-    r" `(?P<model>\w+)`(?: models)? it returns(?:, except (?:an? (?P<holder>\w+)'s )?"
-    r"(?P<keys>.+?), which (?:is|are) only in .+?)?\."
+    r" `(?P<model>\w+)`(?: models)? it returns(?:"
+    r", except (?:an? (?P<holder>\w+)'s )?(?P<keys>.+?), which (?:is|are) only in .+?"
+    r"|(?P<pointer>; the keys `(?P=model)`'s docstring names as not modelled"
+    r"(?:, (?P<among>.+?) among them,)? are only in (?:their|its) `\.raw`)"
+    r")?\."
 )
 HOLDERS: dict[str, type] = {
     "call": EarningsCall,
@@ -288,37 +293,87 @@ def info_entries() -> list[str]:
     return [entry for entry in entries("Arguments") if ", argument `info`: " in entry]
 
 
-def test_every_info_entry_is_in_the_form_the_key_checks_read():
+def info_matches() -> list[re.Match[str]]:
+    matches = [INFO.fullmatch(entry) for entry in info_entries()]
+    return [match for match in matches if match is not None]
+
+
+def docstring(model: type) -> str:
+    """The class docstring, joined onto one line."""
+    return " ".join((model.__doc__ or "").split())
+
+
+def kept_in_raw(model: type) -> set[str]:
+    """The keys the docstring names in a sentence about ``.raw`` that the model doesn't model.
+
+    Any phrasing counts ("came back ``null``", "aren't attributes", "stay reachable through
+    ``.raw``, among them", "are in ``raw`` only"), so the list is every key a reader of the
+    docstring learns is only in ``.raw``. The values ``null`` and ``None``, and a name the class
+    has as an attribute, such as a property, are no keys.
+    """
+    sentences = re.split(r"(?<=\.) (?=[A-Z`])", docstring(model))
+    named = {name for s in sentences if "raw``" in s for name in re.findall(r"``(\w+)``", s)}
+    return {
+        name
+        for name in named - {"null", "None"}
+        if name not in declared_fields(model) and not hasattr(model, name)
+    }
+
+
+def test_every_info_entry_is_in_a_form_the_key_checks_read():
     unread = [entry for entry in info_entries() if INFO.fullmatch(entry) is None]
 
     assert info_entries() != []
     assert unread == []
 
 
-def test_each_key_an_info_entry_puts_in_raw_is_no_field_and_is_named_in_its_models_docstring():
+def test_an_info_entry_that_lists_keys_in_raw_lists_exactly_those_its_model_keeps_there():
     problems: list[str] = []
-    for match in map(INFO.fullmatch, info_entries()):
-        assert match is not None
+    for match in info_matches():
         if match["keys"] is None:
             continue
         holder = match["holder"]
         model = HOLDERS[holder] if holder else getattr(greenrobin_stocks, match["model"])
-        for key in re.findall(r"`(\w+)`", match["keys"]):
-            entry = f"{match['function']}: {model.__name__}.{key}"
-            if key in declared_fields(model):
-                problems.append(f"{entry} is a declared field")
-            if f"``{key}``" not in (model.__doc__ or ""):
-                problems.append(f"{entry} isn't named in the model's docstring")
+        listed = set(re.findall(r"`(\w+)`", match["keys"]))
+        if listed != kept_in_raw(model):
+            problems.append(f"{match['function']}: {sorted(listed ^ kept_in_raw(model))}")
 
     assert problems == []
 
 
-def test_the_info_entries_for_one_model_put_the_same_keys_in_raw():
-    excepted: dict[str, set[str | None]] = {}
-    for match in map(INFO.fullmatch, info_entries()):
-        assert match is not None
-        excepted.setdefault(match["model"], set()).add(
-            None if match["keys"] is None else f"{match['holder']}: {match['keys']}"
+def test_an_info_entry_that_lists_no_key_is_for_a_model_that_keeps_none_in_raw():
+    problems = [
+        f"{match['function']}: {sorted(kept_in_raw(model))}"
+        for match in info_matches()
+        if match["keys"] is None
+        and match["pointer"] is None
+        and kept_in_raw(model := getattr(greenrobin_stocks, match["model"]))
+    ]
+
+    assert problems == []
+
+
+def test_an_info_entry_that_points_to_the_docstring_names_only_keys_it_names_unmodelled():
+    problems: list[str] = []
+    for match in info_matches():
+        if match["pointer"] is None:
+            continue
+        model = getattr(greenrobin_stocks, match["model"])
+        if not kept_in_raw(model):
+            problems.append(f"{match['function']}: the docstring keeps no key in .raw")
+        problems.extend(
+            f"{match['function']}: {key}"
+            for key in re.findall(r"`(\w+)`", match["among"] or "")
+            if key in declared_fields(model) or f"``{key}``" not in docstring(model)
         )
 
-    assert {model: keys for model, keys in excepted.items() if len(keys) > 1} == {}
+    assert problems == []
+
+
+def test_the_info_entries_for_one_model_read_the_same():
+    forms: dict[str, set[str]] = {}
+    for match in info_matches():
+        form = match.group(0).split(" it returns", 1)[1]
+        forms.setdefault(match["model"], set()).add(form.replace(" its ", " their "))
+
+    assert {model: tails for model, tails in forms.items() if len(tails) > 1} == {}

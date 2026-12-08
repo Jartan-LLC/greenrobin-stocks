@@ -26,6 +26,21 @@ sorted() orders the function name, then the argument name. Use one of these form
     - `function`, argument `old`: removed; what to use instead.
     - `function`, argument `old`: now required; what to pass.
 
+For a removed `info` argument, "what to use instead" takes one of three forms, here for a
+function that returns a list; for one model, "models it returns" becomes "it returns" and "their"
+becomes "its":
+
+    read the field as an attribute of the `Model` models it returns.
+    read the field as an attribute of the `Model` models it returns, except `a` and `b`, which are only in their `.raw`.
+    read the field as an attribute of the `Model` models it returns; the keys `Model`'s docstring names as not modelled are only in their `.raw`.
+
+Use the first when the model's docstring keeps no key in `.raw`. The second lists exactly the
+keys the docstring keeps there, those of a nested model as "except a quote's `a`, which is only in
+that quote's `.raw`", and ends "when the answer holds them" for keys no read has shown. Use the
+third when that list would be long; it may name a key a reader will look for as ", `a` among
+them," after "not modelled". Every entry for one model reads the same. tests/migration/test_guide.py
+checks each entry against the model's docstring.
+
 Nothing else goes under those two headings.
 -->
 
@@ -1311,14 +1326,17 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_aggregate_positions`, argument `info`: removed; read the field as an attribute of the
   `OptionAggregatePosition` models it returns.
 - `get_all_crypto_orders`, argument `info`: removed; read the field as an attribute of the
-  `CryptoOrder` models it returns, except `fees`, which is only in their `.raw`.
+  `CryptoOrder` models it returns; the keys `CryptoOrder`'s docstring names as not modelled, `fees`
+  among them, are only in their `.raw`.
 - `get_all_open_crypto_orders`, argument `info`: removed; read the field as an attribute of the
-  `CryptoOrder` models it returns, except `fees`, which is only in their `.raw`.
+  `CryptoOrder` models it returns; the keys `CryptoOrder`'s docstring names as not modelled, `fees`
+  among them, are only in their `.raw`.
 - `get_all_open_option_orders`, argument `info`: removed; read the field as an attribute of the
   `OptionOrder` models it returns, except an execution's `trade_date`, which is only in that
   execution's `.raw`.
 - `get_all_open_stock_orders`, argument `info`: removed; read the field as an attribute of the
-  `StockOrder` models it returns, except `reject_reason`, which is only in their `.raw`.
+  `StockOrder` models it returns; the keys `StockOrder`'s docstring names as not modelled,
+  `reject_reason` among them, are only in their `.raw`.
 - `get_all_option_orders`, argument `info`: removed; read the field as an attribute of the
   `OptionOrder` models it returns, except an execution's `trade_date`, which is only in that
   execution's `.raw`.
@@ -1329,12 +1347,14 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   `clearing_interday_net_proceeds` and `clearing_intraday_realized_gain_loss`, which are only in
   their `.raw`.
 - `get_all_stock_orders`, argument `info`: removed; read the field as an attribute of the
-  `StockOrder` models it returns, except `reject_reason`, which is only in their `.raw`.
+  `StockOrder` models it returns; the keys `StockOrder`'s docstring names as not modelled,
+  `reject_reason` among them, are only in their `.raw`.
 - `get_all_watchlists`, argument `info`: removed; read the field as an attribute of the `Watchlist`
   models it returns, except `display_description`, which is only in their `.raw`.
 - `get_bank_account_info`, argument `id`: renamed to `bank_id`.
 - `get_bank_account_info`, argument `info`: removed; read the field as an attribute of the
-  `BankAccount` it returns.
+  `BankAccount` it returns; the keys `BankAccount`'s docstring names as not modelled are only in its
+  `.raw`.
 - `get_bank_transfers`, argument `info`: removed; read the field as an attribute of the
   `BankTransfer` models it returns.
 - `get_card_transactions`, argument `cardType`: removed; it had no effect, so drop it.
@@ -1344,11 +1364,12 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_chains`, argument `info`: removed; read the field as an attribute of the `OptionChain` it
   returns.
 - `get_crypto_currency_pairs`, argument `info`: removed; read the field as an attribute of the
-  `CurrencyPair` models it returns.
+  `CurrencyPair` models it returns; the keys `CurrencyPair`'s docstring names as not modelled are
+  only in their `.raw`.
 - `get_crypto_historicals`, argument `info`: removed; read the field as an attribute of the
   `CryptoHistoricalBar` models it returns.
 - `get_crypto_info`, argument `info`: removed; read the field as an attribute of the `CurrencyPair`
-  it returns.
+  it returns; the keys `CurrencyPair`'s docstring names as not modelled are only in its `.raw`.
 - `get_crypto_positions`, argument `info`: removed; read the field as an attribute of the
   `CryptoPosition` models it returns.
 - `get_crypto_quote`, argument `info`: removed; read the field as an attribute of the `CryptoQuote`
@@ -1365,9 +1386,7 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_earnings`, argument `info`: removed; read the field as an attribute of the `Earnings` models
   it returns, except a call's `broadcast_url`, which is only in that call's `.raw`.
 - `get_events`, argument `info`: removed; read the field as an attribute of the `OptionEvent` models
-  it returns, except `chain_id`, `created_at`, `direction`, `event_date`, `id`, `option`,
-  `position`, `quantity`, `state`, `total_cash_amount`, `underlying_price` and `updated_at`, which
-  are only in their `.raw`, when the answer holds them.
+  it returns; the keys `OptionEvent`'s docstring names as not modelled are only in their `.raw`.
 - `get_fundamentals`, argument `info`: removed; read the field as an attribute of the
   `Fundamentals` models it returns.
 - `get_fundamentals`, argument `inputSymbols`: renamed to `input_symbols`.
@@ -1375,14 +1394,17 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   the chart, the web app's, has no bounds; see
   [Read the portfolio history from its points](#read-the-portfolio-history-from-its-points).
 - `get_historical_portfolio`, argument `info`: removed; read the field as an attribute of the
-  `PortfolioHistoricalSeries` it returns.
+  `PortfolioHistoricalSeries` it returns; the keys `PortfolioHistoricalSeries`'s docstring names as
+  not modelled are only in its `.raw`.
 - `get_historical_portfolio`, argument `interval`: removed; drop it. The query the method sends
   the chart, the web app's, has no interval; in the reads so far, the chart set its own for
   each span.
 - `get_instrument_by_url`, argument `info`: removed; read the field as an attribute of the
-  `StockInstrument` it returns.
+  `StockInstrument` it returns; the keys `StockInstrument`'s docstring names as not modelled are
+  only in its `.raw`.
 - `get_instruments_by_symbols`, argument `info`: removed; read the field as an attribute of the
-  `StockInstrument` models it returns.
+  `StockInstrument` models it returns; the keys `StockInstrument`'s docstring names as not modelled
+  are only in their `.raw`.
 - `get_instruments_by_symbols`, argument `inputSymbols`: renamed to `input_symbols`.
 - `get_interest_payments`, argument `info`: removed; read the field as an attribute of the
   `InterestPayment` models it returns.
@@ -1391,7 +1413,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_latest_price`, argument `inputSymbols`: renamed to `input_symbols`.
 - `get_latest_price`, argument `priceType`: renamed to `price_type`, keyword-only.
 - `get_linked_bank_accounts`, argument `info`: removed; read the field as an attribute of the
-  `BankAccount` models it returns.
+  `BankAccount` models it returns; the keys `BankAccount`'s docstring names as not modelled are only
+  in their `.raw`.
 - `get_margin_interest`, argument `info`: removed; read the field as an attribute of the
   `MarginInterestCharge` models it returns.
 - `get_market_hours`, argument `info`: removed; read the field as an attribute of the `MarketHours`
@@ -1407,7 +1430,7 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_news`, argument `info`: removed; read the field as an attribute of the `NewsArticle` models
   it returns, except `updated_at`, which is only in their `.raw`.
 - `get_notifications`, argument `info`: removed; read the field as an attribute of the
-  `NotificationDevice` models it returns.
+  `NotificationDevice` models it returns, except `arn` and `token`, which are only in their `.raw`.
 - `get_open_option_positions`, argument `info`: removed; read the field as an attribute of the
   `OptionPosition` models it returns.
 - `get_open_stock_positions`, argument `info`: removed; read the field as an attribute of the
@@ -1448,7 +1471,7 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_ratings`, argument `info`: removed; read the field as an attribute of the `RatingOverview`
   it returns.
 - `get_referrals`, argument `info`: removed; read the field as an attribute of the `Referral`
-  models it returns.
+  models it returns, except `other_user`, which is only in their `.raw`.
 - `get_splits`, argument `info`: removed; read the field as an attribute of the `Split` models it
   returns.
 - `get_stock_historicals`, argument `info`: removed; read the field as an attribute of the
@@ -1474,7 +1497,7 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   `Account`, and `rh.get_all_accounts()` lists every account where you passed `dataType` for the
   list.
 - `load_account_profile`, argument `info`: removed; read the field as an attribute of the `Account`
-  it returns.
+  it returns; the keys `Account`'s docstring names as not modelled are only in its `.raw`.
 - `load_basic_profile`, argument `info`: removed; read the field as an attribute of the
   `BasicProfile` it returns.
 - `load_crypto_profile`, argument `info`: removed; read the field as an attribute of the

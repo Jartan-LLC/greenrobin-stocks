@@ -245,7 +245,7 @@ class NotificationDevice(Model):
         url: The device's record URL.
 
     Every other field Robinhood sends is in ``raw``. The push ``token`` and ``arn``, which
-    address pushes to the device, are in ``raw`` only, so no ``repr`` or debug print shows
+    address pushes to the device, are in ``raw`` only, so no ``repr()`` or debug print shows
     them.
     """
 
