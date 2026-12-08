@@ -5,8 +5,9 @@ derives from ``GreenrobinStocksError`` alone, so a caller can handle it apart, a
 ``except GreenrobinStocksError`` catches it with every other library exception.
 """
 
+from greenrobin_stocks._accounts import ACCOUNT_NOUNS
 from greenrobin_stocks._core import GreenrobinStocksError
-from greenrobin_stocks._futures._reads.errors import ACCOUNT_NOUNS, Product
+from greenrobin_stocks._futures._reads.errors import Product
 
 __all__: list[str] = ["NoContractAccountError"]
 

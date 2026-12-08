@@ -1064,6 +1064,9 @@ except NoCryptoAccountError:
 
 - A login with no crypto account raises `NoCryptoAccountError` on a crypto order, and sends no
   order; `load_crypto_profile` returns `None` for it.
+- A login with several crypto accounts raises `MultipleProductAccountsError` on a crypto order,
+  and sends nothing after the account read; `load_crypto_profile`, the crypto position, order and
+  export reads, and `cancel_all_crypto_orders` raise it too.
 - A market order's price is the ask rounded up (buy) or the bid rounded down (sell) to the pair's
   price increment. A by-dollar quantity is rounded up to the pair's quantity step, on sells too,
   so a by-dollar sell may ask for a little more than you hold.

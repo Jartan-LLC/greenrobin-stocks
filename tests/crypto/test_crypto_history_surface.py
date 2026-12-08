@@ -18,8 +18,10 @@ from greenrobin_stocks import (
     Client,
     CryptoOrder,
     LoginRequiredError,
+    MultipleProductAccountsError,
     RequestFailedError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
     _crypto,
 )
@@ -153,11 +155,15 @@ def doc_of(mixin: type, name: str) -> str:
 
 # The Raises entries each method has beyond the ones every method has.
 RAISED: dict[str, set[type[BaseException]]] = {
-    "get_all_crypto_orders": set(),
-    "get_all_open_crypto_orders": set(),
+    "get_all_crypto_orders": {UnexpectedResponseError, MultipleProductAccountsError},
+    "get_all_open_crypto_orders": {UnexpectedResponseError, MultipleProductAccountsError},
     "get_crypto_order_info": {TypeError, ValueError, RequestRefusedError},
     "cancel_crypto_order": {TypeError, ValueError},
-    "cancel_all_crypto_orders": {CancelAllError},
+    "cancel_all_crypto_orders": {
+        CancelAllError,
+        UnexpectedResponseError,
+        MultipleProductAccountsError,
+    },
 }
 # Each cancel's Raises entries refused before its cancel is sent, with the sentence saying so.
 REFUSED_BEFORE_SENDING: dict[str, dict[str, str]] = {
@@ -168,7 +174,11 @@ REFUSED_BEFORE_SENDING: dict[str, dict[str, str]] = {
     },
     "cancel_all_crypto_orders": {
         "LoginRequiredError": "; nothing is sent.",
-        "RequestFailedError": "The history read failed; no cancel is sent.",
+        "RequestFailedError": (
+            "The crypto account read or the history read failed; no cancel is sent."
+        ),
+        "UnexpectedResponseError": "; no cancel is sent.",
+        "MultipleProductAccountsError": "; no cancel is sent.",
     },
 }
 

@@ -247,6 +247,11 @@ answers; a method that names one record by its id or URL, such as
 listed account, and `get_all_accounts` the listing itself; the methods of product accounts (crypto,
 the Crypto Trading API, futures, event contracts) take no `account_number`.
 
+A crypto, futures or event-contract method, other than a Crypto Trading API method, acts on the
+login's one account of that product and raises `MultipleProductAccountsError` when Robinhood lists
+several. A Crypto Trading API method acts on its API key's account. The signature checker doesn't
+check this one-account rule.
+
 **Applies to:** a public method with an `account_number` parameter, and a method named `order`, or
 whose name starts with `order_` and doesn't contain `crypto`.
 

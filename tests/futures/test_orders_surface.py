@@ -19,6 +19,7 @@ from greenrobin_stocks import (
     GreenrobinStocksError,
     IncompleteResponseError,
     LoginRequiredError,
+    MultipleProductAccountsError,
     NoContractAccountError,
     RequestFailedError,
     UnexpectedResponseError,
@@ -41,6 +42,7 @@ CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="Asyn
 REFUSED_BEFORE_SENDING = {
     "LoginRequiredError": "nothing is sent.",
     "NoContractAccountError": "no cancel is sent.",
+    "MultipleProductAccountsError": "no cancel is sent.",
     "TypeError": "nothing is sent.",
     "ValueError": "Nothing is sent.",
     "UnreadableFieldError": "no cancel is sent.",
@@ -151,6 +153,7 @@ def test_the_cancel_docstring_names_what_it_raises(cls: type[Client] | type[Asyn
     assert raised(cls.cancel_futures_order) == {
         LoginRequiredError,
         NoContractAccountError,
+        MultipleProductAccountsError,
         TypeError,
         ValueError,
         UnreadableFieldError,
@@ -167,6 +170,21 @@ def test_the_cancel_docstring_keeps_its_safety_sentences(cls: type[Client] | typ
     for name, ending in REFUSED_BEFORE_SENDING.items():
         assert found[name].endswith(ending), name
     assert MAY_HAVE_BEEN_ACCEPTED in found["UnexpectedResponseError"]
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_cancel_says_which_unexpected_answers_come_before_the_cancel_is_sent(
+    cls: type[Client] | type[AsyncClient],
+):
+    entry = entries(cls.cancel_futures_order)["UnexpectedResponseError"]
+    before, sent, after = entry.partition("; no cancel is sent.")
+
+    assert sent
+    assert "An account entry isn't an object" in before
+    assert "a page of the accounts list isn't a page of results" in before
+    assert "links off Robinhood's hosts" in before
+    assert MAY_HAVE_BEEN_ACCEPTED in after
+    assert MAY_HAVE_BEEN_ACCEPTED not in before
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

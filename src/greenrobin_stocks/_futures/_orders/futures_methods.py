@@ -32,6 +32,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             NoContractAccountError: The login has no futures account; no cancel is sent.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the login;
+                no cancel is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty once trimmed, or can't be sent as given, such as
                 ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken. Nothing is
@@ -39,9 +41,11 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: The futures account's fields can't be read; no cancel is
                 sent.
-            UnexpectedResponseError: Also when Robinhood's 2xx answer isn't an order: it
-                can't be read as one, or holds no ``orderId``. The cancel may have been
-                accepted; ``status`` and ``body`` hold the answer.
+            UnexpectedResponseError: An account entry isn't an object, or a page of the
+                accounts list isn't a page of results or links off Robinhood's hosts; no cancel
+                is sent. Also when Robinhood's 2xx answer isn't an order: it can't be read as
+                one, or holds no ``orderId``. The cancel may have been accepted; ``status``
+                and ``body`` hold the answer.
             IncompleteResponseError: The futures account has no id; no cancel is sent.
         """
         return self._run(send_futures_cancel(self._state, order_id))
@@ -71,6 +75,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             NoContractAccountError: The login has no futures account; no cancel is sent.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the login;
+                no cancel is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty once trimmed, or can't be sent as given, such as
                 ``"a/b"``, ``"a,b"`` or ``".."``; the message names the rule broken. Nothing is
@@ -78,9 +84,11 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: The futures account's fields can't be read; no cancel is
                 sent.
-            UnexpectedResponseError: Also when Robinhood's 2xx answer isn't an order: it
-                can't be read as one, or holds no ``orderId``. The cancel may have been
-                accepted; ``status`` and ``body`` hold the answer.
+            UnexpectedResponseError: An account entry isn't an object, or a page of the
+                accounts list isn't a page of results or links off Robinhood's hosts; no cancel
+                is sent. Also when Robinhood's 2xx answer isn't an order: it can't be read as
+                one, or holds no ``orderId``. The cancel may have been accepted; ``status``
+                and ``body`` hold the answer.
             IncompleteResponseError: The futures account has no id; no cancel is sent.
         """
         return await self._run(send_futures_cancel(self._state, order_id))

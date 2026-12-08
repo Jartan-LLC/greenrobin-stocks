@@ -25,6 +25,7 @@ pytestmark = pytest.mark.unit
 SUBPACKAGES = (_selection, _records, _holdings, _history)
 SLOT_DIR = Path(_accounts.__file__).parent
 PRIVATE_NAMES = (
+    "ACCOUNT_NOUNS",
     "AccountsAsked",
     "account_of_read",
     "account_url_number",
@@ -44,6 +45,7 @@ EXPORTS = [
     "AccountMarginBalance",
     "Portfolio",
     "DefaultAccountError",
+    "MultipleProductAccountsError",
 ]
 
 

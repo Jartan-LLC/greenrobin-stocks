@@ -72,7 +72,7 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `LoginRequiredError`, `FullLoginRequiredError`, `VerificationTimeoutError` and
   `SessionUsernameMismatchError`;
   `UnknownSymbolError`, `UnknownSymbolsError` and `IncompleteResponseError`;
-  `UnknownMarketError`; `DefaultAccountError`;
+  `UnknownMarketError`; `DefaultAccountError` and `MultipleProductAccountsError`;
   `NoTradableChainError`, `OptionNotFoundError`, `AmbiguousOptionError` and `InactiveOptionError`;
   `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
   `UnknownWatchlistError`, `AmbiguousWatchlistError` and `WatchlistKindError`;
@@ -126,6 +126,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   - Event-contract account: `load_event_contract_profile()`,
     `get_all_event_contract_positions()` and `get_all_event_contract_orders()`.
   - `cancel_futures_order(order_id)` cancels one order of the login's futures account.
+  - These account methods and `cancel_futures_order` act on the login's one futures or
+    event-contract account, and raise `MultipleProductAccountsError` when Robinhood lists several
+    accounts of that product, sending nothing after the account read.
   - Not included: futures order placement, a futures cancel-all and an event-contract cancel.
 - Quote streaming on both clients (#85), not yet confirmed against Robinhood ([limitations]).
   `stream_quotes(input_symbols)` returns a `QuoteStream` on `Client`, or an `AsyncQuoteStream`
@@ -312,6 +315,17 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   account listing, and before the transfer is sent, a transfer raises `ValueError` for an IRA, an
   account whose type Robinhood doesn't send, or a number the listing doesn't hold; given no
   `account_number`, it raises `DefaultAccountError` when the listing has no single default.
+- Breaking: the methods that act on the login's crypto account raise
+  `MultipleProductAccountsError` when Robinhood lists several crypto accounts, where they took the
+  first listed, and send nothing after the account read: `load_crypto_profile`, `order_crypto` and
+  the `order_buy_crypto_*` and `order_sell_crypto_*` methods. No argument chooses one: use a login
+  with one crypto account. The Crypto Trading API methods act on their API key's account.
+- Breaking: `get_crypto_positions`, `get_open_crypto_positions`, `get_all_crypto_orders`,
+  `get_all_open_crypto_orders`, `cancel_all_crypto_orders` and `export_completed_crypto_orders`
+  first read the crypto account listing, one more request, and raise
+  `MultipleProductAccountsError` when it lists several crypto accounts:
+  `cancel_all_crypto_orders` then cancels nothing, and `export_completed_crypto_orders` writes no
+  file. No argument chooses one: use a login with one crypto account.
 - Breaking: `build_holdings` returns a dict of `Holding` models keyed by symbol, with
   unrounded `Decimal` values (#89). A delisted stock is kept, with `instrument_state`
   `"inactive"` and no market values, instead of being dropped. `percent_change` and

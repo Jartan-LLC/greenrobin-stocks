@@ -189,8 +189,9 @@ class SyncMethods(SyncCore):
         ``order_crypto_api_limit``) in the same order history, so they are written by
         the same rule.
 
-        Every order and pair is read before the file is opened: when a read fails, the
-        call raises, no file is written, and a file already at the path is left untouched.
+        The crypto account listing is read first, then every order and pair, all before the
+        file is opened: when a read fails, the call raises, no file is written, and a file
+        already at the path is left untouched.
 
         Args:
             dir_path: The directory to write in, which must exist.
@@ -210,6 +211,9 @@ class SyncMethods(SyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
             UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
                 pair's ``id`` can't be read, or an order written or its pair holds a value
                 a field can't read.
@@ -389,8 +393,9 @@ class AsyncMethods(AsyncCore):
         ``order_crypto_api_limit``) in the same order history, so they are written by
         the same rule.
 
-        Every order and pair is read before the file is opened: when a read fails, the
-        call raises, no file is written, and a file already at the path is left untouched.
+        The crypto account listing is read first, then every order and pair, all before the
+        file is opened: when a read fails, the call raises, no file is written, and a file
+        already at the path is left untouched.
 
         Args:
             dir_path: The directory to write in, which must exist.
@@ -410,6 +415,9 @@ class AsyncMethods(AsyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts.
+            MultipleProductAccountsError: Robinhood lists several crypto accounts for the login.
             UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
                 pair's ``id`` can't be read, or an order written or its pair holds a value
                 a field can't read.

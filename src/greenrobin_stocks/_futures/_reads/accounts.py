@@ -6,38 +6,48 @@ sends a request.
 
 from collections.abc import Iterable
 
-from greenrobin_stocks._futures._reads.errors import ACCOUNT_NOUNS, Product
+from greenrobin_stocks._accounts import ACCOUNT_NOUNS, MultipleProductAccountsError
+from greenrobin_stocks._futures._reads.errors import Product
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue, UnexpectedResponseError
 
 # The base of every futures and event-contract account and order request.
 CERES_URL = "https://api.robinhood.com/ceres/v1/"
 ACCOUNTS_URL = f"{CERES_URL}accounts/"
 
+# The ``accountType`` marking each product's entry in the accounts list.
+_ACCOUNT_TYPES: dict[Product, str] = {"futures": "FUTURES", "event contracts": "SWAP"}
 
-def product_account(entries: Iterable[JSONValue], *, account_type: str) -> JSONValue:
-    """Return the login's account of a product: the first entry of ``account_type``.
 
-    The first entry of the type, in Robinhood's order, is taken: whether a login can hold more
-    than one account of a product is not known.
+def product_account(entries: Iterable[JSONValue], *, product: Product) -> JSONValue:
+    """Return the login's one account of a product: the entry of its ``accountType``.
+
+    Every entry is read, so a login listing more than one account of the product raises,
+    rather than one being picked.
 
     Args:
         entries: Every page's entries of the accounts list.
-        account_type: The ``accountType`` marking the product's account, compared exactly.
+        product: The product, whose ``accountType`` in ``_ACCOUNT_TYPES`` is compared
+            exactly; the exception names it.
 
     Returns:
         The entry, or ``None`` when no entry has the type.
 
     Raises:
-        UnexpectedResponseError: An entry read before the one found isn't an object.
+        UnexpectedResponseError: An entry isn't an object.
+        MultipleProductAccountsError: More than one entry has the type.
     """
+    account_type = _ACCOUNT_TYPES[product]
+    found: list[JSONValue] = []
     for entry in entries:
         if not isinstance(entry, dict):
             raise UnexpectedResponseError(
                 method="GET", url=ACCOUNTS_URL, body=entry, detail="an account is not an object"
             )
         if entry.get("accountType") == account_type:
-            return entry
-    return None
+            found.append(entry)
+    if len(found) > 1:
+        raise MultipleProductAccountsError(product=product, listed=len(found))
+    return found[0] if found else None
 
 
 def usable_account_id(account_id: str | None, *, product: Product) -> str:

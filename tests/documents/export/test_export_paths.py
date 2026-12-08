@@ -26,10 +26,18 @@ from tests.documents.export.support import (
     files_under,
     page,
     read_csv,
+    register_crypto_account,
 )
 from tests.harness import FakeClock, HarnessRun
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def one_crypto_account(http: HttpMock) -> None:
+    """The login's one crypto account, in the listing the crypto export reads first."""
+    register_crypto_account(http)
+
 
 # Each export: its default name's kind, its method, its history URL and its header.
 EXPORTS = [

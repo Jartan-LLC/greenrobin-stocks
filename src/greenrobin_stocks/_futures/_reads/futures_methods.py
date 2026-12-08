@@ -206,8 +206,7 @@ class SyncMethods(SyncCore):
     def load_futures_profile(self) -> FuturesAccount | None:
         """Read the login's futures account.
 
-        When Robinhood lists more than one, the first is returned. Every call reads it again;
-        nothing is remembered.
+        Every call reads it again; nothing is remembered.
 
         Returns:
             The futures account, or ``None`` when the login has no futures account.
@@ -216,7 +215,10 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the
+                login.
         """
         return self._run(resolve_futures_account(self._state))
 
@@ -237,6 +239,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The futures account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the
+                login.
         """
         return self._run(read_login_futures_positions(self._state))
 
@@ -255,6 +261,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The futures account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the
+                login.
         """
         return self._run(read_login_futures_orders(self._state))
 
@@ -273,6 +283,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The futures account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the
+                login.
         """
         return self._run(read_login_futures_pnl(self._state))
 
@@ -454,8 +468,7 @@ class AsyncMethods(AsyncCore):
     async def load_futures_profile(self) -> FuturesAccount | None:
         """Read the login's futures account.
 
-        When Robinhood lists more than one, the first is returned. Every call reads it again;
-        nothing is remembered.
+        Every call reads it again; nothing is remembered.
 
         Returns:
             The futures account, or ``None`` when the login has no futures account.
@@ -464,7 +477,10 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the
+                login.
         """
         return await self._run(resolve_futures_account(self._state))
 
@@ -485,6 +501,10 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The futures account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the
+                login.
         """
         return await self._run(read_login_futures_positions(self._state))
 
@@ -503,6 +523,10 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The futures account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the
+                login.
         """
         return await self._run(read_login_futures_orders(self._state))
 
@@ -521,5 +545,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The futures account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several futures accounts for the
+                login.
         """
         return await self._run(read_login_futures_pnl(self._state))

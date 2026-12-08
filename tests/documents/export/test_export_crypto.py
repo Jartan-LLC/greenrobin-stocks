@@ -15,6 +15,7 @@ from greenrobin_stocks import (
 from tests.conftest import HttpMock
 from tests.documents.export.support import (
     BTC_PAIR,
+    CRYPTO_ACCOUNTS_URL,
     CRYPTO_HEADER,
     CRYPTO_ORDERS_URL,
     ETH_PAIR,
@@ -27,11 +28,18 @@ from tests.documents.export.support import (
     load,
     page,
     read_csv,
+    register_crypto_account,
     register_pages,
     requested,
 )
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def one_crypto_account(http: HttpMock) -> None:
+    """The login's one crypto account, in the listing the crypto export reads first."""
+    register_crypto_account(http)
 
 
 def register_history(http: HttpMock, *pages: list[dict[str, Any]]) -> None:
@@ -157,6 +165,7 @@ def test_only_the_history_pages_and_the_pairs_are_read(
 
     assert [row[0] for row in rows[1:]] == ["BTCUSD", "ETHUSD", "ETHUSD"]
     assert requested(http) == [
+        f"GET {CRYPTO_ACCOUNTS_URL}",
         f"GET {CRYPTO_ORDERS_URL}",
         f"GET {CRYPTO_ORDERS_URL}?cursor=2",
         f"GET {PAIRS_URL}",
@@ -300,14 +309,14 @@ def test_the_committed_empty_history_gives_the_header_only(
     http.get(CRYPTO_ORDERS_URL, json=load("get_all_crypto_orders"))
 
     assert export(client, tmp_path) == [CRYPTO_HEADER]
-    assert requested(http) == [f"GET {CRYPTO_ORDERS_URL}"]
+    assert requested(http) == [f"GET {CRYPTO_ACCOUNTS_URL}", f"GET {CRYPTO_ORDERS_URL}"]
 
 
 def test_no_order_to_write_reads_no_pairs(client: Client, http: HttpMock, tmp_path: Path):
     register_history(http, [crypto_order(1, state="cancelled")])
 
     assert export(client, tmp_path) == [CRYPTO_HEADER]
-    assert requested(http) == [f"GET {CRYPTO_ORDERS_URL}"]
+    assert requested(http) == [f"GET {CRYPTO_ACCOUNTS_URL}", f"GET {CRYPTO_ORDERS_URL}"]
 
 
 # A failed or unreadable read raises, and no file is written or touched

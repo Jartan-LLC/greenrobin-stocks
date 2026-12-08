@@ -82,8 +82,8 @@ class SyncMethods(SyncCore):
     def load_event_contract_profile(self) -> EventContractAccount | None:
         """Read the login's event-contract account.
 
-        When Robinhood lists more than one, the first is returned. A futures account doesn't
-        count as one. Every call reads it again; nothing is remembered.
+        A futures account doesn't count as one. Every call reads it again; nothing is
+        remembered.
 
         Returns:
             The event-contract account, or ``None`` when the login has no event-contract account.
@@ -92,7 +92,10 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
+                login.
         """
         return self._run(resolve_event_contract_account(self._state))
 
@@ -113,6 +116,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The event-contract account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
+                login.
         """
         return self._run(read_login_event_contract_positions(self._state))
 
@@ -131,6 +138,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The event-contract account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
+                login.
         """
         return self._run(read_login_event_contract_orders(self._state))
 
@@ -195,8 +206,8 @@ class AsyncMethods(AsyncCore):
     async def load_event_contract_profile(self) -> EventContractAccount | None:
         """Read the login's event-contract account.
 
-        When Robinhood lists more than one, the first is returned. A futures account doesn't
-        count as one. Every call reads it again; nothing is remembered.
+        A futures account doesn't count as one. Every call reads it again; nothing is
+        remembered.
 
         Returns:
             The event-contract account, or ``None`` when the login has no event-contract account.
@@ -205,7 +216,10 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnexpectedResponseError: Also when an account entry isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
+                login.
         """
         return await self._run(resolve_event_contract_account(self._state))
 
@@ -226,6 +240,10 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The event-contract account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
+                login.
         """
         return await self._run(read_login_event_contract_positions(self._state))
 
@@ -244,5 +262,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             IncompleteResponseError: The event-contract account has no id.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts. Also when an account entry isn't an object.
+            MultipleProductAccountsError: Robinhood lists several event-contract accounts for the
+                login.
         """
         return await self._run(read_login_event_contract_orders(self._state))

@@ -23,6 +23,7 @@ OPTION_ORDERS_URL = f"{API}/options/orders/"
 INSTRUMENTS_URL = f"{API}/instruments/"
 CRYPTO_ORDERS_URL = "https://nummus.robinhood.com/orders/"
 PAIRS_URL = "https://nummus.robinhood.com/currency_pairs/"
+CRYPTO_ACCOUNTS_URL = "https://nummus.robinhood.com/accounts/"
 
 # A synthetic account number, planted for the account filter and the leak check.
 ACCOUNT = "987650001"
@@ -301,3 +302,12 @@ def read_csv(path: Path) -> list[list[str]]:
 def files_under(root: Path) -> list[str]:
     """Every file and directory under ``root``, as sorted POSIX paths relative to it."""
     return sorted(path.relative_to(root).as_posix() for path in root.rglob("*"))
+
+
+def register_crypto_account(http: HttpMock) -> None:
+    """Answer the crypto account listing, which the crypto export reads first, with one account."""
+    http.get(
+        CRYPTO_ACCOUNTS_URL,
+        query={},
+        json=page([{"id": "acc00000-0000-4000-8000-000000000003"}]),
+    )

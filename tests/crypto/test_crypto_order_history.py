@@ -2,9 +2,9 @@
 
 Every read is a ``CryptoOrder`` with exact numbers and timestamps, complete or raising: a
 failed page raises, an empty history is ``[]``. An order id that would name another
-resource is refused before anything is sent. No read touches the crypto account, the
-pairs or a quote, except the test routine ``export_reads``, which reads the orders and
-then the pairs once.
+resource is refused before anything is sent. The history and open-order reads read the
+crypto account listing first; no read touches the pairs or a quote, except the test routine
+``export_reads``, which reads the orders and then the pairs once.
 """
 
 import re
@@ -32,6 +32,7 @@ from greenrobin_stocks._crypto.reads import read_pairs
 from greenrobin_stocks._models.base import build
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
+    ACCOUNTS_URL,
     DOGE_PAIR_ID,
     EXECUTION_ID,
     FEE_LISTS,
@@ -58,12 +59,23 @@ from tests.crypto.support import (
     pair,
     pairs_page,
     recorded_order,
+    register_crypto_account,
     register_pages,
     sent_requests,
     watch_logs,
 )
 
 pytestmark = pytest.mark.unit
+
+# The crypto account listing, which every read here sends first.
+LISTING = ("GET", ACCOUNTS_URL)
+
+
+@pytest.fixture(autouse=True)
+def one_crypto_account(http: HttpMock) -> None:
+    """The login's one crypto account, in the listing every history read here reads first."""
+    register_crypto_account(http)
+
 
 BTC_PAIR_ID = "b7c00000-0000-4000-8000-000000000008"
 ORDER_ID_D = "d0de0000-0000-4000-8000-00000000000d"
@@ -140,7 +152,7 @@ def test_an_order_reads_as_a_model_with_exact_values(client: Client, http: HttpM
         DOGE_PAIR_ID,
     )
     assert (order.side, order.type, order.time_in_force) == ("buy", "limit", "gtc")
-    assert sent_requests(http) == [("GET", ORDERS_URL)]
+    assert sent_requests(http) == [LISTING, ("GET", ORDERS_URL)]
 
 
 # A fees list, as Robinhood sends it, reads: the list stays in .raw as received
@@ -248,7 +260,7 @@ def test_a_closed_order_a_field_can_t_read_doesn_t_stop_the_open_order_read(
     orders = client.get_all_open_crypto_orders()
 
     assert [order.id for order in orders] == [ORDER_ID_A, ORDER_ID_C]
-    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+    assert sent_requests(http) == [LISTING, ("GET", ORDERS_URL), ("GET", ORDERS_URL)]
 
 
 @pytest.mark.parametrize(("field", "value"), UNREADABLE_ORDER_FIELDS)
@@ -282,8 +294,8 @@ def test_the_orders_of_both_pages_are_read_in_order(client: Client, http: HttpMo
     orders = client.get_all_crypto_orders()
 
     assert [order.id for order in orders] == [ORDER_ID_A, ORDER_ID_B, ORDER_ID_C]
-    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
-    assert dict(http.calls[1].request.url.params) == {"cursor": "1"}
+    assert sent_requests(http) == [LISTING, ("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+    assert dict(http.calls[2].request.url.params) == {"cursor": "1"}
 
 
 # A later page failing raises the request path's exception, never a partial list
@@ -325,7 +337,7 @@ def test_a_failing_second_page_raises(
     if "status" in reply:
         assert isinstance(caught.value, RequestRefusedError)
         assert (caught.value.status, caught.value.body) == (500, {"detail": "synthetic"})
-    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+    assert sent_requests(http) == [LISTING, ("GET", ORDERS_URL), ("GET", ORDERS_URL)]
     assert_not_logged_instead(caplog)
 
 
@@ -339,7 +351,7 @@ def test_the_committed_empty_history_reads_empty(
     http.get(ORDERS_URL, query={}, json=fixture("get_all_crypto_orders"))
 
     assert call(client) == []
-    assert sent_requests(http) == [("GET", ORDERS_URL)]
+    assert sent_requests(http) == [LISTING, ("GET", ORDERS_URL)]
 
 
 # Open orders are those with cancel_url set, whatever their state
@@ -362,7 +374,7 @@ def test_open_orders_are_those_with_a_cancel_url_whatever_their_state(
         (ORDER_ID_C, "filled"),
     ]
     assert all(type(order) is CryptoOrder for order in orders)
-    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+    assert sent_requests(http) == [LISTING, ("GET", ORDERS_URL), ("GET", ORDERS_URL)]
 
 
 def test_no_order_with_a_cancel_url_gives_no_open_order(client: Client, http: HttpMock):
@@ -545,6 +557,7 @@ def test_completed_orders_resolve_their_pairs_from_one_pairs_read(client: Client
 
     assert_export_rows(rows)
     assert sent_requests(http) == [
+        LISTING,
         ("GET", ORDERS_URL),
         ("GET", ORDERS_URL),
         ("GET", PAIRS_URL),
@@ -564,6 +577,7 @@ def test_the_orders_and_pairs_reads_compose_in_one_routine(client: Client, http:
 
     assert_export_rows(completed_with_pairs(orders, pairs))
     assert sent_requests(http) == [
+        LISTING,
         ("GET", ORDERS_URL),
         ("GET", ORDERS_URL),
         ("GET", PAIRS_URL),

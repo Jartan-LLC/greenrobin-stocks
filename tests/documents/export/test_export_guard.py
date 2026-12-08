@@ -13,6 +13,7 @@ from greenrobin_stocks import Client, LoginRequiredError, RequestRefusedError
 from tests.conftest import API, HttpMock
 from tests.documents.export.support import (
     ACCOUNT,
+    CRYPTO_ACCOUNTS_URL,
     CRYPTO_ORDERS_URL,
     INSTRUMENTS_URL,
     OPTION_ORDERS_URL,
@@ -27,6 +28,7 @@ from tests.documents.export.support import (
     instrument_record,
     option_order,
     page,
+    register_crypto_account,
     register_instruments,
     register_pages,
     requested,
@@ -36,6 +38,12 @@ from tests.harness import HarnessRun
 from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def one_crypto_account(http: HttpMock) -> None:
+    """The login's one crypto account, in the listing the crypto export reads first."""
+    register_crypto_account(http)
 
 
 def register_every_history(http: HttpMock) -> None:
@@ -219,4 +227,12 @@ def test_a_repeated_crypto_export_reads_the_pairs_again(
     crypto(client, tmp_path)
     crypto(client, tmp_path)
 
-    assert requested(http) == [f"GET {CRYPTO_ORDERS_URL}", f"GET {PAIRS_URL}"] * 2
+    assert (
+        requested(http)
+        == [
+            f"GET {CRYPTO_ACCOUNTS_URL}",
+            f"GET {CRYPTO_ORDERS_URL}",
+            f"GET {PAIRS_URL}",
+        ]
+        * 2
+    )

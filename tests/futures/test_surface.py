@@ -21,7 +21,9 @@ from greenrobin_stocks import (
     Client,
     GreenrobinStocksError,
     LoginRequiredError,
+    MultipleProductAccountsError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnknownContract,
     UnknownContractError,
     _futures,
@@ -29,7 +31,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._futures._reads import checks, event_contract_routines, futures_routines
 from tests.conftest import HttpMock
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.futures.support import on_client
 
 pytestmark = pytest.mark.unit
@@ -206,6 +208,18 @@ def test_each_account_method_is_on_both_clients_with_no_parameter(name: str):
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
 def test_each_account_method_documents_what_it_raises(cls: type, name: str):
     assert {LoginRequiredError, RequestFailedError} <= raised(getattr(cls, name))
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_each_account_method_names_several_accounts_and_an_unreadable_listing(cls: type, name: str):
+    found = entries(getattr(cls, name))
+    product = "futures" if "futures" in name else "event-contract"
+
+    assert {MultipleProductAccountsError, UnexpectedResponseError} <= raised(getattr(cls, name))
+    assert f"several {product} accounts" in found["MultipleProductAccountsError"]
+    assert "a page" in found["UnexpectedResponseError"].lower()
+    assert "account entry isn't an object" in found["UnexpectedResponseError"]
 
 
 @pytest.mark.parametrize(

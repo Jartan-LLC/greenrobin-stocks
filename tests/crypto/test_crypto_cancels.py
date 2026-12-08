@@ -31,6 +31,7 @@ from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
+    ACCOUNTS_URL,
     FEE_LISTS,
     NOT_KNOWN_CLOSED,
     ORDER_ID_A,
@@ -47,6 +48,7 @@ from tests.crypto.support import (
     open_order,
     order_cancel_url,
     page,
+    register_crypto_account,
     register_pages,
     sent_requests,
     watch_logs,
@@ -57,6 +59,16 @@ from tests.sessions import support as sessions
 from tests.sessions.renewal_support import refresh_posts
 
 pytestmark = pytest.mark.unit
+
+# The crypto account listing, which every read here sends first.
+LISTING = ("GET", ACCOUNTS_URL)
+
+
+@pytest.fixture(autouse=True)
+def one_crypto_account(http: HttpMock) -> None:
+    """The login's one crypto account, in the listing cancel-all reads first."""
+    register_crypto_account(http)
+
 
 REFUSAL = {"detail": "Order cannot be cancelled."}
 # The request path names a URL with every id segment redacted.
@@ -275,11 +287,12 @@ def test_cancel_all_cancels_each_open_order_in_order(
     ]
     assert all(type(order) is CryptoOrder for order in cancelled)
     assert sent_requests(http) == [
+        LISTING,
         ("GET", ORDERS_URL),
         ("POST", order_cancel_url(ORDER_ID_A)),
         ("POST", order_cancel_url(ORDER_ID_B)),
     ]
-    assert [call.request.content for call in http.calls[1:]] == [b"", b""]
+    assert [call.request.content for call in http.calls[2:]] == [b"", b""]
 
 
 # A received cancel_url is never requested
@@ -315,7 +328,7 @@ def test_cancel_all_with_no_open_order_sends_no_post(
     http.get(ORDERS_URL, query={}, json=history)
 
     assert client.cancel_all_crypto_orders() == []
-    assert sent_requests(http) == [("GET", ORDERS_URL)]
+    assert sent_requests(http) == [LISTING, ("GET", ORDERS_URL)]
 
 
 # A failed cancel doesn't stop the rest; CancelAllError holds both lists
@@ -645,7 +658,9 @@ def test_cancel_all_sends_one_refresh_when_the_first_cancel_s_renewal_is_answere
     sessions.accept_check(http)
     logged_out_client.login()
     http.reset()
-    # AND three open orders whose cancels are answered 401, and a refresh answered 429
+    # AND one crypto account, three open orders whose cancels are answered 401, and a
+    # refresh answered 429
+    register_crypto_account(http)
     http.get(ORDERS_URL, query={}, json=THREE_OPEN)
     for order_id in (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C):
         http.post(order_cancel_url(order_id), status=401, json={"detail": "synthetic"})

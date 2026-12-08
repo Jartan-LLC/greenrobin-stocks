@@ -40,6 +40,7 @@ from greenrobin_stocks._accounts._selection import *  # noqa: F403
 
 # The package-private names are re-imported with a redundant alias, the form type checkers
 # and ruff's F401 read as an explicit re-export.
+from greenrobin_stocks._accounts._selection import ACCOUNT_NOUNS as ACCOUNT_NOUNS
 from greenrobin_stocks._accounts._selection import AccountsAsked as AccountsAsked
 from greenrobin_stocks._accounts._selection import account_of_read as account_of_read
 from greenrobin_stocks._accounts._selection import (

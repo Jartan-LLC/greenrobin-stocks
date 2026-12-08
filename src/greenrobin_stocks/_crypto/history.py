@@ -6,17 +6,18 @@ Each read or cancel is a routine over a client's ``ClientState``, composed with
 returns. A history field reads ``None`` whether Robinhood left it out or sent ``null``.
 
 An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL is only
-read, never requested. No routine reads the crypto account, logs, retries or remembers an
-answer. Every cancel reads its reply with ``order_of_reply``: one it can't read, or a
-non-empty object with no order id, is a request failure, since Robinhood may have cancelled
-the order. :func:`cancel_open_orders` says how cancel-all handles a failed cancel and an open
-order it can't read.
+read, never requested. No routine logs, retries or remembers an answer. Every cancel reads its
+reply with ``order_of_reply``: one it can't read, or a non-empty object with no order id, is a
+request failure, since Robinhood may have cancelled the order. :func:`cancel_open_orders` says
+how cancel-all handles a failed cancel and an open order it can't read. The history, open-order
+and cancel-all routines read the crypto account listing first, which refuses a login with
+several crypto accounts.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.placement import ORDERS_URL, order_of_reply
-from greenrobin_stocks._crypto.reads import checked_path_id, is_path_segment
+from greenrobin_stocks._crypto.reads import checked_path_id, is_path_segment, read_account_entries
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._request import (
     CancelAllError,
@@ -56,7 +57,8 @@ def checked_order_id(order_id: object) -> str:
 
 
 def read_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
-    """Read every crypto order, from every page, in Robinhood's order."""
+    """Read the crypto account listing, then every crypto order, in Robinhood's order."""
+    yield from read_account_entries(state)
     items = yield from paginate(state, ORDERS_URL)
     return [build(CryptoOrder, item) for item in items]
 
@@ -67,6 +69,7 @@ def read_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
     Only the items that may be open are built, so a closed order a field can't read is
     skipped; one that may be open and can't be read raises, once every page is read.
     """
+    yield from read_account_entries(state)
     items = yield from paginate(state, ORDERS_URL)
     return [build(CryptoOrder, item) for item in items if _may_be_open(item)]
 
@@ -131,7 +134,10 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
             open order was counted; it is raised after the last cancel, chained to the first
             failed cancel or, when none failed, to an ``UnexpectedResponseError`` for the
             open-order read.
+        MultipleProductAccountsError: The crypto account listing holds more than one account;
+            no cancel is sent.
     """
+    yield from read_account_entries(state)
     items = yield from paginate(state, ORDERS_URL)
     unique: dict[str, CryptoOrder] = {}
     uncancelled = 0

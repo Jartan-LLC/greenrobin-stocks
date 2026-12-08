@@ -20,6 +20,7 @@ from greenrobin_stocks import (
     GreenrobinStocksError,
     IncompleteResponseError,
     LoginRequiredError,
+    MultipleProductAccountsError,
     NoContractAccountError,
     RequestFailedError,
     RequestRefusedError,
@@ -166,20 +167,28 @@ def test_a_cancel_answered_with_a_body_that_isnt_json_raises_after_one_post(
     assert len(cancel_posts(http)) == 1
 
 
-def test_the_cancel_acts_on_the_first_futures_account(client: Client, http: HttpMock):
-    http.get(
-        ACCOUNTS_URL,
-        json=page(
-            account("SWAP", id=SWAP_ACCOUNT_ID),
-            account(),
-            account(id=SECOND_ACCOUNT_ID),
-        ),
-    )
+def test_the_cancel_acts_on_the_one_futures_account(client: Client, http: HttpMock):
+    http.get(ACCOUNTS_URL, json=page(account("SWAP", id=SWAP_ACCOUNT_ID), account()))
     http.post(cancel_url(), json={})
 
     client.cancel_futures_order(ORDER_ID)
 
     assert posts(http) == [("POST", cancel_url(), {"accountId": ACCOUNT_ID})]
+
+
+def test_two_futures_accounts_raise_with_no_cancel_sent(client: Client, http: HttpMock):
+    http.get(
+        ACCOUNTS_URL,
+        json=page(account("SWAP", id=SWAP_ACCOUNT_ID), account(), account(id=SECOND_ACCOUNT_ID)),
+    )
+    http.post(cancel_url(), json={})
+
+    with pytest.raises(MultipleProductAccountsError) as raised:
+        client.cancel_futures_order(ORDER_ID)
+
+    assert (raised.value.product, raised.value.listed) == ("futures", 2)
+    assert posts(http) == []
+    assert len(http.calls) == 1
 
 
 # The URL is built from the caller's id, never from a reply

@@ -18,6 +18,7 @@ from greenrobin_stocks import (
     GreenrobinStocksError,
     IncompleteResponseError,
     LoginRequiredError,
+    MultipleProductAccountsError,
     RequestFailedError,
     UnexpectedResponseError,
     UnknownCryptoPairError,
@@ -162,7 +163,7 @@ def test_the_series_model_is_not_exported():
 # The Raises entries each read has beyond the ones every read has.
 EVERY_READ_RAISES = {LoginRequiredError, RequestFailedError, UnreadableFieldError}
 RAISED: dict[str, set[type[BaseException]]] = {
-    "load_crypto_profile": set(),
+    "load_crypto_profile": {UnexpectedResponseError, MultipleProductAccountsError},
     "get_crypto_currency_pairs": set(),
     "get_crypto_info": {TypeError, ValueError, UnknownCryptoPairError},
     "get_crypto_info_by_id": {TypeError, UnknownCryptoPairError},
@@ -173,8 +174,8 @@ RAISED: dict[str, set[type[BaseException]]] = {
         *(TypeError, ValueError, UnknownCryptoPairError),
         *(IncompleteResponseError, UnexpectedResponseError),
     },
-    "get_crypto_positions": set(),
-    "get_open_crypto_positions": set(),
+    "get_crypto_positions": {UnexpectedResponseError, MultipleProductAccountsError},
+    "get_open_crypto_positions": {UnexpectedResponseError, MultipleProductAccountsError},
 }
 
 
