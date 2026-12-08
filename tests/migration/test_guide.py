@@ -9,7 +9,10 @@ guide rule heading or an entry kind. They check that each listed entry holds, no
 are complete: the repository records no 3.4.0 signature to compare with, so a 3.4.0 function or
 argument a list leaves out is for review to catch. A method's ``**`` keywords are read from its
 docstring, so a test checks that list against the keys of the ``Unpack[...]`` TypedDict the
-method types them with. The sdist ships no ``docs/migrating.md``, so the module is skipped there.
+method types them with. Each ``info`` entry that names keys as only in ``.raw`` is checked
+against the model it names: no key may be a declared field, each must be named in the model's
+docstring, and every entry for one model must name the same keys. The sdist ships no
+``docs/migrating.md``, so the module is skipped there.
 """
 
 import ast
@@ -21,7 +24,8 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import AsyncClient, Client, EarningsCall, OptionOrderExecution, OptionQuote
+from greenrobin_stocks._models.base import declared_fields
 from tests.docs_build import WITHOUT_DOCS
 from tests.migration.record import RECORD, rule_map
 
@@ -48,6 +52,18 @@ ARGUMENT = re.compile(
 CALL = re.compile(r"\brh\.(\w+)\(")
 CONSTRUCTOR_SPAN = re.compile(r"`(greenrobin_stocks\.(?:Async)?Client\([^`]*\))`")
 DOC_KEYWORD = re.compile(r"^\s*- ``(\w+)``:", re.MULTILINE)
+# A removed info argument: the model whose attributes replace it, and the keys only in .raw,
+# the model's own or those of the nested model a holder ("a quote's") names.
+INFO = re.compile(
+    r"`(?P<function>\w+)`, argument `info`: removed; read the field as an attribute of the"
+    r" `(?P<model>\w+)`(?: models)? it returns(?:, except (?:an? (?P<holder>\w+)'s )?"
+    r"(?P<keys>.+?), which (?:is|are) only in .+?)?\."
+)
+HOLDERS: dict[str, type] = {
+    "call": EarningsCall,
+    "execution": OptionOrderExecution,
+    "quote": OptionQuote,
+}
 PYTHON_BLOCK = re.compile(r"^```python\n(.*?)^```$", re.MULTILINE | re.DOTALL)
 
 
@@ -266,3 +282,43 @@ def test_every_rule_the_trial_maps_is_a_guide_rule_or_an_entry_kind():
     }
 
     assert sorted(named - headings - ENTRY_KINDS) == []
+
+
+def info_entries() -> list[str]:
+    return [entry for entry in entries("Arguments") if ", argument `info`: " in entry]
+
+
+def test_every_info_entry_is_in_the_form_the_key_checks_read():
+    unread = [entry for entry in info_entries() if INFO.fullmatch(entry) is None]
+
+    assert info_entries() != []
+    assert unread == []
+
+
+def test_each_key_an_info_entry_puts_in_raw_is_no_field_and_is_named_in_its_models_docstring():
+    problems: list[str] = []
+    for match in map(INFO.fullmatch, info_entries()):
+        assert match is not None
+        if match["keys"] is None:
+            continue
+        holder = match["holder"]
+        model = HOLDERS[holder] if holder else getattr(greenrobin_stocks, match["model"])
+        for key in re.findall(r"`(\w+)`", match["keys"]):
+            entry = f"{match['function']}: {model.__name__}.{key}"
+            if key in declared_fields(model):
+                problems.append(f"{entry} is a declared field")
+            if f"``{key}``" not in (model.__doc__ or ""):
+                problems.append(f"{entry} isn't named in the model's docstring")
+
+    assert problems == []
+
+
+def test_the_info_entries_for_one_model_put_the_same_keys_in_raw():
+    excepted: dict[str, set[str | None]] = {}
+    for match in map(INFO.fullmatch, info_entries()):
+        assert match is not None
+        excepted.setdefault(match["model"], set()).add(
+            None if match["keys"] is None else f"{match['holder']}: {match['keys']}"
+        )
+
+    assert {model: keys for model, keys in excepted.items() if len(keys) > 1} == {}
