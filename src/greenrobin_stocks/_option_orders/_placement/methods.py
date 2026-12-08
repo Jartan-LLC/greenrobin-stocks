@@ -784,7 +784,8 @@ class SyncMethods(SyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request. An index option's price is
@@ -838,9 +839,12 @@ class SyncMethods(SyncCore):
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -890,7 +894,8 @@ class SyncMethods(SyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request. An index option's price is
@@ -944,9 +949,12 @@ class SyncMethods(SyncCore):
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -997,7 +1005,8 @@ class SyncMethods(SyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request. An index option's price is
@@ -1054,9 +1063,12 @@ class SyncMethods(SyncCore):
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -1108,7 +1120,8 @@ class SyncMethods(SyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request. An index option's price is
@@ -1165,9 +1178,12 @@ class SyncMethods(SyncCore):
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -1217,7 +1233,8 @@ class SyncMethods(SyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request.
@@ -1261,9 +1278,12 @@ class SyncMethods(SyncCore):
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -1311,7 +1331,8 @@ class SyncMethods(SyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request.
@@ -1355,9 +1376,12 @@ class SyncMethods(SyncCore):
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -2154,7 +2178,8 @@ class AsyncMethods(AsyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request. An index option's price is
@@ -2208,9 +2233,12 @@ class AsyncMethods(AsyncCore):
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -2260,7 +2288,8 @@ class AsyncMethods(AsyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request. An index option's price is
@@ -2314,9 +2343,12 @@ class AsyncMethods(AsyncCore):
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -2367,7 +2399,8 @@ class AsyncMethods(AsyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request. An index option's price is
@@ -2424,9 +2457,12 @@ class AsyncMethods(AsyncCore):
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -2478,7 +2514,8 @@ class AsyncMethods(AsyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request. An index option's price is
@@ -2535,9 +2572,12 @@ class AsyncMethods(AsyncCore):
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -2587,7 +2627,8 @@ class AsyncMethods(AsyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request.
@@ -2631,9 +2672,12 @@ class AsyncMethods(AsyncCore):
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST
@@ -2681,7 +2725,8 @@ class AsyncMethods(AsyncCore):
 
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
-        and no order is sent.
+        and no order is sent. With ``position_effect="close"``, the order is sent whatever the
+        option's ``state``, for Robinhood to accept or refuse.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
         id, read by id like any other option's, with no index request.
@@ -2725,9 +2770,12 @@ class AsyncMethods(AsyncCore):
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option has that id; no order is sent.
+            InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
+                ``"active"``; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's record has no URL; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed, the order's one POST included:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A failure of the POST

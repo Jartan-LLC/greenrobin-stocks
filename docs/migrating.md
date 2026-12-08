@@ -717,7 +717,8 @@ rh.order_buy_option_limit(
 and `order_option_debit_spread` take `symbol, quantity, price`, each with `spread` keyword-only. A
 leg's keys are `expiration_date`, `strike`, `option_type`, `effect`, `action` and
 `ratio_quantity`, or `option_id` in place of the contract; `expirationDate` and `optionType` are
-refused. The net price must be a positive whole number of cents.
+refused. An `option_id` on an opening leg must name an active option, or `InactiveOptionError` is
+raised and no order is sent. The net price must be a positive whole number of cents.
 
 Find:
 

@@ -5,6 +5,7 @@ awaiting driver runs it. The option and account joins run on the real lookup and
 operations over copied fixtures; the whole request list is asserted, never a prefix.
 """
 
+import dataclasses
 from decimal import Decimal
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    InactiveOptionError,
     IncompleteResponseError,
     OptionInstrument,
     OptionOrder,
@@ -115,7 +117,7 @@ def spec(
 def test_find_option_by_contract_sends_only_the_lookups_requests(client: Client, http: HttpMock):
     answer_contract_lookup(http)
 
-    found = client._run(find_option(client._state, CONTRACT))
+    found = client._run(find_option(client._state, CONTRACT, opening=True))
 
     assert isinstance(found, OptionInstrument)
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
@@ -125,9 +127,31 @@ def test_find_option_by_contract_sends_only_the_lookups_requests(client: Client,
 def test_find_option_by_id_sends_only_the_by_id_read(client: Client, http: HttpMock):
     answer_id_lookup(http)
 
-    found = client._run(find_option(client._state, IdTarget(OPTION_ID)))
+    found = client._run(find_option(client._state, IdTarget(OPTION_ID), opening=True))
 
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
+    assert requests(http) == ID_LOOKUP
+
+
+# An option by id that isn't active. The state is synthetic: every captured option record is
+# "active".
+
+
+def test_find_option_by_id_refuses_an_inactive_option_when_opening(client: Client, http: HttpMock):
+    answer_id_lookup(http, {**option_record(), "state": "inactive"})
+
+    with pytest.raises(InactiveOptionError):
+        client._run(find_option(client._state, IdTarget(OPTION_ID), opening=True))
+
+    assert requests(http) == ID_LOOKUP
+
+
+def test_find_option_by_id_returns_an_inactive_option_when_closing(client: Client, http: HttpMock):
+    answer_id_lookup(http, {**option_record(), "state": "inactive"})
+
+    found = client._run(find_option(client._state, IdTarget(OPTION_ID), opening=False))
+
+    assert (found.id, found.state) == (OPTION_ID, "inactive")
     assert requests(http) == ID_LOOKUP
 
 
@@ -371,7 +395,9 @@ def test_an_option_without_a_url_raises_before_the_account_read(
     record = option_record()
     del record["url"]
 
-    def find_without_url(state: ClientState, target: object) -> Routine[OptionInstrument]:
+    def find_without_url(
+        state: ClientState, target: object, *, opening: bool
+    ) -> Routine[OptionInstrument]:
         yield from ()
         return build(OptionInstrument, record)
 
@@ -384,3 +410,20 @@ def test_an_option_without_a_url_raises_before_the_account_read(
 
     assert raised.value.field == "url"
     assert http.calls == []
+
+
+# The opening rule, decided by exclusion
+
+
+def test_a_position_effect_other_than_close_gets_the_opening_rule(client: Client, http: HttpMock):
+    # "OPEN" is neither "open" nor "close": single_leg_order refuses it, so only a spec built
+    # in code carries it. The state is synthetic: every captured option record is "active".
+    answer_id_lookup(http, {**option_record(), "state": "inactive"})
+    answer_listing(http)
+    answer_post(http)
+    opening = dataclasses.replace(spec(by_id=True), position_effect="OPEN")
+
+    with pytest.raises(InactiveOptionError):
+        client._run(place_single_leg(client._state, opening))
+
+    assert requests(http) == ID_LOOKUP

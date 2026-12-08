@@ -1,4 +1,4 @@
-"""The option lookups' exceptions: no tradable chain, no matching option, several matches.
+"""The option lookups' exceptions.
 
 Each message holds only the values the caller asked for, and the candidates' ids and chain
 symbols for an ambiguous match; never another value from Robinhood's answer.
@@ -162,3 +162,30 @@ class AmbiguousOptionError(GreenrobinStocksError):
             for candidate_id, chain in found
         )
         super().__init__(f"several candidates match {asked}: {named}")
+
+
+class InactiveOptionError(GreenrobinStocksError):
+    """An order that opens a position names, by id, an option that isn't active.
+
+    Raised by a single-leg ``_by_id`` order method with ``position_effect="open"``, and by a
+    spread method for a leg that gives ``option_id`` with ``effect`` ``"open"``, once the
+    option is read and before any further request.
+
+    Attributes:
+        option_id: The option id, lower-cased.
+        state: The option's ``state`` as Robinhood sent it.
+    """
+
+    def __init__(self, option_id: str, state: str) -> None:
+        """Build the exception for the option ``option_id`` in ``state``.
+
+        Args:
+            option_id: The id of the option that isn't active.
+            state: The option's ``state``.
+        """
+        self.option_id = option_id
+        self.state = state
+        super().__init__(
+            f"option_id={option_id!r} names an option that isn't active; "
+            "an order that opens a position on it is not sent"
+        )

@@ -147,3 +147,10 @@ def test_the_record_naming_the_id_in_upper_case_is_the_option(client: Client, ht
     found = client.get_option_instrument_data_by_id(OPTION_ID)
 
     assert found.url == OPTION_URL
+
+
+def test_the_read_by_id_returns_an_inactive_option(client: Client, http: HttpMock):
+    # A synthetic state: every captured option record is "active".
+    http.get(OPTION_URL, json={**option(), "state": "inactive"})
+
+    assert client.get_option_instrument_data_by_id(OPTION_ID).state == "inactive"

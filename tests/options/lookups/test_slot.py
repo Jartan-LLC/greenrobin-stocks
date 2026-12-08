@@ -33,6 +33,7 @@ EXPORTS = (
     "NoTradableChainError",
     "OptionNotFoundError",
     "AmbiguousOptionError",
+    "InactiveOptionError",
 )
 # The names the slot re-imports for other slots: the option operations, and the contract
 # check and search core the option orders build on.
@@ -40,7 +41,7 @@ OPERATIONS = (
     "chain_for_symbol",
     "tradable_options",
     "option_for_contract",
-    "option_for_id",
+    "option_for_order_by_id",
     "OptionFilters",
     "CheckedContract",
     "check_contract",
@@ -56,6 +57,7 @@ VOCABULARY = (
     "OPTION_INSTRUMENTS",
     "OPTION_CHAINS",
     "option_instrument_url",
+    "option_for_id",
 )
 
 

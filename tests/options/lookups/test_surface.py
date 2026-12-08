@@ -49,6 +49,7 @@ EXPORTS = (
     "NoTradableChainError",
     "OptionNotFoundError",
     "AmbiguousOptionError",
+    "InactiveOptionError",
 )
 
 

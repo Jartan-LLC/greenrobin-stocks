@@ -5,7 +5,8 @@ checks the option lookups run themselves: ``normalize_symbol`` and ``check_contr
 leg named by its contract, ``check_instrument_id`` for a leg named by id. A refusal of any
 leg's ``expiration_date``, ``strike`` or ``option_id`` raises before any leg's request, the
 first refused leg's in leg order. It then runs each leg's lookup on the checked values, one
-``yield from`` after another, in leg order.
+``yield from`` after another, in leg order. Each leg by id tells its lookup whether the leg opens
+a position, and only an opening leg's lookup refuses an option that isn't active.
 """
 
 from collections.abc import Sequence
@@ -23,7 +24,7 @@ from greenrobin_stocks._options import (
     OptionInstrument,
     check_contract,
     find_contract,
-    option_for_id,
+    option_for_order_by_id,
 )
 
 # A leg's checked lookup: the symbol and contract to search, or the option id to read.
@@ -47,12 +48,14 @@ def resolve_spread_legs(
         ValueError: A leg's lookup refuses an input; nothing is sent.
         OptionNotFoundError: A leg's lookup raises it; every lookup error passes unchanged
             and stops the later legs' requests.
+        InactiveOptionError: An opening leg's option, read by id, isn't active.
     """
     checked = [_check_target(leg.target) for leg in legs]
     found: list[OptionInstrument] = []
-    for target in checked:
+    for leg, target in zip(legs, checked, strict=True):
         if isinstance(target, str):
-            found.append((yield from option_for_id(state, target)))
+            opening = leg.position_effect != "close"
+            found.append((yield from option_for_order_by_id(state, target, opening=opening)))
         else:
             found.append((yield from find_contract(state, *target)))
     return found

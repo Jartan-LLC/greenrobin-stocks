@@ -29,7 +29,7 @@ from greenrobin_stocks._option_orders._placement.ticks import check_tick
 from greenrobin_stocks._options import (
     OptionInstrument,
     option_for_contract,
-    option_for_id,
+    option_for_order_by_id,
 )
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
 from greenrobin_stocks._request.entries import post_noting_outcome
@@ -42,22 +42,29 @@ _PLACED_OUTCOME = (
 )
 
 
-def find_option(state: ClientState, target: ContractTarget | IdTarget) -> Routine[OptionInstrument]:
+def find_option(
+    state: ClientState, target: ContractTarget | IdTarget, *, opening: bool
+) -> Routine[OptionInstrument]:
     """Find the option an order names, with one option lookup.
 
     Args:
         state: The client's state.
         target: The option, by contract or by id.
+        opening: Whether the order opens a position; only the lookup by id uses it, since
+            the lookup by contract finds only active options.
 
     Returns:
         The option the lookup returns, with its ``id`` and ``url``.
 
     Raises:
         OptionNotFoundError: The lookup raises it; every lookup error passes unchanged.
+        InactiveOptionError: ``opening`` is true and the option, named by id, isn't active.
     """
     if isinstance(target, IdTarget):
-        # option_for_id checks the id, whatever its type, before its request.
-        return (yield from option_for_id(state, cast("str", target.option_id)))
+        # option_for_order_by_id checks the id, whatever its type, before its request.
+        return (
+            yield from option_for_order_by_id(state, cast("str", target.option_id), opening=opening)
+        )
     return (
         yield from option_for_contract(
             state, target.symbol, target.expiration_date, target.strike, target.option_type
@@ -112,7 +119,7 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
         RequestFailedError: A request failed, or the reply to the POST holds no order with an
             id (``UnexpectedResponseError``).
     """
-    option = yield from find_option(state, spec.target)
+    option = yield from find_option(state, spec.target, opening=spec.position_effect != "close")
     if option.url is None:
         raise IncompleteResponseError("url")
     for price in (spec.limit_price, spec.stop_price):

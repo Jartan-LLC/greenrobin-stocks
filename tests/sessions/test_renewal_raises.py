@@ -7,21 +7,15 @@ request path's two never-connected failures. A login whose stored session can't 
 goes on to a full login, so it raises no ``FullLoginRequiredError``.
 """
 
-import builtins
-import inspect
-import re
 from collections.abc import Callable
 
 import pytest
 
-import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._sessions import login, refresh, renewal
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
-
-# An entry of a Google-style section: its name at the section's first indent.
-ENTRY = re.compile(r"^    (\w+):")
 
 CALLERS: dict[str, Callable[..., object]] = {
     "renewal.before_request": renewal.before_request,
@@ -38,19 +32,6 @@ NOT_RAISED = {
     "Client.login": {"FullLoginRequiredError"},
     "AsyncClient.login": {"FullLoginRequiredError"},
 }
-
-
-def raised(function: Callable[..., object]) -> set[type[BaseException]]:
-    lines = (inspect.getdoc(function) or "").splitlines()
-    assert "Raises:" in lines, f"{function.__qualname__} has no Raises section"
-    names: list[str] = []
-    for line in lines[lines.index("Raises:") + 1 :]:
-        if line and not line.startswith(" "):
-            break
-        entry = ENTRY.match(line)
-        if entry is not None:
-            names.append(entry.group(1))
-    return {getattr(greenrobin_stocks, name, None) or getattr(builtins, name) for name in names}
 
 
 def test_the_reference_list_is_read_from_renew() -> None:

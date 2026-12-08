@@ -15,6 +15,9 @@ exported from the package.
 # read as an explicit re-export.
 
 from greenrobin_stocks._options._lookups.by_id import option_for_id as option_for_id
+from greenrobin_stocks._options._lookups.by_id import (
+    option_for_order_by_id as option_for_order_by_id,
+)
 from greenrobin_stocks._options._lookups.chains import chain_for_symbol as chain_for_symbol
 from greenrobin_stocks._options._lookups.chains import pick_chain as pick_chain
 from greenrobin_stocks._options._lookups.checks import CheckedContract as CheckedContract
@@ -23,6 +26,9 @@ from greenrobin_stocks._options._lookups.checks import check_contract as check_c
 from greenrobin_stocks._options._lookups.checks import check_filters as check_filters
 from greenrobin_stocks._options._lookups.errors import (
     AmbiguousOptionError as AmbiguousOptionError,
+)
+from greenrobin_stocks._options._lookups.errors import (
+    InactiveOptionError as InactiveOptionError,
 )
 from greenrobin_stocks._options._lookups.errors import (
     NoTradableChainError as NoTradableChainError,
@@ -60,4 +66,5 @@ __all__: list[str] = [  # noqa: RUF022
     "NoTradableChainError",
     "OptionNotFoundError",
     "AmbiguousOptionError",
+    "InactiveOptionError",
 ]
