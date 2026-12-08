@@ -682,14 +682,16 @@ only when no order of the run is still open and every round trip is sold back.
     - `sent, read back, state <word>` (`none` when the record has no state): the transfer
       was made but didn't complete while the tool read it, such as one sent after the day's
       cutoff. It counts as `unconfirmed`: read the app's transfer history before a re-run.
-    - `sent, accounts differ`: the record doesn't name the gate account as the sender and the
-      second account as the receiver: it names another account, the two the wrong way round,
-      or no account. The run stops at once with `stopped at $1 internal transfer: the
-      transfer's record doesn't name the gate account as sender and the second account as
-      receiver`.
-    - `sent, amount differs`: the record gives another amount than the $1 sent, or none. The
-      run stops at once with `stopped at $1 internal transfer: the transfer's record doesn't
-      show the $1 sent`.
+    - `sent, accounts differ; check the app's history`: the record doesn't name the gate
+      account as the sender and the second account as the receiver: it names another account,
+      the two the wrong way round, or no account. The run stops at once with `stopped at $1
+      internal transfer: the transfer's record doesn't name the gate account as sender and the
+      second account as receiver`. Read the app's transfer history to see where the $1 went
+      before a re-run.
+    - `sent, amount differs; check the app's history`: the record gives another amount than the
+      $1 sent, or none. The run stops at once with `stopped at $1 internal transfer: the
+      transfer's record doesn't show the $1 sent`. Read the app's transfer history before a
+      re-run.
     - `sent, not read back, UnreadableFieldError; check the app's history`: the transfer
       history holds a value the library can't read, which may be this transfer's own. The run
       stops at once with `stopped at $1 internal transfer: the transfer history holds a value

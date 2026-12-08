@@ -663,7 +663,7 @@ def test_a_record_not_naming_the_gate_then_the_second_account_stops_the_run(
     ran, ended = transfer(final_gate_setup, final_gate_scenario, internal_readback=[fields])
 
     assert ran.outside[-2:] == [
-        f"{INTERNAL_TRANSFER.name}: sent, accounts differ",
+        f"{INTERNAL_TRANSFER.name}: sent, accounts differ; check the app's history",
         f"stopped at {INTERNAL_TRANSFER.name}: {NOT_GATE_TO_SECOND}",
     ]
     assert not any(account.number in line for account in FINAL_GATE_ACCOUNTS for line in ran.lines)
@@ -806,7 +806,7 @@ def test_a_record_whose_amount_isnt_the_dollar_sent_stops_the_run(
     )
 
     assert ran.outside[-2:] == [
-        f"{INTERNAL_TRANSFER.name}: sent, amount differs",
+        f"{INTERNAL_TRANSFER.name}: sent, amount differs; check the app's history",
         f"stopped at {INTERNAL_TRANSFER.name}: {NOT_ONE_DOLLAR}",
     ]
     assert ended.code == STOP_EXIT

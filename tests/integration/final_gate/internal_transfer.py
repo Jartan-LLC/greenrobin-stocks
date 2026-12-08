@@ -252,12 +252,16 @@ def _not_read_back(exc: Exception) -> str:
 def _mismatch(record: UnifiedTransfer, *, sender: str, receiver: str) -> Transferred | None:
     """How the step ends on a record that doesn't show the $1 sent; ``None`` when it does."""
     if record.originating_account_id != sender or record.receiving_account_id != receiver:
-        return Transferred(Outcome("sent, accounts differ"), then=Stops(NOT_GATE_TO_SECOND))
+        return Transferred(
+            Outcome(f"sent, accounts differ; {CHECK_HISTORY}"), then=Stops(NOT_GATE_TO_SECOND)
+        )
     # The record's currency isn't checked: no read has recorded the value an internal
     # transfer's record carries there, and a wrong guess would stop a live run after the money
     # moved.
     if record.amount != AMOUNT:
-        return Transferred(Outcome("sent, amount differs"), then=Stops(NOT_ONE_DOLLAR))
+        return Transferred(
+            Outcome(f"sent, amount differs; {CHECK_HISTORY}"), then=Stops(NOT_ONE_DOLLAR)
+        )
     return None
 
 
