@@ -1,16 +1,19 @@
 """What the banking sub-packages share: bank records, input checks, URLs and the paged read.
 
 ``BankAccount`` and ``BankTransfer`` are exported. ``check_bank_id``,
-``check_relationship_url``, ``read_records`` and the URLs are package-private: the
-sub-packages import them from here. Each check raises before anything is sent, with a fixed
-message that never holds the value.
+``check_relationship_url``, ``check_amount``, ``refuse_ira``, ``read_records`` and the URLs
+are package-private: the sub-packages import them from here. Each argument check raises
+before anything is sent, with a fixed message that never holds the value. ``refuse_ira`` is
+no argument check: it runs on listing entries already read, with the caller's messages.
 """
 
 import re
+from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import TypeVar
 
+from greenrobin_stocks._accounts import Account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import (
     Model,
@@ -21,7 +24,8 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
-from greenrobin_stocks._request import paginate
+from greenrobin_stocks._models.numeric_input import check_number
+from greenrobin_stocks._request import JSONValue, paginate
 
 __all__ = ["BankAccount", "BankTransfer"]
 
@@ -30,6 +34,9 @@ RELATIONSHIPS_URL = "https://api.robinhood.com/ach/relationships/"
 TRANSFERS_URL = "https://api.robinhood.com/ach/transfers/"
 # The rule's classes are explicit ASCII ranges, and a full match refuses a trailing newline.
 _RELATIONSHIP_URL_RULE = re.escape(RELATIONSHIPS_URL) + BANK_ID_RULE + "/"
+
+# The places a transfer amount may have as written: whole cents.
+MAX_PLACES = 2
 
 
 class BankTransfer(Model):
@@ -153,6 +160,57 @@ def check_relationship_url(value: object) -> str:
             "https://api.robinhood.com/ach/relationships/ then the account's id, then a slash"
         )
     return value
+
+
+def check_amount(amount: object) -> Decimal:
+    """Return a transfer amount's exact ``Decimal``, or raise before anything is sent.
+
+    The places are read from the value's exponent, never by rounding, so the caller's
+    decimal context can't change the answer.
+
+    Raises:
+        TypeError: The numeric-input rule refuses the type.
+        ValueError: The numeric-input rule refuses the value, or the amount isn't greater
+            than zero, or it has more than two decimal places as written.
+    """
+    value = check_number(amount, "amount")
+    if not value > 0:
+        raise ValueError("amount must be greater than zero")
+    # Finite by the rule, so the exponent is an int.
+    exponent = value.as_tuple().exponent
+    if isinstance(exponent, int) and exponent < -MAX_PLACES:
+        raise ValueError(
+            "amount takes at most two decimal places as written; the library doesn't round it"
+        )
+    return value
+
+
+def refuse_ira(
+    entries: Sequence[JSONValue], *, ira_message: str, untyped_message: str
+) -> list[Account]:
+    """Return the accounts of the listed entries holding one account, unless one is an IRA.
+
+    An account whose type Robinhood didn't send can't be shown not to be an IRA, so it is
+    refused too. Every entry is built before either check.
+
+    Args:
+        entries: The listing entries holding the account.
+        ira_message: The message when an entry is an IRA.
+        untyped_message: The message when none is an IRA but one has no type.
+
+    Returns:
+        One ``Account`` per entry, in order.
+
+    Raises:
+        ValueError: An entry is an IRA, or, when none is, an entry has no type.
+        UnreadableFieldError: An entry holds a value ``Account`` can't read.
+    """
+    accounts = [build(Account, entry) for entry in entries]
+    if any(a.is_ira for a in accounts):
+        raise ValueError(ira_message)
+    if any(a.is_ira is None for a in accounts):
+        raise ValueError(untyped_message)
+    return accounts
 
 
 M = TypeVar("M", bound=Model)

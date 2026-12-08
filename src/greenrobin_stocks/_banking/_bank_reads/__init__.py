@@ -90,9 +90,8 @@ class SyncMethods(SyncCore):
     def get_unified_transfers(self) -> list[UnifiedTransfer]:
         """List the transfers between accounts from the unified transfer list, from every page.
 
-        Each ``UnifiedTransfer`` declares both sides' account ids and types, but no recorded
-        reply has shown its fields: their names and types are unconfirmed, and a field the
-        reply names differently reads ``None``.
+        Each ``UnifiedTransfer`` declares both sides' account ids and types; what the ids
+        name is confirmed only on internal records, as ``UnifiedTransfer`` says.
 
         Returns:
             Every ``UnifiedTransfer``, in Robinhood's order; ``[]`` when there is none.
@@ -172,9 +171,8 @@ class AsyncMethods(AsyncCore):
     async def get_unified_transfers(self) -> list[UnifiedTransfer]:
         """List the transfers between accounts from the unified transfer list, from every page.
 
-        Each ``UnifiedTransfer`` declares both sides' account ids and types, but no recorded
-        reply has shown its fields: their names and types are unconfirmed, and a field the
-        reply names differently reads ``None``.
+        Each ``UnifiedTransfer`` declares both sides' account ids and types; what the ids
+        name is confirmed only on internal records, as ``UnifiedTransfer`` says.
 
         Returns:
             Every ``UnifiedTransfer``, in Robinhood's order; ``[]`` when there is none.

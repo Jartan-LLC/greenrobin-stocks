@@ -40,7 +40,10 @@ current tokens. A failure never sends it again. A call may have acted after:
 - [`RequestTimeoutError`](#requesttimeouterror) or [`ConnectionFailedError`](#connectionfailederror);
 - [`RequestRefusedError`](#requestrefusederror) with a 5xx status, such as 500, 502 or 504;
 - [`RetryLaterError`](#retrylatererror) with status 503 for a POST, PATCH or DELETE;
-- [`UnexpectedResponseError`](#unexpectedresponseerror) for an order's or a transfer's POST.
+- [`UnexpectedResponseError`](#unexpectedresponseerror) for an order's or a transfer's POST,
+  except one from `transfer_funds_between_accounts` whose `url` ends `bff-mm/transfer/validation`,
+  or ends `transfer/pre_create/` and carries no note: it was raised before `transfer/create/` was
+  sent.
 
 Look the order up before placing it again, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
@@ -51,6 +54,28 @@ transfer's POST fails after it was sent, other than by a 4xx refusal, the except
 have acted. When the success reply's body can't be read as the order or the transfer, the
 exception's message says so. Any other such failure, such as a timeout, a 5xx or a body that isn't
 JSON, says so in a note in `__notes__`, printed with the traceback.
+
+For a transfer between your accounts made with
+[`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts),
+find it in [`get_unified_transfers()`](project:#greenrobin_stocks.Client.get_unified_transfers)
+before calling again:
+
+1. Keep the records whose `transfer_type` is `"internal"` and whose amount is the call's.
+2. Of those, keep the ones whose `originating_account_id` is the `from_account_number` and whose
+   `receiving_account_id` is the `to_account_number`, each as the account listing spells it
+   (`Account.account_number`).
+3. Of those, keep the ones whose `created_at` in `.raw` is no earlier than five minutes before the
+   failed call began. The five minutes allow for a difference between your clock and Robinhood's.
+4. The newest record left is the transfer. Call again only when no record is left.
+
+An `UnexpectedResponseError` from this method whose `url` ends `transfer/pre_create/`, raised on
+that request's answer (an action Robinhood asks for, an empty answer, or a JSON answer of another
+shape), means the transfer's create request wasn't sent, and it carries no note. An answer to that
+request that isn't JSON carries the note.
+
+A refusal of either POST whose `body` names a verification workflow asks for an approval in the
+Robinhood app. If you approve it there, find the transfer as above before calling again, since what
+an approval does to the transfer that asked for it is unknown.
 
 An order refused with a 4xx status, a 429 included, was not placed;
 [`RequestRefusedError`](#requestrefusederror) says what to do.
@@ -117,6 +142,17 @@ refresh.
 such as one that isn't JSON or a page without its `results` list; the reference entry lists more
 cases. `status` and `body` hold that answer when there is one. It points to a change on
 Robinhood's side: report it with the method and URL from the message.
+
+From
+[`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts),
+the error's `url` says which of its requests the answer came from. With a page of the account
+listing or of `transfer/accounts/`, only reads were sent, so no money moved. With
+`bff-mm/transfer/validation`, Robinhood didn't accept the transfer, or its answer can't be used;
+only reads were sent, so no money moved. With `transfer/pre_create/`, Robinhood asked for an action
+the library can't take, or answered in a way it can't use, and the transfer's create request wasn't
+sent; whether that first request leaves a record is unknown, so read `get_unified_transfers()` as
+[When an order may have been placed](#when-an-order-may-have-been-placed) says before calling again.
+With `transfer/create/`, the transfer may have been made: see the same section.
 
 From a cancel's POST, it means the cancel may have been accepted. From one of the reads
 `cancel_crypto_api_order` sends before its POST, it means nothing was cancelled. Read the order

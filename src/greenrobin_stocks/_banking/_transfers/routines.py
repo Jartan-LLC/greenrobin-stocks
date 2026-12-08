@@ -7,13 +7,11 @@ sends nothing. Neither routine logs or remembers anything. Each sends its POST t
 the account listing before every transfer.
 """
 
-from decimal import Decimal
 from http import HTTPStatus
 from typing import Literal, TypeVar
 from uuid import uuid4
 
 from greenrobin_stocks._accounts import (
-    Account,
     check_account_number,
     default_entry,
     entry_number,
@@ -25,12 +23,14 @@ from greenrobin_stocks._banking._bank_records import (
     TRANSFERS_URL,
     BankAccount,
     BankTransfer,
+    check_amount,
     check_bank_id,
     check_relationship_url,
+    refuse_ira,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
-from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import RequestFailedError, UnexpectedResponseError
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.errors import unsent
@@ -47,9 +47,6 @@ _Record = TypeVar("_Record", BankTransfer, BankAccount)
 
 Direction = Literal["deposit", "withdraw"]
 
-# The places a transfer amount may have as written: whole cents.
-MAX_PLACES = 2
-
 IRA_MESSAGE = "account_number names an IRA: transfers into or out of an IRA aren't supported"
 UNTYPED_MESSAGE = (
     "account_number names an account whose type Robinhood didn't send, "
@@ -63,29 +60,6 @@ DEFAULT_UNTYPED_MESSAGE = (
     "Robinhood didn't send the default account's type, so it can't be shown not to be an "
     "IRA; pass account_number to name another"
 )
-
-
-def check_amount(amount: object) -> Decimal:
-    """Return a transfer amount's exact ``Decimal``, or raise before anything is sent.
-
-    The places are read from the value's exponent, never by rounding, so the caller's
-    decimal context can't change the answer.
-
-    Raises:
-        TypeError: The numeric-input rule refuses the type.
-        ValueError: The numeric-input rule refuses the value, or the amount isn't greater
-            than zero, or it has more than two decimal places as written.
-    """
-    value = check_number(amount, "amount")
-    if not value > 0:
-        raise ValueError("amount must be greater than zero")
-    # Finite by the rule, so the exponent is an int.
-    exponent = value.as_tuple().exponent
-    if isinstance(exponent, int) and exponent < -MAX_PLACES:
-        raise ValueError(
-            "amount takes at most two decimal places as written; the library doesn't round it"
-        )
-    return value
 
 
 def check_transfer_account(state: ClientState, account_number: str | None) -> Routine[str]:
@@ -122,11 +96,7 @@ def check_transfer_account(state: ClientState, account_number: str | None) -> Ro
     else:
         chosen = listed_entries(entries, account_number)
         ira_message, untyped_message = IRA_MESSAGE, UNTYPED_MESSAGE
-    accounts = [build(Account, entry) for entry in chosen]
-    if any(a.is_ira for a in accounts):
-        raise ValueError(ira_message)
-    if any(a.is_ira is None for a in accounts):
-        raise ValueError(untyped_message)
+    refuse_ira(chosen, ira_message=ira_message, untyped_message=untyped_message)
     return entry_number(chosen[0])
 
 

@@ -163,7 +163,11 @@ def _series(
     return series_from_answer(answer, points)
 
 
-_MONEY = {"deposit_funds_to_robinhood_account", "withdraw_funds_to_bank_account"}
+_MONEY = {
+    "deposit_funds_to_robinhood_account",
+    "withdraw_funds_to_bank_account",
+    "transfer_funds_between_accounts",
+}
 _ACCOUNT_EDITS = {
     "unlink_bank_account",
     "create_watchlist",

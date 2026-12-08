@@ -101,6 +101,11 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     sent; a close is sent, for Robinhood to accept or refuse (#74, #152).
   - `order_trailing_stop(symbol, quantity, side, trail_amount, *, trail_type, ...)`, with
     `trail_type` required.
+  - `transfer_funds_between_accounts(amount, *, from_account_number, to_account_number)`: moves
+    cash from one of the login's individual brokerage accounts to another and returns an
+    `InternalTransfer`, Robinhood's reply with the transfer's `transfer_id`. Both accounts are
+    required, and only individual brokerage accounts are accepted. Not yet confirmed against
+    Robinhood ([limitations]).
 - `account_number` on `build_holdings`, `deposit_funds_to_robinhood_account`,
   `download_all_documents`, `export_completed_option_orders`, `find_stock_orders`,
   `get_all_positions`, `get_day_trades`, `get_dividends`, `get_documents`, `get_events`,

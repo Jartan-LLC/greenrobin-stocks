@@ -126,6 +126,10 @@ class UnexpectedResponseError(RequestFailedError):
     read as an order, which Robinhood may have acted on, and an answer whose content encoding
     can't be decoded.
 
+    From ``transfer_funds_between_accounts``, the ``url`` names the request the answer came
+    from; that method's docstring and the error guide say which of them mean the transfer's
+    create request wasn't sent.
+
     ``status`` and ``body`` hold the answer, or are both ``None`` for a content encoding that
     can't be decoded. When the call finds the answer isn't the shape it reads, such as a
     batched answer whose results don't match the values sent, ``status`` is ``None`` and

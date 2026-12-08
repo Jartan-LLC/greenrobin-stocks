@@ -1,8 +1,9 @@
-"""The banking slot composed from ``_transfers``, ``_bank_reads`` and ``_activity``.
+"""The banking slot composed from ``_transfers`` and the other banking sub-packages.
 
 These cases pin the composition and the shared records' exports only. The other
-sub-packages (``_bank_reads``, which also adds ``BankAccount``'s fields, and ``_activity``)
-add members, exports and docstring sections, which keep every case here true.
+sub-packages (``_internal_transfers``, ``_bank_reads``, which also adds ``BankAccount``'s
+fields, and ``_activity``) add members, exports and docstring sections, which keep every case
+here true.
 """
 
 from pathlib import Path
@@ -14,7 +15,15 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import _banking
-from greenrobin_stocks._banking import _activity, _bank_reads, _bank_records, _transfers
+from greenrobin_stocks._banking import (
+    _activity,
+    _bank_reads,
+    _bank_records,
+    _internal_transfers,
+    _transfers,
+)
+from greenrobin_stocks._banking._internal_transfers import routine
+from greenrobin_stocks._banking._transfers import routines
 from greenrobin_stocks._core import AsyncCore, SyncCore, new_sync_state
 from greenrobin_stocks._core.seam import _members
 from tests.client.test_core_imports import imported
@@ -24,10 +33,10 @@ pytestmark = pytest.mark.unit
 
 SLOT = "greenrobin_stocks._banking"
 SLOT_DIR = Path(_banking.__file__).parent
-SUBPACKAGES = (_transfers, _bank_reads, _activity)
+SUBPACKAGES = (_transfers, _internal_transfers, _bank_reads, _activity)
 PARTS = (_bank_records, *SUBPACKAGES)
 EXPORTS = ("BankAccount", "BankTransfer")
-CHECKS = ("check_bank_id", "check_relationship_url")
+CHECKS = ("check_bank_id", "check_relationship_url", "check_amount", "refuse_ira")
 
 
 def modules_of(part: ModuleType) -> list[Path]:
@@ -49,7 +58,7 @@ def slot_imports(part: ModuleType) -> set[str]:
 # Composition
 
 
-def test_the_mixins_derive_from_the_three_sub_packages_in_order():
+def test_the_mixins_derive_from_the_sub_packages_in_order():
     assert _banking.SyncMethods.__bases__ == tuple(sub.SyncMethods for sub in SUBPACKAGES)
     assert _banking.AsyncMethods.__bases__ == tuple(sub.AsyncMethods for sub in SUBPACKAGES)
 
@@ -59,7 +68,7 @@ def test_the_composite_mixins_define_no_member_of_their_own():
     assert _members(_banking.AsyncMethods) == set()
 
 
-def test_the_slot_exports_merge_the_four_parts_in_order():
+def test_the_slot_exports_merge_the_parts_in_order():
     assert _banking.__all__ == [name for part in PARTS for name in part.__all__]
 
 
@@ -77,8 +86,10 @@ def test_the_construction_hook_registers_nothing():
         cast("httpx2.Client", state.http).close()
 
 
-@pytest.mark.parametrize("sub", [_bank_reads, _activity], ids=lambda m: m.__name__)
-def test_bank_reads_and_activity_are_sub_packages_on_the_core_bases(sub: ModuleType):
+@pytest.mark.parametrize(
+    "sub", [_internal_transfers, _bank_reads, _activity], ids=lambda m: m.__name__
+)
+def test_the_other_sub_packages_are_on_the_core_bases(sub: ModuleType):
     assert sub.SyncMethods.__bases__ == (SyncCore,)
     assert sub.AsyncMethods.__bases__ == (AsyncCore,)
     assert isinstance(sub.CLIENT_DOC, str)
@@ -113,6 +124,16 @@ def test_the_checks_are_package_private(name: str):
     assert not hasattr(greenrobin_stocks, name)
 
 
+def test_the_transfers_check_the_amount_with_the_shared_check():
+    assert routines.check_amount is _bank_records.check_amount
+    assert not hasattr(routines, "MAX_PLACES")
+
+
+def test_both_transfer_routines_refuse_an_ira_with_the_shared_check():
+    assert routines.refuse_ira is _bank_records.refuse_ira
+    assert routine.refuse_ira is _bank_records.refuse_ira
+
+
 # Import direction
 
 
@@ -140,8 +161,10 @@ def test_transfers_and_bank_records_import_no_other_sub_package(part: ModuleType
     ] == []
 
 
-@pytest.mark.parametrize("sub", [_bank_reads, _activity], ids=lambda m: m.__name__)
-def test_bank_reads_and_activity_import_no_sibling_sub_package(sub: ModuleType):
+@pytest.mark.parametrize(
+    "sub", [_internal_transfers, _bank_reads, _activity], ids=lambda m: m.__name__
+)
+def test_the_other_sub_packages_import_no_sibling_sub_package(sub: ModuleType):
     siblings = [other.__name__ for other in SUBPACKAGES if other is not sub]
     assert [
         name

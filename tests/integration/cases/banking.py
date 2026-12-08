@@ -27,5 +27,6 @@ CASES = (
 NEVER_CALL = (
     NeverCall("deposit_funds_to_robinhood_account", Kind.MONEY),
     NeverCall("withdraw_funds_to_bank_account", Kind.MONEY),
+    NeverCall("transfer_funds_between_accounts", Kind.MONEY),
     NeverCall("unlink_bank_account", Kind.ACCOUNT_EDIT),
 )

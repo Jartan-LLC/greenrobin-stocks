@@ -171,13 +171,16 @@ takes it:
 5. The prices: `limit_price` before `stop_price`, or `price`, or `trail_amount`.
 6. Any other required input.
 
-Two kinds of order method take part of their input keyword-only instead:
+Three kinds of method take part of their input keyword-only instead:
 
 - A method that places an option order takes the contract keyword-only: `expiration_date`,
   `strike` and `option_type` for one leg, `spread` for several legs.
 - A trailing-stop order method (`order_buy_trailing_stop`, `order_sell_trailing_stop` and
   `order_trailing_stop`) takes `trail_type` keyword-only, with no default: `"percentage"` or
   `"amount"`, saying whether `trail_amount` is a percentage or dollars.
+- A method that moves money between two of the login's accounts
+  (`transfer_funds_between_accounts`) takes both account numbers keyword-only, with no default:
+  `from_account_number` and `to_account_number`.
 
 **Applies to:** every public method of `Client` and `AsyncClient`.
 
@@ -188,7 +191,9 @@ option order, the strike and the limit price are both prices: passed by position
 them places a different order. A read method keeps its required contract parameters positional,
 as callers pass them. `trail_type` has no default because a default would choose what
 `trail_amount` means: with 3.4.16's `"percentage"` default, `order_sell_trailing_stop("X", 10, 5)`
-placed a 5% trail where the call reads as a $5 one.
+placed a 5% trail where the call reads as a $5 one. Passed by position, the two accounts of
+`transfer_funds_between_accounts` can be swapped silently, and the money then moves the other
+way.
 
 **Mark:** Review
 
@@ -244,8 +249,12 @@ guards. Exceptions (the API reference's signatures show which methods take `acco
 few reads, such as `get_margin_calls` and `get_bank_transfers`, take none and read what Robinhood
 answers; a method that names one record by its id or URL, such as
 `cancel_stock_order` or `download_document`, acts on that record; `build_all_holdings` reads every
-listed account, and `get_all_accounts` the listing itself; the methods of product accounts (crypto,
-the Crypto Trading API, futures, event contracts) take no `account_number`.
+listed account, and `get_all_accounts` the listing itself; a method that moves money between two of
+the login's accounts takes both account numbers, each required and with no default
+(`transfer_funds_between_accounts` takes `from_account_number` and `to_account_number`), so a
+forgotten argument can't move money to or from an account the caller didn't name; the methods of
+product accounts (crypto, the Crypto Trading API, futures, event contracts) take no
+`account_number`.
 
 A crypto, futures or event-contract method, other than a Crypto Trading API method, acts on the
 login's one account of that product and raises `MultipleProductAccountsError` when Robinhood lists
@@ -450,14 +459,14 @@ Robinhood has acted.
   its place. `IncompleteResponseError` is a `GreenrobinStocksError`, not a `RequestFailedError`:
   it has no status to carry, and `except RequestFailedError` doesn't catch it.
 - **The reply to a POST that may have acted.** Robinhood may have acted on a POST that places or
-  cancels an order, makes a deposit or a withdrawal, or unlinks a bank account, so its reply is
-  handled apart:
+  cancels an order, makes a deposit, a withdrawal or a transfer between accounts, or unlinks a
+  bank account, so its reply is handled apart:
   - A reply with a body that can't be read as the order, the transfer or the bank account, or
     has no ID, raises `UnexpectedResponseError`, a `RequestFailedError`, never
     `UnreadableFieldError`. Its `body` is the reply, and its message says the order may have
     been placed, the cancel accepted, the transfer made or the account unlinked.
   - Where the method's return type includes `None`, a reply with no body returns `None`, and so
-    does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the order
+    does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the record
     raises the same `UnexpectedResponseError` for such a reply instead. The official Crypto
     Trading API's cancel also returns `None` for a 2xx `text/plain` body and a 2xx JSON string: v2
     answers a cancel it took with a JSON string.
@@ -466,11 +475,15 @@ Robinhood has acted.
     5xx, a read or write timeout or a connection dropped after sending, the exception carries
     the note "The order may have been placed, so read the open orders and the recent order
     history before placing it again." A bank transfer's POST carries "The transfer may have
-    been made: read the bank transfers before trying again." A 4xx refusal and a POST never
-    sent carry no note.
+    been made: read the bank transfers before trying again." A transfer between accounts carries
+    "The transfer may have been made: read get_unified_transfers() before trying again." A 4xx
+    refusal and a POST never sent carry no note.
+  - `transfer_funds_between_accounts`' docstring and the error guide say which of its
+    `UnexpectedResponseError`s were raised before the transfer's create request was sent.
   - After a timeout or one of these failures, a caller reads the open orders and the recent
     order history before placing the order again, the bank transfers before making the
-    transfer again, or the linked bank accounts before unlinking again.
+    transfer again, `get_unified_transfers()` before making a transfer between accounts again,
+    or the linked bank accounts before unlinking again.
 - **An empty result.**
   - A call that filters a collection by criteria, such as
     `find_options_by_expiration_and_strike`, returns `[]` when nothing matches.
