@@ -1,0 +1,236 @@
+"""Check that two builds of the checkout give a byte-identical wheel and sdist.
+
+From the checkout root, run::
+
+    python -m tests.reproducible_build.check
+
+It copies the files ``git ls-files --cached --others --exclude-standard`` lists, as they are
+on disk, into a fresh temporary directory outside the checkout, then writes a second copy
+from the first with every time shifted by ``TIME_SHIFT_NS``. It builds the first copy with
+``uv build``, and the second at least ``BUILD_GAP_SECONDS`` after the first build started,
+each into its own fresh output directory, with the environment as inherited. When both
+builds hold the same one wheel and one sdist, byte for byte, it copies the first build's pair
+into ``dist/`` for ``twine check`` and exits 0. Otherwise it names every difference, or the
+step that failed, on stderr and exits 1; only a failure while copying into ``dist/`` can
+leave a file of this run there. Importing this module only defines names.
+"""
+
+import contextlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Generator
+from pathlib import Path
+
+from tests.reproducible_build.compare import artifact_names, compare_builds
+
+BUILD_GAP_SECONDS = 3.0
+TIME_SHIFT_NS = 2 * 24 * 60 * 60 * 1_000_000_000
+LIST_COMMAND = ("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+
+Lister = Callable[[Path], list[str]]
+Builder = Callable[[Path, Path], None]
+
+
+class CheckStepError(Exception):
+    """A step of the check couldn't finish; the message says why."""
+
+
+class _CheckFailedError(Exception):
+    def __init__(self, lines: list[str]) -> None:
+        super().__init__(lines)
+        self.lines = lines
+
+
+def list_git_files(root: Path) -> list[str]:
+    """List the files git tracks, or would track, under ``root``.
+
+    Args:
+        root: The checkout root.
+
+    Returns:
+        Each path relative to ``root``, ``/``-separated, once.
+
+    Raises:
+        CheckStepError: ``git`` is missing, exits non-zero, or lists no file.
+    """
+    try:
+        result = subprocess.run(  # noqa: S603 -- a fixed git command, read-only
+            LIST_COMMAND, cwd=root, capture_output=True, check=False
+        )
+    except FileNotFoundError as error:
+        raise CheckStepError(f"git was not found: {error}") from error
+    if result.returncode != 0:
+        stderr = os.fsdecode(result.stderr).strip()
+        raise CheckStepError(f"git ls-files exited with status {result.returncode}: {stderr}")
+    paths = list(dict.fromkeys(os.fsdecode(path) for path in result.stdout.split(b"\0") if path))
+    if not paths:
+        raise CheckStepError("git ls-files listed no file")
+    return paths
+
+
+def uv_build(copy: Path, out: Path) -> None:
+    """Build ``copy``'s wheel and sdist into ``out`` with ``uv build``.
+
+    Args:
+        copy: The source tree to build.
+        out: The directory the artifacts go to.
+
+    Raises:
+        CheckStepError: ``uv`` is missing or exits non-zero.
+    """
+    try:
+        result = subprocess.run(  # noqa: S603 -- a fixed uv command on the run's own copy
+            ["uv", "build", str(copy), "--out-dir", str(out)],  # noqa: S607 -- uv as on PATH
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError as error:
+        raise CheckStepError(f"uv was not found: {error}") from error
+    if result.returncode != 0:
+        raise CheckStepError(
+            f"uv build exited with status {result.returncode}: {result.stderr.strip()}"
+        )
+
+
+def run(
+    root: Path,
+    *,
+    list_files: Lister = list_git_files,
+    build: Builder = uv_build,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> int:
+    """Build ``root`` twice, compare the builds and report the result.
+
+    Args:
+        root: The checkout root; ``dist/`` under it receives the first build's pair.
+        list_files: Lists the files to copy, relative to ``root``.
+        build: Builds a copy into an output directory, raising ``CheckStepError``.
+        clock: Seconds on a monotonic clock.
+        sleep: Waits the given seconds.
+
+    Returns:
+        0 when the two builds match, 1 otherwise.
+    """
+    try:
+        names = _check(root, list_files, build, clock, sleep)
+    except _CheckFailedError as failure:
+        sys.stderr.write("reproducible build check failed:\n")
+        sys.stderr.writelines(f"  {line}\n" for line in failure.lines)
+        return 1
+    sys.stdout.writelines(
+        f"reproducible build: {name} is byte-identical in both builds\n" for name in names
+    )
+    sys.stdout.write("reproducible build: the two builds match; dist/ holds this run's pair\n")
+    return 0
+
+
+@contextlib.contextmanager
+def _step(name: str) -> Generator[None]:
+    try:
+        yield
+    except (CheckStepError, OSError) as error:
+        raise _CheckFailedError([f"{name}: {error}"]) from error
+
+
+def _check(
+    root: Path,
+    list_files: Lister,
+    build: Builder,
+    clock: Callable[[], float],
+    sleep: Callable[[float], None],
+) -> list[str]:
+    with _step("list"):
+        paths = list_files(root)
+    with tempfile.TemporaryDirectory(prefix="reproducible-build-") as temporary:
+        workspace = Path(temporary)
+        copies = (workspace / "first-copy", workspace / "second-copy")
+        outputs = (workspace / "first-output", workspace / "second-output")
+        with _step("copy"):
+            _make_shifted_copies(root, workspace, paths, copies)
+            for output in outputs:
+                output.mkdir()
+        started = clock()
+        with _step("first build"):
+            build(copies[0], outputs[0])
+        remaining = BUILD_GAP_SECONDS - (clock() - started)
+        if remaining > 0:
+            sleep(remaining)
+        with _step("second build"):
+            build(copies[1], outputs[1])
+        with _step("compare"):
+            differences = compare_builds(*outputs)
+            names = artifact_names(outputs[0])
+        if differences:
+            raise _CheckFailedError(differences)
+        with _step("dist"):
+            dist = root / "dist"
+            dist.mkdir(exist_ok=True)
+            for name in names:
+                shutil.copy2(outputs[0] / name, dist / name)
+        return names
+
+
+def _make_shifted_copies(
+    root: Path, workspace: Path, paths: list[str], copies: tuple[Path, Path]
+) -> None:
+    if workspace.resolve().is_relative_to(root.resolve()):
+        raise CheckStepError(
+            f"the temporary directory {workspace} is inside the checkout; point TMPDIR outside it"
+        )
+    copied = [rel for rel in paths if _copy_if_present(root, copies[0], rel)]
+    for rel in copied:
+        _copy_if_present(copies[0], copies[1], rel)
+    links = {rel for rel in copied if _at(copies[1], rel).is_symlink()}
+    if links and os.utime not in os.supports_follow_symlinks:
+        raise CheckStepError(
+            f"can't shift the time of a symbolic link on this platform: {min(links)}"
+        )
+    parts = [rel.split("/") for rel in copied]
+    directories = {"/".join(part[:depth]) for part in parts for depth in range(len(part))}
+    for rel in [*copied, *sorted(directories, key=_depth, reverse=True)]:
+        first = os.lstat(_at(copies[0], rel))
+        os.utime(
+            _at(copies[1], rel),
+            ns=(first.st_atime_ns + TIME_SHIFT_NS, first.st_mtime_ns + TIME_SHIFT_NS),
+            # Windows refuses follow_symlinks=False for any path, so only a link asks for it.
+            follow_symlinks=rel not in links,
+        )
+
+
+def _depth(rel: str) -> int:
+    return rel.count("/") + 1 if rel else 0
+
+
+def _at(base: Path, rel: str) -> Path:
+    return base.joinpath(*rel.split("/")) if rel else base
+
+
+def _copy_if_present(source_root: Path, target_root: Path, rel: str) -> bool:
+    source = _at(source_root, rel)
+    if not source.is_symlink() and not source.exists():
+        return False
+    if source.is_dir() and not source.is_symlink():
+        raise CheckStepError(f"{rel} is a directory (a submodule?); the copy would drop it")
+    target = _at(target_root, rel)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target, follow_symlinks=False)
+    return True
+
+
+def main() -> int:
+    """Run the check on the current directory.
+
+    Returns:
+        The exit status.
+    """
+    return run(Path.cwd())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

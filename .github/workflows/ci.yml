@@ -57,8 +57,9 @@ jobs:
       - run: uv pip install -r ci/requirements.txt
       - run: pre-commit run --all-files --show-diff-on-failure
 
-  # pyright, the package build and the audit share one job and one install: each job is
-  # billed as at least a minute, and on their own these finish well inside one.
+  # pyright, the package build, the signature check and the audit share one job and one
+  # install: each job is billed as at least a minute, and on their own these finish well
+  # inside one.
   python:
     needs: changes
     if: needs.changes.outputs.python == 'true'
@@ -68,6 +69,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The signature check compares with the last release tag, so it needs the
+          # full history with every tag; a shallow checkout fails it with --ci.
+          fetch-depth: 0
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -95,12 +99,17 @@ jobs:
       - run: command -v pip-audit
 
       # These run whatever pyright found, so one run reports every failing check.
-      # `uv build` builds the project in its own isolated env.
+      # The reproducibility check builds the project twice, from two copies with
+      # different file times, compares the wheels and sdists, and leaves the verified
+      # pair in dist/ for twine check.
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv build
+        run: python -m tests.reproducible_build.check
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python -m twine check dist/*
+      - name: Check public signatures against the last release
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m tests.signature_check.check --ci
 
       # Advisory: an unfixable transitive advisory must not fail every run. The job
       # stays green either way, so the step adds a warning naming pip-audit to flag a

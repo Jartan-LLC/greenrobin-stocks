@@ -25,8 +25,9 @@ heading is what prompts adding one. -->
 ## Verify
 
 Run `make check` before declaring work done — it runs CI's lint, typecheck, test, build
-and docs checks (the pre-commit hooks, pyright, the unit suite, `uv build`, `twine check`
-and the Sphinx build), and the advisory dependency audit:
+and docs checks (the pre-commit hooks, pyright, the unit suite, the public-signature check
+against the last release tag, two builds compared byte for byte, `twine check` and the Sphinx
+build), and the advisory dependency audit:
 
 ```bash
 make check

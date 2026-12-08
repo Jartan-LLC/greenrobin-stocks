@@ -31,8 +31,9 @@ make check
 ```
 
 Runs CI's lint, typecheck, test, build and docs checks: the pre-commit hooks, pyright,
-the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make docs`,
-which builds the site into `docs/_build/html`).
+the unit suite, the check of public signatures against the last release tag, two builds
+compared byte for byte, `twine check` and the Sphinx build of `docs/` (`make docs`, which
+builds the site into `docs/_build/html`).
 It also runs the dependency audit, which is advisory. `make test` fails when the unit
 suite's total coverage is below the floor, `COVERAGE_FLOOR` in the `Makefile`.
 
@@ -70,6 +71,10 @@ from mocked Robinhood endpoints.
 - User-facing changes go in `CHANGELOG.md` under `## [Unreleased]`.
 - Before renaming or removing a public name, follow the support contract's
   [deprecation rule](docs/support.md#deprecations).
+- After a release, the pull request that first breaks a public name or signature, a model field
+  or another public class attribute included, also sets `__version__` to the next major version
+  (`5.0.0` after `4.x`). CI's signature check catches only some of these breaks (the docstring
+  of `tests/signature_check/rule.py` says which); set the version for every one.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
 - `_RULES` in `tests/convention.py` restates each rule
