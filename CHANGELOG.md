@@ -161,7 +161,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     `time_in_force` `"gtc"` (the default), `"gfd"`, `"gfw"` or `"gfm"`. An order is sent once.
     A failure after sending raises a `CryptoApiOrderSentError` carrying the `client_order_id`
     the order went with: look for that order before placing it again. Pass your own
-    `client_order_id` to know it whatever interrupts the call.
+    `client_order_id`, a UUID as `str(uuid.uuid4())` writes it, to know it whatever interrupts
+    the call; any other string raises `ValueError` before anything is sent.
   - Order list and cancels: `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
     `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.
     They read and cancel through the API's v2 order endpoints, which also list the orders placed

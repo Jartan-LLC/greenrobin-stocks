@@ -29,6 +29,7 @@ from tests.crypto_trading_api.orders_support import (
     PAIRS_URL,
     PLACEMENT_URL,
     SYMBOL,
+    doge_pair,
     keyed,
     methods_sent,
     order,
@@ -294,6 +295,74 @@ def test_an_empty_or_blank_client_order_id_raises_and_sends_nothing(
     assert sent == []
 
 
+# The client order id forms _checked_client_order_id refuses.
+UUID_TEXT = "cccccccc-0000-4000-8000-000000000001"
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("my-order-1", id="not-a-uuid"),
+        pytest.param(UUID_TEXT[:-1], id="one-digit-short"),
+        pytest.param(f"{{{UUID_TEXT}}}", id="braced"),
+        pytest.param(f"urn:uuid:{UUID_TEXT}", id="urn"),
+        pytest.param(UUID_TEXT.replace("-", ""), id="no-hyphens"),
+        pytest.param("cccccccc0-000-4000-8000-000000000001", id="hyphen-moved"),
+        pytest.param(UUID_TEXT.upper(), id="upper-case"),
+        pytest.param(f" {UUID_TEXT} ", id="padded"),
+    ],
+)
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_a_client_order_id_not_in_the_uuid_form_raises_and_sends_nothing(
+    cls: type[Client] | type[AsyncClient], value: str, method: str
+):
+    sent: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(500)
+
+    message = (
+        "client_order_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) "
+        f"writes it, not {value!r}"
+    )
+
+    client = build_keyed_client(cls, handler=handler, clock=FakeClock())
+    try:
+        with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+            finish(placer(method, client_order_id=value)(client))
+    finally:
+        finish(client.close())
+
+    assert sent == []
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_a_client_order_id_of_any_uuid_version_is_sent_as_given(
+    cls: type[Client] | type[AsyncClient], method: str
+):
+    # A version 1 UUID: the schema asks for a UUID, not a UUID4.
+    given = "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    posted: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "GET":
+            return httpx2.Response(200, json=page([doge_pair()]))
+        posted.append(json.loads(request.content)["client_order_id"])
+        return httpx2.Response(201, json=order(client_order_id=given))
+
+    client = build_keyed_client(cls, handler=handler, clock=FakeClock())
+    try:
+        placed = finish(placer(method, client_order_id=given)(client))
+    finally:
+        finish(client.close())
+
+    assert posted == [given]
+    assert placed.client_order_id == given
+
+
 @pytest.mark.parametrize("method", DEFAULTS)
 def test_the_checks_run_in_parameter_order(client: Client, http: HttpMock, method: str):
     amount = "quantity" if method == "order_crypto_api_market" else "quantity_or_price"
@@ -308,6 +377,8 @@ def test_the_checks_run_in_parameter_order(client: Client, http: HttpMock, metho
             side=5,
             **{n: "0" for n in ("limit_price", "stop_price") if n in DEFAULTS[method]},
         )(keyed(client))
+    with pytest.raises(TypeError, match=r"^side "):
+        placer(method, side=5, client_order_id="not-a-uuid")(keyed(client))
 
     assert http.calls == []
 
@@ -318,6 +389,8 @@ def test_a_keyless_client_refuses_bad_input_first_then_sends_nothing(
 ):
     with pytest.raises(ValueError, match=r"^side "):
         placer(method, side="hold")(client)
+    with pytest.raises(ValueError, match=r"^client_order_id must be a UUID "):
+        placer(method, client_order_id="not-a-uuid")(client)
     with pytest.raises(CryptoApiKeysMissingError):
         placer(method)(client)
 
