@@ -1661,7 +1661,7 @@ def test_a_failed_instrument_lookup_skips_the_sell_as_not_read(
     assert ran.outcome("stop-loss sell") == RESTED
 
 
-def test_a_reason_naming_another_listed_account_shows_it_as_other(
+def test_a_reason_naming_another_listed_account_shows_it_by_its_listing_label(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
     # GIVEN the limit sell refused with a reason naming the gate account and another listed one
@@ -1670,7 +1670,7 @@ def test_a_reason_naming_another_listed_account_shows_it_as_other(
     ran = start(final_gate_setup, final_gate_scenario, answers={"limit sell": reason})
 
     assert ran.after_line("limit sell: rejected, RequestRefusedError, status 400") == (
-        "reason: account: {id} can't sell for {other}"
+        "reason: account: {id} can't sell for {A0}"
     )
     for account in ran.scenario.accounts:
         assert account.number not in ran.setup.stdout.getvalue()
@@ -1692,7 +1692,7 @@ def test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run(
     named = FinalGateRefusal(
         400, {"account": [f"{GATE.number} named beside {others[0]} and {others[1]}"]}
     )
-    reason = f"{REASON_PREFIX}account: {{id}} named beside {{other}} and {{other}}"
+    reason = f"{REASON_PREFIX}account: {{id}} named beside {{A0}} and {{A2}}"
     gfw = CRYPTO_API_STOPS[2]
     OfficialApi(http, stops={gfw.name.rsplit(" ", 1)[1]: named}).install(monkeypatch)
     WatchlistServer(http, duplicate=named).install(monkeypatch)
@@ -1712,15 +1712,15 @@ def test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run(
     # WHEN the run goes through every step
     code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
 
-    # THEN each refused step's reason line shows the gate account as {id} and the others as
-    # {other}, and the internal transfer's screens show the second account as {other}
+    # THEN each refused step's reason line shows the gate account as {id} and each other by its
+    # listing label, and the internal transfer's screens show the second account, A0, as {A0}
     ran = Ran(setup, code, scenario)
     for step in (gfw, WATCHLIST_DUPLICATE, DEPOSIT, WITHDRAWAL, INTERNAL_TRANSFER, XSP_BUY):
         assert ran.after_line(f"{step.name}: {ran.outcome(step.name)}") == reason, step.name
     assert ran.screened(CRYPTO_LIMIT_BUY.name)
     internal = [screen for screen in ran.screens if f"step: {INTERNAL_TRANSFER.name}" in screen]
     assert len(internal) == 2
-    assert all(any("{other}" in line for line in screen) for screen in internal)
+    assert all(any("{A0}" in line for line in screen) for screen in internal)
     # AND no listed account's number is printed anywhere, screens included
     printed = setup.stdout.getvalue()
     assert [account.number for account in scenario.accounts if account.number in printed] == []

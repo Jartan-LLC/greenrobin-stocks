@@ -4,7 +4,8 @@ A step line holds a step's name and its outcome in the live suite's report terms
 class names and HTTP statuses, the library's fixed detail of two error types, and the key names,
 never the values, of an ``UnexpectedResponseError``'s JSON object body. The approval screen and the
 reason line are the only places a request or Robinhood's message appears, and both mask every
-account number the login's listing holds: the gate account's as ``{id}``, any other as ``{other}``.
+account number the login's listing holds: the gate account's as ``{id}``, any other by its listing
+label, such as ``{A2}``, so a screen names the account a request sends to.
 Nothing here reads a request's headers, or an exception's own message beyond that detail: the part
 an ``UnexpectedResponseError`` adds after its URL and status, and an ``UnreadableFieldError``'s
 message. Neither holds a body, header or query value; two of those details carry a word from the
@@ -31,7 +32,6 @@ SCREEN_CLOSE: Final = "----- end of approval screen -----"
 REASON_PREFIX: Final = "reason: "
 NO_REASON_TEXT: Final = "no reason text"
 ACCOUNT_MASK: Final = "{id}"
-OTHER_ACCOUNT_MASK: Final = "{other}"
 
 
 class Ran(enum.Enum):
@@ -85,18 +85,18 @@ _SEPARATOR: Final = "; "
 
 @dataclass(frozen=True)
 class GateAccount:
-    """The gate account as the transfer steps and the refresh check show it.
+    """The gate account as every approval screen, reason line and the confirmation screen show it.
 
     Attributes:
-        number: Its account number, which their screens and reason lines mask as ``{id}``.
-        type: Its type, ``cash`` or ``margin``, which their screens show.
-        others: The listing's other account numbers, which their screens and reason lines mask
-            as ``{other}``.
+        number: Its account number, which they mask as ``{id}``.
+        type: Its type, ``cash`` or ``margin``, which the screens show.
+        others: The listing's other account numbers, each mapped to its listing label, ``A<n>``;
+            they show each as its label in braces, such as ``{A2}``.
     """
 
     number: str
     type: str
-    others: tuple[str, ...]
+    others: Mapping[str, str]
 
     def screen(self, step: str, notes: tuple[str, ...] = ()) -> "Screen":
         """Give the approval screen of a step that places no order: no cost, nothing to cancel."""
@@ -165,7 +165,7 @@ class OrderCall:
 
 
 def mask_account(text: str, account: GateAccount) -> str:
-    """Show the gate account's number as ``{id}`` and each other listed number as ``{other}``.
+    """Show the gate account's number as ``{id}`` and each other listed number by its label.
 
     Args:
         text: The text to mask.
@@ -173,14 +173,14 @@ def mask_account(text: str, account: GateAccount) -> str:
 
     Returns:
         ``text`` with every occurrence of the gate account's number replaced by ``{id}``,
-        then of each other number by ``{other}``, nothing else changed; an empty number
+        then of each other number by its label in braces, such as ``{A2}``, nothing else changed; an empty number
         masks nothing.
     """
     number = account.number
     masked = text.replace(number, ACCOUNT_MASK) if number else text
-    for other in account.others:
+    for other, label in account.others.items():
         if other:
-            masked = masked.replace(other, OTHER_ACCOUNT_MASK)
+            masked = masked.replace(other, f"{{{label}}}")
     return masked
 
 
@@ -386,7 +386,7 @@ def reason_line(exc: BaseException, account: GateAccount) -> str | None:
     Args:
         exc: What the order call raised.
         account: The gate account, its number masked as ``{id}`` and the listing's other
-            numbers as ``{other}``.
+            numbers by their labels, such as ``{A2}``.
 
     Returns:
         ``reason: <reason text>`` for a ``RequestRefusedError``, read from its body and
@@ -422,7 +422,7 @@ def request_screen(request: httpx2.Request, screen: Screen) -> list[str]:
     Returns:
         The screen's lines, opening and closing with the fixed lines: the method, the URL
         and the body as sent, with the gate account's number as ``{id}`` and each other
-        listed number as ``{other}``.
+        listed number by its label, such as ``{A2}``.
     """
     masked_url = mask_account(str(request.url), screen.account)
     masked_body = mask_account(request.content.decode("utf-8"), screen.account)

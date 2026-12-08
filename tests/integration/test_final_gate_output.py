@@ -88,7 +88,7 @@ def order_request(url: str = ORDERS_URL) -> httpx2.Request:
 def screen(*, most_cost: Decimal | None = None, ending: OrderEnding = Ending.NO_CANCEL) -> Screen:
     return Screen(
         step="limit buy",
-        account=GateAccount(ACCOUNT, "margin", ()),
+        account=GateAccount(ACCOUNT, "margin", {}),
         most_cost=most_cost,
         ending=ending,
     )
@@ -156,7 +156,7 @@ def test_reason_text_without_text_is_the_fixed_text(body: object) -> None:
 def test_reason_line_masks_the_account_number() -> None:
     exc = refused({"account": [f"Account {ACCOUNT} can't trade; see {ACCOUNT_URL}"]})
 
-    line = reason_line(exc, GateAccount(ACCOUNT, "margin", ()))
+    line = reason_line(exc, GateAccount(ACCOUNT, "margin", {}))
 
     assert line == (
         "reason: account: Account {id} can't trade; see https://api.robinhood.com/accounts/{id}/"
@@ -166,11 +166,11 @@ def test_reason_line_masks_the_account_number() -> None:
 def test_reason_line_for_retry_later_reads_its_body() -> None:
     exc = RetryLaterError(method="POST", url=ORDERS_URL, status=429, body={"detail": "Slow down."})
 
-    assert reason_line(exc, GateAccount(ACCOUNT, "margin", ())) == "reason: detail: Slow down."
+    assert reason_line(exc, GateAccount(ACCOUNT, "margin", {})) == "reason: detail: Slow down."
 
 
 def test_reason_line_for_an_empty_body_is_the_fixed_text() -> None:
-    assert reason_line(refused(""), GateAccount(ACCOUNT, "margin", ())) == "reason: no reason text"
+    assert reason_line(refused(""), GateAccount(ACCOUNT, "margin", {})) == "reason: no reason text"
 
 
 @pytest.mark.parametrize(
@@ -184,7 +184,7 @@ def test_reason_line_for_an_empty_body_is_the_fixed_text() -> None:
     ids=["timeout", "connection", "unexpected-answer", "not-a-request-error"],
 )
 def test_reason_line_is_none_without_robinhoods_refusal(exc: BaseException) -> None:
-    assert reason_line(exc, GateAccount(ACCOUNT, "margin", ())) is None
+    assert reason_line(exc, GateAccount(ACCOUNT, "margin", {})) is None
 
 
 class MessageRefusedError(RequestRefusedError):
@@ -196,7 +196,7 @@ def test_reason_line_never_holds_the_exceptions_message() -> None:
     exc = MessageRefusedError(method="POST", url=ORDERS_URL, status=400, body={"price": ["Off."]})
     exc.args = (MESSAGE,)
 
-    line = reason_line(exc, GateAccount(ACCOUNT, "margin", ()))
+    line = reason_line(exc, GateAccount(ACCOUNT, "margin", {}))
 
     assert line == "reason: price: Off."
     assert MESSAGE not in str(line)
@@ -205,7 +205,7 @@ def test_reason_line_never_holds_the_exceptions_message() -> None:
 def test_reason_line_holds_no_part_of_the_real_message() -> None:
     exc = refused({"price": ["Off."]})
 
-    line = str(reason_line(exc, GateAccount(ACCOUNT, "margin", ())))
+    line = str(reason_line(exc, GateAccount(ACCOUNT, "margin", {})))
 
     assert str(exc) not in line
     assert "Robinhood refused" not in line
@@ -215,13 +215,13 @@ def test_mask_account_replaces_every_occurrence_and_nothing_else() -> None:
     text = f"accounts/{ACCOUNT}/ positions/123/ {ACCOUNT}9 x{ACCOUNT}"
 
     assert (
-        mask_account(text, GateAccount(ACCOUNT, "margin", ()))
+        mask_account(text, GateAccount(ACCOUNT, "margin", {}))
         == "accounts/{id}/ positions/123/ {id}9 x{id}"
     )
 
 
 def test_mask_account_with_an_empty_number_changes_nothing() -> None:
-    assert mask_account("accounts/123/", GateAccount("", "margin", ())) == "accounts/123/"
+    assert mask_account("accounts/123/", GateAccount("", "margin", {})) == "accounts/123/"
 
 
 def test_request_screen_shows_the_request_as_sent_with_the_account_masked() -> None:
@@ -290,7 +290,7 @@ def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
     )
     gate_screen = Screen(
         step="no crypto account check",
-        account=GateAccount(ACCOUNT, "cash", ()),
+        account=GateAccount(ACCOUNT, "cash", {}),
         most_cost=Decimal("0.0015"),
         ending=Ending.NO_CANCEL,
     )
@@ -312,7 +312,7 @@ def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
 def test_call_screen_with_the_cancel_note_and_no_cost() -> None:
     call = OrderCall(method="m", pair="P", quantity=Decimal(1), limit_price=Decimal(2))
     gate_screen = Screen(
-        step="s", account=GateAccount(ACCOUNT, "cash", ()), most_cost=None, ending=Ending.AT_ONCE
+        step="s", account=GateAccount(ACCOUNT, "cash", {}), most_cost=None, ending=Ending.AT_ONCE
     )
 
     assert call_screen(call, gate_screen)[4:] == [NO_REQUEST_NOTE, CANCEL_NOTE, PROMPT, CLOSE]
@@ -321,7 +321,7 @@ def test_call_screen_with_the_cancel_note_and_no_cost() -> None:
 def test_request_screen_names_the_later_step_that_cancels_a_resting_order() -> None:
     gate_screen = Screen(
         step="crypto API limit buy",
-        account=GateAccount(ACCOUNT, "cash", ()),
+        account=GateAccount(ACCOUNT, "cash", {}),
         most_cost=Decimal("0.50"),
         ending=CancelledBy("crypto API cancel"),
     )
@@ -518,18 +518,18 @@ def test_error_kind_adds_no_detail_for_other_kinds(exc: Exception) -> None:
     assert MESSAGE not in error_kind(exc)
 
 
-# Every listed account number masked: the gate account's as {id}, every other as {other}
+# Every listed account number masked: the gate account's as {id}, every other by its label
 
 OTHER = "5QR90364"
 SECOND_OTHER = "5QR71113"
 
 
-def test_mask_account_shows_every_other_listed_number_as_other() -> None:
+def test_mask_account_shows_every_other_listed_number_by_its_listing_label() -> None:
     text = f"from {ACCOUNT} to {OTHER}, not {SECOND_OTHER}; {OTHER}"
 
-    assert mask_account(text, GateAccount(ACCOUNT, "margin", (OTHER, SECOND_OTHER))) == (
-        "from {id} to {other}, not {other}; {other}"
-    )
+    assert mask_account(
+        text, GateAccount(ACCOUNT, "margin", {OTHER: "A2", SECOND_OTHER: "A0"})
+    ) == ("from {id} to {A2}, not {A0}; {A2}")
 
 
 def test_request_screen_masks_every_listed_number_in_the_url_and_the_body() -> None:
@@ -539,13 +539,13 @@ def test_request_screen_masks_every_listed_number_in_the_url_and_the_body() -> N
         json={"from": ACCOUNT, "to": OTHER},
     )
     masked = Screen(
-        "a step", GateAccount(ACCOUNT, "margin", (OTHER,)), None, ending=Ending.NO_CANCEL
+        "a step", GateAccount(ACCOUNT, "margin", {OTHER: "A2"}), None, ending=Ending.NO_CANCEL
     )
 
     shown = "\n".join(request_screen(request, masked))
 
-    assert "request: POST https://api.robinhood.com/transfers/?to={other}" in shown
-    assert 'body: {"from":"{id}","to":"{other}"}' in shown
+    assert "request: POST https://api.robinhood.com/transfers/?to={A2}" in shown
+    assert 'body: {"from":"{id}","to":"{A2}"}' in shown
     assert OTHER not in shown
     assert ACCOUNT not in shown
 
@@ -554,15 +554,15 @@ def test_reason_line_masks_every_listed_number() -> None:
     exc = refused({"account": [f"{OTHER} isn't {ACCOUNT}"]})
 
     assert (
-        reason_line(exc, GateAccount(ACCOUNT, "margin", (OTHER,)))
-        == "reason: account: {other} isn't {id}"
+        reason_line(exc, GateAccount(ACCOUNT, "margin", {OTHER: "A2"}))
+        == "reason: account: {A2} isn't {id}"
     )
 
 
 def test_a_held_orders_screen_says_how_long_it_is_held_before_its_cancel() -> None:
     held = Screen(
         "a spread",
-        GateAccount(ACCOUNT, "margin", ()),
+        GateAccount(ACCOUNT, "margin", {}),
         Decimal(9),
         HeldFor(30),
     )
@@ -576,7 +576,7 @@ def test_a_held_orders_screen_says_how_long_it_is_held_before_its_cancel() -> No
 def test_a_screens_notes_follow_the_request_and_its_body() -> None:
     noted = Screen(
         "a step",
-        GateAccount(ACCOUNT, "margin", ()),
+        GateAccount(ACCOUNT, "margin", {}),
         None,
         ending=Ending.NO_CANCEL,
         notes=("to: A0",),
@@ -591,8 +591,8 @@ def test_a_screens_notes_follow_the_request_and_its_body() -> None:
 def test_mask_account_passes_over_an_empty_other_number() -> None:
     text = f"from {ACCOUNT} to {OTHER}"
 
-    assert mask_account(text, GateAccount(ACCOUNT, "margin", ("", OTHER))) == (
-        "from {id} to {other}"
+    assert mask_account(text, GateAccount(ACCOUNT, "margin", {"": "A3", OTHER: "A2"})) == (
+        "from {id} to {A2}"
     )
 
 

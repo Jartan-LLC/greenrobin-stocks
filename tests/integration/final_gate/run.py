@@ -474,7 +474,7 @@ class _Run:
         self._second: SecondAccount | None = None
         # None when the transfers section doesn't run.
         self._history: _HistoryRecords | _HistoryNotRead | None = None
-        self._others: tuple[str, ...] = ()
+        self._others: Mapping[str, str] = {}
         self._type = ""
         self._level: str | None = None
         self._day_trades = 0
@@ -648,7 +648,8 @@ class _Run:
         # Set before the checks below, so any line they print can mask the listing's numbers.
         listed = (other.account_number for other in accounts)
         self._numbers = (number, *(found for found in listed if found and found != number))
-        self._others = self._numbers[1:]
+        labels = listing_labels(accounts)
+        self._others = {other: labels[other] for other in self._numbers[1:]}
         history = self._stopping(name, lambda: self._client.get_day_trades(account_number=number))
         count = day_trade_count(history)
         if count is None:

@@ -100,7 +100,7 @@ def stock_reads(http: HttpMock) -> None:
 def screen() -> Screen:
     return Screen(
         step="limit buy",
-        account=GateAccount(ACCOUNT_NUMBER, "margin", ()),
+        account=GateAccount(ACCOUNT_NUMBER, "margin", {}),
         most_cost=MOST_COST,
         ending=Ending.AT_ONCE,
     )

@@ -405,7 +405,7 @@ def test_the_screens_name_a_second_account_that_isnt_the_default_by_its_label(
 
     screens = [s for s in ran.screens if f"step: {INTERNAL_TRANSFER.name}" in s]
     assert [f"to: A2 ({OTHER_WHY})" in s for s in screens] == [True, True]
-    assert "{other}" in "\n".join(screens[0])
+    assert "{A2}" in "\n".join(screens[0])
     assert ran.outcome(INTERNAL_TRANSFER.name) == COMPLETED
 
 

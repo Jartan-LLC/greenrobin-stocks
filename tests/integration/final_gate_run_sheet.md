@@ -173,8 +173,9 @@ type approve to send it; anything else declines it
 ----- end of approval screen -----
 ```
 
-- The gate account's number shows as `{id}`, and any other account number of the login as
-  `{other}`, on the screens and in a reason line. No header is shown.
+- The gate account's number shows as `{id}`, and any other account number of the login as its
+  listing label in braces, such as `{A2}`, on the screens and in a reason line. No header is
+  shown.
 - A crypto API order is signed again the moment `approve` is typed, so a slow answer doesn't
   age the timestamp Robinhood checks; its method, URL and body are those the screen shows.
 - `most it can cost` shows on a buy, apart from the crypto API stop-loss buys.
@@ -669,8 +670,8 @@ only when no order of the run is still open and every round trip is sold back.
     - The library reads the listing, the accounts offered for transfers and Robinhood's
       validation of the transfer, then sends two POSTs with the same body. Each POST shows on
       a screen of its own, with the line `to: A<n> (<why that account>)`, the gate account as
-      `{id}` and the second account as `{other}`. Each is sent only on the typed approval, and
-      once. The tool never resends either, after a 401 either.
+      `{id}` and the second account as `{A<n>}`, the same label, in the request itself. Each is
+      sent only on the typed approval, and once. The tool never resends either, after a 401 either.
     - Afterwards the tool reads the transfer history and finds the transfer's record by its
       id. A `pending` record is read again for up to 60 seconds (`READ_BACK_SECONDS`); a
       record missing from the first read isn't. Both live internal transfers, on 2026-12-04
@@ -964,7 +965,7 @@ by its flag.
 - `--account`: the gate account's number. Without it the gate account is the one the account
   listing marks as default. Every read and order that takes an account number names the gate
   account, and the deposit goes into it. The internal transfer also names its second account,
-  shown as `{other}`.
+  shown as its label, `{A<n>}`.
 - `--only SECTION`: run only this section's steps, whatever changed; repeat it per section.
   The sections are `stock-orders`, `option-orders`, `crypto`, `crypto-trading-api`,
   `transfers`, `products`, `session`, `watchlists` and `reads`; the read-only checks run either

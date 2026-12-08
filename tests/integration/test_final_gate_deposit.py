@@ -200,7 +200,7 @@ def form_of(request: httpx2.Request) -> dict[str, str]:
 
 def deposit_screen() -> Screen:
     return Screen(
-        STEP_NAME, GateAccount(GATE.number, GATE.type or "", ()), None, ending=Ending.NO_CANCEL
+        STEP_NAME, GateAccount(GATE.number, GATE.type or "", {}), None, ending=Ending.NO_CANCEL
     )
 
 
