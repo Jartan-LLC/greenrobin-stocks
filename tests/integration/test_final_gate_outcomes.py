@@ -16,7 +16,7 @@ import pytest
 
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD, Gate
-from tests.integration.final_gate.output import Screen
+from tests.integration.final_gate.output import GateAccount, Screen
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
 from tests.integration.final_gate.selection import EVERY_SECTION
 from tests.integration.final_gate.steps import (
@@ -162,7 +162,7 @@ def test_an_order_counts_as_open_from_its_approval_before_it_is_sent() -> None:
         seen.append(f"sent with {marked}")
         return httpx2.Response(201, json={})
 
-    screen = Screen("limit buy", "margin", "5QR42257", None, cancel_at_once=True, others=())
+    screen = Screen("limit buy", GateAccount("5QR42257", "margin", ()), None, cancel_at_once=True)
     with gate.armed(screen, on_approve=lambda: marked.append("limit buy")):
         gate.guard(handler)(request)
 
@@ -173,7 +173,7 @@ def test_a_declined_order_is_never_counted_open() -> None:
     gate = Gate(TerminalInput("no\n"), io.StringIO())
     marked: list[str] = []
     request = httpx2.Request("POST", f"{API}/orders/", json={"side": "buy"})
-    screen = Screen("limit buy", "margin", "5QR42257", None, cancel_at_once=True, others=())
+    screen = Screen("limit buy", GateAccount("5QR42257", "margin", ()), None, cancel_at_once=True)
 
     with (
         pytest.raises(Exception, match="declined"),

@@ -38,7 +38,7 @@ from tests.integration.final_gate.gate import (
     Refused,
     gated_http_client,
 )
-from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, Screen
+from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, GateAccount, Screen
 from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup, non_gets
 from tests.integration.live_login import log_in
 from tests.integration.offline import planted_record
@@ -94,11 +94,9 @@ def stock_reads(http: HttpMock) -> None:
 def screen() -> Screen:
     return Screen(
         step="limit buy",
-        account_type="margin",
-        account_number=ACCOUNT_NUMBER,
+        account=GateAccount(ACCOUNT_NUMBER, "margin", ()),
         most_cost=MOST_COST,
         cancel_at_once=True,
-        others=(),
     )
 
 

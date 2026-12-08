@@ -16,7 +16,7 @@ reads whether a step ran from that field and never from the words.
 
 import enum
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, cast
 
@@ -84,18 +84,37 @@ _SEPARATOR: Final = "; "
 
 
 @dataclass(frozen=True)
+class GateAccount:
+    """The gate account as the transfer steps and the refresh check show it.
+
+    Attributes:
+        number: Its account number, which their screens and reason lines mask as ``{id}``.
+        type: Its type, ``cash`` or ``margin``, which their screens show.
+        others: The listing's other account numbers, which their screens and reason lines mask
+            as ``{other}``.
+    """
+
+    number: str
+    type: str
+    others: tuple[str, ...]
+
+    def screen(self, step: str, notes: tuple[str, ...] = ()) -> "Screen":
+        """Give the approval screen of a step that places no order: no cost, nothing to cancel."""
+        return Screen(step, self, None, cancel_at_once=False, notes=notes)
+
+
+@dataclass(frozen=True)
 class Screen:
     """What the approval screen shows beside the request: the step and the gate account.
 
     Attributes:
         step: The step's name, as its step line names it.
-        account_type: The gate account's type, ``cash`` or ``margin``.
-        account_number: The gate account's number, which the screen masks as ``{id}``.
+        account: The gate account, whose type the screen shows and whose number, and the
+            listing's other numbers, it masks.
         most_cost: The most the buy can cost, or ``None`` for a sell.
         cancel_at_once: Whether the order is cancelled at once after it rests.
         cancelled_by: The name of the later step that cancels the order, for one left resting;
             ``None`` otherwise.
-        others: The listing's other account numbers, which the screen masks as ``{other}``.
         held_seconds: How long the order is held after it rests before its cancel, for a
             spread; ``None`` otherwise.
         notes: Lines shown after the request and its body, holding no account value, such
@@ -103,12 +122,10 @@ class Screen:
     """
 
     step: str
-    account_type: str
-    account_number: str
+    account: GateAccount
     most_cost: Decimal | None
     cancel_at_once: bool
     cancelled_by: str | None = None
-    others: tuple[str, ...] = field(kw_only=True)
     held_seconds: int | None = None
     notes: tuple[str, ...] = ()
 
@@ -126,34 +143,6 @@ class Screen:
 
 
 @dataclass(frozen=True)
-class GateAccount:
-    """The gate account as the transfer steps and the refresh check show it.
-
-    Attributes:
-        number: Its account number, which their screens and reason lines mask as ``{id}``.
-        type: Its type, ``cash`` or ``margin``, which their screens show.
-        others: The listing's other account numbers, which their screens and reason lines mask
-            as ``{other}``.
-    """
-
-    number: str
-    type: str
-    others: tuple[str, ...]
-
-    def screen(self, step: str, notes: tuple[str, ...] = ()) -> Screen:
-        """Give the approval screen of a step that places no order: no cost, nothing to cancel."""
-        return Screen(
-            step,
-            self.type,
-            self.number,
-            None,
-            cancel_at_once=False,
-            others=self.others,
-            notes=notes,
-        )
-
-
-@dataclass(frozen=True)
 class OrderCall:
     """A ``Client`` order method's name and arguments, shown in place of a request.
 
@@ -166,21 +155,21 @@ class OrderCall:
     limit_price: Decimal
 
 
-def mask_account(text: str, account_number: str, others: Sequence[str]) -> str:
+def mask_account(text: str, account: GateAccount) -> str:
     """Show the gate account's number as ``{id}`` and each other listed number as ``{other}``.
 
     Args:
         text: The text to mask.
-        account_number: The gate account's number.
-        others: The listing's other account numbers.
+        account: The gate account, with the listing's other numbers.
 
     Returns:
         ``text`` with every occurrence of the gate account's number replaced by ``{id}``,
         then of each other number by ``{other}``, nothing else changed; an empty number
         masks nothing.
     """
-    masked = text.replace(account_number, ACCOUNT_MASK) if account_number else text
-    for other in others:
+    number = account.number
+    masked = text.replace(number, ACCOUNT_MASK) if number else text
+    for other in account.others:
         if other:
             masked = masked.replace(other, OTHER_ACCOUNT_MASK)
     return masked
@@ -382,13 +371,13 @@ def _text_of(value: object) -> str:
     return ""
 
 
-def reason_line(exc: BaseException, account_number: str, others: Sequence[str]) -> str | None:
+def reason_line(exc: BaseException, account: GateAccount) -> str | None:
     """Give the reason line that follows a rejection's step line, when Robinhood answered.
 
     Args:
         exc: What the order call raised.
-        account_number: The gate account's number, masked as ``{id}``.
-        others: The listing's other account numbers, masked as ``{other}``.
+        account: The gate account, its number masked as ``{id}`` and the listing's other
+            numbers as ``{other}``.
 
     Returns:
         ``reason: <reason text>`` for a ``RequestRefusedError``, read from its body and
@@ -396,24 +385,21 @@ def reason_line(exc: BaseException, account_number: str, others: Sequence[str]) 
     """
     if not isinstance(exc, RequestRefusedError):
         return None
-    return REASON_PREFIX + mask_account(reason_text(exc.body), account_number, others)
+    return REASON_PREFIX + mask_account(reason_text(exc.body), account)
 
 
-def rejection_lines(
-    name: str, exc: BaseException, account_number: str, others: Sequence[str]
-) -> list[str]:
+def rejection_lines(name: str, exc: BaseException, account: GateAccount) -> list[str]:
     """Give a rejected step's line, and its reason line when Robinhood answered.
 
     Args:
         name: The step's name.
         exc: What the order call raised.
-        account_number: The gate account's number, masked as ``{id}``.
-        others: The listing's other account numbers, masked as ``{other}``.
+        account: The gate account, masked as ``reason_line`` masks it.
 
     Returns:
         The step's ``rejected`` line, then ``reason_line``'s line when it gives one.
     """
-    reason = reason_line(exc, account_number, others)
+    reason = reason_line(exc, account)
     return [step_line(name, rejected(exc)), *([reason] if reason else [])]
 
 
@@ -429,10 +415,8 @@ def request_screen(request: httpx2.Request, screen: Screen) -> list[str]:
         and the body as sent, with the gate account's number as ``{id}`` and each other
         listed number as ``{other}``.
     """
-    masked_url = mask_account(str(request.url), screen.account_number, screen.others)
-    masked_body = mask_account(
-        request.content.decode("utf-8"), screen.account_number, screen.others
-    )
+    masked_url = mask_account(str(request.url), screen.account)
+    masked_body = mask_account(request.content.decode("utf-8"), screen.account)
     return _screen_lines(
         screen, [f"request: {request.method} {masked_url}", f"body: {masked_body}", *screen.notes]
     )
@@ -465,7 +449,7 @@ def note_screen(shown: Sequence[str], screen: Screen) -> list[str]:
 
 
 def _screen_lines(screen: Screen, shown: list[str]) -> list[str]:
-    lines = [SCREEN_OPEN, f"step: {screen.step}", f"account type: {screen.account_type}", *shown]
+    lines = [SCREEN_OPEN, f"step: {screen.step}", f"account type: {screen.account.type}", *shown]
     if screen.most_cost is not None:
         lines.append(f"most it can cost: {screen.most_cost:f}")
     if screen.cancel_at_once:

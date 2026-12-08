@@ -36,6 +36,7 @@ from tests.integration.final_gate.output import (
     RESTED,
     SCREEN_CLOSE,
     SCREEN_OPEN,
+    GateAccount,
     OrderCall,
     Screen,
     call_screen,
@@ -82,11 +83,9 @@ def order_request(url: str = ORDERS_URL) -> httpx2.Request:
 def screen(*, most_cost: Decimal | None = None, cancel_at_once: bool = False) -> Screen:
     return Screen(
         step="limit buy",
-        account_type="margin",
-        account_number=ACCOUNT,
+        account=GateAccount(ACCOUNT, "margin", ()),
         most_cost=most_cost,
         cancel_at_once=cancel_at_once,
-        others=(),
     )
 
 
@@ -152,7 +151,7 @@ def test_reason_text_without_text_is_the_fixed_text(body: object) -> None:
 def test_reason_line_masks_the_account_number() -> None:
     exc = refused({"account": [f"Account {ACCOUNT} can't trade; see {ACCOUNT_URL}"]})
 
-    line = reason_line(exc, ACCOUNT, ())
+    line = reason_line(exc, GateAccount(ACCOUNT, "margin", ()))
 
     assert line == (
         "reason: account: Account {id} can't trade; see https://api.robinhood.com/accounts/{id}/"
@@ -162,11 +161,11 @@ def test_reason_line_masks_the_account_number() -> None:
 def test_reason_line_for_retry_later_reads_its_body() -> None:
     exc = RetryLaterError(method="POST", url=ORDERS_URL, status=429, body={"detail": "Slow down."})
 
-    assert reason_line(exc, ACCOUNT, ()) == "reason: detail: Slow down."
+    assert reason_line(exc, GateAccount(ACCOUNT, "margin", ())) == "reason: detail: Slow down."
 
 
 def test_reason_line_for_an_empty_body_is_the_fixed_text() -> None:
-    assert reason_line(refused(""), ACCOUNT, ()) == "reason: no reason text"
+    assert reason_line(refused(""), GateAccount(ACCOUNT, "margin", ())) == "reason: no reason text"
 
 
 @pytest.mark.parametrize(
@@ -180,7 +179,7 @@ def test_reason_line_for_an_empty_body_is_the_fixed_text() -> None:
     ids=["timeout", "connection", "unexpected-answer", "not-a-request-error"],
 )
 def test_reason_line_is_none_without_robinhoods_refusal(exc: BaseException) -> None:
-    assert reason_line(exc, ACCOUNT, ()) is None
+    assert reason_line(exc, GateAccount(ACCOUNT, "margin", ())) is None
 
 
 class MessageRefusedError(RequestRefusedError):
@@ -192,7 +191,7 @@ def test_reason_line_never_holds_the_exceptions_message() -> None:
     exc = MessageRefusedError(method="POST", url=ORDERS_URL, status=400, body={"price": ["Off."]})
     exc.args = (MESSAGE,)
 
-    line = reason_line(exc, ACCOUNT, ())
+    line = reason_line(exc, GateAccount(ACCOUNT, "margin", ()))
 
     assert line == "reason: price: Off."
     assert MESSAGE not in str(line)
@@ -201,7 +200,7 @@ def test_reason_line_never_holds_the_exceptions_message() -> None:
 def test_reason_line_holds_no_part_of_the_real_message() -> None:
     exc = refused({"price": ["Off."]})
 
-    line = str(reason_line(exc, ACCOUNT, ()))
+    line = str(reason_line(exc, GateAccount(ACCOUNT, "margin", ())))
 
     assert str(exc) not in line
     assert "Robinhood refused" not in line
@@ -210,11 +209,14 @@ def test_reason_line_holds_no_part_of_the_real_message() -> None:
 def test_mask_account_replaces_every_occurrence_and_nothing_else() -> None:
     text = f"accounts/{ACCOUNT}/ positions/123/ {ACCOUNT}9 x{ACCOUNT}"
 
-    assert mask_account(text, ACCOUNT, ()) == "accounts/{id}/ positions/123/ {id}9 x{id}"
+    assert (
+        mask_account(text, GateAccount(ACCOUNT, "margin", ()))
+        == "accounts/{id}/ positions/123/ {id}9 x{id}"
+    )
 
 
 def test_mask_account_with_an_empty_number_changes_nothing() -> None:
-    assert mask_account("accounts/123/", "", ()) == "accounts/123/"
+    assert mask_account("accounts/123/", GateAccount("", "margin", ())) == "accounts/123/"
 
 
 def test_request_screen_shows_the_request_as_sent_with_the_account_masked() -> None:
@@ -283,11 +285,9 @@ def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
     )
     gate_screen = Screen(
         step="no crypto account check",
-        account_type="cash",
-        account_number=ACCOUNT,
+        account=GateAccount(ACCOUNT, "cash", ()),
         most_cost=Decimal("0.0015"),
         cancel_at_once=False,
-        others=(),
     )
 
     lines = call_screen(call, gate_screen)
@@ -307,12 +307,7 @@ def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
 def test_call_screen_with_the_cancel_note_and_no_cost() -> None:
     call = OrderCall(method="m", pair="P", quantity=Decimal(1), limit_price=Decimal(2))
     gate_screen = Screen(
-        step="s",
-        account_type="cash",
-        account_number=ACCOUNT,
-        most_cost=None,
-        cancel_at_once=True,
-        others=(),
+        step="s", account=GateAccount(ACCOUNT, "cash", ()), most_cost=None, cancel_at_once=True
     )
 
     assert call_screen(call, gate_screen)[4:] == [NO_REQUEST_NOTE, CANCEL_NOTE, PROMPT, CLOSE]
@@ -322,24 +317,20 @@ def test_a_screen_cancelled_at_once_cant_also_name_a_later_step() -> None:
     with pytest.raises(ValueError, match="not both"):
         Screen(
             "s",
-            "cash",
-            ACCOUNT,
+            GateAccount(ACCOUNT, "cash", ()),
             None,
             cancel_at_once=True,
             cancelled_by="crypto API cancel",
-            others=(),
         )
 
 
 def test_request_screen_names_the_later_step_that_cancels_a_resting_order() -> None:
     gate_screen = Screen(
         step="crypto API limit buy",
-        account_type="cash",
-        account_number=ACCOUNT,
+        account=GateAccount(ACCOUNT, "cash", ()),
         most_cost=Decimal("0.50"),
         cancel_at_once=False,
         cancelled_by="crypto API cancel",
-        others=(),
     )
 
     lines = request_screen(order_request(), gate_screen)
@@ -542,7 +533,7 @@ SECOND_OTHER = "5QR71113"
 def test_mask_account_shows_every_other_listed_number_as_other() -> None:
     text = f"from {ACCOUNT} to {OTHER}, not {SECOND_OTHER}; {OTHER}"
 
-    assert mask_account(text, ACCOUNT, (OTHER, SECOND_OTHER)) == (
+    assert mask_account(text, GateAccount(ACCOUNT, "margin", (OTHER, SECOND_OTHER))) == (
         "from {id} to {other}, not {other}; {other}"
     )
 
@@ -553,7 +544,7 @@ def test_request_screen_masks_every_listed_number_in_the_url_and_the_body() -> N
         f"https://api.robinhood.com/transfers/?to={OTHER}",
         json={"from": ACCOUNT, "to": OTHER},
     )
-    masked = Screen("a step", "margin", ACCOUNT, None, cancel_at_once=False, others=(OTHER,))
+    masked = Screen("a step", GateAccount(ACCOUNT, "margin", (OTHER,)), None, cancel_at_once=False)
 
     shown = "\n".join(request_screen(request, masked))
 
@@ -566,17 +557,18 @@ def test_request_screen_masks_every_listed_number_in_the_url_and_the_body() -> N
 def test_reason_line_masks_every_listed_number() -> None:
     exc = refused({"account": [f"{OTHER} isn't {ACCOUNT}"]})
 
-    assert reason_line(exc, ACCOUNT, (OTHER,)) == "reason: account: {other} isn't {id}"
+    assert (
+        reason_line(exc, GateAccount(ACCOUNT, "margin", (OTHER,)))
+        == "reason: account: {other} isn't {id}"
+    )
 
 
 def test_a_held_orders_screen_says_how_long_it_is_held_before_its_cancel() -> None:
     held = Screen(
         "a spread",
-        "margin",
-        ACCOUNT,
+        GateAccount(ACCOUNT, "margin", ()),
         Decimal(9),
         cancel_at_once=False,
-        others=(),
         held_seconds=30,
     )
 
@@ -598,13 +590,14 @@ def test_a_held_orders_screen_says_how_long_it_is_held_before_its_cancel() -> No
 def test_a_held_order_cant_also_be_cancelled_at_once_or_by_a_later_step(
     screen_fields: dict[str, object],
 ) -> None:
+    account = GateAccount(ACCOUNT, "margin", ())
     with pytest.raises(ValueError, match="held"):
-        Screen("a spread", "margin", ACCOUNT, None, others=(), held_seconds=30, **screen_fields)  # pyright: ignore[reportArgumentType] -- the clashing fields are the test
+        Screen("a spread", account, None, held_seconds=30, **screen_fields)  # pyright: ignore[reportArgumentType] -- the clashing fields are the test
 
 
 def test_a_screens_notes_follow_the_request_and_its_body() -> None:
     noted = Screen(
-        "a step", "margin", ACCOUNT, None, cancel_at_once=False, others=(), notes=("to: A0",)
+        "a step", GateAccount(ACCOUNT, "margin", ()), None, cancel_at_once=False, notes=("to: A0",)
     )
 
     lines = request_screen(order_request(), noted)

@@ -11,12 +11,12 @@ answer stops the run with nothing sent.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
 
 from greenrobin_stocks import BankTransfer, UnifiedTransfer
-from tests.integration.final_gate.output import ACCOUNT_MASK, mask_account
+from tests.integration.final_gate.output import ACCOUNT_MASK, GateAccount, mask_account
 from tests.integration.final_gate.picks import Pick
 from tests.integration.final_gate.selection import Selection, in_order
 from tests.integration.final_gate.steps import GateSection
@@ -43,10 +43,9 @@ class Confirmation:
     """What the confirmation screen shows.
 
     Attributes:
-        account_type: The gate account's type.
+        account: The gate account, whose type the screen shows and whose number, and the
+            listing's other numbers, it masks.
         option_level: The gate account's ``effective_option_level``, or ``None``.
-        account_number: The gate account's number, which the screen masks.
-        others: The listing's other account numbers, which the screen masks too.
         account_named: Whether ``--account`` named the gate account.
         day_trades: The recent day-trade count.
         selection: The sections the run runs, and why.
@@ -56,10 +55,8 @@ class Confirmation:
             line.
     """
 
-    account_type: str
+    account: GateAccount
     option_level: str | None
-    account_number: str
-    others: tuple[str, ...] = field(kw_only=True)
     account_named: bool
     day_trades: int
     selection: Selection
@@ -81,7 +78,7 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
     how = NAMED_ACCOUNT if confirmation.account_named else DEFAULT_ACCOUNT
     selection = confirmation.selection
     lines = [
-        f"gate account: {confirmation.account_type}, "
+        f"gate account: {confirmation.account.type}, "
         f"{confirmation.option_level or NO_OPTIONS_LEVEL}, {ACCOUNT_MASK}, {how}",
         f"day trades: {confirmation.day_trades}",
         f"changes since: {selection.base}",
@@ -96,9 +93,7 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
         lines.append(INTERNAL_TO_PREFIX + confirmation.internal_to)
     if confirmation.transfers is not None:
         lines.append(TRANSFERS_PREFIX + confirmation.transfers)
-    masked = [
-        mask_account(line, confirmation.account_number, confirmation.others) for line in lines
-    ]
+    masked = [mask_account(line, confirmation.account) for line in lines]
     return [CONFIRMATION_OPEN, *masked, CONFIRMATION_PROMPT, CONFIRMATION_CLOSE]
 
 

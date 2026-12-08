@@ -16,7 +16,7 @@ from typing import Final, NoReturn, Protocol, TypeVar
 from greenrobin_stocks import Client, OptionInstrument, OptionOrder, OptionTickSchedule
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.confirmation import NO_OPTIONS_LEVEL
-from tests.integration.final_gate.output import Outcome
+from tests.integration.final_gate.output import GateAccount, Outcome
 from tests.integration.final_gate.picks import NO_USABLE_CONTRACT, NOT_PICKED, OVER_CAP, Pick
 from tests.integration.final_gate.safeguards import (
     FILLED_STATES,
@@ -62,18 +62,13 @@ class SpreadRun(Protocol):
     """
 
     @property
-    def account_type(self) -> str:
-        """The gate account's type."""
+    def gate_account(self) -> GateAccount:
+        """The gate account, whose type decides whether spreads run and which they are sent for."""
         ...
 
     @property
     def options_level(self) -> str | None:
         """The gate account's options level in effect, or ``None`` when its record gives none."""
-        ...
-
-    @property
-    def account_number(self) -> str:
-        """The gate account's number, which every spread is sent for."""
         ...
 
     def skip(self, reason: str) -> NoReturn:
@@ -165,7 +160,7 @@ class SpreadSection:
 
     def _leg_ids(self, rule: SpreadRule) -> tuple[str, str]:
         """The two legs' option ids; a skip unless the account takes spreads and none is open."""
-        account_type, level = self._run.account_type, self._run.options_level
+        account_type, level = self._run.gate_account.type, self._run.options_level
         if not spreads_allowed(account_type, level):
             shown = level or NO_OPTIONS_LEVEL
             self._run.skip(f"gate account not margin at {OPTION_LEVEL_3} ({account_type}, {shown})")
@@ -204,7 +199,7 @@ class SpreadSection:
             {"option_id": bought_id, "effect": "open", "action": "buy", "ratio_quantity": 1},
             {"option_id": sold_id, "effect": "open", "action": "sell", "ratio_quantity": 1},
         ]
-        number = self._run.account_number
+        number = self._run.gate_account.number
         placed = self._run.place_spread(
             step,
             most,

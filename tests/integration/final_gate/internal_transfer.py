@@ -207,7 +207,7 @@ def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Trans
     """How the step ended when the transfer call raised ``exc`` in or after ``window``."""
     if is_refusal(exc):
         outcome = Outcome(f"rejected, {error_with_body_keys(exc)}", Ran.UNANSWERED)
-        return Transferred(outcome, reason_line(exc, account.number, account.others))
+        return Transferred(outcome, reason_line(exc, account))
     if not _approved(window):
         return Transferred(skipped(f"not sent, {error_with_body_keys(exc)}"))
     return Transferred(Outcome(f"unconfirmed, {error_with_body_keys(exc)}", Ran.UNCONFIRMED))

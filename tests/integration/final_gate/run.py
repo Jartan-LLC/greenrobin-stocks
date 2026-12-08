@@ -744,16 +744,14 @@ class _Run:
         internal_to = self._internal_to() if GateSection.TRANSFERS in self._sections else None
         screen = confirmation_screen(
             Confirmation(
-                self._type,
+                self.gate_account,
                 self._level,
-                self._number,
                 self._arguments.account_number is not None,
                 self._day_trades,
                 self._arguments.selection,
                 picks,
                 transfers,
                 internal_to,
-                others=self._others,
             )
         )
         self.check_terminal(CONFIRMATION)
@@ -939,9 +937,6 @@ class _Run:
         if not self._stdin.isatty():
             raise _Stop(step.name, "input is not a terminal")
 
-    def _gate_account_value(self) -> GateAccount:
-        return GateAccount(self._number, self._type, self._others)
-
     def _screen(
         self,
         step: Step,
@@ -952,11 +947,9 @@ class _Run:
     ) -> Screen:
         return Screen(
             step.name,
-            self._type,
-            self._number,
+            self.gate_account,
             most,
             cancel_at_once,
-            others=self._others,
             held_seconds=held_seconds,
         )
 
@@ -1018,7 +1011,7 @@ class _Run:
         return answer
 
     def _write_rejection(self, step: Step, exc: BaseException) -> None:
-        self._write(rejection_lines(step.name, exc, self._number, self._others))
+        self._write(rejection_lines(step.name, exc, self.gate_account))
 
     def _record_failure(self, step: Step, exc: BaseException, *, possibly_open: bool) -> _Stop:
         self._write_rejection(step, exc)
@@ -1508,7 +1501,7 @@ class _Run:
                 step,
                 client=self._client,
                 gate=self._gate,
-                account=self._gate_account_value(),
+                account=self.gate_account,
                 check_terminal=lambda: self.check_terminal(step),
             )
         except FullLoginRequiredError as error:
@@ -1523,7 +1516,7 @@ class _Run:
             step,
             client=self._client,
             gate=self._gate,
-            account=self._gate_account_value(),
+            account=self.gate_account,
             check_terminal=lambda: self.check_terminal(step),
         )
         self._end_transfer(step, deposited)
@@ -1533,7 +1526,7 @@ class _Run:
             step,
             client=self._client,
             gate=self._gate,
-            account=self._gate_account_value(),
+            account=self.gate_account,
             check_terminal=lambda: self.check_terminal(step),
         )
         self._end_transfer(step, withdrawn)
@@ -1544,7 +1537,7 @@ class _Run:
             client=self._client,
             gate=self._gate,
             to=self._second,
-            account=self._gate_account_value(),
+            account=self.gate_account,
             cash_short=self.cash_short,
             check_terminal=lambda: self.check_terminal(step),
             clock=self._clock,
@@ -1675,16 +1668,8 @@ class _Run:
         return self._level
 
     @property
-    def account_type(self) -> str:
-        return self._type
-
-    @property
-    def account_number(self) -> str:
-        return self._number
-
-    @property
-    def other_numbers(self) -> tuple[str, ...]:
-        return self._others
+    def gate_account(self) -> GateAccount:
+        return GateAccount(self._number, self._type, self._others)
 
     def skip(self, reason: str) -> NoReturn:
         raise _Skip(reason)

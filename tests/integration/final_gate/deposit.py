@@ -130,7 +130,7 @@ def transfer_error(exc: Exception, account: GateAccount) -> Transferred:
         Robinhood sent one.
     """
     outcome = Outcome(rejected(exc)) if is_refusal(exc) else unconfirmed(exc)
-    return Transferred(outcome, reason_line(exc, account.number, account.others))
+    return Transferred(outcome, reason_line(exc, account))
 
 
 @dataclass(frozen=True)

@@ -29,6 +29,7 @@ from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
     PARKED,
+    GateAccount,
     OrderCall,
     Outcome,
     Ran,
@@ -74,18 +75,8 @@ class OrderRun(Protocol):
     """
 
     @property
-    def account_type(self) -> str:
-        """The gate account's type, which every approval screen shows."""
-        ...
-
-    @property
-    def account_number(self) -> str:
-        """The gate account's number, which every approval screen masks."""
-        ...
-
-    @property
-    def other_numbers(self) -> tuple[str, ...]:
-        """The listing's other account numbers, which every approval screen masks too."""
+    def gate_account(self) -> GateAccount:
+        """The gate account, which every approval screen shows with its numbers masked."""
         ...
 
     def skip(self, reason: str) -> NoReturn:
@@ -206,11 +197,9 @@ class CryptoSection:
         self._run.check_terminal(step)
         screen = Screen(
             step.name,
-            self._run.account_type,
-            self._run.account_number,
+            self._run.gate_account,
             most,
             cancel_at_once=False,
-            others=self._run.other_numbers,
         )
         call = OrderCall(ORDER_METHOD, self._pair, terms.smallest, price)
         if not self._gate.ask(call_screen(call, screen)):
