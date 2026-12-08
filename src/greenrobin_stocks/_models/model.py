@@ -1,0 +1,306 @@
+"""The model base: how an area declares a response model, and how a payload becomes one.
+
+An area declares a model as a subclass of ``Model`` with one annotated class attribute per
+field, named as its payload key, whose value is the specifier of the field's kind. ``build``
+reads a payload into the model, converting every declared field at once. Each specifier is
+declared to return its value type or ``None``, so a type checker checks the annotation
+against it.
+
+The kinds that need no other model are ``FieldKind`` values: a kind module declares its
+specifiers as ``kind_field(<its FieldKind>)``. A nested model and a list of models are this
+module's own kinds, built by ``build`` itself.
+"""
+
+import dataclasses
+import inspect
+import sys
+from collections.abc import Callable, Collection, Mapping
+from types import MappingProxyType
+from typing import Any, TypeVar, cast
+
+from greenrobin_stocks._models.errors import UnreadableFieldError
+
+if sys.version_info >= (3, 14):
+    import annotationlib
+
+_M = TypeVar("_M", bound="Model")
+
+# The metadata key of a declared field's kind.
+_KIND = "greenrobin_stocks.kind"
+
+_OBJECT = "a JSON object"
+_OBJECTS = "a list of JSON objects"
+
+
+@dataclasses.dataclass(frozen=True)
+class FieldKind:
+    """A kind of field whose value needs no other model.
+
+    Attributes:
+        description: What a readable value is, completing ``expected <description>`` in
+            the message of the ``UnreadableFieldError`` raised for a value it can't read.
+        convert: Receives a present value (one that is not missing, ``None`` or ``""``)
+            and returns the field's value. Any ``Exception`` it raises means it can't read
+            that value; ``build`` raises ``UnreadableFieldError`` instead, without the value
+            and without chaining the exception.
+        declaration_error: What is wrong with the specifier's argument, raised as a
+            ``TypeError`` when the model class is defined; ``None`` when nothing is.
+    """
+
+    description: str
+    convert: Callable[[Any], object]
+    declaration_error: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class _NestedKind:
+    model: type["Model"]
+    many: bool
+
+
+# Each model class's declared fields and their kinds, in declaration order. A plain dict
+# keeps a class created at run time alive; area models are defined at module level, and a
+# WeakKeyDictionary would slow the lookup in every build.
+_KINDS: dict[type["Model"], tuple[tuple[str, FieldKind | _NestedKind], ...]] = {}
+
+
+def kind_field(kind: FieldKind) -> None:
+    """Declare a field of ``kind``; a kind module's specifiers return this.
+
+    Typed ``None`` so each specifier can declare its own value type, as in
+    ``def text_field() -> str | None: return kind_field(_TEXT)``.
+
+    Args:
+        kind: The field's kind.
+    """
+    return dataclasses.field(default=None, metadata={_KIND: kind})
+
+
+def model_field(model: type[_M]) -> _M | None:
+    """Declare a nested model field: a JSON object, read as a ``model`` by the same rules.
+
+    The nested model has its own ``.raw``, and a field inside it is named by its path from
+    the model being built, such as ``StockOrder.execution.price``. Any value but an object
+    can't be read (``expected a JSON object``); ``{}`` reads a model whose fields are all
+    ``None``.
+
+    Define ``model`` before the class that declares this field, and annotate the field
+    ``<model> | None``. A field with the same name as ``model``'s class is annotated through
+    a module-qualified name, since the field's own name would shadow the class.
+
+    Args:
+        model: The nested model's class, a subclass of ``Model``.
+
+    Returns:
+        The field's declaration, for a class attribute annotated ``<model> | None``.
+    """
+    return dataclasses.field(default=None, metadata={_KIND: _NestedKind(model, many=False)})
+
+
+def model_list_field(model: type[_M]) -> list[_M] | None:
+    """Declare a list-of-models field: a JSON list of objects, read as a new list of ``model``.
+
+    Each element is read by ``model_field``'s rules and named by its index, such as
+    ``StockOrder.executions[1].price``. A value that isn't a list can't be read
+    (``expected a list of JSON objects``), nor can an element that isn't an object,
+    ``null`` included (``StockOrder.executions[1]: expected a JSON object``). ``[]``
+    reads ``[]``.
+
+    Define ``model`` before the class that declares this field.
+
+    Args:
+        model: The element model's class, a subclass of ``Model``.
+
+    Returns:
+        The field's declaration, for a class attribute annotated ``list[<model>] | None``.
+    """
+    return dataclasses.field(default=None, metadata={_KIND: _NestedKind(model, many=True)})
+
+
+class Model:
+    """The base of the response models: declared fields read by attribute, and ``.raw``.
+
+    Declare a model's fields as annotated class attributes, each named as its payload key
+    and set to its kind's specifier; ``build`` reads a payload into it. A field missing
+    from the payload, sent as ``null`` or sent as ``""`` reads ``None``. A payload key the
+    model doesn't declare never fails it, and stays reachable through ``.raw``. A model may
+    subclass another and inherits its fields, which come first. Declared fields are
+    read-only; a model prints without its values and equals only itself.
+
+    Example:
+        >>> from greenrobin_stocks._models.base import Model, build, text_field
+        >>> class Quote(Model):
+        ...     symbol: str | None = text_field()
+        ...     venue: str | None = text_field()
+        >>> quote = build(Quote, {"symbol": "ABCD", "venue": "", "bid": "1.20"})
+        >>> quote.symbol
+        'ABCD'
+        >>> quote.venue is None
+        True
+        >>> quote.raw["bid"]
+        '1.20'
+    """
+
+    _payload: Mapping[str, Any] = MappingProxyType({})
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Make the subclass a frozen dataclass and check its declaration.
+
+        Raises:
+            TypeError: A field is named ``raw`` or ``_payload``, has no annotation, isn't
+                set to a specifier, or has a specifier argument its kind refuses; the
+                message starts with ``<Class>.<field>:``.
+        """
+        super().__init_subclass__(**kwargs)
+        # Before the dataclass, whose own error for this doesn't name the class.
+        annotated = _annotated_names(cls)
+        for name, value in vars(cls).items():
+            if isinstance(value, dataclasses.Field) and name not in annotated:
+                msg = f"{cls.__name__}.{name}: annotate the field with its type"
+                raise TypeError(msg)
+        dataclasses.dataclass(cls, init=False, repr=False, eq=False, frozen=True)
+        # The dataclass is applied at run time, which a type checker doesn't see.
+        fields = dataclasses.fields(cast("Any", cls))
+        _KINDS[cls] = tuple((field.name, _declared_kind(cls, field)) for field in fields)
+
+    @property
+    def raw(self) -> Mapping[str, Any]:
+        """The payload this model was read from, as received: the same object, unchanged.
+
+        A model constructed directly, rather than by ``build``, reads as one built from an
+        empty payload: every field ``None``, and ``.raw`` an empty read-only mapping.
+        """
+        return self._payload
+
+
+def _annotated_names(cls: type[Model]) -> Collection[str]:
+    if sys.version_info >= (3, 14):
+        # Only the names are needed; 3.14 evaluates annotations by default and raises on
+        # the first undefined name.
+        return annotationlib.get_annotations(cls, format=annotationlib.Format.STRING).keys()
+    return inspect.get_annotations(cls).keys()
+
+
+def _declared_kind(cls: type[Model], field: dataclasses.Field[Any]) -> FieldKind | _NestedKind:
+    where = f"{cls.__name__}.{field.name}"
+    if field.name in {"raw", "_payload"}:
+        msg = f"{where}: a model can't declare {field.name}, which holds the payload"
+        raise TypeError(msg)
+    kind = field.metadata.get(_KIND)
+    if isinstance(kind, _NestedKind):
+        # A caller that doesn't run a type checker can pass anything.
+        if not _is_model_class(kind.model):
+            msg = f"{where}: {kind.model!r} is not a model class"
+            raise TypeError(msg)
+        return kind
+    if not isinstance(kind, FieldKind):
+        msg = f"{where}: set the field to its kind's specifier, such as text_field()"
+        raise TypeError(msg)
+    if kind.declaration_error is not None:
+        msg = f"{where}: {kind.declaration_error}"
+        raise TypeError(msg)
+    return kind
+
+
+def _is_model_class(value: object) -> bool:
+    return isinstance(value, type) and issubclass(value, Model)
+
+
+def declared_fields(model: type[Model]) -> tuple[str, ...]:
+    """Name the fields ``model`` declares, in declaration order, inherited fields first.
+
+    Each name is the payload key the field is read from. No payload is needed, so with a
+    model's ``.raw`` a caller can find the received keys the model doesn't declare, and
+    the declared keys it didn't receive, without reading a value.
+
+    Args:
+        model: The model class.
+
+    Returns:
+        The declared field names.
+
+    Example:
+        >>> from greenrobin_stocks._models.base import Model, declared_fields, text_field
+        >>> class Quote(Model):
+        ...     symbol: str | None = text_field()
+        ...     venue: str | None = text_field()
+        >>> declared_fields(Quote)
+        ('symbol', 'venue')
+    """
+    return tuple(name for name, _ in _KINDS.get(model, ()))
+
+
+def build(model: type[_M], payload: object) -> _M:
+    """Read ``payload`` into a ``model``, converting every declared field now.
+
+    The payload is kept as the model's ``.raw`` and never changed. Fields are read in
+    declaration order, inherited fields first, nested models and list elements depth
+    first.
+
+    Args:
+        model: The model class.
+        payload: The response, as parsed from JSON.
+
+    Returns:
+        The model.
+
+    Raises:
+        UnreadableFieldError: ``payload`` isn't a ``Mapping``, or holds a value the first
+            unreadable field's kind can't read.
+
+    Example:
+        A response whose ``symbol`` is a number:
+
+        >>> from greenrobin_stocks._models.base import Model, build, text_field
+        >>> class Quote(Model):
+        ...     symbol: str | None = text_field()
+        >>> try:
+        ...     build(Quote, {"symbol": 5})
+        ... except UnreadableFieldError as error:
+        ...     print(error)
+        Quote.symbol: expected a string
+    """
+    return _build(model, payload, model.__name__)
+
+
+def _build(model: type[_M], payload: object, path: str) -> _M:
+    if not isinstance(payload, Mapping):
+        msg = f"{path}: expected {_OBJECT}"
+        raise UnreadableFieldError(msg)
+    payload = cast("Mapping[str, Any]", payload)
+    instance = object.__new__(model)
+    object.__setattr__(instance, "_payload", payload)
+    for name, kind in _KINDS.get(model, ()):
+        value = _read(kind, payload.get(name), f"{path}.{name}")
+        object.__setattr__(instance, name, value)
+    return instance
+
+
+def _read(kind: FieldKind | _NestedKind, value: object, path: str) -> object:
+    if value is None or (isinstance(value, str) and not value):
+        return None
+    if isinstance(kind, _NestedKind):
+        return _read_nested(kind, value, path)
+    read, result = _convert(kind, value)
+    if not read:
+        # Raised outside the except block, so the caught error isn't its context.
+        msg = f"{path}: expected {kind.description}"
+        raise UnreadableFieldError(msg)
+    return result
+
+
+def _convert(kind: FieldKind, value: object) -> tuple[bool, object]:
+    try:
+        return True, kind.convert(value)
+    except Exception:  # any failure means the kind can't read the value
+        return False, None
+
+
+def _read_nested(kind: _NestedKind, value: object, path: str) -> object:
+    if not kind.many:
+        return _build(kind.model, value, path)
+    if not isinstance(value, list):
+        msg = f"{path}: expected {_OBJECTS}"
+        raise UnreadableFieldError(msg)
+    items = cast("list[object]", value)
+    return [_build(kind.model, item, f"{path}[{index}]") for index, item in enumerate(items)]

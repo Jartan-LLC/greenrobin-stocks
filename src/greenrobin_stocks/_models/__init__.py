@@ -1,8 +1,8 @@
-"""The models package: the model base, field conversion and numeric input.
+"""The models package: the model base, field conversion, and numeric, date and time input.
 
 It adds to ``Client``, ``AsyncClient`` and the package exports from this package only.
-It fills the five names every slot has, which the composition
-(``_clients.py``) and the package root read the same way in each slot:
+It fills the five names every slot has, which the composition (``_clients.py``) and the
+package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
 - ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
@@ -16,8 +16,9 @@ It fills the five names every slot has, which the composition
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+from greenrobin_stocks._models.errors import UnreadableFieldError
 
-__all__: list[str] = []
+__all__: list[str] = ["UnreadableFieldError"]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
