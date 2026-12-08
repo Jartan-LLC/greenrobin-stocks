@@ -10,7 +10,7 @@ rules for every agent, and imports it for Claude Code; Liza agents also enforce 
 - Never put secrets or credentials in tracked files.
 - Never commit a stored login session (a `*.session.json` file, kept in `~/.tokens/` by
   default) or `.env`: a session file holds the account's access and refresh tokens, and
-  `.env` holds its login and MFA secret.
+  `.env` holds its username and password.
 
 ## Tier 1 (Hard Constraints)
 <!-- Suspended only with explicit waiver. -->
@@ -20,9 +20,11 @@ rules for every agent, and imports it for Claude Code; Liza agents also enforce 
 - Ask first before changing public API signatures, deleting files, or removing features.
 - Commit only when explicitly asked or instructed by a command. A Liza workflow step that
   commits counts as that instruction.
-- Run the live tests (`make test-integration`), or make any call that places, changes or
-  cancels an order or moves money, only when the user asks: the live tests log in to a
-  real Robinhood account, and those calls act on it.
+- Run the live tests (`make test-integration`), the drift check (`make drift-check`), the
+  session setup (`python -m tests.integration.setup_session`) or the final-gate tool
+  (`python -m tests.integration.final_gate`), or make any call that places, changes or
+  cancels an order or moves money, only when the user asks: these commands log in to a real
+  Robinhood account, and those calls act on it.
 - State the reason for every dependency you add.
 
 ## Tier 2 (Strong Defaults)

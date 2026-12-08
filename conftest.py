@@ -1,8 +1,9 @@
 """Suite-wide isolation for the unit tests and the doctests under src/.
 
-Every test not marked ``integration`` runs with HOME in a temporary directory and every
-httpx2 request answered by the suite's mock instead of the network. The live tests opt out
-entirely: they log in once per class and reuse the real stored session.
+Every test not marked ``integration`` runs with HOME and USERPROFILE (which Windows'
+``Path.home()`` reads instead) in one temporary directory, and every httpx2 request
+answered by the suite's mock instead of the network. The live tests opt out
+entirely: they reach the real account through the stored session.
 """
 
 from collections.abc import Iterator
@@ -42,7 +43,9 @@ def _isolate(
     # Patching the default transport classes reaches every client that uses one: the
     # top-level httpx2.get/post, and any test's own.
     mp = pytest.MonkeyPatch()
-    mp.setenv("HOME", str(tmp_path_factory.mktemp("home")))
+    home = str(tmp_path_factory.mktemp("home"))
+    mp.setenv("HOME", home)
+    mp.setenv("USERPROFILE", home)
     mp.setattr(httpx2.HTTPTransport, "handle_request", handle_request)
     mp.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", handle_async_request)
     try:

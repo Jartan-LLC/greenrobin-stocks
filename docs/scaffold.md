@@ -19,8 +19,21 @@ The `python` job runs pyright, builds and checks the package, and runs pip-audit
 advisory: its failure doesn't fail the job, and adds a warning annotation naming pip-audit
 to the `python` check.
 
-The `test` job runs the unit suite, docstring examples included, on Python 3.13 and 3.14.
-No CI job runs the integration tests: they log in to a real Robinhood account.
+The `test` job runs the unit suite, docstring examples included, on the lowest and highest
+supported Python, through `make test`, so it fails below the coverage floor,
+`COVERAGE_FLOOR` in the `Makefile`. Only the highest leg installs the docs group, which needs
+the Python set by the group's own `requires-python`, under `[tool.uv.dependency-groups]` in
+`pyproject.toml`; the tests that build pages with Sphinx skip on the lowest leg.
+The versions between run only locally, through `make test-versions`. No CI job runs the
+integration tests: they log in to a real Robinhood account.
+
+A manual run of CI with its `wider_legs` input on also runs the `wider` job: the unit suite
+on macOS and on Windows (the highest supported Python), and with the runtime dependencies at
+their lowest allowed versions (the lowest supported Python), without the coverage floor or
+the docs group, so the tests that build pages with Sphinx skip on these legs too. It
+costs more minutes than the other jobs, macOS above all, so no push, PR or weekly run starts
+it. It stays out of `check`'s `needs`, so asking for the wider legs never changes a run's
+`check` result.
 
 The `docs` job builds the docs site with Sphinx, warnings as errors, as `make docs` does.
 It runs on every change: the `changes` job below never skips it.
@@ -35,9 +48,9 @@ The `devcontainer` job builds the dev container and runs `.devcontainer/verify.s
 which lists its checks. It runs only when a change touches one of the container's build
 inputs, which `_DEVCONTAINER_INPUTS` in `ci/changes.py` lists. `pyproject.toml` and
 `uv.lock` are not among them; `ci/requirements.txt` is, because `post-create.sh` reads
-uv's pin from it. Scheduled and manual runs run every job, so a `pyproject.toml` or
-`uv.lock` change that breaks only the dev container build shows at the weekly run, not on
-its PR.
+uv's pin from it. Scheduled runs, and manual runs without `wider_legs`, run every job but
+`wider`, so a `pyproject.toml` or `uv.lock` change that breaks only the dev container build
+shows at the weekly run, not on its PR.
 
 These workflows run outside the `check` gate:
 

@@ -41,8 +41,26 @@ Before the first public release, the owner works through
    `gh run list` prints nothing until GitHub has created the run; run it again until the run
    appears. If the run fails, fix `main` through another pull request and repeat this step
    with that one.
-6. Run the live tests on that commit by hand, with a Robinhood login in `.env`:
-   `make test-integration`. They only read from the account. CI never runs them.
+6. Run the live tests on that commit by hand: `make test-integration`. CI never runs them.
+   They log in only from the stored session and stop before any read case when it can't be
+   renewed. To store a new one, run `python -m tests.integration.setup_session`, which reads
+   the login from `.env`, as the final-gate run sheet's
+   [Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says. The
+   live tests place no order and change nothing on the account, but `test_refresh` renews the
+   stored session and rewrites its file.
+
+   Run the read-only drift check, `make drift-check`, for every release; the run sheet's
+   [Drift check](tests/integration/final_gate_run_sheet.md#drift-check) says how to read it.
+
+   The live orders and the $1 transfers are the final-gate tool's. The tool works out which of
+   its sections must run from the changes since its last passing run in this checkout, or
+   since the last release without one, as the run sheet's
+   [Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) describes.
+   Any change it would choose a section for calls for a run before the tag. The tool places
+   real orders on the account and moves real money: run it only with the owner present,
+   following [the final-gate run sheet](tests/integration/final_gate_run_sheet.md). It places
+   orders only in the sections it chose, and its confirmation screen lists them, with the
+   paths that chose each, before any order.
 7. Tag that commit and push the tag, with git, from an account that has the repository's admin
    role: the `v*` tag ruleset lets only that role create release tags.
 
@@ -561,11 +579,13 @@ tab with step 19's values, except Environment name `pypi`; this form has no proj
 It comes this late so that the first upload it allows is step 25's tag, behind step 11's
 reviewer.
 
-#### 25. Run the live tests and push the tag
+#### 25. Run the live tests, the drift check and the final gate, then push the tag
 
-Follow [Cut a release](#cut-a-release) step 6, the live tests, and step 7, the tag,
-for `v4.0.0`. Step 7's `<PR number>` is the pull request whose merge commit the passing dry run
-rehearsed, so the tag goes on that commit whether or not `main` has moved since.
+Follow [Cut a release](#cut-a-release) step 6, the live tests, the drift check and the
+final-gate run, and step 7, the tag, for `v4.0.0`. 4.0.0 changes order placement, transfers,
+login and the request path, so step 6's final-gate run applies to it. Step 7's `<PR number>`
+is the pull request whose merge commit the passing dry run rehearsed, so the tag goes on that
+commit whether or not `main` has moved since.
 
 #### 26. Approve the `pypi` deployment
 

@@ -17,9 +17,9 @@ shell's PATH.
 Creating the dev container (`.devcontainer/`) runs `make install`, and the container has
 Python 3.13, uv and the GitHub CLI.
 
-Developing needs Python 3.13+ and [uv](https://docs.astral.sh/uv/getting-started/installation/);
-the Python versions the library supports are in the
-[support contract](docs/support.md#python-versions).
+Developing needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which builds
+`.venv` on the Python in `.python-version` and fetches it if you don't have it; the Python
+versions the library supports are in the [support contract](docs/support.md#python-versions).
 `make lint` runs the [pre-commit](https://pre-commit.com/) hooks; some need
 Docker (actionlint, lychee) and Node (markdownlint) — the devcontainer has both.
 `make fix` applies ruff's safe fixes and formatting.
@@ -32,18 +32,27 @@ make check
 
 Runs CI's lint, typecheck, test, build and docs checks: the pre-commit hooks, pyright,
 the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make docs`).
-It also runs the dependency audit, which is advisory. CI alone runs the tests on each
-supported Python and builds the dev container when a change touches its inputs.
+It also runs the dependency audit, which is advisory. `make test` fails when the unit
+suite's total coverage is below the floor, `COVERAGE_FLOOR` in the `Makefile`.
+
+CI runs the unit suite on the lowest and highest supported Python, and builds the dev
+container when a change touches its inputs. `make test-versions` runs the unit suite,
+coverage floor included, on each [supported Python](docs/support.md#python-versions); uv
+fetches a version you don't have.
 
 `make check` doesn't run the integration tests: they log in to a real Robinhood account.
 A PR doesn't need them run; a maintainer runs them (`make test-integration`) when a change
-calls for it. They read their credentials from `.env`; copy [`.env.example`](.env.example)
-to start it. `.gitignore` keeps `.env` out of commits.
+calls for it, from a stored session: the run sheet's
+[Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says how to
+set one up. `make drift-check`, a read-only check of Robinhood's answers against the
+library's models, logs in from the same session; see the run sheet's
+[Drift check](tests/integration/final_gate_run_sheet.md#drift-check).
 
-Don't run them, or any call that places, changes or cancels an order or moves money,
-against a live account unless a maintainer asks you to: those calls act on the account you
-log in to. Test such calls with the unit suite, which answers every request from mocked
-Robinhood endpoints.
+Don't run the integration tests, the drift check, the session setup
+(`python -m tests.integration.setup_session`), or any call that places, changes or cancels an
+order or moves money, against a live account unless a maintainer asks you to: those calls act
+on the account you log in to. Test such calls with the unit suite, which answers every request
+from mocked Robinhood endpoints.
 
 ## Conventions
 

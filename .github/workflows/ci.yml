@@ -11,6 +11,11 @@ on:
   schedule:
     - cron: "10 7 * * 1" # weekly, Monday 07:10 UTC (offset from the other weekly runs)
   workflow_dispatch:
+    inputs:
+      wider_legs:
+        description: "Also run the unit suite on macOS and on Windows (the highest supported Python) and with the runtime dependencies at their lowest allowed versions (the lowest supported Python)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -117,7 +122,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.13", "3.14"]
+        python-version: ["3.11", "3.14"]
+        # Without the docs group the tests that build pages with Sphinx skip, and the
+        # group needs the Python set by its own `requires-python`, under
+        # [tool.uv.dependency-groups] in pyproject.toml.
+        include:
+          - python-version: "3.14"
+            docs-group: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -136,7 +147,7 @@ jobs:
           cache-suffix: py${{ matrix.python-version }}
 
       # --python, or the tracked .python-version would make every leg 3.13.
-      - run: uv sync --locked --python "$PYTHON_VERSION"
+      - run: uv sync --locked --python "$PYTHON_VERSION" ${{ matrix.docs-group && '--group docs' || '' }}
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
       - name: Check the leg's Python version
@@ -149,7 +160,81 @@ jobs:
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
 
-      - run: pytest -m "not integration"
+      - run: make test
+
+  # macOS minutes bill at a multiple of Linux ones, so these legs run only when a manual
+  # run asks for them. They need nothing from `changes`: a manual run has no base to diff.
+  wider:
+    name: Wider legs
+    if: github.event_name == 'workflow_dispatch' && inputs.wider_legs
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - leg: macos
+            os: macos-15
+            python-version: "3.14"
+          - leg: windows
+            os: windows-2025
+            python-version: "3.14"
+          - leg: lowest
+            os: ubuntu-24.04
+            python-version: "3.11"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: ci/requirements.txt
+          enable-cache: true
+          activate-environment: true
+          cache-suffix: ${{ matrix.leg }}-py${{ matrix.python-version }}
+
+      # --python: see the test job's uv sync.
+      - run: uv sync --locked --python "$PYTHON_VERSION"
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+      # Only the package's own dependencies are held at their floors; what they pull in
+      # resolves as usual. Nothing may sync after this: a sync restores the locked versions.
+      - name: Install the runtime dependencies at their floors
+        if: matrix.leg == 'lowest'
+        run: |
+          uv pip compile pyproject.toml --resolution lowest-direct --python-version "$PYTHON_VERSION" --no-header --output-file "$RUNNER_TEMP/floors.txt"
+          uv pip install -r "$RUNNER_TEMP/floors.txt"
+          python - <<'EOF'
+          import re
+          from importlib.metadata import requires, version
+          for req in requires("greenrobin-stocks") or []:
+              if "extra ==" not in req:
+                  name = re.match(r"[A-Za-z0-9._-]+", req)[0]
+                  print(f"installed: {name}=={version(name)}")
+          EOF
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+      - name: Check the leg's Python version
+        run: |
+          actual=$(python -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')
+          if [ "$actual" != "$PYTHON_VERSION" ]; then
+            echo "::error::python is $actual, expected $PYTHON_VERSION"
+            exit 1
+          fi
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+
+      # Not `make test`: its coverage floor was measured on Linux with the locked
+      # dependencies, and these legs check that the suite passes, not its total.
+      - run: pytest -m "not integration" -v
 
   docs:
     runs-on: ubuntu-24.04

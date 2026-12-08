@@ -1,0 +1,114 @@
+"""The final-gate tool's confirmation screen: what the run will act on, approved once.
+
+The run shows it after the account reads and the picks, before any order or transfer. It
+names the gate account, its number masked as every screen masks it, the recent day-trade
+count, how the changes were found and each section the run runs with why it was
+chosen, each role's instrument with why the run trades it, and any $1 bank transfer made
+today, so a re-run shows the transfers an earlier run sent. The owner types the approval
+word once to go on; any other answer stops the run with nothing sent.
+"""
+
+import datetime
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final
+
+from greenrobin_stocks import BankTransfer
+from tests.integration.final_gate.output import ACCOUNT_MASK, mask_account
+from tests.integration.final_gate.picks import Pick
+from tests.integration.final_gate.selection import Selection, in_order
+from tests.integration.final_gate.steps import GateSection
+
+CONFIRMATION_OPEN: Final = "----- confirmation screen -----"
+CONFIRMATION_CLOSE: Final = "----- end of confirmation screen -----"
+CONFIRMATION_PROMPT: Final = "type approve to go on; anything else stops the run with nothing sent"
+CONFIRMATION_DECLINED: Final = "declined; nothing was sent"
+NAMED_ACCOUNT: Final = "named by --account"
+DEFAULT_ACCOUNT: Final = "the listing's default"
+TRANSFERS_PREFIX: Final = "today's $1 transfers: "
+
+_DOLLAR: Final = Decimal(1)
+_UNKNOWN: Final = "unknown"
+
+
+@dataclass(frozen=True)
+class Confirmation:
+    """What the confirmation screen shows.
+
+    Attributes:
+        account_type: The gate account's type.
+        account_number: The gate account's number, which the screen masks.
+        account_named: Whether ``--account`` named the gate account.
+        day_trades: The recent day-trade count.
+        selection: The sections the run runs, and why.
+        picks: Each role's instrument, in the order the screen lists them.
+        transfers: The transfers line's text after its prefix, or ``None`` for no line.
+    """
+
+    account_type: str
+    account_number: str
+    account_named: bool
+    day_trades: int
+    selection: Selection
+    picks: Sequence[Pick]
+    transfers: str | None
+
+
+def confirmation_screen(confirmation: Confirmation) -> list[str]:
+    """Word the confirmation screen.
+
+    Args:
+        confirmation: What it shows.
+
+    Returns:
+        The screen's lines, opening and closing with its fixed lines, every occurrence of
+        the gate account's number masked.
+    """
+    how = NAMED_ACCOUNT if confirmation.account_named else DEFAULT_ACCOUNT
+    selection = confirmation.selection
+    lines = [
+        f"gate account: {confirmation.account_type}, {ACCOUNT_MASK}, {how}",
+        f"day trades: {confirmation.day_trades}",
+        f"changes since: {selection.base}",
+        *(f"section {section.value}: {why}" for section, why in selection.chosen.items()),
+        f"section {GateSection.READS.value}: always",
+        *(f"{pick.role}: {pick.shown} ({pick.why})" for pick in confirmation.picks),
+    ]
+    if selection.left_out:
+        left_out = ", ".join(section.value for section in in_order(selection.left_out))
+        lines.append(f"left out by --only: {left_out}")
+    if confirmation.transfers is not None:
+        lines.append(TRANSFERS_PREFIX + confirmation.transfers)
+    masked = [mask_account(line, confirmation.account_number) for line in lines]
+    return [CONFIRMATION_OPEN, *masked, CONFIRMATION_PROMPT, CONFIRMATION_CLOSE]
+
+
+def todays_transfers(transfers: Iterable[BankTransfer], today: datetime.date) -> str | None:
+    """Word the $1 bank transfers made today, for the confirmation screen.
+
+    Args:
+        transfers: The login's bank transfers.
+        today: Today's date, in UTC as Robinhood's timestamps are.
+
+    Returns:
+        ``<direction> <state>`` for each transfer of $1 created today, or whose creation
+        time is absent or unreadable, joined by commas; ``None`` when there is none.
+    """
+    found = [
+        f"{transfer.direction or _UNKNOWN} {transfer.state or _UNKNOWN}"
+        for transfer in transfers
+        if transfer.amount == _DOLLAR and _maybe_on(transfer, today)
+    ]
+    return ", ".join(found) if found else None
+
+
+def _maybe_on(transfer: BankTransfer, today: datetime.date) -> bool:
+    created: object = transfer.raw.get("created_at")
+    try:
+        moment = datetime.datetime.fromisoformat(str(created))
+    except ValueError:
+        return True
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(datetime.UTC)
+    return moment.date() == today
