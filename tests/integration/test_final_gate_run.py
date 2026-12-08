@@ -112,6 +112,7 @@ OWN_SECTIONS = {Section.RESTING, Section.TAX_LOT, Section.OPTION, Section.ROUND_
 OWN_STEPS = tuple(step.name for step in STEPS if step.section in OWN_SECTIONS)
 """The order steps of these sections; no test here asserts the other sections' rows."""
 OFF_TICK_SPREAD = "SPX debit spread off the tick"
+SCHEDULE_SPREAD = "SPX debit spread at $3.05"
 OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_XSP_KEYS)
 """The orders of those steps a default run places, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
@@ -735,12 +736,14 @@ def test_declining_every_order_sends_nothing_and_exits_zero(
     # GIVEN the default scenario, in which every order step shows its screen
     ran = start(final_gate_setup, final_gate_scenario, "")
 
-    assert (OWN_STEPS[0], OWN_STEPS[-1]) == ("limit buy", OFF_TICK_SPREAD)
-    for name in OWN_STEPS[:-1]:
+    assert OWN_STEPS[0] == "limit buy"
+    assert OWN_STEPS[-2:] == (OFF_TICK_SPREAD, SCHEDULE_SPREAD)
+    for name in OWN_STEPS[:-2]:
         assert ran.outcome(name) == "declined", name
-    assert ran.outcome(OFF_TICK_SPREAD) == (
-        "skipped, the on-tick control didn't rest with its price kept"
-    )
+    for name in OWN_STEPS[-2:]:
+        assert ran.outcome(name) == (
+            "skipped, the on-tick control didn't rest with its price kept"
+        ), name
     assert non_gets(http) == []
     assert ran.code == 0
 

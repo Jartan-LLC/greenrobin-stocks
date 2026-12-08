@@ -12,12 +12,12 @@ on, while Robinhood's surprises and the tool's own safety stops end the order se
 The steps that ask Robinhood whether it takes a form (a price with trailing zeros, the
 quantity ``"1.0"``) take its 4xx refusal as their answer: the step line and the reason line
 record it, and the run goes on. The debit spreads (XSP's, then SPX's on-tick control and
-SPX's off-tick spread on the same legs) run only on a ``margin`` account at
-``option_level_3``. Each reads the order until it leaves a waiting state, holds a resting one,
-and words what it found; a rejected, failed or cancelled order there is a line, not a stop, as
-is a 4xx refusal of its POST, and a line that doesn't answer the step's question
-(``spreads.answers``, or ``spreads.refusal_answers`` for a refused POST) leaves it open
-(:attr:`Ran.UNANSWERED`).
+SPX's off-tick spread on the same legs, then SPX's spread at $3.05 on legs of its own, the one
+order allowed to cost up to $305) run only on a ``margin`` account at ``option_level_3``. Each
+reads the order until it leaves a waiting state, holds a resting one, and words what it found;
+a rejected, failed or cancelled order there is a line, not a stop, as is a 4xx refusal of its
+POST, and a line that doesn't answer the step's question (``spreads.answers``, or
+``spreads.refusal_answers`` for a refused POST) leaves it open (:attr:`Ran.UNANSWERED`).
 A read-only option check places nothing: one that fails prints its failure and the run goes on.
 
 Every read and order that takes an account number gets the gate account's, apart from the
@@ -95,9 +95,12 @@ from tests.integration.final_gate.output import (
     stop_lines,
 )
 from tests.integration.final_gate.picks import (
+    COST_CAP,
     DEFAULT_CRYPTO_PAIR,
     DEFAULT_STOCK,
+    OVER_CAP,
     PAIR_WHY,
+    SCHEDULE_COST_CAP,
     SPX_SYMBOL,
     STOCK_WHY,
     Pick,
@@ -105,7 +108,8 @@ from tests.integration.final_gate.picks import (
     given,
     pick_call,
     pick_leg,
-    pick_off_tick_pair,
+    pick_spx_legs,
+    schedule_price,
     unusable,
 )
 from tests.integration.final_gate.products import ProductOrder, ProductStep
@@ -180,6 +184,7 @@ from tests.integration.final_gate.steps import (
     REFRESH_AFTER_401,
     SPX_CONTROL_SPREAD,
     SPX_OFF_TICK_SPREAD,
+    SPX_SCHEDULE_SPREAD,
     STEPS,
     STOP_LIMIT_BUY,
     STOP_LOSS_SELL,
@@ -249,6 +254,7 @@ OPTION_ROLE: Final = "equity option"
 XSP_ROLE: Final = "XSP option"
 SPREAD_ROLE: Final = "XSP spread option"
 OFF_TICK_ROLES: Final = ("SPX off-tick spread bought leg", "SPX off-tick spread sold leg")
+SCHEDULE_ROLES: Final = ("SPX $3.05 spread bought leg", "SPX $3.05 spread sold leg")
 PAIR_ROLE: Final = "crypto pair"
 
 _ONE: Final = Decimal(1)
@@ -491,10 +497,12 @@ class _Run:
         self._spread = unusable(SPREAD_ROLE, NOT_PICKED)
         self._off_tick_bought = unusable(OFF_TICK_ROLES[0], NOT_PICKED)
         self._off_tick_sold = unusable(OFF_TICK_ROLES[1], NOT_PICKED)
+        self._schedule_bought = unusable(SCHEDULE_ROLES[0], NOT_PICKED)
+        self._schedule_sold = unusable(SCHEDULE_ROLES[1], NOT_PICKED)
         self._multileg: OptionTickSchedule | None = None
-        # Set only by the on-tick control's step, which STEPS runs before the off-tick spread's
-        # step that reads it. It stays False when the control skips, is declined or refused, so
-        # the off-tick spread then skips too.
+        # Set only by the on-tick control's step, which STEPS runs before the off-tick and the
+        # $3.05 spreads' steps that read it. It stays False when the control skips, is declined
+        # or refused, so they then skip too.
         self._control_answered = False
         self._xsp: OptionInstrument | None = None
         self._passed_over: set[str] = set()
@@ -533,6 +541,7 @@ class _Run:
             XSP_DEBIT_SPREAD: self._xsp_debit_spread,
             SPX_CONTROL_SPREAD: self._spx_control_spread,
             SPX_OFF_TICK_SPREAD: self._spx_off_tick_spread,
+            SPX_SCHEDULE_SPREAD: self._spx_schedule_spread,
         }
         crypto = CryptoSection(self, client=client, gate=gate, pair=self._pair)
         self._runners.update(crypto.runners())
@@ -731,7 +740,7 @@ class _Run:
             self._xsp = self._xsp_pick.option
         picks.append(self._xsp_pick)
         if options and self._spreads_allowed():
-            picks += [self._pick_spread(), *self._pick_off_tick(today)]
+            picks += [self._pick_spread(), *self._pick_spx(today)]
         if sections & {GateSection.CRYPTO, GateSection.CRYPTO_TRADING_API}:
             pair = arguments.crypto_pair
             picks.append(self._named_or(PAIR_ROLE, pair, "--crypto-pair", self._pair, PAIR_WHY))
@@ -748,10 +757,12 @@ class _Run:
             self._spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
         return self._spread
 
-    def _pick_off_tick(self, today: datetime.date) -> list[Pick]:
-        bought, sold, self._multileg = pick_off_tick_pair(self._client, OFF_TICK_ROLES, today)
-        self._off_tick_bought, self._off_tick_sold = bought, sold
-        return [bought, sold]
+    def _pick_spx(self, today: datetime.date) -> list[Pick]:
+        legs = pick_spx_legs(self._client, OFF_TICK_ROLES, SCHEDULE_ROLES, today)
+        self._off_tick_bought, self._off_tick_sold = legs.off_tick
+        self._schedule_bought, self._schedule_sold = legs.schedule
+        self._multileg = legs.multileg
+        return [*legs.off_tick, *legs.schedule]
 
     @staticmethod
     def _named_or(role: str, named: str | None, flag: str, value: str, why: str) -> Pick:
@@ -1406,6 +1417,7 @@ class _Run:
             XSP_SYMBOL,
             self._spread_legs(self._xsp_pick, self._spread),
             lambda quote, _bought, _sold: spread_price(quote),
+            COST_CAP,
         )
         return found.outcome
 
@@ -1417,23 +1429,41 @@ class _Run:
             lambda quote, bought, sold: on_tick_spread_price(
                 quote, bought.min_ticks, sold.min_ticks, self._multileg
             ),
+            COST_CAP,
         )
         self._control_answered = found.answered
         return found.outcome
 
     def _spx_off_tick_spread(self, step: Step) -> Outcome:
-        leg_ids = self._spread_legs(self._off_tick_bought, self._off_tick_sold)
-        if not self._control_answered:
-            raise _Skip(CONTROL_NOT_RESTED)
-        found = self._spread_order(
+        return self._spx_after_control(
             step,
-            SPX_SYMBOL,
-            leg_ids,
+            (self._off_tick_bought, self._off_tick_sold),
             lambda quote, bought, sold: off_tick_spread_price(
                 quote, bought.min_ticks, sold.min_ticks, self._multileg
             ),
+            COST_CAP,
         )
-        return found.outcome
+
+    def _spx_schedule_spread(self, step: Step) -> Outcome:
+        return self._spx_after_control(
+            step,
+            (self._schedule_bought, self._schedule_sold),
+            lambda quote, bought, sold: schedule_price(quote, bought, sold, self._multileg),
+            SCHEDULE_COST_CAP,
+        )
+
+    def _spx_after_control(
+        self,
+        step: Step,
+        legs: tuple[Pick, Pick],
+        net_price: Callable[[Quote, OptionInstrument, OptionInstrument], Decimal | str],
+        cap: Decimal,
+    ) -> Outcome:
+        """Send an SPX spread that runs only once the on-tick control answered its question."""
+        leg_ids = self._spread_legs(*legs)
+        if not self._control_answered:
+            raise _Skip(CONTROL_NOT_RESTED)
+        return self._spread_order(step, SPX_SYMBOL, leg_ids, net_price, cap).outcome
 
     def _spread_legs(self, bought: Pick, sold: Pick) -> tuple[str, str]:
         """The two legs' option ids; a skip unless the account takes spreads and none is open."""
@@ -1455,7 +1485,13 @@ class _Run:
         symbol: str,
         leg_ids: tuple[str, str],
         net_price: Callable[[Quote, OptionInstrument, OptionInstrument], Decimal | str],
+        cap: Decimal,
     ) -> Spread:
+        """Place a spread priced by ``net_price`` on quotes read again, skipped above ``cap``.
+
+        The cap is checked here as well as at the pick: quotes that move between the two change
+        the price sent.
+        """
         bought_id, sold_id = leg_ids
         self._check_session(step)
         bought, bought_quote = self._option_quote(bought_id)
@@ -1466,6 +1502,8 @@ class _Run:
             raise _Skip(price)
         self.check_far(PriceSide.BELOW, price, quote)
         most = most_option(price, _ONE, bought.trade_value_multiplier)
+        if most > cap:
+            raise _Skip(OVER_CAP.format(cap=cap))
         self.check_cash(most)
         legs = [
             {"option_id": bought_id, "effect": "open", "action": "buy", "ratio_quantity": 1},

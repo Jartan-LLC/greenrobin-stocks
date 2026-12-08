@@ -33,16 +33,25 @@ from tests.integration.final_gate.picks import (
     MIN_BID,
     NO_BOUGHT_QUOTE,
     NO_CALL,
+    SCHEDULE_COST_CAP,
     far_call,
     nearest_expiration,
     off_tick_pair,
     pick_call,
     pick_leg,
-    pick_off_tick_pair,
+    pick_spx_legs,
+    schedule_pair,
+    schedule_price,
     spread_leg,
     tradable_on_both,
 )
 from tests.integration.final_gate.run import NO_XSP_OPTION, RunArguments, run
+from tests.integration.final_gate.safeguards import (
+    SCHEDULE_PRICE,
+    SPREAD_TICK,
+    Quote,
+    most_option,
+)
 from tests.integration.final_gate_offline import (
     FINAL_GATE_XSP_EXPIRATION,
     FINAL_GATE_XSP_ID,
@@ -364,6 +373,82 @@ def test_the_off_tick_pair_skips_unquoted_legs() -> None:
     assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5800), Decimal(5810))
 
 
+def test_the_schedule_pair_is_the_narrowest_gap_whose_moved_spread_bids_twice_the_price() -> None:
+    # 5700/5710 bids 9.80 and 9.40 once moved, at least 6.10; 5800/5805 bids 0.18; 5710/5800
+    # bids more but at a wider gap
+    found = [
+        spx("5700", "110.00", "110.20"),
+        spx("5710", "100.00", "100.20"),
+        spx("5800", "0.30", "0.32"),
+        spx("5805", "0.10", "0.12"),
+    ]
+
+    assert pair_strikes(schedule_pair(found, MULTILEG)) == (Decimal(5700), Decimal(5710))
+
+
+def test_the_schedule_pair_passes_over_a_pair_that_prices_only_with_the_quotes_unmoved() -> None:
+    # 5700/5705 bids 6.20, but 5.60 once each leg moves its 0.30; 5700/5710 bids 9.90, 9.50 moved
+    found = [
+        spx("5700", "110.00", "110.30"),
+        spx("5705", "103.50", "103.80"),
+        spx("5710", "100.00", "100.10"),
+    ]
+
+    assert pair_strikes(schedule_pair(found, MULTILEG)) == (Decimal(5700), Decimal(5710))
+
+
+def test_the_schedule_pair_passes_over_a_pair_above_its_cost_cap() -> None:
+    # A multiplier of 101 makes 3.05 cost $308.05, over the $305 cap; 5710/5720's legs have 100
+    found = [
+        spx("5700", "110.00", "110.20", trade_value_multiplier="101.0000"),
+        spx("5710", "100.00", "100.20"),
+        spx("5720", "90.00", "90.20"),
+    ]
+
+    assert pair_strikes(schedule_pair(found, MULTILEG)) == (Decimal(5710), Decimal(5720))
+
+
+def test_of_equal_gaps_the_schedule_pair_has_the_highest_moved_bid() -> None:
+    # 5700/5710 bids 9.40 moved and 5710/5720 bids 9.50 moved
+    found = [
+        spx("5700", "110.00", "110.20"),
+        spx("5710", "100.00", "100.20"),
+        spx("5720", "90.10", "90.20"),
+    ]
+
+    assert pair_strikes(schedule_pair(found, MULTILEG)) == (Decimal(5710), Decimal(5720))
+
+
+def test_the_schedule_pair_is_none_when_no_spread_bids_twice_the_price() -> None:
+    found = [spx("5800", "0.30", "0.32"), spx("5805", "0.10", "0.12")]
+
+    assert schedule_pair(found, MULTILEG) is None
+
+
+def test_the_schedule_cap_takes_the_price_at_a_multiplier_of_100_not_a_cent_more() -> None:
+    hundred = Decimal(100)
+
+    assert most_option(SCHEDULE_PRICE, Decimal(1), hundred) <= SCHEDULE_COST_CAP
+    assert most_option(SCHEDULE_PRICE + SPREAD_TICK, Decimal(1), hundred) > SCHEDULE_COST_CAP
+
+
+@pytest.mark.parametrize(
+    ("multiplier", "expected"),
+    [
+        pytest.param("100.0000", Decimal("3.05"), id="at-the-cap"),
+        pytest.param("101.0000", "costs more than $305.00", id="over-the-cap"),
+    ],
+)
+def test_the_schedule_price_is_refused_over_its_cost_cap(
+    multiplier: str, expected: Decimal | str
+) -> None:
+    bought = spx("5700", "110.00", "110.20", trade_value_multiplier=multiplier).option
+    sold = spx("5710", "100.00", "100.20").option
+    quote = Quote(Decimal("9.80"), Decimal("10.20"))
+
+    assert schedule_price(quote, bought, sold, MULTILEG) == expected
+
+
 @pytest.mark.parametrize(
     ("fields", "tradable"),
     [
@@ -390,16 +475,17 @@ def test_a_failed_chain_read_picks_no_contract_with_its_error_kind() -> None:
     )
 
 
-def test_a_failed_chain_read_picks_neither_spx_leg_with_its_error_kind() -> None:
+def test_a_failed_chain_read_picks_no_spx_leg_with_its_error_kind() -> None:
     error = RequestRefusedError(method="GET", url=f"{API}/options/", status=404, body="")
-    roles = ("bought leg", "sold leg")
+    off_tick = ("bought leg", "sold leg")
+    at_schedule = ("$3.05 bought leg", "$3.05 sold leg")
 
-    *picks, multileg = pick_off_tick_pair(cast("Client", FailingChains(error)), roles, TODAY)
+    legs = pick_spx_legs(cast("Client", FailingChains(error)), off_tick, at_schedule, TODAY)
 
-    assert multileg is None
-    assert [(pick.role, pick.value, pick.why) for pick in picks] == [
+    assert legs.multileg is None
+    assert [(pick.role, pick.value, pick.why) for pick in (*legs.off_tick, *legs.schedule)] == [
         (role, None, "no usable contract: read failed, RequestRefusedError, status 404")
-        for role in roles
+        for role in (*off_tick, *at_schedule)
     ]
 
 

@@ -11,8 +11,9 @@ duplicate of its name tried, the list renamed and deleted), the product orders,
 the $1 deposit, the $1 withdrawal and the $1 internal transfer to a second account of the
 login. The XSP orders are last, the buy limit by option id first, so its expected
 rejection costs no other order; the buy limit with the quantity ``"1.0"`` follows the order it
-repeats, taking Robinhood's refusal as its answer. The SPX debit spreads close the run, on
-the same two legs: the on-tick control, then the spread whose net price is off every tick. They
+repeats, taking Robinhood's refusal as its answer. The SPX debit spreads close the run: the on-tick
+control, then, on the same two legs, the spread whose net price is off every tick, then the
+spread at $3.05, on the multi-leg tick and off the legs', on two legs of its own. They
 belong to the XSP part, so the XSP buy limit's rejection ends them too. A step's session is the
 market session its order needs to
 rest or fill. Resting stock orders need none: they are sent good for the day, the library's
@@ -167,6 +168,7 @@ XSP_STOP_LIMIT_BUY: Final = Step("XSP stop-limit buy", Section.XSP, Session.REGU
 XSP_DEBIT_SPREAD: Final = Step("XSP debit spread", Section.XSP, Session.REGULAR)
 SPX_CONTROL_SPREAD: Final = Step("SPX debit spread on the tick", Section.XSP, Session.REGULAR)
 SPX_OFF_TICK_SPREAD: Final = Step("SPX debit spread off the tick", Section.XSP, Session.REGULAR)
+SPX_SCHEDULE_SPREAD: Final = Step("SPX debit spread at $3.05", Section.XSP, Session.REGULAR)
 
 STEPS: Final[tuple[Step, ...]] = (
     ACCOUNT_READS,
@@ -211,5 +213,6 @@ STEPS: Final[tuple[Step, ...]] = (
     XSP_DEBIT_SPREAD,
     SPX_CONTROL_SPREAD,
     SPX_OFF_TICK_SPREAD,
+    SPX_SCHEDULE_SPREAD,
 )
 """Every step, in run order; the run sheet lists the same names in the same order."""

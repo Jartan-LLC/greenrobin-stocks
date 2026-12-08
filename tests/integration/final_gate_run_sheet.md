@@ -52,7 +52,9 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
      a `margin` account at options level `option_level_3`; on any other account they are
      skipped, and a passing run then leaves `final-gate-passed` where it is. The XSP and SPX
      orders need index options enabled on the account, and the option orders about $200 of
-     settled cash.
+     settled cash. The SPX debit spread at $3.05 needs $305 settled when it is reached, so start
+     a full run with about $310 settled: the round trips and the $1 transfers before it spend a
+     few dollars. With less, it is skipped as `settled cash short`.
 5. Start in regular hours. The extended session spans the regular one, so every session a run
    needs is then open. A step reached outside its session is skipped, apart from a round-trip
    sell, which stops the run.
@@ -143,6 +145,9 @@ Check before typing `approve`:
   contract meets shows `none` with the reason, and the steps that need it are skipped.
 - Today's $1 transfers. If an earlier run sent one, decline that transfer's screen this run,
   or leave the transfers out with `--only`.
+- The legs of the SPX debit spread at $3.05, when the option orders run. Its order may cost up
+  to $305 (`SCHEDULE_COST_CAP`), the one order above $100, and a full run needs about $310
+  settled.
 
 Any answer but `approve` stops the run with nothing sent.
 
@@ -759,8 +764,9 @@ only when no order of the run is still open and every round trip is sold back.
     otherwise with `skipped, gate account not margin at option_level_3 (<type>, <options
     level>)`; the spread's bid is the bought leg's bid less the sold leg's ask; the net price is
     at most half of it, in whole cents, and a spread bid of zero or less skips the step as too
-    near the market; settled cash covers the net price times the multiplier; cancelled after its
-    hold.
+    near the market; the net price times the multiplier, from quotes read again just before the
+    order, is at most $100 (`COST_CAP`), else `skipped, costs more than $100`; settled cash
+    covers it; cancelled after its hold.
   - Session: regular hours.
   - Expected answer: `XSP debit spread: rested (state confirmed), cancel confirmed, price kept:
     <yes, no or unknown>`, which answers the step whatever the price word.
@@ -775,8 +781,8 @@ only when no order of the run is still open and every round trip is sold back.
     spread's bid. It needs no XSP option.
   - Session: regular hours.
   - Expected answer: `SPX debit spread on the tick: rested (state confirmed), cancel confirmed,
-    price kept: yes`. Any other line leaves the off-tick spread unsent ([Spread
-    lines](#spread-lines)).
+    price kept: yes`. Any other line leaves the off-tick spread and the spread at $3.05 unsent
+    ([Spread lines](#spread-lines)).
 - SPX debit spread off the tick — the control's spread once more, at a net price in whole
   cents off the tick each leg's `min_ticks` gives at that price, off the chain's multi-leg tick,
   and above the largest of them.
@@ -798,6 +804,32 @@ only when no order of the run is still open and every round trip is sold back.
     a refusal for another reason and every other line mean. When no pair qualifies, `skipped,
     no usable contract: <reason>`; when the legs' quotes moved since the pick, `skipped, no
     whole-cent price off and above the legs' and the multi-leg tick`.
+- SPX debit spread at $3.05 — one SPX debit spread on two other SPX legs the tool picks, its
+  two legs on the confirmation screen, sent under the `SPX` symbol at a net price of 3.05
+  (`SCHEDULE_PRICE`): at 3.00 and above, on SPX's multi-leg tick of 0.05 and off its legs'
+  tick of 0.10.
+  - Purpose: whether Robinhood holds a spread's net price to the chain's multi-leg tick or to
+    its legs' tick. The off-tick spread, priced below $3.00 where both ticks are 0.05, can't
+    tell the two apart.
+  - Safeguard: as the off-tick spread's, and sent only after the control's line reads `rested
+    (state confirmed)` with `price kept: yes`; otherwise `skipped, the on-tick control didn't
+    rest with its price kept`. The off-tick spread's own line doesn't hold it back. From quotes
+    read again just before the order, $3.05 must be at most half the spread's bid, so the
+    spread bids at least $6.10, and the legs' `min_ticks` and the chain's multi-leg tick at
+    $3.05 must still be 0.10 and 0.05. The screen shows `most it can cost: 305.000000`: the one
+    order allowed above $100, capped at $305 (`SCHEDULE_COST_CAP`); settled cash covers it.
+  - Session: regular hours.
+  - Expected answer: `SPX debit spread at $3.05: rested (state confirmed), cancel confirmed,
+    price kept: yes` (Robinhood holds the net price to the multi-leg tick), the same with
+    `price kept: no` (it re-prices it, to the legs' tick), or `SPX debit spread at $3.05:
+    rejected, RequestRefusedError, status 400` with a reason line naming the min tick
+    (Robinhood holds it to the legs' tick). Record which. [Spread lines](#spread-lines) says
+    what every other line means. When no pair qualifies, `skipped, no usable contract:
+    <reason>`; when the legs' quotes moved since the pick, `skipped, too near the market`; when
+    a schedule no longer gives those ticks, `skipped, 3.05 isn't on the multi-leg tick and off
+    each leg's tick`; when the bought leg's multiplier makes it cost more than $305,
+    `skipped, costs more than $305.00`; with less than $305 settled,
+    `skipped, settled cash short`.
 
 ## Spread lines
 
@@ -816,10 +848,10 @@ counts as not run: the run still exits 0, but `final-gate-passed` doesn't move
 | Line | Answers | What to do |
 |---|---|---|
 | `rested (state confirmed), cancel confirmed, price kept: yes` | every spread step | Record it. |
-| `rested (state confirmed), cancel confirmed, price kept: no` | the XSP spread and the off-tick spread; not the control, so the off-tick spread isn't sent | The XSP or the off-tick spread: record it. The control: report the line; the off-tick spread isn't sent. |
+| `rested (state confirmed), cancel confirmed, price kept: no` | the XSP spread, the off-tick spread and the spread at $3.05 | The XSP, the off-tick or the $3.05 spread: record it. The control: report the line; the off-tick spread and the spread at $3.05 aren't sent. |
 | `rested (state confirmed), cancel confirmed, price kept: unknown` | the XSP spread only | Report the line. |
-| `rejected, <exception type>, status <n>` and its reason line | the off-tick spread, when the reason line contains `min tick` in any case: Robinhood refuses the price; otherwise none | The off-tick spread with `min tick` in its reason: record it. Otherwise, if the reason is one you can clear, such as buying power, market hours or a duplicate order, clear it and run again; otherwise report the reason line. |
-| `placed, then rejected` | the off-tick spread: Robinhood refuses the price | Record it; for the XSP spread or the control, report the line. |
+| `rejected, <exception type>, status <n>` and its reason line | the off-tick spread and the spread at $3.05, when the reason line contains `min tick` in any case: Robinhood refuses the price; otherwise none | The off-tick or the $3.05 spread with `min tick` in its reason: record it. Otherwise, if the reason is one you can clear, such as buying power, market hours or a duplicate order, clear it and run again; otherwise report the reason line. |
+| `placed, then rejected` | the off-tick spread, whose legs are the control's, which just rested: Robinhood refuses the price. Not the spread at $3.05: its legs and its $305 debit aren't the control's, so a rejection with no reason may be for them | The off-tick spread: record it. The XSP spread, the control or the spread at $3.05: report the line. |
 | `placed, then failed` | none | Run again once. |
 | `placed, then rejected after the cancel was sent`, or `failed` | none | Run again once; report the line if it comes again. |
 | `placed, then cancelled by Robinhood` | none | Run again once; report the line if it comes again. |
@@ -961,24 +993,29 @@ The tool picks each instrument a flag doesn't name, with GETs only:
   days out (`DAYS_OUT`), the out-of-the-money call (delta below 0.5) furthest from the money
   among those whose bid is at least $0.20 (`MIN_BID`) and whose cost at the ask, multiplier
   included, is at most $100 (`COST_CAP`).
-- The debit spread's sold leg, picked when the gate account is `margin` at `option_level_3`:
-  the nearest strike further out on the XSP option's expiration and type whose ask leaves the
-  spread a bid (the XSP option's bid less that ask) of at least two cents, so half of it, the
-  spread's price, is at least one cent, even with each leg's quote moved against the spread
-  by its own bid-ask width, at least a cent (the XSP option's bid that much lower, the sold
-  leg's ask that much higher). The step reads the quotes again before it sends and skips a
-  price that no longer holds as too near the market; that margin covers a small move in
+- The debit spread's sold leg, picked when the gate account is `margin` at `option_level_3`: the
+  nearest strike further out on the XSP option's expiration and type whose ask leaves the spread
+  a bid (the XSP option's bid less that ask) of at least two cents, so half of it, the spread's
+  price, is at least one cent, even with each leg's quote moved against the spread by its own
+  bid-ask width, at least a cent (the moved-quote check: the XSP option's bid that much lower,
+  the sold leg's ask that much higher). The step reads the quotes again before it sends and
+  skips a price that no longer holds as too near the market; that margin covers a small move in
   between.
-- The SPX spreads' two legs, picked when the gate account is `margin` at `option_level_3`: calls
-  of SPX's own chain at its nearest expiration that meets the options' days-out floor above
-  (`DAYS_OUT`), each `tradable` on both of Robinhood's tradability fields. Of the pairs whose
-  sold leg is at a higher strike and whose spread prices off and above the legs' and the
-  multi-leg tick within the options' cost cap above (`COST_CAP`), and still prices so with each
-  leg's quote moved against the spread by its own bid-ask width, at least a cent, the narrowest
-  strike gap, then the lowest net price, so the debit held is small. When no SPX call is
-  tradable and an SPXW call is, the legs come from SPXW, still sent under the `SPX` symbol and
-  priced on the SPX chain's multi-leg tick: a read of both chains on 2026-12-01 gave SPXW the
-  same one, 0.05 at every price.
+- The two legs of the on-tick control and the off-tick spread, picked when the gate account is
+  `margin` at `option_level_3`: calls of SPX's own chain at its nearest expiration that meets
+  the options' days-out floor above (`DAYS_OUT`), each `tradable` on both of Robinhood's
+  tradability fields. Of the pairs whose sold leg is at a higher strike and whose spread prices
+  off and above the legs' and the multi-leg tick within the options' cost cap above
+  (`COST_CAP`), and still prices so under the moved-quote check, the narrowest strike gap, then
+  the lowest net price, so the debit held is small. When no SPX call is tradable and an SPXW
+  call is, the legs come from SPXW, still sent under the `SPX` symbol and priced on the SPX
+  chain's multi-leg tick: a read of both chains on 2026-12-01 gave SPXW the same one, 0.05 at
+  every price.
+- The two legs of the SPX debit spread at $3.05, from the same calls: of the pairs whose sold
+  leg is at a higher strike and whose spread still bids at least $6.10, twice $3.05, under the
+  moved-quote check, and costs at most $305 (`SCHEDULE_COST_CAP`) at $3.05, the narrowest strike
+  gap, then the highest bid once moved. Such pairs are wide or deep in the money; the off-tick
+  legs, whose spread costs at most $100, bid too little.
 - A buy stop on an option sits at least 5 ticks above the ask (`STOP_TICKS`), and at least one
   and a half times it.
 

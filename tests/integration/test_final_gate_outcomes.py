@@ -71,7 +71,12 @@ XSP_ORDERS = (
     "XSP buy limit with quantity 1.0",
     "XSP stop-limit buy",
 )
-SPREADS = ("XSP debit spread", "SPX debit spread on the tick", "SPX debit spread off the tick")
+SPREADS = (
+    "XSP debit spread",
+    "SPX debit spread on the tick",
+    "SPX debit spread off the tick",
+    "SPX debit spread at $3.05",
+)
 FILLED = "filled"
 STOCK_STEPS = [
     step.name for step in STEPS if GATE_SECTIONS[step.section] is GateSection.STOCK_ORDERS

@@ -66,9 +66,7 @@ RESTED = "rested, cancel confirmed"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 SPREAD_RESTED = f"{XSP_RESTED}, price kept: yes"
 HELD_NOTE = "it is held for 30 seconds after it rests, then cancelled"
-CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD, CONTROL_SPREAD, OFF_TICK_SPREAD = (
-    FINAL_GATE_XSP_KEYS
-)
+CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD = FINAL_GATE_XSP_KEYS[:4]
 RESTING_XSP = (CONTRACT_BUY, QUANTITY_BUY, STOP_LIMIT, SPREAD)
 """The later XSP orders; ``test_final_gate_spreads.py`` covers the SPX spreads after them."""
 LINES = {

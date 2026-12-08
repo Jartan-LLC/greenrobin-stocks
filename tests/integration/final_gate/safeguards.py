@@ -13,10 +13,12 @@ Option, spread, crypto and product prices are floored or ceiled on their increme
 ``_on_step``, an option's increment being the tick the library's ``band_tick`` picks and a
 spread's net price a whole cent. A spread pick checks its price again on the spread's market
 with each leg's quote moved against it (:func:`adverse_spread_quote`), so the price still
-holds when the step reads the quotes again. A function that can refuse returns the price or
-the refusal's words, :data:`NO_QUOTE`, :data:`TOO_NEAR`, :data:`OFF_TICK_NONE` or
-:data:`ON_TICK_NONE`. An option order's state word is read against :data:`RESTING_WORD` and
-:data:`WAITING_WORDS`, and its price against the one sent (:func:`price_kept`).
+holds when the step reads the quotes again. The spread at :data:`SCHEDULE_PRICE` sends that
+price, not one from its quote, once the quote puts it far enough below the market. A function
+that can refuse returns the price or the refusal's words, :data:`NO_QUOTE`, :data:`TOO_NEAR`,
+:data:`OFF_TICK_NONE`, :data:`ON_TICK_NONE` or :data:`SCHEDULE_NONE`. An option order's state
+word is read against :data:`RESTING_WORD` and :data:`WAITING_WORDS`, and its price against the
+one sent (:func:`price_kept`).
 Every product, floor and ceiling is exact: it runs in a decimal context that raises rather
 than round.
 """
@@ -60,6 +62,7 @@ NO_QUOTE: Final = "no quote"
 TOO_NEAR: Final = "too near the market"
 OFF_TICK_NONE: Final = "no whole-cent price off and above the legs' and the multi-leg tick"
 ON_TICK_NONE: Final = "no price on every tick below the off-tick one"
+SCHEDULE_NONE: Final = "3.05 isn't on the multi-leg tick and off each leg's tick"
 TRAIL_PERCENT: Final = Decimal(50)
 """The trailing stop's trail, in percent."""
 
@@ -68,6 +71,10 @@ STOCK_QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
 
 SPREAD_TICK: Final = Decimal("0.01")
 """A spread's net price increment: the library takes any whole number of cents."""
+
+SCHEDULE_PRICE: Final = Decimal("3.05")
+"""The net price of the spread that tells the tick schedules apart: on SPX at $3.00 and above,
+on the chain's five-cent multi-leg tick and off its legs' ten-cent tick."""
 
 LEG_MOVE_FLOOR: Final = Decimal("0.01")
 """The least :func:`adverse_spread_quote` moves a leg's quote: a cent, for a leg whose bid
@@ -365,6 +372,42 @@ def on_tick_spread_price(
         return NO_QUOTE
     on_every_tick = price > 0 and not any(_off_step(price, tick) for tick in landed)
     return price if on_every_tick else ON_TICK_NONE
+
+
+def schedule_spread_price(
+    quote: Quote,
+    bought: OptionTickSchedule | None,
+    sold: OptionTickSchedule | None,
+    multileg: OptionTickSchedule | None,
+) -> Decimal | str:
+    """Give :data:`SCHEDULE_PRICE` as a debit spread's net price when it asks its question.
+
+    Whether Robinhood takes the price, re-prices it or refuses it tells whether it holds a
+    spread's net price to the chain's multi-leg tick or to its legs' ticks, so the price must be
+    on the one and off the others, and far below the spread's market.
+
+    Args:
+        quote: The spread's own market, from :func:`spread_quote`.
+        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
+        sold: The ``min_ticks`` of the leg it sells, or ``None``.
+        multileg: The chain's ``min_ticks_multileg``, or ``None``.
+
+    Returns:
+        :data:`SCHEDULE_PRICE` when the multi-leg tick at that price divides it, neither leg's
+        tick does, and it is at most :func:`spread_price`'s price; :data:`NO_QUOTE` when a
+        schedule gives no tick there; :data:`SCHEDULE_NONE` when the ticks don't meet that
+        rule; :func:`spread_price`'s refusal; :data:`TOO_NEAR` when its price is lower.
+    """
+    ticks = _ticks_at(SCHEDULE_PRICE, (bought, sold, multileg))
+    if ticks is None:
+        return NO_QUOTE
+    *legs, multi = ticks
+    if _off_step(SCHEDULE_PRICE, multi) or not all(_off_step(SCHEDULE_PRICE, t) for t in legs):
+        return SCHEDULE_NONE
+    highest = spread_price(quote)
+    if isinstance(highest, str):
+        return highest
+    return SCHEDULE_PRICE if highest >= SCHEDULE_PRICE else TOO_NEAR
 
 
 def price_kept(sent: Decimal, placed: Decimal | None, reread: Decimal | None) -> PriceKept:

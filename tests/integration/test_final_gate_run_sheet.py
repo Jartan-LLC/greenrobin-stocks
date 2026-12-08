@@ -13,8 +13,8 @@ import pytest
 
 from tests.integration.final_gate.command import parse_arguments
 from tests.integration.final_gate.internal_transfer import READ_BACK_SECONDS
-from tests.integration.final_gate.picks import COST_CAP, DAYS_OUT, MIN_BID
-from tests.integration.final_gate.safeguards import STOP_TICKS
+from tests.integration.final_gate.picks import COST_CAP, DAYS_OUT, MIN_BID, SCHEDULE_COST_CAP
+from tests.integration.final_gate.safeguards import SCHEDULE_PRICE, STOP_TICKS
 from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
 from tests.integration.final_gate.steps import (
     DEPOSIT,
@@ -140,10 +140,19 @@ def test_each_step_has_its_purpose_safeguard_session_and_expected_answer(step: S
         f"at least ${MIN_BID} (`MIN_BID`)",
         f"at most ${COST_CAP} (`COST_CAP`)",
         f"at least {STOP_TICKS} ticks above the ask (`STOP_TICKS`)",
+        f"at most ${SCHEDULE_COST_CAP.normalize():f} (`SCHEDULE_COST_CAP`)",
+        f"at least ${2 * SCHEDULE_PRICE}, twice ${SCHEDULE_PRICE}",
     ],
 )
 def test_the_run_sheet_gives_each_pick_threshold_as_its_constant_holds_it(threshold: str) -> None:
     assert threshold in " ".join(read_run_sheet().split())
+
+
+def test_the_run_sheet_asks_for_a_few_dollars_more_settled_than_the_schedule_cap() -> None:
+    figures = re.findall(r"about \$(\d+) settled", " ".join(read_run_sheet().split()))
+
+    assert figures
+    assert all(SCHEDULE_COST_CAP < int(about) <= SCHEDULE_COST_CAP + 10 for about in figures)
 
 
 @pytest.mark.parametrize(

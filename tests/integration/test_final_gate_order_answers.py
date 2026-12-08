@@ -3,11 +3,11 @@
 A stock limit buy whose price is written with trailing zeros past its band and an XSP buy
 limit whose quantity is the string ``"1.0"`` each rest and are cancelled at once when Robinhood
 takes them; when it refuses one, the refusal is the step's answer, recorded with its reason
-line, and the run goes on. The SPX spreads' net prices, off every tick and on it, are checked
-here as pure functions; ``test_final_gate_spreads.py`` runs the spread steps. Every cancel's
-reply is recorded by its shape: the model's class and the fields it holds, or ``none``. Every
-run takes ``final_gate_setup``'s collaborators and ``final_gate_scenario``'s answers, as the run
-core's tests do; each test asserts its own steps' lines only.
+line, and the run goes on. The SPX spreads' net prices, off every tick, on it and at $3.05,
+are checked here as pure functions; ``test_final_gate_spreads.py`` runs the spread steps. Every
+cancel's reply is recorded by its shape: the model's class and the fields it holds, or
+``none``. Every run takes ``final_gate_setup``'s collaborators and ``final_gate_scenario``'s
+answers, as the run core's tests do; each test asserts its own steps' lines only.
 """
 
 import dataclasses
@@ -28,9 +28,13 @@ from tests.integration.final_gate.run import RunArguments, run
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     OFF_TICK_NONE,
+    SCHEDULE_NONE,
+    SCHEDULE_PRICE,
+    TOO_NEAR,
     Quote,
     off_tick_spread_price,
     on_tick_spread_price,
+    schedule_spread_price,
     with_trailing_zeros,
 )
 from tests.integration.final_gate_offline import (
@@ -193,6 +197,54 @@ def test_the_controls_price_is_the_off_tick_price_floored_onto_every_tick(
     assert off_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == Decimal(off_tick)
     assert price == Decimal(control)
     assert Decimal(0) < Decimal(control) < Decimal(off_tick)
+
+
+@pytest.mark.parametrize(
+    ("bid", "expected"),
+    [
+        pytest.param("6.10", Decimal("3.05"), id="half-the-bid-is-the-price"),
+        pytest.param("9.80", Decimal("3.05"), id="far-below-half-the-bid"),
+        pytest.param("6.09", TOO_NEAR, id="half-the-bid-a-cent-under"),
+        pytest.param("0.00", TOO_NEAR, id="no-debit"),
+        pytest.param(None, NO_QUOTE, id="no-bid"),
+    ],
+)
+def test_the_schedule_price_is_three_oh_five_at_most_half_the_spreads_bid(
+    bid: str | None, expected: Decimal | str
+) -> None:
+    quote = Quote(None if bid is None else Decimal(bid), Decimal("11.00"))
+
+    assert schedule_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == expected
+
+
+@pytest.mark.parametrize(
+    ("bought", "sold", "multileg"),
+    [
+        pytest.param(SPX_MULTILEG, SPX_LEGS, SPX_MULTILEG, id="the-bought-leg-on-five-cents"),
+        pytest.param(SPX_LEGS, SPX_MULTILEG, SPX_MULTILEG, id="the-sold-leg-on-five-cents"),
+        pytest.param(SPX_LEGS, SPX_LEGS, SPX_LEGS, id="the-multi-leg-tick-ten-cents"),
+        pytest.param(CENT, CENT, CENT, id="a-cent-at-every-price"),
+    ],
+)
+def test_the_schedule_price_needs_the_multi_leg_tick_on_it_and_each_legs_off_it(
+    bought: OptionTickSchedule, sold: OptionTickSchedule, multileg: OptionTickSchedule
+) -> None:
+    quote = Quote(Decimal("9.80"), Decimal("11.00"))
+
+    assert schedule_spread_price(quote, bought, sold, multileg) == SCHEDULE_NONE
+
+
+def test_the_schedule_price_needs_every_tick() -> None:
+    quote = Quote(Decimal("9.80"), Decimal("11.00"))
+
+    assert schedule_spread_price(quote, SPX_LEGS, None, SPX_MULTILEG) == NO_QUOTE
+    assert schedule_spread_price(quote, None, SPX_LEGS, SPX_MULTILEG) == NO_QUOTE
+    assert schedule_spread_price(quote, SPX_LEGS, SPX_LEGS, None) == NO_QUOTE
+
+
+def test_the_schedule_price_and_its_refusal_are_the_plans() -> None:
+    assert Decimal("3.05") == SCHEDULE_PRICE
+    assert SCHEDULE_NONE == "3.05 isn't on the multi-leg tick and off each leg's tick"
 
 
 def test_a_replys_shape_is_its_class_and_held_fields_or_none() -> None:

@@ -313,7 +313,8 @@ FINAL_GATE_SPX_IDS = (
     "5e000001-0000-4000-8000-0000000005e1",
     "5e000002-0000-4000-8000-0000000005e2",
 )
-"""SPX's two calls, at 5800 and 5805: the SPX spreads buy the first and sell the second."""
+"""SPX's two calls, at 5800 and 5805: the on-tick control and the off-tick spread buy the first
+and sell the second."""
 FINAL_GATE_SPXW_IDS = (
     "6e000001-0000-4000-8000-0000000006e1",
     "6e000002-0000-4000-8000-0000000006e2",
@@ -323,6 +324,21 @@ FINAL_GATE_SPX_QUOTES = (("0.30", "0.32"), ("0.10", "0.12"))
 """The SPX calls' bids and asks: the spread bids 0.18, so the off-tick price is 0.09, on no
 five-cent tick and above it, and the control's 0.05. With each leg's quote moved against the
 spread by its width, as the pick checks, it bids 0.14 and still prices off the tick, at 0.07."""
+FINAL_GATE_SPX_DEEP_IDS = (
+    "5e000003-0000-4000-8000-0000000005e3",
+    "5e000004-0000-4000-8000-0000000005e4",
+)
+"""SPX's two calls deep in the money, at 5700 and 5710: the spread at $3.05 buys the first and
+sells the second."""
+FINAL_GATE_SPXW_DEEP_IDS = (
+    "6e000003-0000-4000-8000-0000000006e3",
+    "6e000004-0000-4000-8000-0000000006e4",
+)
+"""SPXW's two calls at the same strikes, picked only when no SPX call is tradable."""
+FINAL_GATE_SPX_DEEP_QUOTES = (("110.00", "110.20"), ("100.00", "100.20"))
+"""The deep calls' bids and asks: the spread bids 9.80, and 9.40 with each leg's quote moved
+against it by its width, so $3.05 is under half of either. Its off-tick price is over $1, so
+the off-tick spread keeps the calls at 5800 and 5805."""
 
 FINAL_GATE_ACCOUNTS: tuple[FinalGateAccount, ...] = (
     FinalGateAccount("5QR71113", "margin", False, "6702.19", "3.33", (2, 1), "OTHAX", "7.000000"),
@@ -360,11 +376,17 @@ FINAL_GATE_XSP_KEYS = (
     "XSP debit spread",
     "SPX debit spread on the tick",
     "SPX debit spread off the tick",
+    "SPX debit spread at $3.05",
 )
 """The XSP part's orders after the buy limit by option id, each resting and cancelled once
 placed: the later XSP orders, then the SPX spreads on the default SPX legs."""
 FINAL_GATE_SPREAD_KEYS = frozenset(
-    {"XSP debit spread", "SPX debit spread on the tick", "SPX debit spread off the tick"}
+    {
+        "XSP debit spread",
+        "SPX debit spread on the tick",
+        "SPX debit spread off the tick",
+        "SPX debit spread at $3.05",
+    }
 )
 """The spread orders, each read through its hold before its cancel."""
 FINAL_GATE_HOLD_READS = HOLD_SECONDS // POLL_SECONDS
@@ -679,6 +701,11 @@ def _final_gate_option_key(body: Mapping[str, Any]) -> str:
     legs = cast("list[Mapping[str, Any]]", body.get("legs") or [{}])
     if len(legs) > 1:
         options = " ".join(str(leg.get("option", "")) for leg in legs)
+        if any(
+            option_id in options
+            for option_id in (*FINAL_GATE_SPX_DEEP_IDS, *FINAL_GATE_SPXW_DEEP_IDS)
+        ):
+            return "SPX debit spread at $3.05"
         if not any(
             option_id in options for option_id in (*FINAL_GATE_SPX_IDS, *FINAL_GATE_SPXW_IDS)
         ):
@@ -907,6 +934,8 @@ def _final_gate_options(
         **dict.fromkeys(others, ("0.01", "0.02")),
         **dict(zip(FINAL_GATE_SPX_IDS, FINAL_GATE_SPX_QUOTES, strict=True)),
         **dict(zip(FINAL_GATE_SPXW_IDS, FINAL_GATE_SPX_QUOTES, strict=True)),
+        **dict(zip(FINAL_GATE_SPX_DEEP_IDS, FINAL_GATE_SPX_DEEP_QUOTES, strict=True)),
+        **dict(zip(FINAL_GATE_SPXW_DEEP_IDS, FINAL_GATE_SPX_DEEP_QUOTES, strict=True)),
         **option_quotes,
     }
     named = (
@@ -973,9 +1002,11 @@ def _final_gate_spx(
     """Plant SPX's index record, its SPX and SPXW chains and their calls; the planted values."""
     planted: list[str] = [FINAL_GATE_SPX_CHAIN_ID, FINAL_GATE_SPXW_CHAIN_ID]
     chains = ((FINAL_GATE_SPX_CHAIN_ID, "SPX"), (FINAL_GATE_SPXW_CHAIN_ID, "SPXW"))
-    for (chain_id, series), ids in zip(
-        chains, (FINAL_GATE_SPX_IDS, FINAL_GATE_SPXW_IDS), strict=True
-    ):
+    series_ids = (
+        (*FINAL_GATE_SPX_IDS, *FINAL_GATE_SPX_DEEP_IDS),
+        (*FINAL_GATE_SPXW_IDS, *FINAL_GATE_SPXW_DEEP_IDS),
+    )
+    for (chain_id, series), ids in zip(chains, series_ids, strict=True):
         chain_record = {
             "id": chain_id,
             "symbol": series,
@@ -987,7 +1018,7 @@ def _final_gate_spx(
             query={"ids": chain_id},
             json={"results": [chain_record], "next": None},
         )
-        for option_id, strike in zip(ids, ("5800", "5805"), strict=True):
+        for option_id, strike in zip(ids, ("5800", "5805", "5700", "5710"), strict=True):
             option_url = f"{API}/options/instruments/{option_id}/"
             instrument: dict[str, object] = {
                 "id": option_id,

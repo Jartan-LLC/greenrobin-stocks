@@ -15,9 +15,12 @@ tradable on both of Robinhood's tradability fields: the narrowest strike gap who
 prices off and above the legs' and the chain's multi-leg tick at a cost of at most
 :data:`COST_CAP`. Each spread's legs must also price with each leg's quote moved against the
 spread by its own bid-ask width (``adverse_spread_quote``), so the price the step computes from
-the quotes it reads again holds. When no call of that series is tradable and one of SPXW's is,
-the legs come from SPXW, still under the ``SPX`` symbol. An option with no market data yet is
-never picked, and a spread whose bought leg has none has no sold leg.
+the quotes it reads again holds. The SPX spread at $3.05 takes two calls of the same read: the
+narrowest strike gap whose spread prices at ``SCHEDULE_PRICE``, so bids at least twice it, at a
+cost of at most :data:`SCHEDULE_COST_CAP`, the one cap above :data:`COST_CAP`, with the same
+headroom. When no call of that series is tradable and one of SPXW's is, the legs come from
+SPXW, still under the ``SPX`` symbol. An option with no market data yet is never picked, and a
+spread whose bought leg has none has no sold leg.
 
 Whether the thresholds have been checked against a real chain is in the final-gate run
 sheet. A role no contract meets is picked as none, with the reason, and the run skips the
@@ -42,11 +45,13 @@ from greenrobin_stocks import (
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import error_kind
 from tests.integration.final_gate.safeguards import (
+    SCHEDULE_PRICE,
     TRADABLE,
     Quote,
     adverse_spread_quote,
     most_option,
     off_tick_spread_price,
+    schedule_spread_price,
     spread_price,
     spread_quote,
 )
@@ -67,6 +72,10 @@ MIN_BID: Final = Decimal("0.20")
 
 COST_CAP: Final = Decimal(100)
 """The most, in dollars, one picked contract may cost at its ask, multiplier included."""
+
+SCHEDULE_COST_CAP: Final = SCHEDULE_PRICE * 100
+"""The most, in dollars, the SPX spread at ``SCHEDULE_PRICE`` may cost: that price times a
+multiplier of 100. The one pick, and the one order, allowed above :data:`COST_CAP`."""
 
 OUT_OF_THE_MONEY_DELTA: Final = Decimal("0.5")
 """A call is out of the money when its delta is below this."""
@@ -107,6 +116,19 @@ NO_TRADABLE_PAIR: Final = "no tradable index pair"
 OFF_TICK_WHY: Final = (
     "the narrowest strike gap whose spread prices off and above the legs' and the multi-leg "
     f"tick at a cost of at most ${COST_CAP}, also with {HEADROOM}"
+)
+OVER_CAP: Final = "costs more than ${cap}"
+"""Why a spread step is skipped when, priced at its send, it costs more than its cap:
+:data:`COST_CAP`, or :data:`SCHEDULE_COST_CAP` for the spread at ``SCHEDULE_PRICE``."""
+OVER_SCHEDULE_CAP: Final = OVER_CAP.format(cap=SCHEDULE_COST_CAP)
+NO_SCHEDULE_PAIR: Final = (
+    "no pair of the expiration prices a spread at $3.05 on the multi-leg tick and off each "
+    f"leg's tick at most ${SCHEDULE_COST_CAP}, also with {HEADROOM}"
+)
+SCHEDULE_WHY: Final = (
+    "the narrowest strike gap whose spread's bid is at least twice $3.05, a net price on the "
+    f"multi-leg tick and off each leg's tick, at a cost of at most ${SCHEDULE_COST_CAP}, also "
+    f"with {HEADROOM}"
 )
 
 
@@ -235,36 +257,113 @@ def off_tick_pair(
         (``adverse_spread_quote``); of them, the narrowest strike gap, and of equal gaps the
         lowest net price, so the debit held is small. ``None`` when no pair qualifies.
     """
-    legs: list[tuple[Decimal, QuotedOption, Quote]] = []
+
+    def net_price(bought: _Leg, sold: _Leg) -> Decimal | None:
+        ticks = (bought.result.option.min_ticks, sold.result.option.min_ticks, multileg)
+        price = off_tick_spread_price(spread_quote(bought.quote, sold.quote), *ticks)
+        moved = off_tick_spread_price(adverse_spread_quote(bought.quote, sold.quote), *ticks)
+        has_headroom = isinstance(moved, Decimal)
+        if not isinstance(price, Decimal) or not has_headroom:
+            return None
+        cost = most_option(price, Decimal(1), bought.result.option.trade_value_multiplier)
+        return price if cost <= COST_CAP else None
+
+    return _narrowest_pair(found, net_price)
+
+
+def schedule_price(
+    quote: Quote,
+    bought: OptionInstrument,
+    sold: OptionInstrument,
+    multileg: OptionTickSchedule | None,
+) -> Decimal | str:
+    """Give the SPX spread at $3.05 its net price, as its pick and its step both check it.
+
+    Args:
+        quote: The spread's own market, from ``spread_quote``.
+        bought: The record of the leg the spread buys.
+        sold: The record of the leg it sells.
+        multileg: The chain's ``min_ticks_multileg``.
+
+    Returns:
+        ``schedule_spread_price``'s price or refusal, the legs' ``min_ticks`` its schedules;
+        :data:`OVER_SCHEDULE_CAP` when that price times the bought leg's multiplier is more
+        than :data:`SCHEDULE_COST_CAP`.
+    """
+    price = schedule_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
+    if isinstance(price, str):
+        return price
+    most = most_option(price, Decimal(1), bought.trade_value_multiplier)
+    return price if most <= SCHEDULE_COST_CAP else OVER_SCHEDULE_CAP
+
+
+def schedule_pair(
+    found: Iterable[QuotedOption], multileg: OptionTickSchedule | None
+) -> tuple[QuotedOption, QuotedOption] | None:
+    """Choose the legs of the spread that asks which tick schedule a net price is held to.
+
+    Args:
+        found: Calls of one chain and expiration, with their market data.
+        multileg: The chain's ``min_ticks_multileg``.
+
+    Returns:
+        Among the pairs of those calls with an id, a whole contract and market data, the sold
+        leg at a higher strike than the bought one, those :func:`schedule_price` prices with
+        each leg's quote moved against the spread (``adverse_spread_quote``); of them, the
+        narrowest strike gap, and of equal gaps the highest moved bid, the furthest from a
+        fill. ``None`` when no pair qualifies.
+    """
+
+    def moved_bid(bought: _Leg, sold: _Leg) -> Decimal | None:
+        moved = adverse_spread_quote(bought.quote, sold.quote)
+        price = schedule_price(moved, bought.result.option, sold.result.option, multileg)
+        if not isinstance(price, Decimal) or moved.bid is None:
+            return None
+        return -moved.bid
+
+    return _narrowest_pair(found, moved_bid)
+
+
+class _Leg(NamedTuple):
+    """A call a spread pick may take: its strike, the call and its quote."""
+
+    strike: Decimal
+    result: QuotedOption
+    quote: Quote
+
+
+def _narrowest_pair(
+    found: Iterable[QuotedOption], rank: Callable[[_Leg, _Leg], Decimal | None]
+) -> tuple[QuotedOption, QuotedOption] | None:
+    """The pair of the narrowest strike gap ``rank`` ranks, then the lowest rank, then listed first.
+
+    Pairs take two calls with an id, a whole contract and market data, the sold leg at a higher
+    strike; ``rank`` gives a pair no rank to pass it over.
+    """
+    legs: list[_Leg] = []
     for result in found:
         contract = contract_of(result.option)
         if contract is None or not result.option.id or result.quote is None:
             continue
-        legs.append(
-            (contract.strike, result, Quote(result.quote.bid_price, result.quote.ask_price))
-        )
-    by_strike = sorted(range(len(legs)), key=lambda index: legs[index][0])
-    strikes = [legs[index][0] for index in by_strike]
-    # A full chain's pick stops after its first gap that qualifies instead of pricing every
-    # pair. Of equal gaps and prices, the pair first in the listing wins: (bought, sold) by
+        quote = Quote(result.quote.bid_price, result.quote.ask_price)
+        legs.append(_Leg(contract.strike, result, quote))
+    by_strike = sorted(range(len(legs)), key=lambda index: legs[index].strike)
+    strikes = [legs[index].strike for index in by_strike]
+    # A full chain's pick stops after its first gap that qualifies instead of ranking every
+    # pair. Of equal gaps and ranks, the pair first in the listing wins: (bought, sold) by
     # their places in ``found``.
     best: tuple[Decimal, Decimal, int, int] | None = None
     for gap, bought_at, sold_at in _pairs_by_gap(strikes):
         if best is not None and gap > best[0]:
             break
         bought_index, sold_index = by_strike[bought_at], by_strike[sold_at]
-        _, bought, bought_quote = legs[bought_index]
-        _, sold, sold_quote = legs[sold_index]
-        ticks = (bought.option.min_ticks, sold.option.min_ticks, multileg)
-        price = off_tick_spread_price(spread_quote(bought_quote, sold_quote), *ticks)
-        moved = off_tick_spread_price(adverse_spread_quote(bought_quote, sold_quote), *ticks)
-        if not isinstance(price, Decimal) or not isinstance(moved, Decimal):
+        ranked = rank(legs[bought_index], legs[sold_index])
+        if ranked is None:
             continue
-        cost = most_option(price, Decimal(1), bought.option.trade_value_multiplier)
-        found_pair = (gap, price, bought_index, sold_index)
-        if cost <= COST_CAP and (best is None or found_pair < best):
+        found_pair = (gap, ranked, bought_index, sold_index)
+        if best is None or found_pair < best:
             best = found_pair
-    return None if best is None else (legs[best[2]][1], legs[best[3]][1])
+    return None if best is None else (legs[best[2]].result, legs[best[3]].result)
 
 
 def _pairs_by_gap(strikes: Sequence[Decimal]) -> Iterator[tuple[Decimal, int, int]]:
@@ -292,64 +391,83 @@ def tradable_on_both(option: OptionInstrument) -> bool:
     return option.tradability == TRADABLE and option.rhs_tradability == TRADABLE
 
 
-class OffTickLegs(NamedTuple):
-    """The SPX spreads' legs, as :func:`pick_off_tick_pair` picks them.
+class SpxLegs(NamedTuple):
+    """The SPX spreads' legs, as :func:`pick_spx_legs` picks them.
 
     Attributes:
-        bought: The bought leg.
-        sold: The sold leg.
-        multileg: The chain's ``min_ticks_multileg`` when a pair was picked, which the send
-            checks the price against again; else no value.
+        off_tick: The bought and sold legs of the on-tick control and the off-tick spread.
+        schedule: The bought and sold legs of the spread at $3.05.
+        multileg: The chain's ``min_ticks_multileg`` when its calls were read, which each send
+            checks its price against again; else no value.
     """
 
-    bought: Pick
-    sold: Pick
+    off_tick: tuple[Pick, Pick]
+    schedule: tuple[Pick, Pick]
     multileg: OptionTickSchedule | None
 
 
-def pick_off_tick_pair(client: Client, roles: tuple[str, str], today: datetime.date) -> OffTickLegs:
-    """Pick the SPX spreads' bought and sold legs by :func:`off_tick_pair`.
+def pick_spx_legs(
+    client: Client,
+    off_tick_roles: tuple[str, str],
+    schedule_roles: tuple[str, str],
+    today: datetime.date,
+) -> SpxLegs:
+    """Pick the SPX spreads' legs: :func:`off_tick_pair`'s, then :func:`schedule_pair`'s.
 
     Reads SPX's chain through ``get_chains``, then its nearest expiration's calls, with
-    their market data, through ``find_options_by_expiration``: GETs only. The legs are calls
-    of :data:`OFF_TICK_SERIES` tradable on both fields, or, when none of that series is, of
-    :data:`SPXW_SERIES`.
+    their market data, through ``find_options_by_expiration``: GETs only, one read for both
+    pairs. The legs are calls of :data:`OFF_TICK_SERIES` tradable on both fields, or, when none
+    of that series is, of :data:`SPXW_SERIES`.
 
     Args:
         client: The gate's client.
-        roles: The bought leg's role and the sold leg's.
+        off_tick_roles: The off-tick legs' roles, bought then sold.
+        schedule_roles: The $3.05 legs' roles, bought then sold.
         today: Today's date.
 
     Returns:
-        The two legs, each shown as :func:`pick_call` shows a contract, and the chain's
-        ``min_ticks_multileg``, which the send checks the price against again; or no value
-        for either leg, with the reason, when no expiration, series or pair qualifies or a
-        read fails.
+        Each pair's two legs, each shown as :func:`pick_call` shows a contract, and the chain's
+        ``min_ticks_multileg``; or no value for a pair's legs, with the reason, when no pair
+        qualifies, and for all four when no expiration or series qualifies or a read fails.
     """
 
-    def pick() -> OffTickLegs:
+    def unread(reason: str) -> SpxLegs:
+        return SpxLegs(_none_of(off_tick_roles, reason), _none_of(schedule_roles, reason), None)
+
+    def pick() -> SpxLegs:
         chain = client.get_chains(SPX_SYMBOL)
         expiration = nearest_expiration(chain.expiration_dates or (), today)
         if expiration is None:
-            return OffTickLegs(*_none_of(roles, NO_EXPIRATION), None)
+            return unread(NO_EXPIRATION)
         found = client.find_options_by_expiration(
             SPX_SYMBOL, expiration.isoformat(), option_type="call"
         )
         quoted = [result for result in found if isinstance(result, QuotedOption)]
         legs = _first_tradable_series(quoted)
         if not legs:
-            return OffTickLegs(*_none_of(roles, NO_TRADABLE_PAIR), None)
+            return unread(NO_TRADABLE_PAIR)
         # SPX's chain record prices SPXW legs too; the run sheet's SPX legs entry says why.
-        pair = off_tick_pair(legs, chain.min_ticks_multileg)
-        if pair is None:
-            return OffTickLegs(*_none_of(roles, NO_OFF_TICK_PAIR), None)
-        return OffTickLegs(
-            _picked(roles[0], pair[0], OFF_TICK_WHY),
-            _picked(roles[1], pair[1], OFF_TICK_WHY),
-            chain.min_ticks_multileg,
+        multileg = chain.min_ticks_multileg
+        off_tick = off_tick_pair(legs, multileg)
+        schedule = schedule_pair(legs, multileg)
+        return SpxLegs(
+            _pair_picks(off_tick_roles, off_tick, OFF_TICK_WHY, NO_OFF_TICK_PAIR),
+            _pair_picks(schedule_roles, schedule, SCHEDULE_WHY, NO_SCHEDULE_PAIR),
+            multileg,
         )
 
-    return _reading(pick, lambda reason: OffTickLegs(*_none_of(roles, reason), None))
+    return _reading(pick, unread)
+
+
+def _pair_picks(
+    roles: tuple[str, str],
+    pair: tuple[QuotedOption, QuotedOption] | None,
+    why: str,
+    none: str,
+) -> tuple[Pick, Pick]:
+    if pair is None:
+        return _none_of(roles, none)
+    return _picked(roles[0], pair[0], why), _picked(roles[1], pair[1], why)
 
 
 def _first_tradable_series(quoted: Sequence[QuotedOption]) -> list[QuotedOption]:
