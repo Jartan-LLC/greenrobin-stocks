@@ -3,8 +3,10 @@
 Each test asserts this sub-package's own names only: other sub-packages add their own beside them.
 """
 
+import dataclasses
 import importlib.util
 import inspect
+import re
 import sys
 from pathlib import Path
 
@@ -15,6 +17,7 @@ import greenrobin_stocks._accounts as accounts_slot
 from greenrobin_stocks import AsyncClient, Client, Holding, LoginRequiredError
 from greenrobin_stocks._accounts import _holdings
 from greenrobin_stocks._accounts._holdings import routines
+from greenrobin_stocks._accounts._holdings.models import ABSENT_VALUES
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._core import seam as core_seam
 from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
@@ -26,6 +29,7 @@ from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -43,50 +47,6 @@ ALLOWED = frozenset(
     }
 )
 METHODS = ("build_holdings", "build_all_holdings")
-
-INACTIVE_RULE = (
-    "An inactive holding has no price, equity, equity_change, percent_change, "
-    "intraday_percent_change, percentage or pe_ratio, and neither has one with no symbol or one "
-    "whose quote names another instrument, as when another stock takes a delisted stock's "
-    "ticker. A holding "
-    "whose quote has no trade price or no instrument id, or whose quote Robinhood reports "
-    "unknown, lacks the same values but pe_ratio."
-)
-PERCENTAGE_RULE = (
-    "percentage is absent from every holding of an account whose cash, uncleared_deposits or "
-    "portfolio equity is absent, or whose total equity less cash is 0."
-)
-ZERO_BASE_RULE = (
-    "percent_change is absent from a holding whose average_buy_price is 0, and "
-    "intraday_percent_change from one whose average price paid today is 0."
-)
-ROUNDING_RULE = (
-    "Sums, differences and products are exact; percent_change, intraday_percent_change and "
-    "percentage are rounded to 28 significant digits."
-)
-RULES = {
-    "build_holdings": [
-        "With no account_number, the call builds the holdings of the account Robinhood marks "
-        "as the default, wherever it is listed, and raises DefaultAccountError when none or "
-        "several are marked. With one, it builds that account's holdings.",
-        "The holdings are those of one account, each measured against that account's own "
-        "portfolio and cash",
-        INACTIVE_RULE,
-        PERCENTAGE_RULE,
-        ZERO_BASE_RULE,
-        ROUNDING_RULE,
-    ],
-    "build_all_holdings": [
-        "Every account the listing returns is covered, deactivated ones included.",
-        "Each holding names its account in account_number and is measured against that "
-        "account's own portfolio and cash.",
-        "No total across accounts is computed.",
-        INACTIVE_RULE,
-        PERCENTAGE_RULE,
-        ZERO_BASE_RULE,
-        ROUNDING_RULE,
-    ],
-}
 
 
 # The sub-package's shape
@@ -205,6 +165,26 @@ def test_build_all_holdings_takes_no_account_number():
     assert signature.return_annotation == list[Holding]
 
 
+# The Raises sections
+
+READ = {
+    "LoginRequiredError",
+    "RequestFailedError",
+    "UnreadableFieldError",
+    "UnexpectedResponseError",
+}
+RAISES: dict[str, set[str]] = {
+    "build_holdings": {*READ, "TypeError", "ValueError", "DefaultAccountError"},
+    "build_all_holdings": READ,
+}
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    assert {exception.__name__ for exception in raised(getattr(cls, name))} == RAISES[name]
+
+
 # A logged-out client sends nothing
 
 
@@ -221,46 +201,25 @@ def test_a_logged_out_client_raises_and_sends_nothing(
 # The docstrings and the reference page
 
 
-@pytest.mark.parametrize("cls", [Client, AsyncClient])
-def test_the_rule_sentences_are_the_docstrings(cls: type[Client] | type[AsyncClient]):
-    for name, sentences in RULES.items():
-        doc = words(inspect.getdoc(getattr(cls, name)) or "")
-        for sentence in sentences:
-            assert words(sentence) in doc, (name, sentence)
-
-
-def test_the_holding_docstring_states_the_methods_absent_value_rules():
-    doc = words(inspect.getdoc(Holding) or "")
-    for sentence in (INACTIVE_RULE, PERCENTAGE_RULE, ZERO_BASE_RULE, ROUNDING_RULE):
-        assert words(sentence) in doc, sentence
-
-
-METHOD_BATCHES = {
-    "instruments": f"per {INSTRUMENTS_BATCH} ids.",
-    "quotes": f"The quotes follow, one request per {QUOTES_BATCH} symbols,",
-    "fundamentals": f"then the fundamentals, one request per {FUNDAMENTALS_BATCH} symbols,",
-}
-
-
 @pytest.mark.parametrize(
-    ("doc", "phrase"),
-    [
-        *(
-            pytest.param(getattr(cls, name).__doc__, phrase, id=f"{cls.__name__}.{name}-{read}")
-            for cls in (Client, AsyncClient)
-            for name in METHODS
-            for read, phrase in METHOD_BATCHES.items()
-        ),
-        pytest.param(
-            routines.__doc__,
-            f"in batches of {INSTRUMENTS_BATCH} ids, {QUOTES_BATCH} symbols and "
-            f"{FUNDAMENTALS_BATCH} symbols,",
-            id="routines",
-        ),
-    ],
+    "owner",
+    [Holding, *(getattr(cls, name) for cls in (Client, AsyncClient) for name in METHODS)],
+    ids=lambda owner: owner.__qualname__,
 )
-def test_the_batch_sizes_stated_are_the_market_data_lookups_own(doc: str | None, phrase: str):
-    assert phrase in words(doc or "")
+def test_the_absent_values_rule_is_written_into_each_docstring(owner: object):
+    doc = inspect.getdoc(owner) or ""
+
+    assert "{absent_values}" not in doc
+    assert words(ABSENT_VALUES) in words(doc)
+
+
+def test_the_batch_sizes_stated_are_the_market_data_lookups_own():
+    phrase = (
+        f"in batches of {INSTRUMENTS_BATCH} ids, {QUOTES_BATCH} symbols and "
+        f"{FUNDAMENTALS_BATCH} symbols,"
+    )
+
+    assert phrase in words(routines.__doc__ or "")
 
 
 SPHINX = pytest.mark.skipif(
@@ -270,21 +229,20 @@ SPHINX = pytest.mark.skipif(
 
 
 @SPHINX
-def test_the_page_documents_holding(reference_page: dict[str, str]):
-    section = words(reference_page["greenrobin_stocks.Holding"])
+def test_the_page_documents_holding_and_its_fields(reference_page: dict[str, str]):
+    section = reference_page["greenrobin_stocks.Holding"]
+    model: type = Holding
 
-    assert "computes it" in section
-    assert "no key for an absent value" in section
+    for field in dataclasses.fields(model):
+        assert re.search(rf"^ +{field.name}$", section, re.MULTILINE), field.name
 
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_page_states_each_methods_rules_under_both_clients(
+def test_the_page_shows_the_absent_values_rule_under_both_clients(
     reference_page: dict[str, str], client: str
 ):
     section = reference_page[f"greenrobin_stocks.{client}"]
 
-    for name, sentences in RULES.items():
-        text = method_text(section, name)
-        for sentence in sentences:
-            assert words(sentence) in text, (name, sentence)
+    for name in METHODS:
+        assert words(ABSENT_VALUES) in method_text(section, name), name

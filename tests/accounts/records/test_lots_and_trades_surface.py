@@ -23,12 +23,11 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._accounts import _records
 from tests.accounts.records.test_records_surface import SPHINX, in_order
-from tests.accounts.reference_support import method_text
 from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import words
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -73,25 +72,6 @@ RETURNS = {
     "get_selected_tax_lots": list[SelectedTaxLot],
     "get_closed_tax_lots": list[ClosedTaxLot],
 }
-
-DEFAULT_RULE = (
-    "With no account_number, the call reads the account Robinhood marks as the default, "
-    "wherever it is listed, and raises DefaultAccountError when none or several are marked. "
-    "With one, it reads that account."
-)
-MARGIN_RULES = [
-    "It covers every account.",
-    "the call raises UnknownSymbolError for an unknown symbol",
-]
-PRICE_RULE = (
-    "It sends the stock's latest price, which Robinhood requires: written with 2 decimal "
-    "places at or above $1 and 4 below, rounded half up."
-)
-SETTLEMENT_RULE = (
-    "Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order "
-    "settles. No response from this endpoint has been checked yet."
-)
-
 
 # The exports
 
@@ -199,6 +179,39 @@ def test_the_return_annotation(name: str):
     assert inspect.signature(getattr(Client, name)).return_annotation == RETURNS[name]
 
 
+# The Raises sections
+
+READ = {
+    "LoginRequiredError",
+    "RequestFailedError",
+    "UnreadableFieldError",
+    "TypeError",
+    "ValueError",
+    "UnexpectedResponseError",
+}
+RAISES: dict[str, set[str]] = {
+    "get_day_trades": {
+        *READ - {"UnexpectedResponseError"},
+        "DefaultAccountError",
+        "RequestRefusedError",
+    },
+    "get_margin_calls": {*READ, "UnknownSymbolError"},
+    "get_tax_lots": {
+        *READ,
+        "DefaultAccountError",
+        "UnknownSymbolError",
+        "IncompleteResponseError",
+    },
+    **{name: {*READ, "DefaultAccountError"} for name in ORDER_LOT_READS},
+}
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    assert {exception.__name__ for exception in raised(getattr(cls, name))} == RAISES[name]
+
+
 # A logged-out client sends nothing
 
 
@@ -212,39 +225,10 @@ def test_a_logged_out_client_raises_and_sends_nothing(
     assert http.calls == []
 
 
-# The docstrings and the reference page
-
-
-def rules() -> dict[str, list[str]]:
-    """Each method's rule sentences, as the reference page must show them."""
-    found = {name: [DEFAULT_RULE] for name in ("get_day_trades", "get_tax_lots", *ORDER_LOT_READS)}
-    found["get_margin_calls"] = MARGIN_RULES
-    found["get_tax_lots"].append(PRICE_RULE)
-    found["get_closed_tax_lots"].append(SETTLEMENT_RULE)
-    return found
-
-
-def test_the_rule_sentences_are_the_docstrings():
-    for name, sentences in rules().items():
-        doc = words(inspect.getdoc(getattr(Client, name)) or "").lower()
-        for sentence in sentences:
-            assert words(sentence).lower() in doc, (name, sentence)
+# The reference page
 
 
 @SPHINX
 def test_the_page_documents_the_models(reference_page: dict[str, str]):
     for name in EXPORTS:
         assert f"greenrobin_stocks.{name}" in reference_page, name
-
-
-@SPHINX
-@pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_page_states_each_methods_rules_under_both_clients(
-    reference_page: dict[str, str], client: str
-):
-    section = reference_page[f"greenrobin_stocks.{client}"]
-
-    for name, sentences in rules().items():
-        text = method_text(section, name).lower()
-        for sentence in sentences:
-            assert words(sentence).lower() in text, (name, sentence)

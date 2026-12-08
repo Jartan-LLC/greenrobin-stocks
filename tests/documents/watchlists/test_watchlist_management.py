@@ -37,7 +37,9 @@ from greenrobin_stocks._documents._watchlists.management import (
     WatchlistOwner,
     list_url,
 )
+from tests.banking.support import raises_entries
 from tests.conftest import API, HttpMock, sent
+from tests.docstring_raises import raised
 from tests.documents.watchlists.support import (
     LIST_2,
     LISTS_URL,
@@ -576,53 +578,81 @@ def test_the_methods_belong_to_the_watchlists_mixins(name: str):
     assert name in vars(_watchlists.AsyncMethods)
 
 
-# What each docstring must say, the same on both twins
-
-DOCSTRING_WORDS = {
-    "create_watchlist": [
-        "user/",
-        "POST",
-        "midlands/lists/",
-        "TypeError",
-        "ValueError",
-        "LoginRequiredError",
-        "RequestFailedError",
+RAISES = {
+    "create_watchlist": {
         "IncompleteResponseError",
+        "LoginRequiredError",
+        "RequestFailedError",
+        "TypeError",
         "UnreadableFieldError",
-        "exist",
-    ],
-    "rename_watchlist": [
-        "PATCH",
-        "UnknownWatchlistError",
-        "AmbiguousWatchlistError",
-        "TypeError",
         "ValueError",
-        "new_name",
+    },
+    "rename_watchlist": {
+        "AmbiguousWatchlistError",
+        "IncompleteResponseError",
         "LoginRequiredError",
         "RequestFailedError",
-        "None",
-    ],
-    "delete_watchlist": [
-        "DELETE",
-        "UnknownWatchlistError",
-        "AmbiguousWatchlistError",
         "TypeError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
         "ValueError",
+    },
+    "delete_watchlist": {
+        "AmbiguousWatchlistError",
+        "IncompleteResponseError",
         "LoginRequiredError",
         "RequestFailedError",
-        "None",
-    ],
+        "TypeError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
 }
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_says_what_the_caller_needs(cls: type, name: str):
-    docstring = inspect.getdoc(getattr(cls, name)) or ""
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    names = {exception.__name__ for exception in raised(getattr(cls, name))}
 
-    missing = [word for word in DOCSTRING_WORDS[name] if word not in docstring]
+    assert names == RAISES[name]
 
-    assert missing == []
+
+# What each Raises entry says was sent: the safety sentences, exactly.
+INPUT_REFUSALS = {
+    exception: ["nothing is sent."]
+    for exception in ("TypeError", "ValueError", "LoginRequiredError")
+}
+LOOKUP_REFUSALS = ("UnknownWatchlistError", "AmbiguousWatchlistError", "IncompleteResponseError")
+SAFETY_SENTENCES: dict[str, dict[str, list[str]]] = {
+    "create_watchlist": {
+        **INPUT_REFUSALS,
+        "IncompleteResponseError": ["nothing is posted."],
+        "UnreadableFieldError": ["After the POST, the list may exist even though the call raised."],
+    },
+    "rename_watchlist": {
+        **INPUT_REFUSALS,
+        **{exception: ["nothing is changed."] for exception in LOOKUP_REFUSALS},
+        "UnreadableFieldError": ["nothing is changed.", "the list may have been renamed."],
+    },
+    "delete_watchlist": {
+        **INPUT_REFUSALS,
+        **{exception: ["nothing is deleted."] for exception in LOOKUP_REFUSALS},
+        "UnreadableFieldError": ["nothing is deleted.", "the list may have been deleted."],
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("name", "exception"),
+    [(name, exception) for name, entries in SAFETY_SENTENCES.items() for exception in entries],
+)
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_each_raises_entry_states_what_was_sent(cls: type, name: str, exception: str):
+    entry = raises_entries(getattr(cls, name))[exception]
+
+    for sentence in SAFETY_SENTENCES[name][exception]:
+        assert sentence in entry, sentence
 
 
 @pytest.mark.parametrize("name", METHODS)

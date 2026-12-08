@@ -35,11 +35,9 @@ class SyncMethods(SyncCore):
         The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``stock_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
-        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
-        outside ``dir_path``, and so is one with no name to put ``.csv`` on. A file already
-        there is replaced, and a write that fails part-way, on a full disk say, leaves it
-        partial.
+        ``file_name`` may hold folders, which must exist, but can't leave ``dir_path``. A file
+        already there is replaced, and a write that fails part-way, on a full disk say,
+        leaves it partial.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. In history order, a ``filled`` order with no
@@ -47,9 +45,7 @@ class SyncMethods(SyncCore):
         ``cancelled`` order gets one row per fill (the fill's ``timestamp``, ``quantity``
         and ``price``, the order's ``fees``); no other order is written. Each cell is the
         value as Robinhood sent it; a field it left out or sent as ``null`` is an empty
-        cell. Symbols come from batched instrument reads, one request per 75 ids; an
-        instrument they don't match, or an order with no instrument id, is read by its
-        instrument URL.
+        cell.
 
         Every order and symbol is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -64,23 +60,21 @@ class SyncMethods(SyncCore):
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type; nothing is sent.
+            TypeError: An argument of the wrong type.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
                 or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
-                letter case, or one ending in a separator; nothing is sent.
+                letter case, or one ending in a separator.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
-                or isn't a directory; nothing is sent and nothing is created.
+                or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
-                for an error status (an instrument URL answered 404 included), says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a
                 ``filled`` or ``cancelled`` order the export may write holds a value a
-                field can't read. Only those orders are read into models, so another
-                order stops nothing.
+                field can't read.
             IncompleteResponseError: A matched instrument has no ``symbol``, or an order
                 to read by URL has no ``instrument``.
         """
@@ -107,9 +101,8 @@ class SyncMethods(SyncCore):
         ``order_quantity``, ``order_type``, ``opening_strategy``, ``closing_strategy``,
         ``price`` and ``processed_quantity``. Each ``filled`` order, in history order,
         gets one row per leg, in leg order: the leg's own expiry, strike, type and side,
-        and the order's other values. No other order is written, and no leg's option is
-        read. Each cell is the value as Robinhood sent it; a field it left out or sent as
-        ``null`` is an empty cell.
+        and the order's other values. No other order is written. Each cell is the value as
+        Robinhood sent it; a field it left out or sent as ``null`` is an empty cell.
 
         Every order is read before the file is opened: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
@@ -124,22 +117,19 @@ class SyncMethods(SyncCore):
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type; nothing is sent.
+            TypeError: An argument of the wrong type.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
-                anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
-                letter case, or one ending in a separator; nothing is sent.
+                anything but ASCII letters and digits, or ``file_name`` is refused as
+                ``export_completed_stock_orders`` refuses it.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
-                or isn't a directory; nothing is sent and nothing is created.
+                or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
-                for an error status, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order
-                holds a value a field can't read. Only the ``filled`` orders are read into
-                models, so another order stops nothing.
+                holds a value a field can't read.
         """
         return self._run(
             option_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -164,7 +154,7 @@ class SyncMethods(SyncCore):
         its quote code (``BTCUSD``), ``date`` its ``last_transaction_at``, and ``fees``
         ``0.0`` when Robinhood sent no ``fees`` field. No other order is written. Each
         other cell is the value as Robinhood sent it; a field it left out or sent as
-        ``null`` is an empty cell. The pairs are read once, and no quote is read.
+        ``null`` is an empty cell.
 
         Every order and pair is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -177,22 +167,19 @@ class SyncMethods(SyncCore):
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
-                ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any letter
-                case, or one ending in a separator; nothing is sent.
+            TypeError: An argument of the wrong type.
+            ValueError: ``dir_path`` is empty, or ``file_name`` is refused as
+                ``export_completed_stock_orders`` refuses it.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
-                or isn't a directory; nothing is sent and nothing is created.
+                or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
-                for an error status, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
-                pair's ``id`` isn't a hyphenated UUID, or an order written or its pair
-                holds a value a field can't read. Only the orders written and their pairs
-                are read into models, so another order or pair stops nothing.
+                pair's ``id`` can't be read, or an order written or its pair holds a value
+                a field can't read.
             IncompleteResponseError: An order has no ``currency_pair_id``.
             UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its
                 pair lacks an asset or quote code.
@@ -216,11 +203,9 @@ class AsyncMethods(AsyncCore):
         The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``stock_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
-        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
-        outside ``dir_path``, and so is one with no name to put ``.csv`` on. A file already
-        there is replaced, and a write that fails part-way, on a full disk say, leaves it
-        partial.
+        ``file_name`` may hold folders, which must exist, but can't leave ``dir_path``. A file
+        already there is replaced, and a write that fails part-way, on a full disk say,
+        leaves it partial.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. In history order, a ``filled`` order with no
@@ -228,9 +213,7 @@ class AsyncMethods(AsyncCore):
         ``cancelled`` order gets one row per fill (the fill's ``timestamp``, ``quantity``
         and ``price``, the order's ``fees``); no other order is written. Each cell is the
         value as Robinhood sent it; a field it left out or sent as ``null`` is an empty
-        cell. Symbols come from batched instrument reads, one request per 75 ids; an
-        instrument they don't match, or an order with no instrument id, is read by its
-        instrument URL.
+        cell.
 
         Every order and symbol is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -245,23 +228,21 @@ class AsyncMethods(AsyncCore):
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type; nothing is sent.
+            TypeError: An argument of the wrong type.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
                 or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
-                letter case, or one ending in a separator; nothing is sent.
+                letter case, or one ending in a separator.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
-                or isn't a directory; nothing is sent and nothing is created.
+                or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
-                for an error status (an instrument URL answered 404 included), says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a
                 ``filled`` or ``cancelled`` order the export may write holds a value a
-                field can't read. Only those orders are read into models, so another
-                order stops nothing.
+                field can't read.
             IncompleteResponseError: A matched instrument has no ``symbol``, or an order
                 to read by URL has no ``instrument``.
         """
@@ -288,9 +269,8 @@ class AsyncMethods(AsyncCore):
         ``order_quantity``, ``order_type``, ``opening_strategy``, ``closing_strategy``,
         ``price`` and ``processed_quantity``. Each ``filled`` order, in history order,
         gets one row per leg, in leg order: the leg's own expiry, strike, type and side,
-        and the order's other values. No other order is written, and no leg's option is
-        read. Each cell is the value as Robinhood sent it; a field it left out or sent as
-        ``null`` is an empty cell.
+        and the order's other values. No other order is written. Each cell is the value as
+        Robinhood sent it; a field it left out or sent as ``null`` is an empty cell.
 
         Every order is read before the file is opened: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
@@ -305,22 +285,19 @@ class AsyncMethods(AsyncCore):
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type; nothing is sent.
+            TypeError: An argument of the wrong type.
             ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
-                anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
-                letter case, or one ending in a separator; nothing is sent.
+                anything but ASCII letters and digits, or ``file_name`` is refused as
+                ``export_completed_stock_orders`` refuses it.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
-                or isn't a directory; nothing is sent and nothing is created.
+                or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
-                for an error status, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order
-                holds a value a field can't read. Only the ``filled`` orders are read into
-                models, so another order stops nothing.
+                holds a value a field can't read.
         """
         return await self._run(
             option_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -345,7 +322,7 @@ class AsyncMethods(AsyncCore):
         its quote code (``BTCUSD``), ``date`` its ``last_transaction_at``, and ``fees``
         ``0.0`` when Robinhood sent no ``fees`` field. No other order is written. Each
         other cell is the value as Robinhood sent it; a field it left out or sent as
-        ``null`` is an empty cell. The pairs are read once, and no quote is read.
+        ``null`` is an empty cell.
 
         Every order and pair is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -358,22 +335,19 @@ class AsyncMethods(AsyncCore):
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
-                ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any letter
-                case, or one ending in a separator; nothing is sent.
+            TypeError: An argument of the wrong type.
+            ValueError: ``dir_path`` is empty, or ``file_name`` is refused as
+                ``export_completed_stock_orders`` refuses it.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
-                or isn't a directory; nothing is sent and nothing is created.
+                or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
             UnicodeEncodeError: A value Robinhood sent can't be written as UTF-8; no file
                 is written, and one already at the path is left untouched.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
-                for an error status, says how.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
-                pair's ``id`` isn't a hyphenated UUID, or an order written or its pair
-                holds a value a field can't read. Only the orders written and their pairs
-                are read into models, so another order or pair stops nothing.
+                pair's ``id`` can't be read, or an order written or its pair holds a value
+                a field can't read.
             IncompleteResponseError: An order has no ``currency_pair_id``.
             UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its
                 pair lacks an asset or quote code.

@@ -93,10 +93,7 @@ def _given(symbol: str | None) -> str | None:
 
 
 def symbol_of(held: HeldPosition) -> str | None:
-    """The position's symbol, else its instrument record's, as received; an unusable one is none.
-
-    An unusable symbol is blank once trimmed or holds a comma.
-    """
+    """The position's symbol, else its instrument record's, each as ``_given`` passes it."""
     symbol = _given(held.position.symbol)
     if symbol is not None:
         return symbol
@@ -180,15 +177,11 @@ def fundamentals_refs(
 ) -> list[InstrumentRef]:
     """One instrument ref per quoted symbol whose fundamentals a holding of it can take.
 
-    The ref is the first holding's whose instrument the symbol's quote names, or, when the
-    quote names none (unknown, or without an id), the symbol's first holding's. A symbol
-    whose quote names an instrument none of its holdings has is left out: the fundamentals
-    answered for it would be that other instrument's, and would match no ref.
-
-    An instrument held under two symbols keeps only its first ref, so holdings ask for each
-    instrument's fundamentals once. A second ref would add nothing: holdings take their
-    fundamentals by instrument id, and the fundamentals read gives a shared instrument's
-    record to each of its symbols.
+    The ref is that of the first holding whose instrument the symbol's quote names or, when
+    the quote names none (unknown, or without an id), of the symbol's first holding. A symbol
+    whose quote names an instrument none of its holdings has is left out: its fundamentals
+    would be that other instrument's. Each instrument gets one ref, its first, since holdings
+    take fundamentals by instrument id.
     """
     chosen: dict[str, HeldPosition] = {}
     instruments: set[str] = set()

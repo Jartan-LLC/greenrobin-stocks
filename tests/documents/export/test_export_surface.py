@@ -17,6 +17,7 @@ from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._documents import _export
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -33,12 +34,42 @@ SIGNATURES = {
     "export_completed_option_orders": [DIR_PATH, FILE_NAME, ACCOUNT_NUMBER],
     "export_completed_crypto_orders": [DIR_PATH, FILE_NAME],
 }
-COMMON_WORDS = ["dir_path", ".csv", "absolute", "LoginRequiredError", "RequestFailedError"]
-DOCSTRING_WORDS = {
-    "export_completed_stock_orders": [*COMMON_WORDS, "account_number", "stock_orders_"],
-    "export_completed_option_orders": [*COMMON_WORDS, "account_number", "option_orders_"],
-    "export_completed_crypto_orders": [*COMMON_WORDS, "UnknownCryptoPairError", "BTCUSD", "0.0"],
+RAISES = {
+    "export_completed_stock_orders": {
+        "FileNotFoundError",
+        "IncompleteResponseError",
+        "LoginRequiredError",
+        "OSError",
+        "RequestFailedError",
+        "TypeError",
+        "UnicodeEncodeError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
+    "export_completed_option_orders": {
+        "FileNotFoundError",
+        "LoginRequiredError",
+        "OSError",
+        "RequestFailedError",
+        "TypeError",
+        "UnicodeEncodeError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
+    "export_completed_crypto_orders": {
+        "FileNotFoundError",
+        "IncompleteResponseError",
+        "LoginRequiredError",
+        "OSError",
+        "RequestFailedError",
+        "TypeError",
+        "UnicodeEncodeError",
+        "UnknownCryptoPairError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
 }
+
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 MIXINS = [
     pytest.param(_export.SyncMethods, id="sync"),
@@ -96,13 +127,11 @@ def test_each_method_follows_the_convention(mixin: type, name: str):
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", list(DOCSTRING_WORDS))
-def test_each_docstring_says_what_the_caller_needs(cls: type, name: str):
-    docstring = inspect.getdoc(getattr(cls, name)) or ""
+@pytest.mark.parametrize("name", list(RAISES))
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    names = {exception.__name__ for exception in raised(getattr(cls, name))}
 
-    missing = [word for word in DOCSTRING_WORDS[name] if word not in docstring]
-
-    assert missing == []
+    assert names == RAISES[name]
 
 
 # The export adds methods and no export

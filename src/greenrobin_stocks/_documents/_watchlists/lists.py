@@ -27,10 +27,8 @@ def read_watchlists(state: ClientState) -> Routine[list[Watchlist]]:
 def resolve_list_id(state: ClientState, name: str) -> Routine[str]:
     """Read the lists and return the id of the one whose ``display_name`` is exactly ``name``.
 
-    Nothing is sent after the lists read. The caller checks ``name`` first. Each record's
-    ``display_name`` is read by ``Watchlist``'s rule, and only the one match is built, so
-    another list's record stops nothing; a record whose ``display_name`` can't be read
-    raises rather than drop out.
+    The caller checks ``name`` first. Only ``display_name`` is read from a record before it
+    is matched (see ``_keys``); an unreadable ``display_name`` raises.
 
     Raises:
         UnknownWatchlistError: No list has the name.

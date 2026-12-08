@@ -42,9 +42,9 @@ def is_account_number(value: str) -> bool:
 def account_number_of(account: Account) -> str:
     """Return the account's number, for a request that names the account.
 
-    The number Robinhood sent goes into a request's path as a caller's does, so it is held
-    to the same rule. One that fails it is a value from Robinhood the library can't use,
-    not the caller's mistake, so the error names the field rather than the argument.
+    The number goes into a request's path, so it is held to ``check_account_number``'s rule.
+    A number that fails it is Robinhood's, so the error is an ``UnreadableFieldError`` naming
+    the field.
 
     Raises:
         UnreadableFieldError: The account has no number, or one that isn't ASCII letters
@@ -92,10 +92,9 @@ def order_account(account: Account) -> OrderAccount:
 def default_account(entries: Sequence[JSONValue]) -> Account:
     """Choose the one account Robinhood marks as the default, building only that one.
 
-    Only ``is_default`` is read to choose, on every entry and as ``Account`` reads it: a
-    marker absent, null or ``""`` counts as not marked, and list order, type and state never
-    decide. Only the chosen entry is built, so a value another account holds that its model
-    can't read doesn't stop the choice.
+    Only ``is_default`` decides; an absent, null or ``""`` marker counts as not marked.
+    Only the chosen entry is built, so an unreadable value in another account doesn't stop
+    the choice.
 
     Args:
         entries: Every entry of the listing, as received.
@@ -104,10 +103,9 @@ def default_account(entries: Sequence[JSONValue]) -> Account:
         The account built from the one entry whose ``is_default`` is ``true``.
 
     Raises:
-        DefaultAccountError: None or several are marked, the listing empty included.
-        UnreadableFieldError: An entry isn't a JSON object, or its ``is_default`` is
-            neither ``true``, ``false``, null, ``""`` nor absent, whichever account it is;
-            or the chosen entry holds a value its model can't read.
+        DefaultAccountError: None or several entries are marked, or the listing is empty.
+        UnreadableFieldError: An entry isn't a JSON object, or its ``is_default`` isn't a
+            boolean, null or ``""``; or the chosen entry holds a value its model can't read.
     """
     marked = [entry for entry in entries if _is_marked(entry)]
     if len(marked) != 1:

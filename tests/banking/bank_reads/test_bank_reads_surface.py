@@ -20,7 +20,16 @@ from typing import Any
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client, UnifiedTransfer
+from greenrobin_stocks import (
+    AsyncClient,
+    BankAccount,
+    BankTransfer,
+    Client,
+    RequestFailedError,
+    RequestRefusedError,
+    UnifiedTransfer,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._banking import _bank_reads
 from greenrobin_stocks._banking._bank_reads import models, reads
 from greenrobin_stocks._core import (
@@ -37,6 +46,7 @@ from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -49,27 +59,17 @@ RETURNS = {
     "get_bank_transfers": list[BankTransfer],
     "get_unified_transfers": list[UnifiedTransfer],
 }
-LIST_READS = ["get_linked_bank_accounts", "get_bank_transfers", "get_unified_transfers"]
-LIST_PHRASES = ["every page", "``[]``", "LoginRequiredError", "RequestFailedError"]
-PHRASES = {
-    "get_linked_bank_accounts": ["unlinked ones included", "``Account.url``"],
-    "get_bank_account_info": [
-        "ASCII letters, digits and hyphens",
-        "nothing is sent",
-        "an id Robinhood doesn't know",
-        "LoginRequiredError",
-        "TypeError",
-        "ValueError",
-        "RequestFailedError",
-        "UnreadableFieldError",
-    ],
-    "get_bank_transfers": [
-        "made from Robinhood",
-        "Robinhood received",
-        "``ach_relationship``",
-        "nothing is sent",
-    ],
-    "get_unified_transfers": ["their names and types are unconfirmed"],
+# The exceptions each read's Raises section names.
+READ_RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    RequestFailedError,
+    UnreadableFieldError,
+}
+RAISES: dict[str, set[type[BaseException]]] = {
+    "get_linked_bank_accounts": READ_RAISES,
+    "get_bank_account_info": {*READ_RAISES, TypeError, ValueError, RequestRefusedError},
+    "get_bank_transfers": {*READ_RAISES, ValueError},
+    "get_unified_transfers": READ_RAISES,
 }
 FIRST_FIELDS = ["id", "url", "account", "state", "unlinked_at"]
 ADDED_FIELDS = [
@@ -237,22 +237,10 @@ def test_get_wire_transfers_raises_the_removed_name_error_from_the_package():
 # What the docstrings say
 
 
-@pytest.mark.parametrize("phrase", LIST_PHRASES)
-@pytest.mark.parametrize("name", LIST_READS)
+@pytest.mark.parametrize("name", READ_NAMES)
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_each_list_read_docstring_states_every_page_empty_and_its_failures(
-    cls: type, name: str, phrase: str
-):
-    assert phrase in flat_doc(getattr(cls, name))
-
-
-@pytest.mark.parametrize(
-    ("name", "phrase"),
-    [(name, phrase) for name, phrases in PHRASES.items() for phrase in phrases],
-)
-@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_each_read_docstring_states_its_own_phrases(cls: type, name: str, phrase: str):
-    assert phrase in flat_doc(getattr(cls, name))
+def test_each_read_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    assert raised(getattr(cls, name)) == RAISES[name]
 
 
 @pytest.mark.parametrize("name", READ_NAMES)
@@ -265,23 +253,19 @@ def test_the_two_mixins_document_each_read_the_same_way_with_no_example(name: st
     assert ">>>" not in sync_doc
 
 
-def test_unified_transfers_docstring_lists_its_fields_and_the_open_account_match():
+def test_unified_transfers_docstring_lists_its_fields():
     doc = flat_doc(UnifiedTransfer)
 
     for name in field_names(UnifiedTransfer):
         assert f"{name}:" in doc, name
-    assert "``Account.account_number``" in doc
-    assert "``raw``" in doc
     assert ">>>" not in doc
 
 
-def test_bank_accounts_docstring_lists_the_added_fields_and_keeps_numbers_as_text():
+def test_bank_accounts_docstring_lists_the_added_fields():
     doc = flat_doc(BankAccount)
 
     for name in ADDED_FIELDS:
         assert f"{name}:" in doc, name
-    assert "leading zero" in doc
-    assert "add fields" not in doc
 
 
 # The sub-package's shape

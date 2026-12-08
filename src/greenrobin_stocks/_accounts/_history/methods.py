@@ -27,13 +27,6 @@ class SyncMethods(SyncCore):
     ) -> PortfolioHistoricalSeries:
         """Read an account's portfolio history: its values over a span, interval by interval.
 
-        With no ``account_number``, the call returns the history of the account Robinhood
-        marks as the default, wherever it is listed, and raises ``DefaultAccountError``
-        when none or several are marked. With one, it returns that account's history, with
-        no listing read. The listing is read again on every call: nothing is remembered.
-
-        Every argument is checked before anything is sent, the listing included.
-
         Args:
             interval: The length of each data point: {intervals}. Defaults to ``hour``.
             span: How far back the history goes: {spans}. Defaults to ``week``.
@@ -47,20 +40,14 @@ class SyncMethods(SyncCore):
         Raises:
             ValueError: ``interval``, ``span`` or ``bounds`` is outside its list,
                 ``extended`` or ``trading`` bounds come with another span, or
-                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+                ``account_number`` isn't ASCII letters and digits only.
+            TypeError: ``account_number`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no history request is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status (a 404 from a retired endpoint
-                included, with Robinhood's status), ``RequestTimeoutError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how.
-            UnreadableFieldError: The history or, without ``account_number``, the default
-                account holds a value its model can't read, the default account has no number
-                or one that isn't ASCII letters and digits, or a listed entry isn't a JSON
-                object or its ``is_default`` is neither ``true``, ``false``, null, ``""`` nor
-                absent.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                marked as the default.
+            RequestFailedError: A request failed.
+            UnreadableFieldError: The history holds a value its model can't read or, without
+                ``account_number``, the listing or the default account can't be read.
+            LoginRequiredError: The client isn't logged in.
         """
         return self._run(
             portfolio_history(
@@ -87,13 +74,6 @@ class AsyncMethods(AsyncCore):
     ) -> PortfolioHistoricalSeries:
         """Read an account's portfolio history: its values over a span, interval by interval.
 
-        With no ``account_number``, the call returns the history of the account Robinhood
-        marks as the default, wherever it is listed, and raises ``DefaultAccountError``
-        when none or several are marked. With one, it returns that account's history, with
-        no listing read. The listing is read again on every call: nothing is remembered.
-
-        Every argument is checked before anything is sent, the listing included.
-
         Args:
             interval: The length of each data point: {intervals}. Defaults to ``hour``.
             span: How far back the history goes: {spans}. Defaults to ``week``.
@@ -107,20 +87,14 @@ class AsyncMethods(AsyncCore):
         Raises:
             ValueError: ``interval``, ``span`` or ``bounds`` is outside its list,
                 ``extended`` or ``trading`` bounds come with another span, or
-                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
-            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+                ``account_number`` isn't ASCII letters and digits only.
+            TypeError: ``account_number`` isn't a ``str``.
             DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default; no history request is sent.
-            RequestFailedError: A request failed: its kind, such as
-                ``RequestRefusedError`` for an error status (a 404 from a retired endpoint
-                included, with Robinhood's status), ``RequestTimeoutError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how.
-            UnreadableFieldError: The history or, without ``account_number``, the default
-                account holds a value its model can't read, the default account has no number
-                or one that isn't ASCII letters and digits, or a listed entry isn't a JSON
-                object or its ``is_default`` is neither ``true``, ``false``, null, ``""`` nor
-                absent.
-            LoginRequiredError: The client isn't logged in; nothing is sent.
+                marked as the default.
+            RequestFailedError: A request failed.
+            UnreadableFieldError: The history holds a value its model can't read or, without
+                ``account_number``, the listing or the default account can't be read.
+            LoginRequiredError: The client isn't logged in.
         """
         return await self._run(
             portfolio_history(

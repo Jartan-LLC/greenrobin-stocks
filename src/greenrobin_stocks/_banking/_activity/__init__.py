@@ -56,17 +56,12 @@ class SyncMethods(SyncCore):
     def get_card_transactions(self) -> list[CardTransaction]:
         """List the debit card's transactions, from every page, with no filter.
 
-        The request carries no query string.
-
         Returns:
             Every ``CardTransaction``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, CARD_TRANSACTIONS_URL, CardTransaction))
@@ -82,11 +77,8 @@ class SyncMethods(SyncCore):
             Every ``StockLoanPayment``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, STOCK_LOAN_PAYMENTS_URL, StockLoanPayment))
@@ -101,11 +93,8 @@ class SyncMethods(SyncCore):
             Every ``InterestPayment``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, INTEREST_PAYMENTS_URL, InterestPayment))
@@ -121,11 +110,8 @@ class SyncMethods(SyncCore):
             Every ``MarginInterestCharge``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, MARGIN_INTEREST_URL, MarginInterestCharge))
@@ -141,11 +127,8 @@ class SyncMethods(SyncCore):
             Every ``SubscriptionFee``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, SUBSCRIPTION_FEES_URL, SubscriptionFee))
@@ -158,11 +141,8 @@ class SyncMethods(SyncCore):
             Every ``Referral``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, REFERRALS_URL, Referral))
@@ -178,11 +158,8 @@ class SyncMethods(SyncCore):
             Every ``NotificationDevice``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_records(self._state, NOTIFICATION_DEVICES_URL, NotificationDevice))
@@ -195,17 +172,12 @@ class AsyncMethods(AsyncCore):
     async def get_card_transactions(self) -> list[CardTransaction]:
         """List the debit card's transactions, from every page, with no filter.
 
-        The request carries no query string.
-
         Returns:
             Every ``CardTransaction``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, CARD_TRANSACTIONS_URL, CardTransaction))
@@ -221,11 +193,8 @@ class AsyncMethods(AsyncCore):
             Every ``StockLoanPayment``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, STOCK_LOAN_PAYMENTS_URL, StockLoanPayment))
@@ -240,11 +209,8 @@ class AsyncMethods(AsyncCore):
             Every ``InterestPayment``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, INTEREST_PAYMENTS_URL, InterestPayment))
@@ -260,11 +226,8 @@ class AsyncMethods(AsyncCore):
             Every ``MarginInterestCharge``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, MARGIN_INTEREST_URL, MarginInterestCharge))
@@ -280,11 +243,8 @@ class AsyncMethods(AsyncCore):
             Every ``SubscriptionFee``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, SUBSCRIPTION_FEES_URL, SubscriptionFee))
@@ -297,11 +257,8 @@ class AsyncMethods(AsyncCore):
             Every ``Referral``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_records(self._state, REFERRALS_URL, Referral))
@@ -317,11 +274,8 @@ class AsyncMethods(AsyncCore):
             Every ``NotificationDevice``, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            RequestFailedError: A page's request failed or its answer can't be read: its
-                kind, such as ``RequestRefusedError`` for an error status or
-                ``UnexpectedResponseError`` for a malformed page, says how. No partial
-                list is returned.
+            LoginRequiredError: The client isn't logged in.
+            RequestFailedError: A request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(

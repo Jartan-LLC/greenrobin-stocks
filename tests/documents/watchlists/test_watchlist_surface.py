@@ -28,6 +28,8 @@ from greenrobin_stocks import (
 from greenrobin_stocks._documents import _watchlists
 from greenrobin_stocks._documents._watchlists import lists
 from greenrobin_stocks._models.base import build
+from tests.banking.support import raises_entries
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -51,41 +53,72 @@ SIGNATURES: dict[str, tuple[list[Parameter], object]] = {
     "delete_symbols_from_watchlist": (EDIT_PARAMETERS, list[WatchlistEdit | None]),
 }
 
-EDIT_DOCSTRING_WORDS = [
-    "one POST per symbol",
-    "UnknownWatchlistError",
-    "AmbiguousWatchlistError",
-    "UnknownSymbolsError",
-    "TypeError",
-    "ValueError",
-    "LoginRequiredError",
-    "RequestFailedError",
-    "stay",
-    "None",
-    "[]",
-]
-
-# What each method's docstring must say.
-DOCSTRING_WORDS = {
-    "get_all_watchlists": [
+RAISES = {
+    "get_all_watchlists": {
         "LoginRequiredError",
         "RequestFailedError",
         "UnreadableFieldError",
-        "[]",
-    ],
-    "get_watchlist_by_name": [
-        "exactly",
-        "UnknownWatchlistError",
+    },
+    "get_watchlist_by_name": {
         "AmbiguousWatchlistError",
-        "TypeError",
-        "ValueError",
+        "IncompleteResponseError",
         "LoginRequiredError",
         "RequestFailedError",
-        "[]",
-    ],
-    "post_symbols_to_watchlist": EDIT_DOCSTRING_WORDS,
-    "delete_symbols_from_watchlist": EDIT_DOCSTRING_WORDS,
+        "TypeError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
+    "post_symbols_to_watchlist": {
+        "AmbiguousWatchlistError",
+        "IncompleteResponseError",
+        "LoginRequiredError",
+        "RequestFailedError",
+        "TypeError",
+        "UnknownSymbolsError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
+    "delete_symbols_from_watchlist": {
+        "AmbiguousWatchlistError",
+        "IncompleteResponseError",
+        "LoginRequiredError",
+        "RequestFailedError",
+        "TypeError",
+        "UnknownSymbolsError",
+        "UnknownWatchlistError",
+        "UnreadableFieldError",
+        "ValueError",
+    },
 }
+
+# What each Raises entry of a symbol edit says was sent: the safety sentences, exactly.
+EDIT_SENTENCES: dict[str, list[str]] = {
+    "TypeError": ["nothing is sent."],
+    "ValueError": ["nothing is sent."],
+    "LoginRequiredError": ["nothing is sent."],
+    "UnknownWatchlistError": ["nothing is posted."],
+    "AmbiguousWatchlistError": ["nothing is posted."],
+    "UnknownSymbolsError": ["nothing is posted, not even for the symbols it knows."],
+    "IncompleteResponseError": ["nothing is posted."],
+    "UnreadableFieldError": ["nothing is posted.", "that symbol was sent, and no later one is."],
+}
+SAFETY_SENTENCES: dict[str, dict[str, list[str]]] = {
+    "post_symbols_to_watchlist": {
+        **EDIT_SENTENCES,
+        "RequestFailedError": [
+            "no later symbol is sent, and the symbols already added stay added."
+        ],
+    },
+    "delete_symbols_from_watchlist": {
+        **EDIT_SENTENCES,
+        "RequestFailedError": [
+            "no later symbol is sent, and the symbols already removed stay removed."
+        ],
+    },
+}
+
 
 # The watchlists' exports, in their order in the sub-package's __all__.
 EXPORTS = [
@@ -137,13 +170,23 @@ def test_each_method_has_its_signature(cls: type, name: str):
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", list(DOCSTRING_WORDS))
-def test_each_docstring_says_what_the_caller_needs(cls: type, name: str):
-    docstring = inspect.getdoc(getattr(cls, name)) or ""
+@pytest.mark.parametrize("name", list(RAISES))
+def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
+    names = {exception.__name__ for exception in raised(getattr(cls, name))}
 
-    missing = [word for word in DOCSTRING_WORDS[name] if word not in docstring]
+    assert names == RAISES[name]
 
-    assert missing == []
+
+@pytest.mark.parametrize(
+    ("name", "exception"),
+    [(name, exception) for name, entries in SAFETY_SENTENCES.items() for exception in entries],
+)
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_each_raises_entry_of_an_edit_states_what_was_sent(cls: type, name: str, exception: str):
+    entry = raises_entries(getattr(cls, name))[exception]
+
+    for sentence in SAFETY_SENTENCES[name][exception]:
+        assert sentence in entry, sentence
 
 
 @pytest.mark.parametrize("name", list(SIGNATURES))

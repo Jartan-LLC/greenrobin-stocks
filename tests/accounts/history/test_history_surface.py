@@ -52,11 +52,6 @@ ALLOWED_IMPORTS = (
     "greenrobin_stocks._accounts._selection",
     "greenrobin_stocks._accounts._history",
 )
-DEFAULT_RULE = (
-    "With no account_number, the call returns the history of the account Robinhood marks as "
-    "the default, wherever it is listed, and raises DefaultAccountError when none or several "
-    "are marked. With one, it returns that account's history, with no listing read."
-)
 
 
 # The sub-package root
@@ -152,8 +147,6 @@ def test_the_twins_docstrings_are_equal_complete_and_list_every_value():
     assert "{" not in doc
     for value in (*INTERVALS, *SPANS, *BOUNDS):
         assert f"``{value}``" in doc, value
-    assert words(DEFAULT_RULE) in words(doc)
-    assert 'span="day"' in doc
 
 
 @pytest.mark.parametrize("model", [PortfolioHistoricalSeries, PortfolioHistoricalBar])
@@ -187,14 +180,13 @@ def test_the_page_documents_each_model_and_its_fields(reference_page: dict[str, 
 
 @SPHINX
 @pytest.mark.parametrize("client_name", ["Client", "AsyncClient"])
-def test_the_page_states_the_rule_the_values_and_the_raise(
+def test_the_page_states_the_values_and_the_raises(
     reference_page: dict[str, str], client_name: str
 ):
     text = method_text(
         reference_page[f"greenrobin_stocks.{client_name}"], "get_historical_portfolio"
     )
 
-    assert words(DEFAULT_RULE) in text
     assert "DefaultAccountError" in text
     assert "ValueError" in text
     for value in (*INTERVALS, *SPANS, *BOUNDS):

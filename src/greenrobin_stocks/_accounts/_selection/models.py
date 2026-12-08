@@ -99,18 +99,16 @@ _IRA_BROKERAGE_ACCOUNT_TYPES = frozenset({"ira_traditional", "ira_roth"})
 class Account(Model):
     """One brokerage account of the login, as Robinhood's account listing gives it.
 
-    ``brokerage_account_type`` tells account types apart, such as an individual account
-    from an IRA. ``is_ira`` says whether the account is an IRA. It declares the fields
-    below; every other key, such as ``nickname``, is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    ``is_ira`` says whether the account is an IRA. It declares the fields below; every other
+    key, such as ``nickname``, is in ``.raw``. Every field may be ``None`` when Robinhood
+    leaves it out, sends it null or sends an empty string.
 
     Attributes:
         url: The account's URL, which orders send as their account.
         account_number: The account's number.
         user: The URL of the account's user.
         type: The account's kind, such as ``"cash"`` or ``"margin"``.
-        brokerage_account_type: What tells account types apart, such as an individual
-            account from an IRA.
+        brokerage_account_type: The account's brokerage type, such as ``"ira_roth"``.
         state: The account's state, such as ``"active"``.
         option_level: The option trading level granted.
         effective_option_level: The option trading level in effect.
@@ -214,12 +212,9 @@ class Account(Model):
     def is_ira(self) -> bool | None:
         """Whether the account is an IRA, read from ``brokerage_account_type`` alone.
 
-        ``True`` when ``brokerage_account_type`` is ``"ira_traditional"`` or ``"ira_roth"``,
-        the values the library knows as IRAs, matched exactly. ``False`` for any other
-        value, whose text stays readable as ``brokerage_account_type``. ``None`` when
-        Robinhood sends no type: the field is absent, null or empty. The default account
-        never depends on an account's type: it is the account Robinhood marks as the
-        default, IRA or not.
+        ``True`` when ``brokerage_account_type`` is ``"ira_traditional"`` or ``"ira_roth"``, the
+        values the library knows as IRAs, matched exactly. ``False`` for any other value.
+        ``None`` when Robinhood sends no type: the field is absent, null or empty.
         """
         account_type = self.brokerage_account_type
         if account_type is None:

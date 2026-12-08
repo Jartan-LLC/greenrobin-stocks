@@ -65,10 +65,8 @@ def _account_items(
 ) -> Routine[list[tuple[int, JSONValue]]]:
     """Read every document's record, or those whose ``account`` ends in ``account_number``.
 
-    Each record comes with its position in Robinhood's list, counted over every page before
-    any record is left out. Each record's ``account`` is read by ``Document``'s rule before
-    the record is kept, so a record of another account is never built, and one whose
-    ``account`` can't be read raises rather than drop out.
+    Each record comes with its position in the full list. Only ``account`` is read from a
+    record before it is kept (see ``_keys``); an unreadable ``account`` raises.
 
     Raises:
         UnreadableFieldError: Given ``account_number``, a record isn't an object or its
@@ -122,18 +120,9 @@ def download_all(
     """Save every document, or those of ``doctype`` and ``account_number``, in ``dirpath``.
 
     The documents are downloaded one at a time in list order; the first failure
-    propagates, and the files saved before it stay.
-
-    Raises:
-        TypeError: An input of the wrong type; nothing is sent.
-        ValueError: An empty ``doctype`` or ``dirpath``, or an ``account_number`` that is
-            empty or holds anything but ASCII letters and digits, before any request.
-        IncompleteResponseError: A kept document lacks a field its file needs, before any
-            download.
-        UnexpectedResponseError: A kept document's ``download_url`` isn't ``https`` on a
-            Robinhood host, or its ``type`` gives a file name with a ``..`` part, or, given
-            ``account_number``, a document's ``account`` isn't a URL that can be read, before
-            any download.
+    propagates, and the files saved before it stay. Every input is checked before any
+    request and every kept document before any download; the errors are those
+    ``download_all_documents`` lists.
     """
     _check_optional_name("doctype", doctype)
     _check_dirpath(dirpath)
@@ -158,11 +147,9 @@ class _Download:
 def _downloads_to_save(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[_Download]:
     """Build and check every kept document before the first download, and return them in order.
 
-    Given ``doctype``, each record's ``type`` is read by ``Document``'s rule and only the
-    records of that type are built, so a record of another type stops nothing; one whose
-    ``type`` can't be read raises. Every kept record is built before the first is checked.
-    Each record comes with its position in Robinhood's list, which names it when its id is
-    absent.
+    Given ``doctype``, only ``type`` is read from a record before it is kept (see
+    ``_keys``); an unreadable ``type`` raises. A record's list position names it when its
+    id is absent.
 
     Raises:
         UnreadableFieldError: A record's ``type`` can't be read, or a kept record holds a

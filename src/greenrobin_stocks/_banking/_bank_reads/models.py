@@ -9,20 +9,19 @@ class UnifiedTransfer(Model):
     """One transfer between accounts, from Robinhood's unified transfer list.
 
     No recorded reply has shown these fields, so their names and types are unconfirmed.
-    The originating and receiving account ids and types name each side's account; nothing
-    shows those ids equal ``Account.account_number``.
+    Nothing shows the account ids equal ``Account.account_number``.
 
     Attributes:
-        id: The transfer's id, as text.
-        originating_account_id: The id of the account the money left, as text.
-        originating_account_type: The kind of that account, as text.
-        receiving_account_id: The id of the account the money reached, as text.
-        receiving_account_type: The kind of that account, as text.
-        transfer_type: The kind of transfer, as text.
-        amount: The amount, a decimal number (an exact ``Decimal``).
-        currency: The currency, as text.
-        direction: The transfer's direction, as text.
-        state: The transfer's state, as text.
+        id: The transfer's id.
+        originating_account_id: The id of the account the money left.
+        originating_account_type: The kind of that account.
+        receiving_account_id: The id of the account the money reached.
+        receiving_account_type: The kind of that account.
+        transfer_type: The kind of transfer.
+        amount: The amount.
+        currency: The currency.
+        direction: The transfer's direction.
+        state: The transfer's state.
 
     Every other field Robinhood sends is in ``raw``.
     """
