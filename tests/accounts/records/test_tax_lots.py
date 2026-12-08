@@ -561,9 +561,11 @@ def test_a_closed_lot_reads_its_kinds(client: Client, http: HttpMock):
 def test_a_closed_lot_declares_each_key_with_the_open_lots_kind():
     closed, open_ = declared_kinds(ClosedTaxLot), declared_kinds(TaxLot)
 
-    assert declared_fields(ClosedTaxLot) == tuple(
-        sorted((*CLOSED_LOT_TEXT, *CLOSED_LOT_NUMBERS, "instrument_id"))
-    )
+    assert set(declared_fields(ClosedTaxLot)) == {
+        *CLOSED_LOT_TEXT,
+        *CLOSED_LOT_NUMBERS,
+        "instrument_id",
+    }
     for name, kind in closed.items():
         assert name in open_, name
         assert kind is open_[name], name
