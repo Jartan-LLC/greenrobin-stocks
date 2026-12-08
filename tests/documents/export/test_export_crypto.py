@@ -116,6 +116,30 @@ def test_fees_null_or_empty_is_an_empty_cell(
     assert row[6] == ""
 
 
+# A fees list, as Robinhood sends it, is written as Python's str writes it; no fee element
+# has been recorded, so the one-element list is synthetic
+
+
+@pytest.mark.parametrize(
+    ("fees", "cell"),
+    [
+        pytest.param([], "[]", id="empty"),
+        pytest.param(
+            [{"synthetic_key": "synthetic value"}],
+            "[{'synthetic_key': 'synthetic value'}]",
+            id="one-synthetic-element",
+        ),
+    ],
+)
+def test_a_fees_list_is_written_as_python_writes_it(
+    client: Client, http: HttpMock, tmp_path: Path, fees: list[Any], cell: str
+):
+    register_history(http, [crypto_order(1, fees=fees)])
+    register_pairs(http, btc_pair())
+
+    assert export(client, tmp_path)[1][4] == cell
+
+
 # The history pages and one pairs read, nothing per order
 
 

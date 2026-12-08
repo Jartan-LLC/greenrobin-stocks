@@ -187,11 +187,38 @@ class CryptoPosition(Model):
     updated_at: datetime | None = timestamp_field()
 
 
+class CryptoOrderExecution(Model):
+    """One element of a crypto order's ``executions`` list.
+
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+
+    Attributes:
+        effective_price: Robinhood's ``effective_price`` value, an exact ``Decimal``.
+        fee_ratio: Robinhood's ``fee_ratio`` value, an exact ``Decimal``.
+        id: Robinhood's ``id`` value, as text.
+        notional: Robinhood's ``notional`` value, an exact ``Decimal``.
+        quantity: Robinhood's ``quantity`` value, an exact ``Decimal``.
+        timestamp: Robinhood's ``timestamp`` value, a timezone-aware timestamp.
+    """
+
+    effective_price: Decimal | None = number_field()
+    fee_ratio: Decimal | None = number_field()
+    id: str | None = text_field()
+    notional: Decimal | None = number_field()
+    quantity: Decimal | None = number_field()
+    timestamp: datetime | None = timestamp_field()
+
+
 class CryptoOrder(Model):
     """One crypto order, as Robinhood returns it when placed, read or cancelled.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``;
-    any other field of the answer is reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Any other field of the answer is reachable through ``.raw``, such as ``fees``, which
+    Robinhood sends as a list. These fields came back ``null`` in every live read, so they stay
+    in ``.raw``: ``agent_display_name``, ``approval_id``, ``asset_trade_bonus``,
+    ``display_estimated_price``, ``fee_tier_impact``, ``gain_loss``, ``initiator_id``,
+    ``limit_price``, ``post_only``, ``quote_trade_bonus``, ``replaces_order_id``,
+    ``settlement_currency_id``, ``stop_price`` and ``tax_lots_overview``.
 
     Attributes:
         id: The order's id, as text.
@@ -212,8 +239,32 @@ class CryptoOrder(Model):
         cancel_url: The URL Robinhood gives for cancelling the order, as text. The library
             takes an order with a ``cancel_url`` as open, whatever its ``state``.
         average_price: The average price the order filled at, an exact ``Decimal``.
-        fees: The fees the order cost, an exact ``Decimal``.
         last_transaction_at: When the order last filled, a timezone-aware timestamp.
+        canceled_at: Robinhood's ``canceled_at`` value, a timezone-aware timestamp.
+        canceled_quantity: Robinhood's ``canceled_quantity`` value, an exact ``Decimal``.
+        currency_code: Robinhood's ``currency_code`` value, as text.
+        derived_state: Robinhood's ``derived_state`` value, as text.
+        entered_price: Robinhood's ``entered_price`` value, an exact ``Decimal``.
+        executions: Robinhood's ``executions`` value, a list of ``CryptoOrderExecution``.
+        funding_source_id: Robinhood's ``funding_source_id`` value, as text.
+        initiator_type: Robinhood's ``initiator_type`` value, as text.
+        is_quantity_variable: Robinhood's ``is_quantity_variable`` value, a boolean.
+        is_visible_to_user: Robinhood's ``is_visible_to_user`` value, a boolean.
+        net_rounded_estimated_notional: Robinhood's ``net_rounded_estimated_notional`` value,
+            an exact ``Decimal``.
+        net_rounded_executed_notional: Robinhood's ``net_rounded_executed_notional`` value,
+            an exact ``Decimal``.
+        placed_agent: Robinhood's ``placed_agent`` value, as text.
+        rounded_estimated_notional_with_estimated_fee: Robinhood's
+            ``rounded_estimated_notional_with_estimated_fee`` value, an exact ``Decimal``.
+        rounded_executed_notional: Robinhood's ``rounded_executed_notional`` value, an exact
+            ``Decimal``.
+        rounded_executed_notional_with_fee: Robinhood's ``rounded_executed_notional_with_fee``
+            value, an exact ``Decimal``.
+        speculative: Robinhood's ``speculative`` value, a boolean.
+        state_group: Robinhood's ``state_group`` value, as text.
+        total_executed_notional: Robinhood's ``total_executed_notional`` value, an exact
+            ``Decimal``.
     """
 
     id: str | None = text_field()
@@ -231,5 +282,23 @@ class CryptoOrder(Model):
     updated_at: datetime | None = timestamp_field()
     cancel_url: str | None = text_field()
     average_price: Decimal | None = number_field()
-    fees: Decimal | None = number_field()
     last_transaction_at: datetime | None = timestamp_field()
+    canceled_at: datetime | None = timestamp_field()
+    canceled_quantity: Decimal | None = number_field()
+    currency_code: str | None = text_field()
+    derived_state: str | None = text_field()
+    entered_price: Decimal | None = number_field()
+    executions: list[CryptoOrderExecution] | None = model_list_field(CryptoOrderExecution)
+    funding_source_id: str | None = text_field()
+    initiator_type: str | None = text_field()
+    is_quantity_variable: bool | None = boolean_field()
+    is_visible_to_user: bool | None = boolean_field()
+    net_rounded_estimated_notional: Decimal | None = number_field()
+    net_rounded_executed_notional: Decimal | None = number_field()
+    placed_agent: str | None = text_field()
+    rounded_estimated_notional_with_estimated_fee: Decimal | None = number_field()
+    rounded_executed_notional: Decimal | None = number_field()
+    rounded_executed_notional_with_fee: Decimal | None = number_field()
+    speculative: bool | None = boolean_field()
+    state_group: str | None = text_field()
+    total_executed_notional: Decimal | None = number_field()

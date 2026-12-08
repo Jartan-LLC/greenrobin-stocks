@@ -901,6 +901,10 @@ class SyncMethods(SyncCore):
     def get_all_crypto_orders(self) -> list[CryptoOrder]:
         """Read every crypto order: the whole order history, from every page.
 
+        It includes the orders placed through the official Crypto Trading API (the
+        ``crypto_api`` methods, such as ``order_crypto_api_limit``): Robinhood keeps them in
+        the same order history.
+
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
 
@@ -917,7 +921,9 @@ class SyncMethods(SyncCore):
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
         whole order history, from every page; a closed order with a value a field can't read
-        doesn't stop it.
+        doesn't stop it. It includes the open orders placed through the official Crypto Trading
+        API (the ``crypto_api`` methods, such as ``order_crypto_api_limit``): Robinhood keeps
+        them in the same order history.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when there are none.
@@ -986,7 +992,9 @@ class SyncMethods(SyncCore):
         An order is open when its ``cancel_url`` is set, whatever its ``state``; it reads the whole
         order history to find them, and cancels an order the history lists twice once. Each cancel
         is sent as ``cancel_crypto_order`` sends it, resent only after a 401, to the URL built from
-        the order's id, never to the received ``cancel_url``.
+        the order's id, never to the received ``cancel_url``. It also tries to cancel the open
+        orders placed through the official Crypto Trading API (the ``crypto_api`` methods, such
+        as ``order_crypto_api_limit``): Robinhood keeps them in the same order history.
 
         A failed cancel doesn't stop the rest: every open order it can name is tried, then
         ``CancelAllError`` holds the ids cancelled and the ids that failed. A cancel fails when it
@@ -1879,6 +1887,10 @@ class AsyncMethods(AsyncCore):
     async def get_all_crypto_orders(self) -> list[CryptoOrder]:
         """Read every crypto order: the whole order history, from every page.
 
+        It includes the orders placed through the official Crypto Trading API (the
+        ``crypto_api`` methods, such as ``order_crypto_api_limit``): Robinhood keeps them in
+        the same order history.
+
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
 
@@ -1895,7 +1907,9 @@ class AsyncMethods(AsyncCore):
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
         whole order history, from every page; a closed order with a value a field can't read
-        doesn't stop it.
+        doesn't stop it. It includes the open orders placed through the official Crypto Trading
+        API (the ``crypto_api`` methods, such as ``order_crypto_api_limit``): Robinhood keeps
+        them in the same order history.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when there are none.
@@ -1964,7 +1978,9 @@ class AsyncMethods(AsyncCore):
         An order is open when its ``cancel_url`` is set, whatever its ``state``; it reads the whole
         order history to find them, and cancels an order the history lists twice once. Each cancel
         is sent as ``cancel_crypto_order`` sends it, resent only after a 401, to the URL built from
-        the order's id, never to the received ``cancel_url``.
+        the order's id, never to the received ``cancel_url``. It also tries to cancel the open
+        orders placed through the official Crypto Trading API (the ``crypto_api`` methods, such
+        as ``order_crypto_api_limit``): Robinhood keeps them in the same order history.
 
         A failed cancel doesn't stop the rest: every open order it can name is tried, then
         ``CancelAllError`` holds the ids cancelled and the ids that failed. A cancel fails when it

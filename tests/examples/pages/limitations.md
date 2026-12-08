@@ -52,6 +52,26 @@ off the pair's increment ([#70](https://github.com/Jartan-LLC/greenrobin-stocks/
 raising [`NoCryptoAccountError`](project:#greenrobin_stocks.NoCryptoAccountError) for a login
 with no crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)).
 
+A crypto order's `fees` is only in `.raw`: the shape of a fee is unknown, since every order read
+in live checks carried an empty list.
+
+These [`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder) fields, and every field of
+[`CryptoOrderExecution`](project:#greenrobin_stocks.CryptoOrderExecution), were typed from
+filled and cancelled orders, and none has been read from an open order: `canceled_at`,
+`canceled_quantity`, `currency_code`, `derived_state`, `entered_price`, `executions`,
+`funding_source_id`, `initiator_type`, `is_quantity_variable`, `is_visible_to_user`,
+`net_rounded_estimated_notional`, `net_rounded_executed_notional`, `placed_agent`,
+`rounded_estimated_notional_with_estimated_fee`, `rounded_executed_notional`,
+`rounded_executed_notional_with_fee`, `speculative`, `state_group` and
+`total_executed_notional`. If an open order sends one of them in another form, reading that
+order raises `UnreadableFieldError`.
+
+Robinhood keeps the orders placed through the official Crypto Trading API in the same order
+history as the other crypto orders, so
+[`get_all_crypto_orders`](project:#greenrobin_stocks.Client.get_all_crypto_orders) lists them.
+[`cancel_all_crypto_orders`](project:#greenrobin_stocks.Client.cancel_all_crypto_orders) tries
+to cancel the open ones too; whether Robinhood accepts that cancel is unknown.
+
 ### Futures and event contracts
 
 The futures and event-contract reads, and

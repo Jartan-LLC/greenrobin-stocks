@@ -31,6 +31,7 @@ from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
+    FEE_LISTS,
     NOT_KNOWN_CLOSED,
     ORDER_ID_A,
     ORDER_ID_B,
@@ -81,8 +82,11 @@ def test_a_cancel_with_an_empty_answer_returns_none(
     assert http.calls[0].request.content == b""
 
 
-def test_a_cancel_answered_with_an_order_returns_it(client: Client, http: HttpMock):
-    answer = history_order(ORDER_ID_A, state="canceled")
+@pytest.mark.parametrize("fees", FEE_LISTS)
+def test_a_cancel_answered_with_an_order_returns_it(
+    client: Client, http: HttpMock, fees: list[Any]
+):
+    answer = history_order(ORDER_ID_A, state="canceled", fees=fees)
     http.post(order_cancel_url(ORDER_ID_A), json=answer)
 
     order = client.cancel_crypto_order(ORDER_ID_A)
@@ -247,11 +251,18 @@ def test_a_cancel_reply_with_no_order_id_is_a_request_failure(
 # Cancel-all reads the history, then cancels each open order by id, in order
 
 
-def test_cancel_all_cancels_each_open_order_in_order(client: Client, http: HttpMock):
+@pytest.mark.parametrize("fees", FEE_LISTS)
+def test_cancel_all_cancels_each_open_order_in_order(
+    client: Client, http: HttpMock, fees: list[Any]
+):
     http.get(
         ORDERS_URL,
         query={},
-        json=page(open_order(ORDER_ID_A), history_order(ORDER_ID_C), open_order(ORDER_ID_B)),
+        json=page(
+            open_order(ORDER_ID_A, fees=fees),
+            history_order(ORDER_ID_C),
+            open_order(ORDER_ID_B, fees=fees),
+        ),
     )
     http.post(order_cancel_url(ORDER_ID_A), json={})
     http.post(order_cancel_url(ORDER_ID_B))

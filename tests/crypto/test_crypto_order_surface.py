@@ -18,6 +18,7 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     CryptoOrder,
+    CryptoOrderExecution,
     GreenrobinStocksError,
     LoginRequiredError,
     NoCryptoAccountError,
@@ -34,8 +35,9 @@ from greenrobin_stocks._crypto.order_errors import (
     ROUNDS_TO_ZERO,
     TOO_LONG_TO_WRITE,
 )
+from greenrobin_stocks._models.base import declared_fields
 from tests.conftest import HttpMock
-from tests.crypto.support import DOGE_PAIR_ID, PLACED_NOTE, on_client
+from tests.crypto.support import DOGE_PAIR_ID, LIVE_READ_ORDER_FIELDS, PLACED_NOTE, on_client
 from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
@@ -89,7 +91,12 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
     ],
 }
 METHODS = tuple(SIGNATURES)
-EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
+EXPORTS = (
+    "CryptoOrder",
+    "CryptoOrderExecution",
+    "NoCryptoAccountError",
+    "UnusableCryptoDataError",
+)
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
 
@@ -249,7 +256,7 @@ def test_each_docstring_states_which_post_failures_say_the_order_may_have_been_p
 # The exports
 
 
-def test_the_slot_exports_the_order_model_and_the_two_exceptions():
+def test_the_slot_exports_the_order_models_and_the_two_exceptions():
     for name in EXPORTS:
         assert name in _crypto.__all__
         assert name in greenrobin_stocks.__all__
@@ -259,22 +266,40 @@ def test_the_slot_exports_the_order_model_and_the_two_exceptions():
         assert inspect.getdoc(value)
 
 
+def documented_fields(model: type) -> list[str]:
+    """The field names of ``model``'s ``Attributes:`` section, in order."""
+    attributes = (inspect.getdoc(model) or "").split("Attributes:\n", maxsplit=1)[1]
+    return [
+        line.split(":")[0].strip()
+        for line in attributes.splitlines()
+        if line.startswith("    ") and not line.startswith("        ")
+    ]
+
+
 def test_the_order_model_documents_its_fields():
     doc = inspect.getdoc(CryptoOrder) or ""
     fields = (
         *("id", "ref_id", "account_id", "currency_pair_id", "side", "type", "state"),
         *("time_in_force", "price", "quantity", "cumulative_quantity"),
         *("created_at", "updated_at"),
-        *("cancel_url", "average_price", "fees", "last_transaction_at"),
+        *("cancel_url", "average_price", "last_transaction_at"),
+        *LIVE_READ_ORDER_FIELDS,
     )
 
-    attributes = doc.split("Attributes:\n", maxsplit=1)[1]
-    assert [
-        line.split(":")[0].strip()
-        for line in attributes.splitlines()
-        if line.startswith("    ") and not line.startswith("        ")
-    ] == list(fields)
-    assert "raw" not in attributes
+    assert set(fields) <= set(declared_fields(CryptoOrder))
+    assert [name for name in declared_fields(CryptoOrder) if name in fields] == list(fields)
+    assert documented_fields(CryptoOrder) == list(declared_fields(CryptoOrder))
+    assert "raw" not in doc.split("Attributes:\n", maxsplit=1)[1]
+
+
+def test_the_execution_model_declares_and_documents_its_fields():
+    fields = ("effective_price", "fee_ratio", "id", "notional", "quantity", "timestamp")
+
+    declared = declared_fields(CryptoOrderExecution)
+
+    assert set(fields) <= set(declared)
+    assert [name for name in declared if name in fields] == list(fields)
+    assert documented_fields(CryptoOrderExecution) == list(declared)
 
 
 # The exceptions: attributes, messages, args, bases

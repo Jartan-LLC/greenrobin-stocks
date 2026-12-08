@@ -24,7 +24,7 @@ from greenrobin_stocks import (
     _crypto,
 )
 from tests.conftest import HttpMock
-from tests.crypto.support import ORDER_ID_A, on_client
+from tests.crypto.support import LIVE_READ_ORDER_FIELDS, ORDER_ID_A, on_client
 from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
@@ -106,9 +106,9 @@ def test_no_new_export_and_crypto_order_still_exported():
     assert not set(METHODS) & set(greenrobin_stocks.__all__)
 
 
-def test_crypto_order_declares_the_four_history_fields_after_updated_at():
+def test_crypto_order_declares_the_history_fields_after_updated_at():
     names = [field.name for field in dataclasses.fields(cast("Any", CryptoOrder))]
-    history_fields = ("cancel_url", "average_price", "fees", "last_transaction_at")
+    history_fields = ("cancel_url", "average_price", "last_transaction_at", *LIVE_READ_ORDER_FIELDS)
 
     assert set(history_fields) <= set(names)
     assert all(names.index(name) > names.index("updated_at") for name in history_fields)

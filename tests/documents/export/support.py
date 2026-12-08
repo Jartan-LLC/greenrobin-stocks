@@ -214,7 +214,7 @@ def crypto_order(
         "updated_at": "2026-02-03T04:05:06Z",
         "cancel_url": None,
         "average_price": "1.055555550000000000",
-        "fees": "0.000000000000000000",
+        "fees": [],
         "last_transaction_at": f"2026-02-03T04:06:{number:02d}Z",
     }
     return _apply(item, overrides)

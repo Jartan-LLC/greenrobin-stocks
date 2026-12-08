@@ -156,6 +156,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   - Numbers in these models are `Decimal`, but one Robinhood sends as a JSON number, rather
     than a string, is read through a float, so a value with more than about 15 significant
     digits is rounded.
+  - Robinhood keeps the orders placed through these methods and the other crypto orders in one
+    order history, so `get_all_crypto_orders` lists them and `export_completed_crypto_orders`
+    writes the completed ones. `get_all_open_crypto_orders` lists the open ones, and
+    `cancel_all_crypto_orders` tries to cancel them.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages:
   - the [migration guide] from robin_stocks 3.4.0;

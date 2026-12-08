@@ -19,6 +19,7 @@ import pytest
 from greenrobin_stocks import (
     Client,
     CryptoOrder,
+    CryptoOrderExecution,
     CurrencyPair,
     RequestRefusedError,
     RequestTimeoutError,
@@ -28,9 +29,13 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.history import read_orders
 from greenrobin_stocks._crypto.reads import read_pairs
+from greenrobin_stocks._models.base import build
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
     DOGE_PAIR_ID,
+    EXECUTION_ID,
+    FEE_LISTS,
+    FUNDING_SOURCE_ID,
     NOT_KNOWN_CLOSED,
     ORDER_ID_A,
     ORDER_ID_B,
@@ -39,6 +44,7 @@ from tests.crypto.support import (
     PAIRS_URL,
     REFUSED_IDS,
     REMOVED,
+    SYNTHETIC_FEES,
     UNREADABLE_ORDER_FIELDS,
     assert_not_logged_instead,
     assert_nothing_logged,
@@ -47,9 +53,11 @@ from tests.crypto.support import (
     next_link,
     on_client,
     open_order,
+    order_execution,
     order_url,
     pair,
     pairs_page,
+    recorded_order,
     register_pages,
     sent_requests,
     watch_logs,
@@ -86,10 +94,38 @@ def test_an_order_reads_as_a_model_with_exact_values(client: Client, http: HttpM
     order = orders[0]
     assert type(order) is CryptoOrder
     assert order.raw == sent
-    for name in ("price", "quantity", "cumulative_quantity", "average_price", "fees"):
+    for name in (
+        *("price", "quantity", "cumulative_quantity", "average_price", "canceled_quantity"),
+        *("entered_price", "net_rounded_estimated_notional", "net_rounded_executed_notional"),
+        *("rounded_estimated_notional_with_estimated_fee", "rounded_executed_notional"),
+        *("rounded_executed_notional_with_fee", "total_executed_notional"),
+    ):
         value = getattr(order, name)
         assert type(value) is Decimal
         assert value.as_tuple() == Decimal(sent[name]).as_tuple()
+    assert order.canceled_at == datetime(2026, 2, 3, 4, 5, 30, tzinfo=UTC)
+    assert (order.currency_code, order.derived_state, order.funding_source_id) == (
+        "USD",
+        "synthetic_derived_state",
+        FUNDING_SOURCE_ID,
+    )
+    assert (order.initiator_type, order.placed_agent, order.state_group) == (
+        "synthetic_initiator_type",
+        "synthetic_placed_agent",
+        "synthetic_state_group",
+    )
+    assert order.is_quantity_variable is False
+    assert order.is_visible_to_user is True
+    assert order.speculative is False
+    (execution,) = order.executions or []
+    assert type(execution) is CryptoOrderExecution
+    assert execution.raw == sent["executions"][0]
+    assert execution.id == EXECUTION_ID
+    for name in ("effective_price", "fee_ratio", "notional", "quantity"):
+        value = getattr(execution, name)
+        assert type(value) is Decimal
+        assert value.as_tuple() == Decimal(sent["executions"][0][name]).as_tuple()
+    assert execution.timestamp == datetime(2026, 2, 3, 4, 6, 7, 654321, tzinfo=UTC)
     assert order.created_at == datetime.fromisoformat("2026-01-02T03:04:05.123456-05:00")
     assert order.updated_at == datetime(2026, 2, 3, 4, 5, 6, tzinfo=UTC)
     assert order.last_transaction_at == datetime(2026, 2, 3, 4, 6, 7, tzinfo=UTC)
@@ -107,10 +143,70 @@ def test_an_order_reads_as_a_model_with_exact_values(client: Client, http: HttpM
     assert sent_requests(http) == [("GET", ORDERS_URL)]
 
 
+# A fees list, as Robinhood sends it, reads: the list stays in .raw as received
+
+
+@pytest.mark.parametrize("fees", FEE_LISTS)
+@pytest.mark.parametrize("call", LIST_READS)
+def test_a_list_read_returns_an_order_carrying_a_fees_list(
+    client: Client, http: HttpMock, call: Callable[[Client], Any], fees: list[Any]
+):
+    register_history(http, open_order(ORDER_ID_A, fees=fees))
+
+    (order,) = call(client)
+
+    assert order.id == ORDER_ID_A
+    assert order.raw["fees"] == fees
+
+
+@pytest.mark.parametrize("fees", FEE_LISTS)
+def test_an_order_s_details_carrying_a_fees_list_read(
+    client: Client, http: HttpMock, fees: list[Any]
+):
+    http.get(order_url(ORDER_ID_A), json=open_order(ORDER_ID_A, fees=fees))
+
+    order = client.get_crypto_order_info(ORDER_ID_A)
+
+    assert order.id == ORDER_ID_A
+    assert order.raw["fees"] == fees
+
+
+def test_the_fees_list_is_the_received_object():
+    sent = history_order(ORDER_ID_A, fees=SYNTHETIC_FEES)
+
+    assert build(CryptoOrder, sent).raw["fees"] is sent["fees"]
+
+
+def test_the_history_reads_an_order_with_every_recorded_key(client: Client, http: HttpMock):
+    sent = recorded_order()
+    register_history(http, sent)
+
+    (order,) = client.get_all_crypto_orders()
+
+    assert type(order) is CryptoOrder
+    assert order.raw == sent
+
+
+def test_the_details_read_an_order_with_every_recorded_key(client: Client, http: HttpMock):
+    sent = recorded_order()
+    http.get(order_url(ORDER_ID_A), json=sent)
+
+    order = client.get_crypto_order_info(ORDER_ID_A)
+
+    assert type(order) is CryptoOrder
+    assert order.raw == sent
+
+
 # An absent, null or empty field reads None, and nothing raises
 
 
-@pytest.mark.parametrize("field", ["fees", "average_price", "cancel_url"])
+@pytest.mark.parametrize(
+    "field",
+    [
+        *("average_price", "cancel_url", "canceled_at", "entered_price", "state_group"),
+        *("speculative", "executions"),
+    ],
+)
 @pytest.mark.parametrize("form", [REMOVED, None, ""], ids=["absent", "null", "empty"])
 def test_an_absent_null_or_empty_field_reads_none(
     client: Client, http: HttpMock, field: str, form: Any
@@ -131,7 +227,7 @@ def test_an_unreadable_closed_order_fails_the_whole_history_read(
 ):
     register_history(http, history_order(ORDER_ID_A), history_order(ORDER_ID_B, **{field: value}))
 
-    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}: "):
+    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}(: |\[)"):
         client.get_all_crypto_orders()
 
 
@@ -161,7 +257,7 @@ def test_an_open_order_a_field_can_t_read_fails_the_open_order_read(
 ):
     register_history(http, history_order(ORDER_ID_A), open_order(ORDER_ID_B, **{field: value}))
 
-    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}: "):
+    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}(: |\[)"):
         client.get_all_open_crypto_orders()
 
 
@@ -383,6 +479,20 @@ def test_an_id_of_letters_digits_and_hyphens_is_sent_as_given(client: Client, ht
     assert [str(call.request.url) for call in http.calls] == [f"{NUMMUS}/orders/Ab-09-z/"]
 
 
+def test_a_funding_source_or_execution_id_need_not_be_a_uuid(client: Client, http: HttpMock):
+    register_history(
+        http,
+        open_order(
+            ORDER_ID_A, funding_source_id="Ab-09-z", executions=[order_execution(id="Ab-09-z")]
+        ),
+    )
+
+    (order,) = client.get_all_crypto_orders()
+
+    assert order.funding_source_id == "Ab-09-z"
+    assert [execution.id for execution in order.executions or []] == ["Ab-09-z"]
+
+
 # Completed orders matched to their pairs, from the orders and pairs pages
 
 
@@ -392,7 +502,7 @@ def export_history(http: HttpMock) -> None:
         history_order(ORDER_ID_A, currency_pair_id=BTC_PAIR_ID, side="sell", type="market"),
         history_order(ORDER_ID_B, state="cancelled", currency_pair_id=DOGE_PAIR_ID),
         open_order(ORDER_ID_C, currency_pair_id=BTC_PAIR_ID),
-        history_order(ORDER_ID_D, currency_pair_id=DOGE_PAIR_ID, fees="0.010000000000000000"),
+        history_order(ORDER_ID_D, currency_pair_id=DOGE_PAIR_ID, fees=SYNTHETIC_FEES),
     )
     http.get(
         PAIRS_URL, query={}, json=pairs_page(pair("BTC", BTC_PAIR_ID), pair("DOGE", DOGE_PAIR_ID))
@@ -422,7 +532,7 @@ def assert_export_rows(rows: list[tuple[CryptoOrder, CurrencyPair]]) -> None:
     assert second_pair.asset_currency.code == "DOGE"
     assert first.last_transaction_at == datetime(2026, 2, 3, 4, 6, 7, tzinfo=UTC)
     assert (first.type, first.side) == ("market", "sell")
-    assert (first.fees, second.fees) == (Decimal(0), Decimal("0.01"))
+    assert (first.raw["fees"], second.raw["fees"]) == ([], SYNTHETIC_FEES)
     assert first.quantity == Decimal(10)
     assert first.cumulative_quantity == Decimal(0)
     assert first.average_price == Decimal("0.05555555")
@@ -458,15 +568,3 @@ def test_the_orders_and_pairs_reads_compose_in_one_routine(client: Client, http:
         ("GET", ORDERS_URL),
         ("GET", PAIRS_URL),
     ]
-
-
-def test_fees_absent_and_null_differ_only_in_raw(client: Client, http: HttpMock):
-    register_history(
-        http, history_order(ORDER_ID_A, fees=REMOVED), history_order(ORDER_ID_B, fees=None)
-    )
-    http.get(PAIRS_URL, query={}, json=pairs_page())
-
-    orders, _ = client._run(export_reads(client._state))
-
-    assert [order.fees for order in orders] == [None, None]
-    assert ["fees" in order.raw for order in orders] == [False, True]

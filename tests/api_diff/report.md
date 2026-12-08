@@ -271,6 +271,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `CryptoCurrency`: model
 - `CryptoHistoricalBar`: model
 - `CryptoOrder`: model
+- `CryptoOrderExecution`: model
 - `CryptoPosition`: model
 - `CryptoQuote`: model
 - `CurrencyPair`: model
