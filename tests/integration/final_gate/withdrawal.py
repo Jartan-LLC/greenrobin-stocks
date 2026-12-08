@@ -124,7 +124,7 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
         return Transferred(skipped(ready.reason))
     context.check_terminal()
     try:
-        with gate.armed(account.screen(step.name), resend=False):
+        with gate.armed(account.screen(step.name), resend=False, on_approve=context.on_approve):
             record = client.withdraw_funds_to_bank_account(
                 ready, WITHDRAWAL_AMOUNT, account_number=account.number
             )

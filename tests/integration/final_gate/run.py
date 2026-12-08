@@ -491,6 +491,8 @@ class _Run:
         self._at = ACCOUNT_READS.name
         self._still_open: list[str] = []
         self._unfinished: list[str] = []
+        # Transfer steps approved whose step line isn't written yet: their money may have moved.
+        self._moved: list[str] = []
         self._failures: list[str] = []
         self._outcomes: list[tuple[Step, Outcome]] = []
         self._reached = 0
@@ -548,11 +550,14 @@ class _Run:
                     stop.cause,
                     still_open=self._still_open,
                     unfinished=self._unfinished,
+                    moved=self._moved,
                 )
             )
             return STOP_EXIT
         except FullLoginRequiredError:
-            self._write([SETUP_MESSAGE, *closing_lines(self._still_open, self._unfinished)])
+            # At a transfer, a lost session means its last request was refused or never sent.
+            closing = closing_lines(self._still_open, self._unfinished, moved=())
+            self._write([SETUP_MESSAGE, *closing])
             return STOP_EXIT
         except BaseException as exc:
             # A Ctrl-C during a wait comes while a real order rests: the owner needs the lists.
@@ -562,11 +567,13 @@ class _Run:
                     type(exc).__name__,
                     still_open=self._still_open,
                     unfinished=self._unfinished,
+                    moved=self._moved,
                 )
             )
             raise
         self._failures += self._sections_that_sent_nothing()
-        self._write([*closing_lines(self._still_open, self._unfinished), *self._failures])
+        closing = closing_lines(self._still_open, self._unfinished, moved=self._moved)
+        self._write([*closing, *self._failures])
         return STOP_EXIT if self._unfinished or self._failures else 0
 
     def _sections_that_sent_nothing(self) -> list[str]:
@@ -1510,10 +1517,18 @@ class _Run:
             lambda: self.check_terminal(step),
             self.cash_short,
             self._clock,
+            lambda: self._mark_moved(step),
         )
+
+    def _mark_moved(self, step: Step) -> None:
+        if step.name not in self._moved:
+            self._moved.append(step.name)
 
     def _end_transfer(self, step: Step, transferred: Transferred) -> None:
         """Record a transfer step's lines, then the stop or the failure it gives."""
+        # The step's line now says whether the transfer was sent.
+        if step.name in self._moved:
+            self._moved.remove(step.name)
         outcome = transferred.outcome
         self._outcomes.append((step, outcome))
         reason = transferred.reason

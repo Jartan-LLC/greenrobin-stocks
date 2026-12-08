@@ -79,7 +79,7 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
         return Transferred(skipped(link.reason))
     context.check_terminal()
     try:
-        with gate.armed(account.screen(step.name), resend=False):
+        with gate.armed(account.screen(step.name), resend=False, on_approve=context.on_approve):
             record = client.deposit_funds_to_robinhood_account(
                 link, DEPOSIT_AMOUNT, account_number=account.number
             )

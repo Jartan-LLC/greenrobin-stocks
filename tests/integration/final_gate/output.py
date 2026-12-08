@@ -479,6 +479,7 @@ def stop_lines(
     *,
     still_open: Sequence[str],
     unfinished: Sequence[str],
+    moved: Sequence[str],
 ) -> list[str]:
     """Word a stop: where and why, then what is left, by step name only.
 
@@ -490,27 +491,34 @@ def stop_lines(
         cause: An exception class name and status, or the unexpected state's kind.
         still_open: The steps whose orders may still be open.
         unfinished: The round trips whose bought quantity isn't sold.
+        moved: The transfer steps approved but stopped before their step line.
 
     Returns:
         ``stopped at <step>: <cause>``, then the closing lines.
     """
-    return [f"stopped at {step}: {cause}", *closing_lines(still_open, unfinished)]
+    return [f"stopped at {step}: {cause}", *closing_lines(still_open, unfinished, moved=moved)]
 
 
-def closing_lines(still_open: Sequence[str], unfinished: Sequence[str]) -> list[str]:
-    """List what a run leaves for the owner to unwind, by step name only.
+def closing_lines(
+    still_open: Sequence[str], unfinished: Sequence[str], *, moved: Sequence[str]
+) -> list[str]:
+    """List what a run leaves for the owner to unwind or check, by step name only.
 
     Args:
         still_open: The steps whose orders may still be open.
         unfinished: The round trips whose bought quantity isn't sold.
+        moved: The transfer steps approved but stopped before their step line, whose transfer
+            may have been sent.
 
     Returns:
-        ``still open: <steps>`` and ``round trip unfinished: <steps>``, each only when it
-        has a step.
+        ``still open: <steps>``, ``money may have moved: <steps>`` and ``round trip unfinished:
+        <steps>``, each only when it has a step.
     """
     lines: list[str] = []
     if still_open:
         lines.append(f"still open: {', '.join(still_open)}")
+    if moved:
+        lines.append(f"money may have moved: {', '.join(moved)}")
     if unfinished:
         lines.append(f"round trip unfinished: {', '.join(unfinished)}")
     return lines

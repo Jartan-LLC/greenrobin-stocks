@@ -173,7 +173,7 @@ def run_internal_transfer(
     screen = account.screen(step.name, notes=(f"to: {to.described}",))
     window: Armed | None = None
     try:
-        with gate.armed(screen, resend=False, approvals=2) as window:
+        with gate.armed(screen, resend=False, approvals=2, on_approve=context.on_approve) as window:
             made = client.transfer_funds_between_accounts(
                 AMOUNT, from_account_number=account.number, to_account_number=to.number
             )

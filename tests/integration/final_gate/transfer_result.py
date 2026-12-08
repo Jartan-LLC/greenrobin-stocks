@@ -30,6 +30,8 @@ class TransferContext:
         cash_short: The run's check that settled cash covers an amount: why it doesn't, or
             ``None`` when it does.
         clock: The run's clock, for a read-back's wait.
+        on_approve: Runs at each approval of the step's request, before it is let out, so the
+            run can say the transfer may have been sent if it stops before the step's line.
     """
 
     client: Client
@@ -38,6 +40,7 @@ class TransferContext:
     check_terminal: Callable[[], None]
     cash_short: Callable[[Decimal], str | None]
     clock: Clock
+    on_approve: Callable[[], None]
 
 
 class GoesOn(enum.Enum):

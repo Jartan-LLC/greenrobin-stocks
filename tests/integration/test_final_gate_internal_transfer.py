@@ -838,3 +838,33 @@ def test_a_history_the_library_cant_read_after_the_transfer_stops_the_run(
     ]
     assert not any("PLANTED" in line for line in ran.lines)
     assert ended.code == STOP_EXIT
+
+
+def test_a_ctrl_c_once_the_transfer_is_approved_says_money_may_have_moved(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN a Ctrl-C while the approved create request is being sent
+    scenario = final_gate_scenario()
+    answer = http.handle
+
+    def interrupt_create(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST" and str(request.url) == CREATE_URL:
+            raise KeyboardInterrupt
+        return answer(request)
+
+    monkeypatch.setattr(http, "handle", interrupt_create)
+    arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
+    setup = final_gate_setup(APPROVE_BOTH, confirm=APPROVAL_WORD)
+
+    # WHEN the run is interrupted
+    with pytest.raises(KeyboardInterrupt):
+        run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN the stop names the transfer as one that may have moved money
+    assert setup.stdout.getvalue().splitlines()[-2:] == [
+        f"stopped at {INTERNAL_TRANSFER.name}: KeyboardInterrupt",
+        f"money may have moved: {INTERNAL_TRANSFER.name}",
+    ]

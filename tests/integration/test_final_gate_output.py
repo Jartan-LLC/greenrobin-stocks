@@ -387,6 +387,7 @@ def test_stop_lines_give_cause_then_the_lists_by_step_name() -> None:
         "RequestRefusedError, status 400",
         still_open=["limit buy", "limit sell"],
         unfinished=["penny round trip"],
+        moved=[],
     )
 
     assert lines == [
@@ -397,7 +398,7 @@ def test_stop_lines_give_cause_then_the_lists_by_step_name() -> None:
 
 
 def test_stop_lines_without_lists_is_one_line() -> None:
-    lines = stop_lines("limit buy", "filled", still_open=[], unfinished=[])
+    lines = stop_lines("limit buy", "filled", still_open=[], unfinished=[], moved=[])
 
     assert lines == ["stopped at limit buy: filled"]
 
@@ -415,7 +416,7 @@ def test_stop_lines_without_lists_is_one_line() -> None:
 def test_closing_lines_list_only_what_is_left(
     still_open: list[str], unfinished: list[str], expected: list[str]
 ) -> None:
-    assert closing_lines(still_open, unfinished) == expected
+    assert closing_lines(still_open, unfinished, moved=[]) == expected
 
 
 # The library's fixed detail in a failure line
@@ -598,3 +599,11 @@ def test_mask_account_passes_over_an_empty_other_number() -> None:
 @pytest.mark.parametrize("body", [["key"], "text", None], ids=["list", "str", "none"])
 def test_body_keys_is_none_for_a_body_that_isnt_a_mapping(body: object) -> None:
     assert body_keys(body) is None
+
+
+def test_closing_lines_name_transfers_that_may_have_moved_money_after_the_open_orders() -> None:
+    assert closing_lines(["limit buy"], ["penny round trip"], moved=["$1 deposit"]) == [
+        "still open: limit buy",
+        "money may have moved: $1 deposit",
+        "round trip unfinished: penny round trip",
+    ]

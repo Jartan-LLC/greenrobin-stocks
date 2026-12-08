@@ -891,7 +891,8 @@ safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
    skip, read the bank transfers in the app before any new transfer: the transfer may have
    been made. After any internal transfer line other than `sent, read back, state completed`,
    `declined` or a skip, `declined after pre_create` included, read the app's transfer history
-   the same way.
+   the same way. A stop line followed by `money may have moved: <steps>` names transfers you
+   approved whose step line never came, such as after a Ctrl-C: read their histories too.
 3. Re-run only once everything is unwound. On a re-run after a transfer was sent, decline its
    screen or leave the transfers out with `--only`.
 
@@ -900,9 +901,10 @@ safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
 - After a rejection or a failed request, the step line
   `<step>: rejected, <exception type>, status <n>` (`no status` when Robinhood didn't answer),
   then the reason line when Robinhood answered.
-- Then `stopped at <step>: <cause>`, then `still open: <steps>` and
-  `round trip unfinished: <steps>`, each only when it has a step. A run that ends with a round
-  trip unfinished lists it the same way.
+- Then `stopped at <step>: <cause>`, then `still open: <steps>`, `money may have moved:
+  <steps>` (a transfer approved whose step line never came) and `round trip unfinished:
+  <steps>`, each only when it has a step. A run that ends with a round trip unfinished lists it
+  the same way.
 - After a Ctrl-C, or an error in the tool itself, `stopped at <step>: <exception type>` and the
   same lists before its traceback.
 
