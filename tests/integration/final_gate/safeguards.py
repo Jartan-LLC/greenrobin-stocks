@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from decimal import (
     MAX_EMAX,
     MIN_EMIN,
+    ROUND_CEILING,
     ROUND_HALF_EVEN,
     Context,
     Decimal,
@@ -46,6 +47,7 @@ from greenrobin_stocks import (
     Account,
     DayTradeHistory,
     MarketHours,
+    OptionInstrument,
     OptionTickSchedule,
     RequestFailedError,
     RequestRefusedError,
@@ -76,6 +78,19 @@ SCHEDULE_PRICE: Final = Decimal("3.05")
 """The net price of the spread that tells the tick schedules apart: on SPX at $3.00 and above,
 on the chain's five-cent multi-leg tick and off its legs' ten-cent tick."""
 
+OPTION_MULTIPLIER: Final = Decimal(100)
+"""The shares per contract a cap is set for, and the multiplier counted when an option's record
+gives none."""
+
+SCHEDULE_LEGS_TICK: Final = Decimal("0.10")
+"""SPX's legs' tick at ``SCHEDULE_PRICE``, which the spread at that price is sent off."""
+
+SCHEDULE_HELD_PRICE: Final = (SCHEDULE_PRICE / SCHEDULE_LEGS_TICK).to_integral_value(
+    ROUND_CEILING
+) * SCHEDULE_LEGS_TICK
+"""The most the spread at ``SCHEDULE_PRICE`` may rest at: Robinhood may re-price it to its legs'
+tick, so at most $3.10."""
+
 LEG_MOVE_FLOOR: Final = Decimal("0.01")
 """The least :func:`adverse_spread_quote` moves a leg's quote: a cent, for a leg whose bid
 meets or crosses its ask."""
@@ -97,7 +112,6 @@ Robinhood refuses a sell of any other, which stops the run."""
 
 _HALF: Final = Decimal("0.5")
 _ONE_AND_A_HALF: Final = Decimal("1.5")
-_DEFAULT_MULTIPLIER: Final = Decimal(100)
 _MARGIN_DAY_TRADE_LIMIT: Final = 3
 _STOCK_ROUND_TRIPS: Final = 2
 
@@ -486,8 +500,48 @@ def most_option(price: Decimal, quantity: Decimal, multiplier: Decimal | None) -
     Returns:
         ``price`` times ``quantity`` times the multiplier: 35 for 0.35 on one contract.
     """
-    shares = _DEFAULT_MULTIPLIER if multiplier is None else multiplier
+    shares = OPTION_MULTIPLIER if multiplier is None else multiplier
     return _product(_product(price, quantity), shares)
+
+
+def held_price(price: Decimal, schedules: tuple[OptionTickSchedule | None, ...]) -> Decimal:
+    """Give the most a spread sent at ``price`` may rest at if Robinhood re-prices it to a tick.
+
+    Args:
+        price: The net price sent.
+        schedules: The legs' and the chain's tick schedules.
+
+    Returns:
+        ``price`` raised to the next multiple of the largest tick the schedules give at it;
+        ``price`` itself when one gives none, since then no step sends it.
+    """
+    ticks = _ticks_at(price, schedules)
+    return price if ticks is None else _on_step(price, max(ticks), up=True)
+
+
+def most_spread(
+    price: Decimal,
+    bought: OptionInstrument,
+    sold: OptionInstrument,
+    multileg: OptionTickSchedule | None,
+) -> Decimal:
+    """Give the most a debit spread sent at ``price`` can cost, a re-price included.
+
+    Args:
+        price: The net price sent.
+        bought: The record of the leg the spread buys.
+        sold: The record of the leg it sells.
+        multileg: The chain's ``min_ticks_multileg``.
+
+    Returns:
+        :func:`held_price` times the larger of the two legs' multipliers (100 when neither
+        gives one), for one spread.
+    """
+    held = held_price(price, (bought.min_ticks, sold.min_ticks, multileg))
+    multipliers = [
+        leg.trade_value_multiplier for leg in (bought, sold) if leg.trade_value_multiplier
+    ]
+    return most_option(held, Decimal(1), max(multipliers, default=None))
 
 
 def most_market_buy(ask: Decimal, quantity: Decimal, tick: Decimal | None) -> Decimal:

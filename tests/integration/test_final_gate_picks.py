@@ -49,6 +49,7 @@ from tests.integration.final_gate.picks import (
 )
 from tests.integration.final_gate.run import NO_XSP_OPTION, RunArguments, run
 from tests.integration.final_gate.safeguards import (
+    SCHEDULE_HELD_PRICE,
     SCHEDULE_PRICE,
     SPREAD_TICK,
     Quote,
@@ -400,7 +401,8 @@ def test_the_schedule_pair_passes_over_a_pair_that_prices_only_with_the_quotes_u
 
 
 def test_the_schedule_pair_passes_over_a_pair_above_its_cost_cap() -> None:
-    # A multiplier of 101 makes 3.05 cost $308.05, over the $305 cap; 5710/5720's legs have 100
+    # A multiplier of 101 makes a $3.10 hold cost $313.10, over the $310 cap; 5710/5720's legs
+    # have 100
     found = [
         spx("5700", "110.00", "110.20", trade_value_multiplier="101.0000"),
         spx("5710", "100.00", "100.20"),
@@ -427,25 +429,27 @@ def test_the_schedule_pair_is_none_when_no_spread_bids_twice_the_price() -> None
     assert schedule_pair(found, MULTILEG) is None
 
 
-def test_the_schedule_cap_takes_the_price_at_a_multiplier_of_100_not_a_cent_more() -> None:
+def test_the_schedule_cap_takes_the_held_price_at_a_multiplier_of_100_not_a_cent_more() -> None:
     hundred = Decimal(100)
 
-    assert most_option(SCHEDULE_PRICE, Decimal(1), hundred) <= SCHEDULE_COST_CAP
-    assert most_option(SCHEDULE_PRICE + SPREAD_TICK, Decimal(1), hundred) > SCHEDULE_COST_CAP
+    assert most_option(SCHEDULE_HELD_PRICE, Decimal(1), hundred) <= SCHEDULE_COST_CAP
+    assert most_option(SCHEDULE_HELD_PRICE + SPREAD_TICK, Decimal(1), hundred) > SCHEDULE_COST_CAP
+    assert SCHEDULE_PRICE < SCHEDULE_HELD_PRICE
 
 
 @pytest.mark.parametrize(
-    ("multiplier", "expected"),
+    ("bought_multiplier", "sold_multiplier", "expected"),
     [
-        pytest.param("100.0000", Decimal("3.05"), id="at-the-cap"),
-        pytest.param("101.0000", "costs more than $305.00", id="over-the-cap"),
+        pytest.param("100.0000", "100.0000", Decimal("3.05"), id="at-the-cap"),
+        pytest.param("101.0000", "100.0000", "costs more than $310.00", id="bought-over"),
+        pytest.param("100.0000", "101.0000", "costs more than $310.00", id="sold-over"),
     ],
 )
 def test_the_schedule_price_is_refused_over_its_cost_cap(
-    multiplier: str, expected: Decimal | str
+    bought_multiplier: str, sold_multiplier: str, expected: Decimal | str
 ) -> None:
-    bought = spx("5700", "110.00", "110.20", trade_value_multiplier=multiplier).option
-    sold = spx("5710", "100.00", "100.20").option
+    bought = spx("5700", "110.00", "110.20", trade_value_multiplier=bought_multiplier).option
+    sold = spx("5710", "100.00", "100.20", trade_value_multiplier=sold_multiplier).option
     quote = Quote(Decimal("9.80"), Decimal("10.20"))
 
     assert schedule_price(quote, bought, sold, MULTILEG) == expected

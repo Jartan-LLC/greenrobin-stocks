@@ -23,7 +23,7 @@ from tests.integration.final_gate.safeguards import (
     OrderState,
     PriceSide,
     Quote,
-    most_option,
+    most_spread,
     order_state,
     price_kept,
     required_id,
@@ -133,16 +133,16 @@ class SpreadSection:
         self._client = client
         self._clock = clock
         self._legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
-        self._multileg: OptionTickSchedule | None = None
+        self._multilegs: dict[SpreadLegs, OptionTickSchedule | None] = {}
         self._control: Spread | None = None
 
     def set_legs(self, legs: SpreadLegs, bought: Pick, sold: Pick) -> None:
         """Set the picked legs the steps sending ``legs`` send."""
         self._legs[legs] = (bought, sold)
 
-    def set_multileg(self, multileg: OptionTickSchedule | None) -> None:
-        """Set the SPX chain's multi-leg tick schedule, read with the SPX legs."""
-        self._multileg = multileg
+    def set_multileg(self, legs: SpreadLegs, multileg: OptionTickSchedule | None) -> None:
+        """Set the chain's multi-leg tick schedule the steps sending ``legs`` are priced on."""
+        self._multilegs[legs] = multileg
 
     def runners(self) -> dict[Step, Callable[[Step], Outcome]]:
         """Each spread step's runner."""
@@ -187,11 +187,12 @@ class SpreadSection:
         bought, bought_quote = self._run.option_quote(bought_id)
         sold, sold_quote = self._run.option_quote(sold_id)
         quote = spread_quote(bought_quote, sold_quote)
-        price = rule.price(quote, bought, sold, self._multileg)
+        multileg = self._multilegs.get(rule.legs)
+        price = rule.price(quote, bought, sold, multileg)
         if isinstance(price, str):
             self._run.skip(price)
         self._run.check_far(PriceSide.BELOW, price, quote)
-        most = most_option(price, _ONE, bought.trade_value_multiplier)
+        most = most_spread(price, bought, sold, multileg)
         if most > rule.cap:
             self._run.skip(OVER_CAP.format(cap=rule.cap))
         self._run.check_cash(most)

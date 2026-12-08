@@ -754,7 +754,8 @@ class _Run:
         legs = pick_spx_legs(self._client, SPX_ROLES, SCHEDULE_ROLES, today)
         self._spreads.set_legs(SpreadLegs.SPX, *legs.pair)
         self._spreads.set_legs(SpreadLegs.SCHEDULE, *legs.schedule)
-        self._spreads.set_multileg(legs.multileg)
+        self._spreads.set_multileg(SpreadLegs.SPX, legs.multileg)
+        self._spreads.set_multileg(SpreadLegs.SCHEDULE, legs.multileg)
         return [*legs.pair, *legs.schedule]
 
     @staticmethod

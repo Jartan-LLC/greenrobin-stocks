@@ -14,6 +14,7 @@ from greenrobin_stocks import (
     Account,
     DayTradeHistory,
     MarketHours,
+    OptionInstrument,
     OptionTickSchedule,
     StockInstrument,
     StockPosition,
@@ -42,6 +43,7 @@ from tests.integration.final_gate.safeguards import (
     most_limit,
     most_market_buy,
     most_option,
+    most_spread,
     option_price,
     order_state,
     price_kept,
@@ -617,3 +619,39 @@ def test_price_kept_needs_both_answers_to_show_the_price_sent(
         return None if text is None else D(text)
 
     assert price_kept(D("0.25"), price(placed), price(reread)) is expected
+
+
+def leg(below: str, above: str, multiplier: str | None) -> OptionInstrument:
+    return build(
+        OptionInstrument,
+        {
+            "min_ticks": {"below_tick": below, "above_tick": above, "cutoff_price": "3.00"},
+            "trade_value_multiplier": multiplier,
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("price", "bought", "sold", "expected"),
+    [
+        # Off the legs' ten cents above $3.00: Robinhood may re-price it up to $3.10
+        pytest.param(
+            "3.05", leg("0.05", "0.10", "100"), leg("0.05", "0.10", "100"), "310", id="up"
+        ),
+        pytest.param("0.25", leg("0.05", "0.10", "100"), leg("0.05", "0.10", "100"), "25", id="on"),
+        # The larger multiplier of the two legs counts
+        pytest.param(
+            "0.25", leg("0.05", "0.10", "100"), leg("0.05", "0.10", "101"), "25.25", id="sold"
+        ),
+        # A leg with no tick there leaves the price as sent
+        pytest.param(
+            "3.05", leg("0.05", "0.10", "100"), leg("0.05", "0.10", None), "310", id="default"
+        ),
+    ],
+)
+def test_a_spreads_most_cost_is_at_its_held_price_and_its_legs_larger_multiplier(
+    price: str, bought: OptionInstrument, sold: OptionInstrument, expected: str
+) -> None:
+    multileg = schedule("0.05", "0.05", "3.00")
+
+    assert most_spread(D(price), bought, sold, multileg) == D(expected)

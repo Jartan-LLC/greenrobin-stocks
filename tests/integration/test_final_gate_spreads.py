@@ -177,7 +177,8 @@ def test_on_margin_level_3_the_four_spreads_rest_in_order_and_answer(
     ((control,), (off_tick,)) = placed(http, CONTROL), placed(http, OFF_TICK)
     assert sent_legs(control) == sent_legs(off_tick) == {spx_url(i) for i in FINAL_GATE_SPX_IDS}
     assert (control["price"], off_tick["price"]) == ("0.05", "0.09")
-    assert "most it can cost: 9.000000" in ran.lines[ran.lines.index(f"step: {OFF_TICK}") :]
+    # 0.09 is off the five-cent ticks, which Robinhood may re-price it to: the hold may reach 0.10
+    assert "most it can cost: 10.000000" in ran.lines[ran.lines.index(f"step: {OFF_TICK}") :]
     for name in SPREADS:
         screen = ran.lines[ran.lines.index(f"step: {name}") :]
         screen = screen[: screen.index(SCREEN_CLOSE)]
@@ -207,7 +208,7 @@ def test_the_spx_legs_and_the_why_are_on_the_confirmation_screen(
     )
     at_schedule = (
         "the narrowest strike gap whose spread's bid is at least twice $3.05, a net price on "
-        "the multi-leg tick and off each leg's tick, at a cost of at most $305.00, also with "
+        "the multi-leg tick and off each leg's tick, at a cost of at most $310.00, also with "
         "each leg's quote moved against it by its bid-ask width, at least a cent"
     )
     assert (
@@ -848,7 +849,8 @@ def test_the_schedule_spread_sends_three_oh_five_on_its_own_deep_legs_and_answer
     assert sent_legs(sent) == {spx_url(i) for i in FINAL_GATE_SPX_DEEP_IDS}
     screen = ran.lines[ran.lines.index(f"step: {SCHEDULE}") :]
     screen = screen[: screen.index(SCREEN_CLOSE)]
-    assert "most it can cost: 305.000000" in screen
+    # Robinhood may re-price $3.05 to the legs' ten-cent tick: the hold may reach $3.10
+    assert "most it can cost: 310.000000" in screen
     assert "it is held for 30 seconds after it rests, then cancelled" in screen
     assert ran.outcome(SCHEDULE) == RESTED.format("yes")
     assert not ran.unanswered(SCHEDULE)
@@ -858,8 +860,8 @@ def test_the_schedule_spread_sends_three_oh_five_on_its_own_deep_legs_and_answer
 @pytest.mark.parametrize(
     ("cash", "sent"),
     [
-        pytest.param("305.00", True, id="settled-cash-covers-it"),
-        pytest.param("304.99", False, id="a-cent-short"),
+        pytest.param("310.00", True, id="settled-cash-covers-its-hold"),
+        pytest.param("309.99", False, id="a-cent-short"),
     ],
 )
 def test_the_schedule_spread_needs_settled_cash_for_its_whole_debit(
@@ -963,7 +965,7 @@ def test_deep_legs_over_the_schedule_cost_cap_pick_no_schedule_pair(
 
     assert ran.outcome(SCHEDULE) == (
         "skipped, no usable contract: no pair of the expiration prices a spread at $3.05 on "
-        "the multi-leg tick and off each leg's tick at most $305.00, also with each leg's "
+        "the multi-leg tick and off each leg's tick at most $310.00, also with each leg's "
         "quote moved against it by its bid-ask width, at least a cent"
     )
     assert placed(http, SCHEDULE) == []

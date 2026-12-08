@@ -32,11 +32,13 @@ from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import error_kind
 from tests.integration.final_gate.safeguards import (
-    SCHEDULE_PRICE,
+    OPTION_MULTIPLIER,
+    SCHEDULE_HELD_PRICE,
     TRADABLE,
     Quote,
     adverse_spread_quote,
     most_option,
+    most_spread,
     off_tick_spread_price,
     schedule_spread_price,
     spread_price,
@@ -60,9 +62,11 @@ MIN_BID: Final = Decimal("0.20")
 COST_CAP: Final = Decimal(100)
 """The most, in dollars, one picked contract may cost at its ask, multiplier included."""
 
-SCHEDULE_COST_CAP: Final = SCHEDULE_PRICE * 100
-"""The most, in dollars, the SPX spread at ``SCHEDULE_PRICE`` may cost: that price times a
-multiplier of 100. The one pick, and the one order, allowed above :data:`COST_CAP`."""
+SCHEDULE_COST_CAP: Final = SCHEDULE_HELD_PRICE * OPTION_MULTIPLIER
+"""The most, in dollars, the SPX spread at ``SCHEDULE_PRICE`` may cost: the price it may be
+re-priced to, ``SCHEDULE_HELD_PRICE``, times ``OPTION_MULTIPLIER``. A leg with a larger
+multiplier makes the spread cost more and refuses it. The one pick, and the one order, allowed
+above :data:`COST_CAP`."""
 
 OUT_OF_THE_MONEY_DELTA: Final = Decimal("0.5")
 """A call is out of the money when its delta is below this."""
@@ -256,7 +260,7 @@ def off_tick_pair(
         has_headroom = isinstance(moved, Decimal)
         if not isinstance(price, Decimal) or not has_headroom:
             return None
-        cost = most_option(price, Decimal(1), bought.result.option.trade_value_multiplier)
+        cost = most_spread(price, bought.result.option, sold.result.option, multileg)
         return price if cost <= COST_CAP else None
 
     return _narrowest_pair(found, net_price)
@@ -284,7 +288,7 @@ def schedule_price(
     price = schedule_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
     if isinstance(price, str):
         return price
-    most = most_option(price, Decimal(1), bought.trade_value_multiplier)
+    most = most_spread(price, bought, sold, multileg)
     return price if most <= SCHEDULE_COST_CAP else OVER_SCHEDULE_CAP
 
 
