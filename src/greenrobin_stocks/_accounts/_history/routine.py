@@ -1,48 +1,111 @@
-"""The portfolio-history routine and its URL.
+"""The portfolio-history routine, its URL and the chart's fixed query.
 
-The routine checks its arguments before its first request, resolves the account once and
-sends one request. It catches nothing, logs nothing and remembers nothing: a call without
-an account number reads the listing again.
+The routine checks its arguments' form before its first request, reads the account listing
+and matches the account against it, then reads the chart. It checks the answer's lines and
+its span list, and catches nothing, logs nothing and remembers nothing.
 """
 
-from greenrobin_stocks._accounts._history.arguments import check_history_arguments
-from greenrobin_stocks._accounts._history.models import PortfolioHistoricalSeries
-from greenrobin_stocks._accounts._selection import resolve_account_number
-from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import request
+from collections.abc import Mapping
+from typing import Final
 
-HISTORICALS_URL = "https://api.robinhood.com/portfolios/historicals/"
+from greenrobin_stocks._accounts._history.arguments import check_history_arguments
+from greenrobin_stocks._accounts._history.models import (
+    PortfolioHistoricalSeries,
+    series_from_answer,
+)
+from greenrobin_stocks._accounts._selection import listed_account_number
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
+
+PERFORMANCE_URL = "https://bonfire.robinhood.com/portfolio/performance/"
+# The web app's query beside the span. The style and the currency are pinned, since an
+# account's saved chart settings could otherwise set them.
+CHART_QUERY: Final[Mapping[str, str]] = {
+    "chart_type": "historical_portfolio",
+    "include_all_hours": "true",
+    "chart_style": "PERFORMANCE",
+    "display_currency": "USD",
+}
 
 
 def portfolio_history(
-    state: ClientState,
-    *,
-    interval: object,
-    span: object,
-    bounds: object,
-    account_number: str | None,
+    state: ClientState, *, span: object, account_number: str | None
 ) -> Routine[PortfolioHistoricalSeries]:
-    """Read the portfolio history of the account asked for, or of the marked default.
+    """Read the portfolio performance chart of the account asked for, or of the marked default.
 
     Args:
         state: The client's state.
-        interval: The length of each data point; checked before anything is sent.
         span: How far back the history goes; checked before anything is sent.
-        bounds: Which hours the history covers; checked before anything is sent.
         account_number: The account's number, or ``None`` for the default account.
 
     Returns:
         The history.
 
     Raises:
-        ValueError: An argument outside its list, or a refused ``account_number``.
+        ValueError: ``span`` is outside its list, or ``account_number`` is refused.
         TypeError: ``account_number`` isn't a ``str``.
         DefaultAccountError: Without a number, none or several accounts are marked.
-        UnreadableFieldError: A value can't be read, or the default account has no number or
-            one that isn't ASCII letters and digits.
+        UnexpectedResponseError: A page of the account listing isn't a page of results,
+            or links off Robinhood's hosts; or the chart's answer isn't the chart's shape,
+            or its span list doesn't hold ``span``.
+        UnreadableFieldError: A value can't be read.
     """
-    params = check_history_arguments(interval, span, bounds)
-    number = yield from resolve_account_number(state, account_number)
-    answer = yield from request(state, "GET", f"{HISTORICALS_URL}{number}/", params=params)
-    return build(PortfolioHistoricalSeries, answer)
+    checked = check_history_arguments(span)
+    number = yield from listed_account_number(state, account_number)
+    url = f"{PERFORMANCE_URL}{number}/"
+    params = {"display_span": checked, **CHART_QUERY}
+    answer = yield from request(state, "GET", url, params=params)
+    if not isinstance(answer, dict):
+        raise _unexpected(url, answer, "the answer isn't an object")
+    series = series_from_answer(answer, _returns_points(url, answer))
+    listed = _listed_spans(series)
+    # In the reads so far, Robinhood answered a span it doesn't list with one day's chart and
+    # no error. With no span listed, the check is skipped on purpose: the history doesn't need
+    # the list, and raising would fail every call if Robinhood dropped it.
+    if listed and checked not in listed:
+        raise _unexpected(url, answer, "the span asked isn't listed")
+    return series
+
+
+def _listed_spans(series: PortfolioHistoricalSeries) -> list[str]:
+    """The spans the answer's span list names; none when the list is absent or names none."""
+    entries = series.spans.available_spans if series.spans else None
+    return [entry.query_value for entry in entries or () if entry.query_value is not None]
+
+
+def _returns_points(url: str, answer: dict[str, JSONValue]) -> list[JSONValue]:
+    """The points of the answer's one ``returns`` line, across its segments, in order.
+
+    Another line is skipped: the chart can hold more than one.
+
+    Raises:
+        UnexpectedResponseError: The answer has no list of object lines, no single
+            ``returns`` line, or a segment without a ``points`` list.
+    """
+    lines = answer.get("lines")
+    if not isinstance(lines, list):
+        raise _unexpected(url, answer, "no lines list")
+    if not all(isinstance(line, dict) for line in lines):
+        raise _unexpected(url, answer, "a line that isn't an object")
+    found = [
+        line for line in lines if isinstance(line, dict) and line.get("identifier") == "returns"
+    ]
+    if not found:
+        raise _unexpected(url, answer, "no returns line")
+    if len(found) > 1:
+        raise _unexpected(url, answer, "more than one returns line")
+    segments = found[0].get("segments")
+    if not isinstance(segments, list):
+        raise _unexpected(url, answer, "no segments list")
+    points: list[JSONValue] = []
+    for segment in segments:
+        listed = segment.get("points") if isinstance(segment, dict) else None
+        if not isinstance(listed, list):
+            raise _unexpected(url, answer, "a segment without a points list")
+        points.extend(listed)
+    return points
+
+
+def _unexpected(url: str, answer: JSONValue, detail: str) -> UnexpectedResponseError:
+    """The error for an unexpected chart answer, with the answer as ``body``."""
+    return UnexpectedResponseError(method="GET", url=url, body=answer, detail=detail)

@@ -1,0 +1,549 @@
+{
+  "id": "0a1b2c3d-0000-4000-8000-000000000034",
+  "account_number": "910000001",
+  "display_span": "week",
+  "chart_type": "historical_portfolio",
+  "chart_style": "PERFORMANCE",
+  "display_currency": "USD",
+  "include_all_hours": true,
+  "is_for_widget": false,
+  "is_privacy_enabled": false,
+  "is_smoothing_enabled": null,
+  "page_direction": "synthetic",
+  "benchmark_ids": "",
+  "performance_baseline": null,
+  "title": null,
+  "weight": null,
+  "x_axis": null,
+  "y_axis": null,
+  "fills": [],
+  "line_ordering": [],
+  "legend_data": {},
+  "default_display": {
+    "label": {
+      "value": "Past week",
+      "color": {
+        "light": "#000000",
+        "dark": "#FFFFFF"
+      },
+      "text_style": null
+    },
+    "primary_value": {
+      "value": "$12340.00",
+      "color": {
+        "light": "#000000",
+        "dark": "#FFFFFF"
+      },
+      "text_style": null
+    },
+    "secondary_value": {
+      "main": {
+        "value": "$0.00",
+        "icon": "up",
+        "color": {
+          "light": "#000000",
+          "dark": "#FFFFFF"
+        },
+        "gradient_color": null
+      },
+      "description": null,
+      "string_format": null,
+      "trailing_icon": null
+    },
+    "secondary_label": null,
+    "tertiary_label": null,
+    "tertiary_value": null,
+    "quaternary_label": null,
+    "quaternary_value": null,
+    "action": null,
+    "price_chart_data": {
+      "dollar_value": {
+        "amount": "12340.000005",
+        "currency_code": "USD",
+        "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+      },
+      "dollar_value_for_return": {
+        "amount": "340.000005",
+        "currency_code": "USD",
+        "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+      },
+      "dollar_value_for_rate_of_return": {
+        "amount": "12340.000005",
+        "currency_code": "USD",
+        "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+      }
+    }
+  },
+  "lines": [
+    {
+      "identifier": "returns",
+      "direction": "up",
+      "is_primary": true,
+      "draw_animation": null,
+      "segments": [
+        {
+          "points": [
+            {
+              "timestamp": 1764000000.0,
+              "x": 0.0,
+              "y": 0.25,
+              "cursor_data": {
+                "label": {
+                  "value": "10:00 AM ET",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "primary_value": {
+                  "value": "$12345.67",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "secondary_value": {
+                  "main": {
+                    "value": "$0.00",
+                    "icon": "up",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    },
+                    "gradient_color": null
+                  },
+                  "description": null,
+                  "string_format": null,
+                  "trailing_icon": null
+                },
+                "secondary_label": null,
+                "tertiary_label": null,
+                "tertiary_value": null,
+                "quaternary_label": null,
+                "quaternary_value": null,
+                "action": null,
+                "price_chart_data": {
+                  "dollar_value": {
+                    "amount": "12345.678901",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_return": {
+                    "amount": "345.678901",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_rate_of_return": {
+                    "amount": "12345.678901",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  }
+                }
+              }
+            },
+            {
+              "timestamp": 1764003600.0,
+              "x": 0.125,
+              "y": 0.5,
+              "cursor_data": {
+                "label": {
+                  "value": "10:00 AM ET",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "primary_value": {
+                  "value": "$12350.01",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "secondary_value": {
+                  "main": {
+                    "value": "$0.00",
+                    "icon": "up",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    },
+                    "gradient_color": null
+                  },
+                  "description": null,
+                  "string_format": null,
+                  "trailing_icon": null
+                },
+                "secondary_label": null,
+                "tertiary_label": null,
+                "tertiary_value": null,
+                "quaternary_label": null,
+                "quaternary_value": null,
+                "action": null,
+                "price_chart_data": {
+                  "dollar_value": {
+                    "amount": "12350.010002",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_return": {
+                    "amount": "350.010002",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_rate_of_return": {
+                    "amount": "12350.010002",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  }
+                }
+              }
+            },
+            {
+              "timestamp": 1764007200.0,
+              "x": 0.25,
+              "y": 0.375,
+              "cursor_data": {
+                "label": {
+                  "value": "10:00 AM ET",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "primary_value": {
+                  "value": "$12347.50",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "secondary_value": {
+                  "main": {
+                    "value": "$0.00",
+                    "icon": "up",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    },
+                    "gradient_color": null
+                  },
+                  "description": null,
+                  "string_format": null,
+                  "trailing_icon": null
+                },
+                "secondary_label": null,
+                "tertiary_label": null,
+                "tertiary_value": null,
+                "quaternary_label": null,
+                "quaternary_value": null,
+                "action": null,
+                "price_chart_data": {
+                  "dollar_value": {
+                    "amount": "12347.500003",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_return": {
+                    "amount": "347.500003",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_rate_of_return": {
+                    "amount": "12347.500003",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  }
+                }
+              }
+            }
+          ],
+          "styles": {
+            "default": {
+              "color": {
+                "light": "#000000",
+                "dark": "#FFFFFF"
+              },
+              "gradient_color": null,
+              "line_type": {
+                "cap_style": "round",
+                "stroke_width": 2.0,
+                "type": "solid"
+              },
+              "opacity": 1.0
+            },
+            "active": {
+              "color": {
+                "light": "#000000",
+                "dark": "#FFFFFF"
+              },
+              "gradient_color": null,
+              "line_type": {
+                "cap_style": "round",
+                "stroke_width": 2.0,
+                "type": "solid"
+              },
+              "opacity": 1.0
+            },
+            "inactive": {
+              "color": {
+                "light": "#000000",
+                "dark": "#FFFFFF"
+              },
+              "gradient_color": null,
+              "line_type": {
+                "cap_style": "round",
+                "stroke_width": 2.0,
+                "type": "solid"
+              },
+              "opacity": 1.0
+            }
+          }
+        },
+        {
+          "points": [
+            {
+              "timestamp": 1764086400.0,
+              "x": 0.625,
+              "y": 1.0,
+              "cursor_data": {
+                "label": {
+                  "value": "10:00 AM ET",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "primary_value": {
+                  "value": "$12360.25",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "secondary_value": {
+                  "main": {
+                    "value": "$0.00",
+                    "icon": "up",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    },
+                    "gradient_color": null
+                  },
+                  "description": null,
+                  "string_format": null,
+                  "trailing_icon": null
+                },
+                "secondary_label": null,
+                "tertiary_label": null,
+                "tertiary_value": null,
+                "quaternary_label": null,
+                "quaternary_value": null,
+                "action": null,
+                "price_chart_data": {
+                  "dollar_value": {
+                    "amount": "12360.250004",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_return": {
+                    "amount": "360.250004",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_rate_of_return": {
+                    "amount": "12360.250004",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  }
+                }
+              }
+            },
+            {
+              "timestamp": 1764090000.0,
+              "x": 1.0,
+              "y": 0.0,
+              "cursor_data": {
+                "label": {
+                  "value": "10:00 AM ET",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "primary_value": {
+                  "value": "$12340.00",
+                  "color": {
+                    "light": "#000000",
+                    "dark": "#FFFFFF"
+                  },
+                  "text_style": null
+                },
+                "secondary_value": {
+                  "main": {
+                    "value": "$0.00",
+                    "icon": "up",
+                    "color": {
+                      "light": "#000000",
+                      "dark": "#FFFFFF"
+                    },
+                    "gradient_color": null
+                  },
+                  "description": null,
+                  "string_format": null,
+                  "trailing_icon": null
+                },
+                "secondary_label": null,
+                "tertiary_label": null,
+                "tertiary_value": null,
+                "quaternary_label": null,
+                "quaternary_value": null,
+                "action": null,
+                "price_chart_data": {
+                  "dollar_value": {
+                    "amount": "12340.000005",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_return": {
+                    "amount": "340.000005",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  },
+                  "dollar_value_for_rate_of_return": {
+                    "amount": "12340.000005",
+                    "currency_code": "USD",
+                    "currency_id": "0a1b2c3d-0000-4000-8000-0000000000aa"
+                  }
+                }
+              }
+            }
+          ],
+          "styles": {
+            "default": {
+              "color": {
+                "light": "#000000",
+                "dark": "#FFFFFF"
+              },
+              "gradient_color": null,
+              "line_type": {
+                "cap_style": "round",
+                "stroke_width": 2.0,
+                "type": "solid"
+              },
+              "opacity": 1.0
+            },
+            "active": {
+              "color": {
+                "light": "#000000",
+                "dark": "#FFFFFF"
+              },
+              "gradient_color": null,
+              "line_type": {
+                "cap_style": "round",
+                "stroke_width": 2.0,
+                "type": "solid"
+              },
+              "opacity": 1.0
+            },
+            "inactive": {
+              "color": {
+                "light": "#000000",
+                "dark": "#FFFFFF"
+              },
+              "gradient_color": null,
+              "line_type": {
+                "cap_style": "round",
+                "stroke_width": 2.0,
+                "type": "solid"
+              },
+              "opacity": 1.0
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "overlays": [
+    {
+      "sdui_component_type": "synthetic",
+      "current_platform": null,
+      "skip_compatibility_check": null,
+      "content": [
+        {
+          "content": {
+            "sdui_component_type": "synthetic",
+            "id": "synthetic",
+            "color": {
+              "light": "#000000",
+              "dark": "#FFFFFF"
+            },
+            "size": 8.0,
+            "pulse_duration": 1.0,
+            "pulse_frequency": "synthetic",
+            "pulse_scale": 2.0,
+            "current_platform": null,
+            "skip_compatibility_check": null
+          },
+          "position": {
+            "horizontal_edge": "trailing",
+            "vertical_edge": "top",
+            "x": 1.0,
+            "y": 0.0
+          },
+          "size": null
+        }
+      ]
+    }
+  ],
+  "spans": {
+    "available_spans": [
+      {
+        "query_value": "day",
+        "display_value": "1D",
+        "has_blinking_dot": true
+      },
+      {
+        "query_value": "week",
+        "display_value": "1W",
+        "has_blinking_dot": false
+      },
+      {
+        "query_value": "month",
+        "display_value": "1M",
+        "has_blinking_dot": false
+      },
+      {
+        "query_value": "3month",
+        "display_value": "3M",
+        "has_blinking_dot": false
+      },
+      {
+        "query_value": "ytd",
+        "display_value": "YTD",
+        "has_blinking_dot": false
+      },
+      {
+        "query_value": "year",
+        "display_value": "1Y",
+        "has_blinking_dot": false
+      },
+      {
+        "query_value": "all",
+        "display_value": "ALL",
+        "has_blinking_dot": false
+      }
+    ],
+    "default_selected_index": 1
+  }
+}

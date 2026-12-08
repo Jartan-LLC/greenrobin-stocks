@@ -32,6 +32,9 @@ from greenrobin_stocks._accounts._selection.operations import (
     list_account_entries as list_account_entries,
 )
 from greenrobin_stocks._accounts._selection.operations import list_accounts as list_accounts
+from greenrobin_stocks._accounts._selection.operations import (
+    listed_account_number as listed_account_number,
+)
 from greenrobin_stocks._accounts._selection.operations import read_account as read_account
 from greenrobin_stocks._accounts._selection.operations import read_portfolio as read_portfolio
 from greenrobin_stocks._accounts._selection.operations import (
@@ -47,6 +50,7 @@ from greenrobin_stocks._accounts._selection.rules import (
     check_account_number as check_account_number,
 )
 from greenrobin_stocks._accounts._selection.rules import default_account as default_account
+from greenrobin_stocks._accounts._selection.rules import listed_entries as listed_entries
 
 # Ordered, not sorted: the models, then the exception.
 __all__: list[str] = [  # noqa: RUF022

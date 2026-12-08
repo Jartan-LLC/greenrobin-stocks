@@ -11,10 +11,18 @@ from unittest.mock import call, create_autospec
 
 import pytest
 
-from greenrobin_stocks import Client, Dividend, OptionOrder, StockOrder, StockPosition
+from greenrobin_stocks import (
+    Client,
+    Dividend,
+    OptionOrder,
+    PortfolioHistoricalSeries,
+    StockOrder,
+    StockPosition,
+)
+from greenrobin_stocks._accounts._history.models import series_from_answer
 from greenrobin_stocks._models.model import build
 from tests.integration.cases import accounts, option_orders, stock_orders
-from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase, Registry
+from tests.integration.registry import CaseContext, Kind, NeverCall, Noted, ReadCase, Registry
 
 pytestmark = pytest.mark.unit
 
@@ -74,6 +82,36 @@ _CROSS_MODULE = {
     ("get_selected_tax_lots", "find_stock_orders"),
 }
 
+_AMOUNTS = ("dollar_value", "dollar_value_for_return", "dollar_value_for_rate_of_return")
+_POINT_FIELDS = ("timestamp", "x", "y", *_AMOUNTS)
+# Planted in every synthetic point, so a counts line holding a value would show it.
+_PLANTED_AMOUNT = "98765.4321"
+_FIRST_SECONDS = 1764000000
+
+
+def _point(seconds: int) -> dict[str, Any]:
+    """A synthetic chart point at ``seconds``, every point field holding a value."""
+    money = {"amount": _PLANTED_AMOUNT, "currency_code": "USD", "currency_id": "synthetic"}
+    return {
+        "timestamp": seconds,
+        "x": 0.5,
+        "y": 0.5,
+        "cursor_data": {"price_chart_data": {name: dict(money) for name in _AMOUNTS}},
+    }
+
+
+def _series(
+    points: list[Any] | None = None, spans: tuple[str, ...] = ("day", "week")
+) -> PortfolioHistoricalSeries:
+    """A synthetic history: three hourly points unless ``points`` is given, listing ``spans``."""
+    if points is None:
+        points = [_point(_FIRST_SECONDS + 3600 * hour) for hour in range(3)]
+    answer: dict[str, Any] = {
+        "spans": {"available_spans": [{"query_value": span} for span in spans]}
+    }
+    return series_from_answer(answer, points)
+
+
 _MONEY = {"deposit_funds_to_robinhood_account", "withdraw_funds_to_bank_account"}
 _ACCOUNT_EDITS = {
     "unlink_bank_account",
@@ -107,6 +145,8 @@ def _ids(
 
 def _run(case: ReadCase, source_value: object, tmp_path: Any) -> tuple[Any, object]:
     client = create_autospec(Client, instance=True)
+    # The history case checks its points, which a stand-in's return value doesn't hold.
+    client.get_historical_portfolio.return_value = _series()
     value = case.call(CaseContext(client, source_value, tmp_path))
     return client, value
 
@@ -130,7 +170,8 @@ def test_each_case_calls_exactly_its_method_once(
         assert case.source is None
         expected = _ARGUMENTS.get(case.method, getattr(call, case.method)())
     assert client.method_calls == [expected]
-    assert value is getattr(client, case.method).return_value
+    returned = value.value if isinstance(value, Noted) else value
+    assert returned is getattr(client, case.method).return_value
 
 
 @pytest.mark.parametrize("method", sorted(_SOURCED))
@@ -199,3 +240,81 @@ def test_these_modules_form_a_registry() -> None:
 
     # THEN no method is declared twice and every source resolves inside them
     assert {c.method for c in built.cases} >= set(_SOURCED)
+
+
+# The portfolio history's counts line and its checks
+
+
+def _history_case() -> ReadCase:
+    return next(case for case in accounts.CASES if case.method == "get_historical_portfolio")
+
+
+def _run_history(series: PortfolioHistoricalSeries, tmp_path: Any) -> object:
+    client = create_autospec(Client, instance=True)
+    client.get_historical_portfolio.return_value = series
+    return _history_case().call(CaseContext(client, None, tmp_path))
+
+
+def test_the_history_case_notes_how_many_points_hold_each_field(tmp_path: Any) -> None:
+    # GIVEN a history whose three points hold every field
+    series = _series()
+
+    # WHEN its case runs
+    noted = _run_history(series, tmp_path)
+
+    # THEN it returns the series with one counts line holding no value read
+    assert isinstance(noted, Noted)
+    assert noted.value is series
+    assert noted.lines == (
+        "get_historical_portfolio: points 3; timestamp 3, x 3, y 3, dollar_value 3, "
+        "dollar_value_for_return 3, dollar_value_for_rate_of_return 3",
+    )
+    assert _PLANTED_AMOUNT not in noted.lines[0]
+    assert str(_FIRST_SECONDS)[:4] not in noted.lines[0]
+
+
+@pytest.mark.parametrize("name", _POINT_FIELDS)
+def test_a_point_field_fewer_points_hold_fails_the_history_case_naming_it(
+    name: str, tmp_path: Any
+) -> None:
+    # GIVEN a history whose last point lacks one field
+    points = [_point(_FIRST_SECONDS + 3600 * hour) for hour in range(3)]
+    if name in _AMOUNTS:
+        points[2]["cursor_data"]["price_chart_data"][name]["amount"] = None
+    else:
+        del points[2][name]
+
+    # THEN its case raises, naming that field only
+    with pytest.raises(accounts.PointFieldMissingError) as raised:
+        _run_history(_series(points), tmp_path)
+    assert str(raised.value) == name
+
+
+@pytest.mark.parametrize("spans", [("day", "month"), ()], ids=["without-week", "empty"])
+def test_a_span_list_without_week_fails_the_history_case_apart_from_the_point_fields(
+    spans: tuple[str, ...], tmp_path: Any
+) -> None:
+    # GIVEN a history whose points hold every field but whose span list lacks week
+    series = _series(spans=spans)
+
+    # THEN its case raises the span-list error, not the point-field one
+    with pytest.raises(accounts.SpanNotListedError) as raised:
+        _run_history(series, tmp_path)
+    assert not isinstance(raised.value, accounts.PointFieldMissingError)
+
+
+def test_a_history_without_points_fails_its_case(tmp_path: Any) -> None:
+    with pytest.raises(accounts.NoPointsError):
+        _run_history(_series([]), tmp_path)
+
+
+@pytest.mark.parametrize("step", [0, -3600], ids=["repeated", "earlier"])
+def test_timestamps_that_dont_strictly_increase_fail_the_history_case(
+    step: int, tmp_path: Any
+) -> None:
+    # GIVEN a history whose last point is at or before the one it follows
+    points = [_point(_FIRST_SECONDS), _point(_FIRST_SECONDS + 3600)]
+    points.append(_point(_FIRST_SECONDS + 3600 + step))
+
+    with pytest.raises(accounts.PointOrderError):
+        _run_history(_series(points), tmp_path)

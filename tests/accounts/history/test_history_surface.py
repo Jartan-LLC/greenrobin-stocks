@@ -13,8 +13,11 @@ import greenrobin_stocks
 from greenrobin_stocks import (
     AsyncClient,
     Client,
-    PortfolioHistoricalBar,
+    PortfolioHistoricalAmount,
+    PortfolioHistoricalPoint,
     PortfolioHistoricalSeries,
+    PortfolioHistoricalSpan,
+    PortfolioHistoricalSpanSet,
 )
 from greenrobin_stocks._accounts import AsyncMethods as SlotAsyncMethods
 from greenrobin_stocks._accounts import SyncMethods as SlotSyncMethods
@@ -24,27 +27,46 @@ from tests.accounts.reference_support import method_text
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.convention import assert_follows_convention
+from tests.docstring_raises import entries, raised
 from tests.harness import HarnessRun
 
 pytestmark = pytest.mark.unit
 
-EXPORTS = ["PortfolioHistoricalSeries", "PortfolioHistoricalBar"]
-INTERVALS = ("5minute", "10minute", "hour", "day", "week")
-SPANS = ("day", "week", "month", "3month", "year", "5year", "all")
-BOUNDS = ("regular", "extended", "trading")
-# The names arguments.py and routine.py define, none of which the root binds.
+EXPORTS = [
+    "PortfolioHistoricalSeries",
+    "PortfolioHistoricalPoint",
+    "PortfolioHistoricalAmount",
+    "PortfolioHistoricalSpanSet",
+    "PortfolioHistoricalSpan",
+]
+MODELS = [
+    PortfolioHistoricalSeries,
+    PortfolioHistoricalPoint,
+    PortfolioHistoricalAmount,
+    PortfolioHistoricalSpanSet,
+    PortfolioHistoricalSpan,
+]
+SPANS = ("day", "week", "month", "3month", "ytd", "year", "all")
+# The names arguments.py, routine.py and the models module define, none of which the root binds.
 INNER_NAMES = (
-    "Interval",
     "Span",
-    "Bounds",
-    "INTERVALS",
     "SPANS",
-    "BOUNDS",
-    "DAY_ONLY_BOUNDS",
     "check_history_arguments",
-    "HISTORICALS_URL",
+    "PERFORMANCE_URL",
+    "CHART_QUERY",
     "portfolio_history",
+    "read_epoch_seconds",
+    "series_from_answer",
 )
+RAISES = {
+    "ValueError",
+    "TypeError",
+    "DefaultAccountError",
+    "RequestFailedError",
+    "UnexpectedResponseError",
+    "UnreadableFieldError",
+    "LoginRequiredError",
+}
 ALLOWED_IMPORTS = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
@@ -87,9 +109,9 @@ def test_the_models_are_exported_adjacent_in_order():
     names = greenrobin_stocks.__all__
     start = names.index("PortfolioHistoricalSeries")
 
-    assert names[start : start + 2] == EXPORTS
-    assert greenrobin_stocks.PortfolioHistoricalSeries is _history.PortfolioHistoricalSeries
-    assert greenrobin_stocks.PortfolioHistoricalBar is _history.PortfolioHistoricalBar
+    assert names[start : start + len(EXPORTS)] == EXPORTS
+    for name in EXPORTS:
+        assert getattr(greenrobin_stocks, name) is getattr(_history, name), name
 
 
 # The convention and the signature
@@ -107,20 +129,12 @@ def test_the_signature_is_keyword_only_with_its_defaults_and_literals(
     signature = inspect.signature(cls.get_historical_portfolio, eval_str=True)
     parameters = signature.parameters
 
-    assert list(parameters) == ["self", "interval", "span", "bounds", "account_number"]
-    for name in ("interval", "span", "bounds", "account_number"):
+    assert list(parameters) == ["self", "span", "account_number"]
+    for name in ("span", "account_number"):
         assert parameters[name].kind is inspect.Parameter.KEYWORD_ONLY, name
-    assert [parameters[name].default for name in list(parameters)[1:]] == [
-        "hour",
-        "week",
-        "regular",
-        None,
-    ]
-    assert "info" not in parameters
+    assert [parameters[name].default for name in list(parameters)[1:]] == ["week", None]
     assert signature.return_annotation is PortfolioHistoricalSeries
-    assert typing.get_args(parameters["interval"].annotation) == INTERVALS
     assert typing.get_args(parameters["span"].annotation) == SPANS
-    assert typing.get_args(parameters["bounds"].annotation) == BOUNDS
 
 
 def test_the_twins_share_one_signature_and_are_sync_and_coroutine():
@@ -144,11 +158,21 @@ def test_the_docstring_is_complete_and_lists_every_value():
 
     assert doc
     assert "{" not in doc
-    for value in (*INTERVALS, *SPANS, *BOUNDS):
+    for value in SPANS:
         assert f"``{value}``" in doc, value
 
 
-@pytest.mark.parametrize("model", [PortfolioHistoricalSeries, PortfolioHistoricalBar])
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_docstring_names_the_exceptions_it_raises(cls: type[Client | AsyncClient]):
+    assert {exception.__name__ for exception in raised(cls.get_historical_portfolio)} == RAISES
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_docstring_has_an_args_entry_per_parameter(cls: type[Client | AsyncClient]):
+    assert list(entries(cls.get_historical_portfolio, "Args")) == ["span", "account_number"]
+
+
+@pytest.mark.parametrize("model", MODELS)
 def test_each_model_docstring_has_an_attribute_entry_per_field(model: type):
     doc = inspect.getdoc(model) or ""
     attributes = doc.split("Attributes:", 1)[1]
@@ -168,7 +192,7 @@ SPHINX = pytest.mark.skipif(
 
 
 @SPHINX
-@pytest.mark.parametrize("model", [PortfolioHistoricalSeries, PortfolioHistoricalBar])
+@pytest.mark.parametrize("model", MODELS)
 def test_the_page_documents_each_model_and_its_fields(reference_page: dict[str, str], model: type):
     section = words(reference_page[f"greenrobin_stocks.{model.__name__}"])
 
@@ -188,7 +212,7 @@ def test_the_page_states_the_values_and_the_raises(
 
     assert "DefaultAccountError" in text
     assert "ValueError" in text
-    for value in (*INTERVALS, *SPANS, *BOUNDS):
+    for value in SPANS:
         assert re.search(rf"(?<![\w]){re.escape(value)}(?![\w])", text), value
 
 

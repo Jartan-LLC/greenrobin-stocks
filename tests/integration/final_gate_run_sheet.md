@@ -46,14 +46,21 @@ step. `make check`, `make test` and `make test-integration` never run the tool.
 5. Start in regular hours. The extended session spans the regular one, so every session a run
    needs is then open. A step reached outside its session is skipped, apart from a round-trip
    sell, which stops the run.
-6. Check that Robinhood's historical-portfolio endpoint answers:
+6. Check that Robinhood's portfolio performance chart, which `get_historical_portfolio`
+   reads, answers:
 
    ```text
    make test-integration ARGS='tests/integration/test_live.py -k get_historical_portfolio'
    ```
 
-   It answered when the read passes with the line `get_historical_portfolio: fields <names>`.
-   A failure prints `get_historical_portfolio: <exception type> <status>` instead.
+   It answered when the read passes with the line `get_historical_portfolio: fields <names>`,
+   followed by `get_historical_portfolio: points <N>; <field> <count>, …`, how many of the
+   points hold each point field. A failure prints
+   `get_historical_portfolio: <exception type> <status>` instead. The case also fails by
+   itself, with `no status`: `NoPointsError` when the history has no points,
+   `PointFieldMissingError` when fewer points hold a point field than there are points,
+   `SpanNotListedError` when the chart's span list doesn't list `week`, and `PointOrderError`
+   when the timestamps don't strictly increase.
 7. On a re-run after a transfer was sent, decline its screen, or leave the transfers out with
    `--only`. The confirmation screen lists the $1 transfers made today.
 

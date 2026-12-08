@@ -68,7 +68,8 @@ Read the rules for the calls your code makes.
   [Pass numbers as str, Decimal or int](#pass-numbers-as-str-decimal-or-int).
 - **Accounts**:
   [Name the account where the default account isn't the one you mean](#name-the-account-where-the-default-account-isnt-the-one-you-mean),
-  [Read holdings and account profiles as models of one account](#read-holdings-and-account-profiles-as-models-of-one-account).
+  [Read holdings and account profiles as models of one account](#read-holdings-and-account-profiles-as-models-of-one-account),
+  [Read the portfolio history from its points](#read-the-portfolio-history-from-its-points).
 - **Stock and option orders**:
   [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again),
   [Pass gtc to keep an order open after the close](#pass-gtc-to-keep-an-order-open-after-the-close),
@@ -486,9 +487,10 @@ orders = rh.find_stock_orders(symbol="AAPL", quantity="1")
   blank `start_date` raises `ValueError`: to read the whole history, as `start_date=""` did in
   3.4.0, leave it out.
 - **Historicals.** An interval, span or bounds outside the accepted values raises `ValueError` in
-  `get_stock_historicals`, `get_historical_portfolio`, `get_crypto_historicals` and
-  `get_option_historicals`, and so do extended or trading bounds without `span="day"` in the
-  first two.
+  `get_stock_historicals`, `get_crypto_historicals` and `get_option_historicals`, and so do
+  extended or trading bounds without `span="day"` in `get_stock_historicals` and
+  `get_crypto_historicals`. A `span` outside the values `get_historical_portfolio` takes raises
+  `ValueError` too.
 - **URLs.** `get_instrument_by_url`, `get_name_by_url` and `get_symbol_by_url` take only an https
   instrument URL on a Robinhood host, and `download_document` only an https URL on
   `robinhood.com` or a subdomain.
@@ -599,6 +601,59 @@ buying_power = rh.load_account_profile().buying_power
 - `get_dividends_by_instrument(instrument, dividend_data)` takes the `Dividend` models
   `rh.get_dividends()` returns and sends no request.
 - The investment profile's net-worth and income ranges are text, as Robinhood sends them.
+
+### Read the portfolio history from its points
+
+`get_historical_portfolio` reads Robinhood's portfolio performance chart. It takes `span` and
+`account_number` only, and its series holds `points`, each a `PortfolioHistoricalPoint`, instead
+of `equity_historicals`. Each amount on a point is a `PortfolioHistoricalAmount`: read its
+`.amount`.
+
+Find:
+
+```python
+history = rh.get_historical_portfolio(interval="hour", span="week", bounds="regular")
+equities = [float(bar["close_equity"]) for bar in history["equity_historicals"]]
+previous_close = float(history["previous_close_equity"])
+```
+
+Write:
+
+```python
+history = rh.get_historical_portfolio(span="week")
+equities = [point.dollar_value.amount for point in history.points]
+previous_close = rh.load_portfolio_profile().equity_previous_close
+```
+
+- Where you read these keys of 3.4.0's answer, read instead:
+  - `equity_historicals`: `points`.
+  - `span`: `display_span`, Robinhood's echo of the span asked.
+  - `previous_close_equity`: `load_portfolio_profile(account_number=…).equity_previous_close`,
+    for the same account.
+  - `adjusted_previous_close_equity`:
+    `load_portfolio_profile(account_number=…).adjusted_equity_previous_close`, for the same
+    account.
+  - `total_return`: the last point's `dollar_value_for_return.amount`, Robinhood's return.
+    [Limitations](project:limitations.md#portfolio-history) says how it compared with the
+    equity and the previous close in the reads so far.
+  - A bar's `begins_at`: the point's `timestamp`. Whether it marks the start of an interval, as
+    `begins_at` did, is unknown.
+  - A bar's `close_equity`: the point's `dollar_value.amount`, one equity per point.
+  - `interval`, `bounds`, `open_time`, `open_equity`, `adjusted_open_equity`, and a bar's
+    `open_equity`, `adjusted_open_equity`, `adjusted_close_equity`, `net_return`,
+    `open_market_value`, `close_market_value` and `session`: no counterpart. The chart's first
+    point is `points[0]`; in the reads so far, on `day` it was about midnight New York time, not
+    the open. The change between two points is the difference of their `dollar_value.amount`,
+    and in the reads so far `dollar_value` was the account's equity, cash included, not the
+    market value of its positions.
+- `span` takes `day`, `week`, `month`, `3month`, `ytd`, `year` and `all`. `5year` raises
+  `ValueError` before any request: in the reads so far, Robinhood answered it with one day's
+  chart.
+- 3.4.0's default `bounds="regular"` asked for regular hours. In the reads so far, the `day`
+  and `week` histories held points outside the regular session, overnight included. To keep
+  regular hours, keep the points from 09:30 to 16:00 New York time. On a half day the market
+  closes at 13:00; `get_market_hours(market, date).closes_at` gives each day's close.
+- `timestamp` is an aware `datetime` in UTC.
 
 ### Look before sending an order or transfer again
 
@@ -1258,8 +1313,14 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_fundamentals`, argument `info`: removed; read the field as an attribute of the
   `Fundamentals` models it returns.
 - `get_fundamentals`, argument `inputSymbols`: renamed to `input_symbols`.
+- `get_historical_portfolio`, argument `bounds`: removed; drop it. The query the method sends
+  the chart, the web app's, has no bounds; see
+  [Read the portfolio history from its points](#read-the-portfolio-history-from-its-points).
 - `get_historical_portfolio`, argument `info`: removed; read the field as an attribute of the
   `PortfolioHistoricalSeries` it returns.
+- `get_historical_portfolio`, argument `interval`: removed; drop it. The query the method sends
+  the chart, the web app's, has no interval; in the reads so far, the chart set its own for
+  each span.
 - `get_instrument_by_url`, argument `info`: removed; read the field as an attribute of the
   `StockInstrument` it returns.
 - `get_instruments_by_symbols`, argument `info`: removed; read the field as an attribute of the
