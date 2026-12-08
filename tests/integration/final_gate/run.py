@@ -65,7 +65,7 @@ from tests.integration.final_gate.confirmation import (
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSection
 from tests.integration.final_gate.deposit import run_deposit
-from tests.integration.final_gate.gate import Armed, Declined, Gate
+from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
 from tests.integration.final_gate.internal_transfer import (
     NO_SECOND_ACCOUNT,
     SecondAccount,
@@ -1000,12 +1000,10 @@ class _Run:
             raise self._record_failure(
                 step,
                 exc,
-                possibly_open=window is not None
-                and window.approved is not None
-                and not sent_nothing(exc),
+                possibly_open=window_approved(window) and not sent_nothing(exc),
             ) from None
         except BaseException:
-            if window is None or window.approved is None:
+            if not window_approved(window):
                 self._write([step_line(step.name, NOT_SENT)])
             raise
         self.mark_open(step)

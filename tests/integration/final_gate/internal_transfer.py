@@ -26,7 +26,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Armed, Declined
+from tests.integration.final_gate.gate import Armed, Declined, window_approved
 from tests.integration.final_gate.output import (
     DECLINED,
     GateAccount,
@@ -178,7 +178,7 @@ def run_internal_transfer(
                 AMOUNT, from_account_number=account.number, to_account_number=to.number
             )
     except Declined:
-        return Transferred(DECLINED_AFTER_PRE_CREATE if _approved(window) else DECLINED)
+        return Transferred(DECLINED_AFTER_PRE_CREATE if window_approved(window) else DECLINED)
     except FullLoginRequiredError:
         raise
     except Exception as exc:
@@ -200,14 +200,9 @@ def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Trans
     if is_refusal(exc):
         outcome = Outcome(f"rejected, {error_with_body_keys(exc)}", Ran.UNANSWERED)
         return Transferred(outcome, reason_line(exc, account))
-    if not _approved(window):
+    if not window_approved(window):
         return Transferred(skipped(f"not sent, {error_with_body_keys(exc)}"))
     return Transferred(Outcome(f"unconfirmed, {error_with_body_keys(exc)}", Ran.UNCONFIRMED))
-
-
-def _approved(window: Armed | None) -> bool:
-    """Whether the window let a request out: from then on the transfer may have been made."""
-    return window is not None and window.approved is not None
 
 
 def _read_back(

@@ -47,7 +47,7 @@ from greenrobin_stocks._request import SigningInput
 from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Armed, Declined, Gate
+from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
 from tests.integration.final_gate.output import (
     DECLINED,
     CancelledBy,
@@ -464,7 +464,7 @@ class CryptoTradingApiSection:
         except Exception as exc:
             # The pair read and the library's checks come before the screen: only an approved
             # request can have gone out.
-            if window is None or window.approved is None:
+            if not window_approved(window):
                 return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
             if not sent_nothing(exc):
                 self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")

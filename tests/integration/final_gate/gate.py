@@ -74,6 +74,14 @@ class Armed:
         return self.given[0] if self.given else None
 
 
+def window_approved(window: Armed | None) -> bool:
+    """Whether ``window`` let a request out: from then on what it guards may have been sent.
+
+    ``None`` is a window that was never opened, as when the step raised before ``with`` bound it.
+    """
+    return window is not None and window.approved is not None
+
+
 @dataclass(frozen=True)
 class _Cancelling:
     order_id: str

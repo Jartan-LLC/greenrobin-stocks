@@ -25,7 +25,7 @@ from typing import Final, Generic, NoReturn, Protocol, TypeVar
 
 from greenrobin_stocks import Client, FullLoginRequiredError, UnknownWatchlistError, Watchlist
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Armed, Declined, Gate
+from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
 from tests.integration.final_gate.output import (
     DECLINED,
     Ending,
@@ -255,8 +255,7 @@ class WatchlistSection:
         except Exception as exc:
             # Only a write the owner approved can have gone out; a by-name lookup that
             # raises comes before the gate's screen.
-            approved = window is not None and window.approved is not None
-            return _Failed(exc, sent=approved and not sent_nothing(exc))
+            return _Failed(exc, sent=window_approved(window) and not sent_nothing(exc))
 
     def _failure(self, failure: _Failed, *, undo: Callable[[], None] | None = None) -> str:
         """Word a failed write's outcome; a 4xx refusal ends the step by ``refused``."""
