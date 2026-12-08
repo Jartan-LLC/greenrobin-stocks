@@ -120,7 +120,7 @@ def test_no_holdings_give_an_empty_list(client: Client, http: HttpMock):
     assert keyed(client).get_crypto_api_holdings() == []
 
 
-def test_a_refused_later_page_raises_and_returns_no_part_of_the_list(
+def test_a_refused_later_page_raises_request_refused_with_its_status(
     client: Client, http: HttpMock
 ):
     serve_first_page(http, [holding("BTC", "1", "1")], PAGE_2)

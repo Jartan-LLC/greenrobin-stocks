@@ -152,8 +152,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     get the keys.
   - Account, trading pairs and holdings: `get_crypto_api_account`,
     `get_crypto_api_trading_pairs`, `get_crypto_api_trading_pairs_by_symbols` and
-    `get_crypto_api_holdings`. `get_crypto_api_holdings` reads the holdings through the API's v2
-    endpoint, on the account the keys belong to.
+    `get_crypto_api_holdings`. The holdings read goes through the API's v2 endpoint, on the
+    account the keys belong to.
   - Prices: `get_crypto_api_best_bid_ask` and `get_crypto_api_estimated_price`.
   - Orders: `order_crypto_api_market`, `order_crypto_api_limit`, `order_crypto_api_stop_loss`
     and `order_crypto_api_stop_limit`. Market orders go by quantity, the others by quantity or
