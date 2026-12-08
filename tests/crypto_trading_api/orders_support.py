@@ -1,9 +1,12 @@
-"""Shared fixtures of the official-API order tests: synthetic v1 shapes and request checks.
+"""Shared fixtures of the official-API order tests: synthetic order shapes and request checks.
 
 Holds no test. The pair is ``DOGE-USD``, whose ``quote_increment`` of ``0.000001`` allows a
 sub-$1 price and whose ``asset_increment`` is ``1``. Every id is a made-up UUID and no
-account number is real. Numbers v1 gives as JSON numbers keep at most 15
+account number is real. Numbers Robinhood gives as JSON numbers keep at most 15
 significant digits, since a JSON number decodes as a float.
+
+The paths are literals, not the library's constants: an order is placed on v1, and read,
+listed and cancelled on v2, on the account number the account read gives.
 """
 
 import json
@@ -14,8 +17,7 @@ import pytest
 
 from greenrobin_stocks import Client
 from greenrobin_stocks._crypto_trading_api import order_calls
-from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
-from greenrobin_stocks._crypto_trading_api.reads import TRADING_PAIRS_PATH
+from greenrobin_stocks._crypto_trading_api.reads import ACCOUNT_PATH, TRADING_PAIRS_PATH
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
@@ -29,13 +31,20 @@ from tests.request.test_request_json import TOO_DEEP
 SYMBOL = "DOGE-USD"
 PAIRS_URL = OFFICIAL_HOST + TRADING_PAIRS_PATH
 PAIR_READ_PATH = f"{TRADING_PAIRS_PATH}?symbol={SYMBOL}"
-ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
+PLACEMENT_PATH = "/api/v1/crypto/trading/orders/"
+PLACEMENT_URL = OFFICIAL_HOST + PLACEMENT_PATH
+ORDERS = "/api/v2/crypto/trading/orders/"
+ORDERS_URL = OFFICIAL_HOST + ORDERS
+ACCOUNT_URL = OFFICIAL_HOST + ACCOUNT_PATH
 CLIENT_ORDER_ID = "aaaaaaaa-0000-4000-8000-000000000001"
 ORDER_ID = "bbbbbbbb-0000-4000-8000-000000000001"
 ACCOUNT_NUMBER = "synthetic-account-0001"
-# 2xx cancel answers that are neither JSON nor v1's text/plain sentence, as a gateway or
-# proxy might send them: (Content-Type, body).
-NOT_V1_TEXT = [
+# The query every v2 order read carries, and the account read each order call sends first.
+ON_ACCOUNT = {"account_number": ACCOUNT_NUMBER}
+ACCOUNT_READ = ("GET", ACCOUNT_PATH)
+# 2xx cancel answers that are neither JSON nor text/plain, as a gateway or proxy might send
+# them: (Content-Type, body).
+NOT_TEXT = [
     pytest.param("text/html", "<html><body>Maintenance</body></html>", id="html"),
     pytest.param("application/json", '{"detail": ', id="truncated-json"),
     pytest.param("application/json", TOO_DEEP, id="nested-too-deep"),
@@ -49,6 +58,28 @@ UNREADABLE_FIELDS = [
     pytest.param({"average_price": "synthetic"}, id="decimal"),
     pytest.param({"created_at": "synthetic"}, id="timestamp"),
 ]
+
+
+def account(**fields: Any) -> dict[str, Any]:
+    """The synthetic v1 crypto account the keys belong to; ``fields`` replace keys."""
+    answer = {
+        "account_number": ACCOUNT_NUMBER,
+        "status": "active",
+        "buying_power": "100.00",
+        "buying_power_currency": "USD",
+    }
+    answer.update(fields)
+    return answer
+
+
+def serve_account(http: HttpMock, **reply: Any) -> None:
+    """Answer the account read with ``account()``, or with ``reply``'s keywords when given."""
+    http.get(ACCOUNT_URL, **(reply or {"json": account()}))
+
+
+def on_account(path: str) -> str:
+    """``path`` with the account number's query, as a v2 order read sends it."""
+    return f"{path}?account_number={ACCOUNT_NUMBER}"
 
 
 def doge_pair(**fields: Any) -> dict[str, Any]:
@@ -68,12 +99,12 @@ def doge_pair(**fields: Any) -> dict[str, Any]:
 
 
 def page(results: list[Any], next_link: str | None = None) -> dict[str, Any]:
-    """One v1 page of ``results``."""
+    """One page of ``results``."""
     return {"next": next_link, "previous": None, "results": results}
 
 
 def order(**fields: Any) -> dict[str, Any]:
-    """A synthetic v1 order, open, with one fill; ``fields`` replace keys."""
+    """A synthetic order, open, with one fill; ``fields`` replace keys."""
     answer = {
         "id": ORDER_ID,
         "account_number": ACCOUNT_NUMBER,

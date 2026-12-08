@@ -117,8 +117,9 @@ such as one that isn't JSON or a page without its `results` list; the reference 
 cases. `status` and `body` hold that answer when there is one. It points to a change on
 Robinhood's side: report it with the method and URL from the message.
 
-From a cancel, it means the cancel may have been accepted. Read the order back before cancelling
-again, with the order lookup of its kind:
+From a cancel's POST, it means the cancel may have been accepted. From one of the reads
+`cancel_crypto_api_order` sends before its POST, it means nothing was cancelled. Read the order
+back before cancelling again, with the order lookup of its kind:
 
 - after `cancel_stock_order`, `cancel_option_order` or `cancel_crypto_order`, with
   [`get_stock_order_info`](project:#greenrobin_stocks.Client.get_stock_order_info),
@@ -175,7 +176,9 @@ have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order); 
 `get_all_open_stock_orders` or `get_all_open_option_orders` here: they reach back only about 365
 days, while a cancel-all reads the whole order history. For a crypto cancel-all, the open orders
 cover the whole history: read `get_all_open_crypto_orders` or `get_all_open_crypto_api_orders` to
-see what is left. For an order `cancel_all_crypto_api_orders` couldn't read,
+see what is left. An order `cancel_all_crypto_api_orders` counted as cancelled may still read open
+for a few seconds, so read again after a moment. For an order `cancel_all_crypto_api_orders`
+couldn't read,
 [A crypto cancel-all leaves an unreadable order](project:troubleshooting.md#a-crypto-cancel-all-leaves-an-unreadable-order)
 shows how to find it.
 
@@ -414,7 +417,8 @@ the client and the machine's clock, then call again.
 
 Raised by a cancel in `cancel_all_crypto_api_orders`, it stops the run: the orders cancelled
 before it stay cancelled, the cancels left aren't sent, and a note on it counts the orders
-cancelled, failed and not attempted. Read the open orders again to see what is left.
+cancelled, failed and not attempted. An order counted as cancelled before the stop may still read
+open for a few seconds: read the open orders again after a moment.
 
 ### CryptoApiPairUnusableError
 
@@ -434,8 +438,8 @@ failure: `except RequestTimeoutError` still catches a timeout, and one
 `except CryptoApiOrderSentError` catches them all.
 
 Before placing the order again, look for its `client_order_id` among the orders
-`get_all_crypto_api_orders()` returns. Do this after a 401 or a 4xx refusal too: the library
-takes those as the order not placed, but no live run has checked this
+`get_all_crypto_api_orders(symbol=...)` returns for its pair. Do this after a 401 or a 4xx refusal
+too: the library takes those as the order not placed, but no live run has checked this
 ([Limitations](project:limitations.md#the-official-crypto-trading-api) lists it), and an
 intermediary's 4xx after the order reached Robinhood isn't ruled out.
 
@@ -445,8 +449,9 @@ gone out. To find the order then:
 
 - give the placement your own `client_order_id`, keep it, and look for it the same way;
 - without one, note an aware `datetime` before the placement, read
-  `get_all_crypto_api_orders(created_at_start=...)` from it, and look for an order with the same
-  symbol, side and amount.
+  `get_all_crypto_api_orders(symbol=..., created_at_start=...)` from it, and look for an order
+  with the same symbol, side and amount; that list includes the orders placed in the Robinhood
+  app or through the library's other crypto order methods.
 
 ### CryptoApiOrderRefusedError
 

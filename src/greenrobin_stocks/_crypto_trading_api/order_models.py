@@ -1,11 +1,11 @@
-"""The official Crypto Trading API's order models: the v1 order, field for field.
+"""The official Crypto Trading API's order models: the order as v1 places it and v2 lists it.
 
-Each model keeps the field names Robinhood's v1 order uses. Numbers read as ``Decimal``:
-exactly when Robinhood sends a string, and through a float when it sends a JSON number, so
-rounded past about 15 significant digits. A side, a type or a state reads as the text
-Robinhood sent, since an order in a state this library doesn't know still counts as open.
-Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``, and
-``.raw`` holds the answer as received.
+Each model keeps the field names Robinhood's order uses. Numbers read as ``Decimal``: exactly
+when Robinhood sends a string, and through a float when it sends a JSON number, so rounded past
+about 15 significant digits. A side, a type or a state reads as the text Robinhood sent, since
+an order in a state this library doesn't know still counts as open. Every field is ``None``
+when Robinhood leaves it out, sends ``null`` or sends ``""``, and ``.raw`` holds the answer as
+received.
 """
 
 from datetime import datetime
@@ -22,7 +22,7 @@ from greenrobin_stocks._models.base import (
 
 
 class CryptoApiOrderExecution(Model):
-    """One fill of an official-API crypto order.
+    """One fill of a crypto order as the official Crypto Trading API returns it.
 
     A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
     read through a float, so a value with more than about 15 significant digits is rounded.
@@ -39,7 +39,7 @@ class CryptoApiOrderExecution(Model):
 
 
 class CryptoApiOrderConfig(Model):
-    """The settings of an official-API crypto order's kind, as its configuration gives them.
+    """The settings of a crypto order's kind, as the official Crypto Trading API returns them.
 
     The order holds one configuration, under its kind's name; each kind gives only the
     fields it takes.
@@ -63,10 +63,13 @@ class CryptoApiOrderConfig(Model):
 
 
 class CryptoApiOrder(Model):
-    """One crypto order placed through the official Crypto Trading API.
+    """One crypto order as the official Crypto Trading API returns it.
 
     A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
     read through a float, so a value with more than about 15 significant digits is rounded.
+    Robinhood's ``fee_charged``, ``estimated_fee_remaining``, ``tax_withheld_amount`` and
+    ``estimated_tax_withholding_amount_remaining`` aren't attributes: read them from ``.raw``
+    when the answer holds them.
 
     Attributes:
         id: The order's id, as text.
@@ -78,9 +81,6 @@ class CryptoApiOrder(Model):
         state: The order's state, as text, such as ``"open"`` or ``"filled"``.
         average_price: The average fill price, a ``Decimal``.
         filled_asset_quantity: The quantity filled so far, a ``Decimal``.
-        tax_withheld_amount: The tax withheld from a sale, a ``Decimal``.
-        estimated_tax_withholding_amount_remaining: The tax still to withhold from a sale,
-            a ``Decimal``.
         created_at: When the order was placed, a timezone-aware timestamp.
         updated_at: When the order last changed, a timezone-aware timestamp.
         executions: The order's fills, each a ``CryptoApiOrderExecution``.
@@ -99,8 +99,6 @@ class CryptoApiOrder(Model):
     state: str | None = text_field()
     average_price: Decimal | None = number_field()
     filled_asset_quantity: Decimal | None = number_field()
-    tax_withheld_amount: Decimal | None = number_field()
-    estimated_tax_withholding_amount_remaining: Decimal | None = number_field()
     created_at: datetime | None = timestamp_field()
     updated_at: datetime | None = timestamp_field()
     executions: list[CryptoApiOrderExecution] | None = model_list_field(CryptoApiOrderExecution)

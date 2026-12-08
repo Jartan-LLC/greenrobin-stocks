@@ -16,8 +16,10 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import (
     AsyncClient,
+    CancelAllError,
     Client,
     ConnectionFailedError,
+    CryptoApiKeysMissingError,
     CryptoApiKeysRefusedError,
     CryptoApiOrder,
     CryptoApiOrderConfig,
@@ -31,10 +33,12 @@ from greenrobin_stocks import (
     CryptoApiOrderUnexpectedResponseError,
     CryptoApiPairUnusableError,
     GreenrobinStocksError,
+    IncompleteResponseError,
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
     UnexpectedResponseError,
+    UnreadableFieldError,
     _crypto_trading_api,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
@@ -44,12 +48,15 @@ from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.crypto_trading_api.orders_support import (
     ORDERS_URL,
+    PLACEMENT_URL,
     SYMBOL,
     keyed,
     order,
+    page,
+    serve_account,
     serve_pair,
 )
-from tests.docstring_raises import entries, text_at
+from tests.docstring_raises import entries, raised, text_at
 
 pytestmark = pytest.mark.unit
 
@@ -185,29 +192,36 @@ def test_each_method_follows_the_convention(cls: type[Client] | type[AsyncClient
 
 def test_a_client_never_logged_in_places_with_keys(logged_out_client: Client, http: HttpMock):
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order())
 
     placed = keyed(logged_out_client).order_crypto_api_limit(SYMBOL, "100", "buy", "0.123400")
 
     assert isinstance(placed, CryptoApiOrder)
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "answer"),
-    [
-        ("get_all_crypto_api_orders", "", {"next": None, "results": []}),
-        ("cancel_crypto_api_order", "synthetic-order-1/cancel/", {}),
-    ],
-)
+# Each call: the method, its order request's path after the orders path, the answer, and how
+# many requests it sends.
+LOGGED_OUT_CALLS = [
+    pytest.param(("get_all_crypto_api_orders", "", page([]), 2), id="list"),
+    pytest.param(
+        ("cancel_crypto_api_order", "synthetic-order-1/cancel/", "synthetic", 3), id="cancel"
+    ),
+]
+
+
+@pytest.mark.parametrize("case", LOGGED_OUT_CALLS)
 def test_a_client_never_logged_in_reads_and_cancels_with_keys(
-    logged_out_client: Client, http: HttpMock, method: str, path: str, answer: object
+    logged_out_client: Client, http: HttpMock, case: tuple[str, str, object, int]
 ):
+    method, path, answer, sent = case
+    serve_account(http)
+    http.get(f"{ORDERS_URL}synthetic-order-1/", json=order(id="synthetic-order-1"))
     http.add("GET" if not path else "POST", ORDERS_URL + path, json=answer)
     arguments = ("synthetic-order-1",) if path else ()
 
     getattr(keyed(logged_out_client), method)(*arguments)
 
-    assert len(http.calls) == 1
+    assert len(http.calls) == sent
 
 
 def test_the_slot_composes_the_order_mixins():
@@ -272,7 +286,8 @@ def test_no_module_level_name_of_the_orders_is_a_removed_name(module: str):
 # A placement's may-have-been-placed warning: where to look before placing the order again.
 MAY_HAVE_BEEN_PLACED = (
     "after a failure, look for the exception's ``client_order_id`` in "
-    "``get_all_crypto_api_orders()`` before placing the order again."
+    "``get_all_crypto_api_orders(symbol=...)``, with the pair's symbol, before placing the "
+    "order again."
 )
 # Each cancel's warnings that a cancel may have been accepted, by where each stands: anywhere in
 # the docstring, or in one Raises entry.
@@ -340,9 +355,16 @@ REFUSED_BEFORE_SENDING: dict[str, dict[str, tuple[str, ...]]] = {
         "TypeError": (NOTHING_SENT,),
         "ValueError": (NOTHING_SENT,),
         "CryptoApiKeysMissingError": (NOTHING_SENT,),
+        "CryptoApiKeysRefusedError": (", and no cancel is sent,",),
+        "IncompleteResponseError": (NO_CANCEL_SENT,),
+        "RequestRefusedError": (", and no cancel is sent;", "may have been accepted"),
+        "UnexpectedResponseError": (", and no cancel is sent;", "may have been accepted"),
+        "RequestTimeoutError": (", and no cancel is sent;", "may have been accepted"),
+        "ConnectionFailedError": (", and no cancel is sent;", "may have been accepted"),
     },
     "cancel_all_crypto_api_orders": {
         "UnexpectedResponseError": (NO_CANCEL_SENT,),
+        "IncompleteResponseError": (NO_CANCEL_SENT,),
         "CryptoApiKeysMissingError": (NOTHING_SENT,),
         "CryptoApiKeysRefusedError": ("on the read, and no cancel is sent,",),
         "RequestRefusedError": (NO_CANCEL_SENT,),
@@ -359,6 +381,33 @@ def test_each_raises_entry_says_what_was_sent(cls: type[Client] | type[AsyncClie
 
     for error, sentences in REFUSED_BEFORE_SENDING[name].items():
         assert re.search(".*".join(map(re.escape, sentences)), found[error]), error
+
+
+# The exceptions each order read and cancel names in its Raises, exactly.
+READ_ERRORS = {
+    CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
+    IncompleteResponseError,
+    RequestRefusedError,
+    UnexpectedResponseError,
+    RequestTimeoutError,
+    ConnectionFailedError,
+}
+RAISED: dict[str, set[type[BaseException]]] = {
+    "get_all_crypto_api_orders": {TypeError, ValueError, UnreadableFieldError, *READ_ERRORS},
+    "get_all_open_crypto_api_orders": {UnreadableFieldError, *READ_ERRORS},
+    "get_crypto_api_order_info": {TypeError, ValueError, UnreadableFieldError, *READ_ERRORS},
+    "cancel_crypto_api_order": {TypeError, ValueError, *READ_ERRORS},
+    "cancel_all_crypto_api_orders": {CancelAllError, *READ_ERRORS},
+}
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", RAISED)
+def test_each_order_read_and_cancel_names_exactly_its_exceptions(
+    cls: type[Client] | type[AsyncClient], name: str
+):
+    assert raised(getattr(cls, name)) == RAISED[name]
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

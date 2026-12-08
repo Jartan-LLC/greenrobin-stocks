@@ -73,15 +73,28 @@ FIXED: dict[str, tuple[object, ...]] = {
     "get_crypto_api_estimated_price": ("BTC-USD", "1", "ask"),
 }
 REFUSED_TEXT = "An API credential matching the passed in api key was not found."
+TRADABLE = "tradable"
+# A tradable pair quoted in BTC, an untradable USD pair listed before the tradable one, and a
+# tradable USD pair without a symbol.
 PAIRS = [
     build(
-        CryptoApiTradingPair, {"symbol": "ETH-BTC", "quote_code": "BTC", "min_order_size": "0.01"}
+        CryptoApiTradingPair,
+        {"symbol": "ETH-BTC", "quote_code": "BTC", "min_order_size": "0.01", "status": TRADABLE},
     ),
     build(
         CryptoApiTradingPair,
-        {"symbol": "BTC-USD", "quote_code": "USD", "min_order_size": "0.000001000"},
+        {"symbol": "DAI-USD", "quote_code": "USD", "min_order_size": "1", "status": "untradable"},
     ),
-    build(CryptoApiTradingPair, {"symbol": None, "quote_code": "USD"}),
+    build(
+        CryptoApiTradingPair,
+        {
+            "symbol": "BTC-USD",
+            "quote_code": "USD",
+            "min_order_size": "0.000001000",
+            "status": TRADABLE,
+        },
+    ),
+    build(CryptoApiTradingPair, {"symbol": None, "quote_code": "USD", "status": TRADABLE}),
 ]
 
 
@@ -163,11 +176,19 @@ def test_owner_mode_calls_the_read_once_and_returns_its_answer(method: str, tmp_
     assert_no_key_written(client)
 
 
-@pytest.mark.parametrize(
-    "method", ["get_crypto_api_trading_pairs_by_symbols", "get_crypto_api_best_bid_ask"]
-)
-def test_owner_mode_reads_every_source_pair_by_its_symbol(method: str, tmp_path: Path):
+def test_owner_mode_reads_every_source_pair_by_its_symbol(tmp_path: Path):
     client = stand_in()
+    method = "get_crypto_api_trading_pairs_by_symbols"
+
+    value = own_case(method).call(CaseContext(client, PAIRS, tmp_path))
+
+    getattr(client, method).assert_called_once_with(["ETH-BTC", "DAI-USD", "BTC-USD"])
+    assert value is getattr(client, method).return_value
+
+
+def test_owner_mode_reads_the_best_bid_ask_of_the_tradable_pairs_only(tmp_path: Path):
+    client = stand_in()
+    method = "get_crypto_api_best_bid_ask"
 
     value = own_case(method).call(CaseContext(client, PAIRS, tmp_path))
 
@@ -175,7 +196,9 @@ def test_owner_mode_reads_every_source_pair_by_its_symbol(method: str, tmp_path:
     assert value is getattr(client, method).return_value
 
 
-def test_owner_mode_estimates_the_first_usd_pair_at_its_minimum_order_size(tmp_path: Path):
+def test_owner_mode_estimates_the_first_tradable_usd_pair_at_its_minimum_order_size(
+    tmp_path: Path,
+):
     client = stand_in()
 
     own_case("get_crypto_api_estimated_price").call(CaseContext(client, PAIRS, tmp_path))
@@ -189,14 +212,20 @@ def test_owner_mode_estimates_the_first_usd_pair_at_its_minimum_order_size(tmp_p
     "pairs",
     [
         pytest.param(PAIRS[:1], id="no-usd-pair"),
-        pytest.param(PAIRS[2:], id="usd-pair-without-symbol"),
+        pytest.param(PAIRS[:2], id="no-tradable-usd-pair"),
+        pytest.param(PAIRS[3:], id="usd-pair-without-symbol"),
         pytest.param(
-            [build(CryptoApiTradingPair, {"symbol": "BTC-USD", "quote_code": "USD"})],
+            [
+                build(
+                    CryptoApiTradingPair,
+                    {"symbol": "BTC-USD", "quote_code": "USD", "status": TRADABLE},
+                )
+            ],
             id="usd-pair-without-minimum",
         ),
     ],
 )
-def test_owner_mode_without_a_usable_usd_pair_fails_the_estimate(
+def test_owner_mode_without_a_usable_tradable_usd_pair_fails_the_estimate(
     pairs: list[CryptoApiTradingPair], tmp_path: Path
 ):
     client = stand_in()

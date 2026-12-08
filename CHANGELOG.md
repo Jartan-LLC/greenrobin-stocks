@@ -133,8 +133,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   stream ended) or `QuoteStreamTimeoutError` (150 seconds of silence), both `QuoteStreamError`,
   subscribe again.
 - The official Crypto Trading API on both clients (#86). Its requests are signed with API keys
-  and need no app login. Built from Robinhood's published request and answer shapes and not yet
-  confirmed against Robinhood ([limitations]).
+  and need no app login. The account, pairs, prices and the library's placement were checked
+  live against Robinhood. The order list, by-id read and cancels were checked live only through
+  calls made directly to Robinhood's v2 endpoints. The rest is built from Robinhood's published
+  request and answer shapes ([limitations]).
   - Keys: `set_crypto_api_keys`, and `save_crypto_api_keys`/`load_crypto_api_keys` with a
     private key file (0600) beside the session file. The [authentication guide] says how to
     get the keys.
@@ -151,8 +153,11 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     `client_order_id` to know it whatever interrupts the call.
   - Order list and cancels: `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
     `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.
-    Cancel-all goes on after a failed cancel and raises `CancelAllError` when any open order
-    was not cancelled; [Error handling] gives the cases that stop it.
+    They read and cancel through the API's v2 order endpoints, which also list the orders placed
+    in the Robinhood app or through the library's other crypto order methods:
+    `cancel_all_crypto_api_orders` tries to cancel those too. Cancel-all goes on after a failed
+    cancel and raises `CancelAllError` when any open order was not cancelled; [Error handling]
+    gives the cases that stop it.
   - Numbers in these models are `Decimal`, but one Robinhood sends as a JSON number, rather
     than a string, is read through a float, so a value with more than about 15 significant
     digits is rounded.
@@ -229,8 +234,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   option, `NoTradableChainError` for a symbol without an option chain,
   `UnknownCryptoPairError`, `UnknownMarketError`, `UnknownWatchlistError` or
   `AmbiguousWatchlistError`. A read for several symbols gives an `UnknownSymbol` entry in the
-  place of each symbol Robinhood doesn't know, in the order asked, instead of dropping it. A
-  search that filters, such as the `find_options_*` methods, returns `[]` when nothing matches.
+  place of each symbol Robinhood doesn't know, in the order asked, instead of dropping it; the
+  official Crypto Trading API's symbol reads are the exception, since Robinhood refuses the
+  whole request for a symbol it doesn't list, which raises `RequestRefusedError`. A search that
+  filters, such as the `find_options_*` methods, returns `[]` when nothing matches.
 - Breaking: arguments are checked before anything is sent. A number sent to Robinhood (a
   price, quantity, amount, strike or trail) takes a `Decimal`, a `str` or an `int`; a `float`
   or a `bool` raises `TypeError` saying how to pass it, and zero or a negative number raises

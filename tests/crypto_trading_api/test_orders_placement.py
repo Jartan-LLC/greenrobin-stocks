@@ -15,12 +15,12 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api import order_calls
-from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     CLIENT_ORDER_ID,
-    ORDERS_URL,
     PAIR_READ_PATH,
+    PLACEMENT_PATH,
+    PLACEMENT_URL,
     SYMBOL,
     assert_signed_request,
     compact,
@@ -145,7 +145,7 @@ def test_each_branch_sends_the_pair_read_then_one_exact_signed_post(
     side, place, order_type, config = branch
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, json=order(type=order_type))
+    http.post(PLACEMENT_URL, status=201, json=order(type=order_type))
 
     placed = place(keyed(client))
 
@@ -162,7 +162,7 @@ def test_each_branch_sends_the_pair_read_then_one_exact_signed_post(
         "type": order_type,
         f"{order_type}_order_config": config,
     }
-    assert (post.method, raw_path(post), post.content) == ("POST", ORDERS_PATH, compact(body))
+    assert (post.method, raw_path(post), post.content) == ("POST", PLACEMENT_PATH, compact(body))
     for request in (pair_read, post):
         assert_signed_request(request, harness_run.clock.now())
     assert isinstance(placed, CryptoApiOrder)
@@ -188,7 +188,7 @@ def test_a_dollar_amount_is_sent_as_given_and_no_quantity_is_computed(
     client: Client, http: HttpMock, place: Place
 ):
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order())
 
     place(keyed(client))
 
@@ -211,7 +211,7 @@ def test_a_stop_order_given_no_time_in_force_is_sent_good_till_cancelled(
     client: Client, http: HttpMock, place: Place
 ):
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order())
 
     place(keyed(client))
 
@@ -254,7 +254,7 @@ def test_a_stop_order_sends_each_time_in_force_lower_cased(
     sent: str,
 ):
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order())
 
     place(keyed(client), given)
 
@@ -288,7 +288,7 @@ def test_a_given_client_order_id_is_sent_as_given_and_none_is_made(
 ):
     monkeypatch.setattr(order_calls, "new_client_order_id", no_fresh_id)
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, json=order(client_order_id=GIVEN_ID))
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=GIVEN_ID))
 
     placed = place(keyed(client))
 

@@ -20,13 +20,14 @@ from greenrobin_stocks import (
     CryptoApiKeysMissingError,
     CryptoApiOrder,
     CryptoApiPairUnusableError,
+    RequestRefusedError,
     UnknownCryptoPairError,
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
-    ORDERS_URL,
     PAIR_READ_PATH,
     PAIRS_URL,
+    PLACEMENT_URL,
     SYMBOL,
     keyed,
     methods_sent,
@@ -394,7 +395,7 @@ def test_a_dollar_amount_off_the_quote_increment_is_sent_as_given(
     client: Client, http: HttpMock, method: str
 ):
     serve_pair(http, quote_increment="0.000001")
-    http.post(ORDERS_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order())
 
     placer(method, quantity_or_price="12.3400001", amount_in="price")(keyed(client))
 
@@ -404,7 +405,8 @@ def test_a_dollar_amount_off_the_quote_increment_is_sent_as_given(
     assert config["quote_amount"] == "12.3400001"
 
 
-# An unknown symbol, and an increment that can't be used
+# An unknown symbol, left out of the pair read's answer or refused by it, and an increment that
+# can't be used
 
 
 @pytest.mark.parametrize("method", DEFAULTS)
@@ -417,6 +419,65 @@ def test_an_unknown_pair_raises_naming_the_symbol_as_given_and_sends_no_post(
         placer(method, symbol=" doge-usd ")(keyed(client))
 
     assert (raised.value.symbol, raised.value.crypto_id) == (" doge-usd ", None)
+    assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
+
+
+# The pair read's refusal of a symbol Robinhood doesn't list, shaped as it answers one: a 400
+# validation error on ``symbol``, whose detail (synthetic here) doesn't name the symbol.
+SYMBOL_REFUSED = {
+    "type": "validation_error",
+    "errors": [{"attr": "symbol", "detail": "synthetic detail"}],
+}
+
+
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_a_pair_read_refused_for_the_symbol_raises_unknown_pair_chained_and_sends_no_post(
+    client: Client, http: HttpMock, method: str
+):
+    http.get(PAIRS_URL, query={"symbol": SYMBOL}, status=400, json=SYMBOL_REFUSED)
+
+    with pytest.raises(UnknownCryptoPairError) as raised:
+        placer(method, symbol=" doge-usd ")(keyed(client))
+
+    assert (raised.value.symbol, raised.value.crypto_id) == (" doge-usd ", None)
+    cause = raised.value.__cause__
+    assert isinstance(cause, RequestRefusedError)
+    assert (cause.status, cause.body) == (400, SYMBOL_REFUSED)
+    assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        pytest.param(
+            400,
+            {"type": "validation_error", "errors": [{"attr": "side", "detail": "x"}]},
+            id="another-attr",
+        ),
+        pytest.param(
+            400,
+            {"type": "client_error", "errors": [{"attr": "symbol", "detail": "x"}]},
+            id="another-type",
+        ),
+        pytest.param(400, {"type": "validation_error", "errors": 5}, id="errors-not-a-list"),
+        pytest.param(
+            400, {"type": "validation_error", "errors": ["symbol"]}, id="error-not-an-object"
+        ),
+        pytest.param(400, ["symbol"], id="body-not-an-object"),
+        pytest.param(404, SYMBOL_REFUSED, id="404"),
+        pytest.param(500, SYMBOL_REFUSED, id="500"),
+    ],
+)
+def test_any_other_refusal_of_the_pair_read_stays_refused_and_sends_no_post(
+    client: Client, http: HttpMock, status: int, body: object
+):
+    http.get(PAIRS_URL, query={"symbol": SYMBOL}, status=status, json=body)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        placer("order_crypto_api_limit")(keyed(client))
+
+    assert type(raised.value) is RequestRefusedError
+    assert (raised.value.status, raised.value.body) == (status, body)
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
 
 
@@ -463,7 +524,7 @@ def test_a_dollar_amount_needs_the_quote_increment_not_the_asset_increment(
     client: Client, http: HttpMock
 ):
     serve_pair(http, asset_increment=None)
-    http.post(ORDERS_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order())
 
     placer("order_crypto_api_limit", quantity_or_price="12.340000", amount_in="price")(
         keyed(client)
@@ -474,7 +535,7 @@ def test_a_dollar_amount_needs_the_quote_increment_not_the_asset_increment(
 
 def test_a_market_order_needs_only_the_asset_increment(client: Client, http: HttpMock):
     serve_pair(http, quote_increment=None)
-    http.post(ORDERS_URL, status=201, json=order(type="market"))
+    http.post(PLACEMENT_URL, status=201, json=order(type="market"))
 
     placed = placer("order_crypto_api_market")(keyed(client))
 

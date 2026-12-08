@@ -36,15 +36,15 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._crypto_trading_api import order_calls
-from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
 from greenrobin_stocks._crypto_trading_api.order_errors import SENT_KINDS, sent_error
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     CLIENT_ORDER_ID,
-    ORDERS_URL,
     PAIR_READ_PATH,
     PAIRS_URL,
+    PLACEMENT_PATH,
+    PLACEMENT_URL,
     SYMBOL,
     TOO_DEEP,
     compact,
@@ -220,7 +220,7 @@ def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind
     reply, subclass, kind, status = failure
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, **reply)
+    http.post(PLACEMENT_URL, **reply)
 
     with pytest.raises(kind) as raised:
         place(keyed(client))
@@ -249,7 +249,7 @@ def test_a_success_answer_that_cant_be_read_as_an_order_keeps_its_status_and_bod
     reply, _, _, _ = failure
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, **reply)
+    http.post(PLACEMENT_URL, **reply)
 
     with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
         place(keyed(client))
@@ -304,7 +304,7 @@ def test_a_failure_after_the_post_keeps_every_attribute_of_the_kind_raised(
     reply, subclass, _, _ = failure
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, **reply)
+    http.post(PLACEMENT_URL, **reply)
     mapped: list[Exception] = []
 
     def recording(error: Exception, client_order_id: str) -> CryptoApiOrderSentError:
@@ -338,7 +338,7 @@ def test_a_failure_after_the_post_survives_pickle_and_copy_with_its_id(
     reply, subclass, _, _ = failure
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, **reply)
+    http.post(PLACEMENT_URL, **reply)
 
     with pytest.raises(subclass) as raised:
         place(keyed(client))
@@ -373,7 +373,7 @@ def test_a_sent_error_cannot_be_built_without_a_client_order_id():
 def test_a_failure_after_the_post_carries_a_given_client_order_id(client: Client, http: HttpMock):
     given = "cccccccc-0000-4000-8000-000000000001"
     serve_pair(http)
-    http.post(ORDERS_URL, body=httpx2.ReadTimeout("synthetic"))
+    http.post(PLACEMENT_URL, body=httpx2.ReadTimeout("synthetic"))
 
     with pytest.raises(CryptoApiOrderTimeoutError) as raised:
         keyed(client).order_crypto_api_limit(
@@ -390,7 +390,7 @@ def test_a_refusal_keeps_the_kinds_message_and_attributes(
 ):
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, status=429, json=REFUSAL, headers={"Retry-After": "2"})
+    http.post(PLACEMENT_URL, status=429, json=REFUSAL, headers={"Retry-After": "2"})
 
     with pytest.raises(CryptoApiOrderRetryLaterError) as raised:
         place(keyed(client))
@@ -412,7 +412,7 @@ def test_a_timeout_names_the_httpx2_class_and_not_the_id(
 ):
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, body=httpx2.ReadTimeout("synthetic"))
+    http.post(PLACEMENT_URL, body=httpx2.ReadTimeout("synthetic"))
 
     with pytest.raises(RequestTimeoutError) as raised:
         place(keyed(client))
@@ -427,7 +427,7 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
 ):
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, json=order(average_price="synthetic"))
+    http.post(PLACEMENT_URL, status=201, json=order(average_price="synthetic"))
 
     with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
         place(keyed(client))
@@ -445,7 +445,7 @@ def test_a_text_answer_says_the_order_may_have_been_placed(
 ):
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, body="synthetic order placed")
+    http.post(PLACEMENT_URL, status=201, body="synthetic order placed")
 
     with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
         place(keyed(client))
@@ -461,7 +461,7 @@ def test_a_success_answer_with_no_order_id_says_the_order_may_have_been_placed(
 ):
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, status=201, json=answer)
+    http.post(PLACEMENT_URL, status=201, json=answer)
 
     with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
         place(keyed(client))
@@ -478,7 +478,7 @@ def test_an_interrupt_after_the_post_propagates_unchanged_with_no_id(
 ):
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, body=KeyboardInterrupt())
+    http.post(PLACEMENT_URL, body=KeyboardInterrupt())
 
     with pytest.raises(KeyboardInterrupt) as raised:
         place(keyed(client))
@@ -499,7 +499,7 @@ def test_a_401_raises_the_keys_refused_subclass_with_the_id_and_no_resend(
 ):
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, status=401, **body)
+    http.post(PLACEMENT_URL, status=401, **body)
 
     with pytest.raises(CryptoApiKeysRefusedError) as raised:
         place(keyed(client))
@@ -584,7 +584,7 @@ def test_a_logged_in_client_sends_no_session_authorization_login_or_refresh(
     install_session_hook(harness_run.client._state, hook)
     assert harness_run.client._state.logged_in
     serve_pair(http)
-    http.post(ORDERS_URL, **answer)
+    http.post(PLACEMENT_URL, **answer)
 
     try:
         place(keyed(client))
@@ -626,11 +626,11 @@ def test_no_key_or_signature_leaks_from_a_failure_after_the_post(
 ):
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(ORDERS_URL, **reply)
+    http.post(PLACEMENT_URL, **reply)
     now = harness_run.clock.now()
     signatures = {
         signature(PAIR_READ_PATH, "GET", now),
-        signature(ORDERS_PATH, "POST", now, compact(BODY)),
+        signature(PLACEMENT_PATH, "POST", now, compact(BODY)),
     }
     planted = [segment for value in signatures for segment in signature_segments(value)]
     keyed(client)

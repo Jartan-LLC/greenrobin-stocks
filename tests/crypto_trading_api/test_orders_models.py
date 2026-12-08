@@ -1,6 +1,6 @@
-"""The order models, read from the v1 order shape.
+"""The order models, read from the order shape v1 places and v2 lists.
 
-Decimal strings keep every digit and trailing zero; the v1 order's JSON-number fields
+Decimal strings keep every digit and trailing zero; the order's JSON-number fields
 (``average_price``, ``filled_asset_quantity``) keep at most 15 significant digits here and
 are compared by value, since a JSON number decodes as a float.
 """
@@ -38,8 +38,6 @@ FIELDS = {
         "state",
         "average_price",
         "filled_asset_quantity",
-        "tax_withheld_amount",
-        "estimated_tax_withholding_amount_remaining",
         "created_at",
         "updated_at",
         "executions",
@@ -60,14 +58,39 @@ FIELDS = {
 
 
 @pytest.mark.parametrize("model", FIELDS, ids=lambda m: m.__name__)
-def test_each_model_declares_its_v1_fields(model: type[CryptoApiOrder]):
+def test_each_model_declares_its_fields(model: type[CryptoApiOrder]):
     assert set(declared_fields(model)) >= set(FIELDS[model])
+
+
+# The fee and tax values: v2 sends the fees as null, even on a filled order, and no answer has
+# held the tax fields, so none has a shape to type
+
+
+RAW_ONLY = (
+    "fee_charged",
+    "estimated_fee_remaining",
+    "tax_withheld_amount",
+    "estimated_tax_withholding_amount_remaining",
+)
+
+
+def test_the_fee_and_tax_values_are_no_attributes_and_stay_in_raw_as_sent():
+    sent = {
+        "fee_charged": None,
+        "estimated_fee_remaining": None,
+        "tax_withheld_amount": "0.050000",
+        "estimated_tax_withholding_amount_remaining": "synthetic",
+    }
+
+    read = build(CryptoApiOrder, order(**sent))
+
+    assert set(RAW_ONLY).isdisjoint(declared_fields(CryptoApiOrder))
+    assert not any(hasattr(read, name) for name in RAW_ONLY)
+    assert {name: read.raw[name] for name in RAW_ONLY} == sent
 
 
 def test_every_field_reads_its_kind():
     payload = order(
-        tax_withheld_amount="0.050000",
-        estimated_tax_withholding_amount_remaining="0.0100",
         stop_limit_order_config={
             "quote_amount": "12.340000",
             "limit_price": "0.123400",
@@ -87,9 +110,6 @@ def test_every_field_reads_its_kind():
     assert (read.side, read.type, read.state) == ("buy", "limit", "open")
     assert read.average_price == Decimal("0.1234")
     assert read.filled_asset_quantity == Decimal(25)
-    assert read.tax_withheld_amount is not None
-    assert read.tax_withheld_amount.as_tuple() == Decimal("0.050000").as_tuple()
-    assert str(read.estimated_tax_withholding_amount_remaining) == "0.0100"
     assert read.created_at == datetime(
         2026, 11, 19, 1, 2, 3, 456789, tzinfo=timezone(timedelta(hours=-4))
     )

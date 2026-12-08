@@ -1,7 +1,9 @@
 """The order list and the open orders on both clients.
 
-Every page is a signed GET to the v1 orders path; the filters go on the first page only, and
-later pages follow ``next`` as given. A failing page raises and returns nothing.
+The account is read first, for its number; then every page is a signed GET to the v2 orders
+path. The account number and the filters go on the first page only, and later pages follow
+``next`` as given, which carries them (live, the next link carries ``account_number``,
+``cursor`` and each filter). A failing page raises and returns nothing.
 """
 
 import datetime
@@ -23,24 +25,27 @@ from greenrobin_stocks._crypto_trading_api.order_calls import (
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
+    ACCOUNT_READ,
     ENDED_STATES,
+    ON_ACCOUNT,
+    ORDERS,
     ORDERS_URL,
     UNREADABLE_FIELDS,
     UNREADABLE_OPEN,
     assert_signed_request,
     keyed,
     methods_sent,
+    on_account,
     order,
     page,
+    serve_account,
 )
 from tests.harness import HarnessRun
 
 pytestmark = pytest.mark.unit
 
-ORDERS = "/api/v1/crypto/trading/orders/"
-PAGE_2 = f"{ORDERS_URL}?cursor=synthetic-c2"
-PAGE_3 = f"{ORDERS_URL}?cursor=synthetic-c3"
-NO_QUERY: dict[str, str] = {}
+PAGE_2 = f"{on_account(ORDERS_URL)}&cursor=synthetic-c2"
+PAGE_3 = f"{on_account(ORDERS_URL)}&cursor=synthetic-c3"
 
 
 def ids(orders: list[CryptoApiOrder]) -> list[str | None]:
@@ -53,7 +58,8 @@ def ids(orders: list[CryptoApiOrder]) -> list[str | None]:
 def test_every_order_from_three_pages_in_order(
     client: Client, harness_run: HarnessRun, http: HttpMock
 ):
-    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="o-1"), order(id="o-2")], PAGE_2))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order(id="o-1"), order(id="o-2")], PAGE_2))
     http.get(PAGE_2, json=page([order(id="o-3")], PAGE_3))
     http.get(PAGE_3, json=page([order(id="o-4", state="filled")]))
 
@@ -62,9 +68,10 @@ def test_every_order_from_three_pages_in_order(
     assert ids(orders) == ["o-1", "o-2", "o-3", "o-4"]
     assert all(isinstance(o, CryptoApiOrder) for o in orders)
     assert methods_sent(http) == [
-        ("GET", ORDERS),
-        ("GET", f"{ORDERS}?cursor=synthetic-c2"),
-        ("GET", f"{ORDERS}?cursor=synthetic-c3"),
+        ACCOUNT_READ,
+        ("GET", on_account(ORDERS)),
+        ("GET", f"{on_account(ORDERS)}&cursor=synthetic-c2"),
+        ("GET", f"{on_account(ORDERS)}&cursor=synthetic-c3"),
     ]
     for call in http.calls:
         assert call.request.content == b""
@@ -72,7 +79,8 @@ def test_every_order_from_three_pages_in_order(
 
 
 def test_no_orders_give_an_empty_list(client: Client, http: HttpMock):
-    http.get(ORDERS_URL, query=NO_QUERY, json=page([]))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([]))
 
     assert keyed(client).get_all_crypto_api_orders() == []
 
@@ -95,14 +103,15 @@ READS = [pytest.param(read_all, id="all"), pytest.param(read_open, id="open")]
 def test_a_failing_later_page_raises_and_returns_nothing(
     client: Client, http: HttpMock, read: Callable[[Client], object]
 ):
-    http.get(ORDERS_URL, query=NO_QUERY, json=page([order()], PAGE_2))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order()], PAGE_2))
     http.get(PAGE_2, status=500, json={"type": "server_error", "errors": []})
 
     with pytest.raises(RequestRefusedError) as raised:
         read(keyed(client))
 
     assert raised.value.status == 500
-    assert len(http.calls) == 2
+    assert len(http.calls) == 3
 
 
 @pytest.mark.parametrize("read", READS)
@@ -110,26 +119,28 @@ def test_a_failing_later_page_raises_and_returns_nothing(
 def test_a_later_page_without_results_raises(
     client: Client, http: HttpMock, read: Callable[[Client], object], answer: object
 ):
-    http.get(ORDERS_URL, query=NO_QUERY, json=page([order()], PAGE_2))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order()], PAGE_2))
     http.get(PAGE_2, json=answer)
 
     with pytest.raises(UnexpectedResponseError):
         read(keyed(client))
 
-    assert len(http.calls) == 2
+    assert len(http.calls) == 3
 
 
 @pytest.mark.parametrize("read", READS)
 def test_a_next_link_off_the_host_is_never_sent(
     client: Client, http: HttpMock, read: Callable[[Client], object]
 ):
-    off_host = "https://elsewhere.example.com/api/v1/crypto/trading/orders/?cursor=c2"
-    http.get(ORDERS_URL, query=NO_QUERY, json=page([order()], off_host))
+    off_host = "https://elsewhere.example.com/api/v2/crypto/trading/orders/?cursor=c2"
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order()], off_host))
 
     with pytest.raises(UnexpectedResponseError):
         read(keyed(client))
 
-    assert len(http.calls) == 1
+    assert len(http.calls) == 2
 
 
 # Each filter, sent only when given, on the first page only
@@ -154,27 +165,29 @@ FILTERS = [
 def test_each_filter_alone_is_sent_on_the_first_page_only(
     client: Client, http: HttpMock, given: dict[str, str], query: dict[str, str]
 ):
-    http.get(ORDERS_URL, query=query, json=page([order(id="o-1")], PAGE_2))
+    serve_account(http)
+    http.get(ORDERS_URL, query={**ON_ACCOUNT, **query}, json=page([order(id="o-1")], PAGE_2))
     http.get(PAGE_2, json=page([order(id="o-2")]))
 
     orders = keyed(client).get_all_crypto_api_orders(**given)  # pyright: ignore[reportArgumentType]
 
     assert ids(orders) == ["o-1", "o-2"]
-    first, second = (call.request for call in http.calls)
-    assert dict(first.url.params) == query
-    assert second.url.raw_path.decode() == f"{ORDERS}?cursor=synthetic-c2"
+    _, first, second = (call.request for call in http.calls)
+    assert dict(first.url.params) == {**ON_ACCOUNT, **query}
+    assert second.url.raw_path.decode() == f"{on_account(ORDERS)}&cursor=synthetic-c2"
 
 
 def test_every_filter_together(client: Client, http: HttpMock):
     given = {name: value for name, value, _, _ in FILTER_CASES}
-    query = {key: sent for _, _, key, sent in FILTER_CASES}
+    query = {**ON_ACCOUNT, **{key: sent for _, _, key, sent in FILTER_CASES}}
+    serve_account(http)
     http.get(ORDERS_URL, query=query, json=page([order()]))
 
     keyed(client).get_all_crypto_api_orders(**given)
 
-    (call,) = http.calls
+    _, call = http.calls
     assert dict(call.request.url.params) == query
-    # The query keys go in the signature's order.
+    # The account number goes first, then the filters in the signature's order.
     assert [key for key, _ in call.request.url.params.multi_items()] == list(query)
 
 
@@ -205,12 +218,13 @@ EASTERN = datetime.timezone(datetime.timedelta(hours=-5))
 def test_a_time_bound_is_sent_as_utc_text_or_as_given(
     client: Client, http: HttpMock, name: str, value: object, sent: str
 ):
-    http.get(ORDERS_URL, query={name: sent}, json=page([order()]))
+    serve_account(http)
+    http.get(ORDERS_URL, query={**ON_ACCOUNT, name: sent}, json=page([order()]))
 
     keyed(client).get_all_crypto_api_orders(**{name: value})  # pyright: ignore[reportArgumentType]
 
-    (call,) = http.calls
-    assert dict(call.request.url.params) == {name: sent}
+    _, call = http.calls
+    assert dict(call.request.url.params) == {**ON_ACCOUNT, name: sent}
 
 
 @pytest.mark.parametrize("name", TIME_BOUNDS)
@@ -314,13 +328,18 @@ def test_open_orders_are_every_state_but_the_ended_ones_from_every_page(
         order(id="o-none", state=None),
         {k: v for k, v in order(id="o-absent").items() if k != "state"},
     ]
-    http.get(ORDERS_URL, query=NO_QUERY, json=page(first, PAGE_2))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page(first, PAGE_2))
     http.get(PAGE_2, json=page(second))
 
     open_orders = keyed(client).get_all_open_crypto_api_orders()
 
     assert ids(open_orders) == ["o-open", "o-partially_filled", "o-pending", "o-none", "o-absent"]
-    assert methods_sent(http) == [("GET", ORDERS), ("GET", f"{ORDERS}?cursor=synthetic-c2")]
+    assert methods_sent(http) == [
+        ACCOUNT_READ,
+        ("GET", on_account(ORDERS)),
+        ("GET", f"{on_account(ORDERS)}&cursor=synthetic-c2"),
+    ]
     for call in http.calls:
         assert_signed_request(call.request, harness_run.clock.now())
 
@@ -333,7 +352,8 @@ def test_open_orders_are_every_state_but_the_ended_ones_from_every_page(
     ],
 )
 def test_no_open_order_gives_an_empty_list(client: Client, http: HttpMock, results: list[Any]):
-    http.get(ORDERS_URL, query=NO_QUERY, json=page(results))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page(results))
 
     assert keyed(client).get_all_open_crypto_api_orders() == []
 
@@ -348,7 +368,8 @@ def test_open_orders_leave_out_an_ended_order_the_model_cant_read(
     client: Client, http: HttpMock, ended: str, unreadable: dict[str, Any]
 ):
     first = [order(id="o-1"), order(id="o-ended", state=ended, **unreadable)]
-    http.get(ORDERS_URL, query=NO_QUERY, json=page(first, PAGE_2))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page(first, PAGE_2))
     http.get(PAGE_2, json=page([order(id="o-2", state="partially_filled")]))
 
     open_orders = keyed(client).get_all_open_crypto_api_orders()
@@ -360,7 +381,8 @@ def test_open_orders_leave_out_an_ended_order_the_model_cant_read(
 def test_open_orders_raise_for_an_open_order_the_model_cant_read(
     client: Client, http: HttpMock, unreadable: object, field: str
 ):
-    http.get(ORDERS_URL, query=NO_QUERY, json=page([unreadable], PAGE_2))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([unreadable], PAGE_2))
     http.get(PAGE_2, json=page([order(id="o-2")]))
 
     with pytest.raises(UnreadableFieldError) as raised:
@@ -375,7 +397,8 @@ def test_every_order_raises_for_an_ended_order_the_model_cant_read(
     client: Client, http: HttpMock, ended: str, unreadable: dict[str, Any]
 ):
     (field,) = unreadable
-    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="o-1")], PAGE_2))
+    serve_account(http)
+    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order(id="o-1")], PAGE_2))
     http.get(PAGE_2, json=page([order(id="o-ended", state=ended, **unreadable)]))
 
     with pytest.raises(UnreadableFieldError) as raised:

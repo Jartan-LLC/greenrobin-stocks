@@ -183,3 +183,30 @@ def test_a_refused_request_raises_for_the_whole_call(client: Client, http: HttpM
         keyed(client).get_crypto_api_best_bid_ask("BTC-USD")
 
     assert raised.value.status == 400
+
+
+# Robinhood refuses the whole request, as it answers live, for a symbol it doesn't list or
+# won't quote, and for more than 100 distinct symbols
+
+
+@pytest.mark.parametrize(
+    ("symbols", "detail"),
+    [
+        pytest.param(["BTC-USD", "ZZZQ-USD"], "Invalid symbol: ZZZQ-USD", id="unlisted"),
+        pytest.param(["BTC-USD", "DAI-USD"], "Invalid symbol: DAI-USD", id="untradable"),
+        pytest.param(
+            [f"S{n}-USD" for n in range(101)], "Too many symbols requested", id="over-100"
+        ),
+    ],
+)
+def test_a_symbol_robinhood_refuses_refuses_the_whole_request(
+    client: Client, http: HttpMock, symbols: list[str], detail: str
+):
+    body = {"type": "validation_error", "errors": [{"attr": "symbol", "detail": detail}]}
+    http.get(BID_ASK, query={"symbol": symbols}, status=400, json=body)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        keyed(client).get_crypto_api_best_bid_ask(symbols)
+
+    assert (raised.value.status, raised.value.body) == (400, body)
+    assert len(http.calls) == 1
