@@ -10,12 +10,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pyotp
 import pytest
-import requests
 from dotenv import load_dotenv
 
-import greenrobin_stocks as rh
+from greenrobin_stocks import authentication, profiles
 
 pytestmark = pytest.mark.integration
 
@@ -78,7 +78,7 @@ def test_basic_connectivity() -> bool:
 
     # Test basic API endpoint
     try:
-        response = requests.get("https://api.robinhood.com/", timeout=10)
+        response = httpx2.get("https://api.robinhood.com/", timeout=10, follow_redirects=True)
         print(f"Basic API connectivity: {response.status_code}")
         return True
     except Exception as e:
@@ -126,7 +126,7 @@ def test_login() -> bool:  # noqa: PLR0911, PLR0912, PLR0915 -- interactive setu
 
         # Attempt login
         print("Attempting login...")
-        result = rh.login(**login_kwargs)
+        result = authentication.login(**login_kwargs)
 
         # Show login result status
         print(f"\nLogin result type: {type(result)}")
@@ -139,7 +139,7 @@ def test_login() -> bool:  # noqa: PLR0911, PLR0912, PLR0915 -- interactive setu
 
             # Test basic API call to verify authentication
             try:
-                profile = rh.load_account_profile()
+                profile = profiles.load_account_profile()
                 if profile:
                     print("Account profile loaded successfully!")
                     print("Account number: [REDACTED]")
@@ -176,7 +176,7 @@ def test_login() -> bool:  # noqa: PLR0911, PLR0912, PLR0915 -- interactive setu
     finally:
         # Always logout to clean up
         with contextlib.suppress(Exception):
-            rh.logout()
+            authentication.logout()
             print("Logged out successfully")
 
 

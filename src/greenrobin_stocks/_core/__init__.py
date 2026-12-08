@@ -1,0 +1,87 @@
+"""The private core that ``Client`` and ``AsyncClient`` are built on.
+
+It imports httpx2 and the standard library only, never an interim module. Every name the
+slots use is imported from here.
+
+Each client method is written once, as a routine: a generator that yields effects (send a
+request, wait, run a blocking call, take a named lock) through the sub-routines ``send``,
+``wait``, ``blocking`` and ``lock``, and returns the method's result. ``Client`` runs it on
+the blocking driver and ``AsyncClient`` on the awaiting one. A routine sees only the
+``ClientState`` it is given. Its ``finally`` blocks must yield no effect: a cancellation or
+``KeyboardInterrupt`` closes the routine, and an effect yielded while it closes raises
+``RuntimeError`` in place of the interrupt and skips the rest of that ``finally``.
+
+Concurrency: one ``Client`` may be used from several threads at once, so its state must
+tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,
+hands out headers as one snapshot, and changes the login flag by one assignment. Every slot's
+own state class must hold to the same rule: no read-modify-write of shared state outside a
+lock; an idempotent cache fill is allowed.
+"""
+
+from greenrobin_stocks._core.client import (
+    AsyncCore,
+    LoginRequiredError,
+    SyncCore,
+    requires_login,
+)
+from greenrobin_stocks._core.clock import Clock, SystemClock
+from greenrobin_stocks._core.drivers import run_async, run_sync
+from greenrobin_stocks._core.effects import (
+    BlockingEffect,
+    Effect,
+    LockEffect,
+    LockHandle,
+    Routine,
+    SendEffect,
+    WaitEffect,
+    blocking,
+    lock,
+    send,
+    wait,
+)
+from greenrobin_stocks._core.errors import GreenrobinStocksError
+from greenrobin_stocks._core.headers import DEFAULT_HEADERS
+from greenrobin_stocks._core.marker import OMITTED
+from greenrobin_stocks._core.removed import REMOVED_NAMES, RemovedNameError
+from greenrobin_stocks._core.seam import check_exports, check_members
+from greenrobin_stocks._core.state import (
+    ClientState,
+    new_async_state,
+    new_sync_state,
+    set_clock,
+    set_logged_in,
+)
+
+__all__ = [
+    "DEFAULT_HEADERS",
+    "OMITTED",
+    "REMOVED_NAMES",
+    "AsyncCore",
+    "BlockingEffect",
+    "ClientState",
+    "Clock",
+    "Effect",
+    "GreenrobinStocksError",
+    "LockEffect",
+    "LockHandle",
+    "LoginRequiredError",
+    "RemovedNameError",
+    "Routine",
+    "SendEffect",
+    "SyncCore",
+    "SystemClock",
+    "WaitEffect",
+    "blocking",
+    "check_exports",
+    "check_members",
+    "lock",
+    "new_async_state",
+    "new_sync_state",
+    "requires_login",
+    "run_async",
+    "run_sync",
+    "send",
+    "set_clock",
+    "set_logged_in",
+    "wait",
+]

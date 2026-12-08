@@ -9,7 +9,7 @@ name = "greenrobin-stocks"
 dynamic = ["version"]
 description = "A Python wrapper around the Robinhood API"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "James Meek", email = "james@jamz.dev" }]
 keywords = ["robinhood", "stocks", "finance", "trading", "investing", "options"]
@@ -19,14 +19,17 @@ classifiers = [
     "Intended Audience :: Financial and Insurance Industry",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Topic :: Office/Business :: Financial :: Investment",
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
+# No upper bounds: a cap in a library constrains its users' resolvers.
 dependencies = [
-    "requests>=2.25.0",
+    "httpx2>=2.16.2", # the HTTP client every request goes through
 ]
 
 [project.urls]
@@ -40,8 +43,8 @@ Source = "https://github.com/Jartan-LLC/greenrobin-stocks"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0,<10",            # test runner
+    "pytest-cov>=7.1.0,<8",         # per-module branch coverage of the unit suite
     "pyright==1.1.414",             # static type checker; every release is 1.1.x
-    "responses>=0.26.3,<1",         # mocks requests' transport, so unit tests reach no network
     # The integration tests' module-level imports.
     "pyotp>=2.10.0,<3",             # TOTP codes for the login
     "python-dotenv>=1.2.4,<2",      # loads the checkout's .env
@@ -54,13 +57,9 @@ docs = [
     "furo>=2025.12.19",      # theme (CalVer — date floor, no semver major to cap)
 ]
 
-# The private index releases publish to (publish-pypi.yml). explicit: nothing resolves from it
-# unless a source names it, so the lock keeps every dependency on PyPI.
-[[tool.uv.index]]
-name = "greenseed"
-url = "https://pypi.greenseed.life/simple/"
-publish-url = "https://pypi.greenseed.life/"
-explicit = true
+# Sphinx's floor needs 3.12, and the docs build runs on .python-version.
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.12" }
 
 [tool.hatch.version]
 path = "src/greenrobin_stocks/__init__.py"
@@ -77,7 +76,9 @@ include = ["src", "tests", "conftest.py", "docs/api-convention.md"]
 exclude = ["tests/ci"]
 
 [tool.ruff]
-target-version = "py313"
+target-version = "py311"
+# ci/ runs on ubuntu-24.04's python3, 3.12.
+per-file-target-version = { "ci/**" = "py312" }
 line-length = 100
 
 # Comprehensive lint: bugs, security, perf, modernization, imports, naming.
@@ -129,6 +130,11 @@ ban-relative-imports = "all"
 # D203/D211 and D212/D213 pairs.
 convention = "google"
 
+# The coverage floor and its Makefile and CI wiring are set separately.
+[tool.coverage.run]
+branch = true
+source = ["greenrobin_stocks"]
+
 [tool.pytest.ini_options]
 # `src` is a testpath so `--doctest-modules` runs any docstring example: an example
 # that stops matching its code fails the suite. It also imports every module under
@@ -146,7 +152,7 @@ markers = [
 [tool.pyright]
 include = ["src", "tests", "conftest.py", "ci"]
 # The supported floor (requires-python).
-pythonVersion = "3.13"
+pythonVersion = "3.11"
 # "strict" is the most thorough; drop to "standard" (pyright's default) if
 # untyped third-party deps get noisy.
 typeCheckingMode = "strict"
@@ -160,6 +166,11 @@ extraPaths = ["."]
 reportPrivateUsage = false
 reportUnnecessaryIsInstance = false
 reportUnnecessaryComparison = false
+
+# ci/ runs on ubuntu-24.04's python3, 3.12.
+[[tool.pyright.executionEnvironments]]
+root = "ci"
+pythonVersion = "3.12"
 
 [tool.codespell]
 # Skip generated/legal/vendored text. Add false positives via:

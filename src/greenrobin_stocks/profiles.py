@@ -2,21 +2,8 @@
 
 from typing import Any, Literal, overload
 
-from greenrobin_stocks.helper import (
-    DataType,
-    JSONObject,
-    filter_data,
-    login_required,
-    request_get,
-)
-from greenrobin_stocks.urls import (
-    account_profile_url,
-    basic_profile_url,
-    investment_profile_url,
-    portfolio_profile_url,
-    security_profile_url,
-    user_profile_url,
-)
+from greenrobin_stocks.globals import login_required
+from greenrobin_stocks.request import DataType, JSONObject, filter_data, request_get
 
 
 @overload
@@ -225,3 +212,53 @@ def load_user_profile(info: str | None = None) -> Any:
     url = user_profile_url()
     data = request_get(url)
     return filter_data(data, info)
+
+
+def account_profile_url(account_number: str | None = None) -> str:
+    """Returns the URL of an account's profile.
+
+    Args:
+        account_number: The Robinhood account number. If None, the URL that lists all the
+            user's accounts.
+
+    Returns:
+        The URL.
+    """
+    if account_number:
+        return "https://api.robinhood.com/accounts/" + account_number
+    return "https://api.robinhood.com/accounts/?default_to_all_accounts=true"
+
+
+def basic_profile_url() -> str:
+    """Returns the URL of the user's basic profile."""
+    return "https://api.robinhood.com/user/basic_info/"
+
+
+def investment_profile_url() -> str:
+    """Returns the URL of the user's investment profile."""
+    return "https://api.robinhood.com/user/investment_profile/"
+
+
+def portfolio_profile_url(account_number: str | None = None) -> str:
+    """Returns the URL of a portfolio's profile.
+
+    Args:
+        account_number: The Robinhood account number. If None, the URL that lists all the
+            portfolios.
+
+    Returns:
+        The URL.
+    """
+    if account_number:
+        return "https://api.robinhood.com/portfolios/" + account_number
+    return "https://api.robinhood.com/portfolios/"
+
+
+def security_profile_url() -> str:
+    """Returns the URL of the user's security profile."""
+    return "https://api.robinhood.com/user/additional_info/"
+
+
+def user_profile_url() -> str:
+    """Returns the URL of the user's profile."""
+    return "https://api.robinhood.com/user/"

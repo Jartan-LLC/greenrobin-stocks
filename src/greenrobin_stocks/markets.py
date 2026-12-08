@@ -3,17 +3,8 @@
 import logging
 from typing import Any, overload
 
-from greenrobin_stocks.helper import JSONObject, filter_data, request_get
+from greenrobin_stocks.request import JSONObject, filter_data, request_get
 from greenrobin_stocks.stocks import get_quotes, get_symbol_by_url
-from greenrobin_stocks.urls import (
-    currency_url,
-    get_100_most_popular_url,
-    market_category_url,
-    market_hours_url,
-    markets_url,
-    movers_sp500_url,
-    movers_top_url,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -302,24 +293,46 @@ def get_market_hours(market: str, date: str, info: str | None = None) -> Any:
     return filter_data(data, info)
 
 
-@overload
-def get_currency_pairs(info: None = None) -> list[JSONObject]: ...
-@overload
-def get_currency_pairs(info: str) -> list[Any]: ...
-def get_currency_pairs(info: str | None = None) -> Any:
-    """Returns currency pairs.
+def markets_url() -> str:
+    """Returns the URL of the markets."""
+    return "https://api.robinhood.com/markets/"
+
+
+def market_hours_url(market: str, date: str) -> str:
+    """Returns the URL of a market's hours on a date.
 
     Args:
-        info: Will filter the results to get a specific value.
+        market: The market's identifier code.
+        date: The date, as YYYY-MM-DD.
 
     Returns:
-        A list of dictionaries of key/value pairs for each currency pair. If ``info`` is given,
-        a list of that key's values instead.
-
-        Dictionary keys: ``asset_currency``, ``display_only``, ``id``, ``max_order_size``,
-        ``min_order_size``, ``min_order_price_increment``, ``min_order_quantity_increment``,
-        ``name``, ``quote_currency``, ``symbol``, ``tradability``.
+        The URL.
     """
-    url = currency_url()
-    data = request_get(url, "results")
-    return filter_data(data, info)
+    return f"https://api.robinhood.com/markets/{market}/hours/{date}/"
+
+
+def movers_sp500_url() -> str:
+    """Returns the URL of the S&P 500 movers."""
+    return "https://api.robinhood.com/midlands/movers/sp500/"
+
+
+def get_100_most_popular_url() -> str:
+    """Returns the URL of the 100 most popular stocks."""
+    return "https://api.robinhood.com/midlands/tags/tag/100-most-popular/"
+
+
+def movers_top_url() -> str:
+    """Returns the URL of the top movers."""
+    return "https://api.robinhood.com/midlands/tags/tag/top-movers/"
+
+
+def market_category_url(category: str) -> str:
+    """Returns the URL of a market category's stocks.
+
+    Args:
+        category: The category's tag.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/midlands/tags/tag/{category}/"

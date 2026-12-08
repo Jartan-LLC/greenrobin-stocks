@@ -35,24 +35,12 @@ _DEVCONTAINER_INPUTS = (
     r"^\.gitignore$",
     r"^ci/requirements\.txt$",
 )
-# The paths the Python jobs don't read.
+# The paths the Python jobs don't read. Markdown, docs/ and .github/ are not
+# among them because the unit tests read those files. A path that a Python job
+# comes to read leaves this list.
 _PYTHON_SKIPS = (
-    r"\.md$",
-    r"^docs/",
     r"^\.claude/",
-    r"^\.github/",
     r"^\.pre-commit-config\.yaml$",
-)
-# The exceptions inside those paths that the Python jobs do read: README.md (the
-# package's readme), Markdown under src/ or tests/, ci.yml, which defines them,
-# and the convention page, which a unit test reads. A skipped file that a Python
-# job comes to use, such as a local action under .github/actions/, joins this
-# list.
-_PYTHON_READS = (
-    r"^README\.md$",
-    r"^(src|tests)/",
-    r"^\.github/workflows/ci\.yml$",
-    r"^docs/api-convention\.md$",
 )
 
 
@@ -73,13 +61,9 @@ def outputs(changed: Sequence[str] | None) -> list[str]:
     names: list[str] = []
     if any(_matches(path, _DEVCONTAINER_INPUTS) for path in changed):
         names.append("devcontainer")
-    if not changed or any(_needs_python(path) for path in changed):
+    if not changed or not all(_matches(path, _PYTHON_SKIPS) for path in changed):
         names.append("python")
     return names
-
-
-def _needs_python(path: str) -> bool:
-    return _matches(path, _PYTHON_READS) or not _matches(path, _PYTHON_SKIPS)
 
 
 def _matches(path: str, patterns: Sequence[str]) -> bool:

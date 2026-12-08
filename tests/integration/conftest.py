@@ -13,8 +13,8 @@ import pyotp
 import pytest
 from dotenv import load_dotenv
 
-import greenrobin_stocks as rh
-from greenrobin_stocks.helper import JSONObject
+from greenrobin_stocks import authentication
+from greenrobin_stocks.request import JSONObject
 
 # The checkout's own .env, by explicit path: a search from a worktree under
 # .worktrees/ would find the main checkout's .env instead.
@@ -81,7 +81,7 @@ def authenticated_session(env_config: dict[str, str]) -> Iterator[JSONObject]:
         login_kwargs["gr_token"] = env_config["ROBINHOOD_CAPTCHA_TOKEN"]
 
     # Attempt login
-    result = rh.login(**login_kwargs)
+    result = authentication.login(**login_kwargs)
 
     if not result or "access_token" not in result:
         pytest.fail("Failed to authenticate with Robinhood")
@@ -90,7 +90,7 @@ def authenticated_session(env_config: dict[str, str]) -> Iterator[JSONObject]:
 
     # Cleanup
     with contextlib.suppress(BaseException):
-        rh.logout()
+        authentication.logout()
 
 
 @pytest.fixture
@@ -99,7 +99,7 @@ def clean_session() -> Iterator[None]:
     Ensures we start with a clean session (logged out).
     """
     with contextlib.suppress(BaseException):
-        rh.logout()
+        authentication.logout()
     yield
     with contextlib.suppress(BaseException):
-        rh.logout()
+        authentication.logout()

@@ -5,27 +5,13 @@ from collections.abc import Iterable
 from functools import lru_cache as cache
 from typing import Any, overload
 
-from greenrobin_stocks.helper import (
+from greenrobin_stocks.request import (
     JSONObject,
     convert_none_to_string,
     error_ticker_does_not_exist,
     filter_data,
-    id_for_stock,
     inputs_to_set,
     request_get,
-)
-from greenrobin_stocks.urls import (
-    earnings_url,
-    events_url,
-    fundamentals_url,
-    historicals_url,
-    instruments_url,
-    marketdata_pricebook_url,
-    marketdata_quotes_url,
-    news_url,
-    quotes_url,
-    ratings_url,
-    splits_url,
 )
 
 logger = logging.getLogger(__name__)
@@ -675,3 +661,127 @@ def get_pricebook_by_symbol(symbol: str, info: str | None = None) -> Any:
     """
     # A failed lookup's None goes into the URL as before; #6 changes how a failed request reports.
     return get_pricebook_by_id(str(id_for_stock(symbol)), info)
+
+
+def id_for_stock(symbol: str) -> str | None:
+    """Returns the instrument ID of a stock.
+
+    Args:
+        symbol: The stock ticker.
+
+    Returns:
+        The stock's instrument ID, or None if ``symbol`` is not a string.
+    """
+    try:
+        symbol = symbol.upper().strip()
+    except AttributeError as message:
+        logger.info("%s", message)
+        return None
+
+    url = "https://api.robinhood.com/instruments/"
+    payload = {"symbol": symbol}
+    data = request_get(url, "indexzero", payload)
+
+    return filter_data(data, "id")
+
+
+def earnings_url() -> str:
+    """Returns the URL of the stock earnings."""
+    return "https://api.robinhood.com/marketdata/earnings/"
+
+
+def events_url() -> str:
+    """Returns the URL of the option events."""
+    return "https://api.robinhood.com/options/events/"
+
+
+def fundamentals_url() -> str:
+    """Returns the URL of the stock fundamentals."""
+    return "https://api.robinhood.com/fundamentals/"
+
+
+def historicals_url() -> str:
+    """Returns the URL of the stock historical quotes."""
+    return "https://api.robinhood.com/quotes/historicals/"
+
+
+def instruments_url() -> str:
+    """Returns the URL of the stock instruments."""
+    return "https://api.robinhood.com/instruments/"
+
+
+def news_url(symbol: str) -> str:
+    """Returns the URL of a stock's news.
+
+    Args:
+        symbol: The stock ticker.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/midlands/news/{symbol}/?"
+
+
+def popularity_url(symbol: str) -> str:
+    """Returns the URL of a stock's popularity.
+
+    Args:
+        symbol: The stock ticker, which is looked up to get its instrument ID.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/instruments/{id_for_stock(symbol)}/popularity/"
+
+
+def quotes_url() -> str:
+    """Returns the URL of the stock quotes."""
+    return "https://api.robinhood.com/quotes/"
+
+
+def ratings_url(symbol: str) -> str:
+    """Returns the URL of a stock's ratings.
+
+    Args:
+        symbol: The stock ticker, which is looked up to get its instrument ID.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/midlands/ratings/{id_for_stock(symbol)}/"
+
+
+def splits_url(symbol: str) -> str:
+    """Returns the URL of a stock's splits.
+
+    Args:
+        symbol: The stock ticker, which is looked up to get its instrument ID.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/instruments/{id_for_stock(symbol)}/splits/"
+
+
+def marketdata_quotes_url(stock_id: str) -> str:
+    """Returns the URL of a stock's market data quote.
+
+    Args:
+        stock_id: The stock's instrument ID.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/marketdata/quotes/{stock_id}/"
+
+
+def marketdata_pricebook_url(stock_id: str) -> str:
+    """Returns the URL of a stock's pricebook snapshot.
+
+    Args:
+        stock_id: The stock's instrument ID.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/marketdata/pricebook/snapshots/{stock_id}/"

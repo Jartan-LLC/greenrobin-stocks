@@ -1,0 +1,189 @@
+"""Per-client state: the httpx2 client, package headers, login flag, clock and slot states."""
+
+import threading
+from typing import TypeVar, cast
+
+import httpx2
+
+from greenrobin_stocks._core.clock import Clock, SystemClock
+from greenrobin_stocks._core.headers import DEFAULT_HEADERS
+
+_T = TypeVar("_T")
+
+
+class ClientState:
+    """One client's state. Routines read it; only the client and its slots change it.
+
+    The package headers live here, never on the httpx2 client: whoever builds a request
+    passes ``headers()``, so a caller-built httpx2 client's own settings are never changed
+    and two clients on one httpx2 client keep separate headers. Each header change is one
+    step under the state's lock, and ``headers()`` is one snapshot, so threads may share a
+    state.
+    """
+
+    def __init__(self, http: httpx2.Client | httpx2.AsyncClient, *, owns_http: bool) -> None:
+        """Hold ``http``; ``owns_http`` says the client built it, so closing it is the client's."""
+        self._http = http
+        self._owns_http = owns_http
+        self._lock = threading.Lock()
+        self._headers = httpx2.Headers(DEFAULT_HEADERS)
+        self._logged_in = False
+        self._clock: Clock = SystemClock()
+        self._slots: dict[type, object] = {}
+
+    @property
+    def http(self) -> httpx2.Client | httpx2.AsyncClient:
+        """The httpx2 client requests are built with and sent on."""
+        return self._http
+
+    @property
+    def owns_http(self) -> bool:
+        """Whether the client built its httpx2 client, rather than its caller."""
+        return self._owns_http
+
+    @property
+    def logged_in(self) -> bool:
+        """Whether the client is logged in; ``set_logged_in`` changes it."""
+        return self._logged_in
+
+    @property
+    def clock(self) -> Clock:
+        """The clock the client reads "now" from and waits on; ``set_clock`` replaces it."""
+        return self._clock
+
+    def headers(self) -> httpx2.Headers:
+        """Return a copy of the package headers, to pass to ``build_request``."""
+        with self._lock:
+            return self._headers.copy()
+
+    def set_header(self, name: str, value: str) -> None:
+        """Set the package header ``name``, replacing one of the same name in any case."""
+        with self._lock:
+            self._headers[name] = value
+
+    def remove_header(self, name: str) -> None:
+        """Remove the package header ``name``; an absent one is no change."""
+        with self._lock:
+            self._headers.pop(name, None)
+
+    def register(self, slot_state: object) -> None:
+        """Register a slot's state object, once per class, from the slot's construction hook.
+
+        Args:
+            slot_state: The slot's state object, read back by its class with ``get``.
+
+        Raises:
+            ValueError: An object of the same class is already registered.
+        """
+        cls = type(slot_state)
+        with self._lock:
+            if cls in self._slots:
+                msg = f"{cls.__qualname__} is already registered on this client"
+                raise ValueError(msg)
+            self._slots[cls] = slot_state
+
+    def get(self, cls: type[_T]) -> _T:
+        """Return the registered slot state of class ``cls``.
+
+        Args:
+            cls: The slot state's class.
+
+        Returns:
+            The object registered for ``cls``.
+
+        Raises:
+            LookupError: No object of that class is registered.
+        """
+        try:
+            return cast("_T", self._slots[cls])
+        except KeyError:
+            msg = f"{cls.__qualname__} is not registered on this client"
+            raise LookupError(msg) from None
+
+
+def sync_http(state: ClientState) -> httpx2.Client:
+    """Return the state's httpx2 client, which a sync driver needs to be an ``httpx2.Client``.
+
+    Raises:
+        TypeError: The state holds an ``httpx2.AsyncClient``.
+    """
+    http = state.http
+    if not isinstance(http, httpx2.Client):
+        msg = "the sync driver needs a state on an httpx2.Client"
+        raise TypeError(msg)
+    return http
+
+
+def async_http(state: ClientState) -> httpx2.AsyncClient:
+    """Return the state's httpx2 client, which the async driver needs to be async.
+
+    Raises:
+        TypeError: The state holds an ``httpx2.Client``.
+    """
+    http = state.http
+    if not isinstance(http, httpx2.AsyncClient):
+        msg = "the async driver needs a state on an httpx2.AsyncClient"
+        raise TypeError(msg)
+    return http
+
+
+def new_sync_state(http_client: httpx2.Client | None) -> ClientState:
+    """Return the state of a ``Client`` on ``http_client``, or on an httpx2 client of its own.
+
+    Args:
+        http_client: A caller-built httpx2 client, used as given; or None to build one that
+            follows redirects and sets no timeout of its own.
+
+    Returns:
+        A new state.
+
+    Raises:
+        TypeError: ``http_client`` is not an ``httpx2.Client``.
+    """
+    if http_client is not None:
+        if not isinstance(http_client, httpx2.Client):  # pyright: ignore[reportUnnecessaryIsInstance] -- an untyped caller can pass any object
+            msg = f"http_client must be an httpx2.Client, not {type(http_client).__name__}"
+            raise TypeError(msg)
+        return ClientState(http_client, owns_http=False)
+    return ClientState(httpx2.Client(follow_redirects=True, timeout=None), owns_http=True)
+
+
+def new_async_state(http_client: httpx2.AsyncClient | None) -> ClientState:
+    """Return the state of an ``AsyncClient``, as ``new_sync_state`` does for a ``Client``.
+
+    Args:
+        http_client: A caller-built httpx2 async client, used as given; or None to build one
+            that follows redirects and sets no timeout of its own.
+
+    Returns:
+        A new state.
+
+    Raises:
+        TypeError: ``http_client`` is not an ``httpx2.AsyncClient``.
+    """
+    if http_client is not None:
+        if not isinstance(http_client, httpx2.AsyncClient):  # pyright: ignore[reportUnnecessaryIsInstance] -- an untyped caller can pass any object
+            msg = f"http_client must be an httpx2.AsyncClient, not {type(http_client).__name__}"
+            raise TypeError(msg)
+        return ClientState(http_client, owns_http=False)
+    return ClientState(httpx2.AsyncClient(follow_redirects=True, timeout=None), owns_http=True)
+
+
+def set_logged_in(state: ClientState, logged_in: bool) -> None:
+    """Mark one client logged in or out; for the login flow and the test harness only.
+
+    Args:
+        state: The client's state.
+        logged_in: Whether the client is logged in.
+    """
+    state._logged_in = logged_in  # pyright: ignore[reportPrivateUsage] -- ClientState's own setter, kept off its public attributes
+
+
+def set_clock(state: ClientState, clock: Clock) -> None:
+    """Replace one client's clock; for the test harness's fake clock only.
+
+    Args:
+        state: The client's state.
+        clock: The clock the client reads "now" from and waits on from now on.
+    """
+    state._clock = clock  # pyright: ignore[reportPrivateUsage] -- ClientState's own setter, kept off its public attributes
