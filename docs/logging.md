@@ -111,9 +111,11 @@ inspect.
 httpx2 logs one INFO line for each answer it receives, `HTTP Request: <method> <url> ...`, on
 the `httpx2` logger. For the library's own requests, a refused one included, that line carries
 the redacted URL: a filter the library adds to the `httpx2` logger when it is imported rewrites
-the URL while the library sends, redirect hops included. The filter drops no record, and it adds
-no handler and sets no level. If you enable INFO on `httpx2`, you see that line beside the
-library's own records and any exception the call raises.
+the URL while the library sends, redirect hops included. The quote stream's opening is the one
+exception: its line shows the stream's fixed address as httpx2 writes it, which holds no query
+and no account ID. The filter drops no record, and it adds no handler and sets no level. If you
+enable INFO on `httpx2`, you see that line beside the library's own records and any exception
+the call raises.
 
 The filter only touches records emitted while the library sends. The library's requests on an
 httpx2 client you pass as `http_client=` are redacted the same way, but a request you send

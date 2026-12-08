@@ -2,7 +2,8 @@
 
 The final gate's live orders, its read-only option checks, its refresh after a real 401, its
 watchlist writes and its $1 deposit and withdrawal, in the order the final-gate tool runs
-them. `## Drift check`, at the end, covers a separate command,
+them. `## Quote stream read` and `## Quiet-stream probe` cover two cases that
+`make test-integration` runs, and `## Drift check`, at the end, covers a separate command,
 `make drift-check`.
 The tool places real orders on the owner's Robinhood account and moves real money. It runs
 only with the owner present. Each order, each watchlist write, the deposit and the withdrawal
@@ -608,18 +609,92 @@ What the owner does then:
 - Nothing is retried. Re-run only once everything is unwound, and on a re-run after a transfer
   was sent, decline its screen or leave the transfers out with `--only`.
 
+## Quote stream read
+
+`make test-integration` runs the `stream_quotes` read with the other reads. It subscribes to
+SPY's quotes and reads for 160 seconds, then subscribes to BRK.B's quotes on their own and reads
+for another 160, so it takes about 320 seconds. Run it in regular hours, when both quotes change
+many times a minute.
+
+The SPY read alone passes or fails the case. It passes with `stream_quotes: <n> items` and the
+updates' fields. When no update arrived in the 160 seconds it fails with
+`stream_quotes: NoQuoteUpdateError no status`: the stream stayed open, but the library read no
+quote from it. Then the BRK.B read doesn't run.
+
+The BRK.B read measures whether Robinhood answers the share-class symbol `BRK.B` under the
+spelling sent, which the limitations page lists as unknown. It never fails the case, and prints
+one more line, holding no value:
+
+- `stream_quotes: share class: updates arrived`: Robinhood answers `BRK.B` under the spelling
+  sent.
+- `stream_quotes: share class: no update in 160 s`: the stream stayed open, since the read
+  outlasts the 150 seconds after which a silent stream times out, but gave no BRK.B update. The
+  library drops an event under a symbol it didn't send, so Robinhood may answer `BRK.B` under
+  another spelling.
+- `stream_quotes: share class: unknown to the quotes lookup`: Robinhood's quotes lookup doesn't
+  know `BRK.B` (`UnknownQuoteSymbolsError`), so nothing was subscribed and the question stays
+  open.
+- `stream_quotes: share class: ended: <end>` or `stream_quotes: share class: raised <type>`:
+  the read ended or failed otherwise, so the question stays open. `<end>` reads as in the
+  quiet-stream probe's lines below.
+
+A session that can't be renewed during the BRK.B read stops the run, as during any other read.
+
+## Quiet-stream probe
+
+`make test-integration` also runs `test_quiet_stream`, a read-only probe of how long Robinhood
+keeps a quote stream open while the client sends nothing. It takes about 14 minutes, and starts
+no pause whose read would end more than 15 minutes after the probe began. Run it alone with
+`make test-integration ARGS='tests/integration/test_live.py::test_quiet_stream'`, or leave it
+out of a run with `make test-integration ARGS="-k 'not test_quiet_stream'"`.
+
+For each pause of 45, 75, 105, 135, 165 and 195 seconds, it subscribes to SPY's quotes anew,
+sends nothing for the pause, then reads for 15 seconds. It prints one line per pause, then a
+closing line:
+
+- `quiet stream: <n> s survived`: the stream was still open after the pause.
+- `quiet stream: <n> s ended: <end>`: the read after the pause raised. `<end>` is the
+  exception type, then its `how` and close code when it carries them:
+  `QuoteStreamEndedError robinhood <code>` is Robinhood closing the stream with that close
+  code, and `QuoteStreamTimeoutError` means no message of any kind arrived for 150 seconds.
+- `quiet stream: <n> s ended: <end> at the opening`: that subscription's opening raised, so
+  its pause never ran and the probe stops there.
+- `quiet stream: longest survived <n> s; first ended <n> s: <end>`, with `none` for either
+  when no pause gives one. When every pause up to the longest survived and every later one
+  ended, Robinhood's cutoff for a quiet client lies between those two. An end at the opening
+  says nothing about the cutoff: with `first ended` at the opening, the cutoff is only known
+  to be past the longest pause that survived.
+
+During a pause the client neither sends nor reads, so SPY's messages back up unread: httpx2
+queues a bounded number, then stops reading the socket. An end after a long pause may therefore
+come from that backlog rather than from the missing keepalive, and doesn't by itself show that a
+keepalive sent from the client would have kept the stream open. Whether Robinhood ends a
+backed-up stream is unconfirmed until this run, and an end in it doesn't say which of the two
+caused it. Either way, the result shows what a loop that spends that long on one update gets.
+
+A pause the stream didn't last through doesn't fail the test; an opening or a read that fails
+any other way does, with its failure line. A session that can't be renewed during the probe
+stops the run, as during any other read.
+
 ## Drift check
 
 `make drift-check` is a read-only live check of Robinhood's API against the library's models,
 apart from the order steps above. It logs in from the stored session as `make test-integration`
-does and runs each of the live suite's read cases once. It runs neither the refresh case nor the
-check for read methods without a case, and it places no order and changes nothing on the
-account.
+does and runs each of the live suite's read cases once, the
+[quote stream read](#quote-stream-read) among them. That read waits 160 seconds on SPY's quotes
+and, once SPY's read passes, 160 more on BRK.B's, so a run that passes it takes at least 320
+seconds. It runs none of the refresh case, the quiet-stream probe and the check for read methods
+without a case, and it places no order and changes nothing on the account.
+
+Run it in regular hours, as the quote stream read needs: outside them, or on a market holiday,
+that read may get no update and fail, which says nothing about the models.
 
 It runs only on the owner's machine, from the checkout, with the owner's stored session, and
 never in CI: no workflow runs it, and `make check` doesn't either.
 
-It prints one line per read, then a closing line:
+It prints one line per read, then a closing line. The quote stream read adds its
+`stream_quotes: share class:` line after its own; it holds no field list, and isn't counted in
+the closing line.
 
 - A read that passed: `<method>: <n> items; not declared <k>: <paths>; not received <m>:
   <paths>`, `item` for one, each list of paths only when its count isn't 0. Not declared are
@@ -650,11 +725,12 @@ from an answer, so it can be kept in a log. It writes no report file, no cache a
 The only file it may change is the stored session, when it renews it.
 
 To schedule it, add one entry to the owner's crontab (`crontab -e`), with the checkout's path
-for `<checkout>`. This one runs it every day at 07:00 and appends its output to a log in the
-home directory:
+for `<checkout>`. This one runs it at 12:00 on weekdays, in regular hours on a machine set to a
+mainland US time zone, and appends its output to a log in the home directory; elsewhere, pick
+an hour between 09:30 and 16:00 New York time:
 
 ```text
-0 7 * * * make -C <checkout> drift-check >> "$HOME/drift-check.log" 2>&1
+0 12 * * 1-5 make -C <checkout> drift-check >> "$HOME/drift-check.log" 2>&1
 ```
 
 The target runs with the checkout's `.venv` on its own, so `make` is the only command cron needs

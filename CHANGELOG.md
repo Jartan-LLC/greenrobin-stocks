@@ -151,6 +151,19 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     answer; its POST is sent once more after a 401 and never again otherwise. With no futures
     account it raises `NoContractAccountError` and sends no cancel.
   - Not included: futures order placement, a futures cancel-all and an event-contract cancel.
+- Quote streaming on both clients (#85). A read-only capture of Robinhood's quote stream
+  confirmed its address, its handshake, the shape of its quote events and its keepalives;
+  `stream_quotes` itself is not yet confirmed against Robinhood. `stream_quotes(input_symbols)`
+  subscribes to quote updates for a set of stock symbols and returns a `QuoteStream` on
+  `Client`, or an `AsyncQuoteStream` on `AsyncClient`, which gives each update as a
+  `StockQuoteUpdate`, with exact `Decimal` prices, as it arrives, until `close()` (`aclose()`
+  on `AsyncQuoteStream`) or the end of a `with` (`async with`) block. An empty set raises
+  `ValueError` before anything is sent, and an unknown symbol `UnknownQuoteSymbolsError` before
+  the stream is opened.
+  The stream raises `QuoteStreamEndedError` when the stream ends without the caller stopping
+  it, and `QuoteStreamTimeoutError` after 150 seconds of silence; both derive from
+  `QuoteStreamError`, so one `except` clause catches either. It never reconnects, so subscribe
+  again after either.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,
@@ -181,13 +194,14 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `ImportError`, also a `GreenrobinStocksError`, that names `Client` and the migration guide;
   any other missing name, such as `set_output`, raises an `AttributeError`.
 - Breaking: Python 3.11 or later is required.
-- Breaking: requests go through httpx2. The package installs one dependency, `httpx2`;
-  `requests`, `pyotp`, `python-dotenv` and `cryptography` are no longer installed with it, so
-  install them yourself if your code uses them. 4.0.0 no longer trusts certifi's certificate
-  bundle or reads `REQUESTS_CA_BUNDLE`: the httpx2 client a `Client` or `AsyncClient` builds
-  trusts the certificates in `SSL_CERT_FILE` or `SSL_CERT_DIR` when either is set, and otherwise
-  the system's certificate store. Set `SSL_CERT_FILE` where you set `REQUESTS_CA_BUNDLE`, or
-  pass an `http_client` built with `verify=` set to an `ssl.SSLContext`.
+- Breaking: requests go through httpx2. The package installs `httpx2` with its `ws` extra, and
+  `httpcore2` and `wsproto`, which httpx2 and that extra require anyway; `requests`, `pyotp`,
+  `python-dotenv` and `cryptography` are no longer installed with it, so install them yourself if
+  your code uses them. 4.0.0 no longer trusts certifi's certificate bundle or reads
+  `REQUESTS_CA_BUNDLE`: the httpx2 client a `Client` or `AsyncClient` builds trusts the
+  certificates in `SSL_CERT_FILE` or `SSL_CERT_DIR` when either is set, and otherwise the system's
+  certificate store. Set `SSL_CERT_FILE` where you set `REQUESTS_CA_BUNDLE`, or pass an
+  `http_client` built with `verify=` set to an `ssl.SSLContext`.
 - Breaking: results are models with attribute access instead of dictionaries: read
   `quote.ask_price`, not `quote["ask_price"]`. Each model keeps the payload as received in
   `.raw`, fields the model doesn't declare included. A field that is absent, null or `""`

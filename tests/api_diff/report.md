@@ -300,6 +300,13 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `EventContractOrderLeg`: model
 - `EventContractOrder`: model
 - `NoContractAccountError`: exception
+- `QuoteStream`: type
+- `AsyncQuoteStream`: type
+- `StockQuoteUpdate`: model
+- `UnknownQuoteSymbolsError`: exception
+- `QuoteStreamError`: exception
+- `QuoteStreamEndedError`: exception
+- `QuoteStreamTimeoutError`: exception
 
 ## Client
 
@@ -481,6 +488,7 @@ Each public method of `Client`, its constructor included.
 - `Client.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `Client.refresh_token() -> None`
 - `Client.rename_watchlist(name: str, new_name: str) -> Watchlist | None`
+- `Client.stream_quotes(input_symbols: str | collections.abc.Iterable[str]) -> QuoteStream`
 - `Client.unlink_bank_account(bank_id: str) -> BankAccount | None`
 - `Client.withdraw_funds_to_bank_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
 
@@ -664,5 +672,6 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `async AsyncClient.refresh_token() -> None`
 - `async AsyncClient.rename_watchlist(name: str, new_name: str) -> Watchlist | None`
+- `async AsyncClient.stream_quotes(input_symbols: str | collections.abc.Iterable[str]) -> AsyncQuoteStream`
 - `async AsyncClient.unlink_bank_account(bank_id: str) -> BankAccount | None`
 - `async AsyncClient.withdraw_funds_to_bank_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`

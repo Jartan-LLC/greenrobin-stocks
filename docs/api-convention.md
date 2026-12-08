@@ -15,13 +15,15 @@ Each rule's **Mark** says how it is enforced:
 
 - `Checked — constrains <part>`: the project's signature checker
   (`assert_follows_convention` in `tests/convention.py`) judges a method against the rule from
-  its signature alone, as `inspect.signature` reports it without `self`, and a method that
-  breaks it fails the test suite. The part is what a method changes to follow the rule: the
-  method name, a parameter's name, kind, default or annotation, or the return annotation.
+  its signature alone, as `inspect.signature` reports it without `self`, and from whether it
+  is a coroutine function; a method that breaks it fails the test suite. The part is what a
+  method changes to follow the rule: the method name, a parameter's name, kind, default or
+  annotation, or the return annotation.
 - `Review`: a reviewer applies the rule when the change is reviewed.
 
 Every rule gives the same verdict for a `Client` method and the `AsyncClient` method of the same
-name.
+name. R-7 is the one rule that judges each against its own client: a stream on `Client` and its
+asynchronous counterpart on `AsyncClient`.
 
 Other documents cover what this page leaves out:
 
@@ -88,8 +90,9 @@ to fix something a caller would otherwise get wrong.
 
 For each public method of `Client`, `AsyncClient` has a coroutine method with the same name and
 the same parameters (names, kinds and defaults); awaiting it gives what the `Client` method
-returns. The two constructors take the same parameters, and only the type `http_client=` takes
-differs (A-3).
+returns, except for a call whose result arrives over time, where it gives that result's
+asynchronous counterpart (R-7). The two constructors take the same parameters, and only the type
+`http_client=` takes differs (A-3).
 
 **Applies to:** every public method and `__init__` of `Client` and `AsyncClient`.
 
@@ -342,6 +345,8 @@ The method, not its arguments, fixes what a call returns:
   doesn't know, or for a price its quote lacks (R-6), is one of the list's entries. Where 3.4.16
   returned a dictionary keyed by symbol (`build_holdings`), the call returns a `dict` of models
   keyed the same way.
+- A call whose results arrive over time, such as a subscription to updates, returns a stream that
+  gives one model at a time (R-7), for one ticker as for several.
 - A call whose result is one value, such as an ID, a name or a total, returns that value bare, and
   its name says which value (`get_crypto_id`, `get_name_by_symbol`, `get_total_dividends`).
 - A call that places, changes or cancels something returns the model of the record Robinhood sends
@@ -374,12 +379,14 @@ returns, and `Any` would hide it.
 ### R-3 Several tickers give a list
 
 A method with a parameter named `input_symbols` returns a `list`: its return annotation is
-`list[...]`. Where the list holds one entry per symbol (R-6), the entry type includes
-`UnknownSymbol`, as in `get_quotes`'s `list[StockQuote | UnknownSymbol]`, and for
-`get_latest_price` also `NoPrice`: `list[Decimal | UnknownSymbol | NoPrice]`. The checker confirms
-only that the return annotation is a `list[...]`; a reviewer checks the entry type.
+`list[...]`. A call whose result arrives over time returns a stream instead (R-7). Where the list
+holds one entry per symbol (R-6), the entry type includes `UnknownSymbol`, as in `get_quotes`'s
+`list[StockQuote | UnknownSymbol]`, and for `get_latest_price` also `NoPrice`:
+`list[Decimal | UnknownSymbol | NoPrice]`. The checker confirms only that the return annotation
+is a `list[...]`; a reviewer checks the entry type.
 
-**Applies to:** every public method with a parameter named `input_symbols`.
+**Applies to:** every public method with a parameter named `input_symbols`, except one whose
+return annotation is a stream under R-7.
 
 **Reason:** the shape follows the method, not how many tickers the caller passes (R-1), so
 `get_quotes("AAPL")` returns a list of one quote.
@@ -434,6 +441,8 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
     place of a symbol Robinhood knows whose quote has no value for the price it reads.
   - Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
     response) still raises for the whole call.
+  - A call whose result arrives over time is not the `input_symbols` exception: an unknown
+    symbol raises before the stream is opened (R-7).
 - A response value the library can't convert raises an exception that names the field.
 - A record missing a field the call needs, in a response otherwise of the shape the call
   expects (an instrument or a crypto pair with no id), raises `IncompleteResponseError`, which
@@ -478,6 +487,71 @@ raising before a request costs nothing, while raising after it would hide what R
 the caller would lose tokens Robinhood issued or retry an order it already placed.
 
 **Mark:** Review
+
+### R-7 A result that arrives over time is a stream the caller closes
+
+A call whose results arrive over time on a connection it keeps open, such as a subscription to
+quote updates, returns a stream: an open connection the caller reads one model at a time and
+closes when they are done.
+
+- **The call.** Calling the `Client` method, or awaiting the `AsyncClient` method, checks and
+  looks up its input, opens the connection, sends every symbol of the set in one subscription
+  message, and returns the stream. Robinhood acknowledges no subscription, so the call doesn't
+  wait for a reply: a refused subscription raises later, from the stream.
+- **What it returns.** On `Client`, the stream is an iterator: `for` gives one model per update.
+  The `AsyncClient` method is a coroutine, and awaiting it gives the asynchronous counterpart:
+  `async for` gives the same models in the same order. This is how N-4's "awaiting it gives what
+  the `Client` method returns" applies to such a call. Each item is one model of one update for
+  one symbol (R-1). Where Robinhood sends several updates in one message, the stream gives them
+  one at a time in the order they came, never as a list.
+- **Return annotation (R-2).** The `Client` method's annotation is a stream class that is a
+  `collections.abc.Iterator` of the model and has `close()`, `__enter__()` and `__exit__()`. The
+  `AsyncClient` method's annotation is a stream class that is a `collections.abc.AsyncIterator`
+  of the model and has `aclose()`, `__aenter__()` and `__aexit__()`. Both classes are public and
+  exported (N-7). `Iterator[...]` or `Generator[...]` doesn't meet the rule, since neither is a
+  stream the caller can stop with `with`.
+- **Stopping and releasing the connection.** The caller stops a stream by calling `close()`
+  (`Client`) or awaiting `aclose()` (`AsyncClient`), or by leaving the `with` or `async with`
+  block that holds it. Stopping closes the connection; the loop over the stream then ends without
+  an exception, no further model arrives, and stopping again does nothing. `close()` may be called
+  from another thread while the loop waits, and `aclose()` from another task: the wait ends at
+  once, with no model. A second stop from another thread or task returns at once, possibly before
+  the first has released the connection. Cancelling the task that waits on an `AsyncClient`
+  stream closes the connection, and the cancellation propagates. When the caller's code raises
+  inside the block or leaves it, the connection is closed and the caller sees their own
+  exception.
+- **Failures (R-6).** The loop ends normally only after the caller stops the stream. Every other
+  end raises from the loop: a refused message, a stream that Robinhood ends or whose connection is
+  lost, a stream silent for longer than the method's documented bound. R-6's exception for a
+  lookup of several symbols doesn't cover such a call: an unknown symbol raises, naming it, before
+  the stream is opened.
+- **Waiting.** On `Client`, the calling thread waits for each update. On `AsyncClient`, every wait
+  (the lookup, the opening, each update and the close) is awaited, so other tasks run meanwhile
+  and nothing blocks the event loop.
+- **Names (N-3, R-3).** The parameters take the names other methods give the same thing:
+  `input_symbols` for one or more tickers, as `get_quotes` takes them, or `symbol` for exactly
+  one. R-3 doesn't apply to such a call, since its annotation is the stream, not a list. The shape
+  still follows the method, not the count: one ticker gives a stream, as several do.
+
+**Applies to:** every public method whose return annotation is a class that is a
+`collections.abc.Iterator`, or a `collections.abc.AsyncIterable`. The asynchronous scope is the
+wider one on purpose: an asynchronous iterable that isn't an `AsyncIterator` falls under the rule
+and fails its return-annotation bullet. The synchronous scope stops at `Iterator`, since a `list`
+is iterable too.
+
+**Reason:** a list arrives whole, but updates keep arriving until the caller stops them, so the
+caller iterates a stream that gives each one, typed, as it comes. An open connection holds a
+socket and the session, so the caller needs a way to stop it that works from the loop, from
+another thread or task while the loop waits, and on an error; `with` and `close()`, and
+`async with` and `aclose()`, are the forms the standard library uses (`contextlib.closing`,
+`contextlib.aclosing`). An `AsyncClient` method that is a coroutine keeps N-4: every
+`AsyncClient` method is awaited. Raising for a symbol Robinhood's lookup doesn't know, before
+opening the stream, keeps a typo from becoming a stream that never updates, which a caller
+couldn't tell from a quiet market. It doesn't rule out a symbol the lookup knows and the stream
+answers under another spelling: its events don't match the symbol sent, and that stream doesn't
+update either.
+
+**Mark:** Checked — constrains return annotation
 
 ## Decisions
 

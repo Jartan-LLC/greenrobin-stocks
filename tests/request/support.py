@@ -9,7 +9,8 @@ through httpx2's patched default transports.
 The bound, header and session-hook cases add: a builder taking ``timeout=`` and a
 caller-built ``http_client``; ``GatedClock``, whose waits block until the test releases
 them, so a case can act while a request waits; ``RecordingHook``, a session hook as the
-session side will install one; and one request of each kind, registered on the mock.
+session side will install one; one request of each kind, registered on the mock; and
+``fail_in_a_request_hook``, for a failure raised outside httpx2's transport call.
 """
 
 import asyncio
@@ -192,6 +193,27 @@ def close_http(http: httpx2.Client | httpx2.AsyncClient) -> None:
         http.close()
     else:
         asyncio.run(http.aclose())
+
+
+def fail_in_a_request_hook(
+    http: httpx2.Client | httpx2.AsyncClient, failure: Exception, url: str
+) -> None:
+    """Make ``http``'s request event hook raise ``failure`` for each request to ``url``.
+
+    httpx2 runs the hook outside its transport call, so it sets no request on ``failure``.
+    """
+
+    def refuse(request: httpx2.Request) -> None:
+        if str(request.url) == url:
+            raise failure
+
+    async def refuse_async(request: httpx2.Request) -> None:
+        refuse(request)
+
+    if isinstance(http, httpx2.AsyncClient):
+        http.event_hooks["request"].append(refuse_async)
+    else:
+        http.event_hooks["request"].append(refuse)
 
 
 # One request of each kind the path sends: GET, POST, DELETE, a document and two pages.

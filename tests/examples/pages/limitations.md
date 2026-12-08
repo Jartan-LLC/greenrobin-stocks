@@ -3,6 +3,9 @@ greenrobin-stocks has no sandbox or paper-trading mode. Every order it places is
 your Robinhood account, and a filled order is a real trade. Try a new script with small orders
 you are willing to have filled.
 
+The library never reconnects a quote stream. A stream that raises has ended, and you subscribe
+again; [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) lists what it raises.
+
 Affiliation, Robinhood's private API and the risk of account restriction are covered by the
 [notice](project:index.md#disclaimer) on the landing page.
 
@@ -34,6 +37,22 @@ meanwhile.
   have been accepted: either way, read the order back with
   [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
   cancelling again.
+- **Quote streams.** A read-only capture of Robinhood's quote stream confirmed its address, its
+  handshake, the shape of its quote events and its keepalives, but
+  [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) itself has been tested only
+  against a scripted WebSocket. These are unknown:
+  - How many symbols one subscription may take, as the library sets no limit.
+  - How large Robinhood's messages for a large subscription get, while a message over 1 MiB
+    ends the stream as `oversized`.
+  - Whether Robinhood sends a quote field as `Infinity`, or a fractional `bidSize` or
+    `askSize`, either of which raises `UnreadableFieldError` and ends the stream.
+  - Whether Robinhood sends a `bidTime` or `askTime` of 0, which reads as 1970-01-01 00:00:00
+    UTC.
+  - Whether Robinhood answers a share-class symbol such as `BRK.B` under another spelling. The
+    library then drops its events, so that symbol's stream gives no update and, while
+    Robinhood's keepalives arrive, raises no `QuoteStreamTimeoutError` either.
+  - Whether Robinhood ends a stream while your code spends a minute or more on one update,
+    since the library sends its keepalive only while the loop waits for the next one.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.

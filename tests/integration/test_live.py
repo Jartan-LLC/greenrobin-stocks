@@ -18,6 +18,14 @@ the new pair. Run it alone::
 
     make test-integration ARGS='tests/integration/test_live.py::test_refresh'
 
+``test_quiet_stream`` subscribes to quotes again and again, each time sending nothing for a
+longer pause, and reports which pauses the stream lasted through. Its pauses and reads stay
+within ``PROBE_BOUND_SECONDS`` (``cases/streaming.py``); ``final_gate_run_sheet.md``'s
+quiet-stream section gives its lines. Run it alone, or leave it out of a run::
+
+    make test-integration ARGS='tests/integration/test_live.py::test_quiet_stream'
+    make test-integration ARGS="-k 'not test_quiet_stream'"
+
 ``test_uncovered`` names each public ``Client`` method with neither a read case nor a
 never-call entry, and fails when it names one. Run it alone::
 
@@ -38,6 +46,7 @@ from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._sessions import store
 from greenrobin_stocks._sessions.state import SessionRecord, SessionState, make_current
 from tests.integration import live_run, registry
+from tests.integration.cases import streaming
 from tests.integration.live_login import SETUP_MESSAGE
 from tests.integration.live_run import CaseRunner, RunConfig, run_case
 from tests.integration.registry import ReadCase
@@ -101,6 +110,21 @@ def test_refresh(run_client: Client, pytestconfig: pytest.Config) -> None:
         return
     live_run.emit(pytestconfig, "refresh: pair not rotated")
     pytest.fail("refresh: pair not rotated", pytrace=False)
+
+
+def test_quiet_stream(run_client: Client, pytestconfig: pytest.Config) -> None:
+    """Pause ever longer on new quote subscriptions; report the pauses the stream lasted.
+
+    It only reads. A pause the stream didn't last through doesn't fail it: only an
+    exception other than the stream ending or going silent does. A session that can't be
+    renewed for an opening stops the run, as during any other read.
+    """
+    try:
+        results = streaming.probe_quiet_stream(run_client)
+    except FullLoginRequiredError:
+        live_run.stop(SETUP_MESSAGE)
+    for line in streaming.probe_lines(results):
+        live_run.emit(pytestconfig, line)
 
 
 def test_uncovered(run_config: RunConfig, pytestconfig: pytest.Config) -> None:

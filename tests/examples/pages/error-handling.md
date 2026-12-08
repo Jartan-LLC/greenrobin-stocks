@@ -12,8 +12,10 @@ call needs raises
 [`IncompleteResponseError`](project:#greenrobin_stocks.IncompleteResponseError), and a value
 the library can't read
 [`UnreadableFieldError`](project:#greenrobin_stocks.UnreadableFieldError); neither is a
-`RequestFailedError`. The built-in `TypeError` and
-`ValueError` the library raises for an argument it can't accept derive from neither.
+`RequestFailedError`. A quote stream that ends without the caller stopping it raises a kind of
+[`QuoteStreamError`](project:#greenrobin_stocks.QuoteStreamError), unless an update's field
+can't be read. The built-in `TypeError` and `ValueError` the library raises for an argument it
+can't accept derive from none of these.
 
 A caller-built `http_client` runs its own event hooks and transport: an exception they raise
 that isn't an httpx2 timeout, transport, redirect or decoding error reaches you as raised, such
@@ -195,7 +197,9 @@ message. The client stays logged out: log in again to start a new verification
 
 Derives from `GreenrobinStocksError`, not `RequestFailedError`. A response holds a value the
 library can't read, or a reply that should be one record isn't a JSON object; it is raised
-before the call returns, so a model you receive has every field readable. The message names the
+before the call returns, so a model you receive has every field readable. A quote stream also
+raises it while you iterate, for an update with such a field, and the stream ends, as
+[`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) says. The message names the
 model, the path to the field and the kind of value expected, such as
 `StockOrder.executions[1].price: expected a decimal number`, or `StockOrder: expected a JSON
 object`. It leaves out the value, which may be account data, and chains no other exception, so
@@ -313,6 +317,51 @@ Derives from `GreenrobinStocksError` only. `cancel_futures_order` found no futur
 for the login, so it can't cancel the order; after the futures account read, nothing else is
 sent. `product` is `"futures"`. Use a login with a futures account, or open one in Robinhood
 ([`NoContractAccountError`](project:#greenrobin_stocks.NoContractAccountError)).
+
+### UnknownQuoteSymbolsError
+
+Derives from `UnknownSymbolError`, so a caller catching `UnknownSymbolError` catches it too.
+Robinhood doesn't know one or more of the symbols a quote subscription asked for, so no stream
+was opened and nothing was subscribed, not even the symbols it knows. `symbols` lists every
+unknown symbol, trimmed and upper-cased, in the order asked, and `symbol` holds the first.
+Remove them and subscribe again
+([`UnknownQuoteSymbolsError`](project:#greenrobin_stocks.UnknownQuoteSymbolsError)).
+
+### QuoteStreamError
+
+Derives from `GreenrobinStocksError`. A quote stream ended without the caller stopping it and
+raised one of the two kinds below; its connection is closed. Catch it to handle both in one
+place, then subscribe again. An update whose field can't be read ends the stream with
+`UnreadableFieldError` instead, which isn't one. While the stream is opening, only Robinhood's
+end, a refused message or one the library can't read raises a `QuoteStreamEndedError`; a
+connection lost or a handshake gone silent raises a `ConnectionFailedError` or
+`RequestTimeoutError`, which `except RequestFailedError` catches
+([`QuoteStreamError`](project:#greenrobin_stocks.QuoteStreamError)).
+
+### QuoteStreamEndedError
+
+Derives from `QuoteStreamError`. A quote stream ended without the caller stopping it, and its
+connection is closed; while it was opening, only a `"robinhood"`, `"refused"`, `"unreadable"` or
+`"oversized"` end raises it. `how` says how: `"robinhood"` (Robinhood
+closed the connection or the channel), `"lost"` (the connection failed, the transport error
+chained as `__cause__`), `"session"` (the session no longer authorizes the stream, as after a
+refresh rotated it), `"refused"` (Robinhood refused a message), `"unreadable"` (Robinhood sent
+a message the library can't read) or `"oversized"` (Robinhood sent a message over the 1 MiB the
+library reads in one message). `code` holds the close code Robinhood sent, or `None`, and
+`reason` its own text with the client's tokens masked; the message never holds that text. A
+frame the WebSocket layer can't parse reads as Robinhood's close, with that layer's code, such
+as 1002 or 1007, and its text as `reason`. The
+library never reconnects: subscribe again
+([`QuoteStreamEndedError`](project:#greenrobin_stocks.QuoteStreamEndedError)).
+
+### QuoteStreamTimeoutError
+
+Derives from `QuoteStreamError`, not from `QuoteStreamEndedError`, so it can be caught
+apart. No message of any kind arrived on a quote stream for `seconds` (150), so the stream is
+taken as dead and its connection is closed. A quiet market doesn't raise it: when observed,
+Robinhood's stream sent a keepalive every few seconds, and the client asks it for a 60-second
+keepalive timeout. Subscribe again
+([`QuoteStreamTimeoutError`](project:#greenrobin_stocks.QuoteStreamTimeoutError)).
 
 ## Values refused before sending
 

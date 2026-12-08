@@ -1,6 +1,7 @@
 """Check a function or method against the Checked rules of the public API convention.
 
-``docs/api-convention.md`` marks a rule Checked when a signature alone decides it.
+``docs/api-convention.md`` marks a rule Checked when a signature alone decides it, read with
+whether the callable is a coroutine function.
 :func:`assert_follows_convention` takes a function or method, plain or ``async``, and fails
 naming every Checked rule its signature breaks, with the part that breaks it. It judges what a
 caller sees: the signature behind any ``functools.wraps`` decorator, without ``self`` or
@@ -21,7 +22,7 @@ import re
 import sys
 import types
 import typing
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import AsyncIterable, AsyncIterator, Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -43,11 +44,13 @@ class _Judged:
     ``parameters`` exclude the receiver and hold resolved annotations. A parameter whose
     annotation didn't resolve keeps its place, so positional rules see the real positions, and
     ``unresolved`` maps its part spelling to the message line that says why. Only the lines of
-    rules that read an annotation are withheld for such a part.
+    rules that read an annotation are withheld for such a part. ``is_coroutine`` is what R-7
+    reads: whether the callable itself is a coroutine function.
     """
 
     qualname: str
     name: str
+    is_coroutine: bool
     parameters: tuple[inspect.Parameter, ...]
     return_annotation: object
     unresolved: Mapping[str, str]
@@ -184,12 +187,49 @@ def _check_return_type(judged: _Judged) -> Iterator[_Violation]:
 
 
 def _takes_input_symbols(judged: _Judged) -> bool:
-    return _is_public(judged) and any(p.name == "input_symbols" for p in judged.parameters)
+    # A stream takes input_symbols too, but its result arrives over time (R-7), not as a list.
+    return (
+        _is_public(judged)
+        and any(p.name == "input_symbols" for p in judged.parameters)
+        and _stream_class(judged) is None
+    )
 
 
 def _check_returns_list(judged: _Judged) -> Iterator[_Violation]:
     if typing.get_origin(_without_metadata(judged.return_annotation)) is not list:
         yield _RETURN_ANNOTATION, "is not list[...]"
+
+
+def _stream_class(judged: _Judged) -> type | None:
+    """The class of a return annotation whose results arrive over time, or ``None``."""
+    annotation = _without_metadata(judged.return_annotation)
+    cls = typing.get_origin(annotation) or annotation
+    if not isinstance(cls, type):
+        return None
+    # Kept apart from ``cls``, which issubclass narrows to a partly unknown generic.
+    stream: type = cls
+    return stream if issubclass(cls, Iterator | AsyncIterable) else None
+
+
+def _returns_over_time(judged: _Judged) -> bool:
+    return _is_public(judged) and _stream_class(judged) is not None
+
+
+_SYNC_STREAM = (Iterator, "an iterator", ("close", "__enter__", "__exit__"))
+_ASYNC_STREAM = (AsyncIterator, "an asynchronous iterator", ("aclose", "__aenter__", "__aexit__"))
+
+
+def _check_stream(judged: _Judged) -> Iterator[_Violation]:
+    stream = _stream_class(judged)
+    if stream is None:
+        return
+    kind, spelling, members = _ASYNC_STREAM if judged.is_coroutine else _SYNC_STREAM
+    method = "a coroutine function" if judged.is_coroutine else "not a coroutine function"
+    missing = [f"{member}()" for member in members if not callable(getattr(stream, member, None))]
+    if not issubclass(stream, kind):
+        yield _RETURN_ANNOTATION, f"is not {spelling}, and the method is {method}"
+    elif missing:
+        yield _RETURN_ANNOTATION, f"is a stream without {', '.join(missing)}"
 
 
 _RETURN_TYPE_SWITCHES = frozenset({"info", "jsonify", "jsonify_data"})
@@ -262,6 +302,13 @@ _RULES: tuple[_Rule, ...] = (
         applies=_is_public_or_init,
         check=_check_no_return_type_switch,
     ),
+    _Rule(
+        id="R-7",
+        title="A result that arrives over time is a stream the caller closes",
+        parts=(_RETURN_ANNOTATION,),
+        applies=_returns_over_time,
+        check=_check_stream,
+    ),
 )
 
 
@@ -330,6 +377,7 @@ def _judge(obj: object) -> _Judged:
     return _Judged(
         qualname=qualname,
         name=obj.__name__,
+        is_coroutine=inspect.iscoroutinefunction(obj),
         parameters=tuple(
             p.replace(annotation=resolved[_parameter_part(p.name)]) for p in parameters
         ),

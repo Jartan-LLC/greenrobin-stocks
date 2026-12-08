@@ -14,17 +14,38 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import pytest
+from httpx2.websockets import WebSocketDisconnect, WebSocketNetworkError
 
 from greenrobin_stocks import AsyncClient, Client, LoginRequiredError
-from greenrobin_stocks._core import ClientState, Routine, send, wait
+from greenrobin_stocks._core import (
+    AsyncConnection,
+    ClientState,
+    Connection,
+    Quiet,
+    Received,
+    Routine,
+    SyncConnection,
+    close_connection,
+    open_connection,
+    receive_message,
+    send,
+    send_message,
+    wait,
+)
 from tests.client import sample_package
 from tests.client.sample_area import URL
 from tests.conftest import HttpMock, sent
-from tests.harness import SYNTHETIC_AUTHORIZATION, FakeClock, HarnessRun, build_client
+from tests.harness import (
+    SYNTHETIC_AUTHORIZATION,
+    FakeClock,
+    HarnessRun,
+    ScriptedStream,
+    build_client,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -309,6 +330,193 @@ def _imports_outside_the_clients(source: str) -> list[str]:
             if module.split(".")[0] not in allowed_roots and module not in allowed_modules
         ]
     return found
+
+
+# The scripted stream: a WebSocket the connection effect opens, on both clients
+
+TOKEN_URL = f"{URL}stream-token/"
+STREAM_URL = "wss://stream.example.test/sample/"
+ACCESS = "sample-access-token"
+BOUND = 30.0
+# dxLink-shaped messages, as examples: the scripted stream builds none of them in.
+SETUP = '{"type":"SETUP","channel":0,"keepaliveTimeout":60,"acceptKeepaliveTimeout":60}'
+AUTH_STATE = '{"type":"AUTH_STATE","channel":0,"state":"AUTHORIZED"}'
+FEED_DATA = json.dumps(
+    {
+        "type": "FEED_DATA",
+        "channel": 1,
+        "data": [{"eventType": "Quote", "eventSymbol": "AAPL", "bidPrice": 150.0}] * 4,
+    }
+)
+KEEPALIVE = '{"type":"KEEPALIVE","channel":0}'
+
+
+def _open(state: ClientState) -> Routine[Connection | tuple[int, Any]]:
+    """Read the stream token, then open the stream offering it, as a quote subscription does."""
+    token_read = state.http.build_request("GET", TOKEN_URL, headers=state.headers())
+    token = (yield from send(token_read)).json()["token"]
+    upgrade = state.http.build_request("GET", STREAM_URL, headers=state.headers())
+    answer = yield from open_connection(upgrade, ("bearer", token))
+    if isinstance(answer, httpx2.Response):
+        return answer.status_code, answer.json()
+    return answer
+
+
+class _StreamClient(sample_package.Client):
+    def open_stream(self) -> Connection | tuple[int, Any]:
+        return self._run(_open(self._state))
+
+    def next_message(self, connection: Connection, seconds: float = BOUND) -> Received:
+        return self._run(receive_message(connection, seconds))
+
+    def say(self, connection: Connection, message: str) -> None:
+        self._run(send_message(connection, message))
+
+    def hang_up(self, connection: Connection, code: int = 1000, reason: str = "") -> None:
+        self._run(close_connection(connection, code, reason))
+
+
+class _AsyncStreamClient(sample_package.AsyncClient):
+    async def open_stream(self) -> Connection | tuple[int, Any]:
+        return await self._run(_open(self._state))
+
+    async def next_message(self, connection: Connection, seconds: float = BOUND) -> Received:
+        return await self._run(receive_message(connection, seconds))
+
+    async def say(self, connection: Connection, message: str) -> None:
+        await self._run(send_message(connection, message))
+
+    async def hang_up(self, connection: Connection, code: int = 1000, reason: str = "") -> None:
+        await self._run(close_connection(connection, code, reason))
+
+
+class TestTheScriptedStream:
+    @pytest.fixture
+    def harness_clients(self) -> tuple[type[Client], type[AsyncClient]]:
+        return _StreamClient, _AsyncStreamClient
+
+    @pytest.fixture
+    def opened(self, client: _StreamClient, http: HttpMock) -> Connection:
+        http.get(TOKEN_URL, json={"token": ACCESS})
+        connection = client.open_stream()
+        assert not isinstance(connection, tuple)
+        return connection
+
+    def test_the_token_read_gets_its_200_then_the_upgrade_101_with_the_offer_readable(
+        self, client: _StreamClient, harness_run: HarnessRun, http: HttpMock
+    ):
+        http.get(TOKEN_URL, json={"token": ACCESS})
+
+        connection = client.open_stream()
+        assert not isinstance(connection, tuple)
+        client.hang_up(connection)
+
+        kinds = {"Client": SyncConnection, "AsyncClient": AsyncConnection}
+        assert isinstance(connection, kinds[harness_run.kind])
+        assert [str(call.request.url) for call in http.calls] == [TOKEN_URL]
+        [opening] = harness_run.stream.openings
+        assert (opening.method, str(opening.url)) == ("GET", STREAM_URL)
+        assert opening.headers["Authorization"] == SYNTHETIC_AUTHORIZATION
+        assert harness_run.stream.subprotocols == [("bearer", ACCESS)]
+
+    def test_a_refused_opening_gets_the_chosen_status_and_body(
+        self, client: _StreamClient, harness_run: HarnessRun, http: HttpMock
+    ):
+        http.get(TOKEN_URL, json={"token": ACCESS})
+        harness_run.stream.refuse(403, json={"detail": "refused"})
+
+        answer = client.open_stream()
+
+        assert answer == (403, {"detail": "refused"})
+        assert len(harness_run.stream.openings) == 1
+        assert harness_run.stream.sent == []
+        assert harness_run.stream.client_close is None
+
+    def test_messages_arrive_in_the_order_scripted_before_and_after_the_opening(
+        self, client: _StreamClient, harness_run: HarnessRun, http: HttpMock
+    ):
+        http.get(TOKEN_URL, json={"token": ACCESS})
+        harness_run.stream.text(SETUP, AUTH_STATE)
+        connection = client.open_stream()
+        assert not isinstance(connection, tuple)
+        harness_run.stream.text(FEED_DATA, KEEPALIVE)
+
+        got = [client.next_message(connection) for _ in range(4)]
+        client.hang_up(connection)
+
+        assert got == [SETUP, AUTH_STATE, FEED_DATA, KEEPALIVE]
+        assert harness_run.clock.waits == []
+
+    def test_a_server_close_raises_its_code_and_reason_after_the_messages_before_it(
+        self, client: _StreamClient, harness_run: HarnessRun, opened: Connection
+    ):
+        harness_run.stream.text(KEEPALIVE)
+        harness_run.stream.close(1001, "going away")
+
+        first = client.next_message(opened)
+        with pytest.raises(WebSocketDisconnect) as raised:
+            client.next_message(opened)
+        client.hang_up(opened)
+
+        assert first == KEEPALIVE
+        assert (raised.value.code, raised.value.reason) == (1001, "going away")
+
+    def test_a_transport_failure_raises_httpx2s_network_error(
+        self, client: _StreamClient, harness_run: HarnessRun, opened: Connection
+    ):
+        harness_run.stream.fail()
+
+        with pytest.raises(WebSocketNetworkError):
+            client.next_message(opened)
+        client.hang_up(opened)
+
+    def test_silence_ends_a_bounded_wait_on_the_fake_clock_without_sleeping(
+        self, client: _StreamClient, harness_run: HarnessRun, opened: Connection
+    ):
+        before = harness_run.clock.now()
+        started = time.monotonic()
+
+        got = client.next_message(opened, BOUND)
+        client.hang_up(opened)
+
+        assert got is Quiet.SILENT
+        assert harness_run.clock.now() == before + BOUND
+        assert time.monotonic() - started < 1
+
+    def test_the_messages_the_routine_sent_and_its_close_are_readable(
+        self, client: _StreamClient, harness_run: HarnessRun, opened: Connection
+    ):
+        long_message = json.dumps({"type": "FEED_SUBSCRIPTION", "add": ["AAPL"] * 20_000})
+
+        client.say(opened, SETUP)
+        client.say(opened, FEED_DATA)
+        client.say(opened, long_message)
+        client.hang_up(opened, 1000, "done")
+
+        assert harness_run.stream.sent == [SETUP, FEED_DATA, long_message]
+        assert harness_run.stream.client_close == (1000, "done")
+
+
+def test_the_builder_answers_an_upgrade_from_its_stream_and_everything_else_from_its_handler():
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"token": ACCESS})
+
+    stream = ScriptedStream()
+    stream.text(KEEPALIVE)
+    client = build_client(Client, handler=handler, stream=stream)
+
+    def routine(state: ClientState) -> Routine[Received]:
+        connection = yield from _open(state)
+        assert not isinstance(connection, tuple)
+        got = yield from receive_message(connection, BOUND)
+        yield from close_connection(connection)
+        return got
+
+    try:
+        assert client._run(routine(client._state)) == KEEPALIVE
+    finally:
+        cast("httpx2.Client", client._state.http).close()
+    assert stream.subprotocols == [("bearer", ACCESS)]
 
 
 def test_the_harness_imports_nothing_outside_the_clients():

@@ -15,10 +15,12 @@ The program below takes four steps, in order:
    to approve the login in the Robinhood app. The library logs on the `greenrobin_stocks`
    logger; [Logging](project:logging.md) lists its records.
 2. It builds a `Client` in a `with` block, which closes the client's connections when the
-   block ends, and logs in with your Robinhood username and password. If Robinhood
-   asks to verify the login, approve it in the app, or enter the code it sends by SMS or
-   email; [Logging in](project:authentication.md#logging-in) describes each. The client keeps
-   the session in a file and reuses it on the next login, as
+   block ends but not its quote streams: close each stream before the client, as
+   [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) says. Then it logs in
+   with your Robinhood username and password. If Robinhood asks to verify the login, approve
+   it in the app, or enter the code it sends by SMS or email;
+   [Logging in](project:authentication.md#logging-in) describes each. The client keeps the
+   session in a file and reuses it on the next login, as
    [The session file](project:authentication.md#the-session-file) says.
 3. It reads the latest price of one stock.
 4. It places a limit order to buy one share and prints the order's id and state. The order is

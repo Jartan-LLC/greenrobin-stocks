@@ -1,7 +1,7 @@
 # greenrobin-stocks
 
-Python library for the Robinhood API: login with multi-factor authentication, account,
-market and crypto data, and stock, option and crypto orders.
+An unofficial Python client for Robinhood's private API. Log in, read account, market, crypto
+and futures data, place stock, option and crypto orders, and stream live quotes.
 
 ## Rules
 

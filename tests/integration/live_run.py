@@ -3,9 +3,10 @@
 A run takes its client source, summariser and registry from ``config.stash[RUN_CONFIG]``,
 which a plugin loaded with ``-p`` may set in its ``pytest_configure``; otherwise the defaults
 are the live login, ``result_line`` and the collected registry. The runner calls each case at
-most once per run, giving a source's value to the cases that read it. Skip, failure and stop
-lines are the run's own, whatever the summariser: a stop ends the run through ``pytest.exit``
-with fixed text or a failure line, never an exception's message.
+most once per run, giving a source's value to the cases that read it. A case's noted lines
+follow its summary line. Skip, failure and stop lines are the run's own, whatever the
+summariser: a stop ends the run through ``pytest.exit`` with fixed text or a failure line,
+never an exception's message.
 """
 
 import tempfile
@@ -19,7 +20,7 @@ import pytest
 from greenrobin_stocks import Client, FullLoginRequiredError
 from tests.integration import live_login, report
 from tests.integration.live_login import SETUP_MESSAGE
-from tests.integration.registry import CaseContext, ReadCase, Registry, collect
+from tests.integration.registry import CaseContext, Noted, ReadCase, Registry, collect
 from tests.integration.report import NOTHING_TO_READ, failure_line, skip_line
 
 
@@ -70,9 +71,10 @@ def stop(message: str) -> NoReturn:
 
 @dataclass(frozen=True)
 class Value:
-    """A case returned ``value``."""
+    """A case returned ``value``, noting ``lines`` to print after its summary line."""
 
     value: object
+    lines: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -118,22 +120,27 @@ class CaseRunner:
             source_value = source.value
         with tempfile.TemporaryDirectory() as tmp_dir:
             try:
-                return Value(case.call(CaseContext(self._client, source_value, Path(tmp_dir))))
+                result = case.call(CaseContext(self._client, source_value, Path(tmp_dir)))
             except Exception as exc:
                 if isinstance(exc, case.skip_on) and not isinstance(exc, FullLoginRequiredError):
                     return Skipped(type(exc).__name__)
                 return Raised(exc)
+        if isinstance(result, Noted):
+            return Value(result.value, result.lines)
+        return Value(result)
 
 
 def run_case(config: pytest.Config, runner: CaseRunner, case: ReadCase) -> None:
-    """Report one case: its summary line, its skip line and skip, or its failure or stop.
+    """Report a case: its summary and noted lines, its skip line and skip, or its failure or stop.
 
     Raises:
         Exception: What the case raised, for the run's report to give its failure line.
     """
     match runner.outcome(case):
-        case Value(value):
+        case Value(value, lines):
             emit(config, run_config(config).summariser(case.method, value))
+            for line in lines:
+                emit(config, line)
         case Skipped(reason):
             line = skip_line(case.method, reason)
             emit(config, line)

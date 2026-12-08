@@ -1,7 +1,7 @@
 """The private core that ``Client`` and ``AsyncClient`` are built on.
 
-It imports httpx2, the standard library and its own submodules only, no other
-``greenrobin_stocks`` module. Every name the slots use is imported from here.
+It imports httpx2 and its transport httpcore2, the standard library and its own submodules
+only, no other ``greenrobin_stocks`` module. Every name the slots use is imported from here.
 
 Each client method is written once, as a routine: a generator that yields effects (send a
 request, wait, run a blocking call, take a named lock) through the sub-routines ``send``,
@@ -10,6 +10,16 @@ the blocking driver and ``AsyncClient`` on the awaiting one. A routine sees only
 ``ClientState`` it is given. Its ``finally`` blocks must yield no effect: a cancellation or
 ``KeyboardInterrupt`` closes the routine, and an effect yielded while it closes raises
 ``RuntimeError`` in place of the interrupt and skips the rest of that ``finally``.
+
+A routine whose results arrive over time, such as a stream of updates, keeps a WebSocket
+open across several routines, each run by the same driver: an opening routine
+(``open_connection``) returns a ``Connection``, and each later routine waits for its next
+message (``receive_message``, bounded on the client's clock), sends one
+(``send_message``) or closes it (``close_connection``). ``Client`` runs each step blocking
+in the calling thread and ``AsyncClient`` awaits it in the calling task; the caller holds
+the connection between steps. ``Connection.stop`` from another thread (``Client``) or task
+(``AsyncClient``) ends a pending wait with no message, and cancelling the task awaiting a
+wait closes the connection.
 
 Concurrency: one ``Client`` may be used from several threads at once, so its state must
 tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,
@@ -25,18 +35,36 @@ from greenrobin_stocks._core.client import (
     requires_login,
 )
 from greenrobin_stocks._core.clock import Clock, SystemClock
+from greenrobin_stocks._core.connection import (
+    MAX_MESSAGE_BYTES,
+    SWITCHING_PROTOCOLS,
+    AsyncConnection,
+    Connection,
+    Quiet,
+    Received,
+    SyncConnection,
+    closed_over_bound,
+)
 from greenrobin_stocks._core.drivers import run_async, run_sync
 from greenrobin_stocks._core.effects import (
     BlockingEffect,
+    CloseEffect,
     Effect,
     LockEffect,
     LockHandle,
+    MessageEffect,
+    OpenEffect,
+    ReceiveEffect,
     Routine,
     SendEffect,
     WaitEffect,
     blocking,
+    close_connection,
     lock,
+    open_connection,
+    receive_message,
     send,
+    send_message,
     wait,
 )
 from greenrobin_stocks._core.errors import GreenrobinStocksError
@@ -54,33 +82,49 @@ from greenrobin_stocks._core.state import (
 
 __all__ = [
     "DEFAULT_HEADERS",
+    "MAX_MESSAGE_BYTES",
     "OMITTED",
     "REMOVED_NAMES",
+    "SWITCHING_PROTOCOLS",
+    "AsyncConnection",
     "AsyncCore",
     "BlockingEffect",
     "ClientState",
     "Clock",
+    "CloseEffect",
+    "Connection",
     "Effect",
     "GreenrobinStocksError",
     "LockEffect",
     "LockHandle",
     "LoginRequiredError",
+    "MessageEffect",
+    "OpenEffect",
+    "Quiet",
+    "ReceiveEffect",
+    "Received",
     "RemovedNameError",
     "Routine",
     "SendEffect",
+    "SyncConnection",
     "SyncCore",
     "SystemClock",
     "WaitEffect",
     "blocking",
     "check_exports",
     "check_members",
+    "close_connection",
+    "closed_over_bound",
     "lock",
     "new_async_state",
     "new_sync_state",
+    "open_connection",
+    "receive_message",
     "requires_login",
     "run_async",
     "run_sync",
     "send",
+    "send_message",
     "set_clock",
     "set_logged_in",
     "wait",
