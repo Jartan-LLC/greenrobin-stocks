@@ -215,17 +215,22 @@ class Gate:
                 let out, so the caller can count the order as possibly placed from then on.
             restamp: Called once with the request right after the approval word, before
                 ``on_approve``; it may change the request's headers only. If it raises, the
-                request isn't let out and the window stays unapproved. A resend passes as it
-                comes, not restamped, since the approved request is matched without its
-                headers: a step that restamps must not rely on a resend. The library doesn't
-                resend the official API's orders, the ones restamped, after a 401: it raises
+                request isn't let out and the window stays unapproved. A window with a
+                restamp must refuse resends (``resend=False``): a resend is matched without its
+                headers and would pass as it comes, not restamped. The library doesn't resend
+                the official API's orders, the ones restamped, after a 401: it raises
                 ``CryptoApiKeysRefusedError``.
             approvals: How many distinct requests the window asks about, each on its own
                 screen; a request beyond them is refused.
 
         Yields:
             The window, which shows whether its request was approved; it closes on exit.
+
+        Raises:
+            ValueError: ``restamp`` is given with ``resend`` true; nothing is let out.
         """
+        if restamp is not None and resend:
+            raise ValueError("a restamped window can't let a resend pass: it would go unstamped")
         window = Armed(screen, resend, on_approve=on_approve, restamp=restamp, approvals=approvals)
         with self._open(window):
             yield window

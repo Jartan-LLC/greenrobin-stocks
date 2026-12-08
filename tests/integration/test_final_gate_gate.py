@@ -612,7 +612,7 @@ def test_a_restamp_runs_after_the_approval_word_before_on_approve_and_the_send()
 
     # WHEN the request goes through the window
     with gate.armed(
-        screen(), on_approve=lambda: events.append("approved"), restamp=restamp
+        screen(), resend=False, on_approve=lambda: events.append("approved"), restamp=restamp
     ) as window:
         gate.check(request)
 
@@ -631,7 +631,9 @@ def test_a_restamp_that_raises_leaves_the_window_unapproved_and_runs_no_on_appro
         raise ValueError("planted")
 
     with (
-        gate.armed(screen(), on_approve=lambda: approved.append("yes"), restamp=restamp) as window,
+        gate.armed(
+            screen(), resend=False, on_approve=lambda: approved.append("yes"), restamp=restamp
+        ) as window,
         pytest.raises(ValueError, match="planted"),
     ):
         gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
@@ -702,3 +704,14 @@ def test_a_decline_at_the_second_screen_leaves_the_first_approval_recorded() -> 
 
     assert window.approved == ("POST", PRE_CREATE, transfer_post(PRE_CREATE).content)
     assert len(window.given) == 1
+
+
+def test_a_restamped_window_that_would_let_a_resend_pass_is_refused() -> None:
+    # A resend is matched without its headers and passes as it comes, not restamped
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+
+    with (
+        pytest.raises(ValueError, match="resend"),
+        gate.armed(screen(), resend=True, restamp=lambda _held: None),
+    ):
+        pass

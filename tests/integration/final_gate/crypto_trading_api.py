@@ -450,7 +450,10 @@ class CryptoTradingApiSection:
         window: Armed | None = None
         try:
             with self._gate.armed(
-                screen, on_approve=lambda: self._run.mark_open(step), restamp=self._restamp
+                screen,
+                resend=False,
+                on_approve=lambda: self._run.mark_open(step),
+                restamp=self._restamp,
             ) as window:
                 return call()
         except Declined:
