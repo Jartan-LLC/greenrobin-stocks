@@ -38,7 +38,13 @@ from tests.integration.final_gate.gate import (
     Refused,
     gated_http_client,
 )
-from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, GateAccount, Screen
+from tests.integration.final_gate.output import (
+    SCREEN_CLOSE,
+    SCREEN_OPEN,
+    Ending,
+    GateAccount,
+    Screen,
+)
 from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup, non_gets
 from tests.integration.live_login import log_in
 from tests.integration.offline import planted_record
@@ -96,7 +102,7 @@ def screen() -> Screen:
         step="limit buy",
         account=GateAccount(ACCOUNT_NUMBER, "margin", ()),
         most_cost=MOST_COST,
-        cancel_at_once=True,
+        ending=Ending.AT_ONCE,
     )
 
 

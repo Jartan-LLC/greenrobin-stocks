@@ -80,7 +80,10 @@ from tests.integration.final_gate.output import (
     HELD,
     NOT_SENT,
     RESTED,
+    Ending,
     GateAccount,
+    HeldFor,
+    OrderEnding,
     Outcome,
     Ran,
     Screen,
@@ -947,17 +950,9 @@ class _Run:
         self,
         step: Step,
         most: Decimal | None,
-        *,
-        cancel_at_once: bool,
-        held_seconds: int | None = None,
+        ending: OrderEnding,
     ) -> Screen:
-        return Screen(
-            step.name,
-            self.gate_account,
-            most,
-            cancel_at_once,
-            held_seconds=held_seconds,
-        )
+        return Screen(step.name, self.gate_account, most, ending)
 
     def _place(
         self,
@@ -1060,7 +1055,7 @@ class _Run:
         *,
         on_refusal: _OnRefusal = _OnRefusal.STOPS,
     ) -> Outcome:
-        screen = self._screen(step, most, cancel_at_once=True)
+        screen = self._screen(step, most, Ending.AT_ONCE)
         order = self._place(step, screen, place, on_refusal=on_refusal)
         state = _state(order)
         if state is not OrderState.OPEN:
@@ -1305,7 +1300,7 @@ class _Run:
 
         Any open state rests; the line names the word the re-read before the cancel found.
         """
-        screen = self._screen(step, most, cancel_at_once=True)
+        screen = self._screen(step, most, Ending.AT_ONCE)
         order = self._place(step, screen, place, on_refusal=on_refusal)
         order_id = required_id(order.id)
         order = read_while(
@@ -1473,7 +1468,7 @@ class _Run:
         order = ProductOrder(contract, quantity, price, self._number)
         most = product.most_cost(order)
         self.check_cash(most)
-        screen = self._screen(step, most, cancel_at_once=True)
+        screen = self._screen(step, most, Ending.AT_ONCE)
         order_id = self._send(step, screen, lambda: product.place_buy_limit(client, order))
         if not order_id:
             raise _Stop(step.name, "order answer without an id")
@@ -1585,7 +1580,7 @@ class _Run:
         sell: Callable[[Decimal], _Order | None],
         reread: Callable[[str], _Order],
     ) -> Outcome:
-        screen = self._screen(step, most, cancel_at_once=False)
+        screen = self._screen(step, most, Ending.NO_CANCEL)
         bought = self._filled(step, self._place(step, screen, buy), reread)
         quantity = _filled_quantity(bought)
         if quantity is None or quantity <= 0:
@@ -1595,7 +1590,7 @@ class _Run:
             self.check_session(step)
         except _Skip as skip:
             raise _Stop(step.name, skip.reason) from None
-        sell_screen = self._screen(step, None, cancel_at_once=False)
+        sell_screen = self._screen(step, None, Ending.NO_CANCEL)
         self._filled(step, self._place(step, sell_screen, lambda: sell(quantity)), reread)
         self._mark_finished(step)
         return Outcome(FILLED)
@@ -1614,7 +1609,7 @@ class _Run:
     def place_spread(
         self, step: Step, most: Decimal, place: Callable[[], OptionOrder | None]
     ) -> OptionOrder:
-        screen = self._screen(step, most, cancel_at_once=False, held_seconds=HOLD_SECONDS)
+        screen = self._screen(step, most, HeldFor(HOLD_SECONDS))
         return self._place(step, screen, place, on_refusal=_OnRefusal.BY_REASON)
 
     def stop_unless_read(self, step: Step, read: Callable[[], _T]) -> _T:

@@ -28,6 +28,7 @@ from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
+    Ending,
     GateAccount,
     Outcome,
     Screen,
@@ -241,7 +242,7 @@ class WatchlistSection:
             step.name,
             self._run.gate_account,
             None,
-            cancel_at_once=False,
+            Ending.NO_CANCEL,
         )
         window: Armed | None = None
         try:

@@ -100,7 +100,34 @@ class GateAccount:
 
     def screen(self, step: str, notes: tuple[str, ...] = ()) -> "Screen":
         """Give the approval screen of a step that places no order: no cost, nothing to cancel."""
-        return Screen(step, self, None, cancel_at_once=False, notes=notes)
+        return Screen(step, self, None, Ending.NO_CANCEL, notes=notes)
+
+
+class Ending(enum.Enum):
+    """How a screen's order ends when neither a hold nor a later step decides it."""
+
+    AT_ONCE = "at once"
+    """It is cancelled at once after it rests."""
+    NO_CANCEL = "no cancel"
+    """The step doesn't cancel it: it fills, completes or is no order."""
+
+
+@dataclass(frozen=True)
+class CancelledBy:
+    """The order is left resting until a later step, ``step``, cancels it."""
+
+    step: str
+
+
+@dataclass(frozen=True)
+class HeldFor:
+    """The order is held ``seconds`` after it rests, then cancelled: a spread's hold."""
+
+    seconds: int
+
+
+OrderEnding = Ending | CancelledBy | HeldFor
+"""How a screen's order ends: one of them, so no screen can give it two ways."""
 
 
 @dataclass(frozen=True)
@@ -112,11 +139,7 @@ class Screen:
         account: The gate account, whose type the screen shows and whose number, and the
             listing's other numbers, it masks.
         most_cost: The most the buy can cost, or ``None`` for a sell.
-        cancel_at_once: Whether the order is cancelled at once after it rests.
-        cancelled_by: The name of the later step that cancels the order, for one left resting;
-            ``None`` otherwise.
-        held_seconds: How long the order is held after it rests before its cancel, for a
-            spread; ``None`` otherwise.
+        ending: How the order ends after it rests.
         notes: Lines shown after the request and its body, holding no account value, such
             as where a transfer goes by its listing label.
     """
@@ -124,22 +147,8 @@ class Screen:
     step: str
     account: GateAccount
     most_cost: Decimal | None
-    cancel_at_once: bool
-    cancelled_by: str | None = None
-    held_seconds: int | None = None
+    ending: OrderEnding
     notes: tuple[str, ...] = ()
-
-    def __post_init__(self) -> None:
-        """Refuse a screen that gives its order more than one way to end.
-
-        Raises:
-            ValueError: If ``cancel_at_once`` is true and ``cancelled_by`` names a step, or
-                ``held_seconds`` is set with either.
-        """
-        if self.cancel_at_once and self.cancelled_by is not None:
-            raise ValueError("a screen's order is cancelled at once or by a later step, not both")
-        if self.held_seconds is not None and (self.cancel_at_once or self.cancelled_by is not None):
-            raise ValueError("a held order is cancelled after its hold, not at once or later")
 
 
 @dataclass(frozen=True)
@@ -452,12 +461,15 @@ def _screen_lines(screen: Screen, shown: list[str]) -> list[str]:
     lines = [SCREEN_OPEN, f"step: {screen.step}", f"account type: {screen.account.type}", *shown]
     if screen.most_cost is not None:
         lines.append(f"most it can cost: {screen.most_cost:f}")
-    if screen.cancel_at_once:
-        lines.append(CANCEL_NOTE)
-    if screen.held_seconds is not None:
-        lines.append(HOLD_NOTE.format(screen.held_seconds))
-    if screen.cancelled_by is not None:
-        lines.append(f"it rests until the {screen.cancelled_by} step cancels it")
+    match screen.ending:
+        case Ending.AT_ONCE:
+            lines.append(CANCEL_NOTE)
+        case HeldFor(seconds):
+            lines.append(HOLD_NOTE.format(seconds))
+        case CancelledBy(step):
+            lines.append(f"it rests until the {step} step cancels it")
+        case Ending.NO_CANCEL:
+            pass
     return [*lines, APPROVAL_PROMPT, SCREEN_CLOSE]
 
 

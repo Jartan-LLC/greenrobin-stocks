@@ -50,6 +50,8 @@ from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
+    CancelledBy,
+    Ending,
     GateAccount,
     Outcome,
     Screen,
@@ -444,8 +446,7 @@ class CryptoTradingApiSection:
             step.name,
             self._run.gate_account,
             most,
-            cancel_at_once=cancelled_by is None,
-            cancelled_by=None if cancelled_by is None else cancelled_by.name,
+            Ending.AT_ONCE if cancelled_by is None else CancelledBy(cancelled_by.name),
         )
         window: Armed | None = None
         try:

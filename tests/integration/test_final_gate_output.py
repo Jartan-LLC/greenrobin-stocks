@@ -36,8 +36,12 @@ from tests.integration.final_gate.output import (
     RESTED,
     SCREEN_CLOSE,
     SCREEN_OPEN,
+    CancelledBy,
+    Ending,
     GateAccount,
+    HeldFor,
     OrderCall,
+    OrderEnding,
     Screen,
     call_screen,
     closing_lines,
@@ -80,12 +84,12 @@ def order_request(url: str = ORDERS_URL) -> httpx2.Request:
     )
 
 
-def screen(*, most_cost: Decimal | None = None, cancel_at_once: bool = False) -> Screen:
+def screen(*, most_cost: Decimal | None = None, ending: OrderEnding = Ending.NO_CANCEL) -> Screen:
     return Screen(
         step="limit buy",
         account=GateAccount(ACCOUNT, "margin", ()),
         most_cost=most_cost,
-        cancel_at_once=cancel_at_once,
+        ending=ending,
     )
 
 
@@ -222,7 +226,7 @@ def test_mask_account_with_an_empty_number_changes_nothing() -> None:
 def test_request_screen_shows_the_request_as_sent_with_the_account_masked() -> None:
     request = order_request()
 
-    lines = request_screen(request, screen(most_cost=Decimal("0.50"), cancel_at_once=True))
+    lines = request_screen(request, screen(most_cost=Decimal("0.50"), ending=Ending.AT_ONCE))
 
     assert lines == [
         OPEN,
@@ -240,7 +244,7 @@ def test_request_screen_shows_the_request_as_sent_with_the_account_masked() -> N
 
 
 def test_request_screen_shows_no_header_and_no_account_number() -> None:
-    lines = request_screen(order_request(), screen(most_cost=Decimal(1), cancel_at_once=True))
+    lines = request_screen(order_request(), screen(most_cost=Decimal(1), ending=Ending.AT_ONCE))
 
     shown = "\n".join(lines)
     assert TOKEN not in shown
@@ -287,7 +291,7 @@ def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
         step="no crypto account check",
         account=GateAccount(ACCOUNT, "cash", ()),
         most_cost=Decimal("0.0015"),
-        cancel_at_once=False,
+        ending=Ending.NO_CANCEL,
     )
 
     lines = call_screen(call, gate_screen)
@@ -307,21 +311,10 @@ def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
 def test_call_screen_with_the_cancel_note_and_no_cost() -> None:
     call = OrderCall(method="m", pair="P", quantity=Decimal(1), limit_price=Decimal(2))
     gate_screen = Screen(
-        step="s", account=GateAccount(ACCOUNT, "cash", ()), most_cost=None, cancel_at_once=True
+        step="s", account=GateAccount(ACCOUNT, "cash", ()), most_cost=None, ending=Ending.AT_ONCE
     )
 
     assert call_screen(call, gate_screen)[4:] == [NO_REQUEST_NOTE, CANCEL_NOTE, PROMPT, CLOSE]
-
-
-def test_a_screen_cancelled_at_once_cant_also_name_a_later_step() -> None:
-    with pytest.raises(ValueError, match="not both"):
-        Screen(
-            "s",
-            GateAccount(ACCOUNT, "cash", ()),
-            None,
-            cancel_at_once=True,
-            cancelled_by="crypto API cancel",
-        )
 
 
 def test_request_screen_names_the_later_step_that_cancels_a_resting_order() -> None:
@@ -329,8 +322,7 @@ def test_request_screen_names_the_later_step_that_cancels_a_resting_order() -> N
         step="crypto API limit buy",
         account=GateAccount(ACCOUNT, "cash", ()),
         most_cost=Decimal("0.50"),
-        cancel_at_once=False,
-        cancelled_by="crypto API cancel",
+        ending=CancelledBy("crypto API cancel"),
     )
 
     lines = request_screen(order_request(), gate_screen)
@@ -544,7 +536,9 @@ def test_request_screen_masks_every_listed_number_in_the_url_and_the_body() -> N
         f"https://api.robinhood.com/transfers/?to={OTHER}",
         json={"from": ACCOUNT, "to": OTHER},
     )
-    masked = Screen("a step", GateAccount(ACCOUNT, "margin", (OTHER,)), None, cancel_at_once=False)
+    masked = Screen(
+        "a step", GateAccount(ACCOUNT, "margin", (OTHER,)), None, ending=Ending.NO_CANCEL
+    )
 
     shown = "\n".join(request_screen(request, masked))
 
@@ -568,8 +562,7 @@ def test_a_held_orders_screen_says_how_long_it_is_held_before_its_cancel() -> No
         "a spread",
         GateAccount(ACCOUNT, "margin", ()),
         Decimal(9),
-        cancel_at_once=False,
-        held_seconds=30,
+        HeldFor(30),
     )
 
     lines = request_screen(order_request(), held)
@@ -578,26 +571,13 @@ def test_a_held_orders_screen_says_how_long_it_is_held_before_its_cancel() -> No
     assert CANCEL_NOTE not in lines
 
 
-@pytest.mark.parametrize(
-    "screen_fields",
-    [
-        pytest.param({"cancel_at_once": True}, id="cancelled-at-once"),
-        pytest.param(
-            {"cancel_at_once": False, "cancelled_by": "a later step"}, id="cancelled-later"
-        ),
-    ],
-)
-def test_a_held_order_cant_also_be_cancelled_at_once_or_by_a_later_step(
-    screen_fields: dict[str, object],
-) -> None:
-    account = GateAccount(ACCOUNT, "margin", ())
-    with pytest.raises(ValueError, match="held"):
-        Screen("a spread", account, None, held_seconds=30, **screen_fields)  # pyright: ignore[reportArgumentType] -- the clashing fields are the test
-
-
 def test_a_screens_notes_follow_the_request_and_its_body() -> None:
     noted = Screen(
-        "a step", GateAccount(ACCOUNT, "margin", ()), None, cancel_at_once=False, notes=("to: A0",)
+        "a step",
+        GateAccount(ACCOUNT, "margin", ()),
+        None,
+        ending=Ending.NO_CANCEL,
+        notes=("to: A0",),
     )
 
     lines = request_screen(order_request(), noted)

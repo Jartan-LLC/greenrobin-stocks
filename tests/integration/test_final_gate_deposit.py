@@ -40,6 +40,7 @@ from tests.integration.final_gate.output import (
     CANCEL_NOTE,
     REASON_PREFIX,
     SCREEN_OPEN,
+    Ending,
     GateAccount,
     Screen,
 )
@@ -197,7 +198,7 @@ def form_of(request: httpx2.Request) -> dict[str, str]:
 
 def deposit_screen() -> Screen:
     return Screen(
-        STEP_NAME, GateAccount(GATE.number, GATE.type or "", ()), None, cancel_at_once=False
+        STEP_NAME, GateAccount(GATE.number, GATE.type or "", ()), None, ending=Ending.NO_CANCEL
     )
 
 

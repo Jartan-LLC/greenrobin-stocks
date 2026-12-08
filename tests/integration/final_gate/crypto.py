@@ -30,6 +30,7 @@ from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
     PARKED,
+    Ending,
     GateAccount,
     OrderCall,
     Outcome,
@@ -199,7 +200,7 @@ class CryptoSection:
             step.name,
             self._run.gate_account,
             most,
-            cancel_at_once=False,
+            Ending.NO_CANCEL,
         )
         call = OrderCall(ORDER_METHOD, self._pair, terms.smallest, price)
         if not self._gate.ask(call_screen(call, screen)):
