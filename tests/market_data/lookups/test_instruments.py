@@ -20,13 +20,16 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RequestTimeoutError,
     StockInstrument,
+    StockInstrumentTradability,
     UnexpectedResponseError,
     UnknownSymbol,
     UnknownSymbolError,
 )
 from greenrobin_stocks._market_data import _lookups
+from greenrobin_stocks._models.base import UnreadableFieldError, build, declared_fields
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
+from tests.declared_keys import assert_last_declared_fields
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
     AAPL_URL,
@@ -114,8 +117,9 @@ def test_one_symbol_reads_one_instrument_model_with_its_kinds(client: Client, ht
     assert instrument.default_collar_fraction == Decimal("0.05")
     assert instrument.min_tick_size is None
     assert instrument.list_date == datetime.date(2026, 1, 2)
-    assert instrument.raw["bloomberg_unique"] == record["bloomberg_unique"]
-    assert not hasattr(instrument, "bloomberg_unique")
+    assert instrument.bloomberg_unique == record["bloomberg_unique"]
+    assert instrument.raw["otc_market_tier"] == record["otc_market_tier"]
+    assert not hasattr(instrument, "otc_market_tier")
     assert sent(http) == [symbol_request("AAPL")]
 
 
@@ -580,3 +584,142 @@ def test_the_classes_are_exported_and_documented():
         assert cls.__name__ in greenrobin_stocks.__all__
         assert getattr(greenrobin_stocks, cls.__name__) is cls
         assert inspect.getdoc(cls)
+
+
+# The keys seen set live, and the keys seen only null or empty
+
+# Each key the instrument declares from the live reads: the value sent, and the value read.
+INSTRUMENT_KEYS: dict[str, tuple[object, object]] = {
+    "affiliate": ("synthetic-affiliate", "synthetic-affiliate"),
+    "affiliate_tradability": ("synthetic-tradability", "synthetic-tradability"),
+    "all_day_tradability": ("synthetic-tradability", "synthetic-tradability"),
+    "bloomberg_unique": ("EQ0000000000000001", "EQ0000000000000001"),
+    "car_required": (False, False),
+    "country": ("US", "US"),
+    "default_preset_percent_limit": ("0.05", Decimal("0.05")),
+    "extended_hours_fractional_tradability": (True, True),
+    "fractional_tradability": ("synthetic-tradability", "synthetic-tradability"),
+    "high_risk_maintenance_ratio": ("0.5000", Decimal("0.5000")),
+    "ipo_access_supports_dsp": (False, False),
+    "is_high_investment_risk": (False, False),
+    "is_high_risk_for_social": (True, True),
+    "is_spac": (False, False),
+    "is_test": (False, False),
+    "issuer_type": ("synthetic-issuer", "synthetic-issuer"),
+    "low_risk_maintenance_ratio": ("0.2500", Decimal("0.2500")),
+    "notional_estimated_quantity_decimals": (5, 5),
+    "reserved_buying_power_percent_immediate": ("0.0500", Decimal("0.0500")),
+    "reserved_buying_power_percent_queued": ("0.1000", Decimal("0.1000")),
+    "rhs_tradability": ("synthetic-tradability", "synthetic-tradability"),
+    "short_selling_tradability": ("synthetic-tradability", "synthetic-tradability"),
+    "tax_security_type": ("synthetic-type", "synthetic-type"),
+    "tradeable": (True, True),
+}
+TRADABILITIES = [
+    {"account_type": "synthetic-account-type", "account_type_tradability": "synthetic-a"},
+    {"account_type": "other-account-type", "account_type_tradability": "synthetic-b", "x": 1},
+]
+# The keys the live reads saw only null or empty, named in the class docstring.
+INSTRUMENT_NULL_OR_EMPTY = (
+    "internal_halt_details",
+    "internal_halt_end_time",
+    "internal_halt_reason",
+    "internal_halt_sessions",
+    "internal_halt_source",
+    "internal_halt_start_time",
+    "ipo_access_cob_deadline",
+    "ipo_access_status",
+    "ipo_roadshow_url",
+    "ipoa_start_date",
+    "otc_market_tier",
+)
+EMPTY_VALUES = [
+    pytest.param(None, id="null"),
+    pytest.param("", id="empty"),
+    pytest.param(..., id="absent"),
+]
+
+
+def test_an_instrument_reads_each_key_seen_set_live_with_its_kind():
+    record = aapl()
+    record.update({name: value for name, (value, _) in INSTRUMENT_KEYS.items()})
+
+    instrument = build(StockInstrument, record)
+
+    for name, (_, expected) in INSTRUMENT_KEYS.items():
+        value = getattr(instrument, name)
+        assert (value, type(value)) == (expected, type(expected)), name
+
+
+def test_the_keys_seen_set_live_are_the_instruments_last_declared_fields():
+    assert_last_declared_fields(StockInstrument, ("account_type_tradabilities", *INSTRUMENT_KEYS))
+
+
+def test_an_instruments_account_type_tradabilities_read_as_a_list_of_models():
+    record = aapl()
+    record["account_type_tradabilities"] = TRADABILITIES
+
+    instrument = build(StockInstrument, record)
+
+    elements = instrument.account_type_tradabilities
+    assert elements is not None
+    assert [type(element) for element in elements] == [StockInstrumentTradability] * 2
+    assert [(e.account_type, e.account_type_tradability) for e in elements] == [
+        ("synthetic-account-type", "synthetic-a"),
+        ("other-account-type", "synthetic-b"),
+    ]
+    assert [element.raw for element in elements] == TRADABILITIES
+    assert declared_fields(StockInstrumentTradability) == (
+        "account_type",
+        "account_type_tradability",
+    )
+
+
+def test_an_empty_account_type_tradabilities_list_reads_empty():
+    record = aapl()
+    record["account_type_tradabilities"] = []
+
+    assert build(StockInstrument, record).account_type_tradabilities == []
+
+
+def test_an_account_type_tradability_that_isnt_an_object_raises_naming_it():
+    record = aapl()
+    record["account_type_tradabilities"] = [TRADABILITIES[0], "synthetic"]
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        build(StockInstrument, record)
+
+    assert str(raised.value) == (
+        "StockInstrument.account_type_tradabilities[1]: expected a JSON object"
+    )
+
+
+@pytest.mark.parametrize("empty", EMPTY_VALUES)
+def test_an_instruments_key_seen_set_live_reads_none_when_absent_null_or_empty(empty: object):
+    record = aapl()
+    for name in [*INSTRUMENT_KEYS, "account_type_tradabilities"]:
+        record.pop(name, None)
+        if empty is not ...:
+            record[name] = empty
+
+    instrument = build(StockInstrument, record)
+
+    for name in [*INSTRUMENT_KEYS, "account_type_tradabilities"]:
+        assert getattr(instrument, name) is None, name
+
+
+def test_an_instruments_null_or_empty_keys_stay_in_raw():
+    record = aapl()
+
+    instrument = build(StockInstrument, record)
+
+    for name in INSTRUMENT_NULL_OR_EMPTY:
+        assert name not in declared_fields(StockInstrument), name
+        assert not hasattr(instrument, name), name
+        assert instrument.raw[name] == record[name], name
+        assert f"``{name}``" in (StockInstrument.__doc__ or ""), name
+
+
+def test_the_tradability_model_is_exported_with_the_instrument():
+    assert greenrobin_stocks.StockInstrumentTradability is StockInstrumentTradability
+    assert _lookups.StockInstrumentTradability is StockInstrumentTradability

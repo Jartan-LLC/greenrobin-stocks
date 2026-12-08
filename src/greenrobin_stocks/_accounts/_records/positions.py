@@ -43,9 +43,9 @@ def _reasons(value: object) -> list[str]:
 class StockPosition(Model):
     """One stock position of one account: the shares held and what they cost.
 
-    It declares the fields below; every other key, such as ``fracs_liquidation_placed_at``,
-    is in ``.raw``. Every field may be ``None`` when Robinhood leaves it out or sends it
-    null. Quantities and prices are exact ``Decimal`` values, as Robinhood wrote them.
+    It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
+    when Robinhood leaves it out or sends it null. Quantities and prices are exact ``Decimal``
+    values, as Robinhood wrote them.
 
     Attributes:
         url: The position's URL.
@@ -103,6 +103,8 @@ class StockPosition(Model):
             action.
         created_at: When the position was opened.
         updated_at: When the position last changed.
+        fracs_liquidation_placed_at: Robinhood's ``fracs_liquidation_placed_at`` value, a
+            timezone-aware timestamp.
     """
 
     url: str | None = text_field()
@@ -151,6 +153,7 @@ class StockPosition(Model):
     should_suppress_projections_for_ca: bool | None = boolean_field()
     created_at: datetime.datetime | None = timestamp_field()
     updated_at: datetime.datetime | None = timestamp_field()
+    fracs_liquidation_placed_at: datetime.datetime | None = timestamp_field()
     # Last: no annotation after it may name the builtin this field shadows.
     type: str | None = text_field()
 

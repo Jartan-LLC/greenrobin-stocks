@@ -180,6 +180,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `SessionUsernameMismatchError`: exception
 - `VerificationTimeoutError`: exception
 - `StockInstrument`: model
+- `StockInstrumentTradability`: model
 - `StockQuote`: model
 - `Pricebook`: model
 - `PricebookLevel`: model

@@ -36,6 +36,9 @@ from greenrobin_stocks._market_data._lookups.models import Pricebook as Priceboo
 from greenrobin_stocks._market_data._lookups.models import PricebookLevel as PricebookLevel
 from greenrobin_stocks._market_data._lookups.models import PricebookPrice as PricebookPrice
 from greenrobin_stocks._market_data._lookups.models import StockInstrument as StockInstrument
+from greenrobin_stocks._market_data._lookups.models import (
+    StockInstrumentTradability as StockInstrumentTradability,
+)
 from greenrobin_stocks._market_data._lookups.models import StockQuote as StockQuote
 from greenrobin_stocks._market_data._lookups.quotes import (
     instrument_refs_for_symbols as instrument_refs_for_symbols,
@@ -63,6 +66,7 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
 # Ordered, not sorted: the models, then the markers, then the exception.
 __all__: list[str] = [  # noqa: RUF022
     "StockInstrument",
+    "StockInstrumentTradability",
     "StockQuote",
     "Pricebook",
     "PricebookLevel",

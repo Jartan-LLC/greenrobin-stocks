@@ -69,6 +69,17 @@ def test_every_keyword_must_match(client: Client, http: HttpMock):
     assert 0 < len(found) < 13
 
 
+def test_a_field_declared_from_the_live_reads_matches_as_a_keyword(client: Client, http: HttpMock):
+    chosen, other = first_page()["results"][:2]
+    chosen["placed_agent"], other["placed_agent"] = "synthetic-agent", "other-agent"
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(chosen, other))
+
+    found = client.find_stock_orders(placed_agent="synthetic-agent")
+
+    assert [o.id for o in found] == [chosen["id"]]
+
+
 def test_a_none_value_matches_an_absent_field(client: Client, http: HttpMock):
     other = first_page()["results"][1]
     answer_listing(http)
@@ -106,6 +117,28 @@ def test_a_number_field_refuses_a_float_or_bool_before_sending(
         client.find_stock_orders(quantity=quantity)
 
     assert http.calls == []
+
+
+@pytest.mark.parametrize("keyword", ["order_form_version", "last_update_version"])
+def test_a_whole_number_field_refuses_a_bool_before_sending(
+    client: Client, http: HttpMock, keyword: str
+):
+    with pytest.raises(TypeError) as raised:
+        client.find_stock_orders(**{keyword: True})  # pyright: ignore[reportArgumentType] -- refused input
+
+    assert str(raised.value) == f"{keyword} must be an int or None, not bool"
+    assert http.calls == []
+
+
+def test_a_whole_number_field_matches_an_int(client: Client, http: HttpMock):
+    chosen, other = first_page()["results"][:2]
+    chosen["order_form_version"], other["order_form_version"] = 1, 2
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(chosen, other))
+
+    found = client.find_stock_orders(order_form_version=1)
+
+    assert [o.id for o in found] == [chosen["id"]]
 
 
 @pytest.mark.parametrize(
@@ -156,7 +189,7 @@ def test_a_time_field_refuses_a_naive_datetime_before_sending(
     assert http.calls == []
 
 
-@pytest.mark.parametrize("keyword", ["stat", "order_form_type"])
+@pytest.mark.parametrize("keyword", ["stat", "ftt_fees"])
 def test_a_keyword_that_isnt_a_field_is_refused_before_sending(
     client: Client, http: HttpMock, keyword: str
 ):

@@ -22,6 +22,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._selection import AccountsAsked
+from greenrobin_stocks._models.base import build
 from tests.accounts.records.support import (
     ABSENT,
     FIRST,
@@ -364,6 +365,23 @@ def test_the_non_zero_position_reads_its_kinds(client: Client, http: HttpMock):
     assert position.clearing_intraday_realized_gain_loss is None
     assert position.avg_cost_affected_reason is None
     assert position.raw == entry
+
+
+def test_a_fractional_liquidation_time_reads_as_a_timezone_aware_timestamp():
+    entry = edited(positions()[1], fracs_liquidation_placed_at="2026-01-02T15:30:00.25-05:00")
+
+    position = build(StockPosition, entry)
+
+    assert position.fracs_liquidation_placed_at == datetime.datetime(
+        2026, 1, 2, 15, 30, 0, 250000, tzinfo=datetime.timezone(datetime.timedelta(hours=-5))
+    )
+
+
+@pytest.mark.parametrize("empty", [ABSENT, None, ""], ids=["absent", "null", "empty"])
+def test_a_fractional_liquidation_time_reads_none_when_absent_null_or_empty(empty: object):
+    position = build(StockPosition, edited(positions()[1], fracs_liquidation_placed_at=empty))
+
+    assert position.fracs_liquidation_placed_at is None
 
 
 @pytest.mark.parametrize(

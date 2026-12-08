@@ -147,9 +147,10 @@ def test_every_record_keeps_its_payload_and_undeclared_keys_stay_in_raw(
     assert order.executions[0].raw == payload["executions"][0]
     assert order.executed_notional is not None
     assert order.executed_notional.raw == payload["executed_notional"]
-    assert order.raw["order_form_type"] == payload["order_form_type"]
+    assert order.order_form_type == payload["order_form_type"]
+    assert order.raw["ftt_fees"] == payload["ftt_fees"]
     with pytest.raises(AttributeError):
-        getattr(order, "order_form_type")  # noqa: B009 -- the attribute must not exist
+        getattr(order, "ftt_fees")  # noqa: B009 -- the attribute must not exist
 
 
 def test_both_pages_are_read_in_order_with_only_the_two_page_requests(

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._models.base import (
     Model,
+    boolean_field,
     count_field,
     date_field,
     id_field,
@@ -54,6 +55,8 @@ class OptionOrderLeg(Model):
         strike_price: The contract's strike price.
         ratio_quantity: The leg's contracts per unit of the order, a whole number.
         executions: The leg's fills, in Robinhood's order.
+        long_strategy_code: Robinhood's ``long_strategy_code`` value, as text.
+        short_strategy_code: Robinhood's ``short_strategy_code`` value, as text.
     """
 
     id: str | None = id_field()
@@ -65,13 +68,19 @@ class OptionOrderLeg(Model):
     strike_price: Decimal | None = number_field()
     ratio_quantity: int | None = count_field()
     executions: list[OptionOrderExecution] | None = model_list_field(OptionOrderExecution)
+    long_strategy_code: str | None = text_field()
+    short_strategy_code: str | None = text_field()
 
 
 class OptionOrder(Model):
     """An option order, as Robinhood records it: placed, open, filled or cancelled.
 
     Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
-    sends, such as ``form_source``, is in ``.raw``.
+    sends is in ``.raw``. These fields came back ``null`` or empty in every live read, so they
+    stay in ``.raw``: ``agent_display_name``, ``agent_id``, ``approval_id``,
+    ``canceled_agent_id``, ``canceled_agent_name``, ``client_time_at_submission``,
+    ``response_category`` and ``sales_taxes``. The Limitations page's "Response fields"
+    section says which reads those were.
 
     Attributes:
         id: The order's id.
@@ -102,6 +111,27 @@ class OptionOrder(Model):
         created_at: When it was placed.
         updated_at: When it last changed.
         legs: Its legs, in Robinhood's order.
+        account_number_rhs: Robinhood's ``account_number_rhs`` value, as text.
+        average_net_premium_paid: Robinhood's ``average_net_premium_paid`` value, an exact
+            ``Decimal``.
+        client_ask_at_submission: Robinhood's ``client_ask_at_submission`` value, an exact
+            ``Decimal``.
+        client_bid_at_submission: Robinhood's ``client_bid_at_submission`` value, an exact
+            ``Decimal``.
+        contract_fees: Robinhood's ``contract_fees`` value, an exact ``Decimal``.
+        derived_state: Robinhood's ``derived_state`` value, as text.
+        estimated_total_net_amount: Robinhood's ``estimated_total_net_amount`` value, an exact
+            ``Decimal``.
+        estimated_total_net_amount_direction: Robinhood's ``estimated_total_net_amount_direction``
+            value, as text.
+        form_source: Robinhood's ``form_source`` value, as text.
+        gold_savings: Robinhood's ``gold_savings`` value, an exact ``Decimal``.
+        is_replaceable: Robinhood's ``is_replaceable`` value, a boolean.
+        market_hours: Robinhood's ``market_hours`` value, as text.
+        placed_agent: Robinhood's ``placed_agent`` value, as text.
+        pro_trader_fees: Robinhood's ``pro_trader_fees`` value, an exact ``Decimal``.
+        strategy: Robinhood's ``strategy`` value, as text.
+        trade_value_multiplier: Robinhood's ``trade_value_multiplier`` value, an exact ``Decimal``.
     """
 
     id: str | None = id_field()
@@ -132,3 +162,19 @@ class OptionOrder(Model):
     created_at: datetime.datetime | None = timestamp_field()
     updated_at: datetime.datetime | None = timestamp_field()
     legs: list[OptionOrderLeg] | None = model_list_field(OptionOrderLeg)
+    account_number_rhs: str | None = text_field()
+    average_net_premium_paid: Decimal | None = number_field()
+    client_ask_at_submission: Decimal | None = number_field()
+    client_bid_at_submission: Decimal | None = number_field()
+    contract_fees: Decimal | None = number_field()
+    derived_state: str | None = text_field()
+    estimated_total_net_amount: Decimal | None = number_field()
+    estimated_total_net_amount_direction: str | None = text_field()
+    form_source: str | None = text_field()
+    gold_savings: Decimal | None = number_field()
+    is_replaceable: bool | None = boolean_field()
+    market_hours: str | None = text_field()
+    placed_agent: str | None = text_field()
+    pro_trader_fees: Decimal | None = number_field()
+    strategy: str | None = text_field()
+    trade_value_multiplier: Decimal | None = number_field()

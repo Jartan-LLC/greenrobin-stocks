@@ -98,7 +98,7 @@ from greenrobin_stocks import Client
 with Client() as rh:
     rh.login("username", "password")
     order = rh.order_buy_limit("AAPL", 1, "150.00")
-    print(order.id, order.state, order.raw["order_form_version"])
+    print(order.id, order.state, order.order_form_version)
 ```
 
 ```python
@@ -111,7 +111,7 @@ async def main() -> None:
     async with AsyncClient() as rh:
         await rh.login("username", "password")
         order = await rh.order_buy_limit("AAPL", 1, "150.00")
-        print(order.id, order.state, order.raw["order_form_version"])
+        print(order.id, order.state, order.order_form_version)
 
 
 asyncio.run(main())
@@ -130,7 +130,7 @@ from greenrobin_stocks import Client
 with Client() as rh:
     rh.login("username", "password")
     order = rh.get_stock_order_info("00000000-0000-4000-8000-000000000001")
-    print(order.state, order.cumulative_quantity, order.raw["is_editable"])
+    print(order.state, order.cumulative_quantity, order.is_editable)
 ```
 
 ```python
@@ -143,7 +143,7 @@ async def main() -> None:
     async with AsyncClient() as rh:
         await rh.login("username", "password")
         order = await rh.get_stock_order_info("00000000-0000-4000-8000-000000000001")
-        print(order.state, order.cumulative_quantity, order.raw["is_editable"])
+        print(order.state, order.cumulative_quantity, order.is_editable)
 
 
 asyncio.run(main())

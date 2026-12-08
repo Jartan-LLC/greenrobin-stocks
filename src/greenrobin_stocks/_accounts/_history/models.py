@@ -140,7 +140,10 @@ class PortfolioHistoricalSeries(Model):
 
     It declares the fields below; every other key of the chart's answer is in ``.raw``, the
     answer as received. Every field may be ``None`` when Robinhood leaves it out, sends it
-    null or sends it empty.
+    null or sends it empty. These fields came back ``null`` or empty in every live read, so
+    they stay in ``.raw``: ``benchmark_ids``, ``is_smoothing_enabled``, ``legend_data``,
+    ``line_ordering``, ``performance_baseline``, ``title`` and ``weight``. The Limitations
+    page's "Response fields" section says which reads those were.
 
     Attributes:
         id: The chart's id, as sent.

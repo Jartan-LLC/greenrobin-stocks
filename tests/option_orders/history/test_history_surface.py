@@ -318,8 +318,8 @@ def test_each_models_docstring_lists_its_fields_and_raw(model: type[Model]):
 
 
 def test_the_option_order_docstring_names_an_undeclared_key():
-    assert "form_source" in (models.OptionOrder.__doc__ or "")
-    assert "form_source" not in field_names(models.OptionOrder)
+    assert "agent_id" in (models.OptionOrder.__doc__ or "")
+    assert "agent_id" not in field_names(models.OptionOrder)
 
 
 def test_the_open_orders_docstring_states_the_window_the_constant_sets():

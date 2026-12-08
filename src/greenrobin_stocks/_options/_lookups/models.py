@@ -129,6 +129,10 @@ class OptionInstrument(Model):
         updated_at: When Robinhood last updated the record.
         sellout_datetime: When positions in it start being closed before expiration.
         expiration_datetime: When it expires.
+        formatted_strike_price: Robinhood's ``formatted_strike_price`` value, as text.
+        long_strategy_code: Robinhood's ``long_strategy_code`` value, as text.
+        original_expiration_date: Robinhood's ``original_expiration_date`` value, a date.
+        short_strategy_code: Robinhood's ``short_strategy_code`` value, as text.
     """
 
     id: str | None = id_field()
@@ -149,6 +153,10 @@ class OptionInstrument(Model):
     updated_at: datetime.datetime | None = timestamp_field()
     sellout_datetime: datetime.datetime | None = timestamp_field()
     expiration_datetime: datetime.datetime | None = timestamp_field()
+    formatted_strike_price: str | None = text_field()
+    long_strategy_code: str | None = text_field()
+    original_expiration_date: datetime.date | None = date_field()
+    short_strategy_code: str | None = text_field()
 
 
 @dataclass(frozen=True)
