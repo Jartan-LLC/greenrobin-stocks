@@ -28,6 +28,7 @@ from tests.integration.final_gate.safeguards import (
     TRAIL_PERCENT,
     FittingPosition,
     OrderState,
+    PriceKept,
     PriceSide,
     Quote,
     Session,
@@ -43,6 +44,7 @@ from tests.integration.final_gate.safeguards import (
     most_option,
     option_price,
     order_state,
+    price_kept,
     session_open,
     settled_cash,
     spread_price,
@@ -594,3 +596,24 @@ def test_fitting_lot_none_fits() -> None:
 )
 def test_order_state_kinds(state: str | None, filled: str | None, expected: OrderState) -> None:
     assert order_state(state, None if filled is None else D(filled)) is expected
+
+
+@pytest.mark.parametrize(
+    ("placed", "reread", "expected"),
+    [
+        pytest.param("0.25", "0.25", PriceKept.YES, id="both-show-the-price-sent"),
+        pytest.param("0.250", "0.25", PriceKept.YES, id="compared-as-numbers"),
+        pytest.param("0.25", "0.20", PriceKept.NO, id="the-re-read-differs"),
+        pytest.param("0.20", "0.25", PriceKept.NO, id="the-placement-differs"),
+        pytest.param(None, "0.25", PriceKept.UNKNOWN, id="no-placement-price"),
+        pytest.param("0.25", None, PriceKept.UNKNOWN, id="no-re-read-price"),
+        pytest.param("0.20", None, PriceKept.UNKNOWN, id="a-differing-price-and-none"),
+    ],
+)
+def test_price_kept_needs_both_answers_to_show_the_price_sent(
+    placed: str | None, reread: str | None, expected: PriceKept
+) -> None:
+    def price(text: str | None) -> Decimal | None:
+        return None if text is None else D(text)
+
+    assert price_kept(D("0.25"), price(placed), price(reread)) is expected
