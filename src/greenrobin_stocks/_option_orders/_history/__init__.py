@@ -1,0 +1,37 @@
+"""Option order history, open orders and cancels, and the option-order vocabulary.
+
+The vocabulary is what every option-order sub-package shares to address, read and build
+orders. Only the classes in ``__all__`` are exported from the package.
+"""
+
+# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
+# read as an explicit re-export.
+
+from greenrobin_stocks._option_orders._history.methods import AsyncMethods as AsyncMethods
+from greenrobin_stocks._option_orders._history.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._option_orders._history.models import OptionOrder as OptionOrder
+from greenrobin_stocks._option_orders._history.models import (
+    OptionOrderExecution as OptionOrderExecution,
+)
+from greenrobin_stocks._option_orders._history.models import OptionOrderLeg as OptionOrderLeg
+from greenrobin_stocks._option_orders._history.vocabulary import (
+    OPTION_ORDERS_URL as OPTION_ORDERS_URL,
+)
+from greenrobin_stocks._option_orders._history.vocabulary import (
+    build_option_order as build_option_order,
+)
+from greenrobin_stocks._option_orders._history.vocabulary import (
+    list_option_orders as list_option_orders,
+)
+from greenrobin_stocks._option_orders._history.vocabulary import (
+    order_of_reply as order_of_reply,
+)
+from greenrobin_stocks._option_orders._history.vocabulary import (
+    read_option_order as read_option_order,
+)
+
+# Ordered, not sorted, so the model reads before the models it nests.
+__all__: list[str] = ["OptionOrder", "OptionOrderLeg", "OptionOrderExecution"]  # noqa: RUF022
+
+# Added to both clients' docstrings, through the slot.
+CLIENT_DOC = ""

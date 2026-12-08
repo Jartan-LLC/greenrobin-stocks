@@ -511,6 +511,11 @@ Every other function the 3.4.16 reference documents outside the exports is priva
 | `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the login's one crypto account |
 | Spread legs take the camelCase keys `expirationDate` and `optionType` | Spread legs take `expiration_date` and `option_type`. Their other keys stay: `strike`, `effect`, `action`, `ratio_quantity` | N-3 | The two keys break the snake_case every other name uses; renamed, they match the parameters of a single-leg option order. The other keys already follow it, so renaming them would cost callers an edit and fix nothing |
 
+Beside #59, the single-leg option order methods that take a contract make `option_type` required,
+taking `"call"` or `"put"`; the 3.4.16 limit and stop-limit functions defaulted it to `"both"`.
+One order trades one option: with `"both"`, 3.4.16 sent `"both"` as the option lookup's `type` and
+ordered the first option in the answer, so the caller didn't choose which one.
+
 Stock and option orders default to `time_in_force="gfd"` rather than 3.4.16's `"gtc"` (its
 fractional stock orders already used `"gfd"`), crypto orders keep `"gtc"`, and each order method
 refuses the values it doesn't take (A-6).
@@ -524,9 +529,10 @@ extended-hours order. Each 4.0.0 stock order method takes one `market_hours` arg
 `"regular_hours"`, `"extended_hours"` or `"all_day_hours"`, and the order sends `extended_hours`
 true for either of the last two.
 
-The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
-and annotations left out; `time_in_force` defaults to `"gfd"` as A-6 says, and the other
-defaults are shown as in 3.4.16: a method's reference entry gives its 4.0.0 defaults):
+The leading-argument order applied to the three functions #59 names gives these `Client`
+methods. `self` and annotations are left out. `time_in_force` defaults to `"gfd"` and
+`option_type` has no default, as the `option_type` and good-for-day paragraphs above say; the
+other defaults are shown as in 3.4.16, and a method's reference entry gives its 4.0.0 defaults.
 
 ```python
 def order(
@@ -556,7 +562,7 @@ def order_buy_option_limit(
     *,
     expiration_date,
     strike,
-    option_type="both",
+    option_type,
     account_number=None,
     time_in_force="gfd",
 ): ...

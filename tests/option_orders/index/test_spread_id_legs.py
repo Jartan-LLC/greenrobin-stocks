@@ -1,0 +1,254 @@
+"""Index spread legs named by id: checked against the chains the index lists.
+
+Through the spread methods on both clients, and the rule (``check_leg_underlyings``) run
+directly through ``client._run`` on both drivers: for one of the five index symbols, a leg by id
+is accepted when its option's ``chain_id`` is among the index record's ``tradable_chain_ids``,
+at the cost of one ``indexes/`` read sent only when an id leg exists; for every other symbol the
+chain-symbol rule holds, with no ``indexes/`` read.
+"""
+
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    NoTradableChainError,
+    OptionInstrument,
+    RequestRefusedError,
+    UnknownSymbolError,
+)
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._option_orders._spreads.underlying import check_leg_underlyings
+from tests.conftest import HttpMock
+from tests.option_orders.index.payloads import (
+    AAPL_CALL,
+    AAPL_CHAIN,
+    CHAINS,
+    FOUND_0,
+    INDEX_SYMBOLS,
+    LEG_0,
+    LISTING,
+    SPX_CHAIN,
+    SPXW_CALL,
+    SPXW_CALL_2,
+    SPXW_CHAIN,
+    Option,
+    account_reads,
+    answer_by_id,
+    answer_index,
+    answer_placement,
+    answer_two_chains,
+    by_id_read,
+    by_id_record,
+    contract_leg,
+    exactly,
+    id_leg,
+    index_option,
+    index_read,
+    index_reads,
+    order_post,
+    order_posts,
+    page,
+    requests,
+    spread_body,
+    two_chain_lookup,
+)
+
+pytestmark = pytest.mark.unit
+
+AAPL_CALL_2 = Option("AAPL call 210", AAPL_CHAIN, "AAPL", "210")
+
+
+def unlisted(index: int, chain_symbol: str, symbol: str) -> str:
+    return f"spread[{index}] names an option of {chain_symbol!r}, which is not on a chain {symbol!r} lists"
+
+
+# Through the spread methods
+
+
+def test_two_spxw_id_legs_on_spx_are_accepted_after_one_index_read(client: Client, http: HttpMock):
+    answer_by_id(http, SPXW_CALL)
+    answer_by_id(http, SPXW_CALL_2)
+    answer_index(http, "SPX", [SPX_CHAIN, SPXW_CHAIN])
+    answer_placement(http)
+
+    client.order_option_spread(
+        "SPX", 2, "debit", "0.35", spread=[id_leg(SPXW_CALL), id_leg(SPXW_CALL_2, "sell")]
+    )
+
+    assert requests(http) == [
+        by_id_read(SPXW_CALL),
+        by_id_read(SPXW_CALL_2),
+        index_read("SPX"),
+        LISTING,
+        order_post(spread_body([("buy", SPXW_CALL), ("sell", SPXW_CALL_2)])),
+    ]
+
+
+def test_a_contract_leg_then_an_id_leg_add_one_index_read(client: Client, http: HttpMock):
+    answer_two_chains(http, LEG_0, in_spx=True, in_spxw=False)
+    answer_by_id(http, SPXW_CALL_2)
+    answer_placement(http)
+
+    client.order_option_debit_spread(
+        "SPX", 2, "0.35", spread=[contract_leg(LEG_0), id_leg(SPXW_CALL_2, "sell")]
+    )
+
+    assert requests(http) == [
+        *two_chain_lookup(LEG_0),
+        by_id_read(SPXW_CALL_2),
+        index_read("SPX"),
+        LISTING,
+        order_post(spread_body([("buy", FOUND_0), ("sell", SPXW_CALL_2)])),
+    ]
+
+
+@pytest.mark.parametrize("symbol", INDEX_SYMBOLS)
+def test_an_id_leg_on_no_listed_chain_is_refused_before_the_account_read(
+    client: Client, http: HttpMock, symbol: str
+):
+    own = index_option(symbol)
+    answer_by_id(http, own)
+    answer_by_id(http, AAPL_CALL)
+    answer_index(http, symbol, [CHAINS[symbol]])
+
+    with pytest.raises(ValueError, match=exactly(unlisted(1, "AAPL", symbol))):
+        client.order_option_spread(
+            symbol.lower(), 1, "credit", "0.35", spread=[id_leg(own), id_leg(AAPL_CALL, "sell")]
+        )
+
+    assert requests(http) == [by_id_read(own), by_id_read(AAPL_CALL), index_read(symbol)]
+    assert account_reads(http) == []
+    assert order_posts(http) == []
+
+
+def test_an_aapl_spread_with_id_legs_sends_no_index_read(client: Client, http: HttpMock):
+    answer_by_id(http, AAPL_CALL)
+    answer_by_id(http, AAPL_CALL_2)
+    answer_placement(http)
+
+    client.order_option_spread(
+        "AAPL", 2, "debit", "0.35", spread=[id_leg(AAPL_CALL), id_leg(AAPL_CALL_2, "sell")]
+    )
+
+    assert requests(http) == [
+        by_id_read(AAPL_CALL),
+        by_id_read(AAPL_CALL_2),
+        LISTING,
+        order_post(spread_body([("buy", AAPL_CALL), ("sell", AAPL_CALL_2)])),
+    ]
+
+
+def test_an_spxw_id_leg_in_an_aapl_spread_is_refused_by_the_chain_symbol_rule(
+    client: Client, http: HttpMock
+):
+    answer_by_id(http, AAPL_CALL)
+    answer_by_id(http, SPXW_CALL)
+
+    with pytest.raises(
+        ValueError,
+        match=exactly("spread[1] names an option of 'SPXW', not of the spread's symbol 'AAPL'"),
+    ):
+        client.order_option_spread(
+            "AAPL", 2, "debit", "0.35", spread=[id_leg(AAPL_CALL), id_leg(SPXW_CALL, "sell")]
+        )
+
+    assert requests(http) == [by_id_read(AAPL_CALL), by_id_read(SPXW_CALL)]
+    assert index_reads(http) == []
+
+
+@pytest.mark.parametrize(
+    ("reply", "error"),
+    [
+        pytest.param({"json": page()}, UnknownSymbolError, id="no-record"),
+        pytest.param(
+            {"json": page({"symbol": "SPX", "tradable_chain_ids": []})},
+            NoTradableChainError,
+            id="no-chains",
+        ),
+        pytest.param(
+            {"status": 500, "json": {"detail": "<synthetic>"}}, RequestRefusedError, id="500"
+        ),
+    ],
+)
+def test_the_index_record_s_errors_reach_the_caller_with_no_order_sent(
+    client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
+):
+    answer_by_id(http, SPXW_CALL)
+    answer_by_id(http, SPXW_CALL_2)
+    answer_index(http, "SPX", [], **reply)
+
+    with pytest.raises(error):
+        client.order_option_credit_spread(
+            "SPX", 2, "0.35", spread=[id_leg(SPXW_CALL), id_leg(SPXW_CALL_2, "sell")]
+        )
+
+    assert requests(http) == [by_id_read(SPXW_CALL), by_id_read(SPXW_CALL_2), index_read("SPX")]
+    assert account_reads(http) == []
+    assert order_posts(http) == []
+
+
+# The rule itself
+
+
+def option(record: dict[str, Any]) -> OptionInstrument:
+    return build(OptionInstrument, record)
+
+
+def check(client: Client, symbol: str, id_legs: list[tuple[int, OptionInstrument]]) -> None:
+    assert client._run(check_leg_underlyings(client._state, symbol, id_legs)) is None
+
+
+def test_no_id_leg_on_an_index_sends_nothing(client: Client, http: HttpMock):
+    check(client, "SPX", [])
+
+    assert http.calls == []
+
+
+def test_listed_id_legs_pass_after_exactly_one_index_read(client: Client, http: HttpMock):
+    answer_index(http, "SPX", [SPX_CHAIN, SPXW_CHAIN])
+
+    check(
+        client,
+        "SPX",
+        [(0, option(by_id_record(SPXW_CALL))), (1, option(by_id_record(SPXW_CALL_2)))],
+    )
+
+    assert requests(http) == [index_read("SPX")]
+
+
+def test_chain_ids_are_compared_ignoring_case(client: Client, http: HttpMock):
+    answer_index(http, "SPX", [SPXW_CHAIN.upper()])
+
+    check(client, "SPX", [(0, option(by_id_record(SPXW_CALL)))])
+
+    assert SPXW_CALL.chain_id == SPXW_CHAIN.lower()
+    assert requests(http) == [index_read("SPX")]
+
+
+def test_an_option_without_a_chain_id_is_refused(client: Client, http: HttpMock):
+    answer_index(http, "SPX", [SPX_CHAIN, SPXW_CHAIN])
+    record = by_id_record(SPXW_CALL)
+    del record["chain_id"]
+
+    with pytest.raises(ValueError, match=exactly(unlisted(0, "SPXW", "SPX"))):
+        client._run(check_leg_underlyings(client._state, "SPX", [(0, option(record))]))
+
+
+def test_the_first_unlisted_leg_is_named(client: Client, http: HttpMock):
+    answer_index(http, "XSP", [CHAINS["XSP"]])
+    legs = [(2, option(by_id_record(AAPL_CALL))), (3, option(by_id_record(SPXW_CALL)))]
+
+    with pytest.raises(ValueError, match=exactly(unlisted(2, "AAPL", "XSP"))):
+        client._run(check_leg_underlyings(client._state, "XSP", legs))
+
+
+def test_a_stock_symbol_s_id_legs_send_nothing(client: Client, http: HttpMock):
+    check(
+        client,
+        "AAPL",
+        [(0, option(by_id_record(AAPL_CALL))), (1, option(by_id_record(AAPL_CALL_2)))],
+    )
+
+    assert http.calls == []
