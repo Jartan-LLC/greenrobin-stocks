@@ -31,7 +31,8 @@ make check
 ```
 
 Runs CI's lint, typecheck, test, build and docs checks: the pre-commit hooks, pyright,
-the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make docs`).
+the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make docs`,
+which builds the site into `docs/_build/html`).
 It also runs the dependency audit, which is advisory. `make test` fails when the unit
 suite's total coverage is below the floor, `COVERAGE_FLOOR` in the `Makefile`.
 
@@ -73,6 +74,11 @@ from mocked Robinhood endpoints.
   `constrains` on its Mark line) means adding, removing or updating its `_RULES` entry, which
   the suite checks; changing what the rule requires or its Applies to line means updating its
   check or `applies` predicate, which nothing checks.
+- A docs page with Python examples keeps its text in `tests/examples/pages/`, and its file
+  under `docs/` only includes it, because the sdist ships `tests/` and not `docs/`. Every
+  Python block there and in `README.md` runs in the unit suite against the mocked replies
+  in `tests/examples/replies/`, keyed by the block's number in its file; Python blocks in
+  pages kept under `docs/` don't run.
 - Tests and fixtures hold no real account data: make up every token, password, account
   number and ID, as `tests/conftest.py` does.
 - Report security issues privately via [SECURITY.md](.github/SECURITY.md), not a public issue.

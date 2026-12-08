@@ -232,7 +232,7 @@ The name must be yours on PyPI before the repository is public, because the publ
 shows the name to anyone, and
 [a pending publisher doesn't reserve it](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
 PyPI holds a name only once something is uploaded under it, and 4.0.0 can't be uploaded yet: it
-waits for step 11's reviewer and step 15's README link, which need the repository public. So
+waits for step 11's reviewer and step 15's link check, which need the repository public. So
 upload a placeholder, version 0.0.0, which holds no code.
 
 Check that the name is free:
@@ -296,6 +296,10 @@ gh repo edit Jartan-LLC/greenrobin-stocks --visibility public --accept-visibilit
 
 It comes after steps 1 to 4 because what they set must hold from the moment the repository is
 public. The switch also makes the Actions history and logs visible to everyone.
+
+Until step 26 uploads 4.0.0, `pip install greenrobin-stocks`, which the README shows from the
+switch on and the docs site from step 15, finds no version to install: installers skip step
+4's yanked placeholder. Work through the steps up to step 26 without a long break.
 
 ### Right after the switch
 
@@ -374,7 +378,7 @@ or patch Dependabot pull request once its checks pass. Choose one:
 The choice covers the weekly version updates, which already merge this way, and the security
 updates step 7 turned on.
 
-#### 15. Check that the docs site deploys, then point the README at it
+#### 15. Check that the docs site deploys, then check its links
 
 `pages.yml` skips its build and deploy while the repository is private, so the docs site is
 first published after the switch. Start its first run and watch it:
@@ -386,7 +390,20 @@ gh run watch <run ID> --exit-status
 ```
 
 Check that <https://jartan-llc.github.io/greenrobin-stocks/> opens. Then, through a pull
-request, point the Documentation link in `README.md` at that address.
+request, remove the two patterns that `.lycheeignore` marks for removal at step 15, with their
+comments. Left in, they keep the link check from finding dead links to the repository and the
+docs site. Once the pull request is merged, run the link check and check that it finds no
+broken links:
+
+```bash
+gh workflow run external-link-check.yml --ref main
+gh run list --workflow external-link-check.yml --limit 1
+gh run watch <run ID> --exit-status
+gh issue list --state open --label broken-links
+```
+
+The last command must list no issue. If it lists one, fix the links it names through a pull
+request and run the check again.
 
 #### 16. Remove the Actions-minutes paragraph from `docs/scaffold.md`
 
@@ -395,8 +412,8 @@ Through a pull request, remove the paragraph in `docs/scaffold.md`'s CI section 
 applies once the repository is public.
 
 Merge this pull request and step 15's before step 17. The README is the project's description
-on PyPI, and 4.0.0's page can't change once it is uploaded, so the release pull request must
-come after both.
+on PyPI, and 4.0.0's page can't change once it is uploaded, so the README's links must pass
+step 15's check before the release pull request.
 
 ### First release
 

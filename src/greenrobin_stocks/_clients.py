@@ -134,9 +134,6 @@ class Client(
     ) -> None:
         """Build a client, not logged in.
 
-        A ``Client`` may be used from several threads at once. Call ``close()`` when done;
-        an ``http_client`` you passed is left open.
-
         Args:
             http_client: An ``httpx2.Client`` you built, for proxies, event hooks or a
                 custom transport, used as given and never reconfigured. By default the
@@ -217,9 +214,6 @@ class AsyncClient(
         keep_alive_age: float | None = 86400,
     ) -> None:
         """Build a client, not logged in.
-
-        An ``AsyncClient`` is used from one event loop. Await ``close()`` when done; an
-        ``http_client`` you passed is left open.
 
         Args:
             http_client: An ``httpx2.AsyncClient`` you built, for proxies, event hooks or a

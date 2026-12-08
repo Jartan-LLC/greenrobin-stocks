@@ -23,6 +23,8 @@ extensions = [
 napoleon_google_docstring = True
 napoleon_numpy_docstring = False
 
+autoclass_content = "both"  # the constructors' Args are in __init__'s docstring
+
 myst_enable_extensions = ["colon_fence", "deflist", "tasklist"]
 myst_heading_anchors = 3  # `#section` links, as GitHub resolves them
 
