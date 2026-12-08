@@ -39,6 +39,7 @@ from tests.integration.final_gate.output import (
 from tests.integration.final_gate.safeguards import is_refusal
 from tests.integration.final_gate.steps import POLL_SECONDS, Step
 from tests.integration.final_gate.transfer_result import (
+    CHECK_HISTORY,
     GoesOn,
     NeedsFullLogin,
     Stops,
@@ -68,7 +69,6 @@ COMPLETED: Final = "completed"
 PENDING: Final = "pending"
 READ_BACK_SECONDS: Final = 60
 """How long a ``pending`` record is read again before the step words what it found."""
-CHECK_HISTORY: Final = "check the app's history"
 DECLINED_AFTER_PRE_CREATE: Final = Outcome("declined after pre_create", Ran.DECLINED)
 
 

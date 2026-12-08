@@ -555,8 +555,7 @@ class _Run:
             )
             return STOP_EXIT
         except FullLoginRequiredError:
-            # At a transfer, a lost session means its last request was refused or never sent.
-            closing = closing_lines(self._still_open, self._unfinished, moved=())
+            closing = closing_lines(self._still_open, self._unfinished, moved=self._moved)
             self._write([SETUP_MESSAGE, *closing])
             return STOP_EXIT
         except BaseException as exc:
@@ -604,7 +603,7 @@ class _Run:
             if step.section is Section.PRODUCT:
                 self._run_products(step)
             elif step in self._transfers:
-                self._end_transfer(step, self._transfers[step](step, self._transfer_context(step)))
+                self._end_transfer(step, self._transfer(step))
             elif not self._run_step(step, self._runners[step]):
                 return
 
@@ -1521,15 +1520,29 @@ class _Run:
             lambda: self._mark_moved(step),
         )
 
+    def _transfer(self, step: Step) -> Transferred:
+        try:
+            return self._transfers[step](step, self._transfer_context(step))
+        except FullLoginRequiredError:
+            # Raised at the transfer's own request, a lost session means it was refused with a
+            # 401 or never sent: nothing moved.
+            self._unmark_moved(step)
+            raise
+
+    def _unmark_moved(self, step: Step) -> None:
+        if step.name in self._moved:
+            self._moved.remove(step.name)
+
     def _mark_moved(self, step: Step) -> None:
         if step.name not in self._moved:
             self._moved.append(step.name)
 
     def _end_transfer(self, step: Step, transferred: Transferred) -> None:
         """Record a transfer step's lines, then the stop or the failure it gives."""
-        # The step's line now says whether the transfer was sent.
-        if step.name in self._moved:
-            self._moved.remove(step.name)
+        # The step's line now says whether the transfer was sent; a lost session after the
+        # transfer keeps it listed, since the run stops on it.
+        if not isinstance(transferred.then, NeedsFullLogin):
+            self._unmark_moved(step)
         outcome = transferred.outcome
         self._outcomes.append((step, outcome))
         reason = transferred.reason

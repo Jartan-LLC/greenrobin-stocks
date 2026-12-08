@@ -653,6 +653,10 @@ only when no order of the run is still open and every round trip is sold back.
     - `sent, account not shown`, `sent, not found when read back` or `sent, not read back,
       <exception type>, status <n>`: the step and the run fail, since which account the money
       left isn't shown.
+    - `sent, not read back, FullLoginRequiredError, no status; check the app's history`: the
+      stored session couldn't be renewed after the withdrawal was sent. The run stops at once
+      with the setup command to run and `money may have moved: $1 withdrawal`; read the bank
+      transfers in the app before a re-run.
     - `sent, no record`, or any `rejected` or `unconfirmed` line, worded as the deposit's are:
       the transfer may have been made ([After a stop](#after-a-stop)). An `unconfirmed`
       withdrawal doesn't count as run either.
@@ -699,7 +703,8 @@ only when no order of the run is still open and every round trip is sold back.
       the library can't read`.
     - `sent, not read back, FullLoginRequiredError; check the app's history`: the stored
       session couldn't be renewed after the transfer was sent. The run stops at once with the
-      setup command to run; read the app's transfer history before a re-run.
+      setup command to run and `money may have moved: $1 internal transfer`; read the app's
+      transfer history before a re-run.
     - `sent, no record; check the app's history`, or for any other failed read `sent, not read
       back, <exception type>, status <n>; check the app's history`: the step and the run fail,
       since the transfer was sent and its record isn't shown.

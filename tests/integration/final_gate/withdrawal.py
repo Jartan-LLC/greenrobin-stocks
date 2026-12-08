@@ -42,7 +42,9 @@ from tests.integration.final_gate.output import (
 from tests.integration.final_gate.safeguards import settled_cash
 from tests.integration.final_gate.steps import Step
 from tests.integration.final_gate.transfer_result import (
+    CHECK_HISTORY,
     GoesOn,
+    NeedsFullLogin,
     Stops,
     TransferContext,
     Transferred,
@@ -136,7 +138,12 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
         return transfer_error(exc, account)
     if record is None:
         return Transferred(Outcome(NO_RECORD))
-    return _read_back(client, record, account.number)
+    try:
+        return _read_back(client, record, account.number)
+    except FullLoginRequiredError as exc:
+        # The $1 has left the account: the line says so before the run stops.
+        words = f"{NOT_READ_BACK}, {error_kind(exc)}; {CHECK_HISTORY}"
+        return Transferred(Outcome(words), then=NeedsFullLogin(exc))
 
 
 def _read_back(client: Client, record: BankTransfer, account_number: str) -> Transferred:

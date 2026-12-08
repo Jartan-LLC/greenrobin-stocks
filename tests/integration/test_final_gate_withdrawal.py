@@ -327,3 +327,39 @@ def test_a_full_login_needed_at_the_withdrawal_stops_with_the_setup_message(
     assert ran.outside[-1] == SETUP_MESSAGE
     assert ran.outcome(NAME) is None
     assert len(withdrawals(http)) == 1
+
+
+def test_a_full_login_needed_at_the_withdrawals_read_back_says_the_dollar_may_have_moved(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the bank transfers read once for the confirmation screen, then a lost session at
+    # the withdrawal's read-back
+    scenario = final_gate_scenario(bank_links=[FINAL_GATE_BANK_LINK])
+    arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
+    setup = final_gate_setup(DECLINE_DEPOSIT_THEN_APPROVE, confirm=APPROVAL_WORD)
+    real = setup.client.get_bank_transfers
+    reads: list[int] = []
+
+    def lost_on_the_second_read() -> Any:
+        reads.append(1)
+        if len(reads) > 1:
+            raise FullLoginRequiredError
+        return real()
+
+    monkeypatch.setattr(setup.client, "get_bank_transfers", lost_on_the_second_read)
+
+    # WHEN the run sends the withdrawal and reads it back
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN the step's line says it was sent, and the stop lists it as possibly moved
+    ran = FinalGateRun(setup, code)
+    assert (
+        ran.outcome(NAME)
+        == "sent, not read back, FullLoginRequiredError, no status; check the app's history"
+    )
+    assert ran.outside[-2:] == [SETUP_MESSAGE, f"money may have moved: {NAME}"]
+    assert len(withdrawals(http)) == 1
+    assert code == STOP_EXIT
