@@ -67,12 +67,12 @@ minute. Two levers cut those minutes:
 
 ## Publishing
 
-A `v*` tag runs these workflows; `RELEASING.md`, at the repository root, says how to cut one:
+A `v*` tag runs both workflows, and a manual run starts `publish-pypi.yml`; `RELEASING.md`, at the repository root, says how to cut a release and rehearse one:
 
 | Workflow | Publishes |
 |---|---|
-| `release.yml` | a GitHub Release whose notes are the tag's `CHANGELOG.md` section (`## [1.2.0]` for `v1.2.0`) with its hard-wrapped lines joined, or GitHub's generated notes, with a warning in the run, when there is no `CHANGELOG.md` or that section is missing, empty or holds only HTML comments. A PEP 440 or SemVer pre-release tag (`v1.2.0rc1`, `v1.2.0-rc.1`) makes a pre-release. A full release becomes Latest only when no full release has a higher version. Runs go one at a time, in push order: a tag's run waits until the previous tag's run finishes |
-| `publish-pypi.yml` | the wheel and sdist to the private `greenseed` index, once the tag matches `__version__` in `src/greenrobin_stocks/__init__.py`. Its `build` job builds, checks and smoke-installs them without any secret; its `publish` job, in the `pypi` environment, only uploads them, logging in with that environment's `PRIVATE_PYPI_USERNAME` and `PRIVATE_PYPI_PASSWORD` |
+| `release.yml` | a GitHub Release whose notes are the tag's `CHANGELOG.md` section (`## [1.2.0]` for `v1.2.0`) with its hard-wrapped lines joined, or GitHub's generated notes, with a warning in the run, when there is no `CHANGELOG.md` or that section is missing, empty or holds only HTML comments. A PEP 440 or SemVer pre-release tag (`v1.2.0rc1`, `v1.2.0-rc.1`) makes a pre-release. A full release becomes Latest only when no full release has a higher version. Runs go one at a time, in push order: a tag's run waits until the previous tag's run finishes. The Release carries the wheel and sdist the tag's `publish-pypi.yml` run uploaded; a tag whose publish didn't succeed within the 45-minute wait gets none |
+| `publish-pypi.yml` | the wheel and sdist by trusted publishing, with no stored credential: a `v*` tag to PyPI, from the `pypi` environment, and a manual run to TestPyPI, from the `testpypi` environment, never to PyPI. Its `build` job builds, checks and smoke-installs them first, and on a tag fails unless the tag matches `__version__` in `src/greenrobin_stocks/__init__.py`; it holds no publishing permission. The upload jobs, `publish-pypi` and `publish-testpypi`, only upload them |
 
 ## Syncing template updates
 

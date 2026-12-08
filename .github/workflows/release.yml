@@ -56,13 +56,18 @@ jobs:
   release:
     needs: notes
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Longer than the step's WAIT_SECONDS wait for the publish run.
+    timeout-minutes: 60
     permissions:
-      contents: write
+      contents: write # creates the Release
+      actions: read # reads the tag's publish run and downloads its artifact
     steps:
       # No checkout needed: gh talks to the API and resolves the repo from
       # GH_REPO. The view-or-create guard keeps re-runs on the same tag
-      # idempotent instead of failing with "release already exists".
+      # idempotent instead of failing with "release already exists". The step
+      # waits for the tag's publish-pypi.yml run and attaches the files it
+      # uploaded, so the Release carries the bytes the index holds; a tag whose
+      # publish didn't succeed gets no Release.
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,6 +77,9 @@ jobs:
           # Linux caps one environment variable at 128 KiB, so a section longer
           # than that fails this step, on a re-run too.
           NOTES: ${{ needs.notes.outputs.notes }}
+          # The wait for the publish run, which covers a pending pypi approval.
+          WAIT_SECONDS: "2700"
+          POLL_SECONDS: "30"
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             exit 0
@@ -85,6 +93,45 @@ jobs:
             generated) args=(--generate-notes) ;;
             *) echo "::error::The notes job set no notes source"; exit 1 ;;
           esac
+          # The newest push run of publish-pypi.yml for this tag and commit. A failed
+          # gh call, no run yet, or a run not completed counts as still waiting. Waited for
+          # here rather than through a workflow_run trigger, which would run the default
+          # branch's copy of this workflow and queue runs in the order the publishes finish,
+          # not the push order that decides Latest.
+          polls=$((WAIT_SECONDS / POLL_SECONDS))
+          i=0
+          failure=""
+          while :; do
+            run=$(gh run list --workflow publish-pypi.yml --event push --branch "$GITHUB_REF_NAME" \
+              --commit "$GITHUB_SHA" --limit 1 --json databaseId,status,conclusion \
+              --jq '.[] | "\(.databaseId) \(.status) \(.conclusion)"') || run=""
+            read -r id status conclusion <<<"$run"
+            if [ "$status" = completed ]; then
+              [ "$conclusion" = success ] || failure="publish-pypi.yml run $id concluded $conclusion"
+              break
+            fi
+            if [ "$i" -ge "$polls" ]; then
+              failure="no completed publish-pypi.yml push run for $GITHUB_REF_NAME at $GITHUB_SHA after $((i + 1)) checks"
+              break
+            fi
+            sleep "$POLL_SECONDS"
+            i=$((i + 1))
+          done
+          if [ -n "$failure" ]; then
+            echo "$failure"
+            echo "::error::No successful publish-pypi.yml push run was found for $GITHUB_REF_NAME, so no Release was created. Once the tag's publish-pypi.yml run has succeeded, re-run this run's failed jobs; if it had already succeeded, follow RELEASING.md's If a run fails."
+            exit 1
+          fi
+          # A single named artifact extracts straight into the directory.
+          gh run download "$id" --name dist --dir assets
+          shopt -s nullglob
+          wheels=(assets/*-py3-none-any.whl)
+          sdists=(assets/*.tar.gz)
+          files=(assets/*)
+          if [ "${#wheels[@]}" -ne 1 ] || [ "${#sdists[@]}" -ne 1 ] || [ "${#files[@]}" -ne 2 ]; then
+            echo "::error::Expected one py3-none-any wheel and one sdist in the dist artifact of run $id, found: ${files[*]}"
+            exit 1
+          fi
           case "$PRERELEASE" in
             true) args+=(--prerelease) ;;
             false)
@@ -111,6 +158,5 @@ jobs:
             *) echo "::error::The notes job did not say whether this is a pre-release"; exit 1 ;;
           esac
           # With files, gh creates a draft, uploads them, then publishes it, and deletes
-          # the draft if an upload fails.
-          shopt -s nullglob
-          gh release create "$GITHUB_REF_NAME" assets/* --title "$GITHUB_REF_NAME" "${args[@]}" --verify-tag
+          # the draft if an upload fails. The files go as downloaded, never renamed.
+          gh release create "$GITHUB_REF_NAME" "${wheels[0]}" "${sdists[0]}" --title "$GITHUB_REF_NAME" "${args[@]}" --verify-tag

@@ -1,12 +1,14 @@
 name: Publish to the package index
 
-# A v* tag publishes the wheel and sdist to the private greenseed index. The index password
-# is long-lived, so the job that runs the build holds no secret: `build` checks and uploads
-# dist/, and `publish`, in the pypi environment, only uploads those files.
+# A v* tag publishes the wheel and sdist to PyPI, and a manual run publishes them to
+# TestPyPI, both by trusted publishing, with no stored credential. The job that runs the
+# build holds no publishing permission: `build` checks and uploads dist/, and each upload
+# job, in its own environment, only uploads those files.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,6 +28,7 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
         with:
           python-version: "3.13"
 
@@ -38,28 +41,11 @@ jobs:
 
       - run: uv pip install -r ci/requirements.txt
 
-      # __version__ is read, not imported, so the check needs none of the package's
-      # dependencies.
-      - name: Verify the tag matches __version__
-        run: |
-          tag="${GITHUB_REF_NAME#v}"
-          ver="$(python - <<'EOF'
-          import ast
-          from pathlib import Path
-
-          tree = ast.parse(Path("src/greenrobin_stocks/__init__.py").read_text(encoding="utf-8"))
-          for node in tree.body:
-              if isinstance(node, ast.Assign) and any(
-                  isinstance(t, ast.Name) and t.id == "__version__" for t in node.targets
-              ):
-                  print(ast.literal_eval(node.value))
-                  break
-          EOF
-          )"
-          if [ "$tag" != "$ver" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME doesn't match __version__ '$ver' in src/greenrobin_stocks/__init__.py"
-            exit 1
-          fi
+      # On a tag, fails unless the tag is v followed by __version__; on a branch (a manual
+      # run), publishes the version that commit declares.
+      - name: Read __version__ and check it against the tag
+        id: version
+        run: python ci/declared_version.py "$GITHUB_REF_TYPE" "$GITHUB_REF_NAME" >>"$GITHUB_OUTPUT"
 
       - name: Build and check the distributions
         run: |
@@ -76,17 +62,20 @@ jobs:
           fi
 
       # hatchling names the files 4.0.0rc1 but writes 4.0.0-rc.1 into the metadata, so the
-      # installed version and the tag are compared as versions, not strings.
+      # installed version and __version__ are compared as versions, not strings.
       - name: Smoke-install the wheel
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
           smoke="$RUNNER_TEMP/smoke"
-          uv venv --python 3.13 "$smoke"
+          uv venv --python "$PYTHON" "$smoke"
           uv pip install --python "$smoke" dist/*-py3-none-any.whl
           installed="$("$smoke/bin/python" -c 'import importlib.metadata as m; print(m.version("greenrobin-stocks"))')"
           echo "Installed greenrobin-stocks $installed"
           python -c 'import sys; from packaging.version import Version; sys.exit(Version(sys.argv[1]) != Version(sys.argv[2]))' \
-            "$installed" "${GITHUB_REF_NAME#v}" \
-            || { echo "::error::Installed version $installed doesn't match tag $GITHUB_REF_NAME"; exit 1; }
+            "$installed" "$VERSION" \
+            || { echo "::error::Installed version $installed doesn't match __version__ $VERSION"; exit 1; }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -94,26 +83,22 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  publish:
+  publish-pypi:
     needs: build
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: pypi
     permissions:
-      contents: read # checkout
+      contents: read # sparse checkout of uv's pin
+      id-token: write # trusted publishing
     steps:
-      # Only what uv publish reads: the index entry and uv's pin.
+      # Only uv's pin, read as data: the upload runs no repository code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: |
-            pyproject.toml
-            ci/requirements.txt
+          sparse-checkout: ci/requirements.txt
           sparse-checkout-cone-mode: false
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.13"
 
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
@@ -126,10 +111,40 @@ jobs:
           path: dist
 
       # A re-run skips files the index already holds with the same hash, and fails on a
-      # file whose bytes differ: release a new version then, never overwrite one.
-      # pypiserver has no OIDC, so trusted publishing isn't available to this index.
-      - name: Upload to the greenseed index
-        env:
-          UV_INDEX_GREENSEED_USERNAME: ${{ secrets.PRIVATE_PYPI_USERNAME }}
-          UV_INDEX_GREENSEED_PASSWORD: ${{ secrets.PRIVATE_PYPI_PASSWORD }}
-        run: uv publish --index greenseed --trusted-publishing never dist/* # zizmor: ignore[use-trusted-publishing]
+      # file whose bytes differ: release a new version then, never overwrite one. Without
+      # a trusted-publishing token the upload fails rather than try anything else.
+      - name: Upload to PyPI
+        run: uv publish --trusted-publishing always --publish-url https://upload.pypi.org/legacy/ --check-url https://pypi.org/simple/ dist/*
+
+  publish-testpypi:
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: testpypi
+    permissions:
+      contents: read # sparse checkout of uv's pin
+      id-token: write # trusted publishing
+    steps:
+      # Only uv's pin, read as data: the upload runs no repository code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/requirements.txt
+          sparse-checkout-cone-mode: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: ci/requirements.txt
+          enable-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      # A re-run skips files the index already holds with the same hash, and fails on a
+      # file whose bytes differ: release a new version then, never overwrite one. Without
+      # a trusted-publishing token the upload fails rather than try anything else.
+      - name: Upload to TestPyPI
+        run: uv publish --trusted-publishing always --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/ dist/*

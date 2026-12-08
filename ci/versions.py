@@ -15,7 +15,7 @@ so the workflows need nothing but the runner's ``python3``.
 import re
 import sys
 from collections.abc import Iterable
-from typing import NamedTuple
+from typing import NamedTuple, TypeAlias
 
 # PEP 440's own pattern (its Appendix B), without the leading `v` the tag loses.
 _PEP_440 = re.compile(
@@ -39,7 +39,7 @@ _SEMVER = re.compile(
 # The characters and length Docker allows in an image tag.
 _DOCKER_TAG = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 
-type ReleaseKey = tuple[int, tuple[int, ...], int]
+ReleaseKey: TypeAlias = tuple[int, tuple[int, ...], int]
 
 
 class _Version(NamedTuple):
