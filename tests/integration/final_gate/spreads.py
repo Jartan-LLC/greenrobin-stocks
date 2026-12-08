@@ -362,19 +362,27 @@ def watch_spread(
     def closing(order: OptionOrder) -> SpreadRead:
         return SpreadRead(order, price_kept(sent, placed.price, order.price))
 
+    def reread_at_end(phase_end: StillOpen | None) -> SpreadRead | StillOpen:
+        """The re-read every resting order's cancel takes first: the read that closed it, else
+        how the spread sat: ``phase_end`` when a phase ended it, else by the re-read itself."""
+        last = reread()
+        if not _open(last):
+            return closing(last)
+        return _held(last) if phase_end is None else phase_end
+
     order = placed
     for phase in _SPREAD_PHASES:
         order = read_while(clock, order, reread, phase.state_words, phase.seconds)
         if not _open(order):
             return closing(order)
         if state_word(order) != RESTING_WORD:
-            last = reread()
             # The state the phase ended in stands, whatever open state the re-read shows.
-            sat = StillOpen(f"state {state_word(order)} {phase.when}", rested=False)
-            return sat if _open(last) else closing(last)
-    last = reread()
-    if not _open(last):
-        return closing(last)
+            return reread_at_end(StillOpen(f"state {state_word(order)} {phase.when}", rested=False))
+    return reread_at_end(None)
+
+
+def _held(last: OptionOrder) -> StillOpen:
+    """How a spread that stayed open through every phase sat at its cancel's re-read."""
     if state_word(last) != RESTING_WORD:
         return StillOpen(f"state {state_word(last)} at the cancel", rested=False)
     return StillOpen(f"rested (state {RESTING_WORD})", rested=True)
