@@ -1,0 +1,51 @@
+"""What a message may say about a URL: the redacted URL, or a refused link's scheme and host."""
+
+from urllib.parse import urlsplit, urlunsplit
+
+import httpx2
+
+
+def redact_url(url: str) -> str:
+    """Return ``url`` fit for a message: no userinfo, no query string, and no IDs in its path.
+
+    Every path segment holding a digit becomes ``{id}``: account numbers, order,
+    challenge and machine IDs all carry one. Redacting a redacted URL changes nothing.
+    It never raises, so a message naming the URL can always be written.
+
+    Args:
+        url: The request URL.
+
+    Returns:
+        The URL without its user name, password, query string and fragment, with those
+        segments replaced; ``<unparsable URL>`` when ``urlsplit`` refuses the URL, as it
+        does some that httpx2 sends.
+
+    >>> redact_url("https://api.robinhood.com/accounts/5QR00000/?nonzero=true")
+    'https://api.robinhood.com/accounts/{id}/'
+    >>> redact_url("https://user:pw@api.robinhood.com:443/markets/")
+    'https://api.robinhood.com:443/markets/'
+    >>> redact_url("http://[a@c/")
+    '<unparsable URL>'
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        # None of it is shown: without the split, no part is known not to be the userinfo.
+        return "<unparsable URL>"
+    path = "/".join(
+        "{id}" if any(c.isdigit() for c in segment) else segment
+        for segment in parts.path.split("/")
+    )
+    host = parts.netloc.rpartition("@")[2]
+    return urlunsplit((parts.scheme, host, path, "", ""))
+
+
+def link_origin(link: httpx2.URL) -> str | None:
+    """Return ``scheme://host`` of a parsed link, or ``None`` when either is empty.
+
+    >>> link_origin(httpx2.URL("https://user@Example.COM/path/?q=1"))
+    'https://example.com'
+    """
+    if not link.scheme or not link.host:
+        return None
+    return f"{link.scheme}://{link.host}"

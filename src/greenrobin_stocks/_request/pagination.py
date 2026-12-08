@@ -1,0 +1,115 @@
+"""Paginated reads: every page's items, or an exception, never a partial list."""
+
+import httpx2
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._request.entries import Answer, exchange
+from greenrobin_stocks._request.errors import UnexpectedResponseError
+from greenrobin_stocks._request.redaction import link_origin
+from greenrobin_stocks._request.values import JSONValue, QueryParams
+
+
+def paginate(
+    state: ClientState, url: str, *, params: QueryParams | None = None, hooked: bool = True
+) -> Routine[list[JSONValue]]:
+    """Read every page from ``url`` on, following each page's ``next`` link.
+
+    The first request carries ``params``; each later one goes to its link as given. A link
+    is followed only to ``https`` on ``robinhood.com`` or one of its subdomains, and never
+    back to a page already read, whatever the order of its query: the first page is ``url``
+    with ``params`` merged into its query, so a link to ``url`` alone is a different page.
+
+    Args:
+        state: The client's state.
+        url: The first page's URL.
+        params: The first page's query parameters.
+        hooked: Whether the session hook runs around each page's request.
+
+    Returns:
+        Every page's ``results`` items, in page order.
+
+    Raises:
+        UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
+            ``next`` link is refused or repeats a page; also as ``request`` raises it.
+        RetryLaterError: As ``request`` raises it, for any page.
+        RequestRefusedError: As ``request`` raises it, for any page.
+        RequestTimeoutError: As ``request`` raises it, for any page.
+        ConnectionFailedError: As ``request`` raises it, for any page.
+        httpx2.InvalidURL: As ``request`` raises it.
+    """
+    items: list[JSONValue] = []
+    read: set[httpx2.URL] = set()
+    page_url: str | None = url
+    page_params = params
+    while page_url is not None:
+        answer = yield from exchange(
+            state, "GET", page_url, params=page_params, json=None, data=None, hooked=hooked
+        )
+        read.add(_page(httpx2.URL(page_url).copy_merge_params(page_params or {})))
+        results, link = _read_page(answer, page_url)
+        if link is not None and _page(httpx2.URL(link)) in read:
+            raise UnexpectedResponseError(
+                method="GET",
+                url=page_url,
+                status=answer.status,
+                body=answer.value,
+                detail="next link repeats a page",
+            )
+        items.extend(results)
+        page_url = link
+        page_params = None
+    return items
+
+
+def _page(url: httpx2.URL) -> httpx2.URL:
+    """Return ``url`` with its query sorted by name and no fragment, as the page it names.
+
+    A reordered query or a fragment, which is never sent, leaves the page the same. The sort is
+    stable: values given under one name keep their order, which may matter.
+    """
+    return url.copy_with(
+        params=sorted(url.params.multi_items(), key=lambda item: item[0]), fragment=None
+    )
+
+
+def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], str | None]:
+    """Return a page's items and the link to follow, if any."""
+    page = answer.value
+    if not isinstance(page, dict) or not isinstance(results := page.get("results"), list):
+        raise UnexpectedResponseError(
+            method="GET",
+            url=url,
+            status=answer.status,
+            body=page,
+            detail="page has no results list",
+        )
+    link = page.get("next")
+    if link is None or link == "":
+        return results, None
+    if isinstance(link, str) and _is_robinhood(link):
+        return results, link
+    raise UnexpectedResponseError(
+        method="GET", url=url, status=answer.status, body=page, detail=_refusal(link)
+    )
+
+
+def _parsed(link: str) -> httpx2.URL | None:
+    try:
+        return httpx2.URL(link)
+    except httpx2.InvalidURL:
+        return None
+
+
+def _is_robinhood(link: str) -> bool:
+    parsed = _parsed(link)
+    return (
+        parsed is not None
+        and parsed.scheme == "https"
+        and (parsed.host == "robinhood.com" or parsed.host.endswith(".robinhood.com"))
+    )
+
+
+def _refusal(link: JSONValue) -> str:
+    parsed = _parsed(link) if isinstance(link, str) else None
+    origin = None if parsed is None else link_origin(parsed)
+    return "next link refused" if origin is None else f"next link to {origin} refused"

@@ -15,18 +15,51 @@ the package root read the same way in each slot:
 
 This slot alone also fills ``TIMEOUT_DOC``, since ``timeout`` is its setting.
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
+
+The construction hook checks ``timeout`` and registers the client's ``RequestSettings``:
+the timeout and the session hook, ``NO_SESSION_HOOK`` until the session side installs its
+own with ``install_session_hook``. ``SessionHook``, ``NO_SESSION_HOOK`` and
+``install_session_hook`` are imported from here and are in no ``__all__``. The fragments
+state the limits ``settings.py`` holds.
 """
 
-from dataclasses import dataclass
+from greenrobin_stocks._core import AsyncCore, SyncCore
 
-from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+# Importing it adds the httpx2 record filter, once, when the slot is imported.
+from greenrobin_stocks._request import recordfilter as recordfilter
 
-__all__: list[str] = []
+# The routines an area's methods send through, imported from here; not exported.
+from greenrobin_stocks._request.entries import request as request
+from greenrobin_stocks._request.entries import request_document as request_document
+from greenrobin_stocks._request.errors import (
+    ConnectionFailedError,
+    RequestFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+    UnexpectedResponseError,
+)
+from greenrobin_stocks._request.hooks import NO_SESSION_HOOK as NO_SESSION_HOOK
+from greenrobin_stocks._request.hooks import SessionHook as SessionHook
+from greenrobin_stocks._request.pagination import paginate as paginate
+from greenrobin_stocks._request.settings import CLIENT_DOC as CLIENT_DOC
+from greenrobin_stocks._request.settings import TIMEOUT_DOC as TIMEOUT_DOC
+from greenrobin_stocks._request.settings import RequestSettings as RequestSettings
+from greenrobin_stocks._request.settings import construct as construct
+from greenrobin_stocks._request.settings import install_session_hook as install_session_hook
 
-# Completes the ``timeout`` entry of both constructors' docstrings.
-TIMEOUT_DOC = ""
-# Added to both clients' docstrings, in slot order.
-CLIENT_DOC = ""
+# A URL builder for the areas to share, imported from here; not exported.
+from greenrobin_stocks._request.urls import user_profile_url as user_profile_url
+from greenrobin_stocks._request.values import JSONValue as JSONValue
+
+__all__: list[str] = [
+    "ConnectionFailedError",
+    "RequestFailedError",
+    "RequestRefusedError",
+    "RequestTimeoutError",
+    "RetryLaterError",
+    "UnexpectedResponseError",
+]
 
 
 class SyncMethods(SyncCore):
@@ -35,24 +68,3 @@ class SyncMethods(SyncCore):
 
 class AsyncMethods(AsyncCore):
     """The request path's methods on ``AsyncClient``, as coroutines."""
-
-
-@dataclass
-class RequestSettings:
-    """One client's request settings.
-
-    Attributes:
-        timeout: The ``timeout`` the client was built with, or ``OMITTED`` if left out.
-    """
-
-    timeout: float
-
-
-def construct(state: ClientState, timeout: float) -> None:
-    """Register a new client's request settings; the constructor calls it once.
-
-    Args:
-        state: The new client's state.
-        timeout: The constructor's ``timeout``, as given, ``OMITTED`` included.
-    """
-    state.register(RequestSettings(timeout))

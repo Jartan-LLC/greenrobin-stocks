@@ -1,0 +1,170 @@
+"""The exceptions a request to Robinhood raises when it fails."""
+
+from typing import ClassVar
+
+from greenrobin_stocks._core import GreenrobinStocksError
+from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.settings import BACKOFF_TEXT, MAX_RETRIES, MAX_RETRY_WAIT
+
+
+class RequestFailedError(GreenrobinStocksError):
+    """A request to Robinhood failed; catch it to handle every kind of request failure.
+
+    Each failure raises one of its kinds: ``RequestRefusedError``,
+    ``UnexpectedResponseError``, ``RequestTimeoutError`` or ``ConnectionFailedError``. The
+    message names the kind, the method, the redacted URL, the status when Robinhood
+    answered, and a short reason. It never holds the response body, a header value or a
+    query value, so it is safe to log; read the body from ``body``.
+
+    Attributes:
+        method: The request's method, upper-case, such as ``"GET"``.
+        url: The URL the call requested, redacted: no user name, password or query string,
+            and every path segment holding a digit, such as an account number, shown as
+            ``{id}``.
+        status: The HTTP status Robinhood answered with, or ``None`` without an answer.
+        body: The answer's body: the decoded JSON when it is JSON, else its text, ``""``
+            when empty; ``None`` without an answer.
+    """
+
+    _phrase: ClassVar[str] = "Request failed"
+
+    def __init__(
+        self,
+        *,
+        method: str,
+        url: str,
+        status: int | None = None,
+        body: object | None = None,
+        detail: str | None = None,
+    ) -> None:
+        """Build the exception and its message, redacting ``url``.
+
+        Args:
+            method: The request's method, in any case.
+            url: The URL the call requested, redacted here if it isn't already.
+            status: The HTTP status of the answer, if there was one.
+            body: The answer's body, if there was one.
+            detail: A short fixed reason, added at the end of the message.
+        """
+        self.method = method.upper()
+        self.url = redact_url(url)
+        self.status = status
+        self.body = body
+        message = f"{self._phrase}: {self.method} {self.url}"
+        if status is not None:
+            message += f", status {status}"
+        if detail is not None:
+            message += f": {detail}"
+        super().__init__(message)
+
+    def __reduce__(self) -> tuple[object, ...]:
+        """Rebuild from the message and attributes, so the exception pickles and copies.
+
+        The default rebuilds with ``cls(*args)``, which the keyword-only constructor refuses.
+        """
+        return (_rebuilt, (type(self), self.args), self.__dict__)
+
+
+def _rebuilt(cls: type[RequestFailedError], args: tuple[object, ...]) -> RequestFailedError:
+    # Skips ``__init__``: the message in ``args`` is already built and redacted, and the
+    # attributes come back from the state ``__reduce__`` passes beside it.
+    return cls.__new__(cls, *args)
+
+
+class RequestRefusedError(RequestFailedError):
+    """Robinhood answered with a status outside 200 to 299, such as a rejected order.
+
+    ``status`` and ``body`` hold Robinhood's answer: for a rejection, its reason. A
+    redirect left unfollowed, one without a ``Location``, raises it too.
+    """
+
+    _phrase: ClassVar[str] = "Robinhood refused"
+
+
+class UnexpectedResponseError(RequestFailedError):
+    """Robinhood answered with a success status and a body the call can't use.
+
+    Raised for a body that isn't JSON where JSON is expected, an empty body to a GET, a page
+    without a ``results`` list, and a page whose ``next`` link leads off Robinhood's HTTPS
+    hosts or back to a page already read; ``status`` and ``body`` hold that answer. Raised
+    also, with no status or body, for an answer whose content encoding can't be decoded.
+    """
+
+    _phrase: ClassVar[str] = "Unexpected answer"
+
+
+class RequestTimeoutError(RequestFailedError):
+    """The request timed out: connecting, sending, waiting for the answer or for a connection.
+
+    There is no answer, so ``status`` and ``body`` are ``None``; the message ends with the
+    httpx2 timeout's class name.
+    """
+
+    _phrase: ClassVar[str] = "Timed out"
+
+
+class ConnectionFailedError(RequestFailedError):
+    """The request got no answer for another reason: no connection, a broken one, or a loop.
+
+    Raised for a refused connection, a host name that doesn't resolve, a protocol error,
+    and too many redirects. ``status`` and ``body`` are ``None``; the message ends with the
+    httpx2 error's class name.
+    """
+
+    _phrase: ClassVar[str] = "Connection failed"
+
+
+class RetryLaterError(RequestRefusedError):
+    """Robinhood answered 429 or 503 (too many requests, or unavailable) and asks to wait.
+
+    A GET answered so waits as its ``Retry-After`` asks and is sent again, at most
+    {max_retries} times and {max_wait} seconds of waiting in all; without a readable
+    ``Retry-After`` it waits {backoff} seconds in turn. This is raised when that isn't
+    enough: the retries or the total wait are used up, or ``Retry-After`` asks for longer
+    than the wait left. A POST, PATCH or DELETE answered 429 or 503 raises it at once,
+    unsent again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
+
+    Attributes:
+        retry_after: The seconds the last answer's ``Retry-After`` asked for, read from
+            its seconds or its HTTP date; ``None`` when it had none or none readable.
+    """
+
+    _phrase: ClassVar[str] = "Retry later"
+
+    def __init__(  # noqa: PLR0913 -- the request failure's keywords, plus the wait
+        self,
+        *,
+        method: str,
+        url: str,
+        status: int | None = None,
+        body: object | None = None,
+        detail: str | None = None,
+        retry_after: float | None = None,
+    ) -> None:
+        """Build the exception and its message, which ends with the wait asked for.
+
+        Args:
+            method: The request's method, in any case.
+            url: The URL the call requested, redacted here if it isn't already.
+            status: The HTTP status of the answer, if there was one.
+            body: The answer's body, if there was one.
+            detail: A short fixed reason, put before the wait.
+            retry_after: The seconds ``Retry-After`` asked for, if it was readable.
+        """
+        self.retry_after = retry_after
+        wait = "no wait given" if retry_after is None else f"retry after {retry_after:g} s"
+        super().__init__(
+            method=method,
+            url=url,
+            status=status,
+            body=body,
+            detail=wait if detail is None else f"{detail}, {wait}",
+        )
+
+
+# The limits are written into the docstring from the constants the retry policy uses.
+RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
+    max_retries=MAX_RETRIES,
+    max_wait=f"{MAX_RETRY_WAIT:g}",
+    backoff=BACKOFF_TEXT,
+)

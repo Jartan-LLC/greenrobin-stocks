@@ -1,0 +1,102 @@
+"""The routines an area's methods send their requests through: one attempt, then the judge."""
+
+from dataclasses import dataclass
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._request.attempt import attempt
+from greenrobin_stocks._request.judge import document_result, json_result
+from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
+
+
+@dataclass(frozen=True)
+class Answer:
+    """A judged answer: its final status and decoded value."""
+
+    status: int
+    value: JSONValue | None
+
+
+def exchange(  # noqa: PLR0913 -- request's parameters, passed through
+    state: ClientState,
+    method: Method,
+    url: str,
+    *,
+    params: QueryParams | None,
+    json: JSONValue | None,
+    data: FormData | None,
+    hooked: bool,
+) -> Routine[Answer]:
+    """Do what ``request`` does, keeping the final status beside the value."""
+    response = yield from attempt(
+        state, method, url, params=params, json=json, data=data, hooked=hooked
+    )
+    value = json_result(response, method=method, url=url, empty_ok=method != "GET")
+    return Answer(response.status_code, value)
+
+
+def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may pass
+    state: ClientState,
+    method: Method,
+    url: str,
+    *,
+    params: QueryParams | None = None,
+    json: JSONValue | None = None,
+    data: FormData | None = None,
+    hooked: bool = True,
+) -> Routine[JSONValue | None]:
+    """Send a GET, POST, PATCH or DELETE and return the decoded JSON answer.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method.
+        url: The URL; its own query is kept.
+        params: Query parameters, each replacing a key of the URL's own query.
+        json: A body sent as JSON.
+        data: A body sent as a form; not with ``json``.
+        hooked: Whether the session hook runs around this request.
+
+    Returns:
+        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body.
+
+    Raises:
+        RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
+        RequestRefusedError: The final status is outside 200 to 299.
+        UnexpectedResponseError: A body that isn't JSON, an empty body to a GET included, or
+            a content encoding httpx2 can't decode.
+        RequestTimeoutError: httpx2 timed out.
+        ConnectionFailedError: Any other transport error, or too many redirects.
+        httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
+        ValueError: Both ``json`` and ``data`` are given; nothing is sent.
+    """
+    answer = yield from exchange(
+        state, method, url, params=params, json=json, data=data, hooked=hooked
+    )
+    return answer.value
+
+
+def request_document(
+    state: ClientState, url: str, *, params: QueryParams | None = None, hooked: bool = True
+) -> Routine[bytes]:
+    """Read a document with a GET and return its bytes, undecoded.
+
+    Args:
+        state: The client's state.
+        url: The document's URL; its own query is kept.
+        params: Query parameters, each replacing a key of the URL's own query.
+        hooked: Whether the session hook runs around this request.
+
+    Returns:
+        The answer's body, as sent.
+
+    Raises:
+        RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
+        RequestRefusedError: The final status is outside 200 to 299.
+        UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
+        RequestTimeoutError: httpx2 timed out.
+        ConnectionFailedError: Any other transport error, or too many redirects.
+        httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
+    """
+    response = yield from attempt(
+        state, "GET", url, params=params, json=None, data=None, hooked=hooked
+    )
+    return document_result(response, method="GET", url=url)
