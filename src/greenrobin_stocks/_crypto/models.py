@@ -2,10 +2,14 @@
 
 from datetime import datetime
 from decimal import Decimal
+from typing import TypeVar, cast
 
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
+    build,
+    converted_field,
+    count_field,
     id_field,
     model_field,
     model_list_field,
@@ -50,6 +54,10 @@ class CryptoCurrency(Model):
         name: The currency's name, as text.
         type: The currency's type, as text, such as ``"cryptocurrency"`` or ``"fiat"``.
         increment: The smallest step of the currency, an exact ``Decimal``.
+        brand_color: Robinhood's ``brand_color`` value, as text.
+        crypto_type: Robinhood's ``crypto_type`` value, as text.
+        display_code: Robinhood's ``display_code`` value, as text.
+        display_only: Robinhood's ``display_only`` value, a boolean.
     """
 
     id: str | None = id_field()
@@ -57,10 +65,61 @@ class CryptoCurrency(Model):
     name: str | None = text_field()
     type: str | None = text_field()
     increment: Decimal | None = number_field()
+    brand_color: str | None = text_field()
+    crypto_type: str | None = text_field()
+    display_code: str | None = text_field()
+    display_only: bool | None = boolean_field()
+
+
+def _items(value: object) -> list[object]:
+    if not isinstance(value, list):
+        msg = "expected a list"
+        raise TypeError(msg)
+    return list(cast("list[object]", value))
+
+
+def _texts(value: object) -> list[str]:
+    items = _items(value)
+    if not all(isinstance(item, str) for item in items):
+        msg = "expected strings"
+        raise TypeError(msg)
+    return cast("list[str]", items)
+
+
+_Item = TypeVar("_Item")
+
+
+def _present_item(item: _Item | None) -> _Item:
+    if item is None:  # the kind reads a null or empty item as None
+        msg = "expected no null or empty item"
+        raise TypeError(msg)
+    return item
+
+
+# These two models each read one item of a list of numbers by their field kind's own rule, as
+# a scalar field of that kind is read.
+class _WholeNumber(Model):
+    count: int | None = count_field()
+
+
+class _DecimalNumber(Model):
+    number: Decimal | None = number_field()
+
+
+def _whole_numbers(value: object) -> list[int]:
+    return [_present_item(build(_WholeNumber, {"count": item}).count) for item in _items(value)]
+
+
+def _decimal_numbers(value: object) -> list[Decimal]:
+    return [_present_item(build(_DecimalNumber, {"number": item}).number) for item in _items(value)]
 
 
 class CurrencyPair(Model):
     """One crypto currency pair, such as DOGE quoted in USD, with its order increments.
+
+    Fields not listed here stay reachable through ``.raw``. This field came back ``null`` or
+    empty in every live read, so it stays in ``.raw``: ``alternate_settlement_currency_codes``.
+    The Limitations page's "Response fields" section says which reads those were.
 
     Attributes:
         id: The pair's id, a hyphenated UUID: the ``crypto_id`` other methods take.
@@ -78,6 +137,28 @@ class CurrencyPair(Model):
             ``Decimal``.
         asset_currency: The currency traded, a ``CryptoCurrency``.
         quote_currency: The currency the pair is priced in, a ``CryptoCurrency``.
+        display_symbol: Robinhood's ``display_symbol`` value, as text.
+        features: Robinhood's ``features`` value, a list of ``int``.
+        is_stablecoin: Robinhood's ``is_stablecoin`` value, a boolean.
+        market_orders_only: Robinhood's ``market_orders_only`` value, a boolean.
+        min_fee_order_quote_amount: Robinhood's ``min_fee_order_quote_amount`` value, an exact
+            ``Decimal``.
+        min_order_quote_amount: Robinhood's ``min_order_quote_amount`` value, an exact ``Decimal``.
+        order_book_default_zoom_index: Robinhood's ``order_book_default_zoom_index`` value, a
+            whole number.
+        order_book_min_tick_size: Robinhood's ``order_book_min_tick_size`` value, an exact
+            ``Decimal``.
+        order_book_starting_bin_size: Robinhood's ``order_book_starting_bin_size`` value, an exact
+            ``Decimal``.
+        order_book_zoom_multipliers: Robinhood's ``order_book_zoom_multipliers`` value, a list of
+            ``Decimal``.
+        price_stepper_increment: Robinhood's ``price_stepper_increment`` value, an exact
+            ``Decimal``.
+        quantity_stepper_increment: Robinhood's ``quantity_stepper_increment`` value, an exact
+            ``Decimal``.
+        supported_monetization_models: Robinhood's ``supported_monetization_models`` value, a list
+            of ``str``.
+        type: Robinhood's ``type`` value, as text.
     """
 
     id: str | None = id_field()
@@ -91,6 +172,20 @@ class CurrencyPair(Model):
     max_order_size: Decimal | None = number_field()
     asset_currency: CryptoCurrency | None = model_field(CryptoCurrency)
     quote_currency: CryptoCurrency | None = model_field(CryptoCurrency)
+    display_symbol: str | None = text_field()
+    features: list[int] | None = converted_field(_whole_numbers)
+    is_stablecoin: bool | None = boolean_field()
+    market_orders_only: bool | None = boolean_field()
+    min_fee_order_quote_amount: Decimal | None = number_field()
+    min_order_quote_amount: Decimal | None = number_field()
+    order_book_default_zoom_index: int | None = count_field()
+    order_book_min_tick_size: Decimal | None = number_field()
+    order_book_starting_bin_size: Decimal | None = number_field()
+    order_book_zoom_multipliers: list[Decimal] | None = converted_field(_decimal_numbers)
+    price_stepper_increment: Decimal | None = number_field()
+    quantity_stepper_increment: Decimal | None = number_field()
+    supported_monetization_models: list[str] | None = converted_field(_texts)
+    type: str | None = text_field()
 
 
 class CryptoQuote(Model):
@@ -265,6 +360,7 @@ class CryptoOrder(Model):
         state_group: Robinhood's ``state_group`` value, as text.
         total_executed_notional: Robinhood's ``total_executed_notional`` value, an exact
             ``Decimal``.
+        monetization_model: Robinhood's ``monetization_model`` value, as text.
     """
 
     id: str | None = text_field()
@@ -302,3 +398,4 @@ class CryptoOrder(Model):
     speculative: bool | None = boolean_field()
     state_group: str | None = text_field()
     total_executed_notional: Decimal | None = number_field()
+    monetization_model: str | None = text_field()

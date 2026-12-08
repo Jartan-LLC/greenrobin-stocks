@@ -530,7 +530,7 @@ LIVE_READ_ORDER_FIELDS = (
     *("is_visible_to_user", "net_rounded_estimated_notional", "net_rounded_executed_notional"),
     *("placed_agent", "rounded_estimated_notional_with_estimated_fee"),
     *("rounded_executed_notional", "rounded_executed_notional_with_fee", "speculative"),
-    *("state_group", "total_executed_notional"),
+    *("state_group", "total_executed_notional", "monetization_model"),
 )
 # A crypto order's fees as Robinhood sends them, a list: the empty list every order read live
 # carried, and a list with one synthetic element, since no fee element has been recorded.

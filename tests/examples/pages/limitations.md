@@ -73,12 +73,17 @@ only in `.raw`: [`AccountMarginBalance`](project:#greenrobin_stocks.AccountMargi
 `margin_limit`, `overnight_buying_power`, `overnight_buying_power_held_for_orders`,
 `overnight_ratio`, `pending_debit_card_debits`, `short_cash`, `short_cash_held`,
 `short_unsettled_credit`, `short_unsettled_debit`, `start_of_day_dtbp`,
-`start_of_day_overnight_buying_power` and `unallocated_margin_cash`, and
+`start_of_day_overnight_buying_power` and `unallocated_margin_cash`,
+[`CurrencyPair`](project:#greenrobin_stocks.CurrencyPair)'s `quote_fee`, and
 [`StockOrder`](project:#greenrobin_stocks.StockOrder)'s `last_trail_price_updated_at`.
+[`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder)'s `entered_amount` is only in `.raw` for
+the same reason: the two records it was set on may be one order read twice.
 
 These keys hold an object, or a list of objects, whose keys the live reads didn't record by name, so
 they are only in `.raw`: [`Account`](project:#greenrobin_stocks.Account)'s `instant_eligibility`,
 [`BankAccount`](project:#greenrobin_stocks.BankAccount)'s `available_payment_rails`,
+[`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder)'s `book_gain_loss`,
+[`CurrencyPair`](project:#greenrobin_stocks.CurrencyPair)'s `tradability_by_account_type`,
 [`PortfolioHistoricalSeries`](project:#greenrobin_stocks.PortfolioHistoricalSeries)'s
 `default_display` and `overlays`, and [`StockOrder`](project:#greenrobin_stocks.StockOrder)'s
 `last_trail_price`.
@@ -228,8 +233,8 @@ These [`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder) fields, and every 
 filled and cancelled orders, and none has been read from an open order: `canceled_at`,
 `canceled_quantity`, `currency_code`, `derived_state`, `entered_price`, `executions`,
 `funding_source_id`, `initiator_type`, `is_quantity_variable`, `is_visible_to_user`,
-`net_rounded_estimated_notional`, `net_rounded_executed_notional`, `placed_agent`,
-`rounded_estimated_notional_with_estimated_fee`, `rounded_executed_notional`,
+`monetization_model`, `net_rounded_estimated_notional`, `net_rounded_executed_notional`,
+`placed_agent`, `rounded_estimated_notional_with_estimated_fee`, `rounded_executed_notional`,
 `rounded_executed_notional_with_fee`, `speculative`, `state_group` and
 `total_executed_notional`. If an open order sends one of them in another form, reading that
 order raises `UnreadableFieldError`.
