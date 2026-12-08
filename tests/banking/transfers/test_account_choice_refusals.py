@@ -1,0 +1,235 @@
+"""An account number refused before the transfer is sent.
+
+A number that isn't ASCII letters and digits is refused before any request. A number the
+listing types as an IRA, leaves untyped or doesn't hold is refused after the listing's read,
+before the POST. Every refusal names ``account_number`` and its rule, never the value, logs
+nothing of the slot's own and chains nothing.
+"""
+
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import Client, LoginRequiredError
+from tests.banking.support import assert_refused_quietly, watch_logs
+from tests.banking.transfers.listing import (
+    INDIVIDUAL_NUMBER,
+    IRA_MESSAGE,
+    LISTING_GET,
+    ROTH_NUMBER,
+    TRADITIONAL_NUMBER,
+    UNLISTED_MESSAGE,
+    UNLISTED_NUMBER,
+    UNTYPED_MESSAGE,
+    entry_of,
+    listing_page,
+    page,
+    register_listing,
+    requests_sent,
+    transfer_with_account,
+    untyped_listing,
+)
+from tests.banking.transfers.support import (
+    PLACES_MESSAGE,
+    RELATIONSHIP_ID,
+    RELATIONSHIP_MESSAGE,
+    RELATIONSHIP_URL,
+    TRANSFER_NAMES,
+    TRANSFERS_URL,
+    ZERO_MESSAGE,
+    assert_no_banking_record,
+    transfer_reply,
+)
+from tests.conftest import HttpMock
+
+pytestmark = pytest.mark.unit
+
+REFUSED_STRINGS = ["", "12-34", "ab cd", "12/34", "1234\n", "١٢٣"]
+REFUSED_TYPES = [123, True, b"123"]
+VALUE_MESSAGE = "account_number must be a non-empty string of ASCII letters and digits only"
+TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits"
+# Past account_id's 64-character schema limit, so it can't be a listed account's.
+LONG_NUMBER = "A1" * 32 + "B"
+
+
+def assert_refused_after_the_listing(
+    error: BaseException, http: HttpMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Only the listing was read, nothing was POSTed, nothing chained or logged."""
+    assert requests_sent(http) == [LISTING_GET]
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert_no_banking_record(caplog)
+
+
+def refused(client: Client, name: str, number: str) -> ValueError:
+    """Call the transfer with ``number``; return the ValueError it raises."""
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the caller checks the message whole
+        transfer_with_account(client, name, RELATIONSHIP_URL, "100", number)
+    return raised.value
+
+
+@pytest.mark.parametrize("value", REFUSED_STRINGS, ids=repr)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_number_that_is_not_ascii_letters_and_digits_is_refused_before_any_request(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str, value: str
+):
+    watch_logs(caplog)
+
+    error = refused(client, name, value)
+
+    assert error.args == (VALUE_MESSAGE,)
+    assert_refused_quietly(error, http, caplog)
+
+
+@pytest.mark.parametrize("value", REFUSED_TYPES, ids=repr)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_number_that_is_not_a_str_is_refused_with_type_error(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str, value: object
+):
+    watch_logs(caplog)
+
+    with pytest.raises(TypeError) as raised:
+        transfer_with_account(client, name, RELATIONSHIP_URL, "100", value)
+
+    assert raised.value.args == (TYPE_MESSAGE,)
+    assert_refused_quietly(raised.value, http, caplog)
+
+
+# The relationship, then the amount, then the number
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_refused_relationship_is_reported_before_a_refused_number(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
+):
+    watch_logs(caplog)
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
+        transfer_with_account(client, name, RELATIONSHIP_ID, "100", "12-34")
+
+    assert raised.value.args == (RELATIONSHIP_MESSAGE,)
+    assert_refused_quietly(raised.value, http, caplog)
+
+
+@pytest.mark.parametrize(
+    ("amount", "message"),
+    [("-5", ZERO_MESSAGE), ("10.005", PLACES_MESSAGE)],
+    ids=["zero", "places"],
+)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_refused_amount_is_reported_before_a_refused_number(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    amount: str,
+    message: str,
+):
+    watch_logs(caplog)
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
+        transfer_with_account(client, name, RELATIONSHIP_URL, amount, 123)
+
+    assert raised.value.args == (message,)
+    assert_refused_quietly(raised.value, http, caplog)
+
+
+@pytest.mark.parametrize("number", [ROTH_NUMBER, TRADITIONAL_NUMBER], ids=["roth", "traditional"])
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_an_ira_number_is_refused_after_the_listing_and_nothing_is_posted(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str, number: str
+):
+    watch_logs(caplog)
+    register_listing(http)
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    error = refused(client, name, number)
+
+    assert error.args == (IRA_MESSAGE,)
+    assert number not in str(error)
+    assert_refused_after_the_listing(error, http, caplog)
+
+
+@pytest.mark.parametrize("how", ["absent", "null", "empty"])
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_an_account_with_no_type_is_refused_after_the_listing(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str, how: str
+):
+    watch_logs(caplog)
+    register_listing(http, untyped_listing(how))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    error = refused(client, name, INDIVIDUAL_NUMBER)
+
+    assert error.args == (UNTYPED_MESSAGE,)
+    assert_refused_after_the_listing(error, http, caplog)
+
+
+@pytest.mark.parametrize(
+    ("number", "listing"),
+    [
+        (UNLISTED_NUMBER, None),
+        (LONG_NUMBER, None),
+        (INDIVIDUAL_NUMBER, page()),
+    ],
+    ids=["unlisted", "65-characters", "empty-listing"],
+)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_number_the_listing_does_not_hold_is_refused_after_the_listing(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    number: str,
+    listing: dict[str, Any] | None,
+):
+    watch_logs(caplog)
+    register_listing(http, listing)
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    error = refused(client, name, number)
+
+    assert error.args == (UNLISTED_MESSAGE,)
+    assert number not in str(error)
+    assert_refused_after_the_listing(error, http, caplog)
+
+
+def test_the_long_number_is_65_ascii_letters_and_digits():
+    assert (len(LONG_NUMBER), LONG_NUMBER.isascii(), LONG_NUMBER.isalnum()) == (65, True, True)
+
+
+@pytest.mark.parametrize(
+    ("second_type", "message"),
+    [("ira_roth", IRA_MESSAGE), (None, UNTYPED_MESSAGE)],
+    ids=["ira", "untyped"],
+)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_number_listed_twice_is_refused_when_either_listing_is_not_individual(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    second_type: str | None,
+    message: str,
+):
+    watch_logs(caplog)
+    listing = listing_page()
+    listing["results"].append({**entry_of("individual"), "brokerage_account_type": second_type})
+    register_listing(http, listing)
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    error = refused(client, name, INDIVIDUAL_NUMBER)
+
+    assert error.args == (message,)
+    assert_refused_after_the_listing(error, http, caplog)
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_transfer_with_an_account_on_a_client_not_logged_in_sends_nothing(
+    logged_out_client: Client, http: HttpMock, name: str
+):
+    with pytest.raises(LoginRequiredError, match=name):
+        transfer_with_account(logged_out_client, name, RELATIONSHIP_URL, "100", INDIVIDUAL_NUMBER)
+
+    assert http.calls == []

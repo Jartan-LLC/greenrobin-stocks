@@ -249,6 +249,11 @@ keyword-only parameter `account_number` whose default is `None`. With `None`, th
 the account, as the method's reference entry says. The crypto order methods take no
 `account_number`.
 
+A-4 doesn't cover the two transfer methods, `deposit_funds_to_robinhood_account` and
+`withdraw_funds_to_bank_account`, and the signature checker doesn't apply it to them. They
+take a keyword-only `account_number` too, default `None`; with `None`, the request names no
+account.
+
 **Applies to:** a method named `order`, or whose name starts with `order_` and doesn't contain
 `crypto`.
 
@@ -434,11 +439,12 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   names the field, unless the call puts a `NoPrice` entry in its place as above. It is a
   `GreenrobinStocksError`, not a `RequestFailedError`: it has no status to carry, and
   `except RequestFailedError` doesn't catch it.
-- The reply to a POST that places or cancels an order is the exception, since Robinhood may
-  have acted on the POST:
-  - A reply with a body that can't be read as an order, or has no order ID, raises
-    `UnexpectedResponseError`, a `RequestFailedError`, never `UnreadableFieldError`. Its `body`
-    is the reply, and its message says the order may have been placed, or the cancel accepted.
+- The reply to a POST that places or cancels an order, makes a deposit or a withdrawal, or
+  unlinks a bank account is the exception, since Robinhood may have acted on the POST:
+  - A reply with a body that can't be read as the order, the transfer or the bank account, or
+    has no ID, raises `UnexpectedResponseError`, a `RequestFailedError`, never
+    `UnreadableFieldError`. Its `body` is the reply, and its message says the order may have
+    been placed, the cancel accepted, the transfer made or the account unlinked.
   - Where the method's return type includes `None`, a reply with no body returns `None`, and so
     does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the order
     raises the same `UnexpectedResponseError` for such a reply instead.
@@ -450,13 +456,14 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
     transfer's POST follows the same rule, with the note "The transfer may have been made: read
     the bank transfers before trying again."
   - After a timeout or one of these failures, a caller reads the open orders and the recent
-    order history before placing the order again.
+    order history before placing the order again, the bank transfers before making the
+    transfer again, or the linked bank accounts before unlinking again.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
   which lists the options matching an expiration date and a strike, returns `[]` when nothing
   matches.
 - A collection read that finds no record, such as the positions of an empty account, returns `[]`.
-- A call for one record the caller doesn't name, such as the latest notification, returns `None`
-  when there is none, and its return annotation includes `None`.
+- A call for one record the caller doesn't name, such as the login's crypto account, returns
+  `None` when there is none, and its return annotation includes `None`.
 - No call returns `None`, `[]` or a partial result to signal a failure, and apart from a local
   step after Robinhood has acted, no call logs a failure instead of raising.
 

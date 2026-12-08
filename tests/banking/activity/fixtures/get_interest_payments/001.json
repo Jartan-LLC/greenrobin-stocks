@@ -1,0 +1,21 @@
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "amount": {
+        "amount": "0.55",
+        "currency_code": "xxx",
+        "currency_id": "91f12a33-5e41-5b2b-aa1d-f003afcf6dd7"
+      },
+      "direction": "credit",
+      "id": "facade07-0000-4000-8000-000000000001",
+      "account_number": "122222222",
+      "pay_date": "2026-01-02T03:04:05Z",
+      "pay_period_start": "2026-01-02T03:04:05Z",
+      "pay_period_end": "2026-01-02T03:04:05Z",
+      "payout_type": "xxxxxxxxxxx",
+      "reason": "xxxxxxxxxxxxxxxx"
+    }
+  ]
+}
