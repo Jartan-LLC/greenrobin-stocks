@@ -5,6 +5,7 @@ import datetime
 import inspect
 import logging
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -15,6 +16,7 @@ from greenrobin_stocks import (
     AsyncClient,
     CancelAllError,
     Client,
+    DefaultAccountError,
     LoginRequiredError,
     OptionOrder,
     RequestFailedError,
@@ -35,7 +37,9 @@ from tests.option_orders.history.fixtures import (
     ORDER_CANCEL_URL,
     ORDER_ID,
     REFUSAL,
+    account_query,
     list_page,
+    register_listing,
     two_pages,
 )
 from tests.request.leak_check import leak_check
@@ -62,6 +66,9 @@ ACCOUNT_METHODS = (
     "cancel_all_option_orders",
 )
 ACCOUNT_ONLY_METHODS = ("get_all_open_option_orders", "cancel_all_option_orders")
+NOT_A_SEQUENCE = (
+    r"^account_number must be a string of ASCII letters and digits, or a sequence of them$"
+)
 RETURNS: dict[str, object] = {
     "get_all_option_orders": list[OptionOrder],
     "get_option_order_info": OptionOrder,
@@ -127,6 +134,13 @@ def test_the_history_takes_its_filters_keyword_only_with_default_none():
     for name in ("account_number", "start_date"):
         assert parameters[name].kind is inspect.Parameter.KEYWORD_ONLY
         assert parameters[name].default is None
+
+
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_each_account_method_takes_one_number_or_several(name: str):
+    parameters = inspect.signature(getattr(Client, name)).parameters
+
+    assert parameters["account_number"].annotation == str | Sequence[str] | None
 
 
 @pytest.mark.parametrize("name", ACCOUNT_ONLY_METHODS)
@@ -195,12 +209,55 @@ def test_an_account_number_of_anything_but_ascii_letters_and_digits_is_refused_a
 def test_an_account_number_that_isnt_a_string_is_refused_and_sends_nothing(
     client: Client, http: HttpMock, name: str
 ):
-    with pytest.raises(
-        TypeError, match=r"^account_number must be a string of ASCII letters and digits$"
-    ) as raised:
+    with pytest.raises(TypeError, match=NOT_A_SEQUENCE) as raised:
         getattr(client, name)(account_number=900000001)
 
     assert "900000001" not in str(raised.value)
+    assert http.calls == []
+
+
+# Each refused form: the argument, the error and its message.
+REFUSED_FORMS = [
+    pytest.param(({ACCOUNT_1}, TypeError, NOT_A_SEQUENCE), id="set"),
+    pytest.param(((n for n in [ACCOUNT_1]), TypeError, NOT_A_SEQUENCE), id="generator"),
+    pytest.param(
+        (
+            list[str](),
+            ValueError,
+            r"^account_number must name at least one account when it is a sequence$",
+        ),
+        id="empty-list",
+    ),
+    pytest.param(
+        (
+            [ACCOUNT_1, "90000 0002"],
+            ValueError,
+            r"^account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+        ),
+        id="malformed-entry",
+    ),
+    pytest.param(
+        (
+            (ACCOUNT_1, 900000002),
+            TypeError,
+            r"^account_number\[1\] must be a string of ASCII letters and digits$",
+        ),
+        id="entry-not-str",
+    ),
+]
+
+
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+@pytest.mark.parametrize("case", REFUSED_FORMS)
+def test_a_refused_sequence_form_raises_and_sends_nothing(
+    client: Client, http: HttpMock, name: str, case: tuple[object, type[Exception], str]
+):
+    account_number, error, message = case
+
+    with pytest.raises(error, match=message) as raised:
+        getattr(client, name)(account_number=account_number)
+
+    assert "90000" not in str(raised.value)
     assert http.calls == []
 
 
@@ -271,6 +328,116 @@ def test_the_open_orders_docstring_states_the_window_the_constant_sets():
     assert f"{WINDOW_DAYS} days and 12 hours" in doc
 
 
+READ_RAISES: set[type[BaseException]] = {
+    LoginRequiredError,
+    TypeError,
+    ValueError,
+    DefaultAccountError,
+    RequestFailedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+}
+# The settled texts every account method's entries open with.
+SEQUENCE_ARG = (
+    "The account or accounts to read (a ``str``, or a sequence of ``str``); ``None`` reads "
+    "the default account."
+)
+SEQUENCE_TYPE_ERROR = (
+    "``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a generator "
+    "raises it too."
+)
+SEQUENCE_VALUE_ERROR = (
+    "A number in ``account_number`` isn't ASCII letters and digits, the sequence is empty, "
+    "or a number isn't one the listing holds, or matches two listed numbers only when letter case "
+    "is ignored; a sequence's entry is named ``account_number[i]``"
+)
+DEFAULT_ACCOUNT_ERROR = (
+    "Without ``account_number``, Robinhood lists no account, or lists several and marks none or "
+    "several as the default"
+)
+LISTING_CLAUSE = (
+    "a listed entry isn't a JSON object, or, without ``account_number``, has an ``is_default`` "
+    "that can't be read, or, given ``account_number``, has an ``account_number`` that isn't a "
+    "string; or, without ``account_number``, the default account has no number or one that isn't "
+    "ASCII letters and digits"
+)
+ORDER_OF_ANOTHER_ACCOUNT = (
+    "A page isn't a page of results, or links off Robinhood's hosts, or an order is of an account "
+    "not asked for, or names none."
+)
+# The open read checks only the open orders it builds, so its entry says so.
+UNASKED_ENTRY = {
+    "get_all_option_orders": ORDER_OF_ANOTHER_ACCOUNT,
+    "get_all_open_option_orders": ORDER_OF_ANOTHER_ACCOUNT.replace("an order", "an open order"),
+}
+RESULT_ORDER = (
+    "in the order of the accounts given, each account's records in Robinhood's order; ``[]`` "
+    "when there is none."
+)
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", ["get_all_option_orders", "get_all_open_option_orders"])
+def test_each_reads_raises_section_names_each_error_it_raises(
+    cls: type[Client] | type[AsyncClient], name: str
+):
+    assert raised(getattr(cls, name)) == READ_RAISES
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", ["get_all_option_orders", "get_all_open_option_orders"])
+def test_each_read_states_the_accounts_it_reads_in_the_settled_words(
+    cls: type[Client] | type[AsyncClient], name: str
+):
+    method = getattr(cls, name)
+    found = {entry: text_of(text) for entry, text in entries(method).items()}
+    doc = text_of(method.__doc__)
+
+    assert doc.startswith("Read the default account's ")
+    assert ", or those of the account or accounts given" in doc.split(". ")[0]
+    assert f"account_number: {SEQUENCE_ARG}" in doc
+    assert RESULT_ORDER in doc
+    assert found["TypeError"].startswith(SEQUENCE_TYPE_ERROR)
+    assert found["ValueError"].startswith(SEQUENCE_VALUE_ERROR + ".")
+    assert found["DefaultAccountError"] == DEFAULT_ACCOUNT_ERROR + "."
+    assert f"; or {LISTING_CLAUSE}" in found["UnreadableFieldError"]
+    assert found["UnexpectedResponseError"] == UNASKED_ENTRY[name]
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_cancel_all_states_the_accounts_it_cancels_in_in_the_settled_words(
+    cls: type[Client] | type[AsyncClient],
+):
+    method = cls.cancel_all_option_orders
+    found = {entry: text_of(text) for entry, text in entries(method).items()}
+    doc = text_of(method.__doc__)
+
+    assert doc.startswith(
+        "Cancel the default account's open orders, or those of the account or accounts given."
+    )
+    assert (
+        "account_number: "
+        + SEQUENCE_ARG.replace("to read", "to cancel in").replace(
+            "reads the default account.", "cancels the default account's open orders."
+        )
+        in doc
+    )
+    assert found["TypeError"] == f"{SEQUENCE_TYPE_ERROR.removesuffix('.')}; no cancel is sent."
+    assert found["ValueError"] == f"{SEQUENCE_VALUE_ERROR}; no cancel is sent."
+    assert found["DefaultAccountError"] == f"{DEFAULT_ACCOUNT_ERROR}; no cancel is sent."
+    assert found["UnreadableFieldError"] == (
+        f"{LISTING_CLAUSE[0].upper()}{LISTING_CLAUSE[1:]}; no cancel is sent."
+    )
+    assert "Given an ``account_number``" not in doc
+    assert (
+        "An open order is of an account not asked for, or names none; no cancel is sent,"
+        in found["UnexpectedResponseError"]
+    )
+    assert found["RequestFailedError"] == (
+        "The account listing or history read failed; no cancel is sent."
+    )
+
+
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
 def test_get_option_order_infos_raises_section_names_each_error_it_raises(
     cls: type[Client] | type[AsyncClient],
@@ -294,7 +461,8 @@ CANCEL_RAISES: set[type[BaseException]] = {
 }
 RAISES = {
     "cancel_option_order": CANCEL_RAISES,
-    "cancel_all_option_orders": CANCEL_RAISES | {UnexpectedResponseError, CancelAllError},
+    "cancel_all_option_orders": CANCEL_RAISES
+    | {UnexpectedResponseError, CancelAllError, DefaultAccountError, UnreadableFieldError},
 }
 # Each Raises entry refused before a cancel is sent, with the sentence saying so.
 REFUSED_BEFORE_SENDING = {
@@ -305,8 +473,10 @@ REFUSED_BEFORE_SENDING = {
     },
     "cancel_all_option_orders": {
         "LoginRequiredError": "; nothing is sent.",
-        "TypeError": "; nothing is sent.",
-        "ValueError": "; nothing is sent.",
+        "TypeError": "; no cancel is sent.",
+        "ValueError": "; no cancel is sent.",
+        "DefaultAccountError": "; no cancel is sent.",
+        "UnreadableFieldError": "; no cancel is sent.",
         "UnexpectedResponseError": "; no cancel is sent,",
         "RequestFailedError": "; no cancel is sent.",
     },
@@ -358,7 +528,8 @@ def test_the_slot_logs_nothing_of_its_own(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
 ):
     caplog.set_level(logging.DEBUG)
-    http.get(OPTION_ORDERS_URL, query={}, json=list_page())
+    register_listing(http)
+    http.get(OPTION_ORDERS_URL, query=account_query(), json=list_page())
 
     client.get_all_option_orders()
     with pytest.raises(ValueError, match="order_id"):
@@ -368,7 +539,7 @@ def test_the_slot_logs_nothing_of_its_own(
 
     own = [r for r in caplog.records if r.name.startswith("greenrobin_stocks._option_orders")]
     assert own == []
-    assert len(http.calls) == 1
+    assert len(http.calls) == 2
 
 
 def test_a_refused_cancel_leaks_neither_the_order_id_nor_the_account(
@@ -385,11 +556,12 @@ def test_a_refused_cancel_leaks_neither_the_order_id_nor_the_account(
 
 def test_a_failed_page_leaks_neither_the_account_nor_an_order_id(client: Client, http: HttpMock):
     first, _ = two_pages()
-    http.get(OPTION_ORDERS_URL, query={"account_numbers": ACCOUNT_1}, json=first)
+    register_listing(http)
+    http.get(OPTION_ORDERS_URL, query=account_query(ACCOUNT_1), json=first)
     http.get(OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, status=500, json={"detail": "x"})
 
     with pytest.raises(RequestRefusedError), leak_check(ACCOUNT_1, ORDER_ID) as check:
         client.get_all_option_orders(account_number=ACCOUNT_1)
 
     assert check.records
-    assert len(http.calls) == 2
+    assert len(http.calls) == 3

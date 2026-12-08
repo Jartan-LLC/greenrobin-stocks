@@ -1,4 +1,4 @@
-"""Company data: fundamentals, ratings, events, earnings, news, splits and historicals.
+"""Company data: fundamentals, ratings, earnings, news, splits and historicals.
 
 It imports the shared lookup names as the slot root's docstring says.
 

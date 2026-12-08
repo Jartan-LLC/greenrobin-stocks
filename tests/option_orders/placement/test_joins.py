@@ -15,9 +15,10 @@ from greenrobin_stocks import (
     DefaultAccountError,
     NoTradableChainError,
     OptionNotFoundError,
-    RequestRefusedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
 )
+from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
 from tests.conftest import HttpMock, posts
 from tests.option_orders.placement.support import (
     ACCOUNTS_URL,
@@ -30,10 +31,10 @@ from tests.option_orders.placement.support import (
     OPTION_INSTRUMENTS,
     OPTION_URL,
     SECOND,
-    account_read,
     answer_listing,
     answer_lookup,
     answer_post,
+    entries,
     instrument_page,
     lookup_requests,
     marked,
@@ -72,18 +73,36 @@ def test_no_single_default_raises_default_account_error_and_sends_no_order(
 
 
 @pytest.mark.parametrize("name", METHODS)
-def test_a_given_account_answered_404_raises_its_refusal_and_sends_no_order(
+def test_an_unlisted_number_raises_value_error_after_the_listing_and_sends_no_order(
     client: Client, http: HttpMock, name: str
 ):
     answer_lookup(http, name)
-    http.get(f"{ACCOUNTS_URL}{SECOND}/", query={}, status=404, json={"detail": "Not found."})
-    answer_post(http, SECOND)
+    answer_listing(http, entries())
+    answer_post(http, "900000009")
 
-    with pytest.raises(RequestRefusedError) as raised:
-        place(client, name, account_number=SECOND)
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is compared whole
+        place(client, name, account_number="900000009")
 
-    assert raised.value.status == 404
-    assert requests(http) == [*lookup_requests(name), account_read(SECOND)]
+    assert str(raised.value) == (
+        "account_number isn't one of the accounts Robinhood lists for this login"
+    )
+    assert requests(http) == [*lookup_requests(name), LISTING]
+    assert posts(http) == []
+
+
+@pytest.mark.parametrize("name", METHODS)
+@pytest.mark.parametrize("given", [None, SECOND], ids=["no-number", "number"])
+def test_a_malformed_listing_page_raises_after_the_listing_and_sends_no_order(
+    client: Client, http: HttpMock, name: str, given: str | None
+):
+    answer_lookup(http, name)
+    http.get(ACCOUNTS_URL, query=LISTING_PARAMS, json={"results": "not a list"})
+    answer_post(http, given)
+
+    with pytest.raises(UnexpectedResponseError):
+        place(client, name, account_number=given)
+
+    assert requests(http) == [*lookup_requests(name), LISTING]
     assert posts(http) == []
 
 

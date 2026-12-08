@@ -13,10 +13,11 @@ through its `.raw`, the payload Robinhood sent, unchanged.
 
 ## Read the holdings of an account
 
-`build_holdings` returns the holdings of the account Robinhood marks as the default, keyed by
-symbol; pass `account_number=` for another account. The library computes a holding from the
-position, its instrument, its quote and its account's portfolio, so its `.raw` holds only the
-holding's own fields ([`Holding`](project:#greenrobin_stocks.Holding) lists them).
+`build_holdings` returns the holdings of the default account: the one Robinhood marks, or the only
+listed account. They are keyed by symbol; pass `account_number=` for another account. The library
+computes a holding from the position, its instrument, its quote and its account's portfolio, so its
+`.raw` holds only the holding's own fields ([`Holding`](project:#greenrobin_stocks.Holding) lists
+them).
 
 ```python
 from greenrobin_stocks import Client

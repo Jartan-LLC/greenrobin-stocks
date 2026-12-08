@@ -36,7 +36,13 @@ from tests.request.leak_check import leak_check
 pytestmark = pytest.mark.unit
 
 PLANTED = [*LISTED_NUMBERS, UNLISTED_NUMBER]
-NEW_NAMES = ["check_transfer_account", "UNLISTED_MESSAGE", "IRA_MESSAGE", "UNTYPED_MESSAGE"]
+NEW_NAMES = [
+    "check_transfer_account",
+    "IRA_MESSAGE",
+    "UNTYPED_MESSAGE",
+    "DEFAULT_IRA_MESSAGE",
+    "DEFAULT_UNTYPED_MESSAGE",
+]
 
 
 # The leak check: no planted number in a record or an exception

@@ -544,11 +544,14 @@ rh.order_buy_crypto_by_price("BTC", Decimal("25"))
 
 ### Name the account where the default account isn't the one you mean
 
-A method that acts on one account and is given no `account_number` acts on the account Robinhood
-marks as the default, wherever it is listed, instead of the first listed account. It raises
-`DefaultAccountError` when Robinhood marks none or several. Where you meant another account, pass
-its `account_number`; `rh.get_all_accounts()` lists every account, several individual accounts and
-IRAs included.
+Every method that takes `account_number` and is given none reads or acts on the default account: the
+one Robinhood marks as the default, wherever it is listed. The CHANGELOG's Breaking entries say,
+method by method, what 3.4.0 did given none. With only one listed account, that account is used
+whether or not Robinhood marks it, so the `is_default` printed below can show `False` for the
+account used. It raises `DefaultAccountError` when Robinhood lists no account, or lists several and
+marks none or several. Where you meant another account, pass its `account_number`;
+`rh.get_all_accounts()` lists every account, several individual accounts and IRAs included. A
+number the listing doesn't hold raises `ValueError`.
 
 Find:
 
@@ -564,8 +567,31 @@ for account in rh.get_all_accounts():
 rh.order_buy_market("AAPL", 1, account_number="5RX00001")
 ```
 
-Positions and dividends read without an `account_number` cover every account; with one, that
-account only.
+The list reads, the exports and the cancel-alls read the default account too. To read several
+accounts, pass them as a list, tuple or other sequence.
+
+Find:
+
+```python
+documents = rh.get_documents()
+```
+
+Write:
+
+```python
+documents = rh.get_documents(
+    account_number=[a.account_number for a in rh.get_all_accounts() if a.account_number]
+)
+```
+
+`Account.account_number` can be `None`, so the list leaves those out. Documents are the one family
+known to narrow: 3.4.0's `get_documents()` and `download_all_documents()` gave and saved every
+account's documents, and give and save the default account's only now. For option positions, option
+orders, option events and dividends, pass every account to be sure of reading them all.
+
+`get_events` takes `account_number` too, and now needs a logged-in client: it raises
+`LoginRequiredError` without one (not a `RequestFailedError`, so `except RequestFailedError` doesn't
+catch it). The CHANGELOG's `get_events` entry gives the rest.
 
 ### Read holdings and account profiles as models of one account
 
@@ -664,9 +690,10 @@ renewed the session. Replace a retry loop around an order with a look at the ord
 After `RequestTimeoutError`, `ConnectionFailedError`, `UnexpectedResponseError` (an order whose
 POST went through but whose reply can't be read), or a `RequestRefusedError` with a `status`
 other than 4xx, the order or transfer may have been made. Before placing it again, read the bank
-transfers, or the open orders and the recent order history (`get_all_stock_orders`,
-`get_all_option_orders`, `get_all_crypto_orders`). An order that filled meanwhile is no longer
-open, so only the history shows it.
+transfers, or the open orders and the recent order history (`get_all_stock_orders` or
+`get_all_option_orders`, called with the `account_number` the order was placed with, or
+`get_all_crypto_orders`). An order that filled meanwhile is no longer open, so only the history
+shows it.
 
 Find:
 
@@ -878,16 +905,18 @@ except CancelAllError as error:
   cancel: one with no id, an id that can't name an order, or a record the library can't read.
   [CancelAllError](error-handling.md#cancelallerror) gives the rest of what it carries.
 - Any other exception, such as a session that can't be renewed, stops the run at once, and the
-  orders cancelled before it stay cancelled. Call the cancel-all again to cancel the rest, or read
-  `get_all_stock_orders` or `get_all_option_orders`, whichever applies, for the orders that still
-  have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order); that read raises
+  orders cancelled before it stay cancelled. Call the cancel-all again with the same
+  `account_number` to cancel the rest, or read `get_all_stock_orders` or `get_all_option_orders`,
+  whichever applies, with the same `account_number`, for the orders that still have a cancel URL
+  (`cancel` on a stock order, `cancel_url` on an option order); that read raises
   `UnreadableFieldError` if any order in the history can't be read. `get_all_open_stock_orders`
   and `get_all_open_option_orders` reach back only about 365 days, while a cancel-all reads the
   whole order history. For `cancel_all_crypto_orders`, the open orders cover the whole history:
   read `get_all_open_crypto_orders` to see what is left.
-- Given an `account_number`, `cancel_all_stock_orders` and `cancel_all_option_orders` raise
-  `UnexpectedResponseError` before any cancel when an open order they read is in another account
-  or names no account.
+- Given no `account_number`, `cancel_all_stock_orders` and `cancel_all_option_orders` cancel the
+  default account's open orders, as [Name the account where the default account isn't the one you
+  mean](#name-the-account-where-the-default-account-isnt-the-one-you-mean) says. The CHANGELOG's
+  cancel-all entry gives the account check they make before the first cancel.
 - A single cancel, such as `cancel_stock_order`, returns `None` for an empty answer, else the
   order Robinhood sends back.
 
@@ -1059,6 +1088,10 @@ a failure, read the linked bank accounts before trying again. Such an exception 
 saying so, in `__notes__` and printed with the traceback but not in `str(error)`; for a JSON reply
 the call can't use, the `UnexpectedResponseError`'s message says so instead.
 
+With no `account_number`, a transfer names the default account. Once the listing is read, and
+before the transfer is sent, it raises `ValueError` when that account is an IRA or Robinhood
+doesn't send its type, and `DefaultAccountError` when the listing has no single default.
+
 Find:
 
 ```python
@@ -1143,7 +1176,10 @@ absolute `pathlib.Path`s, and take `name`, `doctype` and `dirpath` by keyword.
 
 A `file_name`, or a download's `name`, with a root, a drive or a `..` part raises `ValueError`
 before anything is sent, where 3.4.0 wrote an export to an absolute `file_name` as given: pass its
-directory as `dir_path` and its last part as `file_name`.
+directory as `dir_path` and its last part as `file_name`. Given no `account_number`, a download
+saves the default account's documents only; [Name the account where the default account isn't the
+one you mean](#name-the-account-where-the-default-account-isnt-the-one-you-mean) shows how to pass
+every account.
 
 Find:
 
@@ -1183,7 +1219,9 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_latest_notification`: removed; nothing replaces it. Its endpoint answers 404.
   `rh.get_notifications()` reads other data: the devices registered for push notifications.
 - `get_market_options`: removed; use `rh.get_all_option_orders()` instead, which reads the same
-  data as `OptionOrder` models: despite its name, it read the account's option orders.
+  data as `OptionOrder` models: despite its name, it read the account's option orders. 3.4.0 sent
+  no account filter; `get_all_option_orders()` reads the default account's, so pass the accounts
+  as a list to read them all.
 - `get_output`: removed; nothing replaces it. Messages go to the `greenrobin_stocks` logger:
   configure Python's `logging` instead, as [Configure logging instead of
   set_output](#configure-logging-instead-of-set_output) shows.

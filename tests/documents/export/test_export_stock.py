@@ -1,4 +1,4 @@
-"""The stock export's rows, cells and symbol lookups."""
+"""The stock export's rows, cells, accounts and symbol lookups."""
 
 import json
 from pathlib import Path
@@ -10,15 +10,23 @@ from greenrobin_stocks import (
     Client,
     IncompleteResponseError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 )
+from tests.conftest import API as API_ROOT
 from tests.conftest import HttpMock
 from tests.documents.export.support import (
     ACCOUNT,
+    ACCOUNT_LETTERS,
+    DEFAULT_QUERY,
     INSTRUMENTS_URL,
+    LISTING,
     ORDERS_URL,
+    RECORDED_ACCOUNT,
     REMOVED,
     STOCK_HEADER,
+    account_url,
+    answer_listing,
     committed_stock_orders,
     execution,
     files_under,
@@ -38,10 +46,13 @@ from tests.documents.export.support import (
 pytestmark = pytest.mark.unit
 
 ID_1, ID_2, ID_3, ID_4 = (instrument_id(number) for number in range(1, 5))
+DEFAULT_READ = f"GET {ORDERS_URL}?account_numbers={RECORDED_ACCOUNT}"
 
 
 def register_history(http: HttpMock, *pages: list[dict[str, Any]]) -> None:
-    register_pages(http, ORDERS_URL, *pages)
+    """Answer the listing, then the default account's history in ``pages``."""
+    answer_listing(http)
+    register_pages(http, ORDERS_URL, *pages, query=DEFAULT_QUERY)
 
 
 def register_symbols(http: HttpMock, symbols: dict[str, str]) -> None:
@@ -79,16 +90,17 @@ def test_the_committed_history_writes_one_row_per_filled_order(
             order["fees"],
             order["quantity"],
             order["average_price"],
+            RECORDED_ACCOUNT,
         ]
         for order in written
     ]
     assert len(rows) - 1 == len(written) < len(orders)
     calls = requested(http)
-    assert len(calls) == 3
-    assert calls[0] == f"GET {ORDERS_URL}"
-    assert calls[1].startswith(f"GET {ORDERS_URL}?cursor=")
-    assert calls[2].startswith(f"GET {INSTRUMENTS_URL}?ids=")
-    assert query_of(http, 2) == {"ids": ",".join(ids)}
+    assert len(calls) == 4
+    assert calls[:2] == [LISTING, DEFAULT_READ]
+    assert calls[2].startswith(f"GET {ORDERS_URL}?cursor=")
+    assert calls[3].startswith(f"GET {INSTRUMENTS_URL}?ids=")
+    assert query_of(http, 3) == {"ids": ",".join(ids)}
 
 
 # Which orders are written, and their cells
@@ -119,12 +131,13 @@ def test_filled_orders_get_one_row_and_cancelled_ones_one_per_fill(
 
     rows = export(client, tmp_path)
 
-    assert rows == [
-        STOCK_HEADER,
+    assert [row[:-1] for row in rows] == [
+        STOCK_HEADER[:-1],
         ["AAA", "2026-01-02T03:04:05.000000Z", "limit", "buy", "0.01", "0.05555555", "1.10000000"],
         ["AAA", "2026-03-04T05:06:07.000000Z", "market", "sell", "0.02", "0.10000000", "10.01"],
         ["AAA", "2026-03-04T05:06:08.000000Z", "market", "sell", "0.02", "0.20000000", "10.02"],
     ]
+    assert [row[-1] for row in rows] == ["account_number", *[RECORDED_ACCOUNT] * 3]
 
 
 @pytest.mark.parametrize("cancel", [REMOVED, None, ""], ids=["absent", "null", "empty"])
@@ -258,7 +271,7 @@ def test_no_order_to_write_gives_the_header_only(
 
     assert path == (tmp_path / "stocks.csv").resolve()
     assert read_csv(path) == [STOCK_HEADER]
-    assert requested(http) == [f"GET {ORDERS_URL}"]
+    assert requested(http) == [LISTING, DEFAULT_READ]
 
 
 # One batch of ids, under the batch size, over the written orders' distinct instruments
@@ -293,8 +306,8 @@ def test_symbols_come_from_one_batched_read_of_the_written_instruments(
     assert [row[0] for row in rows[1:]] == ["BBB", "AAA", "BBB", "CCC", "AAA"]
     batch = [call for call in requested(http) if call.startswith(f"GET {INSTRUMENTS_URL}")]
     assert len(batch) == 1
-    assert query_of(http, 2) == {"ids": f"{ID_2},{ID_1},{ID_3}"}
-    assert len(http.calls) == 3
+    assert query_of(http, 3) == {"ids": f"{ID_2},{ID_1},{ID_3}"}
+    assert len(http.calls) == 4
 
 
 def test_a_two_page_batched_answer_sends_two_requests(
@@ -308,7 +321,7 @@ def test_a_two_page_batched_answer_sends_two_requests(
     rows = export(client, tmp_path)
 
     assert [row[0] for row in rows[1:]] == ["AAA", "BBB"]
-    assert requested(http)[1:] == [
+    assert requested(http)[2:] == [
         f"GET {INSTRUMENTS_URL}?ids={ID_1}%2C{ID_2}",
         f"GET {INSTRUMENTS_URL}?cursor=2",
     ]
@@ -337,7 +350,7 @@ def test_an_unmatched_or_absent_id_is_read_by_its_url_once(
     rows = export(client, tmp_path)
 
     assert [row[0] for row in rows[1:]] == ["AAA", "OLD2", "OLD3", "OLD2"]
-    assert requested(http)[2:] == [f"GET {instrument_url(ID_2)}", f"GET {instrument_url(ID_3)}"]
+    assert requested(http)[3:] == [f"GET {instrument_url(ID_2)}", f"GET {instrument_url(ID_3)}"]
 
 
 def test_a_url_answered_404_raises_and_writes_no_file(
@@ -380,29 +393,174 @@ def test_an_order_to_read_by_url_without_an_instrument_raises(
         client.export_completed_stock_orders(tmp_path, file_name="stocks")
 
     assert raised.value.field == "instrument"
-    assert requested(http) == [f"GET {ORDERS_URL}"]
+    assert requested(http) == [LISTING, DEFAULT_READ]
     assert files_under(tmp_path) == []
 
 
-# account_number filters the history
+# account_number filters the history, after the listing read
 
 
 def test_account_number_is_sent_as_the_history_filter(
     client: Client, http: HttpMock, tmp_path: Path
 ):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
     register_pages(http, ORDERS_URL, [], query={"account_numbers": ACCOUNT})
 
     export(client, tmp_path, account_number=ACCOUNT)
 
-    assert query_of(http, 0) == {"account_numbers": ACCOUNT}
+    assert requested(http)[0] == LISTING
+    assert query_of(http, 1) == {"account_numbers": ACCOUNT}
 
 
-def test_without_account_number_no_filter_is_sent(client: Client, http: HttpMock, tmp_path: Path):
-    register_history(http, [])
+def test_without_account_number_the_default_account_is_sent(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
+    register_pages(http, ORDERS_URL, [], query=DEFAULT_QUERY)
 
     export(client, tmp_path)
 
-    assert query_of(http, 0) == {}
+    assert requested(http) == [LISTING, DEFAULT_READ]
+
+
+def test_several_accounts_are_sent_in_one_request(client: Client, http: HttpMock, tmp_path: Path):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
+    register_pages(http, ORDERS_URL, [], query={"account_numbers": f"{ACCOUNT},{RECORDED_ACCOUNT}"})
+
+    export(client, tmp_path, account_number=[ACCOUNT, RECORDED_ACCOUNT])
+
+    assert query_of(http, 1) == {"account_numbers": f"{ACCOUNT},{RECORDED_ACCOUNT}"}
+    assert len(http.calls) == 2
+
+
+def test_an_unlisted_number_raises_after_the_listing_alone(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    answer_listing(http)
+
+    with pytest.raises(
+        ValueError,
+        match=r"^account_number\[1\] isn't one of the accounts Robinhood lists for this login$",
+    ):
+        export(client, tmp_path, account_number=[RECORDED_ACCOUNT, ACCOUNT])
+
+    assert requested(http) == [LISTING]
+    assert files_under(tmp_path) == []
+
+
+# The rows follow the accounts given, each account's orders in history order
+
+
+def test_the_rows_follow_the_accounts_given(client: Client, http: HttpMock, tmp_path: Path):
+    lower = ACCOUNT_LETTERS.lower()
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT_LETTERS)
+    # The unreadable order the export doesn't write names no account: the sort never reads it.
+    skipped = stock_order(9, state="confirmed", account=None, average_price="x")
+    register_pages(
+        http,
+        ORDERS_URL,
+        [
+            stock_order(1, account=account_url(RECORDED_ACCOUNT)),
+            stock_order(2, account=account_url(ACCOUNT_LETTERS)),
+            skipped,
+            stock_order(3, account=account_url(RECORDED_ACCOUNT)),
+            stock_order(4, account=account_url(lower)),
+        ],
+        query={"account_numbers": f"{ACCOUNT_LETTERS},{RECORDED_ACCOUNT}"},
+    )
+    register_symbols(http, {ID_1: "AAA"})
+
+    rows = export(client, tmp_path, account_number=[ACCOUNT_LETTERS, RECORDED_ACCOUNT])
+
+    assert [(row[6], row[7]) for row in rows[1:]] == [
+        ("2.10000000", ACCOUNT_LETTERS),
+        ("4.10000000", ACCOUNT_LETTERS),
+        ("1.10000000", RECORDED_ACCOUNT),
+        ("3.10000000", RECORDED_ACCOUNT),
+    ]
+
+
+# A written order of an account not asked for, or naming none, raises with no file
+
+
+@pytest.mark.parametrize(
+    "account",
+    [
+        pytest.param(account_url(ACCOUNT), id="other-listed-account"),
+        pytest.param(account_url("900000009"), id="unlisted-account"),
+        pytest.param(None, id="null"),
+        pytest.param(REMOVED, id="absent"),
+        pytest.param(f"{API_ROOT}/positions/{RECORDED_ACCOUNT}/", id="not-an-account-url"),
+    ],
+)
+def test_a_written_order_of_an_account_not_asked_for_raises(
+    client: Client, http: HttpMock, tmp_path: Path, account: Any
+):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
+    other = stock_order(2, account=account)
+    register_pages(http, ORDERS_URL, [stock_order(1), other], query=DEFAULT_QUERY)
+    register_symbols(http, {ID_1: "AAA"})
+
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=(
+            rf"^Unexpected answer: GET {ORDERS_URL}: an order is of an account not asked for, "
+            r"or names none$"
+        ),
+    ) as raised:
+        export(client, tmp_path)
+
+    assert raised.value.body == other
+    assert requested(http) == [LISTING, DEFAULT_READ]
+    assert files_under(tmp_path) == []
+
+
+def test_a_second_request_answered_with_the_first_ones_orders_raises_with_no_file(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    # GIVEN Robinhood ignoring the filter: the thirteenth account's request answers the
+    # first account's orders
+    thirteen = tuple(f"9{n:08}" for n in range(1, 14))
+    answered = [stock_order(1, account=account_url(thirteen[0]))]
+    answer_listing(http, *thirteen)
+    register_pages(http, ORDERS_URL, answered, query={"account_numbers": ",".join(thirteen[:12])})
+    register_pages(http, ORDERS_URL, answered, query={"account_numbers": thirteen[12]})
+    register_symbols(http, {ID_1: "AAA"})
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        export(client, tmp_path, account_number=list(thirteen))
+
+    assert raised.value.body == answered[0]
+    assert files_under(tmp_path) == []
+
+
+def test_an_order_not_written_of_another_account_stops_nothing(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    register_history(
+        http,
+        [
+            stock_order(1),
+            stock_order(2, state="confirmed", account=account_url(ACCOUNT)),
+            stock_order(3, state="cancelled", executions=[], account=None),
+        ],
+    )
+    register_symbols(http, {ID_1: "AAA"})
+
+    assert [row[6] for row in export(client, tmp_path)[1:]] == ["1.10000000"]
+
+
+# A batch of instruments that doesn't match its ids raises with no file
+
+
+def test_a_batch_that_doesnt_match_its_ids_raises(client: Client, http: HttpMock, tmp_path: Path):
+    register_history(http, [stock_order(1, on_instrument=1), stock_order(2, on_instrument=2)])
+    register_instruments(http, [ID_1, ID_2], [instrument_record(ID_1, "AAA")])
+
+    with pytest.raises(UnexpectedResponseError):
+        export(client, tmp_path)
+
+    assert files_under(tmp_path) == []
 
 
 # A failed or unreadable read raises, and no file is written or touched
@@ -413,7 +571,10 @@ FAILURES = ["history-page", "batched-read", "unreadable-order"]
 
 def register_failure(http: HttpMock, failure: str) -> type[Exception]:
     if failure == "history-page":
-        http.get(ORDERS_URL, query={}, json=page([stock_order(1)], f"{ORDERS_URL}?cursor=2"))
+        answer_listing(http)
+        http.get(
+            ORDERS_URL, query=DEFAULT_QUERY, json=page([stock_order(1)], f"{ORDERS_URL}?cursor=2")
+        )
         http.get(ORDERS_URL, query={"cursor": "2"}, status=500, body="synthetic")
         return RequestRefusedError
     if failure == "batched-read":
@@ -455,6 +616,7 @@ def test_a_cell_that_cant_be_encoded_raises_and_leaves_the_target_as_it_was(
 ):
     # json.dumps escapes the lone surrogate, which the reply's decoding turns back into one.
     reply = json.dumps(page([stock_order(1, side="\ud800")]))
+    answer_listing(http)
     http.get(ORDERS_URL, body=reply, headers={"Content-Type": "application/json"})
     register_symbols(http, {ID_1: "AAA"})
     target = tmp_path / "stocks.csv"

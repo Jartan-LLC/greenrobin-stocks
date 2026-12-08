@@ -78,7 +78,6 @@ CASES: tuple[ReadCase, ...] = (
     ReadCase("get_pricebook_by_symbol", lambda ctx: ctx.client.get_pricebook_by_symbol(STOCK)),
     ReadCase("get_name_by_symbol", lambda ctx: ctx.client.get_name_by_symbol(STOCK)),
     ReadCase("get_earnings", lambda ctx: ctx.client.get_earnings(STOCK)),
-    ReadCase("get_events", lambda ctx: ctx.client.get_events(STOCK)),
     ReadCase("get_news", lambda ctx: ctx.client.get_news(STOCK)),
     ReadCase("get_ratings", lambda ctx: ctx.client.get_ratings(STOCK)),
     ReadCase("get_splits", lambda ctx: ctx.client.get_splits(STOCK)),

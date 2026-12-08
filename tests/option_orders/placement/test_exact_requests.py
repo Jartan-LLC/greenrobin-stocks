@@ -12,9 +12,11 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, OptionOrder
+from tests.accounts.selection.support import renumbered
 from tests.conftest import HttpMock
 from tests.option_orders.placement.support import (
     ACCOUNT_URLS,
+    ACCOUNTS_URL,
     CONTRACT_METHODS,
     DEFAULT,
     ID_METHODS,
@@ -25,8 +27,7 @@ from tests.option_orders.placement.support import (
     OPTION_URL,
     SECOND,
     Sent,
-    account_read,
-    answer_account,
+    answer_listing,
     answer_lookup,
     answer_placement,
     answer_post,
@@ -156,18 +157,34 @@ def test_the_default_listed_first_is_the_account_sent(client: Client, http: Http
 
 
 @pytest.mark.parametrize("name", METHODS)
-def test_a_given_account_is_read_alone_and_sent_in_the_query_and_the_body(
+def test_a_given_account_is_matched_on_the_listing_and_sent_in_the_query_and_the_body(
     client: Client, http: HttpMock, name: str
 ):
     answer_lookup(http, name)
-    answer_account(http, SECOND)
+    answer_listing(http, entries())
     answer_post(http, SECOND)
 
     place(client, name, account_number=SECOND)
 
     sent = requests(http)
-    assert sent == [*lookup_requests(name), account_read(SECOND), order_post(sent[-1][3], SECOND)]
+    assert sent == [*lookup_requests(name), LISTING, order_post(sent[-1][3], SECOND)]
     assert sent_body(sent[-1])["account"] == ACCOUNT_URLS[1]
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_a_given_number_in_another_letter_case_is_sent_in_the_listings_spelling(
+    client: Client, http: HttpMock, name: str
+):
+    first, second, third = entries()
+    answer_lookup(http, name)
+    answer_listing(http, [first, renumbered(second, "5QR00002"), third])
+    answer_post(http, "5QR00002")
+
+    place(client, name, account_number="5qr00002")
+
+    sent = requests(http)
+    assert sent[-1][2] == {"account_numbers": "5QR00002"}
+    assert sent_body(sent[-1])["account"] == f"{ACCOUNTS_URL}5QR00002/"
 
 
 @pytest.mark.parametrize("name", METHODS)

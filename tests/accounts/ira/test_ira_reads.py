@@ -5,6 +5,8 @@ IRAs recorded. Every case runs on ``Client`` and ``AsyncClient`` through the har
 the Roth and the traditional IRA, and asserts the exact requests sent.
 """
 
+from typing import Any
+
 import pytest
 
 from greenrobin_stocks import Account, Client, DayTradeHistory, Portfolio, StockPosition
@@ -12,12 +14,13 @@ from greenrobin_stocks._models.base import declared_fields
 from tests.accounts.ira.support import (
     ACCOUNTS,
     IRA_TYPES,
+    LISTING_REQUEST,
     PORTFOLIOS,
     POSITIONS,
     ROTH,
     TRADITIONAL,
-    account_request,
-    answer_account,
+    answer_listing,
+    entries,
     ira_reply,
     sent,
 )
@@ -36,10 +39,17 @@ POSITION_READS = [
 PositionRead = tuple[str, str, dict[str, str]]
 
 
+def listed_with(number: str, record: dict[str, Any]) -> list[dict[str, Any]]:
+    """The typed listing, the entry of the account numbered ``number`` replaced by ``record``."""
+    return [record if entry["account_number"] == number else entry for entry in entries()]
+
+
 @pytest.mark.parametrize("number", IRAS)
-def test_an_iras_account_profile_is_read_with_one_get(client: Client, http: HttpMock, number: str):
+def test_an_iras_account_profile_is_built_from_the_listing_with_one_get(
+    client: Client, http: HttpMock, number: str
+):
     record = ira_reply("account", number)
-    answer_account(http, number, record)
+    answer_listing(http, listed_with(number, record))
 
     account = client.load_account_profile(account_number=number)
 
@@ -50,12 +60,13 @@ def test_an_iras_account_profile_is_read_with_one_get(client: Client, http: Http
     # The reply holds fields Account doesn't declare; .raw keeps them with the rest.
     assert set(record).difference(declared_fields(Account))
     assert account.raw == record
-    assert sent(http) == [account_request(number)]
+    assert sent(http) == [LISTING_REQUEST]
 
 
 @pytest.mark.parametrize("number", IRAS)
-def test_an_iras_portfolio_is_read_with_one_get(client: Client, http: HttpMock, number: str):
+def test_an_iras_portfolio_is_read_after_the_listing(client: Client, http: HttpMock, number: str):
     record = ira_reply("portfolio", number)
+    answer_listing(http, entries())
     http.get(f"{PORTFOLIOS}{number}/", json=record)
 
     portfolio = client.load_portfolio_profile(account_number=number)
@@ -64,16 +75,17 @@ def test_an_iras_portfolio_is_read_with_one_get(client: Client, http: HttpMock, 
     assert portfolio.url == f"{PORTFOLIOS}{number}/"
     assert portfolio.account == f"{ACCOUNTS}{number}/"
     assert portfolio.raw == record
-    assert sent(http) == [("GET", f"{PORTFOLIOS}{number}/", {})]
+    assert sent(http) == [LISTING_REQUEST, ("GET", f"{PORTFOLIOS}{number}/", {})]
 
 
 @pytest.mark.parametrize("read", POSITION_READS)
 @pytest.mark.parametrize("number", IRAS)
-def test_an_iras_positions_are_read_by_its_number_in_order(
+def test_an_iras_positions_are_read_by_its_number_after_the_listing_in_order(
     client: Client, http: HttpMock, number: str, read: PositionRead
 ):
     method, fixture, query = read
     reply = ira_reply(fixture, number)
+    answer_listing(http, entries())
     http.get(POSITIONS, query={**query, "account_number": number}, json=reply)
 
     positions = getattr(client, method)(account_number=number)
@@ -82,13 +94,14 @@ def test_an_iras_positions_are_read_by_its_number_in_order(
     assert all(isinstance(position, StockPosition) for position in positions)
     assert [position.raw for position in positions] == reply["results"]
     assert {position.account_number for position in positions} == {number}
-    assert sent(http) == [("GET", POSITIONS, {**query, "account_number": number})]
+    assert sent(http) == [LISTING_REQUEST, ("GET", POSITIONS, {**query, "account_number": number})]
 
 
 @pytest.mark.parametrize("number", IRAS)
-def test_an_iras_day_trades_are_read_with_one_get(client: Client, http: HttpMock, number: str):
+def test_an_iras_day_trades_are_read_after_the_listing(client: Client, http: HttpMock, number: str):
     record = ira_reply("day_trades", number)
     url = f"{ACCOUNTS}{number}/recent_day_trades/"
+    answer_listing(http, entries())
     http.get(url, json=record)
 
     history = client.get_day_trades(account_number=number)
@@ -98,4 +111,4 @@ def test_an_iras_day_trades_are_read_with_one_get(client: Client, http: HttpMock
     assert history.equity_day_trades == []
     assert history.option_day_trades == []
     assert history.raw == record
-    assert sent(http) == [("GET", url, {})]
+    assert sent(http) == [LISTING_REQUEST, ("GET", url, {})]

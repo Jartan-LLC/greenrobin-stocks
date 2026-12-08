@@ -38,8 +38,9 @@ from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax
 from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import *  # noqa: F403
 
-# The package-private name is re-imported with a redundant alias, the form type checkers
+# The package-private names are re-imported with a redundant alias, the form type checkers
 # and ruff's F401 read as an explicit re-export.
+from greenrobin_stocks._stock_orders._history import ORDERS_URL as ORDERS_URL
 from greenrobin_stocks._stock_orders._history import (
     list_order_items as list_order_items,
 )

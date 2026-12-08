@@ -1231,6 +1231,7 @@ def test_no_held_position_that_fits_skips_each_resting_sell_and_the_tax_lot_sell
     available: str,
 ) -> None:
     position = {
+        "account_number": GATE.number,
         "symbol": GATE.held,
         "quantity": "5.000000",
         "shares_available_for_sells": available,
@@ -1249,7 +1250,12 @@ def test_a_position_of_exactly_one_available_share_fits(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    position = {"symbol": GATE.held, "quantity": "3.000000", "shares_available_for_sells": "1"}
+    position = {
+        "account_number": GATE.number,
+        "symbol": GATE.held,
+        "quantity": "3.000000",
+        "shares_available_for_sells": "1",
+    }
     ran = start(
         final_gate_setup,
         final_gate_scenario,
@@ -1280,11 +1286,25 @@ def test_the_tax_lot_sell_sells_one_open_lot_at_one_and_a_half_times_the_ask(
     [
         pytest.param([], id="no-lot"),
         pytest.param(
-            [{"open_lot_id": "LOT-big", "quantity_available": "6.000000", "is_selectable": True}],
+            [
+                {
+                    "account_number": GATE.number,
+                    "open_lot_id": "LOT-big",
+                    "quantity_available": "6.000000",
+                    "is_selectable": True,
+                }
+            ],
             id="lot-above-the-shares-available",
         ),
         pytest.param(
-            [{"open_lot_id": "LOT-x", "quantity_available": "1.000000", "is_selectable": False}],
+            [
+                {
+                    "account_number": GATE.number,
+                    "open_lot_id": "LOT-x",
+                    "quantity_available": "1.000000",
+                    "is_selectable": False,
+                }
+            ],
             id="lot-not-selectable",
         ),
     ],

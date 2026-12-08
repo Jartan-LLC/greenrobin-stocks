@@ -30,17 +30,21 @@ from tests.conftest import HttpMock
 from tests.option_orders.history import fixtures
 from tests.option_orders.history.fixtures import (
     ACCOUNT_2,
+    LISTING_REQUEST,
     NON_STRING_IDS,
     ONE_ORDER_URL,
     ORDER_ID,
     REFUSED_IDS,
+    account_query,
     all_orders,
     cancel_request,
     cancelled_answer,
+    of_account,
     one_order,
     open_order,
     page,
     page_requests,
+    register_listing,
     register_two_pages,
     requests,
     two_pages,
@@ -48,7 +52,7 @@ from tests.option_orders.history.fixtures import (
 
 pytestmark = pytest.mark.unit
 
-BOUNDED = {"updated_at[gte]": "2022-11-14T10:13:20Z"}
+BOUNDED = account_query(**{"updated_at[gte]": "2022-11-14T10:13:20Z"})
 
 
 def test_the_option_orders_url():
@@ -62,28 +66,39 @@ def test_the_option_orders_url():
 @pytest.mark.parametrize(
     ("arguments", "query"),
     [
-        pytest.param({}, {}, id="no-filter"),
-        pytest.param({"account_number": ACCOUNT_2}, {"account_numbers": ACCOUNT_2}, id="account"),
+        pytest.param({}, account_query(), id="default-account"),
         pytest.param(
-            {"start_date": "2026-03-04"}, {"updated_at[gte]": "2026-03-04"}, id="start-date"
-        ),
-        pytest.param(
-            {"account_number": ACCOUNT_2, "start_date": "2026-03-04"},
-            {"account_numbers": ACCOUNT_2, "updated_at[gte]": "2026-03-04"},
-            id="both",
+            {"start_date": "2026-03-04"},
+            account_query(**{"updated_at[gte]": "2026-03-04"}),
+            id="start-date",
         ),
     ],
 )
-def test_the_list_reads_every_page_with_the_exact_query(
+def test_the_list_reads_the_listing_then_every_page_with_the_exact_query(
     client: Client, http: HttpMock, arguments: dict[str, str], query: dict[str, str]
 ):
+    register_listing(http)
     register_two_pages(http, query)
 
     orders = client._run(list_option_orders(client._state, **arguments))
 
     assert all(isinstance(order, OptionOrder) for order in orders)
     assert [order.raw for order in orders] == all_orders()
-    assert requests(http) == page_requests(query)
+    assert requests(http) == [LISTING_REQUEST, *page_requests(query)]
+
+
+def test_the_list_reads_each_account_given_with_its_filter(client: Client, http: HttpMock):
+    first, second = (of_account(order, ACCOUNT_2) for order in all_orders()[:2])
+    query = account_query(ACCOUNT_2, **{"updated_at[gte]": "2026-03-04"})
+    register_listing(http)
+    http.get(OPTION_ORDERS_URL, query=query, json=page(first, second))
+
+    orders = client._run(
+        list_option_orders(client._state, account_number=(ACCOUNT_2,), start_date="2026-03-04")
+    )
+
+    assert [order.raw for order in orders] == [first, second]
+    assert requests(http) == [LISTING_REQUEST, ("GET", OPTION_ORDERS_URL, query)]
 
 
 @pytest.mark.parametrize(
@@ -98,7 +113,7 @@ def test_the_list_reads_every_page_with_the_exact_query(
         pytest.param(
             {"account_number": 5},
             TypeError,
-            "account_number must be a string of ASCII letters and digits",
+            "account_number must be a string of ASCII letters and digits, or a sequence of them",
             id="account-not-str",
         ),
         pytest.param(
@@ -128,14 +143,15 @@ def test_a_refused_filter_raises_naming_it_and_sends_nothing(
 
 def test_the_list_raises_on_a_failed_page_with_no_list(client: Client, http: HttpMock):
     first, _ = two_pages()
-    http.get(OPTION_ORDERS_URL, query={}, json=first)
+    register_listing(http)
+    http.get(OPTION_ORDERS_URL, query=account_query(), json=first)
     http.get(OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, status=500, json={"detail": "x"})
 
     with pytest.raises(RequestRefusedError) as raised:
         client._run(list_option_orders(client._state))
 
     assert raised.value.status == 500
-    assert requests(http) == page_requests()
+    assert requests(http) == [LISTING_REQUEST, *page_requests(account_query())]
 
 
 # read_option_order
@@ -217,12 +233,13 @@ def test_a_payload_that_isnt_an_object_raises_naming_the_model(payload: object):
 
 def test_the_open_orders_routine_reads_the_bounded_list(client: Client, http: HttpMock):
     order = open_order(0)
+    register_listing(http)
     http.get(OPTION_ORDERS_URL, query=BOUNDED, json=page(order, all_orders()[1]))
 
     orders = client._run(list_open_option_orders(client._state))
 
     assert [o.raw for o in orders] == [order]
-    assert requests(http) == [("GET", OPTION_ORDERS_URL, BOUNDED)]
+    assert requests(http) == [LISTING_REQUEST, ("GET", OPTION_ORDERS_URL, BOUNDED)]
 
 
 def test_the_cancel_routine_posts_once(client: Client, http: HttpMock):
@@ -236,10 +253,15 @@ def test_the_cancel_all_routine_reads_the_whole_history_and_cancels_each_open_or
     client: Client, http: HttpMock
 ):
     order = open_order(0)
-    http.get(OPTION_ORDERS_URL, query={}, json=page(order))
+    register_listing(http)
+    http.get(OPTION_ORDERS_URL, query=account_query(), json=page(order))
     http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
     orders = client._run(cancel_open_option_orders(client._state))
 
     assert [o.raw for o in orders] == [order]
-    assert requests(http) == [("GET", OPTION_ORDERS_URL, {}), cancel_request(order["id"])]
+    assert requests(http) == [
+        LISTING_REQUEST,
+        ("GET", OPTION_ORDERS_URL, account_query()),
+        cancel_request(order["id"]),
+    ]

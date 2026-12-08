@@ -1,8 +1,8 @@
 """A transfer sends to the account it names, after reading the listing.
 
-Without ``account_number`` a transfer sends exactly the one POST it sends without account
-choice. With a listed individual account's number it reads the listing first, then sends
-one POST holding the same four fields and ``account_id``, the number unchanged. Nothing is
+With a listed individual account's number it reads the listing first, then sends one POST
+holding the four fields and ``account_id``, the number in the listing's spelling. Without one
+it sends the default's number, as ``test_account_choice_default`` shows. Nothing is
 remembered between calls. Every request is answered by the suite mock, which fails any
 unmocked one.
 """
@@ -39,25 +39,9 @@ pytestmark = pytest.mark.unit
 
 POST = ("POST", TRANSFERS_URL)
 FOUR_KEYS = ["ach_relationship", "amount", "direction", "ref_id"]
-
-
-@pytest.mark.parametrize("given", [False, True], ids=["omitted", "none"])
-@pytest.mark.parametrize(("name", "direction"), TRANSFERS)
-def test_a_transfer_without_an_account_sends_only_the_four_field_post(
-    client: Client, http: HttpMock, name: str, direction: str, given: bool
-):
-    http.post(TRANSFERS_URL, json=transfer_reply())
-
-    if given:
-        transfer_with_account(client, name, RELATIONSHIP_URL, "100", None)
-    else:
-        transfer(client, name, RELATIONSHIP_URL, "100")
-
-    assert requests_sent(http) == [POST]
-    body = form(http.calls[0])
-    assert sorted(body) == FOUR_KEYS
-    assert "account_id" not in body
-    assert (body["amount"], body["direction"]) == ("100", direction)
+# Synthetic: one of the listed numbers' form, in no captured account, and one holding letters.
+OTHER_NUMBER = "920000004"
+MIXED_NUMBER = "5RX00001"
 
 
 @pytest.mark.parametrize(("name", "direction"), TRANSFERS)
@@ -134,14 +118,45 @@ def test_each_transfer_with_an_account_reads_the_listing_again(
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_a_transfer_without_an_account_after_one_with_sends_only_its_post(
+def test_a_transfer_without_an_account_after_one_with_reads_the_listing_again(
     client: Client, http: HttpMock, name: str
 ):
-    register_listing(http)
+    listing = listing_page()
+    listing["results"].append(
+        {**entry_of("individual"), "account_number": OTHER_NUMBER, "is_default": False}
+    )
+    register_listing(http, listing)
     http.post(TRANSFERS_URL, json=transfer_reply())
 
-    transfer_with_account(client, name, RELATIONSHIP_URL, "100", INDIVIDUAL_NUMBER)
+    transfer_with_account(client, name, RELATIONSHIP_URL, "100", OTHER_NUMBER)
     transfer(client, name, RELATIONSHIP_URL, "100")
 
-    assert requests_sent(http) == [LISTING_GET, POST, POST]
-    assert sorted(form(http.calls[2])) == FOUR_KEYS
+    assert requests_sent(http) == [LISTING_GET, POST, LISTING_GET, POST]
+    assert [form(http.calls[i])["account_id"] for i in (1, 3)] == [OTHER_NUMBER, INDIVIDUAL_NUMBER]
+
+
+# A number in another letter case
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_number_given_in_another_letter_case_is_sent_in_the_listings_spelling(
+    client: Client, http: HttpMock, name: str
+):
+    register_listing(http, page({**entry_of("individual"), "account_number": MIXED_NUMBER}))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    transfer_with_account(client, name, RELATIONSHIP_URL, "100", MIXED_NUMBER.lower())
+
+    assert requests_sent(http) == [LISTING_GET, POST]
+    assert form(http.calls[1])["account_id"] == MIXED_NUMBER
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_an_ira_listed_in_another_letter_case_is_refused(client: Client, http: HttpMock, name: str):
+    register_listing(http, page({**entry_of("ira_roth"), "account_number": MIXED_NUMBER}))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    with pytest.raises(ValueError, match=r"^account_number names an IRA: "):
+        transfer_with_account(client, name, RELATIONSHIP_URL, "100", MIXED_NUMBER.lower())
+
+    assert requests_sent(http) == [LISTING_GET]

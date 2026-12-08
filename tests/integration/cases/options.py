@@ -1,4 +1,4 @@
-"""Live read cases of the options area: chains, option lookups, market data and positions.
+"""Live read cases of the options area: chains, option lookups, market data, positions and events.
 
 The option reads stay on one expiration's options, not the underlying's whole chain:
 ``find_tradable_options`` asks for the first expiration date of ``get_chains``'s chain,
@@ -117,6 +117,7 @@ CASES: tuple[ReadCase, ...] = (
     ReadCase("get_aggregate_open_positions", lambda ctx: ctx.client.get_aggregate_open_positions()),
     ReadCase("get_all_option_positions", lambda ctx: ctx.client.get_all_option_positions()),
     ReadCase("get_open_option_positions", lambda ctx: ctx.client.get_open_option_positions()),
+    ReadCase("get_events", lambda ctx: ctx.client.get_events(UNDERLYING)),
 )
 
 NEVER_CALL: tuple[NeverCall, ...] = ()

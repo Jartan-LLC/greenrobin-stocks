@@ -4,10 +4,10 @@ The entry of each exception the library exports links its reference entry, which
 exception's attributes and message.
 [Troubleshooting](project:troubleshooting.md) starts from a symptom instead.
 
-Two rules hold for every method. An argument the library refuses raises before anything is
-sent; a check that needs Robinhood's data, such as a price off the instrument's tick, raises
-after the reads it needs and before the order is sent. A read that fails on any of its pages
-raises and returns nothing, never the pages it got.
+Two rules hold for every method. An argument the library refuses raises before anything is sent; a
+check that needs Robinhood's data, such as the account listing or a price off the instrument's tick,
+raises after the reads it needs and before the request it guards. A read that fails on any of its
+pages raises and returns nothing, never the pages it got.
 
 ## Which exception to catch
 
@@ -45,7 +45,8 @@ current tokens. A failure never sends it again. A call may have acted after:
 Look the order up before placing it again, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts: an order that filled in the meantime is no longer open. When an order's or a
+crypto counterparts, reading the stock or option ones with the `account_number` the order was
+placed with: an order that filled in the meantime is no longer open. When an order's or a
 transfer's POST fails after it was sent, other than by a 4xx refusal, the exception says it may
 have acted. When the success reply's body can't be read as the order or the transfer, the
 exception's message says so. Any other such failure, such as a timeout, a 5xx or a body that isn't
@@ -169,9 +170,10 @@ failed.
   cancelled; `0` when it tried them all. Cancel those orders in the Robinhood app.
 
 A cancel that timed out, lost its connection or got a 5xx or an answer the call can't read after
-it was sent may still have gone through. Call the cancel-all again to cancel the rest, or read
-`get_all_stock_orders` or `get_all_option_orders`, whichever applies, for the orders that still
-have a cancel URL (`cancel` on a stock order, `cancel_url` on an option order); that read raises
+it was sent may still have gone through. Call the cancel-all again with the same
+`account_number` to cancel the rest, or read `get_all_stock_orders` or `get_all_option_orders`,
+whichever applies, with the same `account_number`, for the orders that still have a cancel URL
+(`cancel` on a stock order, `cancel_url` on an option order); that read raises
 `UnreadableFieldError` if any order in the history can't be read. Don't rely on
 `get_all_open_stock_orders` or `get_all_open_option_orders` here: they reach back only about 365
 days, while a cancel-all reads the whole order history. For a crypto cancel-all, the open orders
@@ -264,8 +266,10 @@ request was sent. `get_markets` lists the valid ones.
 ### DefaultAccountError
 
 [`DefaultAccountError`](project:#greenrobin_stocks.DefaultAccountError) derives from
-`GreenrobinStocksError`. A call given no `account_number` found no single account marked as the
-default in Robinhood's listing, so it acted on no account. Pass `account_number` to choose one.
+`GreenrobinStocksError`. A call given no `account_number` found no default account in Robinhood's
+listing, so it read or acted on no account. The only listed account is the default, marked or
+not. When several accounts are listed and none or several are marked, pass `account_number` to
+choose one; when the login lists no account, there is none to choose.
 
 ### NoTradableChainError
 
@@ -521,12 +525,13 @@ argument, the types it takes and, for a `float`, how to pass the number exactly.
 
 ### ValueError
 
-The built-in `ValueError`, which doesn't derive from `GreenrobinStocksError`. A public method
-raises it for a value it refuses, such as an empty symbol, a number that isn't greater than zero,
-or a price or quantity off the increment Robinhood accepts, which is never rounded. It raises
-before anything is sent, except for a check that needs Robinhood's data, which raises before the
-order is sent. Fix the value the message names and call again. Each method's `Raises:` section
-lists its cases, as [`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)'s does.
+The built-in `ValueError`, which doesn't derive from `GreenrobinStocksError`. A public method raises
+it for a value it refuses, such as an empty symbol, a number that isn't greater than zero, or a
+price or quantity off the increment Robinhood accepts, which is never rounded. It raises before
+anything is sent, except for a check that needs Robinhood's data, such as the account listing or an
+option's tick, which raises before the request it guards. Fix the value the message names and call
+again. Each method's `Raises:` section lists its cases, as
+[`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)'s does.
 
 ## Removed names
 

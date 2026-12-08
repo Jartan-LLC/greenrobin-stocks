@@ -1,11 +1,12 @@
 """Dividends with exact totals; and ``read_dividends_of`` for holdings and the summary.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
-requests sent; ``read_dividends_of`` runs through each client's ``_run``, so both drivers run
-it.
+requests sent: the account listing, then one filtered read per account. ``read_dividends_of``
+runs through each client's ``_run``, so both drivers run it.
 """
 
 import datetime
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
@@ -13,27 +14,38 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    DefaultAccountError,
     Dividend,
     DividendSummary,
     RequestRefusedError,
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._accounts._records import read_dividends_of
+from greenrobin_stocks._accounts import _records
+from greenrobin_stocks._accounts._selection import AccountsAsked
 from greenrobin_stocks._models.base import build
 from tests.accounts.records.support import (
     ABSENT,
+    ACCOUNTS,
     DIVIDENDS,
     DIVIDENDS_PAGE_2,
-    DIVIDENDS_REQUEST,
     FIRST,
+    LETTERED,
+    LETTERED_LOWER,
+    LISTING_REQUEST,
+    NUMBERS,
     SECOND,
     THIRD,
     account_url,
+    accounts,
+    answer_listing,
     answer_pages,
     dividends,
+    dividends_request,
     edited,
     four_state_dividends,
+    lettered,
+    marked,
     page_link,
     sent,
     two_account_dividends,
@@ -53,11 +65,23 @@ NUMBER_FIELDS = (
     "withholding",
     "nra_withholding",
 )
+# (the argument, built afresh for each case; the error; the start of its message)
 REFUSED = [
-    pytest.param("", ValueError, id="empty"),
-    pytest.param("../orders", ValueError, id="path"),
-    pytest.param(12345, TypeError, id="int"),
+    pytest.param(lambda: "", ValueError, "account_number must be ", id="empty"),
+    pytest.param(lambda: "../orders", ValueError, "account_number must be ", id="path"),
+    pytest.param(lambda: 12345, TypeError, "account_number must be ", id="int"),
+    pytest.param(lambda: {FIRST}, TypeError, "account_number must be ", id="set"),
+    pytest.param(
+        lambda: (n for n in [FIRST]), TypeError, "account_number must be ", id="generator"
+    ),
+    pytest.param(lambda: (), ValueError, "account_number must name ", id="empty-tuple"),
+    pytest.param(lambda: [FIRST, ""], ValueError, "account_number[1] must be ", id="empty-entry"),
 ]
+NOT_ASKED = (
+    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
+    "not asked for, or names none"
+)
+READS = ["get_dividends", "get_total_dividends"]
 TYPE_ERROR = (
     r"^dividend_data must be an iterable of Dividend models: pass what get_dividends\(\) "
     r"returns$"
@@ -73,13 +97,30 @@ def models(entries: list[dict[str, Any]]) -> list[Dividend]:
     return [build(Dividend, entry) for entry in entries]
 
 
-def test_dividends_read_every_dividend_with_their_kinds(client: Client, http: HttpMock):
+def answer_default(http: HttpMock, *pages: list[dict[str, Any]]) -> None:
+    """Register the listing, ``FIRST`` the default, and ``FIRST``'s dividends on ``pages``."""
+    answer_listing(http, accounts())
+    answer_pages(http, DIVIDENDS, *pages, account_numbers=FIRST)
+
+
+def answer_dividends(http: HttpMock, number: str, entries: list[dict[str, Any]]) -> None:
+    answer_pages(http, DIVIDENDS, entries, account_numbers=number)
+
+
+def of(read: str, result: Any) -> object:
+    """The dividends' ids ``get_dividends`` returned, or the total ``get_total_dividends`` did."""
+    return [one.id for one in result] if read == "get_dividends" else str(result)
+
+
+def test_dividends_read_the_default_accounts_dividends_with_their_kinds(
+    client: Client, http: HttpMock
+):
     entries = dividends()
-    answer_pages(http, DIVIDENDS, dividends())
+    answer_default(http, dividends())
 
     result = client.get_dividends()
 
-    assert sent(http) == [DIVIDENDS_REQUEST]
+    assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST)]
     assert [dividend.id for dividend in result] == [entry["id"] for entry in entries]
     for dividend, entry in zip(result, entries, strict=True):
         assert isinstance(dividend, Dividend)
@@ -106,7 +147,7 @@ def test_dividends_read_every_dividend_with_their_kinds(client: Client, http: Ht
 
 @pytest.mark.parametrize("state", ["pending", "voided", "something_new"])
 def test_any_state_reads_as_text(client: Client, http: HttpMock, state: str):
-    answer_pages(http, DIVIDENDS, [edited(dividends()[0], state=state)])
+    answer_default(http, [edited(dividends()[0], state=state)])
 
     [dividend] = client.get_dividends()
 
@@ -114,18 +155,18 @@ def test_any_state_reads_as_text(client: Client, http: HttpMock, state: str):
 
 
 def test_the_total_is_the_exact_decimal_sum(client: Client, http: HttpMock):
-    answer_pages(http, DIVIDENDS, dividends())
+    answer_default(http, dividends())
 
     total = client.get_total_dividends()
 
     assert type(total) is Decimal
     assert total == Decimal("0.17")
     assert str(total) == "0.17"
-    assert sent(http) == [DIVIDENDS_REQUEST]
+    assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST)]
 
 
 def test_only_paid_and_reinvested_amounts_count_unrounded(client: Client, http: HttpMock):
-    answer_pages(http, DIVIDENDS, four_state_dividends())
+    answer_default(http, four_state_dividends())
 
     assert str(client.get_total_dividends()) == "0.1333"
 
@@ -140,7 +181,7 @@ def test_only_paid_and_reinvested_amounts_count_unrounded(client: Client, http: 
 def test_nothing_counted_totals_a_decimal_zero(
     client: Client, http: HttpMock, entries: list[dict[str, Any]]
 ):
-    answer_pages(http, DIVIDENDS, entries)
+    answer_default(http, entries)
 
     total = client.get_total_dividends()
 
@@ -153,7 +194,7 @@ def test_nothing_counted_totals_a_decimal_zero(
 def test_a_counted_dividend_with_no_amount_raises_naming_it(
     client: Client, http: HttpMock, state: str, amount: object
 ):
-    answer_pages(http, DIVIDENDS, [edited(dividends()[0], state=state, amount=amount)])
+    answer_default(http, [edited(dividends()[0], state=state, amount=amount)])
 
     with pytest.raises(
         UnreadableFieldError, match=r"^Dividend\.amount: expected a decimal number$"
@@ -163,51 +204,131 @@ def test_a_counted_dividend_with_no_amount_raises_naming_it(
 
 def test_a_pending_dividend_with_no_amount_is_not_read(client: Client, http: HttpMock):
     first, second, _ = dividends()
-    answer_pages(http, DIVIDENDS, [first, edited(second, state="pending", amount=ABSENT)])
+    answer_default(http, [first, edited(second, state="pending", amount=ABSENT)])
 
     assert client.get_total_dividends() == Decimal("0.05")
 
 
-def test_a_given_number_keeps_and_sums_that_accounts_dividends(client: Client, http: HttpMock):
-    first, second, _ = two_account_dividends()
-    answer_pages(http, DIVIDENDS, two_account_dividends())
-    answer_pages(http, DIVIDENDS, two_account_dividends())
-
-    kept = client.get_dividends(account_number=FIRST)
-    total = client.get_total_dividends(account_number=FIRST)
-
-    assert [dividend.id for dividend in kept] == [first["id"], second["id"]]
-    assert str(total) == "0.11"
-    assert sent(http) == [DIVIDENDS_REQUEST, DIVIDENDS_REQUEST]
+# The accounts given
 
 
-def test_no_number_keeps_and_sums_every_accounts_dividends(client: Client, http: HttpMock):
-    answer_pages(http, DIVIDENDS, two_account_dividends())
-    answer_pages(http, DIVIDENDS, two_account_dividends())
+def test_a_given_number_reads_and_sums_that_accounts_dividends(client: Client, http: HttpMock):
+    _, _, third = two_account_dividends()
+    answer_listing(http, accounts())
+    answer_dividends(http, SECOND, [third])
+    answer_dividends(http, SECOND, [third])
 
-    every = client.get_dividends()
-    total = client.get_total_dividends()
+    kept = client.get_dividends(account_number=SECOND)
+    total = client.get_total_dividends(account_number=SECOND)
 
-    assert [dividend.account for dividend in every] == [
-        account_url(FIRST),
-        account_url(FIRST),
-        account_url(SECOND),
+    assert [dividend.id for dividend in kept] == [third["id"]]
+    assert str(total) == "0.06"
+    assert sent(http) == [
+        LISTING_REQUEST,
+        dividends_request(SECOND),
+        LISTING_REQUEST,
+        dividends_request(SECOND),
     ]
-    assert str(total) == "0.17"
 
 
-def test_a_number_no_dividend_names_gives_no_dividend_and_a_zero_total(
-    client: Client, http: HttpMock
+@pytest.mark.parametrize("read", READS)
+def test_a_list_reads_each_account_once_in_the_order_given(
+    client: Client, http: HttpMock, read: str
 ):
-    answer_pages(http, DIVIDENDS, two_account_dividends())
-    answer_pages(http, DIVIDENDS, two_account_dividends())
+    first, second, third = two_account_dividends()
+    answer_listing(http, accounts())
+    answer_dividends(http, SECOND, [third])
+    answer_dividends(http, FIRST, [first, second])
 
-    kept = client.get_dividends(account_number=THIRD)
-    total = client.get_total_dividends(account_number=THIRD)
+    result = getattr(client, read)(account_number=[SECOND, FIRST, SECOND])
 
-    assert kept == []
-    assert (type(total), total) == (Decimal, 0)
-    assert sent(http) == [DIVIDENDS_REQUEST, DIVIDENDS_REQUEST]
+    expected = {
+        "get_dividends": [third["id"], first["id"], second["id"]],
+        "get_total_dividends": "0.17",
+    }
+    assert of(read, result) == expected[read]
+    assert sent(http) == [LISTING_REQUEST, dividends_request(SECOND), dividends_request(FIRST)]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_an_account_with_no_dividend_gives_none_and_a_zero_total(
+    client: Client, http: HttpMock, read: str
+):
+    answer_listing(http, accounts())
+    answer_dividends(http, THIRD, [])
+
+    result = getattr(client, read)(account_number=THIRD)
+
+    assert of(read, result) == {"get_dividends": [], "get_total_dividends": "0"}[read]
+    assert sent(http) == [LISTING_REQUEST, dividends_request(THIRD)]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_a_number_in_another_letter_case_is_read_in_the_listings_spelling(
+    client: Client, http: HttpMock, read: str
+):
+    entry = edited(dividends()[0], account=account_url(LETTERED_LOWER))
+    answer_listing(http, lettered())
+    answer_dividends(http, LETTERED, [entry])
+
+    result = getattr(client, read)(account_number=LETTERED_LOWER)
+
+    assert of(read, result) == {"get_dividends": [entry["id"]], "get_total_dividends": "0.05"}[read]
+    assert sent(http) == [LISTING_REQUEST, dividends_request(LETTERED)]
+
+
+# Dividends never drop: one of an account not asked for raises
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(
+    ("owner", "given"),
+    [
+        pytest.param(SECOND, None, id="default-asked"),
+        pytest.param(THIRD, [FIRST, SECOND], id="list-asked"),
+        pytest.param("900000009", FIRST, id="unlisted"),
+    ],
+)
+@pytest.mark.parametrize("fields", [{}, {"amount": "abc"}], ids=["readable", "unreadable"])
+def test_a_dividend_of_an_account_not_asked_for_raises_and_is_never_dropped(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client,
+    http: HttpMock,
+    read: str,
+    owner: str,
+    given: object,
+    fields: dict[str, str],
+):
+    first, second, _ = dividends()
+    stray = edited(second, account=account_url(owner), **fields)
+    answer_listing(http, accounts())
+    answer_dividends(http, FIRST, [first, stray])
+    answer_dividends(http, SECOND, [])
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        getattr(client, read)(account_number=given)
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.status is None
+    assert raised.value.body == stray
+    assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST)]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_two_reads_answered_with_the_same_dividends_raise_and_never_count_them_twice(
+    client: Client, http: HttpMock, read: str
+):
+    # GIVEN Robinhood ignoring the filter: both accounts' reads answer FIRST's dividends
+    entries = dividends()
+    answer_listing(http, accounts())
+    answer_dividends(http, FIRST, dividends())
+    answer_dividends(http, SECOND, dividends())
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        getattr(client, read)(account_number=[FIRST, SECOND])
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.body == entries[0]
+    assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST), dividends_request(SECOND)]
 
 
 # One dividend's value its model can't read
@@ -221,40 +342,30 @@ UNREADABLE = [
         id="timestamp",
     ),
 ]
-NARROWING = ["get_dividends", "get_total_dividends"]
 
 
-@pytest.mark.parametrize("method", NARROWING)
-@pytest.mark.parametrize(("fields", "_"), UNREADABLE)
-def test_another_accounts_unreadable_dividend_is_left_out_with_a_number(
-    client: Client, http: HttpMock, method: str, fields: dict[str, str], _: str
-):
-    first, second, third = two_account_dividends()
-    answer_pages(http, DIVIDENDS, [first, edited(third, **fields), second])
-
-    result = getattr(client, method)(account_number=FIRST)
-
-    expected = {"get_dividends": [first["id"], second["id"]], "get_total_dividends": "0.11"}
-    got = [one.id for one in result] if method == "get_dividends" else str(result)
-    assert got == expected[method]
-    assert sent(http) == [DIVIDENDS_REQUEST]
-
-
-@pytest.mark.parametrize("method", NARROWING)
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize("given", [None, FIRST], ids=["default", "given"])
 @pytest.mark.parametrize(("fields", "expected"), UNREADABLE)
-def test_the_asked_accounts_unreadable_dividend_raises_naming_the_field(
-    client: Client, http: HttpMock, method: str, fields: dict[str, str], expected: str
+def test_the_asked_accounts_unreadable_dividend_raises_naming_the_field(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client,
+    http: HttpMock,
+    read: str,
+    given: str | None,
+    fields: dict[str, str],
+    expected: str,
 ):
-    first, second, third = two_account_dividends()
-    answer_pages(http, DIVIDENDS, [first, edited(second, **fields), third])
+    first, second, third = dividends()
+    answer_default(http, [first, edited(second, **fields), third])
 
     with pytest.raises(UnreadableFieldError) as raised:
-        getattr(client, method)(account_number=FIRST)
+        getattr(client, read)(account_number=given)
 
     assert str(raised.value) == expected
 
 
-@pytest.mark.parametrize("method", NARROWING)
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize("given", [None, FIRST], ids=["default", "given"])
 @pytest.mark.parametrize(
     ("account", "expected"),
     [
@@ -267,66 +378,109 @@ def test_the_asked_accounts_unreadable_dividend_raises_naming_the_field(
         pytest.param(5, "Dividend.account: expected a string", id="number"),
     ],
 )
-def test_an_unattributable_dividend_raises_with_a_number_whatever_its_account(
-    client: Client, http: HttpMock, method: str, account: object, expected: str
+def test_an_unattributable_dividend_raises_on_every_path_whatever_its_account(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client, http: HttpMock, read: str, given: str | None, account: object, expected: str
 ):
-    first, second, third = two_account_dividends()
+    first, second, third = dividends()
     # Its amount is unreadable too: the account is read before anything else of it.
-    answer_pages(http, DIVIDENDS, [first, edited(third, account=account, amount="abc"), second])
+    answer_default(http, [first, edited(third, account=account, amount="abc"), second])
 
     with pytest.raises(UnreadableFieldError) as raised:
-        getattr(client, method)(account_number=FIRST)
+        getattr(client, read)(account_number=given)
 
     assert str(raised.value) == expected
     assert raised.value.__context__ is None
 
 
-@pytest.mark.parametrize("method", NARROWING)
-def test_a_dividend_that_isnt_an_object_raises_with_a_number(
-    client: Client, http: HttpMock, method: str
-):
-    listed: list[Any] = [*two_account_dividends(), "dividend"]
-    answer_pages(http, DIVIDENDS, listed)
+@pytest.mark.parametrize("read", READS)
+def test_a_dividend_that_isnt_an_object_raises(client: Client, http: HttpMock, read: str):
+    listed: list[Any] = [*dividends(), "dividend"]
+    answer_default(http, listed)
 
     with pytest.raises(UnreadableFieldError) as raised:
-        getattr(client, method)(account_number=FIRST)
+        getattr(client, read)()
 
     assert str(raised.value) == "Dividend: expected a JSON object"
 
 
-@pytest.mark.parametrize("method", NARROWING)
-def test_without_a_number_any_unreadable_dividend_raises(
-    client: Client, http: HttpMock, method: str
+# Refusals: the argument's form before anything is sent, the listing's before any dividend
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(("value", "error", "message"), REFUSED)
+def test_a_refused_argument_raises_and_sends_nothing(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client,
+    http: HttpMock,
+    read: str,
+    value: Callable[[], object],
+    error: type[Exception],
+    message: str,
 ):
-    first, second, third = two_account_dividends()
-    answer_pages(http, DIVIDENDS, [first, second, edited(third, amount="abc")])
+    with pytest.raises(error) as raised:
+        getattr(client, read)(account_number=value())
 
-    with pytest.raises(UnreadableFieldError) as raised:
-        getattr(client, method)()
-
-    assert str(raised.value) == "Dividend.amount: expected a decimal number"
-
-
-@pytest.mark.parametrize("method", ["get_dividends", "get_total_dividends"])
-@pytest.mark.parametrize(("value", "error"), REFUSED)
-def test_a_refused_number_raises_and_sends_nothing(
-    client: Client, http: HttpMock, method: str, value: Any, error: type[Exception]
-):
-    with pytest.raises(error, match=r"^account_number must be "):
-        getattr(client, method)(account_number=value)
-
+    assert str(raised.value).startswith(message)
     assert http.calls == []
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(
+    ("given", "name"),
+    [
+        pytest.param("900000009", "account_number", id="str"),
+        pytest.param([FIRST, "900000009"], "account_number[1]", id="list"),
+    ],
+)
+def test_an_unlisted_number_raises_naming_it_after_the_listing_only(
+    client: Client, http: HttpMock, read: str, given: object, name: str
+):
+    answer_listing(http, accounts())
+
+    with pytest.raises(ValueError, match=r"isn't one of the accounts") as raised:
+        getattr(client, read)(account_number=given)
+
+    assert str(raised.value).startswith(f"{name} isn't one of the accounts")
+    for number in (*NUMBERS, "900000009"):
+        assert number not in str(raised.value)
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_no_single_default_raises_after_the_listing_only(client: Client, http: HttpMock, read: str):
+    answer_listing(http, marked(False, False, False))
+
+    with pytest.raises(DefaultAccountError):
+        getattr(client, read)()
+
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_a_failure_reading_the_second_account_raises_with_nothing_returned(
+    client: Client, http: HttpMock, read: str
+):
+    answer_listing(http, accounts())
+    answer_dividends(http, FIRST, dividends())
+    http.get(DIVIDENDS, query={"account_numbers": SECOND}, status=500, json={})
+
+    with pytest.raises(RequestRefusedError):
+        getattr(client, read)(account_number=[FIRST, SECOND])
+
+    assert sent(http)[-1] == dividends_request(SECOND)
+
+
+# The per-stock summary
 
 
 def test_the_summary_of_what_get_dividends_returned_sends_no_request(
     client: Client, http: HttpMock
 ):
-    answer_pages(http, DIVIDENDS, dividends())
+    answer_default(http, dividends())
     read = client.get_dividends()
 
     summary = client.get_dividends_by_instrument(shared_instrument(), read)
 
-    assert sent(http) == [DIVIDENDS_REQUEST]
+    assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST)]
     assert isinstance(summary, DividendSummary)
     assert summary.dividend_rate == Decimal("0.6211111110")
     assert summary.total_dividend == Decimal("0.06")
@@ -402,21 +556,22 @@ def test_the_summary_raw_holds_the_three_written_figures(client: Client, http: H
     }
 
 
-@pytest.mark.parametrize("method", ["get_dividends", "get_total_dividends"])
-def test_two_pages_are_read_in_order(client: Client, http: HttpMock, method: str):
+@pytest.mark.parametrize("read", READS)
+def test_two_pages_are_read_in_order(client: Client, http: HttpMock, read: str):
     first, second, third = dividends()
-    answer_pages(http, DIVIDENDS, [first], [second, third])
+    answer_default(http, [first], [second, third])
 
-    result = getattr(client, method)()
+    result = getattr(client, read)()
 
-    if method == "get_dividends":
-        assert [dividend.id for dividend in result] == [e["id"] for e in (first, second, third)]
-    else:
-        assert str(result) == "0.17"
-    assert sent(http) == [DIVIDENDS_REQUEST, DIVIDENDS_PAGE_2]
+    expected = {
+        "get_dividends": [e["id"] for e in (first, second, third)],
+        "get_total_dividends": "0.17",
+    }
+    assert of(read, result) == expected[read]
+    assert sent(http) == [LISTING_REQUEST, dividends_request(FIRST), DIVIDENDS_PAGE_2]
 
 
-@pytest.mark.parametrize("method", ["get_dividends", "get_total_dividends"])
+@pytest.mark.parametrize("read", READS)
 @pytest.mark.parametrize(
     ("second_page", "error"),
     [
@@ -425,18 +580,23 @@ def test_two_pages_are_read_in_order(client: Client, http: HttpMock, method: str
     ],
 )
 def test_a_bad_second_page_raises_with_nothing_returned(
-    client: Client, http: HttpMock, method: str, second_page: dict[str, Any], error: type[Exception]
+    client: Client, http: HttpMock, read: str, second_page: dict[str, Any], error: type[Exception]
 ):
-    http.get(DIVIDENDS, query={}, json={"next": page_link(DIVIDENDS), "results": dividends()})
+    answer_listing(http, accounts())
+    http.get(
+        DIVIDENDS,
+        query={"account_numbers": FIRST},
+        json={"next": page_link(DIVIDENDS), "results": dividends()},
+    )
     http.get(page_link(DIVIDENDS), **second_page)
 
     with pytest.raises(error):
-        getattr(client, method)()
+        getattr(client, read)()
 
 
 def test_an_empty_results_gives_an_empty_list_and_a_zero_total(client: Client, http: HttpMock):
-    answer_pages(http, DIVIDENDS, [])
-    answer_pages(http, DIVIDENDS, [])
+    answer_default(http, [])
+    answer_default(http, [])
 
     assert client.get_dividends() == []
     total = client.get_total_dividends()
@@ -447,32 +607,48 @@ def test_an_empty_results_gives_an_empty_list_and_a_zero_total(client: Client, h
 # read_dividends_of, the holdings and summary routine, on both drivers
 
 
-def test_read_dividends_of_reads_every_page_once_keeping_the_accounts_asked(
+def test_read_dividends_of_reads_each_account_asked_filtered_in_order(
     client: Client, http: HttpMock
 ):
     first, second, third = two_account_dividends()
-    answer_pages(http, DIVIDENDS, [first, second], [third])
+    answer_pages(http, DIVIDENDS, [third], account_numbers=SECOND)
+    answer_pages(http, DIVIDENDS, [first], [second], account_numbers=FIRST)
+    asked = AccountsAsked(asked=(SECOND, FIRST), listed=())
 
-    result = client._run(read_dividends_of(client._state, [FIRST, SECOND]))
+    result = client._run(_records.read_dividends_of(client._state, asked))
 
-    assert [dividend.id for dividend in result[FIRST]] == [first["id"], second["id"]]
-    assert [dividend.id for dividend in result[SECOND]] == [third["id"]]
-    assert sent(http) == [DIVIDENDS_REQUEST, DIVIDENDS_PAGE_2]
+    assert [dividend.id for dividend in result] == [third["id"], first["id"], second["id"]]
+    assert sent(http) == [dividends_request(SECOND), dividends_request(FIRST), DIVIDENDS_PAGE_2]
 
 
-def test_read_dividends_of_builds_only_the_accounts_asked(client: Client, http: HttpMock):
-    first, second, third = two_account_dividends()
-    answer_pages(http, DIVIDENDS, [first, second, edited(third, amount="abc")])
+@pytest.mark.parametrize(
+    ("listed", "kept"),
+    [pytest.param((), False, id="exact"), pytest.param((*NUMBERS, LETTERED), True, id="listed")],
+)
+def test_read_dividends_of_matches_another_letter_case_only_against_a_listing(
+    client: Client, http: HttpMock, listed: tuple[str, ...], kept: bool
+):
+    entry = edited(dividends()[0], account=f"{ACCOUNTS}{LETTERED_LOWER}")
+    answer_pages(http, DIVIDENDS, [entry], account_numbers=LETTERED)
+    asked = AccountsAsked(asked=(LETTERED,), listed=listed)
 
-    result = client._run(read_dividends_of(client._state, [FIRST]))
+    run = _records.read_dividends_of(client._state, asked)
 
-    assert list(result) == [FIRST]
-    assert [dividend.id for dividend in result[FIRST]] == [first["id"], second["id"]]
+    if kept:
+        assert [dividend.raw for dividend in client._run(run)] == [entry]
+    else:
+        with pytest.raises(UnexpectedResponseError, match="a dividend is of an account"):
+            client._run(run)
 
 
 def test_read_dividends_of_raises_on_a_failed_page_with_no_list(client: Client, http: HttpMock):
-    http.get(DIVIDENDS, query={}, json={"next": page_link(DIVIDENDS), "results": dividends()})
+    http.get(
+        DIVIDENDS,
+        query={"account_numbers": FIRST},
+        json={"next": page_link(DIVIDENDS), "results": dividends()},
+    )
     http.get(page_link(DIVIDENDS), status=500, json={})
+    asked = AccountsAsked(asked=(FIRST,), listed=())
 
     with pytest.raises(RequestRefusedError):
-        client._run(read_dividends_of(client._state, [FIRST]))
+        client._run(_records.read_dividends_of(client._state, asked))

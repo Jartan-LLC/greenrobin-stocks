@@ -94,11 +94,6 @@ def answer_listing(http: HttpMock, listed: list[dict[str, Any]]) -> None:
     )
 
 
-def answer_account(http: HttpMock, number: str, entry: dict[str, Any]) -> None:
-    """Register ``entry`` as the record of the account numbered ``number``."""
-    http.get(f"{ACCOUNTS}{number}/", json=entry)
-
-
 def sent(http: HttpMock) -> list[tuple[str, str, dict[str, str]]]:
     """Each request as (method, URL without its query, query parameters)."""
     return [
@@ -112,7 +107,3 @@ def sent(http: HttpMock) -> list[tuple[str, str, dict[str, str]]]:
 
 
 LISTING_REQUEST = ("GET", ACCOUNTS, LISTING_QUERY)
-
-
-def account_request(number: str) -> tuple[str, str, dict[str, str]]:
-    return ("GET", f"{ACCOUNTS}{number}/", {})

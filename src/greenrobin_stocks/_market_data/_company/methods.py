@@ -8,12 +8,11 @@ from greenrobin_stocks._market_data._company.models import (
     Earnings,
     Fundamentals,
     NewsArticle,
-    OptionEvent,
     RatingOverview,
     Split,
     StockHistoricalSeries,
 )
-from greenrobin_stocks._market_data._company.reads import earnings, events, news, ratings, splits
+from greenrobin_stocks._market_data._company.reads import earnings, news, ratings, splits
 from greenrobin_stocks._market_data._lookups import Symbols, UnknownSymbol
 
 
@@ -109,30 +108,6 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(ratings(self._state, symbol))
-
-    def get_events(self, symbol: str) -> list[OptionEvent]:
-        """Read the events on the account's option positions of a stock, every page of them.
-
-        The stock's instrument is read first, with one request.
-
-        Args:
-            symbol: The ticker; trimmed and upper-cased before it is sent.
-
-        Returns:
-            Every event; ``[]`` when there is none.
-
-        Raises:
-            TypeError: ``symbol`` isn't a ``str``.
-            ValueError: ``symbol`` is empty after trimming or holds a comma.
-            UnknownSymbolError: Robinhood doesn't know the symbol.
-            IncompleteResponseError: The instrument has no id.
-            UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; or the instrument lookup's answer has no ``results``
-                list, more than one instrument, or a result that isn't an object.
-            RequestFailedError: A request failed.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
-        """
-        return self._run(events(self._state, symbol))
 
     def get_earnings(self, symbol: str) -> list[Earnings]:
         """Read a stock's earnings by quarter, every page of them.
@@ -300,30 +275,6 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(ratings(self._state, symbol))
-
-    async def get_events(self, symbol: str) -> list[OptionEvent]:
-        """Read the events on the account's option positions of a stock, every page of them.
-
-        The stock's instrument is read first, with one request.
-
-        Args:
-            symbol: The ticker; trimmed and upper-cased before it is sent.
-
-        Returns:
-            Every event; ``[]`` when there is none.
-
-        Raises:
-            TypeError: ``symbol`` isn't a ``str``.
-            ValueError: ``symbol`` is empty after trimming or holds a comma.
-            UnknownSymbolError: Robinhood doesn't know the symbol.
-            IncompleteResponseError: The instrument has no id.
-            UnexpectedResponseError: A page isn't a page of results, or links off
-                Robinhood's hosts; or the instrument lookup's answer has no ``results``
-                list, more than one instrument, or a result that isn't an object.
-            RequestFailedError: A request failed.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
-        """
-        return await self._run(events(self._state, symbol))
 
     async def get_earnings(self, symbol: str) -> list[Earnings]:
         """Read a stock's earnings by quarter, every page of them.

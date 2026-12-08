@@ -63,6 +63,18 @@ TRANSFER_PHRASES = [
     "an ``AsyncClient`` call cancelled once its request was sent",
     "the ``CancelledError`` carries no note",
 ]
+# What a transfer says of the account it acts on, and of its reply read after the POST.
+ACCOUNT_PHRASES = [
+    "``None`` names the default account.",
+    "The call first reads the account listing",
+    "After the request is sent, a success reply that can't be read, or has no id, raises it "
+    "too, and the transfer may have been made: see ``RequestFailedError``.",
+]
+# The page case before the POST stands first in its entry, before the reply case after it.
+LISTING_PAGE_CASE = (
+    "A page of the account listing isn't a page of results, or links off Robinhood's hosts; "
+    "no money has moved. After the request is sent,"
+)
 UNLINK_PHRASES = [
     "even though the account was unlinked",
     "may have been unlinked",
@@ -82,7 +94,9 @@ REFUSAL_GUARANTEES: dict[str, dict[str, list[str]]] = {
         name: {
             **INPUT_CHECKS,
             "ValueError": ["nothing is sent", "only the listing was read"],
+            "DefaultAccountError": ["; only the listing was read."],
             "UnreadableFieldError": ["no money has moved"],
+            "UnexpectedResponseError": ["; no money has moved."],
         }
         for name in TRANSFER_NAMES
     },
@@ -156,6 +170,22 @@ def test_the_models_are_exported_from_the_package(model: type):
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
 def test_each_transfer_docstring_states_the_money_warnings(cls: type, name: str, phrase: str):
     assert phrase in flat_doc(getattr(cls, name))
+
+
+@pytest.mark.parametrize("phrase", ACCOUNT_PHRASES)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
+def test_each_transfer_docstring_states_the_account_it_acts_on(cls: type, name: str, phrase: str):
+    doc = flat_doc(getattr(cls, name))
+
+    assert phrase in doc
+    assert "names no account" not in doc
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
+def test_each_transfer_states_the_listing_page_case_before_the_reply_case(cls: type, name: str):
+    assert entries(getattr(cls, name))["UnexpectedResponseError"].startswith(LISTING_PAGE_CASE)
 
 
 @pytest.mark.parametrize("phrase", UNLINK_PHRASES)

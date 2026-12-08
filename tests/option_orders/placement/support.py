@@ -119,11 +119,6 @@ def listing_page(listed: list[dict[str, Any]]) -> dict[str, Any]:
     return {"next": None, "previous": None, "results": listed}
 
 
-def account_record(number: str) -> dict[str, Any]:
-    """The copied listing's entry for ``number``."""
-    return next(entry for entry in entries() if entry["account_number"] == number)
-
-
 # Replies
 
 
@@ -145,11 +140,6 @@ def answer_listing(http: HttpMock, listed: list[dict[str, Any]] | None = None) -
         query=LISTING_PARAMS,
         json=listing_page(default_last() if listed is None else listed),
     )
-
-
-def answer_account(http: HttpMock, number: str) -> None:
-    """Answer the read of one account."""
-    http.get(f"{ACCOUNTS_URL}{number}/", query={}, json=account_record(number))
 
 
 def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None:
@@ -183,11 +173,6 @@ CONTRACT_LOOKUP: list[Sent] = [
 ]
 ID_LOOKUP: list[Sent] = [("GET", OPTION_URL, {}, None)]
 LISTING: Sent = ("GET", ACCOUNTS_URL, dict(LISTING_PARAMS), None)
-
-
-def account_read(number: str) -> Sent:
-    """The read of one account."""
-    return ("GET", f"{ACCOUNTS_URL}{number}/", {}, None)
 
 
 def order_post(body: Any, number: str | None = None) -> Sent:

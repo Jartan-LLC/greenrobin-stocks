@@ -1,6 +1,7 @@
 """A refused, failed or unanswered transfer raises after one POST (#68).
 
-Every failure raises the request path's exception after exactly one POST, without waiting,
+Each transfer here names the default account, so the account listing is read first. Every
+failure of the POST raises the request path's exception after exactly one POST, without waiting,
 and the transfer is never sent again. A failure once the POST reached Robinhood, other than a
 4xx refusal, carries a note saying the transfer may have been made, and a reply that can't be
 read as a transfer with an id says so in its message. A 401 gets one resend of the same form
@@ -24,6 +25,13 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._sessions.wire import TOKEN_URL
 from tests.banking.support import watch_logs
+from tests.banking.transfers.listing import (
+    LISTING_QUERY,
+    LISTING_URL,
+    listing_page,
+    register_listing,
+    the_post,
+)
 from tests.banking.transfers.support import (
     RELATIONSHIP_URL,
     SENT_FAILURES,
@@ -35,7 +43,6 @@ from tests.banking.transfers.support import (
     cancel_once_sent,
     form,
     notes,
-    only_call,
     transfer,
     transfer_reply,
 )
@@ -46,9 +53,14 @@ from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, raising,
 pytestmark = pytest.mark.unit
 
 
+@pytest.fixture(autouse=True)
+def listing(http: HttpMock) -> None:
+    """Every transfer here names the default account, which the listing gives."""
+    register_listing(http)
+
+
 def assert_one_post(http: HttpMock) -> None:
-    call = only_call(http)
-    assert (call.request.method, str(call.request.url)) == ("POST", TRANSFERS_URL)
+    the_post(http)
 
 
 @pytest.mark.parametrize("status", [400, 403])
@@ -208,10 +220,16 @@ def test_a_session_renewal_failing_before_the_post_carries_no_note(
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_an_async_transfer_cancelled_once_its_post_was_sent_raises_with_no_note(name: str):
-    error, received = cancel_once_sent(lambda c: getattr(c, name)(RELATIONSHIP_URL, "100"))
+    listing_url = f"{LISTING_URL}?{LISTING_QUERY}"
+    error, received = cancel_once_sent(
+        lambda c: getattr(c, name)(RELATIONSHIP_URL, "100"), {listing_url: listing_page()}
+    )
 
     assert notes(error) == []
-    assert [(r.method, str(r.url)) for r in received] == [("POST", TRANSFERS_URL)]
+    assert [(r.method, str(r.url)) for r in received] == [
+        ("GET", listing_url),
+        ("POST", TRANSFERS_URL),
+    ]
 
 
 # A reply that can't be read as a transfer with an id is a request failure: the transfer

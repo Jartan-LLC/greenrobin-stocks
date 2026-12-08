@@ -127,9 +127,5 @@ LISTING_REQUEST = ("GET", ACCOUNTS, LISTING_QUERY)
 PAGE_2_REQUEST = ("GET", ACCOUNTS, {"cursor": "page2"})
 
 
-def account_request(number: str) -> tuple[str, str, dict[str, str]]:
-    return ("GET", f"{ACCOUNTS}{number}/", {})
-
-
 def portfolio_request(number: str) -> tuple[str, str, dict[str, str]]:
     return ("GET", f"{PORTFOLIOS}{number}/", {})

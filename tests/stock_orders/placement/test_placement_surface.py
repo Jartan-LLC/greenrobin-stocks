@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     LoginRequiredError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
 )
@@ -24,7 +25,13 @@ from greenrobin_stocks._stock_orders._placement import methods
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
-from tests.docstring_raises import entries, raised
+from tests.docstring_raises import (
+    PLACEMENT_UNEXPECTED_RESPONSE,
+    PLACEMENT_UNLISTED_NUMBER,
+    PLACEMENT_UNREADABLE_FIELD,
+    entries,
+    raised,
+)
 from tests.harness import HarnessRun
 from tests.stock_orders.placement.support import CALLS, METHODS, answer_placement
 
@@ -39,8 +46,9 @@ METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
-    "The recent order history is get_all_stock_orders; an order that filled is no longer open, "
-    "so the open orders alone won't show it.",
+    "The recent order history is get_all_stock_orders, called with the account_number the order "
+    "was placed with; an order that filled is no longer open, so the open orders alone won't "
+    "show it.",
 ]
 # The day-order expiry warnings, each in its paragraph.
 GFD_ONLY_EXPIRY = [
@@ -81,6 +89,7 @@ RAISES: set[type[BaseException]] = {
     UnknownSymbolError,
     IncompleteResponseError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 }
 
@@ -92,6 +101,7 @@ REFUSED_BEFORE_SENDING = {
     "DefaultAccountError": "; no order is sent.",
     "UnknownSymbolError": "; no order is sent.",
     "IncompleteResponseError": "; no order is sent.",
+    "UnexpectedResponseError": "; no order is sent.",
     "UnreadableFieldError": "; no order is sent.",
 }
 # These refuse every value before the first request; the others can refuse a price off the
@@ -148,6 +158,16 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 
     for entry, sentence in expected.items():
         assert sentence in found[entry], entry
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_states_the_account_entries(cls: type, name: str):
+    found = entries(getattr(cls, name))
+
+    assert found["ValueError"].endswith(PLACEMENT_UNLISTED_NUMBER)
+    assert found["UnexpectedResponseError"] == PLACEMENT_UNEXPECTED_RESPONSE
+    assert found["UnreadableFieldError"] == PLACEMENT_UNREADABLE_FIELD
 
 
 SPHINX = pytest.mark.skipif(

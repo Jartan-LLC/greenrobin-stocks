@@ -6,8 +6,8 @@ shares, re-imported below. Of that vocabulary, ``check_order_id`` is the account
 tax-lot order-id check, re-imported, so both slots refuse an order id by one rule.
 
 ``_cancels``, ``_placement`` and ``_tax_lots`` import the vocabulary from here;
-``greenrobin_stocks._stock_orders`` re-imports ``list_order_items``: a slot that needs it
-imports it from there.
+``greenrobin_stocks._stock_orders`` re-imports ``ORDERS_URL`` and ``list_order_items``: a slot
+that needs one imports it from there.
 Only the classes in ``__all__`` are exported from the package.
 """
 
@@ -29,10 +29,16 @@ from greenrobin_stocks._stock_orders._history.vocabulary import (
     build_stock_order as build_stock_order,
 )
 from greenrobin_stocks._stock_orders._history.vocabulary import (
+    by_account_asked as by_account_asked,
+)
+from greenrobin_stocks._stock_orders._history.vocabulary import (
     list_order_items as list_order_items,
 )
 from greenrobin_stocks._stock_orders._history.vocabulary import (
     list_stock_orders as list_stock_orders,
+)
+from greenrobin_stocks._stock_orders._history.vocabulary import (
+    order_account_of_read as order_account_of_read,
 )
 from greenrobin_stocks._stock_orders._history.vocabulary import (
     order_of_reply as order_of_reply,

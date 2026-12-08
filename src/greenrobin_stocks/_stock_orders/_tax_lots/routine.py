@@ -25,7 +25,7 @@ def sell_tax_lots(
     Args:
         state: The client's state.
         sale: The checked sale.
-        account_number: The account to act on, or ``None`` for the marked default.
+        account_number: The account to act on, or ``None`` for the default account.
 
     Returns:
         The order Robinhood answered with.

@@ -19,18 +19,23 @@ from greenrobin_stocks._stock_orders._history import (
     ORDERS_URL,
     build_stock_order,
     check_order_id,
+    list_order_items,
     list_stock_orders,
     read_stock_order,
 )
 from tests.conftest import HttpMock
 from tests.stock_orders.history.fixtures import (
-    ACCOUNT_2,
+    DEFAULT_QUERY,
     LIST_REQUESTS,
     ONE_ORDER_URL,
     PAGE_2_URL,
+    RECORDED_ACCOUNT,
+    THIRTEEN,
     all_orders,
+    answer_listing,
     first_page,
     one_order,
+    page,
     placement_answer,
     register_list,
     requests,
@@ -59,42 +64,62 @@ def test_the_orders_url():
     assert ORDERS_URL == "https://api.robinhood.com/orders/"
 
 
-# list_stock_orders
+# list_order_items and list_stock_orders
 
 
 @pytest.mark.parametrize(
-    ("arguments", "query"),
+    ("start_date", "query"),
     [
-        pytest.param({}, {}, id="no-filter"),
-        pytest.param({"account_number": ACCOUNT_2}, {"account_numbers": ACCOUNT_2}, id="account"),
+        pytest.param(None, DEFAULT_QUERY, id="accounts-only"),
         pytest.param(
-            {"start_date": "2026-03-04"}, {"updated_at[gte]": "2026-03-04"}, id="start-date"
-        ),
-        pytest.param(
-            {"account_number": ACCOUNT_2, "start_date": "2026-03-04"},
-            {"account_numbers": ACCOUNT_2, "updated_at[gte]": "2026-03-04"},
-            id="both",
+            "2026-03-04", {**DEFAULT_QUERY, "updated_at[gte]": "2026-03-04"}, id="start-date"
         ),
     ],
 )
-def test_the_list_reads_every_page_with_the_exact_query(
-    client: Client, http: HttpMock, arguments: dict[str, str], query: dict[str, str]
+def test_the_seam_reads_every_page_with_the_exact_query_and_builds_nothing(
+    client: Client, http: HttpMock, start_date: str | None, query: dict[str, str]
 ):
     register_list(http, query)
 
-    orders = client._run(list_stock_orders(client._state, **arguments))
+    items = client._run(list_order_items(client._state, (RECORDED_ACCOUNT,), start_date=start_date))
+
+    assert items == [((RECORDED_ACCOUNT,), order) for order in all_orders()]
+    assert requests(http) == [("GET", ORDERS_URL, query), LIST_REQUESTS[2]]
+
+
+def test_thirteen_accounts_go_in_two_requests_of_twelve_and_one_kept_in_request_order(
+    client: Client, http: HttpMock
+):
+    first, second, third = first_page()["results"][:3]
+    twelve = {"account_numbers": ",".join(THIRTEEN[:12])}
+    last = {"account_numbers": THIRTEEN[12]}
+    http.get(ORDERS_URL, query=twelve, json=page(first, second))
+    http.get(ORDERS_URL, query=last, json=page(third))
+
+    items = client._run(list_order_items(client._state, THIRTEEN))
+
+    assert items == [(THIRTEEN[:12], first), (THIRTEEN[:12], second), (THIRTEEN[12:], third)]
+    assert requests(http) == [("GET", ORDERS_URL, twelve), ("GET", ORDERS_URL, last)]
+
+
+def test_the_list_reads_the_listing_then_every_page_as_models(client: Client, http: HttpMock):
+    answer_listing(http)
+    register_list(http)
+
+    orders = client._run(list_stock_orders(client._state, None))
 
     assert all(isinstance(order, StockOrder) for order in orders)
     assert [order.raw for order in orders] == all_orders()
-    assert requests(http) == [("GET", ORDERS_URL, query), *LIST_REQUESTS[1:]]
+    assert requests(http) == LIST_REQUESTS
 
 
 def test_the_list_raises_on_a_failed_page_with_no_list(client: Client, http: HttpMock):
-    http.get(ORDERS_URL, query={}, json=first_page())
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=first_page())
     http.get(PAGE_2_URL, status=500, json={"detail": "synthetic"})
 
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(list_stock_orders(client._state))
+        client._run(list_stock_orders(client._state, None))
 
     assert raised.value.status == 500
     assert requests(http) == LIST_REQUESTS

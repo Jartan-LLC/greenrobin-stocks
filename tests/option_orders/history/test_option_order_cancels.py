@@ -25,6 +25,7 @@ from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.option_orders.history.fixtures import (
+    LISTING_REQUEST,
     MALFORMED,
     NON_STRING_IDS,
     OPTION_ORDERS_URL,
@@ -34,6 +35,7 @@ from tests.option_orders.history.fixtures import (
     REFUSAL,
     REFUSED_IDS,
     UNREADABLE,
+    account_query,
     all_orders,
     bodies,
     cancel_request,
@@ -43,6 +45,7 @@ from tests.option_orders.history.fixtures import (
     open_order,
     open_order_without_id,
     page,
+    register_listing,
     requests,
 )
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
@@ -50,8 +53,13 @@ from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 pytestmark = pytest.mark.unit
 
 # The open-order read's bound at the harness clock's default instant; cancel-all sends none.
-BOUNDED_READ = ("GET", OPTION_ORDERS_URL, {"updated_at[gte]": "2022-11-14T10:13:20Z"})
-WHOLE_READ: tuple[str, str, dict[str, str]] = ("GET", OPTION_ORDERS_URL, {})
+# Each reads the default account's orders, after the account listing.
+BOUNDED_READ = (
+    "GET",
+    OPTION_ORDERS_URL,
+    account_query(**{"updated_at[gte]": "2022-11-14T10:13:20Z"}),
+)
+WHOLE_READ: tuple[str, str, dict[str, str]] = ("GET", OPTION_ORDERS_URL, account_query())
 # The request path names a URL with every id segment redacted.
 REDACTED_CANCEL_URL = f"{OPTION_ORDERS_URL}{{id}}/cancel/"
 FAILURES = [
@@ -62,7 +70,8 @@ FAILURES = [
 
 
 def register_open_orders(http: HttpMock, *orders: dict[str, Any]) -> None:
-    http.get(OPTION_ORDERS_URL, query={}, json=page(*orders))
+    register_listing(http)
+    http.get(OPTION_ORDERS_URL, query=account_query(), json=page(*orders))
 
 
 def without_id(order: dict[str, Any]) -> dict[str, Any]:
@@ -201,11 +210,12 @@ def test_cancel_all_reads_once_then_cancels_each_open_order_by_id_in_order(
 
     assert [order.raw for order in orders] == [first, second]
     assert requests(http) == [
+        LISTING_REQUEST,
         WHOLE_READ,
         cancel_request(first["id"]),
         cancel_request(second["id"]),
     ]
-    assert bodies(http)[1:] == [b"", b""]
+    assert bodies(http)[2:] == [b"", b""]
 
 
 def test_cancel_all_cancels_an_open_order_older_than_the_window_the_open_read_skips(
@@ -214,8 +224,8 @@ def test_cancel_all_cancels_an_open_order_older_than_the_window_the_open_read_sk
     # Robinhood filters by updated_at[gte]: the bounded read leaves the old order out.
     old, recent = open_order(0), open_order(2)
     old["updated_at"] = "2021-03-04T15:00:00.000000Z"
-    http.get(OPTION_ORDERS_URL, query=dict(BOUNDED_READ[2]), json=page(recent))
     register_open_orders(http, old, recent)
+    http.get(OPTION_ORDERS_URL, query=dict(BOUNDED_READ[2]), json=page(recent))
     for order in (old, recent):
         http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
@@ -225,7 +235,9 @@ def test_cancel_all_cancels_an_open_order_older_than_the_window_the_open_read_sk
     assert [order.id for order in listed] == [recent["id"]]
     assert [order.id for order in cancelled] == [old["id"], recent["id"]]
     assert requests(http) == [
+        LISTING_REQUEST,
         BOUNDED_READ,
+        LISTING_REQUEST,
         WHOLE_READ,
         cancel_request(old["id"]),
         cancel_request(recent["id"]),
@@ -242,7 +254,7 @@ def test_cancel_all_posts_to_the_ids_url_never_to_the_answers_cancel_url(
 
     client.cancel_all_option_orders()
 
-    assert requests(http) == [WHOLE_READ, cancel_request(order["id"])]
+    assert requests(http) == [LISTING_REQUEST, WHOLE_READ, cancel_request(order["id"])]
 
 
 def test_cancel_all_skips_the_orders_with_no_cancel_url(client: Client, http: HttpMock):
@@ -253,7 +265,7 @@ def test_cancel_all_skips_the_orders_with_no_cancel_url(client: Client, http: Ht
     orders = client.cancel_all_option_orders()
 
     assert [order.id for order in orders] == [opened["id"]]
-    assert requests(http) == [WHOLE_READ, cancel_request(opened["id"])]
+    assert requests(http) == [LISTING_REQUEST, WHOLE_READ, cancel_request(opened["id"])]
 
 
 def test_cancel_all_with_no_open_order_returns_nothing_and_posts_nothing(
@@ -262,7 +274,7 @@ def test_cancel_all_with_no_open_order_returns_nothing_and_posts_nothing(
     register_open_orders(http)
 
     assert client.cancel_all_option_orders() == []
-    assert requests(http) == [WHOLE_READ]
+    assert requests(http) == [LISTING_REQUEST, WHOLE_READ]
 
 
 @pytest.mark.parametrize(("reply", "error"), FAILURES)
@@ -284,7 +296,11 @@ def test_cancel_all_tries_every_order_after_a_failed_cancel(
         (ids[1],),
     )
     assert type(raised.value.__cause__) is error
-    assert requests(http) == [WHOLE_READ, *(cancel_request(order_id) for order_id in ids)]
+    assert requests(http) == [
+        LISTING_REQUEST,
+        WHOLE_READ,
+        *(cancel_request(order_id) for order_id in ids),
+    ]
 
 
 def test_a_cancel_all_cancel_answered_401_is_resent_once_after_renewal(
@@ -302,6 +318,7 @@ def test_a_cancel_all_cancel_answered_401_is_resent_once_after_renewal(
 
     assert [order.raw for order in cancelled] == [first, second]
     assert requests(http) == [
+        LISTING_REQUEST,
         WHOLE_READ,
         cancel_request(first["id"]),
         cancel_request(first["id"]),
@@ -310,7 +327,7 @@ def test_a_cancel_all_cancel_answered_401_is_resent_once_after_renewal(
     assert [record for record in hook.records if record[0] == "401"] == [
         ("401", SYNTHETIC_AUTHORIZATION)
     ]
-    assert http.calls[2].request.headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert http.calls[3].request.headers["Authorization"] == RENEWED_AUTHORIZATION
 
 
 def test_an_order_listed_twice_is_cancelled_and_returned_once(client: Client, http: HttpMock):
@@ -323,6 +340,7 @@ def test_an_order_listed_twice_is_cancelled_and_returned_once(client: Client, ht
 
     assert [order.raw for order in cancelled] == [first, second]
     assert requests(http) == [
+        LISTING_REQUEST,
         WHOLE_READ,
         cancel_request(first["id"]),
         cancel_request(second["id"]),
@@ -343,6 +361,7 @@ def test_an_order_listed_twice_is_named_once_when_its_cancel_fails(client: Clien
         (first["id"],),
     )
     assert requests(http) == [
+        LISTING_REQUEST,
         WHOLE_READ,
         cancel_request(first["id"]),
         cancel_request(second["id"]),
@@ -392,7 +411,11 @@ def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: 
     assert (error.cancelled_ids, error.failed_ids) == ((ids[2],), (ids[0], ids[1]))
     assert type(error.__cause__) is RequestTimeoutError
     assert str(error).endswith("2 of 3 cancels failed, the first with RequestTimeoutError")
-    assert requests(http) == [WHOLE_READ, *(cancel_request(order_id) for order_id in ids)]
+    assert requests(http) == [
+        LISTING_REQUEST,
+        WHOLE_READ,
+        *(cancel_request(order_id) for order_id in ids),
+    ]
 
 
 class UnmappedError(Exception):
@@ -402,8 +425,9 @@ class UnmappedError(Exception):
 STOPPED_NOTE = (
     "Cancel-all stopped during a cancel, which may have been accepted."
     " Cancelled: {}. Failed: {}. Not attempted: {}."
-    " Run cancel_all_option_orders again to cancel the rest, or read get_all_option_orders"
-    " for the orders that still have a cancel_url."
+    " Run cancel_all_option_orders again with the same account_number to cancel the rest,"
+    " or read get_all_option_orders with the same account_number for the orders that still"
+    " have a cancel_url."
 )
 
 
@@ -418,7 +442,12 @@ def test_an_error_that_isnt_a_request_failure_stops_the_run_at_once(client: Clie
     with pytest.raises(UnmappedError):
         client.cancel_all_option_orders()
 
-    assert requests(http) == [WHOLE_READ, cancel_request(ids[0]), cancel_request(ids[1])]
+    assert requests(http) == [
+        LISTING_REQUEST,
+        WHOLE_READ,
+        cancel_request(ids[0]),
+        cancel_request(ids[1]),
+    ]
 
 
 def test_an_error_that_stops_the_run_notes_how_many_orders_had_each_outcome(
@@ -481,7 +510,7 @@ def test_a_keyboard_interrupt_during_a_cancel_stops_the_run_with_no_note(
         client.cancel_all_option_orders()
 
     assert not hasattr(raised.value, "__notes__")
-    assert requests(http) == [WHOLE_READ, cancel_request(ids[0])]
+    assert requests(http) == [LISTING_REQUEST, WHOLE_READ, cancel_request(ids[0])]
 
 
 def test_a_cancel_answered_with_its_order_counts_as_cancelled(client: Client, http: HttpMock):
@@ -520,17 +549,22 @@ def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
         reply,
     )
     assert str(cause).endswith("; the cancel may have been accepted")
-    assert requests(http) == [WHOLE_READ, *(cancel_request(order_id) for order_id in ids)]
+    assert requests(http) == [
+        LISTING_REQUEST,
+        WHOLE_READ,
+        *(cancel_request(order_id) for order_id in ids),
+    ]
 
 
 def test_cancel_all_raises_with_no_post_when_the_read_fails(client: Client, http: HttpMock):
+    register_listing(http)
     http.get(OPTION_ORDERS_URL, query=dict(WHOLE_READ[2]), status=500, json={"detail": "x"})
 
     with pytest.raises(RequestRefusedError) as raised:
         client.cancel_all_option_orders()
 
     assert raised.value.status == 500
-    assert requests(http) == [WHOLE_READ]
+    assert requests(http) == [LISTING_REQUEST, WHOLE_READ]
 
 
 # An open order cancel-all can't name is counted, and the others are still cancelled
@@ -569,7 +603,12 @@ def test_an_open_order_with_no_id_is_counted_after_the_others_are_cancelled(
         client.cancel_all_option_orders()
 
     assert_counted_after_the_cancels(raised.value, [first["id"], third["id"]])
-    assert requests(http) == [WHOLE_READ, cancel_request(first["id"]), cancel_request(third["id"])]
+    assert requests(http) == [
+        LISTING_REQUEST,
+        WHOLE_READ,
+        cancel_request(first["id"]),
+        cancel_request(third["id"]),
+    ]
 
 
 # Only the open orders are built: a closed record the model can't read stops nothing
@@ -586,7 +625,7 @@ def test_a_malformed_closed_order_leaves_cancel_all_alone(
     orders = client.cancel_all_option_orders()
 
     assert [order.raw for order in orders] == [opened]
-    assert requests(http) == [WHOLE_READ, cancel_request(opened["id"])]
+    assert requests(http) == [LISTING_REQUEST, WHOLE_READ, cancel_request(opened["id"])]
 
 
 def unreadable_open_item(kind: str) -> Any:
@@ -617,7 +656,8 @@ def test_an_unreadable_open_order_on_a_later_page_is_counted_after_the_others_ar
     client: Client, http: HttpMock, kind: str
 ):
     first, last = open_order(0), open_order(2)
-    http.get(OPTION_ORDERS_URL, query={}, json=page(first, link=PAGE_2_URL))
+    register_listing(http)
+    http.get(OPTION_ORDERS_URL, query=account_query(), json=page(first, link=PAGE_2_URL))
     http.get(
         OPTION_ORDERS_URL,
         query={"cursor": "synthetic-2"},
@@ -631,6 +671,7 @@ def test_an_unreadable_open_order_on_a_later_page_is_counted_after_the_others_ar
 
     assert_counted_after_the_cancels(raised.value, [first["id"], last["id"]])
     assert requests(http) == [
+        LISTING_REQUEST,
         WHOLE_READ,
         ("GET", OPTION_ORDERS_URL, {"cursor": "synthetic-2"}),
         cancel_request(first["id"]),
@@ -662,6 +703,7 @@ def test_the_uncancelled_count_joins_the_failed_cancels(client: Client, http: Ht
         " or record that can't be read weren't cancelled: cancel them in the Robinhood app"
     )
     assert requests(http) == [
+        LISTING_REQUEST,
         WHOLE_READ,
         cancel_request(first["id"]),
         cancel_request(second["id"]),

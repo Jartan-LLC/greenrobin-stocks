@@ -48,7 +48,7 @@ or below the user's value threshold without asking. Its default time in force is
 | | robin_stocks 3.4.0 and robin_stocks_v2 | pyhood | greenrobin-stocks 4.0.0 |
 |---|---|---|---|
 | Failed or rejected order | A failed POST is printed and returns `None`; a 400 to 403 rejection is returned like any other result (robin_stocks: [helper.py][rs-err]; robin_stocks_v2: [helper.py][v2-err]). | A rejection raises `OrderError` with the field errors ([client.py][ph-err]). | A failure raises. When the order may have been placed, the error says to read the open orders and order history before placing it again. |
-| Cancel all | Ignores each cancel's result and always prints that all orders were cancelled (robin_stocks: [orders.py][rs-cancel]). robin_stocks_v2 also returns the orders it tried to cancel ([orders.py][v2-cancel]). | Cancels only `pending`, `unconfirmed` and `queued` orders, so `confirmed` and `partially_filled` orders stay open. Stock cancel-all covers the default account only ([client.py][ph-cancel]). | Cancels every order Robinhood still offers a cancel for, from the whole order history, in every account unless one is named. A failed cancel doesn't stop the rest; afterwards any failure, or an open order it couldn't name, raises `CancelAllError` with the orders cancelled and failed. |
+| Cancel all | Ignores each cancel's result and always prints that all orders were cancelled (robin_stocks: [orders.py][rs-cancel]). robin_stocks_v2 also returns the orders it tried to cancel ([orders.py][v2-cancel]). | Cancels only `pending`, `unconfirmed` and `queued` orders, so `confirmed` and `partially_filled` orders stay open. | Cancels every order Robinhood still offers a cancel for, from the whole order history, in the default account unless accounts are named. A failed cancel doesn't stop the rest; afterwards any failure, or an open order it couldn't name, raises `CancelAllError` with the orders cancelled and failed. |
 | Stored session | robin_stocks: a pickle under `~/.tokens/`, written with default permissions and read with `pickle.load`, so anyone who can write the file can run code in your process ([authentication.py][rs-session]). robin_stocks_v2: JSON under `~/.tokens/`, written with default permissions ([authentication.py][v2-session]). | JSON at `~/.pyhood/session.json`, written owner-only (`0600`) ([secure_files.py][ph-session]). | Written owner-only (`0600`) in a `0700` directory, through a temporary file replaced in one step. |
 | Bank transfer | Amount not checked. One POST with a fresh `ref_id`, not resent (robin_stocks: [account.py][rs-transfer]; robin_stocks_v2: [account.py][v2-transfer]). | Amount not checked, and rounded to 2 decimals. Sent with no request id, and up to 3 times after a timeout or failed send ([client.py][ph-transfer]). The command-line tool refuses an amount that isn't positive or has more than 2 decimals. | Amount must be above zero with at most 2 decimals, and is never rounded. An IRA or an account the listing doesn't show is refused. One POST with a fresh `ref_id`. |
 
@@ -94,8 +94,8 @@ or below the user's value threshold without asking. Its default time in force is
 ### greenrobin-stocks 4.0.0
 
 - `float` is refused for every number sent; the error says to pass a `str` or `Decimal`.
-- With no account number, an order goes to the account Robinhood marks as the default. No default,
-  or more than one, raises `DefaultAccountError`.
+- With no account number, every method that takes one reads or acts on the default account: the
+  one Robinhood marks, or the only listed account. No default, or more than one, raises `DefaultAccountError`.
 - An option record whose id doesn't match the one asked for is refused. A buy marked `credit` or a
   sell marked `debit` is refused.
 - A trailing stop that would trigger at once is refused.
@@ -182,7 +182,6 @@ The code doesn't settle these for any library:
 [ph-6]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/crypto/client.py#L369-L370
 [ph-7]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/client.py#L1729-L1730
 [ph-err]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/client.py#L1780-L1797
-[ph-cancel]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/client.py#L2404
 [ph-session]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/secure_files.py#L30-L45
 [ph-transfer]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/client.py#L937-L960
 [ph-cli-positive]: https://github.com/jamestford/pyhood/blob/a9eead5d1d9c971c0eded24d1b4c564c6c37ef0e/pyhood/onboarding.py#L1249-L1258

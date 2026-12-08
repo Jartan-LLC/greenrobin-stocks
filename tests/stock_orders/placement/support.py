@@ -116,12 +116,6 @@ def answer_listing(http: HttpMock, accounts: list[dict[str, Any]] | None = None)
     )
 
 
-def answer_account(http: HttpMock, number: str) -> None:
-    """Answer one account's record read, for one of the listing's numbers."""
-    record = next(entry for entry in entries() if entry["account_number"] == number)
-    http.get(f"{ACCOUNTS_URL}{number}/", json=record)
-
-
 def answer_instrument(http: HttpMock, symbol: str = SYMBOL, *, tick: str | None = None) -> None:
     """Answer the instrument read for ``symbol``."""
     http.get(INSTRUMENTS, query={"symbol": symbol}, json=page(instrument(symbol, tick=tick)))
@@ -139,19 +133,17 @@ def answer_post(http: HttpMock, **reply: Any) -> None:
 
 def answer_placement(
     http: HttpMock,
+    accounts: list[dict[str, Any]] | None = None,
+    /,
     *,
-    account: str | None = None,
     tick: str | None = None,
     **prices: str | None,
 ) -> None:
     """Answer every read and the POST of one placement of ``SYMBOL``.
 
-    The account read is the listing, the default listed last, or ``account``'s record.
+    The account read is the listing, of ``accounts`` or with the default listed last.
     """
-    if account is None:
-        answer_listing(http)
-    else:
-        answer_account(http, account)
+    answer_listing(http, accounts)
     answer_instrument(http, tick=tick)
     answer_quote(http, **prices)
     answer_post(http)
@@ -163,10 +155,6 @@ def instrument_request(symbol: str = SYMBOL) -> Request:
 
 def quote_request(symbol: str = SYMBOL) -> Request:
     return ("GET", QUOTES, {"symbols": symbol})
-
-
-def account_request(number: str) -> Request:
-    return ("GET", f"{ACCOUNTS_URL}{number}/", {})
 
 
 PLACEMENT_REQUESTS: list[Request] = [

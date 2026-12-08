@@ -9,7 +9,7 @@ and the messages are copied as literals, so a test pins their text.
 import asyncio
 import json
 import logging
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
@@ -173,19 +173,24 @@ def notes(error: BaseException) -> list[str]:
 
 def cancel_once_sent(
     call: Callable[[AsyncClient], Coroutine[Any, Any, object]],
+    answered: Mapping[str, object] | None = None,
 ) -> tuple[asyncio.CancelledError, list[httpx2.Request]]:
-    """Cancel ``call`` on a logged-in ``AsyncClient`` once its first request is sent.
+    """Cancel ``call`` on a logged-in ``AsyncClient`` once a request ``answered`` lacks is sent.
 
-    The request is never answered. Returns the ``CancelledError`` the call raised and
-    every request it sent.
+    ``answered`` maps a URL, with its query, to the JSON a request of it is answered with;
+    the first request of any other URL is never answered. Returns the ``CancelledError`` the
+    call raised and every request it sent.
     """
     received: list[httpx2.Request] = []
+    replies = answered or {}
 
     async def main() -> asyncio.CancelledError:
         sending = asyncio.Event()
 
         async def handler(request: httpx2.Request) -> httpx2.Response:
             received.append(request)
+            if str(request.url) in replies:
+                return httpx2.Response(200, json=replies[str(request.url)])
             sending.set()
             await asyncio.Event().wait()
             raise AssertionError("the request is never answered")

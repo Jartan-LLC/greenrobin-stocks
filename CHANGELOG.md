@@ -103,11 +103,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     `trail_type` required.
 - `account_number` on `build_holdings`, `deposit_funds_to_robinhood_account`,
   `download_all_documents`, `export_completed_option_orders`, `find_stock_orders`,
-  `get_all_positions`, `get_day_trades`, `get_dividends`, `get_documents`,
+  `get_all_positions`, `get_day_trades`, `get_dividends`, `get_documents`, `get_events`,
   `get_historical_portfolio`, `get_total_dividends`, `order_buy_trailing_stop`,
-  `order_sell_trailing_stop` and `withdraw_funds_to_bank_account`. A transfer given
-  `account_number` refuses an IRA, an account whose type Robinhood doesn't send and a number
-  the account listing doesn't hold, before anything is sent.
+  `order_sell_trailing_stop` and `withdraw_funds_to_bank_account`. Given none, each reads or acts
+  on the default account, as the Breaking entries under Changed say.
 - `Account.is_ira`: `True` for a Traditional or Roth IRA, `False` for any other account,
   `None` when Robinhood sends no type (#82).
 - The option methods (`get_chains`, `find_tradable_options`, `get_option_instrument_data`,
@@ -227,8 +226,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   renewed the session (#45). When a stock, option or crypto order method raises a
   `RequestFailedError` other than a `RequestRefusedError` with a 4xx `status` or none, the order
   may have been placed: read the open orders and the recent order history
-  (`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`) before placing it
-  again, since an order that filled is no longer open. For a deposit or withdrawal, read the
+  (`get_all_stock_orders` or `get_all_option_orders`, called with the `account_number` the order
+  was placed with, or `get_all_crypto_orders`) before placing it again, since an order that filled
+  is no longer open. For a deposit or withdrawal, read the
   bank transfers. A failure after the request was sent, other than a 4xx refusal, says so in a
   note (`__notes__`, printed with the traceback) or in its message. The migration guide's rule
   [look before sending an order or transfer again] gives the check as code.
@@ -274,12 +274,44 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   with `store_session=False` keeps its session in memory and leaves any session file as it is,
   where 3.4.0's `login(store_session=False)` deleted it. The [authentication guide] gives the
   rest of the session file's rules.
-- Breaking: a method that acts on one account and is given no `account_number` acts on the
-  account Robinhood marks as the default, instead of the first listed account, and raises
-  `DefaultAccountError` when none or several are marked (#38). Positions and dividends read
-  without an `account_number` cover every account; with one, that account only.
-  `build_user_profile` and `build_holdings` measure one account (the given or the default)
-  against its own portfolio, cash and dividends.
+- Breaking: every method that takes `account_number`, given none, reads or acts on the default
+  account, the account Robinhood marks as the default (#38). `build_user_profile` and
+  `build_holdings` measure one account (the given or the default) against its own portfolio, cash
+  and dividends.
+  - With no `account_number` and only one listed account, that account is used whether or not
+    Robinhood marks it as the default. `DefaultAccountError` is still raised when no account is
+    listed, or when several are listed and none or several of them are marked.
+  - Given none, robin_stocks 3.4.0's stock and option order methods, `load_account_profile`,
+    `get_day_trades` and `get_historical_portfolio` used the first listed account
+    (`order_option_credit_spread` and `order_option_debit_spread` passed their time in force as the
+    account number), and `load_portfolio_profile` the first listed portfolio; `build_user_profile`
+    and `build_holdings` combined that portfolio with the first listed account's cash, and read
+    dividends, and `build_holdings` open positions, with no account filter.
+- Breaking: the list reads, exports and cancel-alls, given no `account_number`, cover the default
+  account only, and take a list, tuple or other sequence of numbers to cover exactly those accounts:
+  `get_all_positions`, `get_open_stock_positions`, `get_all_stock_orders`, `find_stock_orders`,
+  `get_all_open_stock_orders`, `get_all_option_orders`, `get_all_open_option_orders`,
+  `get_all_option_positions`, `get_open_option_positions`, `get_aggregate_positions`,
+  `get_aggregate_open_positions`, `get_dividends`, `get_total_dividends`, `get_documents`,
+  `get_events`, `export_completed_stock_orders`, `export_completed_option_orders`,
+  `download_all_documents`, `cancel_all_stock_orders` and `cancel_all_option_orders`.
+  - Given none, robin_stocks 3.4.0 sent no account filter on these reads; its `get_all_positions`,
+    `find_stock_orders`, `get_dividends`, `get_total_dividends`, `get_documents`, `get_events`,
+    `export_completed_option_orders` and `download_all_documents` took no account at all.
+    Robinhood answered the unfiltered reads of open stock positions and of stock orders with the
+    default account's only; for the other reads this isn't known.
+  - `get_documents` and `download_all_documents` with no account now keep the default account's
+    documents only, and a document with no `account` is no longer returned.
+- Breaking: a given `account_number` the account listing doesn't hold raises `ValueError` once the
+  listing is read, before any request that uses the number, where Robinhood answered some reads
+  of such a number with a 404 (`RequestRefusedError`). A number is matched to the listing exactly,
+  else ignoring letter case; one with no exact match that matches two listed numbers differing
+  only in case raises `ValueError` too.
+- Breaking: `deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account` given no
+  `account_number` name the default account, where the request named none. After reading the
+  account listing, and before the transfer is sent, a transfer raises `ValueError` for an IRA, an
+  account whose type Robinhood doesn't send, or a number the listing doesn't hold; given no
+  `account_number`, it raises `DefaultAccountError` when the listing has no single default.
 - Breaking: `build_holdings` returns a dict of `Holding` models keyed by symbol, with
   unrounded `Decimal` values (#89). A delisted stock is kept, with `instrument_state`
   `"inactive"` and no market values, instead of being dropped. `percent_change` and
@@ -297,11 +329,32 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   even after a cancel raises `RequestFailedError`. When a cancel failed or an open order
   couldn't be cancelled, they raise `CancelAllError`, naming the ids cancelled
   (`cancelled_ids`) and failed (`failed_ids`) and counting the open orders left
-  (`uncancelled`): cancel those in the Robinhood app. Given an `account_number`,
-  `cancel_all_stock_orders` and `cancel_all_option_orders` raise `UnexpectedResponseError`
-  before any cancel when an open order is in another account or names none. A single cancel,
-  such as `cancel_stock_order`, returns `None` for an empty answer, else the order Robinhood
-  sends back.
+  (`uncancelled`): cancel those in the Robinhood app. Given no `account_number`,
+  `cancel_all_stock_orders` and `cancel_all_option_orders` cancel the default account's open
+  orders; given one number or a list, tuple or other sequence of them, exactly those accounts'. The
+  whole history of each account asked is read before the first cancel, and they raise
+  `UnexpectedResponseError` before any cancel when an open order is of an account not asked for, or
+  names none. A single cancel, such as `cancel_stock_order`, returns `None` for an empty answer,
+  else the order Robinhood sends back.
+- Breaking: a read of orders or positions (`get_all_stock_orders`, `find_stock_orders`,
+  `get_all_open_stock_orders`, `get_all_option_orders`, `get_all_open_option_orders`,
+  `get_all_positions`, `get_open_stock_positions`, `get_all_option_positions`,
+  `get_open_option_positions`, `get_aggregate_positions`, `get_aggregate_open_positions`) and the
+  two order exports raise `UnexpectedResponseError` when Robinhood answers a record of an account
+  not asked for, or one naming none; `build_holdings` raises it for a position of another account,
+  or one naming none. `get_dividends`, `get_total_dividends` and `build_user_profile`, and
+  `build_holdings` with `with_dividends=True`, raise it for a dividend of another account; a
+  dividend naming none still raises `UnreadableFieldError`. Each request's records are checked
+  against the accounts that request named, so a request answered with another asked account's
+  records raises too. `get_documents` and `download_all_documents` raise it for a document whose
+  `account` isn't empty and isn't an account URL.
+- Breaking: the stock and option order CSVs (`export_completed_stock_orders`,
+  `export_completed_option_orders`) end with an `account_number` column.
+- Breaking: `get_events` takes `account_number`: with none it keeps the default account's events,
+  where it returned whatever Robinhood answered; pass the accounts for more. It now needs a
+  logged-in client and raises `LoginRequiredError` without one (not a `RequestFailedError`, so
+  `except RequestFailedError` doesn't catch it), and raises `UnexpectedResponseError` for an
+  event whose `account` isn't an account URL.
 - Breaking: every stock and option order method defaults to `time_in_force="gfd"` (good for the
   day) instead of `"gtc"` (good till cancelled), as the fractional order methods already did. A
   stock or option order placed without `time_in_force` expires at the close: a stop-loss,

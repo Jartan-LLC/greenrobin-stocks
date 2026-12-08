@@ -16,15 +16,12 @@ from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from tests.accounts.holdings.support import (
     ABSENT,
     ACCOUNTS,
-    DIVIDENDS_READ,
     FUNDAMENTALS,
     INSTRUMENTS,
     LISTING,
     QUOTES,
     A,
     B,
-    account,
-    account_url,
     accounts,
     answer_account,
     answer_dividends,
@@ -38,6 +35,7 @@ from tests.accounts.holdings.support import (
     assert_no_error_reply,
     by_state,
     default_last,
+    dividends_read,
     edited,
     fundamentals_for,
     get,
@@ -204,22 +202,21 @@ def test_a_failed_instruments_page_raises_with_no_quotes_request(client: Client,
     assert sent(http)[-1] == get(INSTRUMENTS, **query, cursor="page2")
 
 
-# A given number reads that account's record, not the listing
+# A given number is built from its listing entry, with no account record read
 
 
-def test_a_given_number_reads_the_account_record_once_and_no_listing(
-    client: Client, http: HttpMock
-):
+def test_a_given_number_is_built_from_its_listing_entry(client: Client, http: HttpMock):
     records = instruments()
-    http.get(account_url(A), query={}, json=account(A))
-    answer_account(http, A, records, split=27)
+    answer_listing(http, accounts())
+    answer_account(http, B, records, split=27)
 
-    client.build_holdings(account_number=A)
+    holdings = client.build_holdings(account_number=B)
 
+    assert {held.account_number for held in holdings.values()} == {B}
     assert sent(http) == [
-        get(account_url(A)),
-        *positions_reads(A, pages=2),
-        portfolio_read(A),
+        LISTING,
+        *positions_reads(B, pages=2),
+        portfolio_read(B),
         *market_reads(records),
     ]
 
@@ -230,14 +227,13 @@ def test_an_account_without_a_url_has_its_holdings(client: Client, http: HttpMoc
     first, *rest = accounts()
     without_url = edited(first, url=None)
     answer_listing(http, [*rest, without_url])
-    http.get(account_url(A), query={}, json=without_url)
     answer_account(http, A, records, split=27)
 
     holdings = client.build_holdings(account_number=A if given else None)
 
     assert {held.account_number for held in holdings.values()} == {A}
     assert sent(http) == [
-        get(account_url(A)) if given else LISTING,
+        LISTING,
         *positions_reads(A, pages=2),
         portfolio_read(A),
         *market_reads(records),
@@ -341,8 +337,8 @@ def test_dividends_are_not_read_without_with_dividends(client: Client, http: Htt
     records = three()
     answer_listing(http, accounts())
     answer_account(http, A, records)
-    answer_dividends(http, [])
+    answer_dividends(http, A, [])
 
     client.build_holdings()
 
-    assert DIVIDENDS_READ not in sent(http)
+    assert dividends_read(A) not in sent(http)

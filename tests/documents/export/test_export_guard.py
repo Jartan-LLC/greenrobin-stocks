@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, LoginRequiredError, RequestRefusedError
-from tests.conftest import HttpMock
+from tests.conftest import API, HttpMock
 from tests.documents.export.support import (
     ACCOUNT,
     CRYPTO_ORDERS_URL,
@@ -18,6 +18,8 @@ from tests.documents.export.support import (
     OPTION_ORDERS_URL,
     ORDERS_URL,
     PAIRS_URL,
+    RECORDED_ACCOUNT,
+    answer_listing,
     btc_pair,
     crypto_order,
     files_under,
@@ -37,10 +39,12 @@ pytestmark = pytest.mark.unit
 
 
 def register_every_history(http: HttpMock) -> None:
-    """Answer each export's reads with one written order and what it needs."""
-    register_pages(http, ORDERS_URL, [stock_order(1)])
+    """Answer the listing, and each export's reads with one written order and what it needs."""
+    answer_listing(http)
+    default = {"account_numbers": RECORDED_ACCOUNT}
+    register_pages(http, ORDERS_URL, [stock_order(1)], query=default)
     register_instruments(http, [instrument_id(1)], [instrument_record(instrument_id(1), "AAA")])
-    register_pages(http, OPTION_ORDERS_URL, [option_order(1)])
+    register_pages(http, OPTION_ORDERS_URL, [option_order(1)], query=default)
     register_pages(http, CRYPTO_ORDERS_URL, [crypto_order(1)])
     register_pages(http, PAIRS_URL, [btc_pair()])
 
@@ -136,9 +140,14 @@ def test_the_write_runs_off_the_event_loop(  # noqa: PLR0913, PLR0917 -- pytest 
 def test_a_successful_export_leaks_no_account_number(
     client: Client, http: HttpMock, tmp_path: Path, export: Export
 ):
-    register_pages(http, ORDERS_URL, [stock_order(1)], query={"account_numbers": ACCOUNT})
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
+    stock_order_of_account = stock_order(1, account=f"{API}/accounts/{ACCOUNT}/")
+    register_pages(http, ORDERS_URL, [stock_order_of_account], query={"account_numbers": ACCOUNT})
     register_instruments(http, [instrument_id(1)], [instrument_record(instrument_id(1), "AAA")])
-    register_pages(http, OPTION_ORDERS_URL, [option_order(1)], query={"account_numbers": ACCOUNT})
+    option_order_of_account = option_order(1, account_number=ACCOUNT)
+    register_pages(
+        http, OPTION_ORDERS_URL, [option_order_of_account], query={"account_numbers": ACCOUNT}
+    )
 
     with leak_check(ACCOUNT) as check:
         export(client, tmp_path, account_number=ACCOUNT)
@@ -152,6 +161,7 @@ def test_a_successful_export_leaks_no_account_number(
 def test_a_failed_export_leaks_no_account_number(
     client: Client, http: HttpMock, tmp_path: Path, export: Export, url: str
 ):
+    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT)
     first = page([], f"{url}?account_numbers={ACCOUNT}&cursor=2")
     http.get(url, query={"account_numbers": ACCOUNT}, json=first)
     http.get(url, query={"account_numbers": ACCOUNT, "cursor": "2"}, status=500, body="synthetic")
@@ -197,7 +207,7 @@ def test_a_repeated_stock_export_reads_its_symbols_again(
     stock(client, tmp_path)
 
     calls = requested(http)
-    assert sum(call == f"GET {ORDERS_URL}" for call in calls) == 2
+    assert sum(call.startswith(f"GET {ORDERS_URL}?account_numbers=") for call in calls) == 2
     assert sum(call.startswith(f"GET {INSTRUMENTS_URL}?ids=") for call in calls) == 2
 
 

@@ -1,11 +1,12 @@
-"""Positions as models, every account or one; and ``read_open_positions`` for holdings.
+"""Positions as models, the default account's or the accounts given; and ``read_positions``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
-requests sent; ``read_open_positions`` runs through each client's ``_run``, so both drivers
-run it.
+requests sent: the account listing, then one read per account. ``read_positions``, the seam
+the holdings call, runs through each client's ``_run``, so both drivers run it.
 """
 
 import datetime
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
@@ -13,22 +14,35 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    DefaultAccountError,
     RequestRefusedError,
     StockPosition,
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._accounts._records import read_open_positions
+from greenrobin_stocks._accounts import _records
+from greenrobin_stocks._accounts._selection import AccountsAsked
 from tests.accounts.records.support import (
+    ABSENT,
     FIRST,
+    LETTERED,
+    LETTERED_LOWER,
+    LISTING_REQUEST,
+    NUMBERS,
     POSITIONS,
     SECOND,
+    THIRD,
+    accounts,
+    answer_listing,
     answer_pages,
     edited,
     get,
+    lettered,
+    marked,
     open_positions,
     page_link,
     positions,
+    renumbered,
     sent,
 )
 from tests.conftest import HttpMock
@@ -50,12 +64,26 @@ SHARES_FIELDS = (
     "shares_pending_from_options_events",
     "shares_available_for_closing_short_position",
 )
+# (the argument, built afresh for each case; the error; the start of its message)
 REFUSED = [
-    pytest.param("", ValueError, id="empty"),
-    pytest.param("../orders", ValueError, id="path"),
-    pytest.param("AB 12", ValueError, id="space"),
-    pytest.param(12345, TypeError, id="int"),
+    pytest.param(lambda: "", ValueError, "account_number must be ", id="empty"),
+    pytest.param(lambda: "../orders", ValueError, "account_number must be ", id="path"),
+    pytest.param(lambda: "AB 12", ValueError, "account_number must be ", id="space"),
+    pytest.param(lambda: 12345, TypeError, "account_number must be ", id="int"),
+    pytest.param(lambda: {FIRST}, TypeError, "account_number must be ", id="set"),
+    pytest.param(
+        lambda: (n for n in [FIRST]), TypeError, "account_number must be ", id="generator"
+    ),
+    pytest.param(list, ValueError, "account_number must name ", id="empty-list"),
+    pytest.param(lambda: [FIRST, 12], TypeError, "account_number[1] must be ", id="int-entry"),
+    pytest.param(
+        lambda: (FIRST, "../x"), ValueError, "account_number[1] must be ", id="malformed-entry"
+    ),
 ]
+NOT_ASKED = (
+    "Unexpected answer: GET https://api.robinhood.com/positions/: a position is of an account "
+    "not asked for, or names none"
+)
 # (method, the query every page request carries besides the number)
 READS = [
     pytest.param(("get_all_positions", NO_QUERY), id="all"),
@@ -68,9 +96,18 @@ def ids(result: list[StockPosition]) -> list[str | None]:
     return [position.instrument_id for position in result]
 
 
-def test_all_positions_read_every_position_with_no_query(client: Client, http: HttpMock):
+def answer_default(http: HttpMock, query: dict[str, str], *pages: list[dict[str, Any]]) -> None:
+    """Register the listing, ``FIRST`` the default, and ``FIRST``'s positions on ``pages``."""
+    answer_listing(http, accounts())
+    answer_pages(http, POSITIONS, *pages, **query, account_number=FIRST)
+
+
+# The default account, then the accounts given
+
+
+def test_all_positions_read_the_default_accounts_after_the_listing(client: Client, http: HttpMock):
     entries = positions()
-    answer_pages(http, POSITIONS, positions())
+    answer_default(http, NO_QUERY, positions())
 
     result = client.get_all_positions()
 
@@ -81,56 +118,223 @@ def test_all_positions_read_every_position_with_no_query(client: Client, http: H
         Decimal("1.55555555"),
         Decimal(0),
     ]
-    assert sent(http) == [get(POSITIONS)]
+    assert sent(http) == [LISTING_REQUEST, get(POSITIONS, account_number=FIRST)]
 
 
-def test_open_positions_send_nonzero_only(client: Client, http: HttpMock):
-    answer_pages(http, POSITIONS, open_positions(), **OPEN)
+def test_open_positions_send_nonzero_and_the_default(client: Client, http: HttpMock):
+    answer_default(http, OPEN, open_positions())
 
     result = client.get_open_stock_positions()
 
     assert len(result) == 1
     assert result[0].quantity == Decimal("1.55555555")
-    assert sent(http) == [get(POSITIONS, **OPEN)]
+    assert sent(http) == [LISTING_REQUEST, get(POSITIONS, **OPEN, account_number=FIRST)]
 
 
 @pytest.mark.parametrize("read", READS)
-def test_a_given_number_goes_on_every_page_request_with_no_listing(
+def test_a_given_number_goes_on_every_page_request_after_the_listing(
     client: Client, http: HttpMock, read: Read
 ):
     method, query = read
-    first, second, third = positions()
+    first, second, third = renumbered(positions(), SECOND)
+    answer_listing(http, accounts())
     answer_pages(http, POSITIONS, [first], [second, third], **query, account_number=SECOND)
 
     result = getattr(client, method)(account_number=SECOND)
 
     assert ids(result) == [entry["instrument_id"] for entry in (first, second, third)]
     assert sent(http) == [
+        LISTING_REQUEST,
         get(POSITIONS, **query, account_number=SECOND),
         get(POSITIONS, cursor="page2"),
     ]
 
 
 @pytest.mark.parametrize("read", READS)
-@pytest.mark.parametrize(("value", "error"), REFUSED)
-def test_a_refused_number_raises_and_sends_nothing(
+def test_a_list_reads_each_account_once_in_the_order_given(
+    client: Client, http: HttpMock, read: Read
+):
+    method, query = read
+    first, second, third = positions()
+    answer_listing(http, accounts())
+    answer_pages(http, POSITIONS, renumbered([first], THIRD), **query, account_number=THIRD)
+    answer_pages(http, POSITIONS, [second, third], **query, account_number=FIRST)
+
+    result = getattr(client, method)(account_number=[THIRD, FIRST, THIRD])
+
+    assert ids(result) == [entry["instrument_id"] for entry in (first, second, third)]
+    assert [position.account_number for position in result] == [THIRD, FIRST, FIRST]
+    assert sent(http) == [
+        LISTING_REQUEST,
+        get(POSITIONS, **query, account_number=THIRD),
+        get(POSITIONS, **query, account_number=FIRST),
+    ]
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize("given", [SECOND, [SECOND], (SECOND,)], ids=["str", "list", "tuple"])
+def test_a_number_and_a_one_element_sequence_send_the_same_requests(
+    client: Client, http: HttpMock, read: Read, given: object
+):
+    method, query = read
+    answer_listing(http, accounts())
+    answer_pages(http, POSITIONS, renumbered(positions(), SECOND), **query, account_number=SECOND)
+
+    assert len(getattr(client, method)(account_number=given)) == len(positions())
+    assert sent(http) == [LISTING_REQUEST, get(POSITIONS, **query, account_number=SECOND)]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_a_number_in_another_letter_case_is_read_in_the_listings_spelling(
+    client: Client, http: HttpMock, read: Read
+):
+    method, query = read
+    answer_listing(http, lettered())
+    held = renumbered(positions(), LETTERED_LOWER)
+    answer_pages(http, POSITIONS, held, **query, account_number=LETTERED)
+
+    result = getattr(client, method)(account_number=LETTERED_LOWER)
+
+    assert ids(result) == [entry["instrument_id"] for entry in held]
+    assert sent(http) == [LISTING_REQUEST, get(POSITIONS, **query, account_number=LETTERED)]
+
+
+# Refusals: the argument's form before anything is sent, the listing's before any position
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(("value", "error", "message"), REFUSED)
+def test_a_refused_argument_raises_and_sends_nothing(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
     client: Client,
     http: HttpMock,
     read: Read,
-    value: Any,
+    value: Callable[[], object],
     error: type[Exception],
+    message: str,
 ):
     method, _ = read
 
-    with pytest.raises(error, match=r"^account_number must be "):
-        getattr(client, method)(account_number=value)
+    with pytest.raises(error) as raised:
+        getattr(client, method)(account_number=value())
 
+    assert str(raised.value).startswith(message)
     assert http.calls == []
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(
+    ("given", "name"),
+    [
+        pytest.param("900000009", "account_number", id="str"),
+        pytest.param([FIRST, "900000009"], "account_number[1]", id="list"),
+    ],
+)
+def test_an_unlisted_number_raises_naming_it_after_the_listing_only(
+    client: Client, http: HttpMock, read: Read, given: object, name: str
+):
+    answer_listing(http, accounts())
+
+    with pytest.raises(ValueError, match=r"isn't one of the accounts") as raised:
+        getattr(client, read[0])(account_number=given)
+
+    assert str(raised.value).startswith(f"{name} isn't one of the accounts")
+    for number in (*NUMBERS, "900000009"):
+        assert number not in str(raised.value)
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(
+    "markers",
+    [pytest.param((False, False, False), id="none"), pytest.param((True, True, False), id="two")],
+)
+def test_no_single_default_raises_after_the_listing_only(
+    client: Client, http: HttpMock, read: Read, markers: tuple[bool, ...]
+):
+    answer_listing(http, marked(*markers))
+
+    with pytest.raises(DefaultAccountError):
+        getattr(client, read[0])()
+
+    assert sent(http) == [LISTING_REQUEST]
+
+
+# A position of an account not asked for, or naming none, raises
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(
+    ("number", "given"),
+    [
+        pytest.param(SECOND, None, id="default-asked"),
+        pytest.param(THIRD, [FIRST, SECOND], id="list-asked"),
+        pytest.param(ABSENT, None, id="absent"),
+        pytest.param(None, [FIRST], id="null"),
+        pytest.param("", None, id="empty"),
+    ],
+)
+def test_a_position_of_an_account_not_asked_for_or_naming_none_raises(
+    client: Client, http: HttpMock, read: Read, number: object, given: object
+):
+    method, query = read
+    first, second, third = positions()
+    stray = edited(second, account_number=number)
+    answer_listing(http, accounts())
+    answer_pages(http, POSITIONS, [first, stray, third], **query, account_number=FIRST)
+    answer_pages(http, POSITIONS, [], **query, account_number=SECOND)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        getattr(client, method)(account_number=given)
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.status is None
+    assert raised.value.body == stray
+    assert sent(http) == [LISTING_REQUEST, get(POSITIONS, **query, account_number=FIRST)]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_two_reads_answered_with_the_same_positions_raise_and_never_return_them_twice(
+    client: Client, http: HttpMock, read: Read
+):
+    # GIVEN Robinhood ignoring the filter: both accounts' reads answer FIRST's positions
+    method, query = read
+    answer_listing(http, accounts())
+    answer_pages(http, POSITIONS, positions(), **query, account_number=FIRST)
+    answer_pages(http, POSITIONS, positions(), **query, account_number=SECOND)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        getattr(client, method)(account_number=[FIRST, SECOND])
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.body == positions()[0]
+    assert sent(http) == [
+        LISTING_REQUEST,
+        get(POSITIONS, **query, account_number=FIRST),
+        get(POSITIONS, **query, account_number=SECOND),
+    ]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_a_failure_reading_the_second_account_raises_with_no_partial_list(
+    client: Client, http: HttpMock, read: Read
+):
+    method, query = read
+    answer_listing(http, accounts())
+    answer_pages(http, POSITIONS, positions(), **query, account_number=FIRST)
+    http.get(POSITIONS, query={**query, "account_number": SECOND}, status=500, json={})
+
+    with pytest.raises(RequestRefusedError):
+        getattr(client, method)(account_number=[FIRST, SECOND])
+
+    assert sent(http)[-1] == get(POSITIONS, **query, account_number=SECOND)
+
+
+# The model
 
 
 def test_the_non_zero_position_reads_its_kinds(client: Client, http: HttpMock):
     entry = positions()[1]
-    answer_pages(http, POSITIONS, positions())
+    answer_default(http, NO_QUERY, positions())
 
     position = client.get_all_positions()[1]
 
@@ -174,9 +378,7 @@ def test_the_non_zero_position_reads_its_kinds(client: Client, http: HttpMock):
 def test_the_average_cost_reason_reads_as_the_list_sent(
     client: Client, http: HttpMock, reason: list[str] | None
 ):
-    answer_pages(
-        http, POSITIONS, [edited(open_positions()[0], avg_cost_affected_reason=reason)], **OPEN
-    )
+    answer_default(http, OPEN, [edited(open_positions()[0], avg_cost_affected_reason=reason)])
 
     result = client.get_open_stock_positions()
 
@@ -186,7 +388,7 @@ def test_the_average_cost_reason_reads_as_the_list_sent(
 def test_a_page_with_one_listed_reason_returns_every_position(client: Client, http: HttpMock):
     first, second, third = positions()
     edited(second, avg_cost_affected=True, avg_cost_affected_reason=["made-up reason"])
-    answer_pages(http, POSITIONS, [first, second, third], **OPEN)
+    answer_default(http, OPEN, [first, second, third])
 
     result = client.get_open_stock_positions()
 
@@ -212,9 +414,7 @@ def test_a_page_with_one_listed_reason_returns_every_position(client: Client, ht
 def test_an_average_cost_reason_not_a_list_of_strings_raises(
     client: Client, http: HttpMock, reason: object
 ):
-    answer_pages(
-        http, POSITIONS, [edited(open_positions()[0], avg_cost_affected_reason=reason)], **OPEN
-    )
+    answer_default(http, OPEN, [edited(open_positions()[0], avg_cost_affected_reason=reason)])
 
     with pytest.raises(UnreadableFieldError) as raised:
         client.get_open_stock_positions()
@@ -224,16 +424,23 @@ def test_an_average_cost_reason_not_a_list_of_strings_raises(
     )
 
 
+# Pages
+
+
 @pytest.mark.parametrize("read", READS)
 def test_two_pages_give_both_pages_positions_in_order(client: Client, http: HttpMock, read: Read):
     method, query = read
     first, second, third = positions()
-    answer_pages(http, POSITIONS, [first, second], [third], **query)
+    answer_default(http, query, [first, second], [third])
 
     result = getattr(client, method)()
 
     assert ids(result) == [entry["instrument_id"] for entry in (first, second, third)]
-    assert sent(http) == [get(POSITIONS, **query), get(POSITIONS, cursor="page2")]
+    assert sent(http) == [
+        LISTING_REQUEST,
+        get(POSITIONS, **query, account_number=FIRST),
+        get(POSITIONS, cursor="page2"),
+    ]
 
 
 @pytest.mark.parametrize("read", READS)
@@ -252,40 +459,37 @@ def test_a_bad_second_page_raises_with_no_partial_list(
     error: type[Exception],
 ):
     method, query = read
-    http.get(POSITIONS, query=query, json={"next": page_link(POSITIONS), "results": positions()})
+    answer_listing(http, accounts())
+    http.get(
+        POSITIONS,
+        query={**query, "account_number": FIRST},
+        json={"next": page_link(POSITIONS), "results": positions()},
+    )
     http.get(page_link(POSITIONS), **second_page)
 
     with pytest.raises(error):
         getattr(client, method)()
 
-    assert len(http.calls) == 2
+    assert len(http.calls) == 3
 
 
 @pytest.mark.parametrize("read", READS)
 def test_an_empty_results_gives_an_empty_list(client: Client, http: HttpMock, read: Read):
     method, query = read
-    answer_pages(http, POSITIONS, [], **query)
+    answer_default(http, query, [])
 
     assert getattr(client, method)() == []
 
 
-# read_open_positions, the holdings routine, on both drivers
+# read_positions, the seam the holdings call, on both drivers
 
 
-def test_read_open_positions_reads_every_account_with_nonzero(client: Client, http: HttpMock):
-    answer_pages(http, POSITIONS, open_positions(), **OPEN)
-
-    result = client._run(read_open_positions(client._state))
-
-    assert [position.quantity for position in result] == [Decimal("1.55555555")]
-    assert sent(http) == [get(POSITIONS, **OPEN)]
-
-
-def test_read_open_positions_reads_one_account_every_page(client: Client, http: HttpMock):
+def test_read_positions_reads_each_account_asked_every_page(client: Client, http: HttpMock):
     first, second, _ = positions()
     answer_pages(http, POSITIONS, [first], [second], **OPEN, account_number=FIRST)
+    asked = AccountsAsked(asked=(FIRST,), listed=())
 
-    result = client._run(read_open_positions(client._state, FIRST))
+    result = client._run(_records.read_positions(client._state, asked, open_only=True))
 
     assert ids(result) == [first["instrument_id"], second["instrument_id"]]
     assert sent(http) == [
@@ -294,21 +498,34 @@ def test_read_open_positions_reads_one_account_every_page(client: Client, http: 
     ]
 
 
-def test_read_open_positions_raises_on_a_failed_page_with_no_list(client: Client, http: HttpMock):
+@pytest.mark.parametrize(
+    ("listed", "kept"),
+    [pytest.param((), False, id="exact"), pytest.param((*NUMBERS, LETTERED), True, id="listed")],
+)
+def test_read_positions_matches_another_letter_case_only_against_a_listing(
+    client: Client, http: HttpMock, listed: tuple[str, ...], kept: bool
+):
+    entry = edited(open_positions()[0], account_number=LETTERED_LOWER)
+    answer_pages(http, POSITIONS, [entry], **OPEN, account_number=LETTERED)
+    asked = AccountsAsked(asked=(LETTERED,), listed=listed)
+
+    run = _records.read_positions(client._state, asked, open_only=True)
+
+    if kept:
+        assert [position.raw for position in client._run(run)] == [entry]
+    else:
+        with pytest.raises(UnexpectedResponseError, match="a position is of an account"):
+            client._run(run)
+
+
+def test_read_positions_raises_on_a_failed_page_with_no_list(client: Client, http: HttpMock):
     http.get(
-        POSITIONS, query=OPEN, json={"next": page_link(POSITIONS), "results": open_positions()}
+        POSITIONS,
+        query={**OPEN, "account_number": FIRST},
+        json={"next": page_link(POSITIONS), "results": open_positions()},
     )
     http.get(page_link(POSITIONS), status=500, json={})
+    asked = AccountsAsked(asked=(FIRST,), listed=())
 
     with pytest.raises(RequestRefusedError):
-        client._run(read_open_positions(client._state))
-
-
-@pytest.mark.parametrize(("value", "error"), REFUSED)
-def test_read_open_positions_refuses_a_bad_number_before_any_request(
-    client: Client, http: HttpMock, value: Any, error: type[Exception]
-):
-    with pytest.raises(error, match=r"^account_number must be "):
-        client._run(read_open_positions(client._state, value))
-
-    assert http.calls == []
+        client._run(_records.read_positions(client._state, asked, open_only=True))

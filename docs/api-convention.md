@@ -230,27 +230,31 @@ needs no argument. Keyword-only settings can grow without breaking a call (A-2).
 
 **Mark:** Checked — constrains parameter kind, parameter default
 
-### A-4 Every stock and option order method takes account_number
+### A-4 Every account method takes account_number, and no account_number means the default
 
-A method named `order`, or whose name starts with `order_` and doesn't contain `crypto`, has a
-keyword-only parameter `account_number` whose default is `None`. With `None`, the client chooses
-the account, as the method's reference entry says. The crypto order methods take no
-`account_number`.
+Every method that reads or acts on one of the login's brokerage accounts has a keyword-only
+`account_number` whose default is `None`. `None` means the account Robinhood marks as the
+default, or the only listed account. When the listing holds none, or several and marks none or
+several of them, the method raises `DefaultAccountError` before the request it guards: a read of
+the account's records, an order, a cancel or a transfer. A method whose result is a collection of
+records (a list read, a total, an export, a cancel-all) also takes a list, tuple or other sequence
+of numbers and covers exactly those accounts; a method whose result is one account's record or one
+action takes one number. A given number is checked against the account listing before the request it
+guards. Exceptions (the API reference's signatures show which methods take `account_number`): a
+few reads, such as `get_margin_calls` and `get_bank_transfers`, take none and read what Robinhood
+answers; a method that names one record by its id or URL, such as
+`cancel_stock_order` or `download_document`, acts on that record; `build_all_holdings` reads every
+listed account, and `get_all_accounts` the listing itself; the methods of product accounts (crypto,
+the Crypto Trading API, futures, event contracts) take no `account_number`.
 
-The two transfer methods, `deposit_funds_to_robinhood_account` and
-`withdraw_funds_to_bank_account`, are outside A-4 and the checker doesn't apply it to them. They
-take a keyword-only `account_number` too, default `None`; with `None`, the request names no
-account.
+**Applies to:** a public method with an `account_number` parameter, and a method named `order`, or
+whose name starts with `order_` and doesn't contain `crypto`.
 
-**Applies to:** a method named `order`, or whose name starts with `order_` and doesn't contain
-`crypto`.
+**Reason:** one meaning of `None` in the whole library, so a caller who leaves out
+`account_number` knows which account any method uses without reading its docstring; a caller who
+wants more accounts names them.
 
-**Reason:** a caller with several accounts must be able to place every kind of stock and option
-order in any of them. Crypto orders go to the one crypto account, which needs no account number:
-the login's, or for the `crypto_api` methods, the API key's. A keyword-only parameter added later
-breaks no call.
-
-**Mark:** Checked — constrains parameter name, parameter kind, parameter default
+**Mark:** Checked — constrains parameter name, parameter kind, parameter default, parameter annotation
 
 ### A-5 A day refuses a datetime, and a point in time needs a time zone
 

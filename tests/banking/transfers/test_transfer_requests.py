@@ -1,8 +1,9 @@
-"""Deposits and withdrawals send 3.4.16's request and return a transfer.
+"""Deposits and withdrawals send 3.4.16's request, naming the default, and return a transfer.
 
-A valid transfer sends one form-encoded POST to ``ach/transfers/`` holding exactly the
-four fields 3.4.16 sent, the amount as the numeric-input rule's plain string, and returns
-the record Robinhood sends back as a ``BankTransfer``, or ``None`` when it sends none.
+A valid transfer without ``account_number`` reads the account listing, then sends one
+form-encoded POST to ``ach/transfers/`` holding the four fields 3.4.16 sent and the default
+account's number as ``account_id``, the amount as the numeric-input rule's plain string, and
+returns the record Robinhood sends back as a ``BankTransfer``, or ``None`` when it sends none.
 Every request is answered by the suite mock, which fails any unmocked one.
 """
 
@@ -12,6 +13,7 @@ from decimal import Decimal
 import pytest
 
 from greenrobin_stocks import BankTransfer, Client
+from tests.banking.transfers.listing import INDIVIDUAL_NUMBER, register_listing, the_post
 from tests.banking.transfers.support import (
     ACCEPTED,
     RELATIONSHIP_URL,
@@ -19,7 +21,6 @@ from tests.banking.transfers.support import (
     TRANSFERS,
     TRANSFERS_URL,
     form,
-    only_call,
     transfer,
     transfer_reply,
 )
@@ -28,21 +29,26 @@ from tests.conftest import UUID, HttpMock
 pytestmark = pytest.mark.unit
 
 
+@pytest.fixture(autouse=True)
+def listing(http: HttpMock) -> None:
+    """Every transfer here names the default account, which the listing gives."""
+    register_listing(http)
+
+
 @pytest.mark.parametrize(("name", "direction"), TRANSFERS)
-def test_a_transfer_sends_one_form_post_with_exactly_the_four_fields(
+def test_a_transfer_sends_one_form_post_with_the_four_fields_and_the_default_account(
     client: Client, http: HttpMock, name: str, direction: str
 ):
     http.post(TRANSFERS_URL, json=transfer_reply())
 
     transfer(client, name, RELATIONSHIP_URL, "100")
 
-    call = only_call(http)
-    assert call.request.method == "POST"
-    assert str(call.request.url) == TRANSFERS_URL
+    call = the_post(http)
     assert call.request.url.query == b""
     assert call.request.headers["Content-Type"] == "application/x-www-form-urlencoded"
     body = form(call)
-    assert sorted(body) == ["ach_relationship", "amount", "direction", "ref_id"]
+    assert sorted(body) == ["account_id", "ach_relationship", "amount", "direction", "ref_id"]
+    assert body["account_id"] == INDIVIDUAL_NUMBER
     assert body["amount"] == "100"
     assert body["direction"] == direction
     assert body["ach_relationship"] == RELATIONSHIP_URL
@@ -56,7 +62,7 @@ def test_two_transfers_send_different_ref_ids(client: Client, http: HttpMock, na
     transfer(client, name, RELATIONSHIP_URL, "100")
     transfer(client, name, RELATIONSHIP_URL, "100")
 
-    first, second = (form(call)["ref_id"] for call in http.calls)
+    first, second = (form(call)["ref_id"] for call in http.calls if call.request.method == "POST")
     assert first != second
 
 
@@ -121,7 +127,7 @@ def test_a_transfer_answered_with_no_record_returns_none(
 
     assert transfer(client, name, RELATIONSHIP_URL, "100") is None
 
-    only_call(http)
+    the_post(http)
 
 
 @pytest.mark.parametrize(("amount", "expected"), ACCEPTED, ids=[e for _, e in ACCEPTED])
@@ -133,7 +139,7 @@ def test_an_accepted_amount_is_sent_as_its_plain_string(
 
     transfer(client, name, RELATIONSHIP_URL, amount)
 
-    assert form(only_call(http))["amount"] == expected
+    assert form(the_post(http))["amount"] == expected
 
 
 @pytest.mark.parametrize(("amount", "expected"), ACCEPTED, ids=[e for _, e in ACCEPTED])
@@ -149,7 +155,7 @@ def test_an_accepted_amount_is_sent_the_same_under_a_small_caller_context(
         assert (context.prec, context.rounding) == (3, decimal.ROUND_FLOOR)
         assert not any(context.flags.values())
 
-    assert form(only_call(http))["amount"] == expected
+    assert form(the_post(http))["amount"] == expected
 
 
 # No upper bound
@@ -161,4 +167,4 @@ def test_a_large_amount_is_sent_unchanged(client: Client, http: HttpMock, name: 
 
     transfer(client, name, RELATIONSHIP_URL, "1000000000.00")
 
-    assert form(only_call(http))["amount"] == "1000000000.00"
+    assert form(the_post(http))["amount"] == "1000000000.00"

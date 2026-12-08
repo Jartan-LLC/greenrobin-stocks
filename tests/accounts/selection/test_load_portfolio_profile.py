@@ -14,26 +14,32 @@ from greenrobin_stocks import (
     Client,
     DefaultAccountError,
     Portfolio,
-    RequestRefusedError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 )
 from tests.accounts.selection.support import (
+    ACCOUNTS,
     DEFAULT,
     LISTING_REQUEST,
     PORTFOLIOS,
     SECOND,
-    THIRD,
     URLS,
     answer_listing,
     default_last,
+    entries,
     marked,
     portfolio,
     portfolio_request,
+    renumbered,
     sent,
 )
 from tests.conftest import HttpMock
 
 pytestmark = pytest.mark.unit
+
+# A listed number holding letters, and the same number in lower case.
+LETTERED = "5QR00002"
+LETTERED_LOWER = "5qr00002"
 
 PORTFOLIO_NUMBER_FIELDS = (
     "market_value",
@@ -147,24 +153,39 @@ def test_an_unconvertible_amount_raises_naming_portfolio_and_the_field(
 # The account asked for
 
 
-def test_a_given_number_reads_that_portfolio_alone(client: Client, http: HttpMock):
-    record = {**portfolio(), "account": URLS[1], "url": f"{PORTFOLIOS}{SECOND}/"}
-    answer_portfolio(http, SECOND, json=record)
+@pytest.mark.parametrize("given", [LETTERED, LETTERED_LOWER], ids=["as-listed", "other-case"])
+def test_a_given_number_reads_the_listing_then_that_portfolio_in_the_listings_spelling(
+    client: Client, http: HttpMock, given: str
+):
+    first, second, third = entries()
+    answer_listing(http, [first, renumbered(second, LETTERED), third])
+    record = {**portfolio(), "account": f"{ACCOUNTS}{LETTERED}/", "url": f"{PORTFOLIOS}{LETTERED}/"}
+    answer_portfolio(http, LETTERED, json=record)
 
-    result = client.load_portfolio_profile(account_number=SECOND)
+    result = client.load_portfolio_profile(account_number=given)
 
-    assert result.account == URLS[1]
-    assert sent(http) == [portfolio_request(SECOND)]
+    assert result.account == f"{ACCOUNTS}{LETTERED}/"
+    assert sent(http) == [LISTING_REQUEST, portfolio_request(LETTERED)]
 
 
-def test_a_number_robinhood_answers_404_for_raises_its_status(client: Client, http: HttpMock):
-    answer_portfolio(http, THIRD, status=404, json={"detail": "Not found."})
+def test_an_unlisted_number_raises_value_error_with_no_portfolio_request(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, entries())
 
-    with pytest.raises(RequestRefusedError) as raised:
-        client.load_portfolio_profile(account_number=THIRD)
+    with pytest.raises(ValueError, match=r"^account_number isn't one of the accounts"):
+        client.load_portfolio_profile(account_number="900000009")
 
-    assert raised.value.status == 404
-    assert sent(http) == [portfolio_request(THIRD)]
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_a_malformed_listing_page_raises_with_no_portfolio_request(client: Client, http: HttpMock):
+    answer_listing(http, json={"next": None, "results": {}})
+
+    with pytest.raises(UnexpectedResponseError):
+        client.load_portfolio_profile(account_number=SECOND)
+
+    assert sent(http) == [LISTING_REQUEST]
 
 
 @pytest.mark.parametrize(

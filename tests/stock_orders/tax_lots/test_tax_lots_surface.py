@@ -23,6 +23,7 @@ from greenrobin_stocks import (
     LoginRequiredError,
     RequestFailedError,
     StockOrder,
+    UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
 )
@@ -33,7 +34,13 @@ from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import entries, raised
+from tests.docstring_raises import (
+    PLACEMENT_UNEXPECTED_RESPONSE,
+    PLACEMENT_UNLISTED_NUMBER,
+    PLACEMENT_UNREADABLE_FIELD,
+    entries,
+    raised,
+)
 from tests.harness import HarnessRun
 from tests.stock_orders.tax_lots.support import LOTS, SYMBOL, WHOLE_LOTS, answer_sale
 
@@ -143,8 +150,9 @@ DAY_ORDER_EXPIRY = [
 MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
-    "The recent order history is get_all_stock_orders; an order that filled is no longer open, "
-    "so the open orders alone won't show it.",
+    "The recent order history is get_all_stock_orders, called with the account_number the order "
+    "was placed with; an order that filled is no longer open, so the open orders alone won't "
+    "show it.",
 ]
 
 # Each Raises entry refused before the order is sent, with the sentence saying so.
@@ -155,6 +163,7 @@ REFUSED_BEFORE_SENDING = {
     "DefaultAccountError": "; no order is sent.",
     "UnknownSymbolError": "; no order is sent.",
     "IncompleteResponseError": "; no order is sent.",
+    "UnexpectedResponseError": "; no order is sent.",
     "UnreadableFieldError": "; no order is sent.",
 }
 
@@ -185,6 +194,7 @@ def test_the_raises_section_names_each_error_a_tax_lot_sell_raises(cls: type):
         UnknownSymbolError,
         IncompleteResponseError,
         RequestFailedError,
+        UnexpectedResponseError,
         UnreadableFieldError,
     }
 
@@ -195,6 +205,15 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type):
 
     for entry, sentence in REFUSED_BEFORE_SENDING.items():
         assert sentence in found[entry], entry
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_docstring_states_the_account_entries(cls: type):
+    found = entries(getattr(cls, NAME))
+
+    assert found["ValueError"].endswith(PLACEMENT_UNLISTED_NUMBER)
+    assert found["UnexpectedResponseError"] == PLACEMENT_UNEXPECTED_RESPONSE
+    assert found["UnreadableFieldError"] == PLACEMENT_UNREADABLE_FIELD
 
 
 SPHINX = pytest.mark.skipif(

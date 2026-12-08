@@ -15,7 +15,7 @@ class MarginCall(Model):
 
 
 def read_margin_calls(state: ClientState, symbol: str | None) -> Routine[list[MarginCall]]:
-    """Read every margin call, of every account, or those of one stock, every page.
+    """Read every margin call Robinhood answers, or those of one stock, every page.
 
     Args:
         state: The client's state.
@@ -27,9 +27,14 @@ def read_margin_calls(state: ClientState, symbol: str | None) -> Routine[list[Ma
 
     Raises:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty after trimming; nothing is sent.
+        ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
         UnknownSymbolError: Robinhood doesn't know the symbol; no margin-call request is
             sent.
+        IncompleteResponseError: The symbol's instrument has no id; no margin-call request
+            is sent.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or the instrument lookup's answer has no ``results`` list, more than one
+            instrument, or a result that isn't an object.
         UnreadableFieldError: A margin call isn't an object.
     """
     params = None

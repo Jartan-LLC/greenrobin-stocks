@@ -65,8 +65,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -77,23 +77,33 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -155,8 +165,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -167,23 +177,33 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -248,8 +268,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -260,23 +280,33 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -342,8 +372,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -354,23 +384,33 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -426,8 +466,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -438,23 +478,34 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -508,8 +559,8 @@ class SyncMethods(SyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -520,23 +571,34 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -589,8 +651,8 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
             price: The limit price per share of the option.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -601,12 +663,13 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -614,10 +677,19 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -671,8 +743,8 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
             price: The limit price per share of the option.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -683,12 +755,13 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -696,10 +769,19 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -756,8 +838,8 @@ class SyncMethods(SyncCore):
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -768,12 +850,13 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -781,10 +864,19 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -842,8 +934,8 @@ class SyncMethods(SyncCore):
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -854,12 +946,13 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -867,10 +960,19 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -918,8 +1020,8 @@ class SyncMethods(SyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -930,12 +1032,14 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -943,10 +1047,19 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -992,8 +1105,8 @@ class SyncMethods(SyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1004,12 +1117,14 @@ class SyncMethods(SyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1017,10 +1132,19 @@ class SyncMethods(SyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -1085,8 +1209,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1097,23 +1221,33 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1175,8 +1309,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1187,23 +1321,33 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1268,8 +1412,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1280,23 +1424,33 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1362,8 +1516,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1374,23 +1528,33 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1446,8 +1610,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1458,23 +1622,34 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1528,8 +1703,8 @@ class AsyncMethods(AsyncCore):
                 string; for a ``datetime``, pass its ``.date()``.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1540,23 +1715,34 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number or a ``datetime`` expiration date; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1609,8 +1795,8 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
             price: The limit price per share of the option.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1621,12 +1807,13 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1634,10 +1821,19 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1691,8 +1887,8 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
             price: The limit price per share of the option.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1703,12 +1899,13 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1716,10 +1913,19 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1776,8 +1982,8 @@ class AsyncMethods(AsyncCore):
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1788,12 +1994,13 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1801,10 +2008,19 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1862,8 +2078,8 @@ class AsyncMethods(AsyncCore):
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1874,12 +2090,13 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or a price off
-                the option's tick; no order is sent.
+                the option's tick; no order is sent. ``account_number`` isn't one of the listed
+                accounts, or matches two of them only when letter case is ignored; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1887,10 +2104,19 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1938,8 +2164,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"``; a buy marked ``"credit"`` is refused.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -1950,12 +2176,14 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -1963,10 +2191,19 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -2012,8 +2249,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"``; a sell marked ``"debit"`` is refused.
-            account_number: The account to place the order in; ``None`` uses the account Robinhood
-                marks as the default.
+            account_number: The account to place the order in; ``None`` uses the default account:
+                the one Robinhood marks, or the only listed account.
             time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
@@ -2024,12 +2261,14 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
                 number; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity or
-                ``time_in_force`` ``"gtc"``; nothing is sent.
+                ``time_in_force`` ``"gtc"``; nothing is sent. ``account_number`` isn't one of the
+                listed accounts, or matches two of them only when letter case is ignored; no order
+                is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
-            DefaultAccountError: Without ``account_number``, the listing marks none or several
-                accounts as the default; no order is sent.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default; no order is sent.
             IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
                 ``position_effect`` ``"open"``, no ``state``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
@@ -2037,10 +2276,19 @@ class AsyncMethods(AsyncCore):
                 may have been placed, so read the open orders and the recent order history before
                 placing it again." A 4xx refusal carries none, and a reply that can't be read as an
                 order ends its message with the same advice. The recent order history is
-                ``get_all_option_orders``; an order that filled is no longer open, so the open
-                orders alone won't show it.
+                ``get_all_option_orders``, called with the ``account_number`` the order was placed
+                with; an order that filled is no longer open, so the open orders alone won't show
+                it.
+            UnexpectedResponseError: A read before the order's POST answered with something other
+                than what was asked for, such as a page of the account listing that isn't a page of
+                results or links off Robinhood's hosts; no order is sent. After the POST, a reply
+                that can't be read as an order, or holds no order id, raises it too, and the order
+                may have been placed: see ``RequestFailedError``.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
-                read; no order is sent.
+                read, such as an account listing entry that isn't a JSON object, an ``is_default``
+                that can't be read (without ``account_number``), an ``account_number`` that isn't a
+                string (given ``account_number``), or an account with no URL, no number, or a number
+                that isn't ASCII letters and digits; no order is sent.
         """
         return await self._run(
             place_single_leg(

@@ -31,7 +31,7 @@ CHART_QUERY: Final[Mapping[str, str]] = {
 def portfolio_history(
     state: ClientState, *, span: object, account_number: str | None
 ) -> Routine[PortfolioHistoricalSeries]:
-    """Read the portfolio performance chart of the account asked for, or of the marked default.
+    """Read the portfolio performance chart of the account asked for, or of the default account.
 
     Args:
         state: The client's state.
@@ -44,7 +44,8 @@ def portfolio_history(
     Raises:
         ValueError: ``span`` is outside its list, or ``account_number`` is refused.
         TypeError: ``account_number`` isn't a ``str``.
-        DefaultAccountError: Without a number, none or several accounts are marked.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
+            marks none or several as the default.
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts; or the chart's answer isn't the chart's shape,
             or its span list doesn't hold ``span``.

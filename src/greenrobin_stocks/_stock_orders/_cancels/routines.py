@@ -1,21 +1,23 @@
 """The open-orders read, the cancel and cancel-all, as routines both clients run.
 
-Requests leave only through history's ``list_order_items`` and the request path's
-``exchange``. Every caller input is checked before the routine's first request. Both cancels
-send through :func:`send_cancel`, which reads a success reply with history's
-``order_of_reply``: one that holds no order with an id raises ``UnexpectedResponseError``,
-since the cancel may have been accepted. Only cancel-all catches an exception: an open order
-the model can't read, or whose id fails the id check, which it counts as not cancelled; a
-failed cancel's, so it can try the rest; any other a cancel raises, to note how many orders
-were cancelled, failed, not attempted and not named before raising it again; and an open
-order's ``account`` URL that ``httpx2`` can't parse, which its account check then refuses.
-Every other request or page failure propagates as the request path raised it.
+Requests leave only through the accounts slot's ``read_accounts_asked``, history's
+``list_order_items`` and the request path's ``exchange``. Every caller input is checked before
+the routine's first request. Both cancels send through :func:`send_cancel`, which reads a
+success reply with history's ``order_of_reply``: one that holds no order with an id raises
+``UnexpectedResponseError``, since the cancel may have been accepted. Only cancel-all catches
+an exception: an open order the model can't read, or whose id fails the id check, which it
+counts as not cancelled; a failed cancel's, so it can try the rest; and any other a cancel
+raises, to note how many orders were cancelled, failed, not attempted and not named before
+raising it again. Every other request or page failure propagates as the request path raised it.
 """
 
 from collections.abc import Iterable
 
-import httpx2
-
+from greenrobin_stocks._accounts import (
+    AccountsAsked,
+    checked_account_numbers,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._request import (
@@ -31,33 +33,47 @@ from greenrobin_stocks._stock_orders._history import (
     ORDERS_URL,
     StockOrder,
     build_stock_order,
+    by_account_asked,
     check_order_id,
     list_order_items,
+    order_account_of_read,
     order_of_reply,
 )
 
 _CANCELLED_OUTCOME = "the cancel may have been accepted"
 
 
-def open_orders(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
+def open_orders(state: ClientState, account_number: object) -> Routine[list[StockOrder]]:
     """Read the orders updated inside the open-order window that can still be cancelled.
 
     Args:
         state: The client's state; its clock gives the window's start.
-        account_number: Only this account's orders; every account's when ``None``.
+        account_number: ``None`` for the default account, one number, or a sequence of them.
 
     Returns:
-        The orders whose ``cancel`` is set, in the order read; ``[]`` for none.
+        The orders whose ``cancel`` is set, in the order of the accounts given, each account's
+        records in Robinhood's order; ``[]`` for none.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``.
-        ValueError: ``account_number`` isn't ASCII letters and digits.
+        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; nothing is sent.
+        ValueError: A number isn't ASCII letters and digits, or the sequence is empty, and nothing
+            is sent; or a number isn't one of the listed accounts, or matches two of them only when
+            letter case is ignored.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several
+            and marks none or several as the default.
         RequestFailedError: A request failed.
-        UnreadableFieldError: An open order holds a field the model can't read.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts, or an open order is of an account not asked for, or names none.
+        UnreadableFieldError: An open order holds a field the model can't read, or the listing
+            holds an entry ``read_accounts_asked`` can't read.
     """
+    numbers = checked_account_numbers(account_number)
     start = window_start(state.clock.now())
-    items = yield from list_order_items(state, account_number=account_number, start_date=start)
-    return [build_stock_order(item) for item in items if is_open(item)]
+    accounts = yield from read_accounts_asked(state, numbers)
+    items = yield from list_order_items(state, accounts.asked, start_date=start)
+    return by_account_asked(
+        [(sent, build_stock_order(item)) for sent, item in items if is_open(item)], accounts
+    )
 
 
 def is_open(item: JSONValue) -> bool:
@@ -118,40 +134,49 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]
     return order_of_reply(answer, url=url, outcome=_CANCELLED_OUTCOME)
 
 
-def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
+def cancel_all(state: ClientState, account_number: object) -> Routine[list[StockOrder]]:
     """Cancel every open order it can name, in the order read, each once, whatever the others do.
 
-    The whole history is read, every page, before the first cancel, with no open-order window.
-    An open order the model can't read, with no id, or with an id ``check_order_id`` refuses is
-    counted, not cancelled. Given an ``account_number``, every open order the model reads must
-    name that account, or nothing is cancelled. A cancel that raises a ``RequestFailedError``
-    counts as failed; any other ``Exception`` from a cancel stops the run and propagates with
-    a note counting each outcome. A ``KeyboardInterrupt`` or a task cancellation gets no note:
-    it mostly arrives while a request is out, where the driver closes the routine.
+    The account listing is read, then the whole history of every account asked, every page,
+    before the first cancel, with no open-order window. An open order the model can't read,
+    with no id, or with an id ``check_order_id`` refuses is counted, not cancelled. Every open
+    order the model reads must be of an account asked for, or nothing is cancelled. A cancel
+    that raises a ``RequestFailedError`` counts as failed; any other ``Exception`` from a
+    cancel stops the run and propagates with a note counting each outcome. A
+    ``KeyboardInterrupt`` or a task cancellation gets no note: it mostly arrives while a
+    request is out, where the driver closes the routine.
 
     Args:
         state: The client's state.
-        account_number: Only this account's orders; every account's when ``None``.
+        account_number: ``None`` for the default account, one number, or a sequence of them.
 
     Returns:
         The open orders, as read before cancelling, when every cancel succeeded and every
         open order could be named.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
-            isn't that account's URL; ``body`` holds the order, and nothing is cancelled.
+        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; nothing is sent.
+        ValueError: A number isn't ASCII letters and digits, or the sequence is empty, and nothing
+            is sent; or a number isn't one of the listed accounts, or matches two of them only when
+            letter case is ignored, and nothing is cancelled.
+        DefaultAccountError: Without a number, Robinhood lists no account, or lists several
+            and marks none or several as the default; nothing is cancelled.
+        UnreadableFieldError: The listing holds an entry ``read_accounts_asked`` can't
+            read; nothing is cancelled.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts; or an open order is of an account not asked for, or names none, and
+            ``body`` holds the order. Nothing is cancelled.
         CancelAllError: A cancel raised a ``RequestFailedError``, or an open order couldn't be
             named; raised after the last cancel, chained to the first failed cancel, or with
             none, to an ``UnexpectedResponseError`` whose ``body`` holds the records not
             cancelled.
         RequestFailedError: A page's request failed; nothing is cancelled.
     """
-    items = yield from list_order_items(state, account_number=account_number)
+    numbers = checked_account_numbers(account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
+    items = yield from list_order_items(state, accounts.asked)
     open_by_id, readable, uncancelled_records = _sort_open_orders(items)
-    if account_number is not None:
-        _refuse_other_accounts(readable, account_number)
+    _refuse_other_accounts(readable, accounts)
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
@@ -193,8 +218,8 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
 
 
 def _sort_open_orders(
-    items: Iterable[JSONValue],
-) -> tuple[dict[str, StockOrder], list[StockOrder], list[JSONValue]]:
+    items: Iterable[tuple[tuple[str, ...], JSONValue]],
+) -> tuple[dict[str, StockOrder], list[tuple[tuple[str, ...], StockOrder]], list[JSONValue]]:
     """Sort the open orders listed into those cancel-all can name and those it can't.
 
     Paging over a history that changes during the read may list an order twice: it is kept
@@ -203,13 +228,14 @@ def _sort_open_orders(
 
     Returns:
         The open orders by checked id, in the order read; every open order the model reads,
-        one with no usable id included, for the account check; and the records of the open
-        orders the model can't read, with no id, or with an id ``check_order_id`` refuses.
+        one with no usable id included, with the accounts its request named, for the account
+        check; and the records of the open orders the model can't read, with no id, or with an
+        id ``check_order_id`` refuses.
     """
     by_id: dict[str, StockOrder] = {}
-    readable: list[StockOrder] = []
+    readable: list[tuple[tuple[str, ...], StockOrder]] = []
     unnamed: list[JSONValue] = []
-    for item in items:
+    for sent, item in items:
         if not is_open(item):
             continue
         try:
@@ -217,7 +243,7 @@ def _sort_open_orders(
         except UnreadableFieldError:
             order = None
         else:
-            readable.append(order)
+            readable.append((sent, order))
         if order is not None and (order_id := _usable_id(order)) is not None:
             by_id.setdefault(order_id, order)
         elif item not in unnamed:
@@ -247,46 +273,33 @@ def _stopped_note(cancelled: int, failed: int, untried: int, uncancelled: int) -
     note = (
         "Cancel-all stopped during a cancel, which may have been accepted."
         f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}."
-        " Run cancel_all_stock_orders again to cancel the rest, or read get_all_stock_orders"
-        " for the orders that still have a cancel URL."
+        " Run cancel_all_stock_orders again with the same account_number to cancel the rest,"
+        " or read get_all_stock_orders with the same account_number for the orders that still"
+        " have a cancel URL."
     )
     if uncancelled:
         note += f" {uncancelled_text(uncancelled)}."
     return note
 
 
-def _refuse_other_accounts(orders: Iterable[StockOrder], account_number: str) -> None:
-    """Refuse the run when an open order isn't in the account its orders were read for.
+def _refuse_other_accounts(
+    orders: Iterable[tuple[tuple[str, ...], StockOrder]], accounts: AccountsAsked
+) -> None:
+    """Refuse the run when an open order is of another account than its request named.
 
-    The read asks Robinhood for that account's orders only; were it to ignore the filter, the
-    run would cancel another account's orders. An order whose ``account`` isn't an
-    ``/accounts/<number>/`` URL can't be shown to be in the account, so it is refused too. The
-    message names no account number.
+    Each request asks Robinhood for its accounts' orders only; were it to ignore the filter,
+    the run would cancel another account's orders. An order whose ``account`` isn't an
+    account URL can't be shown to be of an asked account, so it is refused too. The message
+    names no account number.
 
     Raises:
-        UnexpectedResponseError: An order isn't in the account; ``body`` holds the order.
+        UnexpectedResponseError: An order isn't of an account its request named; ``body``
+            holds the order.
     """
-    for order in orders:
-        if _account_number(order) != account_number:
-            raise UnexpectedResponseError(
-                method="GET",
-                url=ORDERS_URL,
-                body=order.raw,
-                detail="an open order isn't in the account asked for; no order was cancelled",
-            )
-
-
-def _account_number(order: StockOrder) -> str | None:
-    """The number in an order's ``account`` URL when its path is ``/accounts/<number>/``."""
-    try:
-        path = "" if order.account is None else httpx2.URL(order.account).path
-    except httpx2.InvalidURL:
-        return None
-    match [segment for segment in path.split("/") if segment]:
-        case ["accounts", number]:
-            return number
-        case _:
-            return None
+    for sent, order in orders:
+        order_account_of_read(
+            order, accounts.listed, sent, record="an open order", outcome="; no order was cancelled"
+        )
 
 
 def _cancel_url(order_id: str) -> str:

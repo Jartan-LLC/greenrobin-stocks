@@ -8,6 +8,7 @@ import ast
 import inspect
 import os
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -26,7 +27,7 @@ POSITIONAL = inspect.Parameter.POSITIONAL_OR_KEYWORD
 PATH = str | os.PathLike[str]
 DIR_PATH = ("dir_path", POSITIONAL, inspect.Parameter.empty, PATH)
 FILE_NAME = ("file_name", KEYWORD, None, PATH | None)
-ACCOUNT_NUMBER = ("account_number", KEYWORD, None, str | None)
+ACCOUNT_NUMBER = ("account_number", KEYWORD, None, str | Sequence[str] | None)
 
 # Each method's parameters after self: (name, kind, default, annotation).
 SIGNATURES = {
@@ -36,22 +37,26 @@ SIGNATURES = {
 }
 RAISES = {
     "export_completed_stock_orders": {
+        "DefaultAccountError",
         "FileNotFoundError",
         "IncompleteResponseError",
         "LoginRequiredError",
         "OSError",
         "RequestFailedError",
         "TypeError",
+        "UnexpectedResponseError",
         "UnicodeEncodeError",
         "UnreadableFieldError",
         "ValueError",
     },
     "export_completed_option_orders": {
+        "DefaultAccountError",
         "FileNotFoundError",
         "LoginRequiredError",
         "OSError",
         "RequestFailedError",
         "TypeError",
+        "UnexpectedResponseError",
         "UnicodeEncodeError",
         "UnreadableFieldError",
         "ValueError",

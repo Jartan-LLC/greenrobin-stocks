@@ -34,8 +34,8 @@ class SyncMethods(SyncCore):
                 letters and digits only, isn't one of the login's accounts, or matches two of
                 them only when letter case is ignored.
             TypeError: ``account_number`` isn't a ``str``.
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or the chart's answer has no ``lines`` list of
@@ -44,8 +44,8 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: The history holds a value its model can't read, or a
                 listing entry isn't an object. With ``account_number``, an entry's
                 ``account_number`` isn't a string; without it, an entry's ``is_default``
-                can't be read, or the default account has no number, one that isn't ASCII
-                letters and digits, or a value ``Account`` can't read.
+                can't be read, or the default account has no number or one that isn't ASCII
+                letters and digits.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(portfolio_history(self._state, span=span, account_number=account_number))
@@ -79,8 +79,8 @@ class AsyncMethods(AsyncCore):
                 letters and digits only, isn't one of the login's accounts, or matches two of
                 them only when letter case is ignored.
             TypeError: ``account_number`` isn't a ``str``.
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             RequestFailedError: A request failed.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts; or the chart's answer has no ``lines`` list of
@@ -89,8 +89,8 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: The history holds a value its model can't read, or a
                 listing entry isn't an object. With ``account_number``, an entry's
                 ``account_number`` isn't a string; without it, an entry's ``is_default``
-                can't be read, or the default account has no number, one that isn't ASCII
-                letters and digits, or a value ``Account`` can't read.
+                can't be read, or the default account has no number or one that isn't ASCII
+                letters and digits.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(

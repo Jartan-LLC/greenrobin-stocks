@@ -14,13 +14,11 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, Dividend, UnreadableFieldError
-from greenrobin_stocks._accounts._records import (
-    read_dividends_of,
-    summarize_dividends,
-    total_dividends,
-)
-from greenrobin_stocks._accounts._records.dividends import _entry_account_number, _number_in
+from greenrobin_stocks._accounts import _records
+from greenrobin_stocks._accounts._records import summarize_dividends, total_dividends
+from greenrobin_stocks._accounts._records.dividends import _entry_account_number
 from greenrobin_stocks._accounts._records.figures import exact_sum, written
+from greenrobin_stocks._accounts._selection import AccountsAsked, account_url_number
 from greenrobin_stocks._core import Routine
 from greenrobin_stocks._models.base import build
 from tests.accounts.records.support import (
@@ -28,9 +26,10 @@ from tests.accounts.records.support import (
     ACCOUNTS,
     DIVIDENDS,
     FIRST,
+    NUMBERS,
     PORTFOLIOS,
-    SECOND,
     account_url,
+    accounts,
     answer_listing,
     answer_pages,
     default_last,
@@ -38,7 +37,6 @@ from tests.accounts.records.support import (
     edited,
     four_state_dividends,
     portfolio,
-    two_account_dividends,
 )
 from tests.conftest import HttpMock
 
@@ -67,40 +65,29 @@ def with_account(value: object) -> dict[str, Any]:
     return edited(dividends()[0], account=value)
 
 
-# read_dividends_of's narrowing
+# read_dividends_of's reading of each dividend's account
 
 
-def test_narrowing_keeps_each_accounts_dividends_in_order(client: Client, http: HttpMock):
-    first, second, third = two_account_dividends()
-    answer_pages(http, DIVIDENDS, [first, second, third])
-
-    kept = client._run(read_dividends_of(client._state, [FIRST, SECOND]))
-
-    assert {number: ids(found) for number, found in kept.items()} == {
-        FIRST: [first["id"], second["id"]],
-        SECOND: [third["id"]],
-    }
+def asked(number: str) -> AccountsAsked:
+    return AccountsAsked(asked=(number,), listed=NUMBERS)
 
 
-def test_narrowing_gives_an_empty_list_to_an_account_with_no_dividend(
-    client: Client, http: HttpMock
-):
-    answer_pages(http, DIVIDENDS, dividends())
+def model_reading(entry: Any) -> str:
+    """The account number the built model's ``account`` gives, raising as the read does."""
+    number = account_url_number(build(Dividend, entry).account)
+    if number is None:
+        msg = "Dividend.account: expected an account URL"
+        raise UnreadableFieldError(msg)
+    return number
 
-    kept = client._run(read_dividends_of(client._state, [FIRST, SECOND]))
 
-    assert (len(kept[FIRST]), kept[SECOND]) == (len(dividends()), [])
-
-
-def test_narrowing_matches_an_account_url_without_its_trailing_slash(
-    client: Client, http: HttpMock
-):
+def test_an_account_url_without_its_trailing_slash_is_the_accounts(client: Client, http: HttpMock):
     entry = edited(dividends()[0], account=f"{ACCOUNTS}{FIRST}")
-    answer_pages(http, DIVIDENDS, [entry])
+    answer_pages(http, DIVIDENDS, [entry], account_numbers=FIRST)
 
-    kept = client._run(read_dividends_of(client._state, [FIRST]))
+    kept = client._run(_records.read_dividends_of(client._state, asked(FIRST)))
 
-    assert ids(kept[FIRST]) == [entry["id"]]
+    assert ids(kept) == [entry["id"]]
 
 
 @pytest.mark.parametrize(
@@ -110,27 +97,21 @@ def test_narrowing_matches_an_account_url_without_its_trailing_slash(
         pytest.param(None, id="null"),
         pytest.param(f"https://api.robinhood.com/x/{FIRST}/", id="other-path"),
         pytest.param(f"{ACCOUNTS}{FIRST}/extra/", id="longer-path"),
+        pytest.param(f"{ACCOUNTS}8000-0001/", id="number-not-letters-and-digits"),
         pytest.param("https://api.robinhood.com:abc/accounts/1/", id="unparsable"),
     ],
 )
-def test_an_unattributable_dividend_raises_when_narrowing_with_no_chain(
+def test_an_unattributable_dividend_raises_with_no_chain(
     client: Client, http: HttpMock, account: object
 ):
     first, second, _ = dividends()
-    answer_pages(http, DIVIDENDS, [first, edited(second, account=account)])
+    answer_pages(http, DIVIDENDS, [first, edited(second, account=account)], account_numbers=FIRST)
 
     with pytest.raises(UnreadableFieldError, match=UNATTRIBUTABLE) as raised:
-        client._run(read_dividends_of(client._state, [FIRST]))
+        client._run(_records.read_dividends_of(client._state, asked(FIRST)))
 
     assert raised.value.__cause__ is None
     assert raised.value.__context__ is None
-
-
-def test_an_unattributable_dividend_is_returned_when_not_narrowing(client: Client, http: HttpMock):
-    first, second, _ = dividends()
-    answer_pages(http, DIVIDENDS, [first, edited(second, account="https://example.com/")])
-
-    assert ids(client.get_dividends()) == [first["id"], second["id"]]
 
 
 @pytest.mark.parametrize(
@@ -144,6 +125,7 @@ def test_an_unattributable_dividend_is_returned_when_not_narrowing(client: Clien
         pytest.param(with_account(" "), id="blank"),
         pytest.param(with_account(f"https://api.robinhood.com/x/{FIRST}/"), id="other-path"),
         pytest.param(with_account(f"{ACCOUNTS}{FIRST}/extra/"), id="longer-path"),
+        pytest.param(with_account(f"{ACCOUNTS}8000-0001/"), id="number-not-letters-and-digits"),
         pytest.param(with_account("https://api.robinhood.com:abc/accounts/1/"), id="unparsable"),
         pytest.param(with_account(5), id="number"),
         pytest.param(with_account(True), id="boolean"),
@@ -156,10 +138,7 @@ def test_an_unattributable_dividend_is_returned_when_not_narrowing(client: Clien
     ],
 )
 def test_the_account_number_is_read_as_the_dividend_model_reads_it(entry: Any):
-    # The model's reading: build, then the account URL parse.
-    expected = outcome(lambda: _number_in(build(Dividend, entry).account))
-
-    assert outcome(lambda: _entry_account_number(entry)) == expected
+    assert outcome(lambda: _entry_account_number(entry)) == outcome(lambda: model_reading(entry))
 
 
 # total_dividends and summarize_dividends
@@ -240,7 +219,8 @@ def precision() -> Routine[int]:
 
 @pytest.mark.usefixtures("hostile_precision")
 def test_the_total_is_exact_under_the_callers_precision_of_2(client: Client, http: HttpMock):
-    answer_pages(http, DIVIDENDS, four_state_dividends())
+    answer_listing(http, accounts())
+    answer_pages(http, DIVIDENDS, four_state_dividends(), account_numbers=FIRST)
 
     assert client._run(precision()) == 2
     assert str(client.get_total_dividends()) == "0.1333"
@@ -266,7 +246,7 @@ def test_the_user_profile_summary_is_exact_under_the_callers_precision_of_2(
     answer_listing(http, default_last())
     http.get(f"{PORTFOLIOS}{FIRST}/", json=portfolio())
     entries = [edited(entry, account=account_url(FIRST)) for entry in four_state_dividends()]
-    answer_pages(http, DIVIDENDS, entries)
+    answer_pages(http, DIVIDENDS, entries, account_numbers=FIRST)
 
     assert client._run(precision()) == 2
     summary = client.build_user_profile()

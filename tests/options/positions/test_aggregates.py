@@ -16,8 +16,12 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.options.positions.fixtures import (
+    ACCOUNTS,
     AGGREGATES,
+    CAPTURED,
+    LISTING_REQUEST,
     aggregates_page,
+    answer_listing,
     load,
     page,
     queries,
@@ -26,6 +30,13 @@ from tests.options.positions.fixtures import (
 )
 
 pytestmark = pytest.mark.unit
+
+
+@pytest.fixture(autouse=True)
+def listed(http: HttpMock) -> None:
+    """Answer the account listing, ``CAPTURED`` marked as the default, before each read."""
+    answer_listing(http)
+
 
 PAGE_2 = f"{AGGREGATES}?cursor=a2"
 NUMBER_FIELDS = (
@@ -60,15 +71,18 @@ READS: dict[str, Callable[[Client], list[OptionAggregatePosition]]] = {
     "get_aggregate_positions": lambda client: client.get_aggregate_positions(),
     "get_aggregate_open_positions": lambda client: client.get_aggregate_open_positions(),
 }
-OPEN_QUERY = {"get_aggregate_positions": {}, "get_aggregate_open_positions": {"nonzero": "True"}}
+OPEN_QUERY = {
+    "get_aggregate_positions": {"account_numbers": CAPTURED},
+    "get_aggregate_open_positions": {"nonzero": "True", "account_numbers": CAPTURED},
+}
 
 
-def test_all_strategies_are_read_in_order_with_an_empty_query(client: Client, http: HttpMock):
+def test_all_strategies_are_read_in_order_for_the_default_account(client: Client, http: HttpMock):
     http.get(AGGREGATES, json=aggregates_page())
 
     found = client.get_aggregate_positions()
 
-    assert sent(http) == [("GET", AGGREGATES, {})]
+    assert sent(http) == [LISTING_REQUEST, ("GET", AGGREGATES, {"account_numbers": CAPTURED})]
     assert [strategy.raw for strategy in found] == aggregates_page()["results"]
     assert all(isinstance(strategy, OptionAggregatePosition) for strategy in found)
 
@@ -110,8 +124,8 @@ def test_open_strategies_send_nonzero_true_and_return_an_empty_list(client: Clie
     http.get(AGGREGATES, json=load("get_aggregate_open_positions"))
 
     assert client.get_aggregate_open_positions() == []
-    assert queries(http) == [[("nonzero", "True")]]
-    assert urls(http) == [AGGREGATES]
+    assert queries(http)[1] == [("nonzero", "True"), ("account_numbers", CAPTURED)]
+    assert urls(http) == [ACCOUNTS, AGGREGATES]
 
 
 @pytest.mark.parametrize("name", READS)
@@ -124,6 +138,7 @@ def test_two_pages_return_every_strategy_in_page_order(name: str, client: Client
 
     assert [strategy.raw for strategy in found] == [first, second]
     assert sent(http) == [
+        LISTING_REQUEST,
         ("GET", AGGREGATES, OPEN_QUERY[name]),
         ("GET", AGGREGATES, {"cursor": "a2"}),
     ]

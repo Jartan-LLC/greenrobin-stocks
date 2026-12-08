@@ -1,21 +1,34 @@
-"""The one routine the option position reads share.
+"""The routines the option position reads share.
 
-The reads differ only in endpoint, open flag and model, so their account rule, paging
-and failures can't drift apart. The account number is held to the rule every
-``account_number`` read follows, and goes only in the ``account_numbers`` query value.
+The reads differ only in endpoint, open flag and model, so their account rule, paging and
+failures can't drift apart. The accounts are checked and matched against the account
+listing before the first position read; each account is then read on its own, named in the
+``account_numbers`` query value, and every position is checked to be of an account asked.
 """
 
 from typing import TypeVar
 
-from greenrobin_stocks._accounts import check_account_number
+from greenrobin_stocks._accounts import (
+    AccountsAsked,
+    account_of_read,
+    checked_account_numbers,
+    read_accounts_asked,
+)
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import Model, build
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._options._positions.models import OptionAggregatePosition, OptionPosition
 from greenrobin_stocks._request import paginate
 
-_P = TypeVar("_P", bound=Model)
+_P = TypeVar("_P", OptionPosition, OptionAggregatePosition)
+
+# What one entry of each model is, as the account check's error names it.
+_RECORD: dict[type[OptionPosition | OptionAggregatePosition], str] = {
+    OptionPosition: "a position",
+    OptionAggregatePosition: "a strategy",
+}
 
 
-def position_list(
+def account_positions(
     state: ClientState,
     url: str,
     model: type[_P],
@@ -23,30 +36,81 @@ def position_list(
     account_number: object,
     open_only: bool,
 ) -> Routine[list[_P]]:
-    """Read every page of a position list into models, in Robinhood's order.
+    """Read the positions of the default account, or of the accounts given, into models.
 
     Args:
         state: The client's state.
         url: The list's endpoint.
         model: The model each entry is read into.
-        account_number: The caller's ``account_number``: ``None`` reads every account.
+        account_number: The caller's ``account_number``: ``None``, a ``str``, or a sequence of
+            ``str``.
         open_only: Whether to ask Robinhood for non-zero positions only.
 
     Returns:
-        One model per entry, nothing dropped.
+        One model per entry, in the order of the accounts asked, each account's in
+        Robinhood's order.
 
     Raises:
-        TypeError: ``account_number`` is neither ``None`` nor a ``str``; nothing is sent.
-        ValueError: ``account_number`` is empty, or holds anything but ASCII letters and
-            digits; nothing is sent.
+        TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; nothing is sent.
+        ValueError: A number in ``account_number`` isn't ASCII letters and digits, or the sequence
+            is empty, with nothing sent; or a number isn't one the listing holds, or matches two
+            listed numbers only when letter case is ignored.
+        DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
+            lists several and marks none or several as the default.
+        UnreadableFieldError: A listing entry or an entry can't be read.
+        UnexpectedResponseError: As ``position_list`` raises it, or a page of the account
+            listing isn't a page of results.
+        RequestFailedError: A request failed; no partial list is returned.
+    """
+    numbers = checked_account_numbers(account_number)
+    accounts = yield from read_accounts_asked(state, numbers)
+    return (yield from position_list(state, url, model, accounts, open_only=open_only))
+
+
+def position_list(
+    state: ClientState,
+    url: str,
+    model: type[_P],
+    accounts: AccountsAsked,
+    *,
+    open_only: bool,
+) -> Routine[list[_P]]:
+    """Read every page of each asked account's position list into models, one account at a time.
+
+    Args:
+        state: The client's state.
+        url: The list's endpoint.
+        model: The model each entry is read into.
+        accounts: The accounts asked and the listing's numbers.
+        open_only: Whether to ask Robinhood for non-zero positions only.
+
+    Returns:
+        One model per entry, nothing dropped, in the order of ``accounts.asked``, each
+        account's in Robinhood's order.
+
+    Raises:
         UnreadableFieldError: An entry can't be read.
+        UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+            hosts, or an entry is of another account than the one its read was for, or
+            names none.
         RequestFailedError: A page failed; no partial list is returned.
     """
-    account = None if account_number is None else check_account_number(account_number)
-    # The string "True" is the form sent; a Python True would go out as "true". Unverified
-    # against this endpoint.
-    params = {"nonzero": "True"} if open_only else {}
-    if account is not None:
-        params["account_numbers"] = account
-    items = yield from paginate(state, url, params=params or None)
-    return [build(model, item) for item in items]
+    found: list[_P] = []
+    for number in accounts.asked:
+        # The string "True" is the form sent; a Python True would go out as "true".
+        # Unverified against this endpoint.
+        params = {"nonzero": "True"} if open_only else {}
+        params["account_numbers"] = number
+        items = yield from paginate(state, url, params=params)
+        for item in items:
+            position = build(model, item)
+            account_of_read(
+                position.account_number,
+                accounts.listed,
+                (number,),
+                record=_RECORD[model],
+                url=url,
+                body=position.raw,
+            )
+            found.append(position)
+    return found

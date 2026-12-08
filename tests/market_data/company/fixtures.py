@@ -24,7 +24,6 @@ QUOTES = f"{API}/quotes/"
 FUNDAMENTALS = f"{API}/fundamentals/"
 HISTORICALS = f"{API}/quotes/historicals/"
 EARNINGS = f"{API}/marketdata/earnings/"
-EVENTS = f"{API}/options/events/"
 # The fixtures' instrument, and a second and third, synthetic one.
 AAPL_ID = "e5d2ebed-896c-53a6-8f94-8f4fa9072255"
 AAPL_URL = f"{INSTRUMENTS}{AAPL_ID}/"
@@ -101,30 +100,6 @@ def series(symbol: str = "AAPL", **fields: Any) -> dict[str, Any]:
     )
     record.update(fields)
     return record
-
-
-def event() -> dict[str, Any]:
-    """A synthetic option event, built from the keys 3.4.16 documents for one."""
-    return {
-        "account": f"{API}/accounts/XXXXXXXX/",
-        "cash_component": None,
-        "chain_id": "a50bba50-4c31-5da0-93db-f4b4d3781d5c",
-        "created_at": "2026-01-02T03:04:05.123456Z",
-        "direction": "credit",
-        "equity_components": [
-            {"id": "5a83c71d-242d-5a73-828b-ccd9f17a6bae", "quantity": "100.0000"}
-        ],
-        "event_date": "2026-01-02",
-        "id": "facade08-0000-4000-8000-000000000003",
-        "option": f"{API}/options/instruments/facade08-0000-4000-8000-000000000004/",
-        "position": f"{API}/options/positions/4c111dfe-9516-5710-8183-56076051f705/",
-        "quantity": "1.0000",
-        "state": "confirmed",
-        "total_cash_amount": "12255.5500",
-        "type": "assignment",
-        "underlying_price": "122.5555",
-        "updated_at": "2026-01-02T03:04:05Z",
-    }
 
 
 def answer_instrument(http: HttpMock, symbol: str = "AAPL", **reply: Any) -> None:

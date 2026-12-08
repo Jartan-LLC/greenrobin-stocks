@@ -5,6 +5,7 @@ the builder directly, so a regression here fails without the harness.
 """
 
 import random
+from collections import deque
 from collections.abc import Iterator
 from decimal import Decimal, DefaultContext, Inexact, localcontext
 from fractions import Fraction
@@ -57,14 +58,18 @@ def generated() -> Iterator[dict[str, object]]:
         (None, "NoneType"),
         (generated(), "generator"),
         ({lot("1")["open_lot_id"]}, "set"),
+        (b"lot-0a1b2c3d", "bytes"),
+        (bytearray(b"lot-0a1b2c3d"), "bytearray"),
     ],
-    ids=["mapping", "str", "None", "generator", "set"],
+    ids=["mapping", "str", "None", "generator", "set", "bytes", "bytearray"],
 )
-def test_lots_that_isnt_a_list_or_tuple_raises_type_error_naming_lots(lots: object, type_name: str):
+def test_lots_that_isnt_a_sequence_of_mappings_raises_type_error_naming_lots(
+    lots: object, type_name: str
+):
     with pytest.raises(TypeError) as raised:
         sale(lots)
 
-    assert str(raised.value) == f"lots must be a list or tuple of mappings, not {type_name}"
+    assert str(raised.value) == f"lots must be a sequence of mappings, not {type_name}"
 
 
 @pytest.mark.parametrize(("entry", "type_name"), [("lot", "str"), (None, "NoneType"), (3, "int")])
@@ -77,8 +82,9 @@ def test_an_entry_that_isnt_a_mapping_raises_type_error_naming_its_position(
     assert str(raised.value) == (f"lots[1] must be a mapping with the keys {KEYS}, not {type_name}")
 
 
-def test_a_tuple_of_lots_and_a_mapping_that_isnt_a_dict_are_accepted():
-    checked = sale((MappingProxyType(lot("1")), lot("2", LOT_B)))
+@pytest.mark.parametrize("kind", [tuple, deque], ids=["tuple", "deque"])
+def test_a_sequence_of_lots_and_a_mapping_that_isnt_a_dict_are_accepted(kind: type):
+    checked = sale(kind([MappingProxyType(lot("1")), lot("2", LOT_B)]))
 
     assert checked.lots == ((LOT_A, Decimal(1)), (LOT_B, Decimal(2)))
 

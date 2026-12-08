@@ -331,7 +331,7 @@ FINAL_GATE_READ_OUTCOMES: Mapping[str, str] = {
     "index chain": "XSP chain, 2 expiration dates",
     "option orders account filter": (
         "blank: 6 orders of 3 accounts; "
-        "two named: 4 orders of 2 accounts, 0 of other accounts; history: 6 orders"
+        "two named: 4 orders of 2 accounts, 0 of other accounts; history: 2 orders"
     ),
 }
 """What each read-only option check prints on the default scenario."""
@@ -896,9 +896,9 @@ def _final_gate_search(
 def _final_gate_option_orders(http: HttpMock, listed: Sequence[FinalGateAccount]) -> list[str]:
     """Answer the account-filter check's reads: two cancelled orders of each listed account.
 
-    The blank filter and the history answer every order. Two accounts named, whichever
-    listed account the run takes as the gate account and the first other one listed, answer
-    only theirs.
+    The blank filter answers every order, and the gate account's history its own two. Two
+    accounts named, whichever listed account the run takes as the gate account and the first
+    other one listed, answer only theirs.
     """
     records = [
         {"id": _final_gate_id("3d", index), "account_number": account.number, "state": "cancelled"}
@@ -914,7 +914,9 @@ def _final_gate_option_orders(http: HttpMock, listed: Sequence[FinalGateAccount]
             query={"account_numbers": f"{gate.number},{other}"},
             json={"results": named, "next": None},
         )
-    http.get(url, query={}, json={"results": records, "next": None})
+    for gate in listed:
+        own = [record for record in records if record["account_number"] == gate.number]
+        http.get(url, query={"account_numbers": gate.number}, json={"results": own, "next": None})
     return [record["id"] for record in records]
 
 

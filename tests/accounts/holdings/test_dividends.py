@@ -1,4 +1,4 @@
-"""Dividends read once per call, each holding's figures from its own account's dividends.
+"""Each account's dividends read once, filtered to it; each holding's figures from its own.
 
 Every case runs on both clients through the harness.
 """
@@ -7,11 +7,16 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, Dividend, Holding, UnreadableFieldError
+from greenrobin_stocks import (
+    Client,
+    Dividend,
+    Holding,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._accounts._records import summarize_dividends
 from greenrobin_stocks._models.base import build
 from tests.accounts.holdings.support import (
-    DIVIDENDS_READ,
     LISTING,
     A,
     B,
@@ -28,6 +33,8 @@ from tests.accounts.holdings.support import (
     answer_quotes,
     by_state,
     dividend,
+    dividends_read,
+    edited,
     market_reads,
     portfolio_read,
     positions,
@@ -39,6 +46,10 @@ from tests.conftest import HttpMock
 pytestmark = pytest.mark.unit
 
 FIGURES = ("dividend_rate", "total_dividend", "amount_paid_to_date")
+NOT_ASKED = (
+    "Unexpected answer: GET https://api.robinhood.com/dividends/: a dividend is of an account "
+    "not asked for, or names none"
+)
 
 
 def figures_of(holding: Holding) -> tuple[Decimal | None, ...]:
@@ -54,13 +65,13 @@ def summary_of(record: Record, entries: list[Record]) -> tuple[Decimal | None, .
 # One dividends read, after the fundamentals, no request per position
 
 
-def test_with_dividends_reads_the_dividends_once_after_the_fundamentals(
+def test_with_dividends_reads_the_accounts_dividends_once_after_the_fundamentals(
     client: Client, http: HttpMock
 ):
     records = by_state("active")[:5]
     answer_listing(http, accounts())
     answer_account(http, A, records)
-    answer_dividends(http, [])
+    answer_dividends(http, A, [])
 
     client.build_holdings(with_dividends=True)
 
@@ -69,7 +80,7 @@ def test_with_dividends_reads_the_dividends_once_after_the_fundamentals(
         *positions_reads(A),
         portfolio_read(A),
         *market_reads(records),
-        DIVIDENDS_READ,
+        dividends_read(A),
     ]
 
 
@@ -85,10 +96,9 @@ def test_each_holding_carries_its_accounts_dividend_figures(client: Client, http
         dividend(first, A, amount="0.25", rate="0.06"),
         dividend(inactive, A, amount="1.50", rate="0.75"),
     ]
-    other = [dividend(first, B, amount="9.00", rate="4.50"), dividend(second, B, amount="3.00")]
     answer_listing(http, accounts())
     answer_account(http, A, records)
-    answer_dividends(http, [*other[:1], *own, *other[1:]])
+    answer_dividends(http, A, own)
 
     result = client.build_holdings(with_dividends=True)
 
@@ -107,16 +117,49 @@ def test_each_holding_carries_its_accounts_dividend_figures(client: Client, http
     assert figures_of(result[third["symbol"]]) == (None, None, None)
 
 
-def test_another_accounts_unreadable_dividend_is_left_out(client: Client, http: HttpMock):
+@pytest.mark.parametrize("owner", [B, "900000009"], ids=["listed", "unlisted"])
+@pytest.mark.parametrize("fields", [{}, {"amount": "abc"}], ids=["readable", "unreadable"])
+def test_another_accounts_dividend_raises_and_is_never_dropped(
+    client: Client, http: HttpMock, owner: str, fields: dict[str, str]
+):
     record = by_state("active")[0]
-    own = [dividend(record, A, amount="0.10", rate="0.05")]
+    stray = {**dividend(record, owner), **fields}
     answer_listing(http, accounts())
     answer_account(http, A, [record])
-    answer_dividends(http, [dividend(record, B, amount="abc"), *own])
+    answer_dividends(http, A, [dividend(record, A), stray])
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.build_holdings(with_dividends=True)
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.body == stray
+    assert sent(http)[-1] == dividends_read(A)
+
+
+def test_a_dividend_spelling_the_number_in_another_letter_case_counts_as_the_accounts(
+    client: Client, http: HttpMock
+):
+    lettered = "5QR00001"
+    record = by_state("active")[0]
+    own = [dividend(record, lettered.lower(), amount="0.25", rate="0.06")]
+    answer_listing(http, [edited(accounts()[0], account_number=lettered), *accounts()[1:]])
+    answer_account(http, lettered, [record])
+    answer_dividends(http, lettered, own)
 
     result = client.build_holdings(with_dividends=True)
 
-    assert figures_of(result[record["symbol"]]) == summary_of(record, own)
+    assert figures_of(result[record["symbol"]]) == (
+        Decimal("0.06"),
+        Decimal("0.25"),
+        Decimal("0.25"),
+    )
+    assert sent(http) == [
+        LISTING,
+        *positions_reads(lettered),
+        portfolio_read(lettered),
+        *market_reads([record]),
+        dividends_read(lettered),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -134,7 +177,7 @@ def test_an_own_or_unattributable_unreadable_dividend_raises(
     record = by_state("active")[0]
     answer_listing(http, accounts())
     answer_account(http, A, [record])
-    answer_dividends(http, [{**dividend(record, owner), **fields}])
+    answer_dividends(http, A, [{**dividend(record, owner), **fields}])
 
     with pytest.raises(UnreadableFieldError) as raised:
         client.build_holdings(with_dividends=True)
@@ -149,15 +192,15 @@ def test_without_with_dividends_no_holding_carries_dividend_figures(client: Clie
 
     result = client.build_holdings()
 
-    assert DIVIDENDS_READ not in sent(http)
+    assert dividends_read(A) not in sent(http)
     for holding in result.values():
         assert figures_of(holding) == (None, None, None)
 
 
-# One read for the whole call, each account's own figures
+# One filtered read per account holding a position, each account's own figures
 
 
-def test_every_accounts_holdings_read_the_dividends_once_each_its_own(
+def test_every_accounts_holdings_read_each_accounts_dividends_once_each_its_own(
     client: Client, http: HttpMock
 ):
     shared = by_state("active")[0]
@@ -172,13 +215,40 @@ def test_every_accounts_holdings_read_the_dividends_once_each_its_own(
     answer_instruments(http, [shared])
     answer_quotes(http, [shared])
     answer_fundamentals(http, [shared])
-    answer_dividends(http, [*a_dividends, *b_dividends])
+    answer_dividends(http, A, a_dividends)
+    answer_dividends(http, B, b_dividends)
 
     held_a, held_b = client.build_all_holdings(with_dividends=True)
 
-    assert sent(http).count(DIVIDENDS_READ) == 1
-    assert sent(http)[-1] == DIVIDENDS_READ
+    assert sent(http)[-2:] == [dividends_read(A), dividends_read(B)]
+    assert dividends_read(C) not in sent(http)
     assert (held_a.account_number, held_b.account_number) == (A, B)
     assert figures_of(held_a) == summary_of(shared, a_dividends)
     assert figures_of(held_b) == summary_of(shared, b_dividends)
     assert figures_of(held_a) != figures_of(held_b)
+
+
+@pytest.mark.parametrize("owner", [B, C], ids=["placed", "not-placed"])
+def test_a_dividend_read_for_one_account_of_another_raises_for_every_account(
+    client: Client, http: HttpMock, owner: str
+):
+    shared = by_state("active")[0]
+    stray = dividend(shared, owner)
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions([shared], A))
+    answer_positions(http, B, positions([shared], B))
+    answer_positions(http, C, [])
+    answer_portfolio(http, A)
+    answer_portfolio(http, B)
+    answer_instruments(http, [shared])
+    answer_quotes(http, [shared])
+    answer_fundamentals(http, [shared])
+    answer_dividends(http, A, [stray])
+    answer_dividends(http, B, [])
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.build_all_holdings(with_dividends=True)
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.body == stray
+    assert sent(http)[-1] == dividends_read(A)

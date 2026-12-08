@@ -7,6 +7,7 @@ written and their cells. It exports nothing.
 """
 
 import os
+from collections.abc import Sequence
 from pathlib import Path
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
@@ -28,7 +29,7 @@ class SyncMethods(SyncCore):
         dir_path: str | os.PathLike[str],
         *,
         file_name: str | os.PathLike[str] | None = None,
-        account_number: str | None = None,
+        account_number: str | Sequence[str] | None = None,
     ) -> Path:
         """Write the completed stock orders to a CSV under ``dir_path``.
 
@@ -39,13 +40,16 @@ class SyncMethods(SyncCore):
         already there is replaced, and a write that fails part-way, on a full disk say,
         leaves it partial.
 
-        The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
-        ``quantity`` and ``average_price``. In history order, a ``filled`` order with no
-        ``cancel`` gets one row (``date`` is its ``last_transaction_at``), and a
-        ``cancelled`` order gets one row per fill (the fill's ``timestamp``, ``quantity``
-        and ``price``, the order's ``fees``); no other order is written. Each cell is the
-        value as Robinhood sent it; a field it left out or sent as ``null`` is an empty
-        cell.
+        The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``, ``quantity``,
+        ``average_price`` and ``account_number``. Account by account, in the order given, and each
+        account's orders in history order, a ``filled`` order with no ``cancel`` gets one row
+        (``date`` is its ``last_transaction_at``), and a ``cancelled`` order gets one row per fill
+        (the fill's ``timestamp``, ``quantity`` and ``price``, the order's ``fees``); no other order
+        is written. Each cell but the last is the value as Robinhood sent it; a field it left out or
+        sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
+        order's ``account`` URL names, as the account listing spells it, whatever letter case the
+        order uses. It is never empty: an order it writes that names no account raises before the
+        file is opened.
 
         Every order and symbol is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -53,18 +57,23 @@ class SyncMethods(SyncCore):
         Args:
             dir_path: The directory to write in, which must exist.
             file_name: The file's name; ``None`` for the dated default.
-            account_number: Export only this account's orders; ``None`` exports every
-                account's orders.
+            account_number: The account or accounts to export (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
 
         Returns:
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type.
-            ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
-                anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
-                letter case, or one ending in a separator.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. Also when another argument is of the wrong type.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                Also when ``dir_path`` is empty, or ``file_name`` has a root, a drive or a ``..``
+                part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any letter case, or one
+                ending in a separator.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
@@ -72,11 +81,17 @@ class SyncMethods(SyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a
-                ``filled`` or ``cancelled`` order the export may write holds a value a
-                field can't read.
+            UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a ``filled`` or
+                ``cancelled`` order the export may write holds a value a field can't read; or a
+                listed entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             IncompleteResponseError: A matched instrument has no ``symbol``, or an order
                 to read by URL has no ``instrument``.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
+                or an order it writes is of an account not asked for, or names none; or a batch of
+                instruments doesn't match its ids one to one.
         """
         return self._run(
             stock_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -88,7 +103,7 @@ class SyncMethods(SyncCore):
         dir_path: str | os.PathLike[str],
         *,
         file_name: str | os.PathLike[str] | None = None,
-        account_number: str | None = None,
+        account_number: str | Sequence[str] | None = None,
     ) -> Path:
         """Write the completed option orders to a CSV under ``dir_path``.
 
@@ -96,13 +111,16 @@ class SyncMethods(SyncCore):
         names and writes its file, with ``option_orders_<Mon-DD-YYYY>.csv`` as the dated
         default name.
 
-        The columns are ``chain_symbol``, ``expiration_date``, ``strike_price``,
-        ``option_type``, ``side``, ``order_created_at``, ``direction``,
-        ``order_quantity``, ``order_type``, ``opening_strategy``, ``closing_strategy``,
-        ``price`` and ``processed_quantity``. Each ``filled`` order, in history order,
-        gets one row per leg, in leg order: the leg's own expiry, strike, type and side,
-        and the order's other values. No other order is written. Each cell is the value as
-        Robinhood sent it; a field it left out or sent as ``null`` is an empty cell.
+        The columns are ``chain_symbol``, ``expiration_date``, ``strike_price``, ``option_type``,
+        ``side``, ``order_created_at``, ``direction``, ``order_quantity``, ``order_type``,
+        ``opening_strategy``, ``closing_strategy``, ``price``, ``processed_quantity`` and
+        ``account_number``. Account by account, in the order given, and each account's orders in
+        history order, each ``filled`` order gets one row per leg, in leg order: the leg's own
+        expiry, strike, type and side, and the order's other values. No other order is written. Each
+        cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
+        is an empty cell. The last cell, ``account_number``, is the order's ``account_number``, as
+        the account listing spells it, whatever letter case the order uses. It is never empty: an
+        order it writes that names no account raises before the file is opened.
 
         Every order is read before the file is opened: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
@@ -110,17 +128,22 @@ class SyncMethods(SyncCore):
         Args:
             dir_path: The directory to write in, which must exist.
             file_name: The file's name; ``None`` for the dated default.
-            account_number: Export only this account's orders; ``None`` exports every
-                account's orders.
+            account_number: The account or accounts to export (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
 
         Returns:
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type.
-            ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
-                anything but ASCII letters and digits, or ``file_name`` is refused as
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. Also when another argument is of the wrong type.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                Also when ``dir_path`` is empty, or ``file_name`` is refused as
                 ``export_completed_stock_orders`` refuses it.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
@@ -128,8 +151,14 @@ class SyncMethods(SyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order
-                holds a value a field can't read.
+            UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order holds a
+                value a field can't read; or a listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
+                or an order it writes is of an account not asked for, or names none.
         """
         return self._run(
             option_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -200,7 +229,7 @@ class AsyncMethods(AsyncCore):
         dir_path: str | os.PathLike[str],
         *,
         file_name: str | os.PathLike[str] | None = None,
-        account_number: str | None = None,
+        account_number: str | Sequence[str] | None = None,
     ) -> Path:
         """Write the completed stock orders to a CSV under ``dir_path``.
 
@@ -211,13 +240,16 @@ class AsyncMethods(AsyncCore):
         already there is replaced, and a write that fails part-way, on a full disk say,
         leaves it partial.
 
-        The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
-        ``quantity`` and ``average_price``. In history order, a ``filled`` order with no
-        ``cancel`` gets one row (``date`` is its ``last_transaction_at``), and a
-        ``cancelled`` order gets one row per fill (the fill's ``timestamp``, ``quantity``
-        and ``price``, the order's ``fees``); no other order is written. Each cell is the
-        value as Robinhood sent it; a field it left out or sent as ``null`` is an empty
-        cell.
+        The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``, ``quantity``,
+        ``average_price`` and ``account_number``. Account by account, in the order given, and each
+        account's orders in history order, a ``filled`` order with no ``cancel`` gets one row
+        (``date`` is its ``last_transaction_at``), and a ``cancelled`` order gets one row per fill
+        (the fill's ``timestamp``, ``quantity`` and ``price``, the order's ``fees``); no other order
+        is written. Each cell but the last is the value as Robinhood sent it; a field it left out or
+        sent as ``null`` is an empty cell. The last cell, ``account_number``, is the account the
+        order's ``account`` URL names, as the account listing spells it, whatever letter case the
+        order uses. It is never empty: an order it writes that names no account raises before the
+        file is opened.
 
         Every order and symbol is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -225,18 +257,23 @@ class AsyncMethods(AsyncCore):
         Args:
             dir_path: The directory to write in, which must exist.
             file_name: The file's name; ``None`` for the dated default.
-            account_number: Export only this account's orders; ``None`` exports every
-                account's orders.
+            account_number: The account or accounts to export (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
 
         Returns:
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type.
-            ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
-                anything but ASCII letters and digits, or ``file_name`` has a root, a drive
-                or a ``..`` part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any
-                letter case, or one ending in a separator.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. Also when another argument is of the wrong type.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                Also when ``dir_path`` is empty, or ``file_name`` has a root, a drive or a ``..``
+                part, or no name to put ``.csv`` on: ``"."``, ``".csv"`` in any letter case, or one
+                ending in a separator.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
@@ -244,11 +281,17 @@ class AsyncMethods(AsyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a
-                ``filled`` or ``cancelled`` order the export may write holds a value a
-                field can't read.
+            UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a ``filled`` or
+                ``cancelled`` order the export may write holds a value a field can't read; or a
+                listed entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             IncompleteResponseError: A matched instrument has no ``symbol``, or an order
                 to read by URL has no ``instrument``.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
+                or an order it writes is of an account not asked for, or names none; or a batch of
+                instruments doesn't match its ids one to one.
         """
         return await self._run(
             stock_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -260,7 +303,7 @@ class AsyncMethods(AsyncCore):
         dir_path: str | os.PathLike[str],
         *,
         file_name: str | os.PathLike[str] | None = None,
-        account_number: str | None = None,
+        account_number: str | Sequence[str] | None = None,
     ) -> Path:
         """Write the completed option orders to a CSV under ``dir_path``.
 
@@ -268,13 +311,16 @@ class AsyncMethods(AsyncCore):
         names and writes its file, with ``option_orders_<Mon-DD-YYYY>.csv`` as the dated
         default name.
 
-        The columns are ``chain_symbol``, ``expiration_date``, ``strike_price``,
-        ``option_type``, ``side``, ``order_created_at``, ``direction``,
-        ``order_quantity``, ``order_type``, ``opening_strategy``, ``closing_strategy``,
-        ``price`` and ``processed_quantity``. Each ``filled`` order, in history order,
-        gets one row per leg, in leg order: the leg's own expiry, strike, type and side,
-        and the order's other values. No other order is written. Each cell is the value as
-        Robinhood sent it; a field it left out or sent as ``null`` is an empty cell.
+        The columns are ``chain_symbol``, ``expiration_date``, ``strike_price``, ``option_type``,
+        ``side``, ``order_created_at``, ``direction``, ``order_quantity``, ``order_type``,
+        ``opening_strategy``, ``closing_strategy``, ``price``, ``processed_quantity`` and
+        ``account_number``. Account by account, in the order given, and each account's orders in
+        history order, each ``filled`` order gets one row per leg, in leg order: the leg's own
+        expiry, strike, type and side, and the order's other values. No other order is written. Each
+        cell but the last is the value as Robinhood sent it; a field it left out or sent as ``null``
+        is an empty cell. The last cell, ``account_number``, is the order's ``account_number``, as
+        the account listing spells it, whatever letter case the order uses. It is never empty: an
+        order it writes that names no account raises before the file is opened.
 
         Every order is read before the file is opened: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
@@ -282,17 +328,22 @@ class AsyncMethods(AsyncCore):
         Args:
             dir_path: The directory to write in, which must exist.
             file_name: The file's name; ``None`` for the dated default.
-            account_number: Export only this account's orders; ``None`` exports every
-                account's orders.
+            account_number: The account or accounts to export (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
 
         Returns:
             The absolute path of the CSV written.
 
         Raises:
-            TypeError: An argument of the wrong type.
-            ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
-                anything but ASCII letters and digits, or ``file_name`` is refused as
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. Also when another argument is of the wrong type.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                Also when ``dir_path`` is empty, or ``file_name`` is refused as
                 ``export_completed_stock_orders`` refuses it.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist
                 or isn't a directory; nothing is created.
             OSError: The file couldn't be written.
@@ -300,8 +351,14 @@ class AsyncMethods(AsyncCore):
                 is written, and one already at the path is left untouched.
             LoginRequiredError: The client isn't logged in.
             RequestFailedError: A request failed.
-            UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order
-                holds a value a field can't read.
+            UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order holds a
+                value a field can't read; or a listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts,
+                or an order it writes is of an account not asked for, or names none.
         """
         return await self._run(
             option_export(self._state, dir_path, file_name=file_name, account_number=account_number)

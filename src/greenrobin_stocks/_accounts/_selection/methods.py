@@ -39,8 +39,9 @@ class SyncMethods(SyncCore):
     def load_account_profile(self, *, account_number: str | None = None) -> Account:
         """Read the account a call acts on: the default account, or the one asked for.
 
-        With no ``account_number``, this is the account Robinhood marks as the default; with
-        one, it is that account. Without one, the listing is read again on every call.
+        With no ``account_number``, this is the default account: the one Robinhood marks, or
+        the only listed account; with one, it is that account. The account listing is read on
+        every call, and a given number is matched against it.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -49,15 +50,18 @@ class SyncMethods(SyncCore):
             The account.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only.
-            UnreadableFieldError: The account returned holds a value its model can't read
-                or, without ``account_number``, a listed entry isn't a JSON object or has an
-                ``is_default`` that can't be read.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: A listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or the
+                account's entry holds a value its model can't read.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts.
             RequestFailedError: A request failed.
-            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(choose_account(self._state, account_number))
@@ -73,16 +77,19 @@ class SyncMethods(SyncCore):
             The account's portfolio.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only.
-            UnreadableFieldError: The portfolio holds a value its model can't read or,
-                without ``account_number``, the listing or the default account can't be read,
-                as for ``load_account_profile``, or the default account has no number or one
-                that isn't ASCII letters and digits.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: The portfolio holds a value its model can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
+                default account has no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts.
             RequestFailedError: A request failed.
-            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(portfolio_profile(self._state, account_number))
@@ -115,8 +122,9 @@ class AsyncMethods(AsyncCore):
     async def load_account_profile(self, *, account_number: str | None = None) -> Account:
         """Read the account a call acts on: the default account, or the one asked for.
 
-        With no ``account_number``, this is the account Robinhood marks as the default; with
-        one, it is that account. Without one, the listing is read again on every call.
+        With no ``account_number``, this is the default account: the one Robinhood marks, or
+        the only listed account; with one, it is that account. The account listing is read on
+        every call, and a given number is matched against it.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -125,15 +133,18 @@ class AsyncMethods(AsyncCore):
             The account.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only.
-            UnreadableFieldError: The account returned holds a value its model can't read
-                or, without ``account_number``, a listed entry isn't a JSON object or has an
-                ``is_default`` that can't be read.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: A listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or the
+                account's entry holds a value its model can't read.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts.
             RequestFailedError: A request failed.
-            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(choose_account(self._state, account_number))
@@ -149,16 +160,19 @@ class AsyncMethods(AsyncCore):
             The account's portfolio.
 
         Raises:
-            DefaultAccountError: Without ``account_number``, none or several accounts are
-                marked as the default.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
             TypeError: ``account_number`` isn't a ``str``.
-            ValueError: ``account_number`` isn't ASCII letters and digits only.
-            UnreadableFieldError: The portfolio holds a value its model can't read or,
-                without ``account_number``, the listing or the default account can't be read,
-                as for ``load_account_profile``, or the default account has no number or one
-                that isn't ASCII letters and digits.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: The portfolio holds a value its model can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
+                default account has no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page of the account listing isn't a page of results,
+                or links off Robinhood's hosts.
             RequestFailedError: A request failed.
-            RequestRefusedError: Robinhood answers 404 for an account number it doesn't know.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(portfolio_profile(self._state, account_number))

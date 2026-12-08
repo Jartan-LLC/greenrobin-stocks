@@ -5,6 +5,7 @@ breaks a rule on purpose carries line-scoped suppressions for the lint it trips.
 """
 
 import functools
+import inspect
 import re
 from collections.abc import AsyncIterator, Callable, Generator, Iterator, Sequence
 from pathlib import Path
@@ -12,8 +13,9 @@ from typing import Annotated, Any, Literal, Self
 
 import pytest
 
+import greenrobin_stocks
 from tests import convention_future_samples
-from tests.convention import _RULES, assert_follows_convention
+from tests.convention import _ACCOUNT_COLLECTIONS, _RULES, assert_follows_convention
 
 pytestmark = pytest.mark.unit
 
@@ -216,6 +218,18 @@ def test_rule_table_matches_page():
     assert [(rule.id, rule.title, rule.parts) for rule in _RULES] == _checked_rules_on_page()
 
 
+@pytest.mark.parametrize("client", [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient])
+def test_each_account_collection_is_a_client_method_taking_account_number(client: type):
+    # A method renamed or removed would leave its name in the set, checked against nothing.
+    stale = sorted(
+        name
+        for name in _ACCOUNT_COLLECTIONS
+        if not callable(method := getattr(client, name, None))
+        or "account_number" not in inspect.signature(method).parameters
+    )
+    assert stale == []
+
+
 # Failure branches beyond the pairs' samples
 
 
@@ -249,6 +263,18 @@ class PositionalBuilders:
 
 
 def order_sell_market(symbol: str, quantity: int, account_number: str | None = None) -> int:
+    raise NotImplementedError
+
+
+def get_dividends(*, account_number: str | None = None) -> list[int]:
+    raise NotImplementedError
+
+
+def get_day_trades(*, account_number: str | Sequence[str] | None = None) -> int:
+    raise NotImplementedError
+
+
+def load_portfolio_profile(account_number: str | None = None) -> int:
     raise NotImplementedError
 
 
@@ -363,8 +389,29 @@ class Statement:
         ),
         pytest.param(
             order_sell_limit,
-            [("A-4", "parameter 'account_number'", "does not default to None")],
+            [
+                ("A-4", "parameter 'account_number'", "does not default to None"),
+                ("A-4", "parameter 'account_number'", "is not annotated str | None"),
+            ],
             id="A-4-default-not-none",
+        ),
+        pytest.param(
+            get_dividends,
+            [("A-4", "parameter 'account_number'", "is not annotated str | Sequence[str] | None")],
+            id="A-4-collection-method-takes-a-sequence",
+        ),
+        pytest.param(
+            get_day_trades,
+            [("A-4", "parameter 'account_number'", "is not annotated str | None")],
+            id="A-4-one-account-method-takes-one-number",
+        ),
+        pytest.param(
+            load_portfolio_profile,
+            [
+                ("A-2", "parameter 'account_number'", "has a default but is not keyword-only"),
+                ("A-4", "parameter 'account_number'", "is not keyword-only"),
+            ],
+            id="A-4-every-method-with-account-number",
         ),
         pytest.param(
             get_quote_,
@@ -436,6 +483,14 @@ def order_buy_crypto_by_price(
     raise NotImplementedError
 
 
+def get_all_positions(*, account_number: str | Sequence[str] | None = None) -> list[int]:
+    raise NotImplementedError
+
+
+def get_portfolio_profile(*, account_number: str | None = None) -> int:
+    raise NotImplementedError
+
+
 def _get_prices(input_symbols: list[str]) -> dict[str, int]:
     raise NotImplementedError
 
@@ -455,6 +510,17 @@ def get_top_100(count_2: int) -> list[int]:
 
 def get_quotes_with(symbol: str, **filters: str) -> list[int]:
     raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        pytest.param(get_all_positions, id="collection-method"),
+        pytest.param(get_portfolio_profile, id="one-account-method"),
+    ],
+)
+def test_a4_passes_each_methods_own_account_number_annotation(sample: Callable[..., object]):
+    assert assert_follows_convention(sample) is None
 
 
 @pytest.mark.parametrize(

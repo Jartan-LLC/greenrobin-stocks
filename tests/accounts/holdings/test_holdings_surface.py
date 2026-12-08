@@ -183,6 +183,36 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
     assert {exception.__name__ for exception in raised(getattr(cls, name))} == RAISES[name]
 
 
+# The cases of a record of another account, and of an unreadable dividend
+CASES = {
+    "build_holdings": (
+        "or a position is of another account, or names none; or, with ``with_dividends=True``, "
+        "a dividend is of another account.",
+        "or, with ``with_dividends=True``, a dividend names no account or a paid or reinvested "
+        "one has no amount",
+        "a dividend isn't a JSON object or its ``account`` isn't text",
+    ),
+    "build_all_holdings": (
+        "or a position read for one account is of another, or names none; or, with "
+        "``with_dividends=True``, a dividend read for one account is of another.",
+        "or, with ``with_dividends=True``, a dividend names no account or a paid or reinvested "
+        "one has no amount",
+        "a dividend isn't a JSON object or its ``account`` isn't text",
+    ),
+}
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_names_another_accounts_records_and_unreadable_dividends(
+    cls: type, name: str
+):
+    doc = words(inspect.getdoc(getattr(cls, name)) or "")
+
+    for case in CASES[name]:
+        assert words(case) in doc, case
+
+
 # A logged-out client sends nothing
 
 

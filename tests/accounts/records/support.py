@@ -31,6 +31,9 @@ LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual
 # The listed accounts' numbers, in listed order; the first is the marked default.
 FIRST, SECOND, THIRD = NUMBERS = ("800000001", "800000002", "800000003")
 
+# A listed number holding letters, and the same number in lower case.
+LETTERED, LETTERED_LOWER = "5QR00002", "5qr00002"
+
 # Marks a key to remove, for an absent field.
 ABSENT = object()
 
@@ -119,6 +122,12 @@ def marked(*markers: object) -> list[dict[str, Any]]:
     ]
 
 
+def lettered() -> list[dict[str, Any]]:
+    """The three accounts, the second numbered ``LETTERED``."""
+    first, second, third = accounts()
+    return [first, edited(second, account_number=LETTERED), third]
+
+
 def account(number: str) -> dict[str, Any]:
     """The listed account numbered ``number``."""
     [entry] = [entry for entry in accounts() if entry["account_number"] == number]
@@ -163,6 +172,15 @@ def get(url: str, **query: str) -> Request:
     return ("GET", url, query)
 
 
+def renumbered(entries: list[dict[str, Any]], number: str) -> list[dict[str, Any]]:
+    """``entries``, each with ``account_number`` set to ``number``: positions or lots of it."""
+    return [edited(entry, account_number=number) for entry in entries]
+
+
+def dividends_request(number: str) -> Request:
+    """The first page request of ``number``'s dividends, filtered to it."""
+    return get(DIVIDENDS, account_numbers=number)
+
+
 LISTING_REQUEST = get(ACCOUNTS, **LISTING_QUERY)
-DIVIDENDS_REQUEST = get(DIVIDENDS)
 DIVIDENDS_PAGE_2 = get(DIVIDENDS, cursor="page2")

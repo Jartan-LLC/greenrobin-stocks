@@ -2,8 +2,9 @@
 
 The order, instrument and pair payloads are copies of the committed fixtures under
 ``fixtures/``, with made-up ids, symbols and values put over theirs; the crypto orders are
-synthetic, in the crypto order's form. The URLs are written out here, apart from the
-library's own, so a test pins the URL a call sends to.
+synthetic, in the crypto order's form. The account listing the stock and option exports
+read first is the selection tests' copied listing, renumbered. The URLs are written out here,
+apart from the library's own, so a test pins the URL a call sends to.
 """
 
 import copy
@@ -12,6 +13,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tests.accounts.selection import support as selection
 from tests.conftest import API, HttpMock
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -24,11 +26,17 @@ PAIRS_URL = "https://nummus.robinhood.com/currency_pairs/"
 
 # A synthetic account number, planted for the account filter and the leak check.
 ACCOUNT = "987650001"
+# A synthetic account number holding letters, for the letter-case comparison.
+ACCOUNT_LETTERS = "5QR90001"
+
+# The account listing's request, as ``requested`` writes it.
+LISTING = f"GET {selection.ACCOUNTS}?default_to_all_accounts=true&include_multiple_individual=true"
 
 BTC_PAIR = "b7c00000-0000-4000-8000-000000000001"
 ETH_PAIR = "e7400000-0000-4000-8000-000000000002"
 
-STOCK_HEADER = ["symbol", "date", "order_type", "side", "fees", "quantity", "average_price"]
+CRYPTO_HEADER = ["symbol", "date", "order_type", "side", "fees", "quantity", "average_price"]
+STOCK_HEADER = [*CRYPTO_HEADER, "account_number"]
 OPTION_HEADER = [
     "chain_symbol",
     "expiration_date",
@@ -43,8 +51,8 @@ OPTION_HEADER = [
     "closing_strategy",
     "price",
     "processed_quantity",
+    "account_number",
 ]
-CRYPTO_HEADER = STOCK_HEADER
 
 # A field set to REMOVED is left out of the payload.
 REMOVED: Any = object()
@@ -62,6 +70,30 @@ def _apply(item: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
         else:
             item[key] = value
     return item
+
+
+# The account every committed order names, read from the fixtures: the listing's default here.
+RECORDED_ACCOUNT: str = load("get_all_stock_orders")["results"][0]["account"].split("/")[-2]
+# The orders read of the default account, the committed orders' account.
+DEFAULT_QUERY = {"account_numbers": RECORDED_ACCOUNT}
+
+
+def account_url(number: str) -> str:
+    """The URL Robinhood names account ``number`` by in a stock order's ``account``."""
+    return f"{API}/accounts/{number}/"
+
+
+def answer_listing(http: HttpMock, *numbers: str) -> None:
+    """Answer the account listing with one entry per number, the first marked as the default.
+
+    With no number, the committed orders' account alone is listed.
+    """
+    default, other, _ = selection.entries()
+    entries = [
+        selection.renumbered(default if index == 0 else other, number)
+        for index, number in enumerate(numbers or (RECORDED_ACCOUNT,))
+    ]
+    http.get(selection.ACCOUNTS, query=selection.LISTING_QUERY, json=selection.page(*entries))
 
 
 def page(results: list[Any], next_link: str | None = None) -> dict[str, Any]:
@@ -151,9 +183,10 @@ def register_instruments(http: HttpMock, ids: list[str], *pages: list[Any]) -> N
 
 
 def register_committed_history(http: HttpMock) -> None:
-    """Register the committed two-page stock history, the second at the first's ``next``."""
+    """Register the listing and the committed two-page stock history of its default account."""
     first = load("get_all_stock_orders", 1)
-    http.get(ORDERS_URL, query={}, json=first)
+    answer_listing(http)
+    http.get(ORDERS_URL, query={"account_numbers": RECORDED_ACCOUNT}, json=first)
     http.get(first["next"], json=load("get_all_stock_orders", 2))
 
 

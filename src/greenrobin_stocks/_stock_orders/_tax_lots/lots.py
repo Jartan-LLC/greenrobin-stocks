@@ -98,13 +98,14 @@ def check_lots(lots: object) -> list[tuple[str, Decimal]]:
         Each entry's trimmed ``open_lot_id`` and its quantity checked greater than zero.
 
     Raises:
-        TypeError: ``lots`` isn't a ``list`` or ``tuple``, an entry isn't a mapping, an id
-            isn't a ``str``, or a quantity is of a refused type.
+        TypeError: ``lots`` isn't a sequence, or is a ``str``, ``bytes`` or ``bytearray``; an
+            entry isn't a mapping, an id isn't a ``str``, or a quantity is of a refused type.
         ValueError: ``lots`` is empty, an entry lacks a key or has another, an id is blank, a
             quantity isn't a finite number greater than zero, or a trimmed id appears twice.
     """
-    if not isinstance(lots, list | tuple):
-        msg = f"lots must be a list or tuple of mappings, not {type(lots).__name__}"
+    # Text is a sequence too, of characters or ints, never of lots.
+    if not isinstance(lots, Sequence) or isinstance(lots, str | bytes | bytearray):
+        msg = f"lots must be a sequence of mappings, not {type(lots).__name__}"
         raise TypeError(msg)
     entries = cast("Sequence[object]", lots)
     if not entries:

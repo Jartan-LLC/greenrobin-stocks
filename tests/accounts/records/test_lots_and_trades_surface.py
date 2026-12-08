@@ -6,6 +6,7 @@ other code can add its own beside them.
 """
 
 import inspect
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -22,7 +23,7 @@ from greenrobin_stocks import (
     TaxLot,
 )
 from greenrobin_stocks._accounts import _records
-from tests.accounts.records.test_records_surface import SPHINX, in_order
+from tests.accounts.records.test_records_surface import COLLECTION_TEXTS, SPHINX, in_order, joined
 from tests.client.test_core_imports import imported, within
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
@@ -172,6 +173,47 @@ def test_the_tax_lot_reads_take_their_subject_by_position(name: str, subject: st
     assert keyword_only_none(found["account_number"])
 
 
+def test_the_open_lots_take_a_number_or_a_sequence_of_them():
+    annotation = parameters("get_tax_lots")["account_number"].annotation
+
+    assert annotation == str | Sequence[str] | None
+
+
+@pytest.mark.parametrize("name", ORDER_LOT_READS)
+def test_the_order_lot_reads_take_one_number(name: str):
+    assert parameters(name)["account_number"].annotation == str | None
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_open_lots_state_the_collection_reads_texts(cls: type[Client | AsyncClient]):
+    doc = joined(inspect.getdoc(cls.get_tax_lots) or "")
+
+    for text in COLLECTION_TEXTS:
+        assert text in doc, text
+    assert (
+        "Read one stock's open tax lots in the default account, or the account or accounts given"
+        in doc
+    )
+    assert "in the order of the accounts given, each account's records in Robinhood's order" in doc
+    assert "or a lot is of an account not asked for, or names none." in doc
+    assert "``symbol`` is empty after trimming or holds a comma" in doc
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_margin_calls_name_the_lookups_cases_and_no_account(
+    cls: type[Client | AsyncClient],
+):
+    doc = joined(inspect.getdoc(cls.get_margin_calls) or "")
+
+    assert "It covers every account." not in doc
+    assert "IncompleteResponseError: The symbol's instrument has no id." in doc
+    assert "ValueError: ``symbol`` is empty after trimming or holds a comma." in doc
+    assert (
+        "or the instrument lookup's answer has no ``results`` list, more than one instrument, or "
+        "a result that isn't an object." in doc
+    )
+
+
 @pytest.mark.parametrize("name", METHODS)
 def test_the_return_annotation(name: str):
     assert inspect.signature(getattr(Client, name)).return_annotation == RETURNS[name]
@@ -188,12 +230,8 @@ READ = {
     "UnexpectedResponseError",
 }
 RAISES: dict[str, set[str]] = {
-    "get_day_trades": {
-        *READ - {"UnexpectedResponseError"},
-        "DefaultAccountError",
-        "RequestRefusedError",
-    },
-    "get_margin_calls": {*READ, "UnknownSymbolError"},
+    "get_day_trades": {*READ, "DefaultAccountError"},
+    "get_margin_calls": {*READ, "UnknownSymbolError", "IncompleteResponseError"},
     "get_tax_lots": {
         *READ,
         "DefaultAccountError",

@@ -174,11 +174,6 @@ def entries() -> list[dict[str, Any]]:
     return _read("accounts.json")["results"]
 
 
-def account_record(number: str) -> dict[str, Any]:
-    """The copied listing's entry for ``number``."""
-    return next(entry for entry in entries() if entry["account_number"] == number)
-
-
 # Replies
 
 
@@ -241,15 +236,14 @@ def answer_by_id(http: HttpMock, option: Option, **reply: Any) -> None:
     http.get(option.url, query={}, **(reply or {"json": by_id_record(option)}))
 
 
-def answer_listing(http: HttpMock) -> None:
-    """Answer the account listing, the marked default listed last."""
+def answer_listing(http: HttpMock, listed: list[dict[str, Any]] | None = None) -> None:
+    """Answer the account listing with ``listed``, the marked default listed last when omitted."""
     first, *rest = entries()
-    http.get(ACCOUNTS_URL, query=LISTING_PARAMS, json=page(*rest, first))
-
-
-def answer_account(http: HttpMock, number: str) -> None:
-    """Answer the read of one account with its listed entry."""
-    http.get(f"{ACCOUNTS_URL}{number}/", query={}, json=account_record(number))
+    http.get(
+        ACCOUNTS_URL,
+        query=LISTING_PARAMS,
+        json=page(*([*rest, first] if listed is None else listed)),
+    )
 
 
 def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None:
@@ -259,11 +253,12 @@ def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None
 
 
 def answer_placement(http: HttpMock, number: str | None = None) -> None:
-    """Answer the account stage and the POST: the listing, or the given account's read."""
-    if number is None:
-        answer_listing(http)
-    else:
-        answer_account(http, number)
+    """Answer the account stage and the POST.
+
+    The listing has the default listed last without ``number``; with it, the copied order,
+    where the second account is neither the first listed nor the default.
+    """
+    answer_listing(http, None if number is None else entries())
     answer_post(http, number)
 
 
@@ -319,11 +314,6 @@ def by_id_read(option: Option) -> Sent:
 
 
 LISTING: Sent = ("GET", ACCOUNTS_URL, dict(LISTING_PARAMS), None)
-
-
-def account_read(number: str) -> Sent:
-    """The read of one account."""
-    return ("GET", f"{ACCOUNTS_URL}{number}/", {}, None)
 
 
 def order_post(body: Any, number: str | None = None) -> Sent:

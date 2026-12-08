@@ -14,8 +14,9 @@ from typing import Any
 import httpx2
 import pytest
 
+from tests.accounts.selection import support as selection
 from tests.conftest import HttpMock
-from tests.stock_orders.history.fixtures import UNREADABLE_FIELDS
+from tests.stock_orders.history.fixtures import RECORDED_ACCOUNT, UNREADABLE_FIELDS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 COPIES = {
@@ -26,13 +27,13 @@ COPIES = {
 }
 
 ORDERS_URL = "https://api.robinhood.com/orders/"
+# The account every recorded order names, as in history's fixtures: the listing's default.
+ACCOUNT = RECORDED_ACCOUNT
 # The bound the harness's default fake clock (1_700_000_000.0) gives.
 BOUND = "2022-11-14T10:13:20Z"
-BOUNDED_QUERY = {"updated_at[gte]": BOUND}
+BOUNDED_QUERY = {"account_numbers": ACCOUNT, "updated_at[gte]": BOUND}
 # Cancel-all's read of the whole history: no bound.
-FULL_QUERY: dict[str, str] = {}
-# A synthetic account number.
-ACCOUNT = "900000001"
+FULL_QUERY: dict[str, str] = {"account_numbers": ACCOUNT}
 REFUSAL_BODY: dict[str, Any] = {"detail": "Order can't be cancelled."}
 
 Request = tuple[str, str, dict[str, str], bytes]
@@ -125,6 +126,9 @@ def requests(http: HttpMock) -> list[Request]:
 def _request(request: httpx2.Request) -> Request:
     url = request.url
     return request.method, f"{url.scheme}://{url.host}{url.path}", dict(url.params), request.content
+
+
+LISTING_READ: Request = ("GET", selection.ACCOUNTS, selection.LISTING_QUERY, b"")
 
 
 def bounded_read(query: dict[str, str] | None = None) -> Request:

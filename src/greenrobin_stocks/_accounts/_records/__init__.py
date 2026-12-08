@@ -33,9 +33,7 @@ from greenrobin_stocks._accounts._records.margin_calls import MarginCall as Marg
 from greenrobin_stocks._accounts._records.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._accounts._records.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._accounts._records.positions import StockPosition as StockPosition
-from greenrobin_stocks._accounts._records.positions import (
-    read_open_positions as read_open_positions,
-)
+from greenrobin_stocks._accounts._records.positions import read_positions as read_positions
 from greenrobin_stocks._accounts._records.summary import AccountSummary as AccountSummary
 from greenrobin_stocks._accounts._records.tax_lots import ClosedTaxLot as ClosedTaxLot
 from greenrobin_stocks._accounts._records.tax_lots import SelectedTaxLot as SelectedTaxLot

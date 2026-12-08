@@ -110,11 +110,6 @@ def marked(*markers: bool) -> list[dict[str, Any]]:
     return listed
 
 
-def account_record(number: str) -> dict[str, Any]:
-    """The copied listing's entry for ``number``."""
-    return next(entry for entry in entries() if entry["account_number"] == number)
-
-
 # Legs
 
 
@@ -197,11 +192,6 @@ def answer_listing(http: HttpMock, listed: list[dict[str, Any]] | None = None) -
     http.get(ACCOUNTS_URL, query=LISTING_PARAMS, json=page)
 
 
-def answer_account(http: HttpMock, number: str, **reply: Any) -> None:
-    """Answer the read of one account, by default with its listed entry."""
-    http.get(f"{ACCOUNTS_URL}{number}/", query={}, **(reply or {"json": account_record(number)}))
-
-
 def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None:
     """Answer the order POST, by default with the captured order record."""
     query = {} if number is None else {"account_numbers": number}
@@ -209,12 +199,13 @@ def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None
 
 
 def answer_spread(http: HttpMock, number: str | None = None) -> None:
-    """Answer the whole base spread: both contract lookups, the account, the POST."""
+    """Answer the whole base spread: both contract lookups, the listing, the POST.
+
+    Without ``number`` the listing has the default listed last; with it, the copied order,
+    where the second account is neither the first listed nor the default.
+    """
     answer_contract_lookups(http)
-    if number is None:
-        answer_listing(http)
-    else:
-        answer_account(http, number)
+    answer_listing(http, None if number is None else entries())
     answer_post(http, number)
 
 
@@ -249,11 +240,6 @@ def search(strike: str) -> Sent:
 def by_id_read(option_id: str) -> Sent:
     """One by-id read."""
     return ("GET", f"{OPTION_INSTRUMENTS}{option_id}/", {}, None)
-
-
-def account_read(number: str) -> Sent:
-    """The read of one account."""
-    return ("GET", f"{ACCOUNTS_URL}{number}/", {}, None)
 
 
 def order_post(body: Any, number: str | None = None) -> Sent:

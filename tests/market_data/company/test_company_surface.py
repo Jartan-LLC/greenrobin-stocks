@@ -15,7 +15,6 @@ from greenrobin_stocks import (
     Earnings,
     Fundamentals,
     NewsArticle,
-    OptionEvent,
     RatingOverview,
     Split,
     StockHistoricalSeries,
@@ -51,7 +50,6 @@ RESULTS: dict[str, object] = {
     "get_fundamentals": list[Fundamentals | UnknownSymbol],
     "get_stock_historicals": list[StockHistoricalSeries | UnknownSymbol],
     "get_ratings": RatingOverview,
-    "get_events": list[OptionEvent],
     "get_earnings": list[Earnings],
     "get_news": list[NewsArticle],
     "get_splits": list[Split],
@@ -85,9 +83,7 @@ def test_each_method_is_annotated_with_its_result(name: str, result: object):
         assert inspect.signature(getattr(client_class, name)).return_annotation == result
 
 
-@pytest.mark.parametrize(
-    "name", ["get_ratings", "get_events", "get_earnings", "get_news", "get_splits"]
-)
+@pytest.mark.parametrize("name", ["get_ratings", "get_earnings", "get_news", "get_splits"])
 def test_each_one_symbol_read_takes_symbol(name: str):
     for client_class in CLIENTS:
         parameters = inspect.signature(getattr(client_class, name)).parameters

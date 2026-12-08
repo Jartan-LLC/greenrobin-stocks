@@ -17,15 +17,17 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.stock_orders.history.fixtures import (
-    ACCOUNT_1,
+    DEFAULT_QUERY,
     EMPTY_PAGE,
     GOOGL_ID,
     INSTRUMENTS_URL,
     LIST_REQUESTS,
     ORDERS_URL,
     PAGE_2_URL,
+    RECORDED_ACCOUNT,
     UNREADABLE_FIELDS,
     all_orders,
+    answer_listing,
     cancellable_order,
     first_order,
     first_page,
@@ -45,6 +47,7 @@ def ids(orders: list[dict[str, object]]) -> list[object]:
 
 
 def test_orders_are_matched_on_a_field_in_list_order(client: Client, http: HttpMock):
+    answer_listing(http)
     register_list(http)
 
     found = client.find_stock_orders(state="filled")
@@ -56,6 +59,7 @@ def test_orders_are_matched_on_a_field_in_list_order(client: Client, http: HttpM
 
 
 def test_every_keyword_must_match(client: Client, http: HttpMock):
+    answer_listing(http)
     register_list(http)
 
     found = client.find_stock_orders(state="filled", side="sell")
@@ -67,7 +71,8 @@ def test_every_keyword_must_match(client: Client, http: HttpMock):
 
 def test_a_none_value_matches_an_absent_field(client: Client, http: HttpMock):
     other = first_page()["results"][1]
-    http.get(ORDERS_URL, query={}, json=page(cancellable_order(), other))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(cancellable_order(), other))
 
     found = client.find_stock_orders(cancel=None)
 
@@ -75,6 +80,7 @@ def test_a_none_value_matches_an_absent_field(client: Client, http: HttpMock):
 
 
 def test_a_none_value_keeps_every_recorded_order(client: Client, http: HttpMock):
+    answer_listing(http)
     register_list(http)
 
     assert len(client.find_stock_orders(cancel=None)) == 17
@@ -84,7 +90,8 @@ def test_a_none_value_keeps_every_recorded_order(client: Client, http: HttpMock)
 def test_a_number_field_matches_as_a_number(client: Client, http: HttpMock, quantity: object):
     one = quantity_one_order()
     other = first_page()["results"][1]
-    http.get(ORDERS_URL, query={}, json=page(other, one))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(other, one))
 
     found = client.find_stock_orders(quantity=quantity)
 
@@ -125,6 +132,7 @@ def test_a_value_of_another_type_than_its_field_is_refused_before_sending(
 
 
 def test_a_time_field_matches_an_aware_datetime_by_its_instant(client: Client, http: HttpMock):
+    answer_listing(http)
     register_list(http)
     # The recorded orders were all created at 2026-01-02T03:04:05Z.
     same_instant = datetime(2026, 1, 1, 22, 4, 5, tzinfo=timezone(timedelta(hours=-5)))
@@ -174,6 +182,7 @@ def test_a_symbol_is_resolved_with_one_instrument_request_before_the_pages(
     client: Client, http: HttpMock
 ):
     http.get(INSTRUMENTS_URL, query={"symbol": "GOOGL"}, json=googl_page())
+    answer_listing(http)
     register_list(http)
 
     found = client.find_stock_orders(symbol="googl")
@@ -190,7 +199,8 @@ def test_a_symbol_matches_its_instrument_id_in_any_case(client: Client, http: Ht
     other = first_page()["results"][1]
     other["instrument_id"] = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
     http.get(INSTRUMENTS_URL, query={"symbol": "GOOGL"}, json=googl_page())
-    http.get(ORDERS_URL, query={}, json=page(upper, other))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(upper, other))
 
     found = client.find_stock_orders(symbol="GOOGL")
 
@@ -219,15 +229,18 @@ def test_an_instrument_without_an_id_raises(client: Client, http: HttpMock):
 
 
 def test_no_match_reads_as_no_orders(client: Client, http: HttpMock):
+    answer_listing(http)
     register_list(http)
 
     assert client.find_stock_orders(state="filled", side="short") == []
 
 
 def test_no_keyword_reads_every_order(client: Client, http: HttpMock):
+    answer_listing(http)
     register_list(http)
     every = client.get_all_stock_orders()
     http.reset()
+    answer_listing(http)
     register_list(http)
 
     found = client.find_stock_orders()
@@ -237,7 +250,8 @@ def test_no_keyword_reads_every_order(client: Client, http: HttpMock):
 
 
 def test_a_failed_page_raises(client: Client, http: HttpMock):
-    http.get(ORDERS_URL, query={}, json=first_page())
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=first_page())
     http.get(PAGE_2_URL, status=500, json={"detail": "synthetic"})
 
     with pytest.raises(RequestRefusedError) as raised:
@@ -252,7 +266,8 @@ def test_an_order_the_model_cant_read_raises_with_no_partial_list(
 ):
     closed = first_page()["results"][1]
     closed[field] = value
-    http.get(ORDERS_URL, query={}, json=page(first_order(), closed))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(first_order(), closed))
 
     with pytest.raises(UnreadableFieldError) as raised:
         client.find_stock_orders(state="filled")
@@ -263,7 +278,8 @@ def test_an_order_the_model_cant_read_raises_with_no_partial_list(
 def test_a_ref_id_that_isnt_a_uuid_matches_as_text(client: Client, http: HttpMock):
     order = first_order()
     order["ref_id"] = "synthetic-ref"
-    http.get(ORDERS_URL, query={}, json=page(first_page()["results"][1], order))
+    answer_listing(http)
+    http.get(ORDERS_URL, query=DEFAULT_QUERY, json=page(first_page()["results"][1], order))
 
     found = client.find_stock_orders(ref_id="synthetic-ref")
 
@@ -274,29 +290,26 @@ def test_a_ref_id_that_isnt_a_uuid_matches_as_text(client: Client, http: HttpMoc
 
 
 def test_an_account_number_is_sent_as_the_account_filter(client: Client, http: HttpMock):
-    register_list(http, {"account_numbers": ACCOUNT_1})
+    answer_listing(http)
+    register_list(http)
 
-    found = client.find_stock_orders(account_number=ACCOUNT_1, state="filled")
+    found = client.find_stock_orders(account_number=RECORDED_ACCOUNT, state="filled")
 
     assert len(found) == 13
-    assert requests(http)[0] == ("GET", ORDERS_URL, {"account_numbers": ACCOUNT_1})
-    assert requests(http)[1:] == LIST_REQUESTS[1:]
+    assert requests(http) == LIST_REQUESTS
 
 
 def test_an_account_number_and_a_symbol_send_the_instrument_read_then_the_filtered_list(
     client: Client, http: HttpMock
 ):
     http.get(INSTRUMENTS_URL, query={"symbol": "GOOGL"}, json=googl_page())
-    register_list(http, {"account_numbers": ACCOUNT_1})
+    answer_listing(http)
+    register_list(http)
 
-    found = client.find_stock_orders(symbol="GOOGL", account_number=ACCOUNT_1)
+    found = client.find_stock_orders(symbol="GOOGL", account_number=RECORDED_ACCOUNT)
 
     assert len(found) == 2
-    assert requests(http) == [
-        ("GET", INSTRUMENTS_URL, {"symbol": "GOOGL"}),
-        ("GET", ORDERS_URL, {"account_numbers": ACCOUNT_1}),
-        *LIST_REQUESTS[1:],
-    ]
+    assert requests(http) == [("GET", INSTRUMENTS_URL, {"symbol": "GOOGL"}), *LIST_REQUESTS]
 
 
 @pytest.mark.parametrize(

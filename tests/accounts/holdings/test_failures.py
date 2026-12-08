@@ -20,6 +20,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._accounts._holdings import figures
 from tests.accounts.holdings.support import (
+    ABSENT,
     ACCOUNTS,
     DIVIDENDS,
     FUNDAMENTALS,
@@ -32,12 +33,12 @@ from tests.accounts.holdings.support import (
     B,
     C,
     account,
-    account_url,
     accounts,
     answer_dividends,
     answer_fundamentals,
     answer_instruments,
     answer_listing,
+    answer_market,
     answer_portfolio,
     answer_positions,
     answer_quotes,
@@ -48,8 +49,10 @@ from tests.accounts.holdings.support import (
     ids_query,
     link,
     marked,
+    market_reads,
     page,
     portfolio,
+    portfolio_read,
     portfolio_url,
     position,
     positions,
@@ -107,7 +110,7 @@ def answer_failing(http: HttpMock, failing: str, reply: dict[str, Any]) -> None:
             symbols,
             {"json": page([fundamentals_for(record) for record in RECORDS[:2]])},
         ),
-        "dividends": (DIVIDENDS, {}, {"json": page([])}),
+        "dividends": (DIVIDENDS, {"account_numbers": A}, {"json": page([])}),
     }
     for step, (url, step_query, answer) in answers.items():
         http.get(url, query=step_query, **(reply if step == failing else answer))
@@ -131,15 +134,27 @@ def test_a_failure_at_each_step_raises_with_nothing_after(
 
 
 @pytest.mark.parametrize(("reply", "error"), FAILURES)
-def test_a_failed_account_record_raises_with_nothing_after(
+def test_a_failed_listing_read_with_a_number_raises_with_nothing_after(
     client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
 ):
-    http.get(account_url(A), query={}, **reply)
+    http.get(ACCOUNTS, query=LISTING_QUERY, **reply)
 
     with pytest.raises(error):
         client.build_holdings(account_number=A)
 
-    assert sent(http) == [("GET", account_url(A), {})]
+    assert sent(http) == [LISTING]
+
+
+def test_an_unlisted_number_raises_value_error_after_the_listing_only(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, accounts())
+
+    with pytest.raises(ValueError, match=r"^account_number isn't one of the accounts") as raised:
+        client.build_holdings(account_number="900000009")
+
+    assert "900000009" not in str(raised.value)
+    assert sent(http) == [LISTING]
 
 
 def test_a_quotes_answer_of_another_length_raises_and_is_not_absorbed(
@@ -204,7 +219,7 @@ def test_a_marker_moved_mid_call_changes_nothing_the_call_uses(client: Client, h
     answer_instruments(http, [record])
     answer_quotes(http, [record])
     answer_fundamentals(http, [record])
-    answer_dividends(http, [dividend(record, A, amount="0.10"), dividend(record, B, amount="9.00")])
+    answer_dividends(http, A, [dividend(record, A, amount="0.10")])
 
     [holding] = client.build_holdings(with_dividends=True).values()
 
@@ -320,6 +335,86 @@ def test_a_position_without_an_instrument_id_raises_before_any_further_request(
     assert str(raised.value) == "StockPosition.instrument_id: expected a hyphenated UUID"
     assert raised.value.__context__ is None
     assert sent(http) == [LISTING, *positions_reads(A)]
+
+
+# A position of an account not asked for, or naming none, raises
+
+
+NOT_ASKED = (
+    "Unexpected answer: GET https://api.robinhood.com/positions/: a position is of an account "
+    "not asked for, or names none"
+)
+
+
+@pytest.mark.parametrize("method", ["build_holdings", "build_all_holdings"])
+@pytest.mark.parametrize(
+    "owner",
+    [
+        pytest.param(B, id="listed"),
+        pytest.param("900000009", id="unlisted"),
+        pytest.param(ABSENT, id="absent"),
+        pytest.param(None, id="null"),
+    ],
+)
+def test_a_position_of_another_account_or_naming_none_raises_before_any_further_request(
+    client: Client, http: HttpMock, method: str, owner: object
+):
+    record = by_state("active")[0]
+    stray = position(record, A, account_number=owner)
+    answer_listing(http, accounts())
+    answer_positions(http, A, [position(by_state("active")[1], A), stray])
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        getattr(client, method)()
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.status is None
+    assert raised.value.body == stray
+    assert sent(http) == [LISTING, *positions_reads(A)]
+
+
+def test_a_position_spelling_the_number_in_another_letter_case_is_the_accounts(
+    client: Client, http: HttpMock
+):
+    lettered = "5QR00001"
+    record = by_state("active")[0]
+    own = position(record, lettered, account_number=lettered.lower())
+    answer_listing(http, [edited(accounts()[0], account_number=lettered), *accounts()[1:]])
+    answer_positions(http, lettered, [own])
+    answer_portfolio(http, lettered)
+    answer_market(http, [record])
+
+    result = client.build_holdings()
+
+    assert list(result) == [record["symbol"]]
+    assert sent(http) == [
+        LISTING,
+        *positions_reads(lettered),
+        portfolio_read(lettered),
+        *market_reads([record]),
+    ]
+
+
+def test_a_position_of_the_account_listed_in_the_other_letter_case_raises(
+    client: Client, http: HttpMock
+):
+    lettered = "5QR00001"
+    first, second, third = accounts()
+    stray = position(by_state("active")[0], lettered, account_number=lettered.lower())
+    listing = [
+        edited(first, account_number=lettered),
+        second,
+        edited(third, account_number=lettered.lower()),
+    ]
+    answer_listing(http, listing)
+    answer_positions(http, lettered, [stray])
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.build_holdings()
+
+    assert str(raised.value) == NOT_ASKED
+    assert raised.value.body == stray
+    assert sent(http) == [LISTING, *positions_reads(lettered)]
 
 
 # The guards' messages carry no account number

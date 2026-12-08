@@ -1,14 +1,19 @@
-"""The exception raised when no single account is marked as the default."""
+"""The exception raised when a call given no account number finds no default account."""
 
 from greenrobin_stocks._core import GreenrobinStocksError
 
 
 class DefaultAccountError(GreenrobinStocksError):
-    """Robinhood's account listing marks no account, or several, as the default.
+    """Robinhood's account listing gives no default account.
 
-    Raised by a call given no ``account_number`` before anything else is sent, so the call
-    acts on no account. Pass ``account_number`` to choose one. The message gives how many
-    accounts were listed and how many were marked, never which.
+    The listing holds no account, or holds several and marks none or several of them as the
+    default; the only listed account is the default, marked or not. Raised by a call given
+    no ``account_number`` after the account listing is read and before any request that
+    would read or act on an account, so the call reads or acts on no account. With several
+    accounts listed, pass ``account_number`` to choose one; when the login lists no account,
+    there is none to choose. With several accounts listed, the message gives how many were
+    listed and how many were marked, never which; with none, it says the login lists no
+    account.
 
     Example:
         >>> from greenrobin_stocks import DefaultAccountError
@@ -34,7 +39,11 @@ class DefaultAccountError(GreenrobinStocksError):
         """
         self.listed = listed
         self.marked = marked
-        super().__init__(
-            f"No single default account: Robinhood listed {listed} account(s) and marked "
-            f"{marked} as the default; pass account_number to choose one"
-        )
+        if listed == 0:
+            message = "No default account: Robinhood lists no account for this login"
+        else:
+            message = (
+                f"No single default account: Robinhood listed {listed} account(s) and marked "
+                f"{marked} as the default; pass account_number to choose one"
+            )
+        super().__init__(message)

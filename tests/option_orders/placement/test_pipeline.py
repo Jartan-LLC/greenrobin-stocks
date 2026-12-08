@@ -51,12 +51,11 @@ from tests.option_orders.placement.support import (
     SPLIT_TICKS,
     STRIKE,
     SYMBOL,
-    account_read,
-    answer_account,
     answer_contract_lookup,
     answer_id_lookup,
     answer_listing,
     answer_post,
+    entries,
     option_page,
     option_record,
     order_answer,
@@ -287,18 +286,16 @@ def test_a_by_id_placement_reads_only_the_option_by_id(client: Client, http: Htt
 
 
 @pytest.mark.usefixtures("fixed_ref_id")
-def test_a_given_account_is_read_queried_and_sent_without_the_listing(
-    client: Client, http: HttpMock
-):
+def test_a_given_account_is_matched_on_the_listing_queried_and_sent(client: Client, http: HttpMock):
     answer_contract_lookup(http)
-    answer_account(http, SECOND)
+    answer_listing(http, entries())
     answer_post(http, SECOND)
 
     client._run(place_single_leg(client._state, spec(account_number=SECOND)))
 
     assert requests(http) == [
         *CONTRACT_LOOKUP,
-        account_read(SECOND),
+        LISTING,
         order_post({**BODY, "account": ACCOUNT_URLS[1]}, SECOND),
     ]
 

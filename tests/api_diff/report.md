@@ -344,8 +344,8 @@ Each public method of `Client`, its constructor included.
 - `Client.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
 - `Client.cancel_all_crypto_api_orders() -> list[CryptoApiOrder]`
 - `Client.cancel_all_crypto_orders() -> list[CryptoOrder]`
-- `Client.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
-- `Client.cancel_all_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
+- `Client.cancel_all_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionOrder]`
+- `Client.cancel_all_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockOrder]`
 - `Client.cancel_crypto_api_order(order_id: str) -> CryptoApiOrder | None`
 - `Client.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
 - `Client.cancel_futures_order(order_id: str) -> FuturesOrder | None`
@@ -356,20 +356,20 @@ Each public method of `Client`, its constructor included.
 - `Client.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `Client.delete_watchlist(name: str) -> Watchlist | None`
 - `Client.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
-- `Client.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | None = None) -> list[pathlib.Path]`
+- `Client.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
 - `Client.download_document(url: str, *, name: str | None = None, dirpath: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `Client.export_completed_crypto_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None) -> pathlib.Path`
-- `Client.export_completed_option_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | None = None) -> pathlib.Path`
-- `Client.export_completed_stock_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | None = None) -> pathlib.Path`
+- `Client.export_completed_option_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
+- `Client.export_completed_stock_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
 - `Client.find_instrument_data(query: str) -> list[StockInstrument]`
 - `Client.find_options_by_expiration(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_options_by_specific_profitability(input_symbols: str | collections.abc.Iterable[str], **options: Unpack[ProfitabilityKeywords]) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
-- `Client.find_stock_orders(*, account_number: str | None = None, **filters: object) -> list[StockOrder]`
+- `Client.find_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, **filters: object) -> list[StockOrder]`
 - `Client.find_tradable_options(symbol: str, *, expiration_date: str | datetime.date | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: str | None = None) -> list[OptionInstrument]`
-- `Client.get_aggregate_open_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
-- `Client.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
+- `Client.get_aggregate_open_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
+- `Client.get_aggregate_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_all_accounts() -> list[Account]`
 - `Client.get_all_crypto_api_orders(*, created_at_start: str | datetime.date | None = None, created_at_end: str | datetime.date | None = None, updated_at_start: str | datetime.date | None = None, updated_at_end: str | datetime.date | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
 - `Client.get_all_crypto_orders() -> list[CryptoOrder]`
@@ -379,12 +379,12 @@ Each public method of `Client`, its constructor included.
 - `Client.get_all_futures_positions() -> list[FuturesPosition]`
 - `Client.get_all_open_crypto_api_orders() -> list[CryptoApiOrder]`
 - `Client.get_all_open_crypto_orders() -> list[CryptoOrder]`
-- `Client.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
-- `Client.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
-- `Client.get_all_option_orders(*, account_number: str | None = None, start_date: str | datetime.date | None = None) -> list[OptionOrder]`
-- `Client.get_all_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
-- `Client.get_all_positions(*, account_number: str | None = None) -> list[StockPosition]`
-- `Client.get_all_stock_orders(*, account_number: str | None = None, start_date: str | datetime.date | None = None) -> list[StockOrder]`
+- `Client.get_all_open_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionOrder]`
+- `Client.get_all_open_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockOrder]`
+- `Client.get_all_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, start_date: str | datetime.date | None = None) -> list[OptionOrder]`
+- `Client.get_all_option_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionPosition]`
+- `Client.get_all_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockPosition]`
+- `Client.get_all_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, start_date: str | datetime.date | None = None) -> list[StockOrder]`
 - `Client.get_all_watchlists() -> list[Watchlist]`
 - `Client.get_bank_account_info(bank_id: str) -> BankAccount`
 - `Client.get_bank_transfers(*, direction: Literal['received'] | None = None) -> list[BankTransfer]`
@@ -408,13 +408,13 @@ Each public method of `Client`, its constructor included.
 - `Client.get_crypto_quote(symbol: str) -> CryptoQuote`
 - `Client.get_crypto_quote_from_id(crypto_id: str) -> CryptoQuote`
 - `Client.get_day_trades(*, account_number: str | None = None) -> DayTradeHistory`
-- `Client.get_dividends(*, account_number: str | None = None) -> list[Dividend]`
+- `Client.get_dividends(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[Dividend]`
 - `Client.get_dividends_by_instrument(instrument: str, dividend_data: collections.abc.Iterable[Dividend]) -> DividendSummary | None`
-- `Client.get_documents(*, account_number: str | None = None) -> list[Document]`
+- `Client.get_documents(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[Document]`
 - `Client.get_earnings(symbol: str) -> list[Earnings]`
 - `Client.get_event_contract_quote_by_id(contract_id: str) -> EventContractQuote`
 - `Client.get_event_contract_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[EventContractQuote | UnknownContract]`
-- `Client.get_events(symbol: str) -> list[OptionEvent]`
+- `Client.get_events(symbol: str, *, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionEvent]`
 - `Client.get_fundamentals(input_symbols: str | collections.abc.Iterable[str]) -> list[Fundamentals | UnknownSymbol]`
 - `Client.get_futures_contract(symbol: str) -> FuturesContract`
 - `Client.get_futures_contract_by_id(contract_id: str) -> FuturesContract`
@@ -442,8 +442,8 @@ Each public method of `Client`, its constructor included.
 - `Client.get_news(symbol: str) -> list[NewsArticle]`
 - `Client.get_notifications() -> list[NotificationDevice]`
 - `Client.get_open_crypto_positions() -> list[CryptoPosition]`
-- `Client.get_open_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
-- `Client.get_open_stock_positions(*, account_number: str | None = None) -> list[StockPosition]`
+- `Client.get_open_option_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionPosition]`
+- `Client.get_open_stock_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockPosition]`
 - `Client.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str, **options: Unpack[OptionHistoricalsKeywords]) -> list[OptionHistoricalBar]`
 - `Client.get_option_instrument_data(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str) -> OptionInstrument`
 - `Client.get_option_instrument_data_by_id(option_id: str) -> OptionInstrument`
@@ -465,9 +465,9 @@ Each public method of `Client`, its constructor included.
 - `Client.get_stock_quote_by_symbol(symbol: str) -> StockQuote`
 - `Client.get_subscription_fees() -> list[SubscriptionFee]`
 - `Client.get_symbol_by_url(url: str) -> str`
-- `Client.get_tax_lots(symbol: str, *, account_number: str | None = None) -> list[TaxLot]`
+- `Client.get_tax_lots(symbol: str, *, account_number: str | collections.abc.Sequence[str] | None = None) -> list[TaxLot]`
 - `Client.get_top_movers_sp500(direction: str) -> list[Mover]`
-- `Client.get_total_dividends(*, account_number: str | None = None) -> decimal.Decimal`
+- `Client.get_total_dividends(*, account_number: str | collections.abc.Sequence[str] | None = None) -> decimal.Decimal`
 - `Client.get_unified_transfers() -> list[UnifiedTransfer]`
 - `Client.get_watchlist_by_name(name: str) -> list[WatchlistItem]`
 - `Client.load_account_profile(*, account_number: str | None = None) -> Account`
@@ -547,8 +547,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
 - `async AsyncClient.cancel_all_crypto_api_orders() -> list[CryptoApiOrder]`
 - `async AsyncClient.cancel_all_crypto_orders() -> list[CryptoOrder]`
-- `async AsyncClient.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
-- `async AsyncClient.cancel_all_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
+- `async AsyncClient.cancel_all_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionOrder]`
+- `async AsyncClient.cancel_all_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockOrder]`
 - `async AsyncClient.cancel_crypto_api_order(order_id: str) -> CryptoApiOrder | None`
 - `async AsyncClient.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
 - `async AsyncClient.cancel_futures_order(order_id: str) -> FuturesOrder | None`
@@ -559,20 +559,20 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.delete_symbols_from_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `async AsyncClient.delete_watchlist(name: str) -> Watchlist | None`
 - `async AsyncClient.deposit_funds_to_robinhood_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
-- `async AsyncClient.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | None = None) -> list[pathlib.Path]`
+- `async AsyncClient.download_all_documents(*, doctype: str | None = None, dirpath: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> list[pathlib.Path]`
 - `async AsyncClient.download_document(url: str, *, name: str | None = None, dirpath: str | os.PathLike[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.export_completed_crypto_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None) -> pathlib.Path`
-- `async AsyncClient.export_completed_option_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | None = None) -> pathlib.Path`
-- `async AsyncClient.export_completed_stock_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | None = None) -> pathlib.Path`
+- `async AsyncClient.export_completed_option_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
+- `async AsyncClient.export_completed_stock_orders(dir_path: str | os.PathLike[str], *, file_name: str | os.PathLike[str] | None = None, account_number: str | collections.abc.Sequence[str] | None = None) -> pathlib.Path`
 - `async AsyncClient.find_instrument_data(query: str) -> list[StockInstrument]`
 - `async AsyncClient.find_options_by_expiration(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_options_by_specific_profitability(input_symbols: str | collections.abc.Iterable[str], **options: Unpack[ProfitabilityKeywords]) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
-- `async AsyncClient.find_stock_orders(*, account_number: str | None = None, **filters: object) -> list[StockOrder]`
+- `async AsyncClient.find_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, **filters: object) -> list[StockOrder]`
 - `async AsyncClient.find_tradable_options(symbol: str, *, expiration_date: str | datetime.date | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: str | None = None) -> list[OptionInstrument]`
-- `async AsyncClient.get_aggregate_open_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
-- `async AsyncClient.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
+- `async AsyncClient.get_aggregate_open_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
+- `async AsyncClient.get_aggregate_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_all_accounts() -> list[Account]`
 - `async AsyncClient.get_all_crypto_api_orders(*, created_at_start: str | datetime.date | None = None, created_at_end: str | datetime.date | None = None, updated_at_start: str | datetime.date | None = None, updated_at_end: str | datetime.date | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
 - `async AsyncClient.get_all_crypto_orders() -> list[CryptoOrder]`
@@ -582,12 +582,12 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_all_futures_positions() -> list[FuturesPosition]`
 - `async AsyncClient.get_all_open_crypto_api_orders() -> list[CryptoApiOrder]`
 - `async AsyncClient.get_all_open_crypto_orders() -> list[CryptoOrder]`
-- `async AsyncClient.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
-- `async AsyncClient.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
-- `async AsyncClient.get_all_option_orders(*, account_number: str | None = None, start_date: str | datetime.date | None = None) -> list[OptionOrder]`
-- `async AsyncClient.get_all_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
-- `async AsyncClient.get_all_positions(*, account_number: str | None = None) -> list[StockPosition]`
-- `async AsyncClient.get_all_stock_orders(*, account_number: str | None = None, start_date: str | datetime.date | None = None) -> list[StockOrder]`
+- `async AsyncClient.get_all_open_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionOrder]`
+- `async AsyncClient.get_all_open_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockOrder]`
+- `async AsyncClient.get_all_option_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, start_date: str | datetime.date | None = None) -> list[OptionOrder]`
+- `async AsyncClient.get_all_option_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionPosition]`
+- `async AsyncClient.get_all_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockPosition]`
+- `async AsyncClient.get_all_stock_orders(*, account_number: str | collections.abc.Sequence[str] | None = None, start_date: str | datetime.date | None = None) -> list[StockOrder]`
 - `async AsyncClient.get_all_watchlists() -> list[Watchlist]`
 - `async AsyncClient.get_bank_account_info(bank_id: str) -> BankAccount`
 - `async AsyncClient.get_bank_transfers(*, direction: Literal['received'] | None = None) -> list[BankTransfer]`
@@ -611,13 +611,13 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_crypto_quote(symbol: str) -> CryptoQuote`
 - `async AsyncClient.get_crypto_quote_from_id(crypto_id: str) -> CryptoQuote`
 - `async AsyncClient.get_day_trades(*, account_number: str | None = None) -> DayTradeHistory`
-- `async AsyncClient.get_dividends(*, account_number: str | None = None) -> list[Dividend]`
+- `async AsyncClient.get_dividends(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[Dividend]`
 - `async AsyncClient.get_dividends_by_instrument(instrument: str, dividend_data: collections.abc.Iterable[Dividend]) -> DividendSummary | None`
-- `async AsyncClient.get_documents(*, account_number: str | None = None) -> list[Document]`
+- `async AsyncClient.get_documents(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[Document]`
 - `async AsyncClient.get_earnings(symbol: str) -> list[Earnings]`
 - `async AsyncClient.get_event_contract_quote_by_id(contract_id: str) -> EventContractQuote`
 - `async AsyncClient.get_event_contract_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[EventContractQuote | UnknownContract]`
-- `async AsyncClient.get_events(symbol: str) -> list[OptionEvent]`
+- `async AsyncClient.get_events(symbol: str, *, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionEvent]`
 - `async AsyncClient.get_fundamentals(input_symbols: str | collections.abc.Iterable[str]) -> list[Fundamentals | UnknownSymbol]`
 - `async AsyncClient.get_futures_contract(symbol: str) -> FuturesContract`
 - `async AsyncClient.get_futures_contract_by_id(contract_id: str) -> FuturesContract`
@@ -645,8 +645,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_news(symbol: str) -> list[NewsArticle]`
 - `async AsyncClient.get_notifications() -> list[NotificationDevice]`
 - `async AsyncClient.get_open_crypto_positions() -> list[CryptoPosition]`
-- `async AsyncClient.get_open_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
-- `async AsyncClient.get_open_stock_positions(*, account_number: str | None = None) -> list[StockPosition]`
+- `async AsyncClient.get_open_option_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[OptionPosition]`
+- `async AsyncClient.get_open_stock_positions(*, account_number: str | collections.abc.Sequence[str] | None = None) -> list[StockPosition]`
 - `async AsyncClient.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str, **options: Unpack[OptionHistoricalsKeywords]) -> list[OptionHistoricalBar]`
 - `async AsyncClient.get_option_instrument_data(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str) -> OptionInstrument`
 - `async AsyncClient.get_option_instrument_data_by_id(option_id: str) -> OptionInstrument`
@@ -668,9 +668,9 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_stock_quote_by_symbol(symbol: str) -> StockQuote`
 - `async AsyncClient.get_subscription_fees() -> list[SubscriptionFee]`
 - `async AsyncClient.get_symbol_by_url(url: str) -> str`
-- `async AsyncClient.get_tax_lots(symbol: str, *, account_number: str | None = None) -> list[TaxLot]`
+- `async AsyncClient.get_tax_lots(symbol: str, *, account_number: str | collections.abc.Sequence[str] | None = None) -> list[TaxLot]`
 - `async AsyncClient.get_top_movers_sp500(direction: str) -> list[Mover]`
-- `async AsyncClient.get_total_dividends(*, account_number: str | None = None) -> decimal.Decimal`
+- `async AsyncClient.get_total_dividends(*, account_number: str | collections.abc.Sequence[str] | None = None) -> decimal.Decimal`
 - `async AsyncClient.get_unified_transfers() -> list[UnifiedTransfer]`
 - `async AsyncClient.get_watchlist_by_name(name: str) -> list[WatchlistItem]`
 - `async AsyncClient.load_account_profile(*, account_number: str | None = None) -> Account`

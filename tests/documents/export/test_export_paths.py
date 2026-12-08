@@ -22,6 +22,7 @@ from tests.documents.export.support import (
     OPTION_ORDERS_URL,
     ORDERS_URL,
     STOCK_HEADER,
+    answer_listing,
     files_under,
     page,
     read_csv,
@@ -56,7 +57,8 @@ def export(client: Client, kind: Export, dir_path: Any, **options: Any) -> Any:
 
 @pytest.fixture
 def empty_history(http: HttpMock) -> None:
-    """Answer each history with one empty page."""
+    """Answer the account listing, and each history with one empty page."""
+    answer_listing(http)
     for url in (ORDERS_URL, OPTION_ORDERS_URL, CRYPTO_ORDERS_URL):
         http.get(url, json=page([]))
 
@@ -214,6 +216,7 @@ def test_without_a_name_the_dated_default_is_used(
 def test_the_default_name_reads_the_clock_not_the_system_date(
     client: Client, http: HttpMock, harness_run: HarnessRun, tmp_path: Path
 ):
+    answer_listing(http)
     http.get(ORDERS_URL, json=page([]))
     set_clock(harness_run.client._state, FakeClock(EARLY_UTC - 400 * 86_400))
 
@@ -240,6 +243,7 @@ def test_the_default_name_abbreviates_each_month_in_english(  # noqa: PLR0913, P
     month: int,
     abbreviation: str,
 ):
+    answer_listing(http)
     http.get(ORDERS_URL, json=page([]))
     noon = datetime.datetime(2026, month, 15, 12, tzinfo=datetime.UTC).timestamp()
     set_clock(harness_run.client._state, FakeClock(noon))
@@ -368,7 +372,10 @@ def test_a_refused_input_raises_before_any_request(  # noqa: PLR0913, PLR0917 --
 def test_an_account_number_of_the_wrong_type_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path, kind: Export
 ):
-    with pytest.raises(TypeError, match="account_number must be a str or None, not int"):
+    with pytest.raises(
+        TypeError,
+        match=r"^account_number must be a string of ASCII letters and digits, or a sequence of them$",
+    ):
         export(client, kind, tmp_path, account_number=5)
 
     assert http.calls == []
@@ -392,6 +399,52 @@ def test_an_account_number_that_isnt_letters_and_digits_raises_before_any_reques
 ):
     with pytest.raises(ValueError, match=r"^account_number must .*ASCII letters and digits"):
         export(client, kind, tmp_path, account_number="12/34")
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
+
+
+@pytest.mark.parametrize("kind", EXPORTS[:2])
+@pytest.mark.parametrize(
+    ("account_number", "error", "message"),
+    [
+        pytest.param(
+            {"987650001"},
+            TypeError,
+            r"^account_number must be a string of ASCII letters and digits, or a sequence of them$",
+            id="set",
+        ),
+        pytest.param(
+            iter(["987650001"]),
+            TypeError,
+            r"^account_number must be a string of ASCII letters and digits, or a sequence of them$",
+            id="generator",
+        ),
+        pytest.param(
+            [],
+            ValueError,
+            r"^account_number must name at least one account when it is a sequence$",
+            id="empty-list",
+        ),
+        pytest.param(
+            ["987650001", "12/34"],
+            ValueError,
+            r"^account_number\[1\] must be a non-empty string of ASCII letters and digits only$",
+            id="malformed-entry",
+        ),
+    ],
+)
+def test_a_refused_form_of_account_number_raises_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures and cases
+    client: Client,
+    http: HttpMock,
+    tmp_path: Path,
+    kind: Export,
+    account_number: object,
+    error: type[Exception],
+    message: str,
+):
+    with pytest.raises(error, match=message):
+        export(client, kind, tmp_path / "missing", account_number=account_number)
 
     assert http.calls == []
     assert files_under(tmp_path) == []
