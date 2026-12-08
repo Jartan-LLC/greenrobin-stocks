@@ -165,9 +165,6 @@ def test_without_the_transfers_section_the_confirmation_names_no_second_account(
     assert not any(line.startswith("$1 internal transfer to:") for line in ran.confirmation)
 
 
-# Today's internal transfers: at most INTERNAL_TRANSFERS_A_DAY a day for the login
-
-
 def internal_record(created_at: str = "2023-11-14T15:00:00Z") -> dict[str, object]:
     return {
         "id": "0c0000ff-0000-4000-8000-0000000000ff",
@@ -344,8 +341,6 @@ def test_the_confirmation_lists_todays_dollar_internal_transfer_by_its_labels(
 
     assert "today's $1 transfers: internal completed, A0 to A1" in ran.confirmation
 
-
-# The $1 internal transfer: two screens, one per POST, then the record read back
 
 APPROVE_BOTH = f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n"
 SECOND = FINAL_GATE_ACCOUNTS[0]

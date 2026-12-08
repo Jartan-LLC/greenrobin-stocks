@@ -115,9 +115,6 @@ def spx_url(option_id: str) -> str:
     return f"{API}/options/instruments/{option_id}/"
 
 
-# The account rule
-
-
 @pytest.mark.parametrize(
     ("gate", "words"),
     [
@@ -223,9 +220,6 @@ def test_the_spx_legs_and_the_why_are_on_the_confirmation_screen(
     )
 
 
-# The wait and the hold
-
-
 def test_a_spread_waits_out_unconfirmed_and_queued_then_holds_and_rests(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
@@ -316,9 +310,6 @@ def test_the_wait_and_the_hold_poll_on_the_fake_clock(
     # Two wait polls, after the queued answer and the queued first read, then each spread's hold
     hold_polls = HOLD_SECONDS // POLL_SECONDS
     assert ran.setup.clock.waits == [POLL_SECONDS] * (2 + len(SPREADS) * hold_polls)
-
-
-# Robinhood ending the order: a line, never a stop
 
 
 @pytest.mark.parametrize("name", SPREADS)
@@ -418,9 +409,6 @@ def test_an_off_tick_rejection_after_the_cancel_leaves_the_step_open(
     assert ran.unanswered(OFF_TICK)
 
 
-# The price Robinhood kept
-
-
 @pytest.mark.parametrize(
     ("answer", "read", "kept"),
     [
@@ -480,9 +468,6 @@ def test_the_xsp_spreads_rest_answers_whatever_its_price_word(
 
     assert ran.outcome(XSP_SPREAD) == RESTED.format(kept)
     assert not ran.unanswered(XSP_SPREAD)
-
-
-# A fill, and every other failure, keeps today's stop
 
 
 @pytest.mark.parametrize(
@@ -547,9 +532,6 @@ def test_any_other_failure_of_a_spread_stops_the_run_with_it_listed_open(
     assert ran.code == STOP_EXIT
 
 
-# A refusal of the POST: a line, its reason, the question open
-
-
 @pytest.mark.parametrize("name", SPREADS)
 def test_a_4xx_refusal_of_a_spreads_post_is_a_line_with_its_reason_and_no_stop(
     final_gate_setup: FinalGateFactory,
@@ -606,9 +588,6 @@ def test_a_min_tick_refusal_of_the_xsp_spread_or_the_control_leaves_it_open(
 
     assert ran.outcome(name) == REFUSED
     assert ran.unanswered(name)
-
-
-# What else the SPX steps need, and what ends them
 
 
 # Each step's legs read again at its send at a spread bid of 2.90: the price, about 1.45,
@@ -753,9 +732,6 @@ def test_an_off_tick_spread_declined_after_a_qualifying_control_keeps_the_tag(
     assert ran.unanswered(OFF_TICK)
 
 
-# The SPX legs: SPX's own chain, SPXW when only it is tradable or the constant says
-
-
 def test_the_legs_come_from_spxw_under_the_spx_symbol_when_no_spx_call_is_tradable(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -858,9 +834,6 @@ def test_an_xsp_orders_rejection_before_its_cancel_stops_naming_the_word(
 
     assert ran.outside[-1] == "stopped at XSP buy limit by contract: rejected"
     assert ran.code == STOP_EXIT
-
-
-# The spread at $3.05: on the multi-leg tick, off the legs'
 
 
 def test_the_schedule_spread_sends_three_oh_five_on_its_own_deep_legs_and_answers(
