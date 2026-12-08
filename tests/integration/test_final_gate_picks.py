@@ -164,11 +164,43 @@ def test_spread_leg_is_the_nearest_further_strike_that_prices_the_spread() -> No
         bought,
         quoted("605", "0.25", "0.29"),
         quoted("615", "0.05", "0.10"),
-        quoted("610", "0.20", "0.28"),
+        quoted("610", "0.20", "0.21"),
     ]
 
-    # 605 leaves a spread bid of 0.01, half of which is under a cent; 610 leaves 0.02
+    # 605 leaves a spread bid of 0.01, half of which is under a cent; 610 leaves 0.09, and 0.05
+    # with each leg's quote moved against the spread by its width
     assert strike_of(spread_leg(found, bought)) == Decimal(610)
+
+
+@pytest.mark.parametrize(
+    ("sold", "picked"),
+    [
+        pytest.param(quoted("755", "0.17", "0.18"), False, id="no-bid-once-moved"),
+        pytest.param(quoted("755", "0.16", "0.17"), False, id="a-cent-short-once-moved"),
+        pytest.param(quoted("755", "0.15", "0.16"), True, id="a-cent-once-moved"),
+    ],
+)
+def test_spread_leg_needs_a_price_with_each_legs_quote_moved_against_it_by_its_width(
+    sold: QuotedOption, picked: bool
+) -> None:
+    # 754 and 755 as a live run picked them: a spread bid of 0.02, a price of 0.01
+    bought = quoted("754", "0.20", "0.21")
+
+    assert (spread_leg([bought, sold], bought) is sold) is picked
+
+
+def test_spread_leg_moves_a_locked_legs_quote_by_a_cent() -> None:
+    # A spread bid of 0.03 prices at 0.01, but 0.01 once each quote moves a cent
+    bought = quoted("600", "0.20", "0.20")
+
+    assert spread_leg([bought, quoted("605", "0.17", "0.17")], bought) is None
+
+
+def test_spread_leg_passes_over_a_thin_spread_for_a_further_strike_with_headroom() -> None:
+    bought = quoted("754", "0.20", "0.21")
+    found = [bought, quoted("755", "0.17", "0.18"), quoted("757", "0.12", "0.13")]
+
+    assert strike_of(spread_leg(found, bought)) == Decimal(757)
 
 
 def test_spread_leg_of_a_put_is_further_down() -> None:
@@ -189,7 +221,7 @@ def test_spread_leg_is_none_when_no_further_strike_prices_the_spread() -> None:
 
 def test_spread_leg_skips_a_further_strike_with_no_market_data() -> None:
     bought = quoted("600", "0.30", "0.33")
-    found = [bought, unquoted("605"), quoted("610", "0.20", "0.28")]
+    found = [bought, unquoted("605"), quoted("610", "0.20", "0.21")]
 
     assert strike_of(spread_leg(found, bought)) == Decimal(610)
 
@@ -258,8 +290,9 @@ def spx(strike: str, bid: str | None, ask: str | None, **fields: object) -> Quot
 
 
 def test_the_off_tick_pair_is_the_narrowest_gap_off_and_above_every_tick() -> None:
-    # 5800/5805 bids 0.18, so 0.09; 5805/5810 bids 0.05, under every tick's cent above it
-    found = [spx("5800", "0.30", "0.35"), spx("5805", "0.10", "0.12"), spx("5810", "0.04", "0.05")]
+    # 5800/5805 bids 0.18, so 0.09, and 0.14 once moved, so 0.07; 5805/5810 bids 0.05, under
+    # every tick's cent above it
+    found = [spx("5800", "0.30", "0.32"), spx("5805", "0.10", "0.12"), spx("5810", "0.04", "0.05")]
 
     assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5800), Decimal(5805))
 
@@ -272,8 +305,8 @@ def test_the_off_tick_pair_passes_over_a_pair_above_the_cost_cap() -> None:
 
 
 def test_of_equal_gaps_the_off_tick_pair_is_the_lowest_net_price() -> None:
-    # 5800/5805 bids 0.18, so 0.09; 5805/5810 bids 0.14, so 0.07
-    found = [spx("5800", "0.40", "0.45"), spx("5805", "0.20", "0.22"), spx("5810", "0.05", "0.06")]
+    # 5800/5805 prices at 0.09 and 5805/5810 at 0.07; with the quotes moved, at 0.08 and 0.06
+    found = [spx("5800", "0.40", "0.41"), spx("5805", "0.20", "0.21"), spx("5810", "0.05", "0.06")]
 
     assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5805), Decimal(5810))
 
@@ -281,9 +314,9 @@ def test_of_equal_gaps_the_off_tick_pair_is_the_lowest_net_price() -> None:
 def test_of_equal_gaps_and_prices_the_off_tick_pair_is_the_one_listed_first() -> None:
     # 5810/5815 and 5800/5805 each bid 0.18, so 0.09; 5805/5810 has no debit
     found = [
-        spx("5810", "0.30", "0.35"),
+        spx("5810", "0.30", "0.32"),
         spx("5815", "0.10", "0.12"),
-        spx("5800", "0.30", "0.35"),
+        spx("5800", "0.30", "0.32"),
         spx("5805", "0.10", "0.12"),
     ]
 
@@ -292,9 +325,30 @@ def test_of_equal_gaps_and_prices_the_off_tick_pair_is_the_one_listed_first() ->
 
 def test_the_off_tick_pair_widens_past_the_adjacent_strike_when_no_adjacent_pair_prices() -> None:
     # 5800/5805 and 5805/5810 leave no debit or under a cent; 5800/5810 bids 0.18, so 0.09
-    found = [spx("5800", "0.30", "0.35"), spx("5805", "0.13", "0.31"), spx("5810", "0.10", "0.12")]
+    found = [spx("5800", "0.30", "0.32"), spx("5805", "0.13", "0.31"), spx("5810", "0.10", "0.12")]
 
     assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5800), Decimal(5810))
+
+
+def test_the_off_tick_pair_passes_over_wide_legs_for_a_pair_with_headroom() -> None:
+    # 5870/5875 as a live run picked them, deep in the money with markets 4.80 wide: a bid of
+    # 0.20, so 0.09, but none once moved; 5900/5905 bids 0.27, so 0.13, and 0.19 moved, so 0.09
+    found = [
+        spx("5870", "1382.80", "1387.60"),
+        spx("5875", "1377.80", "1382.60"),
+        spx("5900", "0.60", "0.65"),
+        spx("5905", "0.30", "0.33"),
+    ]
+
+    assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5900), Decimal(5905))
+
+
+def test_the_off_tick_pair_needs_a_price_off_every_tick_once_each_quote_moves() -> None:
+    # A bid of 0.18 prices at 0.09; moved by the bought leg's 0.05 and the sold leg's 0.02 it
+    # bids 0.11, whose 0.05 is on the tick and 0.04 under it
+    found = [spx("5800", "0.30", "0.35"), spx("5805", "0.10", "0.12")]
+
+    assert off_tick_pair(found, MULTILEG) is None
 
 
 def test_the_off_tick_pair_is_none_when_no_spread_prices_above_every_tick() -> None:
@@ -304,7 +358,7 @@ def test_the_off_tick_pair_is_none_when_no_spread_prices_above_every_tick() -> N
 
 
 def test_the_off_tick_pair_skips_unquoted_legs() -> None:
-    found = [spx("5800", "0.30", "0.35"), spx("5805", None, None), spx("5810", "0.10", "0.12")]
+    found = [spx("5800", "0.30", "0.32"), spx("5805", None, None), spx("5810", "0.10", "0.12")]
     found[1] = QuotedOption(found[1].option, None)
 
     assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5800), Decimal(5810))

@@ -319,9 +319,10 @@ FINAL_GATE_SPXW_IDS = (
     "6e000002-0000-4000-8000-0000000006e2",
 )
 """SPXW's two calls, at the same strikes, picked only when no SPX call is tradable."""
-FINAL_GATE_SPX_QUOTES = (("0.30", "0.35"), ("0.10", "0.12"))
+FINAL_GATE_SPX_QUOTES = (("0.30", "0.32"), ("0.10", "0.12"))
 """The SPX calls' bids and asks: the spread bids 0.18, so the off-tick price is 0.09, on no
-five-cent tick and above it, and the control's 0.05."""
+five-cent tick and above it, and the control's 0.05. With each leg's quote moved against the
+spread by its width, as the pick checks, it bids 0.14 and still prices off the tick, at 0.07."""
 
 FINAL_GATE_ACCOUNTS: tuple[FinalGateAccount, ...] = (
     FinalGateAccount("5QR71113", "margin", False, "6702.19", "3.33", (2, 1), "OTHAX", "7.000000"),

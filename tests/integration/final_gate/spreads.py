@@ -3,7 +3,8 @@
 The run (``run.py``) places each debit spread, cancels it and decides a stop. This module reads
 a placed spread up to its cancel (:func:`watch_spread`), re-reads an option order through its
 waiting states (:func:`read_while`, which the XSP orders use too), words how the spread ended
-(:class:`Spread`), and says whether that line answers the step's question (:func:`answers`).
+(:class:`Spread`), and says whether that line answers the step's question (:func:`answers`,
+and :func:`refusal_answers` for a refusal of the POST).
 """
 
 import enum
@@ -12,9 +13,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, NamedTuple
 
-from greenrobin_stocks import CryptoOrder, OptionOrder, StockOrder
+from greenrobin_stocks import CryptoOrder, OptionOrder, RequestRefusedError, StockOrder
 from greenrobin_stocks._core.clock import Clock
-from tests.integration.final_gate.output import Outcome, Ran
+from tests.integration.final_gate.output import Outcome, Ran, reason_text
 from tests.integration.final_gate.safeguards import (
     RESTING_WORD,
     WAITING_WORDS,
@@ -35,10 +36,12 @@ STATE_WAIT_SECONDS: Final = 60
 HOLD_SECONDS: Final = 30
 """How long a spread is re-read in its resting state before its cancel: only a resting state
 that holds through it counts as rested."""
-OFF_TICK_REFUSAL_ANSWERS: Final = False
-"""Whether the off-tick spread's POST refusal, and a rejection read after its cancel was sent,
-answer whether Robinhood takes an off-tick net price (#151). Set only once that answer is
-recorded as refused; until then both leave the question open."""
+TICK_REASON: Final = "min tick"
+"""What a refusal's reason contains, compared without case, when it names the net price's tick.
+
+Robinhood refused the off-tick spread's POST with ``detail: Price does not satisfy the min
+tick value.`` in a live run whose on-tick control, on the same legs, rested with its price
+kept. A reason worded otherwise leaves the question open."""
 
 
 class SpreadEnd(enum.Enum):
@@ -71,23 +74,33 @@ _AFTER_CANCEL: Final[Mapping[OrderState, SpreadEnd]] = {
 }
 
 
-def refusal_answers(step: Step) -> bool:
-    """Whether Robinhood refusing a spread step's order answers the question the step asks.
+def refusal_answers(step: Step, exc: BaseException) -> bool:
+    """Whether Robinhood's 4xx refusal of a spread step's POST answers the step's question.
 
-    It decides both refusals: a 4xx answer to the POST, which places nothing and so has no
-    :class:`Spread` (the run reads this when it places the order), and a rejection read after
-    the cancel was sent (:func:`answers` reads this for that end).
+    A refused POST places nothing, so it has no :class:`Spread`. Only the off-tick spread's
+    refusal can answer, that Robinhood refuses an off-tick net price (#151), and only when its
+    reason, read as the reason line reads it, contains :data:`TICK_REASON`: a refusal for any
+    other rule, such as buying power or market hours, leaves the question open.
+
+    Args:
+        step: The spread step, by its row of the step table.
+        exc: What the POST raised.
+
+    Returns:
+        Whether the refusal answers the step's question.
     """
-    return step is SPX_OFF_TICK_SPREAD and OFF_TICK_REFUSAL_ANSWERS
+    if step is not SPX_OFF_TICK_SPREAD or not isinstance(exc, RequestRefusedError):
+        return False
+    return TICK_REASON in reason_text(exc.body).casefold()
 
 
 def answers(step: Step, end: SpreadEnd, kept: PriceKept | None) -> bool:
     """Whether a spread step's end answers the question the step asks.
 
-    A rejection after the cancel was sent answers it as :func:`refusal_answers` says. The XSP
-    spread asks whether a spread rests, and SPX's on-tick control whether it rests with its
-    price kept. SPX's off-tick spread asks whether Robinhood takes an off-tick net price (#151):
-    a rest whose price was read answers it, as does a rejection before its cancel.
+    The XSP spread asks whether a spread rests, and SPX's on-tick control whether it rests with
+    its price kept. SPX's off-tick spread asks whether Robinhood takes an off-tick net price
+    (#151): a rest whose price was read answers it, as does a rejection before its cancel. A
+    rejection after the cancel was sent carries no reason, so it answers no step.
 
     Args:
         step: The spread step, by its row of the step table.
@@ -97,8 +110,6 @@ def answers(step: Step, end: SpreadEnd, kept: PriceKept | None) -> bool:
     Returns:
         Whether the step's line answers its question.
     """
-    if end is SpreadEnd.REJECTED_AFTER_CANCEL:
-        return refusal_answers(step)
     if step is SPX_OFF_TICK_SPREAD:
         if end is SpreadEnd.RESTED:
             return kept in {PriceKept.YES, PriceKept.NO}

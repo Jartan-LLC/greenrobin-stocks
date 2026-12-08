@@ -11,8 +11,10 @@ failed request is known to have changed nothing.
 A stock price and a stock market buy's collar go through the library's ``shape_price``.
 Option, spread, crypto and product prices are floored or ceiled on their increment by
 ``_on_step``, an option's increment being the tick the library's ``band_tick`` picks and a
-spread's net price a whole cent. A function that can refuse returns the price or the
-refusal's words, :data:`NO_QUOTE`, :data:`TOO_NEAR`, :data:`OFF_TICK_NONE` or
+spread's net price a whole cent. A spread pick checks its price again on the spread's market
+with each leg's quote moved against it (:func:`adverse_spread_quote`), so the price still
+holds when the step reads the quotes again. A function that can refuse returns the price or
+the refusal's words, :data:`NO_QUOTE`, :data:`TOO_NEAR`, :data:`OFF_TICK_NONE` or
 :data:`ON_TICK_NONE`. An option order's state word is read against :data:`RESTING_WORD` and
 :data:`WAITING_WORDS`, and its price against the one sent (:func:`price_kept`).
 Every product, floor and ceiling is exact: it runs in a decimal context that raises rather
@@ -66,6 +68,10 @@ STOCK_QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
 
 SPREAD_TICK: Final = Decimal("0.01")
 """A spread's net price increment: the library takes any whole number of cents."""
+
+LEG_MOVE_FLOOR: Final = Decimal("0.01")
+"""The least :func:`adverse_spread_quote` moves a leg's quote: a cent, for a leg whose bid
+meets or crosses its ask."""
 
 STOP_TICKS: Final = 5
 """The fewest ticks an option buy stop sits above the ask, however small the ask."""
@@ -242,6 +248,33 @@ def spread_quote(bought: Quote, sold: Quote) -> Quote:
         bid = None if bought.bid is None or sold.ask is None else bought.bid - sold.ask
         ask = None if bought.ask is None or sold.bid is None else bought.ask - sold.bid
     return Quote(bid, ask)
+
+
+def adverse_spread_quote(bought: Quote, sold: Quote) -> Quote:
+    """Give a debit spread's market with each leg's quote moved against the spread by its width.
+
+    A pick that still prices on this market leaves its price room for the legs' quotes to move
+    before the step reads them again. A price that holds only on the quotes of the pick, as
+    when the spread bids a cent or two or the legs' markets are dollars wide, is refused as too
+    near the market once they move.
+
+    Args:
+        bought: The quote of the leg the spread buys.
+        sold: The quote of the leg the spread sells.
+
+    Returns:
+        :func:`spread_quote` of the bought leg's bid and ask both lowered, and the sold leg's
+        both raised, each by its own ask less its bid, at least :data:`LEG_MOVE_FLOOR`; no
+        bid or ask when a leg lacks either, its width then unknown.
+    """
+    if bought.bid is None or bought.ask is None or sold.bid is None or sold.ask is None:
+        return Quote(None, None)
+    with localcontext(_exact()):
+        down = max(bought.ask - bought.bid, LEG_MOVE_FLOOR)
+        up = max(sold.ask - sold.bid, LEG_MOVE_FLOOR)
+        moved_bought = Quote(bought.bid - down, bought.ask - down)
+        moved_sold = Quote(sold.bid + up, sold.ask + up)
+    return spread_quote(moved_bought, moved_sold)
 
 
 def spread_price(quote: Quote) -> Decimal | str:

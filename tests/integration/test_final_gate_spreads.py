@@ -19,7 +19,7 @@ import httpx2
 import pytest
 
 from tests.conftest import HttpMock
-from tests.integration.final_gate import picks, spreads
+from tests.integration.final_gate import picks
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.run import STOP_EXIT, Ended, run_ended
@@ -32,6 +32,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_SPX_IDS,
     FINAL_GATE_SPXW_IDS,
     FinalGateFactory,
+    FinalGateRefusal,
     FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
@@ -57,6 +58,8 @@ NOT_LEVEL_3 = "skipped, gate account not margin at option_level_3 ({}, {})"
 CONTROL_NOT_RESTED = "skipped, the on-tick control didn't rest with its price kept"
 RESTED = "rested (state confirmed), cancel confirmed, price kept: {}"
 REFUSED = "rejected, RequestRefusedError, status 400"
+MIN_TICK_DETAIL = "Price does not satisfy the min tick value."
+"""The reason Robinhood gave for refusing the off-tick spread's POST in a live run."""
 
 CONFIRMED = {"state": "confirmed", "processed_quantity": "0"}
 CANCELLED = {"state": "cancelled", "processed_quantity": "0"}
@@ -187,10 +190,11 @@ def test_the_spx_legs_and_the_why_are_on_the_confirmation_screen(
 
     why = (
         "the narrowest strike gap whose spread prices off and above the legs' and the "
-        "multi-leg tick at a cost of at most $100"
+        "multi-leg tick at a cost of at most $100, also with each leg's quote moved against "
+        "it by its bid-ask width, at least a cent"
     )
     assert (
-        f"SPX off-tick spread bought leg: SPX 2026-01-16 call 5800, bid 0.30, ask 0.35 ({why})"
+        f"SPX off-tick spread bought leg: SPX 2026-01-16 call 5800, bid 0.30, ask 0.32 ({why})"
         in ran.confirmation
     )
     assert (
@@ -381,15 +385,9 @@ def test_robinhood_ending_a_spread_at_any_read_is_a_line_and_takes_it_off_the_op
     assert ran.outcome(CONTROL) == RESTED.format("yes")
 
 
-@pytest.mark.parametrize(("answers", "expected"), [(False, True), (True, False)])
-def test_an_off_tick_rejection_after_the_cancel_answers_only_with_the_constant_set(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    monkeypatch: pytest.MonkeyPatch,
-    answers: bool,
-    expected: bool,
+def test_an_off_tick_rejection_after_the_cancel_leaves_the_step_open(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
-    monkeypatch.setattr(spreads, "OFF_TICK_REFUSAL_ANSWERS", answers)
     ran = start(
         final_gate_setup, final_gate_scenario, order_reads={OFF_TICK: [*HELD, state("rejected")]}
     )
@@ -397,7 +395,7 @@ def test_an_off_tick_rejection_after_the_cancel_answers_only_with_the_constant_s
     assert ran.outcome(OFF_TICK) == (
         "placed, then rejected after the cancel was sent, price kept: yes"
     )
-    assert ran.unanswered(OFF_TICK) is expected
+    assert ran.unanswered(OFF_TICK)
 
 
 # The price Robinhood kept
@@ -554,16 +552,40 @@ def test_a_4xx_refusal_of_a_spreads_post_is_a_line_with_its_reason_and_no_stop(
     assert ran.code == 0
 
 
-def test_the_off_tick_posts_refusal_answers_with_the_constant_set(
+@pytest.mark.parametrize(
+    ("detail", "answered"),
+    [
+        pytest.param(MIN_TICK_DETAIL, True, id="the-min-tick"),
+        pytest.param(MIN_TICK_DETAIL.upper(), True, id="the-min-tick-in-capitals"),
+        pytest.param("Not enough buying power.", False, id="buying-power"),
+        pytest.param("Price does not satisfy the tick size.", False, id="the-tick-reworded"),
+    ],
+)
+def test_the_off_tick_posts_refusal_answers_only_when_its_reason_names_the_min_tick(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
-    monkeypatch: pytest.MonkeyPatch,
+    detail: str,
+    answered: bool,
 ) -> None:
-    monkeypatch.setattr(spreads, "OFF_TICK_REFUSAL_ANSWERS", True)
-    ran = start(final_gate_setup, final_gate_scenario, answers={OFF_TICK: refusal(REFUSED_FIELD)})
+    refused = FinalGateRefusal(400, {"detail": detail})
+    ran = start(final_gate_setup, final_gate_scenario, answers={OFF_TICK: refused})
 
     assert ran.outcome(OFF_TICK) == REFUSED
-    assert not ran.unanswered(OFF_TICK)
+    assert ran.after_step(OFF_TICK) == f"reason: detail: {detail}"
+    assert ran.unanswered(OFF_TICK) is not answered
+    assert not any(row.startswith(("still open", "stopped at")) for row in ran.outside)
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize("name", [XSP_SPREAD, CONTROL])
+def test_a_min_tick_refusal_of_the_xsp_spread_or_the_control_leaves_it_open(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory, name: str
+) -> None:
+    refused = FinalGateRefusal(400, {"detail": MIN_TICK_DETAIL})
+    ran = start(final_gate_setup, final_gate_scenario, answers={name: refused})
+
+    assert ran.outcome(name) == REFUSED
+    assert ran.unanswered(name)
 
 
 # What else the SPX steps need, and what ends them

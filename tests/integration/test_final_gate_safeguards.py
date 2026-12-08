@@ -31,6 +31,7 @@ from tests.integration.final_gate.safeguards import (
     PriceSide,
     Quote,
     Session,
+    adverse_spread_quote,
     covers,
     day_trade_count,
     far_enough,
@@ -243,6 +244,37 @@ def test_spread_quote_is_the_bought_legs_price_less_the_sold_legs_opposite_one(
     bought: Quote, sold: Quote, expected: Quote
 ) -> None:
     assert spread_quote(bought, sold) == expected
+
+
+@pytest.mark.parametrize(
+    ("bought", "sold", "expected"),
+    [
+        pytest.param(
+            Quote(D("0.30"), D("0.32")), Quote(D("0.10"), D("0.12")), Quote(D("0.14"), D("0.18")),
+            id="each-leg-by-its-width",
+        ),
+        pytest.param(
+            Quote(D("0.20"), D("0.20")), Quote(D("0.17"), D("0.17")), Quote(D("0.01"), D("0.01")),
+            id="a-locked-leg-by-the-floor",
+        ),
+        pytest.param(
+            Quote(D("0.21"), D("0.20")), Quote(D("0.10"), D("0.12")), Quote(D("0.06"), D("0.07")),
+            id="a-crossed-leg-by-the-floor",
+        ),
+        pytest.param(
+            Quote(None, D("0.32")), Quote(D("0.10"), D("0.12")), Quote(None, None),
+            id="no-bought-bid",
+        ),
+        pytest.param(
+            Quote(D("0.30"), D("0.32")), Quote(D("0.10"), None), Quote(None, None),
+            id="no-sold-ask",
+        ),
+    ],
+)  # fmt: skip
+def test_the_adverse_spread_quote_moves_each_leg_against_the_spread_by_its_width(
+    bought: Quote, sold: Quote, expected: Quote
+) -> None:
+    assert adverse_spread_quote(bought, sold) == expected
 
 
 @pytest.mark.parametrize(

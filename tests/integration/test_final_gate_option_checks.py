@@ -488,13 +488,16 @@ def test_an_unnamed_spread_option_is_the_nearest_further_strike_that_prices_the_
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN the strikes past the XSP option's 600: 605 (bid 0.03, ask 0.05), then 610 and up
-    scenario = final_gate_scenario()
+    # GIVEN the XSP option's 600 at 0.12/0.13, and the strikes past it: 605 (bid 0.03, ask
+    # 0.05), then 610 and up
+    narrow = {FINAL_GATE_XSP_ID: ("0.12", "0.13")}
+    scenario = final_gate_scenario(option_quotes=narrow)
     arguments = dataclasses.replace(scenario.arguments, xsp_spread_option_id=None)
 
-    ran = start(final_gate_setup, final_gate_scenario, arguments=arguments)
+    ran = start(final_gate_setup, final_gate_scenario, arguments=arguments, option_quotes=narrow)
 
-    # THEN 605 is picked: 0.12 less its ask of 0.05 leaves the spread a bid of 0.07
+    # THEN 605 is picked: 0.12 less its ask of 0.05 leaves the spread a bid of 0.07, and 0.04
+    # with each leg's quote moved against it by its width
     assert (
         f"XSP spread option: XSP {FINAL_GATE_XSP_EXPIRATION} call 605, bid 0.03, ask 0.05"
         f" ({LEG_WHY})"

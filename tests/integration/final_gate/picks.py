@@ -13,9 +13,11 @@ SPX spreads, the on-tick control and the spread off the tick, share two calls of
 chain (:data:`OFF_TICK_SERIES`), at its nearest expiration at least :data:`DAYS_OUT` days away,
 tradable on both of Robinhood's tradability fields: the narrowest strike gap whose spread
 prices off and above the legs' and the chain's multi-leg tick at a cost of at most
-:data:`COST_CAP`. When no call of that series is tradable and one of SPXW's is, the legs come
-from SPXW, still under the ``SPX`` symbol. An option with no market data yet is never picked,
-and a spread whose bought leg has none has no sold leg.
+:data:`COST_CAP`. Each spread's legs must also price with each leg's quote moved against the
+spread by its own bid-ask width (``adverse_spread_quote``), so the price the step computes from
+the quotes it reads again holds. When no call of that series is tradable and one of SPXW's is,
+the legs come from SPXW, still under the ``SPX`` symbol. An option with no market data yet is
+never picked, and a spread whose bought leg has none has no sold leg.
 
 Whether the thresholds have been checked against a real chain is in the final-gate run
 sheet. A role no contract meets is picked as none, with the reason, and the run skips the
@@ -42,6 +44,7 @@ from tests.integration.final_gate.output import error_kind
 from tests.integration.final_gate.safeguards import (
     TRADABLE,
     Quote,
+    adverse_spread_quote,
     most_option,
     off_tick_spread_price,
     spread_price,
@@ -72,7 +75,9 @@ NONE_SHOWN: Final = "none"
 NO_USABLE_CONTRACT: Final = "no usable contract"
 NO_EXPIRATION: Final = f"no expiration at least {DAYS_OUT} days out"
 NO_CALL: Final = "no call meets the rule"
-NO_LEG: Final = "no further strike leaves the spread a price"
+HEADROOM: Final = "each leg's quote moved against it by its bid-ask width, at least a cent"
+"""The headroom a spread pick needs, as the confirmation screen words it."""
+NO_LEG: Final = f"no further strike leaves the spread a price with {HEADROOM}"
 NOT_ON_ITS_CHAIN: Final = "the bought leg isn't on its own expiration's chain"
 NO_BOUGHT_QUOTE: Final = "the bought leg has no market data yet"
 INCOMPLETE: Final = "the option's record lacks its contract"
@@ -82,7 +87,7 @@ CALL_WHY: Final = (
     f"the call furthest out of the money with a bid of at least {MIN_BID} and a cost at the "
     f"ask of at most ${COST_CAP}, at the nearest expiration at least {DAYS_OUT} days out"
 )
-LEG_WHY: Final = "the nearest strike further out that leaves the spread a price"
+LEG_WHY: Final = f"the nearest strike further out that leaves the spread a price with {HEADROOM}"
 SPX_SYMBOL: Final = "SPX"
 """The index the SPX spreads are sent under, whichever of its chains their legs are on."""
 
@@ -95,12 +100,13 @@ SPXW_SERIES: Final = "SPXW"
 tradable."""
 
 NO_OFF_TICK_PAIR: Final = (
-    f"no pair of the expiration prices a spread off and above every tick at most ${COST_CAP}"
+    f"no pair of the expiration prices a spread off and above every tick at most ${COST_CAP}, "
+    f"also with {HEADROOM}"
 )
 NO_TRADABLE_PAIR: Final = "no tradable index pair"
 OFF_TICK_WHY: Final = (
     "the narrowest strike gap whose spread prices off and above the legs' and the multi-leg "
-    f"tick at a cost of at most ${COST_CAP}"
+    f"tick at a cost of at most ${COST_CAP}, also with {HEADROOM}"
 )
 
 
@@ -192,8 +198,9 @@ def spread_leg(found: Iterable[QuotedOption], bought: QuotedOption) -> QuotedOpt
     Returns:
         Among the options of ``bought``'s chain, expiration and type with an id, market data
         and a strike further out of the money (above for a call, below for a put), the nearest
-        whose quote leaves the spread a price by ``spread_price``; ``None`` when none does or
-        ``bought`` has no market data.
+        whose quote leaves the spread a price by ``spread_price`` with each leg's quote moved
+        against it (``adverse_spread_quote``), and so without the move; ``None`` when none
+        does or ``bought`` has no market data.
     """
     contract = contract_of(bought.option)
     if contract is None or bought.quote is None:
@@ -205,7 +212,7 @@ def spread_leg(found: Iterable[QuotedOption], bought: QuotedOption) -> QuotedOpt
         if contract.option_type != "call":
             distance = -distance
         if distance > 0 and isinstance(
-            spread_price(spread_quote(bought_quote, sold_quote)), Decimal
+            spread_price(adverse_spread_quote(bought_quote, sold_quote)), Decimal
         ):
             allowed.append((distance, result))
     return min(allowed, key=lambda candidate: candidate[0])[1] if allowed else None
@@ -224,8 +231,9 @@ def off_tick_pair(
         Among the pairs of those calls with an id, a whole contract and market data, the sold
         leg at a higher strike than the bought one, those whose spread
         ``off_tick_spread_price`` prices at a cost, multiplier included, of at most
-        :data:`COST_CAP`; of them, the narrowest strike gap, and of equal gaps the lowest net
-        price, so the debit held is small. ``None`` when no pair qualifies.
+        :data:`COST_CAP`, and prices also with each leg's quote moved against it
+        (``adverse_spread_quote``); of them, the narrowest strike gap, and of equal gaps the
+        lowest net price, so the debit held is small. ``None`` when no pair qualifies.
     """
     legs: list[tuple[Decimal, QuotedOption, Quote]] = []
     for result in found:
@@ -247,13 +255,10 @@ def off_tick_pair(
         bought_index, sold_index = by_strike[bought_at], by_strike[sold_at]
         _, bought, bought_quote = legs[bought_index]
         _, sold, sold_quote = legs[sold_index]
-        price = off_tick_spread_price(
-            spread_quote(bought_quote, sold_quote),
-            bought.option.min_ticks,
-            sold.option.min_ticks,
-            multileg,
-        )
-        if not isinstance(price, Decimal):
+        ticks = (bought.option.min_ticks, sold.option.min_ticks, multileg)
+        price = off_tick_spread_price(spread_quote(bought_quote, sold_quote), *ticks)
+        moved = off_tick_spread_price(adverse_spread_quote(bought_quote, sold_quote), *ticks)
+        if not isinstance(price, Decimal) or not isinstance(moved, Decimal):
             continue
         cost = most_option(price, Decimal(1), bought.option.trade_value_multiplier)
         found_pair = (gap, price, bought_index, sold_index)

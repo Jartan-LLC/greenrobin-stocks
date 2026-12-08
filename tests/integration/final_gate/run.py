@@ -412,9 +412,9 @@ class _OnRefusal(enum.Enum):
     """The XSP buy limit's expected result: the run's last order, and it exits 0."""
     IS_ANSWER = "is answer"
     """The step asked whether Robinhood takes a form: the run goes on."""
-    LEAVES_OPEN = "leaves open"
-    """The refusal's reason may name any rule, so it doesn't answer the step's question: the
-    run goes on, the question open."""
+    BY_REASON = "by reason"
+    """A spread step's refusal, whose reason may name any rule: it answers the step's question
+    only when ``spreads.refusal_answers`` says so; either way the run goes on."""
 
 
 @dataclass(frozen=True)
@@ -1018,8 +1018,10 @@ class _Run:
                 if on_refusal is _OnRefusal.ENDS_SECTION:
                     self._write_rejection(step, exc)
                     raise _SectionEnd from None
-                ran = Ran.YES if on_refusal is _OnRefusal.IS_ANSWER else Ran.UNANSWERED
-                raise _Refused(exc, ran) from None
+                answered = on_refusal is _OnRefusal.IS_ANSWER or (
+                    on_refusal is _OnRefusal.BY_REASON and refusal_answers(step, exc)
+                )
+                raise _Refused(exc, Ran.YES if answered else Ran.UNANSWERED) from None
             raise self._record_failure(
                 step,
                 exc,
@@ -1476,7 +1478,7 @@ class _Run:
             lambda: self._client.order_option_debit_spread(
                 symbol, 1, price, spread=legs, account_number=self._number
             ),
-            on_refusal=_OnRefusal.IS_ANSWER if refusal_answers(step) else _OnRefusal.LEAVES_OPEN,
+            on_refusal=_OnRefusal.BY_REASON,
         )
         return self._spread_rest(step, placed, price)
 
