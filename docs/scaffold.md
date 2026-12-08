@@ -12,31 +12,20 @@ job joins or leaves that gate through two entries in `check`, `needs` and the `r
 array, so a job you add goes in both. A step added to an existing job, such as
 another step in `python`, needs no `check` change.
 
-The `lint` job runs the pre-commit hooks in `.pre-commit-config.yaml` on every file, as
-`make lint` does.
+| Job | Runs | When |
+|---|---|---|
+| `lint` | the pre-commit hooks in `.pre-commit-config.yaml` on every file, as `make lint` does | every change |
+| `python` | pyright, the package build and checks, and pip-audit, which is advisory: its failure adds a warning annotation naming pip-audit to the `python` check without failing the job | unless `changes` skips it |
+| `test` | `make test`, the unit suite with docstring examples and the coverage floor, on the lowest and highest supported Python | unless `changes` skips it |
+| `docs` | the Sphinx build of the docs site, warnings as errors, as `make docs` does | every change |
+| `devcontainer` | the dev container build, then `.devcontainer/verify.sh` in it, which lists its checks | a change to its build inputs, and scheduled and manual runs |
+| `wider` | the unit suite on macOS and Windows, and with the lowest allowed runtime dependencies | a manual run with `wider_legs` on |
 
-The `python` job runs pyright, builds and checks the package, and runs pip-audit, which is
-advisory: its failure doesn't fail the job, and adds a warning annotation naming pip-audit
-to the `python` check.
-
-The `test` job runs the unit suite, docstring examples included, on the lowest and highest
-supported Python, through `make test`, so it fails below the coverage floor,
-`COVERAGE_FLOOR` in the `Makefile`. Only the highest leg installs the docs group, which needs
-the Python set by the group's own `requires-python`, under `[tool.uv.dependency-groups]` in
-`pyproject.toml`; the tests that build pages with Sphinx skip on the lowest leg.
-The versions between run only locally, through `make test-versions`. No CI job runs the
-integration tests: they log in to a real Robinhood account.
-
-A manual run of CI with its `wider_legs` input on also runs the `wider` job: the unit suite
-on macOS and on Windows (the highest supported Python), and with the runtime dependencies at
-their lowest allowed versions (the lowest supported Python), without the coverage floor or
-the docs group, so the tests that build pages with Sphinx skip on these legs too. It
-costs more minutes than the other jobs, macOS above all, so no push, PR or weekly run starts
-it. It stays out of `check`'s `needs`, so asking for the wider legs never changes a run's
-`check` result.
-
-The `docs` job builds the docs site with Sphinx, warnings as errors, as `make docs` does.
-It runs on every change: the `changes` job below never skips it.
+Only the highest `test` leg installs the docs group, whose Python is set by its own
+`requires-python` under `[tool.uv.dependency-groups]` in `pyproject.toml`, so the tests that
+build pages with Sphinx skip on the lowest leg. The versions between run only locally, through
+`make test-versions`. No CI job runs the integration tests: they log in to a real Robinhood
+account.
 
 The `changes` job skips `python` and `test` when every changed file is
 `.pre-commit-config.yaml` or under `.claude/`. Any other change runs them, Markdown,
@@ -44,13 +33,16 @@ The `changes` job skips `python` and `test` when every changed file is
 comes to read a skipped file, narrow `_PYTHON_SKIPS` in `ci/changes.py` so it no longer
 matches that file.
 
-The `devcontainer` job builds the dev container and runs `.devcontainer/verify.sh` in it,
-which lists its checks. It runs only when a change touches one of the container's build
-inputs, which `_DEVCONTAINER_INPUTS` in `ci/changes.py` lists. `pyproject.toml` and
-`uv.lock` are not among them; `ci/requirements.txt` is, because `post-create.sh` reads
-uv's pin from it. Scheduled runs, and manual runs without `wider_legs`, run every job but
-`wider`, so a `pyproject.toml` or `uv.lock` change that breaks only the dev container build
-shows at the weekly run, not on its PR.
+The `devcontainer` job's build inputs are listed in `_DEVCONTAINER_INPUTS` in `ci/changes.py`.
+`pyproject.toml` and `uv.lock` are not among them; `ci/requirements.txt` is, because
+`post-create.sh` reads uv's pin from it. A `pyproject.toml` or `uv.lock` change that breaks
+only the dev container build therefore shows at the weekly run, not on its PR.
+
+The `wider` job runs macOS and Windows on the highest supported Python and the lowest
+dependencies on the lowest, without the coverage floor or the docs group, so the tests that
+build pages with Sphinx skip there too. It runs only when asked for because it costs more
+minutes than the other jobs, macOS above all. It stays out of `check`'s `needs`, so asking for
+the wider legs never changes a run's `check` result.
 
 These workflows run outside the `check` gate:
 
@@ -80,12 +72,32 @@ minute. Two levers cut those minutes:
 
 ## Publishing
 
-A `v*` tag runs both workflows, and a manual run starts `publish-pypi.yml`; `RELEASING.md`, at the repository root, says how to cut a release and rehearse one:
+A `v*` tag runs both workflows below, and a manual run starts `publish-pypi.yml`.
+`RELEASING.md`, at the repository root, says how to cut a release and rehearse one.
 
-| Workflow | Publishes |
-|---|---|
-| `release.yml` | a GitHub Release whose notes are the tag's `CHANGELOG.md` section (`## [1.2.0]` for `v1.2.0`) with its hard-wrapped lines joined, or GitHub's generated notes, with a warning in the run, when there is no `CHANGELOG.md` or that section is missing, empty or holds only HTML comments. A PEP 440 or SemVer pre-release tag (`v1.2.0rc1`, `v1.2.0-rc.1`) makes a pre-release. A full release becomes Latest only when no full release has a higher version. Runs go one at a time, in push order: a tag's run waits until the previous tag's run finishes. The Release carries the wheel and sdist the tag's `publish-pypi.yml` run uploaded; a tag whose publish didn't succeed within the 45-minute wait gets none |
-| `publish-pypi.yml` | the wheel and sdist by trusted publishing, with no stored credential: a `v*` tag to PyPI, from the `pypi` environment, and a manual run to TestPyPI, from the `testpypi` environment, never to PyPI. Its `build` job builds, checks and smoke-installs them first, and on a tag fails unless the tag matches `__version__` in `src/greenrobin_stocks/__init__.py`; it holds no publishing permission. The upload jobs, `publish-pypi` and `publish-testpypi`, only upload them |
+`publish-pypi.yml` publishes the wheel and sdist by trusted publishing, with no stored
+credential:
+
+- A `v*` tag publishes to PyPI, from the `pypi` environment. A manual run publishes to
+  TestPyPI, from the `testpypi` environment, never to PyPI.
+- Its `build` job builds, checks and smoke-installs the files, and on a tag fails unless the
+  tag matches `__version__` in `src/greenrobin_stocks/__init__.py`. It holds no publishing
+  permission.
+- The upload jobs, `publish-pypi` and `publish-testpypi`, only upload the files.
+
+`release.yml` creates the tag's GitHub Release:
+
+- It waits up to 45 minutes for the tag's `publish-pypi.yml` run, then attaches the wheel and
+  sdist that run uploaded. A tag whose publish didn't succeed within that wait gets no
+  Release.
+- The notes are the tag's `CHANGELOG.md` section (`## [1.2.0]` for `v1.2.0`) with its
+  hard-wrapped lines joined. When there is no `CHANGELOG.md`, or that section is missing,
+  empty or holds only HTML comments, they are GitHub's generated notes, with a warning in the
+  run.
+- A PEP 440 or SemVer pre-release tag (`v1.2.0rc1`, `v1.2.0-rc.1`) makes a pre-release. A full
+  release becomes Latest only when no full release has a higher version.
+- Runs go one at a time, in push order: a tag's run waits until the previous tag's run
+  finishes.
 
 ## Syncing template updates
 

@@ -1,11 +1,10 @@
 """Tests for the release documents' outline and the publish path, read as text.
 
-`RELEASING.md`'s per-release sections keep a fixed outline, so the one-time section
-after them can cite steps by section and number. The publish path (both release
-workflows, `ci/`, those per-release sections and `docs/scaffold.md`'s Publishing
-section) names no private index: only the one-time section may, to retire it. Every
-figure in minutes the documents state in a sentence naming `release.yml` or a wait is the
-release job's ``WAIT_SECONDS``.
+`RELEASING.md` keeps a fixed outline, so other documents can cite its steps by section and
+number. The publish path (both release workflows, `ci/`, `RELEASING.md` and
+`docs/scaffold.md`'s Publishing section) names no private index. Every figure in minutes the
+documents state in a sentence naming `release.yml` or a wait is the release job's
+``WAIT_SECONDS``.
 """
 
 import re
@@ -17,10 +16,10 @@ pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[2]
 RELEASING = ROOT / "RELEASING.md"
+# Its last step deletes it after the first release; its waits are checked while it exists.
+GOING_PUBLIC = ROOT / "GOING_PUBLIC.md"
 SCAFFOLD = ROOT / "docs" / "scaffold.md"
 RELEASE_YML = ROOT / ".github" / "workflows" / "release.yml"
-# The one-time section, which the checked outline leaves out.
-ONE_TIME = "## Going public and the first release"
 OUTLINE = [
     "# Releasing",
     "## Cut a release",
@@ -55,14 +54,6 @@ def headings(lines: Lines) -> list[str]:
         elif not fenced and _HEADING.match(line):
             found.append(line)
     return found
-
-
-def before_one_time(lines: Lines) -> Lines:
-    """Return the lines before the one-time section, or all of them while it is absent."""
-    for index, (_, line) in enumerate(lines):
-        if line == ONE_TIME:
-            return lines[:index]
-    return lines
 
 
 def section(lines: Lines, heading: str) -> Lines:
@@ -112,23 +103,24 @@ def part_lines(name: str) -> Lines:
     tests that read it, not the whole module.
     """
     if name == "RELEASING.md":
-        return before_one_time(numbered(RELEASING))
+        return numbered(RELEASING)
     if name == "docs/scaffold.md":
         return section(numbered(SCAFFOLD), "## Publishing")
     return numbered(ROOT / name)
 
 
-def test_the_per_release_sections_keep_their_outline() -> None:
-    assert headings(before_one_time(numbered(RELEASING))) == OUTLINE
+def test_releasing_keeps_its_outline() -> None:
+    assert headings(numbered(RELEASING)) == OUTLINE
 
 
-def test_cut_a_release_has_steps_1_to_7() -> None:
+@pytest.mark.parametrize(("heading", "last"), [("## Cut a release", 8), ("## After the tag", 5)])
+def test_a_cited_section_keeps_its_steps(heading: str, last: int) -> None:
     steps = [
         int(match.group(1))
-        for _, line in section(numbered(RELEASING), "## Cut a release")
+        for _, line in section(numbered(RELEASING), heading)
         if (match := _STEP.match(line))
     ]
-    assert steps == list(range(1, 8))
+    assert steps == list(range(1, last + 1))
 
 
 def test_no_section_rotates_a_stored_credential() -> None:
@@ -153,32 +145,6 @@ def test_the_publish_path_covers_both_workflows_ci_and_both_documents() -> None:
 @pytest.mark.parametrize("name", PUBLISH_PATH)
 def test_the_publish_path_names_no_private_index(name: str) -> None:
     assert private_index_lines(name, part_lines(name)) == []
-
-
-def test_the_search_stops_at_the_one_time_section() -> None:
-    # GIVEN a RELEASING.md whose one-time section names the private index it retires
-    lines = list(
-        enumerate(
-            [
-                "# Releasing",
-                "## Rehearsing on TestPyPI",
-                "Upload to TestPyPI.",
-                ONE_TIME,
-                "Delete the greenseed environment and its PRIVATE_PYPI_PASSWORD secret.",
-            ],
-            start=1,
-        )
-    )
-
-    # WHEN the per-release part is searched
-    hits = private_index_lines("RELEASING.md", before_one_time(lines))
-
-    # THEN nothing after the one-time heading counts, and everything before it does
-    assert hits == []
-    assert headings(before_one_time(lines)) == ["# Releasing", "## Rehearsing on TestPyPI"]
-    assert private_index_lines("RELEASING.md", lines) == [
-        "RELEASING.md:5: Delete the greenseed environment and its PRIVATE_PYPI_PASSWORD secret."
-    ]
 
 
 def test_the_publishing_section_ends_at_the_next_level_2_heading() -> None:
@@ -209,6 +175,8 @@ def test_every_wait_the_documents_state_is_the_release_job_s() -> None:
         "RELEASING.md": numbered(RELEASING),
         "docs/scaffold.md": section(numbered(SCAFFOLD), "## Publishing"),
     }
+    if GOING_PUBLIC.exists():
+        documents["GOING_PUBLIC.md"] = numbered(GOING_PUBLIC)
     stated = {name: stated_waits(lines) for name, lines in documents.items()}
     assert all(stated.values())
     assert {name: {m * 60 for m in found} for name, found in stated.items()} == {
