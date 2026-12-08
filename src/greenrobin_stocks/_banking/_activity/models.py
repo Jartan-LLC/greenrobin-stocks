@@ -19,17 +19,17 @@ from greenrobin_stocks._models.base import (
 class CardTransaction(Model):
     """One transaction on the debit card.
 
-    No recorded reply has shown these fields, so their names and types are unconfirmed.
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Robinhood's
+    No recorded reply has shown a card transaction. ``direction``, ``state`` and ``amount``
+    take the names and kinds the module's other activity models were read with. Every field
+    may be ``None`` when Robinhood leaves it out or sends it empty. Robinhood's
     ``category``, ``completed_at``, ``description``, ``id`` and ``initiated_at`` aren't
-    attributes: read them from ``.raw`` when the answer holds them.
+    attributes: read them from ``.raw`` when the answer holds them. Every other key
+    Robinhood sends is in ``.raw`` too.
 
     Attributes:
         direction: The transaction's direction.
         state: The transaction's state.
         amount: The amount.
-
-    Every other field Robinhood sends is in ``raw``.
     """
 
     direction: str | None = text_field()
