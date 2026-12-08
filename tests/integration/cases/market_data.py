@@ -6,10 +6,8 @@ runs. The reads by instrument URL or id take theirs from the first instrument th
 reads, so ``NEVER_CALL`` is empty.
 """
 
-import datetime
-
 from greenrobin_stocks import StockInstrument
-from tests.integration.cases import first, given
+from tests.integration.cases import first, given, local_today
 from tests.integration.registry import NeverCall, ReadCase
 
 STOCK = "AAPL"
@@ -20,21 +18,21 @@ DIRECTION = "up"
 _INSTRUMENTS = "get_instruments_by_symbols"
 
 
-def _today() -> str:
-    # The local date, as date.today() gives it, from a timezone-aware clock reading.
-    return datetime.datetime.now(datetime.UTC).astimezone().date().isoformat()
-
-
 CASES: tuple[ReadCase, ...] = (
     ReadCase("get_markets", lambda ctx: ctx.client.get_markets()),
-    ReadCase("get_market_hours", lambda ctx: ctx.client.get_market_hours(MARKET, _today())),
+    ReadCase(
+        "get_market_hours",
+        lambda ctx: ctx.client.get_market_hours(MARKET, local_today().isoformat()),
+    ),
     ReadCase("get_market_today_hours", lambda ctx: ctx.client.get_market_today_hours(MARKET)),
     ReadCase(
         "get_market_next_open_hours", lambda ctx: ctx.client.get_market_next_open_hours(MARKET)
     ),
     ReadCase(
         "get_market_next_open_hours_after_date",
-        lambda ctx: ctx.client.get_market_next_open_hours_after_date(MARKET, _today()),
+        lambda ctx: ctx.client.get_market_next_open_hours_after_date(
+            MARKET, local_today().isoformat()
+        ),
     ),
     ReadCase("get_top_movers_sp500", lambda ctx: ctx.client.get_top_movers_sp500(DIRECTION)),
     ReadCase("find_instrument_data", lambda ctx: ctx.client.find_instrument_data(QUERY)),

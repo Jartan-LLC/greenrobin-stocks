@@ -25,6 +25,15 @@ meanwhile.
   crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)). The
   answers recorded for the tests come from a login with no crypto account, so none of them
   answers an accepted crypto order: the tests mock those answers.
+- **Futures and event contracts.** The futures and event-contract reads, and
+  [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), which
+  acts on a real order, are built from public evidence and have been tested mostly against
+  mocked answers: one live read of a contract, on 2026-11-23, found the shape of its
+  settlement start time. A cancel that returns `None` tells you only that Robinhood accepted the
+  request, and one whose answer raises `UnexpectedResponseError` because it isn't an order may
+  have been accepted: either way, read the order back with
+  [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
+  cancelling again.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.

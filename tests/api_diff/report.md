@@ -283,6 +283,23 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `UnknownWatchlistError`: exception
 - `AmbiguousWatchlistError`: exception
 - `UnknownSymbolsError`: exception
+- `UnknownContract`: type
+- `UnknownContractError`: exception
+- `FuturesContract`: model
+- `FuturesQuote`: model
+- `FuturesAccount`: model
+- `FuturesPosition`: model
+- `FuturesAmount`: model
+- `FuturesRealizedPnl`: model
+- `FuturesOrderLeg`: model
+- `FuturesOrder`: model
+- `FuturesPnl`: model
+- `EventContractQuote`: model
+- `EventContractAccount`: model
+- `EventContractPosition`: model
+- `EventContractOrderLeg`: model
+- `EventContractOrder`: model
+- `NoContractAccountError`: exception
 
 ## Client
 
@@ -296,6 +313,7 @@ Each public method of `Client`, its constructor included.
 - `Client.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `Client.cancel_all_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
 - `Client.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
+- `Client.cancel_futures_order(order_id: str) -> FuturesOrder | None`
 - `Client.cancel_option_order(order_id: str) -> OptionOrder | None`
 - `Client.cancel_stock_order(order_id: str) -> StockOrder | None`
 - `Client.close() -> None`
@@ -319,6 +337,10 @@ Each public method of `Client`, its constructor included.
 - `Client.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_all_accounts() -> list[Account]`
 - `Client.get_all_crypto_orders() -> list[CryptoOrder]`
+- `Client.get_all_event_contract_orders() -> list[EventContractOrder]`
+- `Client.get_all_event_contract_positions() -> list[EventContractPosition]`
+- `Client.get_all_futures_orders() -> list[FuturesOrder]`
+- `Client.get_all_futures_positions() -> list[FuturesPosition]`
 - `Client.get_all_open_crypto_orders() -> list[CryptoOrder]`
 - `Client.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `Client.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
@@ -346,8 +368,17 @@ Each public method of `Client`, its constructor included.
 - `Client.get_dividends_by_instrument(instrument: str, dividend_data: collections.abc.Iterable[Dividend]) -> DividendSummary | None`
 - `Client.get_documents(*, account_number: str | None = None) -> list[Document]`
 - `Client.get_earnings(symbol: str) -> list[Earnings]`
+- `Client.get_event_contract_quote_by_id(contract_id: str) -> EventContractQuote`
+- `Client.get_event_contract_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[EventContractQuote | UnknownContract]`
 - `Client.get_events(symbol: str) -> list[OptionEvent]`
 - `Client.get_fundamentals(input_symbols: str | collections.abc.Iterable[str]) -> list[Fundamentals | UnknownSymbol]`
+- `Client.get_futures_contract(symbol: str) -> FuturesContract`
+- `Client.get_futures_contract_by_id(contract_id: str) -> FuturesContract`
+- `Client.get_futures_contracts(*, contract_ids: str | collections.abc.Iterable[str] | None = None, product_ids: str | collections.abc.Iterable[str] | None = None) -> list[FuturesContract]`
+- `Client.get_futures_pnl() -> FuturesPnl | None`
+- `Client.get_futures_quote(symbol: str) -> FuturesQuote`
+- `Client.get_futures_quote_by_id(contract_id: str) -> FuturesQuote`
+- `Client.get_futures_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[FuturesQuote | UnknownContract]`
 - `Client.get_historical_portfolio(*, interval: Literal['5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['day', 'week', 'month', '3month', 'year', '5year', 'all'] = 'week', bounds: Literal['regular', 'extended', 'trading'] = 'regular', account_number: str | None = None) -> PortfolioHistoricalSeries`
 - `Client.get_instrument_by_url(url: str) -> StockInstrument`
 - `Client.get_instruments_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[StockInstrument | UnknownSymbol]`
@@ -397,6 +428,8 @@ Each public method of `Client`, its constructor included.
 - `Client.load_account_profile(*, account_number: str | None = None) -> Account`
 - `Client.load_basic_profile() -> BasicProfile`
 - `Client.load_crypto_profile() -> CryptoAccount | None`
+- `Client.load_event_contract_profile() -> EventContractAccount | None`
+- `Client.load_futures_profile() -> FuturesAccount | None`
 - `Client.load_investment_profile() -> InvestmentProfile`
 - `Client.load_portfolio_profile(*, account_number: str | None = None) -> Portfolio`
 - `Client.load_security_profile() -> SecurityProfile`
@@ -463,6 +496,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `async AsyncClient.cancel_all_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
 - `async AsyncClient.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
+- `async AsyncClient.cancel_futures_order(order_id: str) -> FuturesOrder | None`
 - `async AsyncClient.cancel_option_order(order_id: str) -> OptionOrder | None`
 - `async AsyncClient.cancel_stock_order(order_id: str) -> StockOrder | None`
 - `async AsyncClient.close() -> None`
@@ -486,6 +520,10 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_all_accounts() -> list[Account]`
 - `async AsyncClient.get_all_crypto_orders() -> list[CryptoOrder]`
+- `async AsyncClient.get_all_event_contract_orders() -> list[EventContractOrder]`
+- `async AsyncClient.get_all_event_contract_positions() -> list[EventContractPosition]`
+- `async AsyncClient.get_all_futures_orders() -> list[FuturesOrder]`
+- `async AsyncClient.get_all_futures_positions() -> list[FuturesPosition]`
 - `async AsyncClient.get_all_open_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `async AsyncClient.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
@@ -513,8 +551,17 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_dividends_by_instrument(instrument: str, dividend_data: collections.abc.Iterable[Dividend]) -> DividendSummary | None`
 - `async AsyncClient.get_documents(*, account_number: str | None = None) -> list[Document]`
 - `async AsyncClient.get_earnings(symbol: str) -> list[Earnings]`
+- `async AsyncClient.get_event_contract_quote_by_id(contract_id: str) -> EventContractQuote`
+- `async AsyncClient.get_event_contract_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[EventContractQuote | UnknownContract]`
 - `async AsyncClient.get_events(symbol: str) -> list[OptionEvent]`
 - `async AsyncClient.get_fundamentals(input_symbols: str | collections.abc.Iterable[str]) -> list[Fundamentals | UnknownSymbol]`
+- `async AsyncClient.get_futures_contract(symbol: str) -> FuturesContract`
+- `async AsyncClient.get_futures_contract_by_id(contract_id: str) -> FuturesContract`
+- `async AsyncClient.get_futures_contracts(*, contract_ids: str | collections.abc.Iterable[str] | None = None, product_ids: str | collections.abc.Iterable[str] | None = None) -> list[FuturesContract]`
+- `async AsyncClient.get_futures_pnl() -> FuturesPnl | None`
+- `async AsyncClient.get_futures_quote(symbol: str) -> FuturesQuote`
+- `async AsyncClient.get_futures_quote_by_id(contract_id: str) -> FuturesQuote`
+- `async AsyncClient.get_futures_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[FuturesQuote | UnknownContract]`
 - `async AsyncClient.get_historical_portfolio(*, interval: Literal['5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['day', 'week', 'month', '3month', 'year', '5year', 'all'] = 'week', bounds: Literal['regular', 'extended', 'trading'] = 'regular', account_number: str | None = None) -> PortfolioHistoricalSeries`
 - `async AsyncClient.get_instrument_by_url(url: str) -> StockInstrument`
 - `async AsyncClient.get_instruments_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[StockInstrument | UnknownSymbol]`
@@ -564,6 +611,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.load_account_profile(*, account_number: str | None = None) -> Account`
 - `async AsyncClient.load_basic_profile() -> BasicProfile`
 - `async AsyncClient.load_crypto_profile() -> CryptoAccount | None`
+- `async AsyncClient.load_event_contract_profile() -> EventContractAccount | None`
+- `async AsyncClient.load_futures_profile() -> FuturesAccount | None`
 - `async AsyncClient.load_investment_profile() -> InvestmentProfile`
 - `async AsyncClient.load_portfolio_profile(*, account_number: str | None = None) -> Portfolio`
 - `async AsyncClient.load_security_profile() -> SecurityProfile`

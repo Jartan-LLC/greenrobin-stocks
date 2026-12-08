@@ -81,14 +81,20 @@ says which requests are retried
 ### UnexpectedResponseError
 
 Derives from `RequestFailedError`. Robinhood answered with a success status and a body the call
-can't use: not JSON where JSON is expected, a page without a `results` list, a `next` link
-off Robinhood's HTTPS hosts, or entries that don't match what was asked one to one, such as a
-batched answer whose results don't match the values sent. `status` and `body` hold that answer;
-when the call finds the wrong shape after the request returned, `status` is `None` and `body`
-holds the answer or the records read from it. An answer whose content
-encoding can't be decoded raises it with no status or body. It points to a change on
-Robinhood's side: report it with the method and URL from the message
+can't use: not JSON where JSON is expected, a page without a `results` list, a `next` link off
+Robinhood's HTTPS hosts, a `next` link or cursor that would ask again for a page already read, a
+`next` cursor that is empty or not a string, or entries that don't match what was asked one to
+one, such as a batched answer whose results don't match the values sent. `status` and `body` hold
+that answer; when the call finds the wrong shape after the request returned, `status` is `None`
+and `body` holds the answer or the records read from it. An answer whose content encoding can't be
+decoded raises it with no status or body. It points to a change on Robinhood's side: report it
+with the method and URL from the message
 ([`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError)).
+
+From [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), an answer
+that isn't an order means the cancel may have been accepted: read the order back with
+[`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
+cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says.
 
 ### RequestTimeoutError
 
@@ -291,6 +297,22 @@ Derives from `GreenrobinStocksError`. Robinhood doesn't know some of the symbols
 edit asked for, so the watchlist was not changed, not even for the symbols it knows. `symbols`
 lists every unknown symbol. Remove them and edit again
 ([`UnknownSymbolsError`](project:#greenrobin_stocks.UnknownSymbolsError)).
+
+### UnknownContractError
+
+Derives from `GreenrobinStocksError`. No futures or event contract has the symbol or the id a
+contract lookup or a single-contract quote read asked for: Robinhood answered 404, or with no
+contract or quote for it. A read by symbol sets `symbol`, and a read by id sets
+`contract_id`. `product` is `"futures"` or `"event contracts"`. A read of several quotes
+reports such a contract as an `UnknownContract` instead. Check the symbol or id
+([`UnknownContractError`](project:#greenrobin_stocks.UnknownContractError)).
+
+### NoContractAccountError
+
+Derives from `GreenrobinStocksError` only. `cancel_futures_order` found no futures account
+for the login, so it can't cancel the order; after the futures account read, nothing else is
+sent. `product` is `"futures"`. Use a login with a futures account, or open one in Robinhood
+([`NoContractAccountError`](project:#greenrobin_stocks.NoContractAccountError)).
 
 ## Values refused before sending
 

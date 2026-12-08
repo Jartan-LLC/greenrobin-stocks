@@ -1,5 +1,6 @@
 """The routines an area's methods send their requests through: one attempt, then the judge."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 
@@ -28,10 +29,25 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     json: JSONValue | None,
     data: FormData | None,
     hooked: bool,
+    headers: Mapping[str, str] | None = None,
 ) -> Routine[Answer]:
-    """Do what ``request`` does, keeping the final status beside the value."""
+    """Do what ``request`` does, keeping the final status beside the value.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method.
+        url: The URL; its own query is kept.
+        params: Query parameters, each replacing a key of the URL's own query.
+        json: A body sent as JSON.
+        data: A body sent as a form; not with ``json``.
+        hooked: Whether the session hook runs around this request.
+        headers: This request's own headers, as ``request`` takes them.
+
+    Raises:
+        ValueError: As ``request`` raises it; nothing is sent.
+    """
     response = yield from attempt(
-        state, method, url, params=params, json=json, data=data, hooked=hooked
+        state, method, url, params=params, json=json, data=data, hooked=hooked, headers=headers
     )
     value = json_result(response, method=method, url=url, empty_ok=method != "GET")
     return Answer(response.status_code, value)
@@ -95,6 +111,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
     json: JSONValue | None = None,
     data: FormData | None = None,
     hooked: bool = True,
+    headers: Mapping[str, str] | None = None,
 ) -> Routine[JSONValue | None]:
     """Send a GET, POST, PATCH or DELETE and return the decoded JSON answer.
 
@@ -106,6 +123,9 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         json: A body sent as JSON.
         data: A body sent as a form; not with ``json``.
         hooked: Whether the session hook runs around this request.
+        headers: This request's own headers, sent on each of its sends beside the package
+            headers, each replacing a package header of that name; not ``Authorization``
+            or ``User-Agent``, in any letter case.
 
     Returns:
         The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body.
@@ -118,10 +138,11 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
-        ValueError: Both ``json`` and ``data`` are given; nothing is sent.
+        ValueError: Both ``json`` and ``data`` are given, or ``headers`` names
+            ``Authorization`` or ``User-Agent``; nothing is sent.
     """
     answer = yield from exchange(
-        state, method, url, params=params, json=json, data=data, hooked=hooked
+        state, method, url, params=params, json=json, data=data, hooked=hooked, headers=headers
     )
     return answer.value
 
