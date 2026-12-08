@@ -23,7 +23,12 @@ from typing import Final, cast
 
 import httpx2
 
-from greenrobin_stocks import RequestRefusedError, UnexpectedResponseError, UnreadableFieldError
+from greenrobin_stocks import (
+    Account,
+    RequestRefusedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._models.base import Model
 from tests.integration.report import NO_STATUS, held_fields, status_text
 
@@ -128,6 +133,22 @@ class HeldFor:
 
 OrderEnding = Ending | CancelledBy | HeldFor
 """How a screen's order ends: one of them, so no screen can give it two ways."""
+
+
+def listing_labels(accounts: Sequence[Account]) -> Mapping[str, str]:
+    """Label each listed account number ``A<n>``, by its place in the listing from ``A0``.
+
+    Args:
+        accounts: The login's accounts, in ``get_all_accounts()``'s order.
+
+    Returns:
+        Each account number that is set, mapped to its label.
+    """
+    return {
+        account.account_number: f"A{index}"
+        for index, account in enumerate(accounts)
+        if account.account_number
+    }
 
 
 @dataclass(frozen=True)

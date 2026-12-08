@@ -21,7 +21,6 @@ from tests.integration.final_gate.bank_link import (
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
-    TransferSkip,
     transfer_error,
     transfer_link,
 )
@@ -32,7 +31,7 @@ from tests.integration.final_gate.output import (
     skipped,
 )
 from tests.integration.final_gate.steps import Step
-from tests.integration.final_gate.transfer_result import TransferContext, Transferred
+from tests.integration.final_gate.transfer_result import TransferContext, Transferred, TransferSkip
 
 DEPOSIT_AMOUNT: Final = Decimal(1)
 """The deposit's amount in dollars, which the library sends as ``amount=1``."""

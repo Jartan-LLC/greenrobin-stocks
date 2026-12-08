@@ -31,12 +31,13 @@ from tests.integration.final_gate.internal_transfer import (
     NOT_GATE_TO_SECOND,
     NOT_ONE_DOLLAR,
     READ_BACK_SECONDS,
-    listing_labels,
     second_account,
 )
+from tests.integration.final_gate.output import listing_labels
 from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, Ended, run, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INTERNAL_TRANSFER, POLL_SECONDS, GateSection
+from tests.integration.final_gate.transfer_result import TransferSkip
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_TRANSFER_ACCOUNTS,
@@ -81,7 +82,7 @@ def test_the_listings_default_receives_the_transfer_when_it_passes_the_check() -
 
     found = second_account(listed, GATE)
 
-    assert not isinstance(found, str)
+    assert not isinstance(found, TransferSkip)
     assert (found.number, found.label, found.why) == ("5QR71113", "A2", DEFAULT_WHY)
 
 
@@ -102,7 +103,7 @@ def test_a_default_that_doesnt_qualify_sends_to_no_other_account(
     number = str(fields.pop("account_number"))
     listed = [account(number, **fields), account(GATE), account("5QR00004")]
 
-    assert second_account(listed, GATE) == reason
+    assert second_account(listed, GATE) == TransferSkip(reason)
 
 
 @pytest.mark.parametrize(
@@ -116,7 +117,7 @@ def test_without_a_single_default_no_account_receives_it(defaults: tuple[bool, b
         account("5QR00004", is_default=defaults[1]),
     ]
 
-    assert second_account(listed, GATE) == NO_SINGLE_DEFAULT
+    assert second_account(listed, GATE) == TransferSkip(NO_SINGLE_DEFAULT)
 
 
 @dataclasses.dataclass(frozen=True)

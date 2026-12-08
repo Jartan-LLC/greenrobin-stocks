@@ -27,7 +27,6 @@ from tests.integration.final_gate.bank_link import (
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
-    TransferSkip,
     account_number_in,
     transfer_error,
     transfer_link,
@@ -48,6 +47,7 @@ from tests.integration.final_gate.transfer_result import (
     Stops,
     TransferContext,
     Transferred,
+    TransferSkip,
 )
 
 WITHDRAWAL_AMOUNT: Final = Decimal(1)

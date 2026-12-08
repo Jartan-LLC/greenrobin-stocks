@@ -1,7 +1,7 @@
 """The final gate's $1 internal transfer: one $1 move from the gate account to a second account.
 
 The second account is the one :func:`second_account` chooses. Screens never show its number:
-they name it by its listing label (:func:`listing_labels`).
+they name it by its listing label (``output.listing_labels``).
 
 ``transfer_funds_between_accounts`` sends reads, then two POSTs with the same body; the gate
 asks about each POST on its own screen and refuses any resend. Which line the step gives
@@ -14,7 +14,7 @@ possibly made (``unconfirmed``). A line names an error as
 :func:`_read_back` gives which reads answer the step, fail it or stop the run.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
@@ -37,6 +37,7 @@ from tests.integration.final_gate.output import (
     Outcome,
     Ran,
     error_with_body_keys,
+    listing_labels,
     reason_line,
     skipped,
 )
@@ -50,6 +51,7 @@ from tests.integration.final_gate.transfer_result import (
     Stops,
     TransferContext,
     Transferred,
+    TransferSkip,
 )
 
 INDIVIDUAL: Final = "individual"
@@ -101,23 +103,7 @@ class SecondAccount:
         return f"{self.label} ({self.why})"
 
 
-def listing_labels(accounts: Sequence[Account]) -> Mapping[str, str]:
-    """Label each listed account number ``A<n>``, by its place in the listing from ``A0``.
-
-    Args:
-        accounts: The login's accounts, in ``get_all_accounts()``'s order.
-
-    Returns:
-        Each account number that is set, mapped to its label.
-    """
-    return {
-        account.account_number: f"A{index}"
-        for index, account in enumerate(accounts)
-        if account.account_number
-    }
-
-
-def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccount | str:
+def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccount | TransferSkip:
     """Choose the account the internal transfer sends to: the login's default account.
 
     Only the default may receive it, since the owner can tell it apart in the app (the account
@@ -129,25 +115,25 @@ def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccou
 
     Returns:
         The listing's one default account when it isn't the gate account, is ``individual``
-        and isn't deactivated; else why not: :data:`NO_SINGLE_DEFAULT`,
+        and isn't deactivated; else why not, as a skip: :data:`NO_SINGLE_DEFAULT`,
         :data:`DEFAULT_IS_GATE`, :data:`DEFAULT_NOT_INDIVIDUAL` or :data:`DEFAULT_DEACTIVATED`.
     """
     defaults = [account for account in accounts if account.is_default is True]
-    number = defaults[0].account_number if len(defaults) == 1 else None
-    if not number:
-        return NO_SINGLE_DEFAULT
-    default = defaults[0]
+    default = defaults[0] if len(defaults) == 1 else None
+    number = None if default is None else default.account_number
+    if default is None or not number:
+        return TransferSkip(NO_SINGLE_DEFAULT)
     if number == gate_number:
-        return DEFAULT_IS_GATE
+        return TransferSkip(DEFAULT_IS_GATE)
     if default.brokerage_account_type != INDIVIDUAL:
-        return DEFAULT_NOT_INDIVIDUAL
+        return TransferSkip(DEFAULT_NOT_INDIVIDUAL)
     if default.deactivated is True:
-        return DEFAULT_DEACTIVATED
+        return TransferSkip(DEFAULT_DEACTIVATED)
     return SecondAccount(number, listing_labels(accounts)[number], DEFAULT_WHY)
 
 
 def run_internal_transfer(
-    step: Step, context: TransferContext, *, to: SecondAccount | str
+    step: Step, context: TransferContext, *, to: SecondAccount | TransferSkip
 ) -> Transferred:
     """Run the internal transfer step: $1 to the second account, then its record read back.
 
@@ -166,8 +152,8 @@ def run_internal_transfer(
             :class:`NeedsFullLogin` instead, so its line says the $1 was sent.
     """
     client, gate, account = context.client, context.gate, context.account
-    if isinstance(to, str):
-        return Transferred(skipped(to))
+    if isinstance(to, TransferSkip):
+        return Transferred(skipped(to.reason))
     short = context.cash_short(AMOUNT)
     if short is not None:
         return Transferred(skipped(short))

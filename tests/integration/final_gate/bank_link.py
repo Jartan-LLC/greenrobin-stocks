@@ -8,7 +8,6 @@ transfer for another account shows whether Robinhood took the account number sen
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import Final
 
 import httpx2
@@ -26,7 +25,11 @@ from tests.integration.final_gate.output import (
     unconfirmed,
 )
 from tests.integration.final_gate.safeguards import transfer_refused
-from tests.integration.final_gate.transfer_result import TRANSFER_NOT_SENT, Transferred
+from tests.integration.final_gate.transfer_result import (
+    TRANSFER_NOT_SENT,
+    Transferred,
+    TransferSkip,
+)
 
 ACCOUNT_MATCHES: Final = "sent, account matches"
 ACCOUNT_DIFFERS: Final = "sent, account differs"
@@ -126,17 +129,6 @@ def transfer_error(exc: Exception, account: GateAccount) -> Transferred:
         return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
     outcome = Outcome(rejected(exc)) if transfer_refused(exc) else unconfirmed(exc)
     return Transferred(outcome, reason_line(exc, account))
-
-
-@dataclass(frozen=True)
-class TransferSkip:
-    """Why a transfer is skipped with nothing sent.
-
-    Attributes:
-        reason: The reason its step line gives.
-    """
-
-    reason: str
 
 
 def transfer_link(client: Client, account_number: str) -> str | TransferSkip:

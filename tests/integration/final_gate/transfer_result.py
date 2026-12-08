@@ -24,6 +24,17 @@ TRANSFER_NOT_SENT: Final = "not sent"
 
 
 @dataclass(frozen=True)
+class TransferSkip:
+    """Why a transfer is skipped with nothing sent.
+
+    Attributes:
+        reason: The reason its step line gives.
+    """
+
+    reason: str
+
+
+@dataclass(frozen=True)
 class TransferContext:
     """What a transfer step uses of the run.
 

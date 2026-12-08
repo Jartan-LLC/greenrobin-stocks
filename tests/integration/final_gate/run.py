@@ -69,7 +69,6 @@ from tests.integration.final_gate.gate import Armed, Declined, Gate, window_appr
 from tests.integration.final_gate.internal_transfer import (
     NO_SINGLE_DEFAULT,
     SecondAccount,
-    listing_labels,
     run_internal_transfer,
     second_account,
 )
@@ -91,6 +90,7 @@ from tests.integration.final_gate.output import (
     closing_lines,
     error_kind,
     failed,
+    listing_labels,
     rejected,
     rejection_lines,
     skipped,
@@ -201,6 +201,7 @@ from tests.integration.final_gate.transfer_result import (
     Stops,
     TransferContext,
     Transferred,
+    TransferSkip,
 )
 from tests.integration.final_gate.watchlists import WatchlistSection
 from tests.integration.final_gate.withdrawal import run_withdrawal
@@ -471,7 +472,7 @@ class _Run:
         self._number = ""
         self._numbers: tuple[str, ...] = ()
         self._accounts: Sequence[Account] = ()
-        self._second: SecondAccount | str = NO_SINGLE_DEFAULT
+        self._second: SecondAccount | TransferSkip = TransferSkip(NO_SINGLE_DEFAULT)
         # None when the transfers section doesn't run.
         self._history: _HistoryRecords | _HistoryNotRead | None = None
         self._others: Mapping[str, str] = {}
@@ -799,7 +800,7 @@ class _Run:
 
     def _internal_to(self) -> str:
         found = self._second
-        return f"none ({found})" if isinstance(found, str) else found.described
+        return f"none ({found.reason})" if isinstance(found, TransferSkip) else found.described
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:
 
