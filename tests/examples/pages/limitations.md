@@ -66,6 +66,9 @@ only in `.raw`, their types unchecked: `BankTransfer`, `CryptoAccount`, `CryptoP
 `PortfolioHistoricalSeries`, `Referral`, `ReferralReward`, `StockInstrument`, `StockOrder`,
 `UnifiedTransfer`, `UserProfile` and `Watchlist`.
 
+A key that came back null in every live read, or that the model's own read has not sent, is only
+in `.raw`, and its model's class docstring names it.
+
 These keys were set on a single record in the live reads, too few to settle their types, so they are
 only in `.raw`: [`AccountMarginBalance`](project:#greenrobin_stocks.AccountMarginBalance)'s
 `day_trade_buying_power`, `day_trade_buying_power_held_for_orders`, `day_trade_ratio`,
