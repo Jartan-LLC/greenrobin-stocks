@@ -96,8 +96,10 @@ SPX_SYMBOL: Final = "SPX"
 """The index the SPX spreads are sent under, whichever of its chains their legs are on."""
 
 SPX_LEGS_SERIES: Final = "SPX"
-"""The chain the SPX spreads' legs are picked on: SPX's own. Changed to ``SPXW`` (the legs then
-on SPXW, still under the ``SPX`` symbol) only by a reviewed edit, never by a flag."""
+"""The chain the SPX spreads' legs are picked on first: SPX's own. When none of its calls is
+tradable on both fields, the legs come from :data:`SPXW_SERIES` instead, still under the
+``SPX`` symbol; the confirmation screen shows the legs picked, and each send prices on its
+legs' ticks, read again, and the chain's. Changed only by a reviewed edit, never by a flag."""
 
 SPXW_SERIES: Final = "SPXW"
 """The index's weekly chain, whose legs are picked when no call of :data:`SPX_LEGS_SERIES` is
