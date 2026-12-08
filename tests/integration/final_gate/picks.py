@@ -1,30 +1,17 @@
 """The final-gate tool's picks: the instrument of each role the owner didn't name.
 
-A stock role takes :data:`DEFAULT_STOCK` and the crypto pair :data:`DEFAULT_CRYPTO_PAIR`,
-with no read. An option role is picked with GETs only: the chain's nearest expiration at
-least :data:`DAYS_OUT` days away, then, among that expiration's calls out of the money (a
-delta below :data:`OUT_OF_THE_MONEY_DELTA`) whose bid is at least :data:`MIN_BID` and whose
-cost at the ask is at most :data:`COST_CAP`, the one furthest from the money. The bid floor
-keeps half the bid, the buy limit's price, several ticks above zero; the cap keeps the cost
-of a fill small. The debit spread's second leg is the nearest strike further out on the
-bought leg's expiration and type whose quote leaves the spread a price, so its bid, the
-bought leg's bid less the sold leg's ask, is positive and its half at least one cent. The
-SPX spreads, the on-tick control and the spread off the tick, share two calls of SPX's own
-chain (:data:`SPX_LEGS_SERIES`), at its nearest expiration at least :data:`DAYS_OUT` days away,
-tradable on both of Robinhood's tradability fields: the narrowest strike gap whose spread
-prices off and above the legs' and the chain's multi-leg tick at a cost of at most
-:data:`COST_CAP`. Each spread's legs must also price with each leg's quote moved against the
-spread by its own bid-ask width (``adverse_spread_quote``), so the price the step computes from
-the quotes it reads again holds. The SPX spread at $3.05 takes two calls of the same read: the
-narrowest strike gap whose spread prices at ``SCHEDULE_PRICE``, so bids at least twice it, at a
-cost of at most :data:`SCHEDULE_COST_CAP`, the one cap above :data:`COST_CAP`, with the same
-headroom. When no call of that series is tradable and one of SPXW's is, the legs come from
-SPXW, still under the ``SPX`` symbol. An option with no market data yet is never picked, and a
-spread whose bought leg has none has no sold leg.
+A stock role takes :data:`DEFAULT_STOCK` and the crypto pair :data:`DEFAULT_CRYPTO_PAIR`, with
+no read. The option roles are picked with GETs only, each by its own rule, which its function
+states: the equity and XSP options by :func:`far_call` (through :func:`pick_call`), the XSP
+spread's sold leg by :func:`spread_leg` (through :func:`pick_leg`), and the SPX spreads' legs by
+:func:`off_tick_pair` and :func:`schedule_pair` (through :func:`pick_spx_legs`). The calls and
+the SPX pairs are held to a cost cap, :data:`COST_CAP`, or :data:`SCHEDULE_COST_CAP` for the
+spread at $3.05. An option with no market data yet is never picked, and a spread whose bought leg
+has none has no sold leg.
 
-Whether the thresholds have been checked against a real chain is in the final-gate run
-sheet. A role no contract meets is picked as none, with the reason, and the run skips the
-steps that need it.
+Whether the thresholds have been checked against a real chain is in the final-gate run sheet. A
+role no contract meets is picked as none, with the reason, and the run skips the steps that need
+it.
 """
 
 import bisect
