@@ -74,9 +74,11 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
    `SpanNotListedError` when the chart's span list doesn't list `week`, and `PointOrderError`
    when the timestamps don't strictly increase.
 7. On a re-run after a transfer was sent, decline its screen, or leave the transfers out with
-   `--only`. The confirmation screen lists the $1 bank and internal transfers made today. A login
-   may make 10 internal transfers a day (`INTERNAL_TRANSFERS_A_DAY`); with none left and a
-   second account to send to, the run stops at the account reads before any order.
+   `--only`. The confirmation screen lists the $1 bank and internal transfers made today.
+   Robinhood's help article on transfers between accounts allows 10 internal transfers a day
+   (`INTERNAL_TRANSFERS_A_DAY`); with none left and a second account to send to, the run stops
+   at the account reads before any order. Which day Robinhood counts by is unconfirmed, so the
+   tool counts the New York day generously ([The confirmation screen](#the-confirmation-screen)).
 
 A run places orders only in the sections its changes reach since the last passing run:
 [Which sections a run runs](#which-sections-a-run-runs) says how they are chosen.
@@ -126,15 +128,16 @@ transfer was made today.
 
 When the transfers section runs, `$1 internal transfer to:` names the account the $1 internal
 transfer sends to by its listing label, `A<n>`: the account's place in the login's account
-listing, counting from `A0`. It is the listing's default, or the first other account of type
-`individual` that isn't deactivated, and reads `none (no second individual account)` when no
-account qualifies. The transfers line lists the day's $1 bank transfers by direction and state,
-then its $1 internal transfers by state and the two accounts' labels (`unlisted` for an account
-the listing doesn't hold). The day is the New York day the run falls in, counted generously:
-from 04:00 UTC on that date for 25 hours. When the bank transfers or the transfer history
-can't be read, the line reads `not read, <exception type>, status <n>`; with a second account
-to send the internal transfer to, a failed history read stops the run at the account reads
-instead.
+listing, counting from `A0`. An account qualifies when it isn't the gate account, is of type
+`individual` and isn't deactivated. It is the listing's default when the login has one default
+account and it qualifies, else the first listed account that qualifies, and reads `none (no
+second individual account)` when none does. The transfers line lists the day's $1 bank transfers
+by direction and state, then its $1 internal transfers by state and the two accounts' labels
+(`unlisted` for an account the listing doesn't hold). The day is the New York day the run falls
+in, counted generously: from 04:00 UTC on that date for 25 hours. When the bank transfers or the
+transfer history can't be read, the line reads `not read, <exception type>, status <n>`; with a
+second account to send the internal transfer to, a failed history read stops the run at the
+account reads instead.
 
 Check before typing `approve`:
 
@@ -145,6 +148,9 @@ Check before typing `approve`:
   contract meets shows `none` with the reason, and the steps that need it are skipped.
 - Today's $1 transfers. If an earlier run sent one, decline that transfer's screen this run,
   or leave the transfers out with `--only`.
+- The `$1 internal transfer to: A<n>` line, when the transfers section runs: `A<n>` is the
+  account's place in the login's account listing, `A0` the listing's first. Check that it is
+  the account you mean the $1 to reach.
 - The legs of the SPX debit spread at $3.05, when the option orders run. Its order may cost up
   to $305 (`SCHEDULE_COST_CAP`), the one order above $100, and a full run needs about $310
   settled.
@@ -666,7 +672,10 @@ only when no order of the run is still open and every round trip is sold back.
       `{id}` and the second account as `{other}`. Each is sent only on the typed approval, and
       once. The tool never resends either, after a 401 either.
     - Afterwards the tool reads the transfer history and finds the transfer's record by its
-      id. A `pending` record is read again for up to 60 seconds (`READ_BACK_SECONDS`).
+      id. A `pending` record is read again for up to 60 seconds (`READ_BACK_SECONDS`); a
+      record missing from the first read isn't. Both live internal transfers, on 2026-12-04
+      and 2026-12-08, were read back `completed`; the 2026-12-08 one, sent by this step, was
+      in the history at its first read.
   - Session: any.
   - Expected answer: `$1 internal transfer: sent, read back, state completed`, the record
     naming the gate account as the sender and the second account as the receiver. Otherwise:

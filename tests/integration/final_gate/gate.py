@@ -217,9 +217,9 @@ class Gate:
                 ``on_approve``; it may change the request's headers only. If it raises, the
                 request isn't let out and the window stays unapproved. A resend passes as it
                 comes, not restamped, since the approved request is matched without its
-                headers: a step that restamps must not rely on a resend.
-                ``CryptoApiKeysRefusedError`` says whether the library resends the official
-                API's orders, the ones restamped.
+                headers: a step that restamps must not rely on a resend. The library doesn't
+                resend the official API's orders, the ones restamped, after a 401: it raises
+                ``CryptoApiKeysRefusedError``.
             approvals: How many distinct requests the window asks about, each on its own
                 screen; a request beyond them is refused.
 
