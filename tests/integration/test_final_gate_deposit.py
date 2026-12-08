@@ -367,6 +367,21 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
             False,
             id="5xx",
         ),
+        # A 408 or 409 may answer a request Robinhood took: the deposit may have been made
+        pytest.param(
+            refusal(REFUSED_FIELD, 408),
+            "unconfirmed, RequestRefusedError, status 408",
+            masked_reason(REFUSED_FIELD),
+            False,
+            id="408",
+        ),
+        pytest.param(
+            refusal(REFUSED_FIELD, 409),
+            "unconfirmed, RequestRefusedError, status 409",
+            masked_reason(REFUSED_FIELD),
+            False,
+            id="409",
+        ),
         pytest.param(
             httpx2.ReadTimeout("planted"),
             "unconfirmed, RequestTimeoutError, no status",

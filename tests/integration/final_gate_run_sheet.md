@@ -621,10 +621,11 @@ only when no order of the run is still open and every round trip is sold back.
       made. Read the bank transfers in the app before any new transfer
       ([After a stop](#after-a-stop)).
     - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx
-      refusal.
+      refusal, any but a 408 or 409.
     - `unconfirmed, <exception type>, status <n>` (`no status` when Robinhood didn't answer),
       and the reason line when Robinhood sent one: any other failure, such as a 5xx answer, a
-      timeout, a broken connection or an answer the tool can't read. The run goes on, but an
+      408 or 409 (either may answer a request Robinhood took), a timeout, a broken connection
+      or an answer the tool can't read. The run goes on, but an
       `unconfirmed` deposit doesn't count as run, so a pass leaves the passing tag in place.
     - `skipped, no single linked bank account` or `skipped, linked bank accounts not read`:
       no usable link.
@@ -708,13 +709,13 @@ only when no order of the run is still open and every round trip is sold back.
     - `sent, no record; check the app's history`, or for any other failed read `sent, not read
       back, <exception type>, status <n>; check the app's history`: the step and the run fail,
       since the transfer was sent and its record isn't shown.
-    - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx
-      refusal, which leaves the step's question open. If the reason names a verification
-      workflow, don't approve it in the app; read the app's transfer history before any
-      re-run.
+    - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx refusal,
+      any but a 408 or 409, which leaves the step's question open. If the reason names a
+      verification workflow, don't approve it in the app; read the app's transfer history before
+      any re-run.
     - `unconfirmed, <exception type>[, status <n>][, body keys <names>]`: any other failure
-      after the first approval, such as a 5xx answer, a timeout, or an answer the library
-      can't use, named by its keys only. The transfer may have been made: read the app's
+      after the first approval, such as a 5xx answer, a 408 or 409, a timeout, or an answer
+      the library can't use, named by its keys only. The transfer may have been made: read the app's
       transfer history before a re-run.
     - `skipped, not sent, <exception type>[, status <n>][, body keys <names>]`: a read before
       the first screen failed, the validation didn't accept the transfer, or the library

@@ -710,6 +710,22 @@ def order_state(state: str | None, filled_quantity: Decimal | None) -> OrderStat
     return OrderState.OPEN
 
 
+def transfer_refused(exc: BaseException) -> bool:
+    """Tell whether a transfer's request failed on a refusal that shows nothing was made.
+
+    A 408 or 409 may answer a request Robinhood took, so a transfer answered so may have moved
+    money; every other 4xx is a refusal (:func:`is_refusal`).
+
+    Args:
+        exc: What the transfer call raised.
+
+    Returns:
+        ``True`` for a 4xx refusal other than 408 and 409.
+    """
+    status = exc.status if isinstance(exc, RequestRefusedError) else None
+    return is_refusal(exc) and status not in {HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT}
+
+
 def is_refusal(exc: BaseException) -> bool:
     """Tell whether a request failed on Robinhood's 4xx refusal.
 

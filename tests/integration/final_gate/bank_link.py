@@ -22,7 +22,7 @@ from tests.integration.final_gate.output import (
     rejected,
     unconfirmed,
 )
-from tests.integration.final_gate.safeguards import is_refusal
+from tests.integration.final_gate.safeguards import transfer_refused
 from tests.integration.final_gate.transfer_result import Transferred
 
 ACCOUNT_MATCHES: Final = "sent, account matches"
@@ -112,12 +112,13 @@ def transfer_error(exc: Exception, account: GateAccount) -> Transferred:
             line masks.
 
     Returns:
-        ``rejected`` on Robinhood's 4xx refusal, its answer that nothing was made. Any other
-        error, a 5xx answer included, leaves the transfer possibly made, so its outcome is
+        ``rejected`` on Robinhood's 4xx refusal, its answer that nothing was made, other than a
+        408 or 409 (:func:`transfer_refused`). Any other error, a 5xx answer, a 408 and a 409
+        included, leaves the transfer possibly made, so its outcome is
         ``unconfirmed`` and the step doesn't count as run. The reason line follows when
         Robinhood sent one.
     """
-    outcome = Outcome(rejected(exc)) if is_refusal(exc) else unconfirmed(exc)
+    outcome = Outcome(rejected(exc)) if transfer_refused(exc) else unconfirmed(exc)
     return Transferred(outcome, reason_line(exc, account))
 
 

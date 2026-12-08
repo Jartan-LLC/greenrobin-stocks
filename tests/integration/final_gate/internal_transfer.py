@@ -5,8 +5,8 @@ they name it by its listing label (:func:`listing_labels`).
 
 ``transfer_funds_between_accounts`` sends reads, then two POSTs with the same body; the gate
 asks about each POST on its own screen and refuses any resend. Which line the step gives
-depends on how far the window got and what the call raised: a 4xx refusal is a line whose
-question stays open, any other failure before the first approval sends nothing, and any other
+depends on how far the window got and what the call raised: a 4xx refusal other than a 408
+or 409 is a line whose question stays open, any other failure before the first approval sends nothing, and any other
 failure after it leaves the transfer possibly made (``unconfirmed``). A line names an error as
 :func:`error_with_body_keys` does. After create, the transfer's record is read back by its id;
 :func:`_read_back` gives which reads answer the step, fail it or stop the run.
@@ -36,7 +36,7 @@ from tests.integration.final_gate.output import (
     reason_line,
     skipped,
 )
-from tests.integration.final_gate.safeguards import is_refusal
+from tests.integration.final_gate.safeguards import transfer_refused
 from tests.integration.final_gate.steps import POLL_SECONDS, Step
 from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
@@ -197,7 +197,7 @@ def run_internal_transfer(
 
 def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
     """How the step ended when the transfer call raised ``exc`` in or after ``window``."""
-    if is_refusal(exc):
+    if transfer_refused(exc):
         outcome = Outcome(f"rejected, {error_with_body_keys(exc)}", Ran.UNANSWERED)
         return Transferred(outcome, reason_line(exc, account))
     if not window_approved(window):

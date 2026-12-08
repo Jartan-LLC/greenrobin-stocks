@@ -187,6 +187,14 @@ def test_a_declined_withdrawal_sends_nothing(
             False,
             id="timeout",
         ),
+        # A 408 or 409 may answer a request Robinhood took: the withdrawal may have been made
+        pytest.param(
+            refusal("detail", 409),
+            "unconfirmed, RequestRefusedError, status 409",
+            masked_reason("detail"),
+            False,
+            id="409",
+        ),
         pytest.param(
             "<html>planted, not json</html>",
             "unconfirmed, UnexpectedResponseError, status 201, body is not JSON",

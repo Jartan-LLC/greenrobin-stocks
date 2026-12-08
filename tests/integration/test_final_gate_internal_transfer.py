@@ -534,6 +534,17 @@ def test_a_4xx_refusal_is_a_line_with_its_reason_that_leaves_the_question_open( 
             "unconfirmed, RequestRefusedError, status 500",
             id="a-5xx-at-create",
         ),
+        # A 408 or 409 may answer a create Robinhood took: the $1 may have moved
+        pytest.param(
+            {"create_reply": refusal("detail", 408)},
+            "unconfirmed, RequestRefusedError, status 408",
+            id="a-408-at-create",
+        ),
+        pytest.param(
+            {"create_reply": refusal("detail", 409)},
+            "unconfirmed, RequestRefusedError, status 409",
+            id="a-409-at-create",
+        ),
         pytest.param(
             {"create_reply": httpx2.ReadTimeout("planted")},
             "unconfirmed, RequestTimeoutError",
