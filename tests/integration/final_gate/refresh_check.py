@@ -83,7 +83,7 @@ class RefreshChecked:
         failed: Whether the run fails on it: the read failed, or no renewal answered it.
     """
 
-    outcome: str | Outcome
+    outcome: Outcome
     failed: bool = False
 
 
@@ -132,7 +132,7 @@ def check_refresh(
 
     def not_renewed(exc: Exception) -> RefreshChecked:
         replace_current(state, broken, current)
-        return RefreshChecked(failed(exc), failed=True)
+        return RefreshChecked(Outcome(failed(exc)), failed=True)
 
     refused = attempt(renewed, not_renewed)
     if refused is not None:
@@ -140,6 +140,6 @@ def check_refresh(
     after = sessions.current
     if after is None or after.record.access_token == BROKEN_ACCESS_TOKEN:
         replace_current(state, broken, current)
-        return RefreshChecked(NOT_RENEWED, failed=True)
+        return RefreshChecked(Outcome(NOT_RENEWED), failed=True)
     rotated = after.record.refresh_token != current.record.refresh_token
-    return RefreshChecked(RENEWED_ROTATED if rotated else RENEWED_KEPT)
+    return RefreshChecked(Outcome(RENEWED_ROTATED if rotated else RENEWED_KEPT))

@@ -440,11 +440,6 @@ def _same(state: OrderState) -> OrderState:
     return state
 
 
-def _outcome(found: str | Outcome) -> Outcome:
-    """A step's outcome; bare words are the outcome of a step that ran."""
-    return found if isinstance(found, Outcome) else Outcome(found)
-
-
 class HeldStock(NamedTuple):
     """A held stock a sell step sells: its symbol, its quote and its price tick."""
 
@@ -498,7 +493,7 @@ class _Run:
         self._reached = 0
         self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
         self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
-        self._runners: dict[Step, Callable[[Step], str | Outcome]] = {
+        self._runners: dict[Step, Callable[[Step], Outcome]] = {
             REFRESH_AFTER_401: self._refresh_after_401,
             LIMIT_BUY: self._limit_buy,
             LIMIT_BUY_TRAILING_ZEROS: self._limit_buy_trailing_zeros,
@@ -603,7 +598,7 @@ class _Run:
             elif not self._run_step(step, self._runners[step]):
                 return
 
-    def _run_step(self, step: Step, runner: Callable[[Step], str | Outcome]) -> bool:
+    def _run_step(self, step: Step, runner: Callable[[Step], Outcome]) -> bool:
         """Run one step and write its line; ``False`` when the order section ended."""
         self._at = step.name
         try:
@@ -619,9 +614,8 @@ class _Run:
             self._outcomes.append((step, Outcome(rejected(refused.exc), refused.ran)))
             self._write_rejection(step, refused.exc)
             return True
-        outcome = _outcome(found)
-        self._outcomes.append((step, outcome))
-        self._write([step_line(step.name, outcome)])
+        self._outcomes.append((step, found))
+        self._write([step_line(step.name, found)])
         return True
 
     def _write(self, lines: Sequence[str]) -> None:
@@ -1065,14 +1059,14 @@ class _Run:
         kind: _OrderKind,
         *,
         on_refusal: _OnRefusal = _OnRefusal.STOPS,
-    ) -> str:
+    ) -> Outcome:
         screen = self._screen(step, most, cancel_at_once=True)
         order = self._place(step, screen, place, on_refusal=on_refusal)
         state = _state(order)
         if state is not OrderState.OPEN:
             raise self._record_surprise(step, state)
         self._cancel_order(step, required_id(order.id), kind)
-        return RESTED
+        return Outcome(RESTED)
 
     def _cancel_order(self, step: Step, order_id: str, kind: _OrderKind) -> _Order:
         """Cancel an open order and confirm it; give the read taken before the cancel."""
@@ -1156,10 +1150,10 @@ class _Run:
                 raise self._record_surprise(step, state, waited=True)
             self._clock.sleep(POLL_SECONDS)
 
-    def _limit_buy(self, step: Step) -> str:
+    def _limit_buy(self, step: Step) -> Outcome:
         return self._far_limit_buy(step, lambda price: price)
 
-    def _limit_buy_trailing_zeros(self, step: Step) -> str:
+    def _limit_buy_trailing_zeros(self, step: Step) -> Outcome:
         return self._far_limit_buy(step, with_trailing_zeros, on_refusal=_OnRefusal.IS_ANSWER)
 
     def _far_limit_buy(
@@ -1168,7 +1162,7 @@ class _Run:
         written: Callable[[Decimal], Decimal | str],
         *,
         on_refusal: _OnRefusal = _OnRefusal.STOPS,
-    ) -> str:
+    ) -> Outcome:
         symbol = self._stock
         price = self._far_stock_price(PriceSide.BELOW, symbol)
         most = most_limit(price, _ONE)
@@ -1182,7 +1176,7 @@ class _Run:
             on_refusal=on_refusal,
         )
 
-    def _limit_sell(self, step: Step) -> str:
+    def _limit_sell(self, step: Step) -> Outcome:
         symbol, quote, tick = self._held_stock()
         price = self._far_price(PriceSide.ABOVE, quote, tick)
         return self._rest(
@@ -1192,7 +1186,7 @@ class _Run:
             self._stock_orders,
         )
 
-    def _stop_loss_sell(self, step: Step) -> str:
+    def _stop_loss_sell(self, step: Step) -> Outcome:
         symbol, quote, tick = self._held_stock()
         price = self._far_price(PriceSide.BELOW, quote, tick)
         return self._rest(
@@ -1204,7 +1198,7 @@ class _Run:
             self._stock_orders,
         )
 
-    def _stop_limit_buy(self, step: Step) -> str:
+    def _stop_limit_buy(self, step: Step) -> Outcome:
         symbol = self._stock
         price = self._far_stock_price(PriceSide.ABOVE, symbol)
         most = most_limit(price, _ONE)
@@ -1218,7 +1212,7 @@ class _Run:
             self._stock_orders,
         )
 
-    def _trailing_stop_sell(self, step: Step) -> str:
+    def _trailing_stop_sell(self, step: Step) -> Outcome:
         symbol = self._held_stock().symbol
         return self._rest(
             step,
@@ -1229,7 +1223,7 @@ class _Run:
             self._stock_orders,
         )
 
-    def _extended_hours_buy(self, step: Step) -> str:
+    def _extended_hours_buy(self, step: Step) -> Outcome:
         symbol = self._stock
         self.check_session(step)
         price = self._far_stock_price(PriceSide.BELOW, symbol)
@@ -1244,7 +1238,7 @@ class _Run:
             self._stock_orders,
         )
 
-    def _tax_lot_sell(self, step: Step) -> str:
+    def _tax_lot_sell(self, step: Step) -> Outcome:
         symbol, lot, quote, tick = self._open_lot()
         chosen = [{"open_lot_id": lot.open_lot_id, "quantity": lot.quantity_available}]
         price = self._far_price(PriceSide.ABOVE, quote, tick)
@@ -1273,10 +1267,10 @@ class _Run:
             lambda: self._client.get_tax_lots(symbol, account_number=self._number), "tax lots"
         )
 
-    def _equity_option_buy(self, step: Step) -> str:
+    def _equity_option_buy(self, step: Step) -> Outcome:
         return self._option_buy(step, self._usable(self._option))
 
-    def _xsp_buy(self, step: Step) -> str:
+    def _xsp_buy(self, step: Step) -> Outcome:
         option_id = self._xsp_ready()
         price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
         return self._xsp_rest(
@@ -1288,7 +1282,7 @@ class _Run:
             on_refusal=_OnRefusal.ENDS_SECTION,
         )
 
-    def _option_buy(self, step: Step, option_id: str) -> str:
+    def _option_buy(self, step: Step, option_id: str) -> Outcome:
         price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
         return self._rest(
             step,
@@ -1306,7 +1300,7 @@ class _Run:
         place: Callable[[], OptionOrder | None],
         *,
         on_refusal: _OnRefusal = _OnRefusal.STOPS,
-    ) -> str:
+    ) -> Outcome:
         """Rest an XSP order as :meth:`_rest` does, after waiting out its waiting states.
 
         Any open state rests; the line names the word the re-read before the cancel found.
@@ -1325,22 +1319,22 @@ class _Run:
         if state is not OrderState.OPEN:
             raise self._record_surprise(step, state)
         found = self._cancel_order(step, order_id, self._option_orders)
-        return f"rested (state {state_word(found)}), cancel confirmed"
+        return Outcome(f"rested (state {state_word(found)}), cancel confirmed")
 
     # The XSP orders after the first. Once the first is taken, index options are enabled, so a
     # later single-leg order's 4xx refusal stops the run, except for the "1.0" quantity buy: it
     # asks whether Robinhood takes a form, and the refusal is the answer.
 
-    def _xsp_contract_buy(self, step: Step) -> str:
+    def _xsp_contract_buy(self, step: Step) -> Outcome:
         return self._xsp_buy_by_contract(step, 1)
 
-    def _xsp_quantity_buy(self, step: Step) -> str:
+    def _xsp_quantity_buy(self, step: Step) -> Outcome:
         # A whole quantity written with a decimal point, which the library sends as written.
         return self._xsp_buy_by_contract(step, "1.0", on_refusal=_OnRefusal.IS_ANSWER)
 
     def _xsp_buy_by_contract(
         self, step: Step, quantity: int | str, *, on_refusal: _OnRefusal = _OnRefusal.STOPS
-    ) -> str:
+    ) -> Outcome:
         option_id = self._xsp_ready()
         contract = self._xsp_contract()
         price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
@@ -1361,7 +1355,7 @@ class _Run:
             on_refusal=on_refusal,
         )
 
-    def _xsp_stop_limit_buy(self, step: Step) -> str:
+    def _xsp_stop_limit_buy(self, step: Step) -> Outcome:
         option_id = self._xsp_ready()
         contract = self._xsp_contract()
         # As the stock stop-limit buy: the limit equals the stop, far above the ask.
@@ -1429,26 +1423,26 @@ class _Run:
 
     # The read-only option checks: each places nothing, so a failed read doesn't stop the run.
 
-    def _market_data_batches(self, step: Step) -> str:
+    def _market_data_batches(self, step: Step) -> Outcome:
         contract = self._xsp_contract()
         return self._option_read(lambda: option_reads.market_data_batches(self._client, contract))
 
-    def _finder_by_strike(self, step: Step) -> str:
+    def _finder_by_strike(self, step: Step) -> Outcome:
         contract = self._xsp_contract()
         return self._option_read(lambda: option_reads.finder_by_strike(self._client, contract))
 
-    def _index_chain(self, step: Step) -> str:
+    def _index_chain(self, step: Step) -> Outcome:
         contract = self._xsp_contract()
         return self._option_read(lambda: option_reads.index_chain(self._client, contract))
 
-    def _order_account_filter(self, step: Step) -> str:
+    def _order_account_filter(self, step: Step) -> Outcome:
         return self._option_read(
             lambda: option_reads.order_account_filter(self._client, self._numbers)
         )
 
     @staticmethod
-    def _option_read(read: Callable[[], str]) -> str:
-        return attempt(read, failed)
+    def _option_read(read: Callable[[], str]) -> Outcome:
+        return Outcome(attempt(read, failed))
 
     def _run_products(self, step: Step) -> None:
         if not self._product_steps:
@@ -1458,7 +1452,7 @@ class _Run:
             row = Step(f"{step.name} ({product.product})", step.section, step.session)
             self._run_step(row, lambda row, product=product: self._product_order(row, product))
 
-    def _product_order(self, step: Step, product: ProductStep) -> str:
+    def _product_order(self, step: Step, product: ProductStep) -> Outcome:
         client = self._client
         if self.skip_unless_read(lambda: product.account(client), "product account") is None:
             raise _Skip(NOT_ENABLED)
@@ -1497,9 +1491,9 @@ class _Run:
                 step, reread, _same, OrderState.CANCELLED, CANCEL_WAIT_SECONDS
             ),
         )
-        return RESTED
+        return Outcome(RESTED)
 
-    def _refresh_after_401(self, step: Step) -> str | Outcome:
+    def _refresh_after_401(self, step: Step) -> Outcome:
         try:
             checked = check_refresh(
                 step,
@@ -1541,7 +1535,7 @@ class _Run:
     def _held_back(self, step: Step) -> bool:
         return _ROUND_TRIPS.index(step) >= self._trips_allowed
 
-    def _penny_round_trip(self, step: Step) -> str | Outcome:
+    def _penny_round_trip(self, step: Step) -> Outcome:
         if self._held_back(step):
             return HELD
         symbol = self._stock
@@ -1561,7 +1555,7 @@ class _Run:
             self._client.get_stock_order_info,
         )
 
-    def _fractional_round_trip(self, step: Step) -> str | Outcome:
+    def _fractional_round_trip(self, step: Step) -> Outcome:
         if self._held_back(step):
             return HELD
         symbol = self._fractional
@@ -1590,7 +1584,7 @@ class _Run:
         buy: Callable[[], _Order | None],
         sell: Callable[[Decimal], _Order | None],
         reread: Callable[[str], _Order],
-    ) -> str:
+    ) -> Outcome:
         screen = self._screen(step, most, cancel_at_once=False)
         bought = self._filled(step, self._place(step, screen, buy), reread)
         quantity = _filled_quantity(bought)
@@ -1604,7 +1598,7 @@ class _Run:
         sell_screen = self._screen(step, None, cancel_at_once=False)
         self._filled(step, self._place(step, sell_screen, lambda: sell(quantity)), reread)
         self._mark_finished(step)
-        return FILLED
+        return Outcome(FILLED)
 
     def _filled(self, step: Step, placed: _Order, reread: Callable[[str], _Order]) -> _Order:
         order_id = required_id(placed.id)
@@ -1673,5 +1667,5 @@ class _Run:
         place: Callable[[], _Order | None],
         cancel: Callable[[str], object],
         reread: Callable[[str], _Order],
-    ) -> str:
+    ) -> Outcome:
         return self._rest(step, most, place, _OrderKind(cancel, reread))

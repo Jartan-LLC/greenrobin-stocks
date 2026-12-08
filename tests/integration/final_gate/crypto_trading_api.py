@@ -242,7 +242,7 @@ class CryptoTradingApiSection:
         """The resting limit buy's client order id, which the duplicate sends again."""
         self._cookies_before: dict[_CookieKey, tuple[str | None, int | None]] = {}
 
-    def runners(self) -> dict[Step, Callable[[Step], str | Outcome]]:
+    def runners(self) -> dict[Step, Callable[[Step], Outcome]]:
         """Give each official API row's runner, which returns the row's outcome.
 
         Returns:
@@ -263,7 +263,7 @@ class CryptoTradingApiSection:
             CRYPTO_API_ORDER_STATES: self._order_states,
         }
 
-    def _limit_buy(self, step: Step) -> str | Outcome:
+    def _limit_buy(self, step: Step) -> Outcome:
         self._cookies_before = _cookies(self._client)
         self._load_keys()
         smallest, quote, increment = self._market()
@@ -284,9 +284,9 @@ class CryptoTradingApiSection:
         self._resting, self._sent = placed, (smallest, price)
         config = placed.limit_order_config
         answered = None if config is None else config.time_in_force
-        return f"resting, time in force answered: {answered or 'none'}"
+        return Outcome(f"resting, time in force answered: {answered or 'none'}")
 
-    def _duplicate(self, step: Step) -> str | Outcome:
+    def _duplicate(self, step: Step) -> Outcome:
         first = self._first()
         smallest, price = self._sent
         placed = self._place(
@@ -300,11 +300,13 @@ class CryptoTradingApiSection:
             return placed
         if placed.id == first.id:
             self._run.mark_closed(step)
-            return "accepted, answered with the first order"
+            return Outcome("accepted, answered with the first order")
         self._check_open(step, placed)
-        return f"accepted as a second order; {self._cancelled(step, step, self._id(placed))}"
+        return Outcome(
+            f"accepted as a second order; {self._cancelled(step, step, self._id(placed))}"
+        )
 
-    def _state_filter(self, step: Step) -> str:
+    def _state_filter(self, step: Step) -> Outcome:
         first = self._first()
         parts = [f"{state}: {self._lists(first, state)}" for state in FILTERED_STATES]
         listed = attempt(self._client.get_all_crypto_api_orders, failed)
@@ -312,7 +314,7 @@ class CryptoTradingApiSection:
             same_id = listed
         else:
             same_id = str(sum(order.client_order_id == self._client_order_id for order in listed))
-        return "; ".join([*parts, f"orders with its client order id: {same_id}"])
+        return Outcome("; ".join([*parts, f"orders with its client order id: {same_id}"]))
 
     def _lists(self, first: CryptoApiOrder, state: str) -> str:
         found = attempt(lambda: self._client.get_all_crypto_api_orders(state=state), failed)
@@ -320,13 +322,13 @@ class CryptoTradingApiSection:
             return found
         return "lists it" if any(order.id == first.id for order in found) else "doesn't list it"
 
-    def _cancel_resting(self, step: Step) -> str:
+    def _cancel_resting(self, step: Step) -> Outcome:
         first = self._first()
         outcome = self._cancelled(step, CRYPTO_API_LIMIT_BUY, self._id(first))
         self._resting = None
-        return outcome
+        return Outcome(outcome)
 
-    def _stop_loss(self, step: Step, time_in_force: str) -> str | Outcome:
+    def _stop_loss(self, step: Step, time_in_force: str) -> Outcome:
         self._check_keys()
         smallest, quote, increment = self._market()
         stop = self._far(PriceSide.ABOVE, quote, increment)
@@ -346,24 +348,24 @@ class CryptoTradingApiSection:
         config = placed.stop_loss_order_config
         answered = None if config is None else config.time_in_force
         shape = self._cancel(step, step, self._id(placed))
-        return (
+        return Outcome(
             f"rested, cancel confirmed, reply {shape}; time in force answered: {answered or 'none'}"
         )
 
-    def _cookie_check(self, step: Step) -> str:
+    def _cookie_check(self, step: Step) -> Outcome:
         self._check_keys()
         before = self._cookies_before
         found = [key for key, held in _cookies(self._client).items() if before.get(key) != held]
         if not found:
-            return "none set"
+            return Outcome("none set")
         named = ", ".join(f"{domain} {name}" for domain, _, name in found)
         reaches = "yes" if any(_reaches_app(domain) for domain, _, _ in found) else "no"
-        return f"set: {named}; reaches {APP_HOST}: {reaches}"
+        return Outcome(f"set: {named}; reaches {APP_HOST}: {reaches}")
 
-    def _order_states(self, step: Step) -> str:
+    def _order_states(self, step: Step) -> Outcome:
         self._check_keys()
         orders = attempt(self._client.get_all_crypto_api_orders, failed)
-        return orders if isinstance(orders, str) else _count_states(orders)
+        return Outcome(orders if isinstance(orders, str) else _count_states(orders))
 
     def _load_keys(self) -> None:
 

@@ -125,7 +125,7 @@ class WatchlistSection:
         self._shared = False
         """Whether a second list may share the list's first name."""
 
-    def runners(self) -> dict[Step, Callable[[Step], str | Outcome]]:
+    def runners(self) -> dict[Step, Callable[[Step], Outcome]]:
         """Give each watchlist row's runner, which returns the row's outcome.
 
         Returns:
@@ -138,7 +138,7 @@ class WatchlistSection:
             WATCHLIST_DELETE: self._delete,
         }
 
-    def _create(self, step: Step) -> str | Outcome:
+    def _create(self, step: Step) -> Outcome:
         def made() -> None:
             self._names = (self._name,)
             self._run.mark_open(step)
@@ -151,9 +151,11 @@ class WatchlistSection:
         if isinstance(written, _Declined):
             return DECLINED
         if isinstance(written, _Failed):
-            return self._failure(written, undo=undo)
+            return Outcome(self._failure(written, undo=undo))
         owner = self._owner_matches(written.reply)
-        return f"created, reply {reply_shape(written.reply)}; owner matches profile: {owner}"
+        return Outcome(
+            f"created, reply {reply_shape(written.reply)}; owner matches profile: {owner}"
+        )
 
     def _owner_matches(self, reply: Watchlist | None) -> str:
         """Say whether the list's ``owner`` is the profile's id: ``yes`` or ``no``, never an id."""
@@ -165,7 +167,7 @@ class WatchlistSection:
         owner = None if reply is None else reply.raw.get("owner")
         return "yes" if owner is not None and owner == profile.id else "no"
 
-    def _duplicate(self, step: Step) -> str | Outcome:
+    def _duplicate(self, step: Step) -> Outcome:
         self._check_made()
 
         def made() -> None:
@@ -180,10 +182,10 @@ class WatchlistSection:
         if isinstance(written, _Declined):
             return DECLINED
         if isinstance(written, _Failed):
-            return self._failure(written, undo=undo)
-        return DUPLICATE_ACCEPTED
+            return Outcome(self._failure(written, undo=undo))
+        return Outcome(DUPLICATE_ACCEPTED)
 
-    def _rename(self, step: Step) -> str | Outcome:
+    def _rename(self, step: Step) -> Outcome:
         self._check_alone()
         before = self._names
 
@@ -199,11 +201,11 @@ class WatchlistSection:
         if isinstance(written, _Declined):
             return DECLINED
         if isinstance(written, _Failed):
-            return self._failure(written, undo=undo)
+            return Outcome(self._failure(written, undo=undo))
         self._names = (self._renamed,)
-        return f"renamed, reply {reply_shape(written.reply)}"
+        return Outcome(f"renamed, reply {reply_shape(written.reply)}")
 
-    def _delete(self, step: Step) -> str | Outcome:
+    def _delete(self, step: Step) -> Outcome:
         self._check_alone()
         for name in self._names:
             written = self._write(step, lambda name=name: self._client.delete_watchlist(name))
@@ -212,11 +214,11 @@ class WatchlistSection:
             if isinstance(written, _Failed):
                 if isinstance(written.error, UnknownWatchlistError) and not written.sent:
                     continue
-                return self._failure(written)
+                return Outcome(self._failure(written))
             self._made_none()
-            return f"deleted, reply {reply_shape(written.reply)}"
+            return Outcome(f"deleted, reply {reply_shape(written.reply)}")
         self._made_none()
-        return NOT_FOUND
+        return Outcome(NOT_FOUND)
 
     def _made_none(self) -> None:
         self._names = ()
