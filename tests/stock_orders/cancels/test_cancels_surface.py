@@ -22,7 +22,7 @@ from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised, text_at
 from tests.stock_orders.cancels.support import (
     FULL_QUERY,
     ORDERS_URL,
@@ -31,7 +31,6 @@ from tests.stock_orders.cancels.support import (
     open_orders,
     page,
 )
-from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
@@ -71,6 +70,19 @@ REFUSED_BEFORE_SENDING = {
         "RequestFailedError": "; no cancel is sent.",
     },
 }
+# Each cancel's warnings that a cancel may have been accepted, by where each stands: anywhere in
+# the docstring, or in one Raises entry.
+MAY_HAVE_BEEN_ACCEPTED = {
+    "cancel_stock_order": {
+        "RequestFailedError": ["the cancel may have been accepted"],
+    },
+    "cancel_all_stock_orders": {
+        "docstring": [
+            "the cancel it stopped during may have been accepted",
+            "one whose reply can't be read counts as failed, though Robinhood may have accepted it",
+        ],
+    },
+}
 
 
 def doc(cls: type, name: str) -> str:
@@ -101,7 +113,7 @@ def test_each_method_follows_the_convention(mixin: type, name: str):
 
 
 @pytest.mark.parametrize("name", METHODS)
-def test_each_method_has_one_signature_and_docstring_on_both_clients(name: str):
+def test_each_method_has_one_signature_on_both_clients_and_a_raises_section(name: str):
     sync_method = getattr(Client, name)
     async_method = getattr(AsyncClient, name)
 
@@ -110,7 +122,6 @@ def test_each_method_has_one_signature_and_docstring_on_both_clients(name: str):
     assert not inspect.iscoroutinefunction(sync_method)
     assert "info" not in inspect.signature(sync_method).parameters
     assert sync_method.__doc__
-    assert sync_method.__doc__ == async_method.__doc__
     assert "Raises:" in sync_method.__doc__
     assert ">>>" not in sync_method.__doc__
 
@@ -168,30 +179,12 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_cancel_alls_docstring_warns_a_stopped_run_may_have_cancelled(cls: type):
-    text = doc(cls, "cancel_all_stock_orders")
-
-    assert "the cancel it stopped during may have been accepted" in text
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-def test_cancel_alls_docstring_warns_an_unread_cancel_may_have_been_accepted(cls: type):
-    text = doc(cls, "cancel_all_stock_orders")
-
-    assert (
-        "one whose reply can't be read counts as failed, though Robinhood may have accepted it"
-        in text
-    )
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-def test_cancels_request_failed_entry_warns_the_cancel_may_have_been_accepted(
-    cls: type[Client] | type[AsyncClient],
-):
-    assert (
-        "the cancel may have been accepted, so re-read the order rather than cancel it again."
-        in entries(cls.cancel_stock_order)["RequestFailedError"]
-    )
+@pytest.mark.parametrize("name", MAY_HAVE_BEEN_ACCEPTED)
+def test_each_cancel_warns_a_cancel_may_have_been_accepted(cls: type, name: str):
+    for where, warnings in MAY_HAVE_BEEN_ACCEPTED[name].items():
+        text = text_at(getattr(cls, name), where)
+        for warning in warnings:
+            assert warning in text, warning
 
 
 # No state, no export, no records

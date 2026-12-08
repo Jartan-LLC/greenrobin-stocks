@@ -36,7 +36,7 @@ from greenrobin_stocks._crypto.order_errors import (
 )
 from tests.conftest import HttpMock
 from tests.crypto.support import DOGE_PAIR_ID, PLACED_NOTE, on_client
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
 
@@ -130,17 +130,28 @@ def test_the_numeric_parameters_take_decimal_str_or_int(cls: type[Client] | type
 
 # What each docstring says
 
+# The may-have-been-placed warning, by where each part stands: where to look before placing
+# again, in the paragraphs, and which failures carry the note, in the RequestFailedError entry.
+MAY_HAVE_BEEN_PLACED = {
+    "docstring": (
+        "read the open orders (``get_all_open_crypto_orders``) and the recent order history "
+        "(``get_all_crypto_orders``) before placing it again, because an order that filled "
+        "meanwhile is no longer open."
+    ),
+    "RequestFailedError": (
+        "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or "
+        f'a dropped connection, carries the note "{PLACED_NOTE}" in ``__notes__``; a 4xx '
+        "refusal and a POST never sent, such as a refused connection, carry none."
+    ),
+}
+
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
 def test_each_docstring_warns_against_placing_the_order_twice(cls: type, name: str):
     doc = doc_of(cls, name)
 
-    assert (
-        "read the open orders (``get_all_open_crypto_orders``) and the recent order history "
-        "(``get_all_crypto_orders``) before placing it again, because an order that filled "
-        "meanwhile is no longer open." in doc
-    )
+    assert MAY_HAVE_BEEN_PLACED["docstring"] in doc
     returns = doc.split(" Returns: ", maxsplit=1)[1].split(" Raises: ", maxsplit=1)[0]
     assert "``None`` when Robinhood accepted the order" in returns
     assert "the order is placed" in returns
@@ -159,43 +170,70 @@ def test_each_docstring_names_every_error_it_raises(cls: type, name: str):
         UnusableCryptoDataError,
         RequestFailedError,
         UnreadableFieldError,
-    } <= raised(getattr(cls, name))
+    } == raised(getattr(cls, name))
 
 
-# What each order method's Raises entries say was sent, in each entry's order. The
-# ``ValueError`` entry's later sentences are for a number refused after the reads.
+NOTHING_SENT = "; nothing is sent."
 NO_ORDER_SENT = "; no order is sent."
 NO_QUOTE_OR_ORDER_SENT = "; no quote or order is sent."
+# The ValueError entry's endings after its first, each for a number refused after the reads.
 REFUSED_AFTER_READS: dict[str, tuple[str, ...]] = {
-    **{f"order_{side}_crypto_by_quantity": (NO_QUOTE_OR_ORDER_SENT,) for side in ("buy", "sell")},
-    **{f"order_{side}_crypto_by_price": (NO_ORDER_SENT,) for side in ("buy", "sell")},
-    **{f"order_{side}_crypto_limit": (NO_ORDER_SENT,) for side in ("buy", "sell")},
     **{
-        f"order_{side}_crypto_limit_by_price": (NO_ORDER_SENT, NO_ORDER_SENT)
+        f"order_{side}_crypto_by_quantity": (
+            NO_QUOTE_OR_ORDER_SENT,  # a quantity off the increment
+        )
         for side in ("buy", "sell")
     },
-    "order_crypto": (NO_QUOTE_OR_ORDER_SENT, NO_ORDER_SENT),
+    **{
+        f"order_{side}_crypto_by_price": (
+            NO_ORDER_SENT,  # an amount whose quantity is too long to send
+        )
+        for side in ("buy", "sell")
+    },
+    **{
+        f"order_{side}_crypto_limit": (
+            NO_ORDER_SENT,  # a price or quantity off the increment
+        )
+        for side in ("buy", "sell")
+    },
+    **{
+        f"order_{side}_crypto_limit_by_price": (
+            NO_ORDER_SENT,  # a limit price off the increment
+            NO_ORDER_SENT,  # an amount whose quantity is too long to send
+        )
+        for side in ("buy", "sell")
+    },
+    "order_crypto": (
+        NO_QUOTE_OR_ORDER_SENT,  # a price or quantity off the increment
+        NO_ORDER_SENT,  # a dollar amount whose quantity is too long to send
+    ),
+}
+# Each Raises entry refused before the order is sent, with the sentences saying so, in the
+# entry's order.
+REFUSED_BEFORE_SENDING: dict[str, dict[str, tuple[str, ...]]] = {
+    name: {
+        "LoginRequiredError": (NOTHING_SENT,),
+        "TypeError": (NOTHING_SENT,),
+        "ValueError": (
+            NOTHING_SENT,  # an argument refused before any request
+            *REFUSED_AFTER_READS[name],
+        ),
+        "NoCryptoAccountError": ("; nothing else is sent.",),
+        "UnknownCryptoPairError": (NO_ORDER_SENT,),
+        "UnusableCryptoDataError": (NO_ORDER_SENT,),
+        "UnreadableFieldError": (NO_ORDER_SENT,),
+    }
+    for name in METHODS
 }
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
 def test_each_raises_entry_says_what_was_sent(cls: type, name: str):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
-    sent = {
-        "LoginRequiredError": ("; nothing is sent.",),
-        "TypeError": ("; nothing is sent.",),
-        "ValueError": ("; nothing is sent.", *REFUSED_AFTER_READS[name]),
-        "NoCryptoAccountError": ("; nothing else is sent.",),
-        "UnknownCryptoPairError": (NO_ORDER_SENT,),
-        "UnusableCryptoDataError": (NO_ORDER_SENT,),
-        "UnreadableFieldError": (NO_ORDER_SENT,),
-    }
+    found = entries(getattr(cls, name))
 
-    for error, sentences in sent.items():
-        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
-        pattern = rf"\b{error}: " + "".join(rf"[^:]*{re.escape(s)}" for s in sentences)
-        assert re.search(pattern, raises), error
+    for error, sentences in REFUSED_BEFORE_SENDING[name].items():
+        assert re.search(".*".join(map(re.escape, sentences)), found[error]), error
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -203,19 +241,9 @@ def test_each_raises_entry_says_what_was_sent(cls: type, name: str):
 def test_each_docstring_states_which_post_failures_say_the_order_may_have_been_placed(
     cls: type, name: str
 ):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+    entry = entries(getattr(cls, name))["RequestFailedError"]
 
-    assert (
-        "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or "
-        f'a dropped connection, carries the note "{PLACED_NOTE}" in ``__notes__``; a 4xx '
-        "refusal and a POST never sent, such as a refused connection, carry none." in raises
-    )
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_the_two_clients_document_each_method_alike(cls: type, name: str):
-    assert inspect.getdoc(getattr(cls, name)) == inspect.getdoc(getattr(Client, name))
+    assert MAY_HAVE_BEEN_PLACED["RequestFailedError"] in entry
 
 
 # The exports

@@ -2,7 +2,6 @@
 
 import inspect
 import logging
-import re
 
 import pytest
 
@@ -12,16 +11,6 @@ from tests.conftest import HttpMock
 def flat_doc(obj: object) -> str:
     """An object's docstring with every run of whitespace made one space."""
     return " ".join((inspect.getdoc(obj) or "").split())
-
-
-def raises_entries(function: object) -> dict[str, str]:
-    """Each entry of ``function``'s ``Raises:`` section, by exception name, flattened."""
-    doc = inspect.getdoc(function) or ""
-    section = re.split(r"\n(?=\S)", doc.split("\nRaises:\n", 1)[1], maxsplit=1)[0]
-    parts = re.split(r"^    (\w+):", section, flags=re.MULTILINE)
-    return {
-        name: " ".join(text.split()) for name, text in zip(parts[1::2], parts[2::2], strict=True)
-    }
 
 
 def watch_logs(caplog: pytest.LogCaptureFixture) -> None:

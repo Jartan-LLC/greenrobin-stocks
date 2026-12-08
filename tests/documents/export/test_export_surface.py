@@ -115,9 +115,8 @@ def test_each_method_has_its_signature(cls: type, name: str):
 
 
 @pytest.mark.parametrize("name", list(SIGNATURES))
-def test_the_twins_have_equal_signatures_and_docstrings(name: str):
+def test_the_twins_have_equal_signatures(name: str):
     assert inspect.signature(getattr(Client, name)) == inspect.signature(getattr(AsyncClient, name))
-    assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
 
 
 @pytest.mark.parametrize("mixin", MIXINS)

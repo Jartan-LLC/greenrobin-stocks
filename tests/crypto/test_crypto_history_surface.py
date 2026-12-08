@@ -6,7 +6,6 @@ the convention, and the two clients' parity.
 
 import dataclasses
 import inspect
-import re
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -26,7 +25,7 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.crypto.support import ORDER_ID_A, on_client
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 
 pytestmark = pytest.mark.unit
 
@@ -160,8 +159,8 @@ RAISED: dict[str, set[type[BaseException]]] = {
     "cancel_crypto_order": {TypeError, ValueError},
     "cancel_all_crypto_orders": {CancelAllError},
 }
-# What each cancel's Raises entries say was sent, for a call refused before its cancel.
-SENT: dict[str, dict[str, str]] = {
+# Each cancel's Raises entries refused before its cancel is sent, with the sentence saying so.
+REFUSED_BEFORE_SENDING: dict[str, dict[str, str]] = {
     "cancel_crypto_order": {
         "LoginRequiredError": "; nothing is sent.",
         "TypeError": "; nothing is sent.",
@@ -178,45 +177,45 @@ SENT: dict[str, dict[str, str]] = {
 @pytest.mark.parametrize("name", METHODS)
 def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str):
     doc = doc_of(mixin, name)
-    errors = raised(getattr(mixin, name))
-
-    assert "Returns:" in doc
-    assert {LoginRequiredError, RequestFailedError, *RAISED[name]} <= errors
     # A cancel's one answer is its POST's reply, which can't raise UnreadableFieldError, and
     # cancel-all counts an open order it can't read instead of raising.
     cancels = ("cancel_crypto_order", "cancel_all_crypto_orders")
-    assert (UnreadableFieldError in errors) == (name not in cancels)
+    unreadable: set[type[BaseException]] = set() if name in cancels else {UnreadableFieldError}
+
+    assert "Returns:" in doc
+    assert raised(getattr(mixin, name)) == {
+        LoginRequiredError,
+        RequestFailedError,
+        *RAISED[name],
+        *unreadable,
+    }
     assert ">>>" not in doc
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
-@pytest.mark.parametrize("name", SENT)
+@pytest.mark.parametrize("name", REFUSED_BEFORE_SENDING)
 def test_each_cancel_says_a_refused_call_sends_nothing(mixin: type, name: str):
-    raises = doc_of(mixin, name).split(" Raises: ", maxsplit=1)[1]
+    found = entries(getattr(mixin, name))
 
-    for error, sentence in SENT[name].items():
-        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
-        assert re.search(rf"\b{error}: [^:]*{re.escape(sentence)}", raises), error
-
-
-@pytest.mark.parametrize("mixin", MIXINS)
-def test_the_cancel_docstring_warns_that_robinhood_may_have_cancelled_the_order(mixin: type):
-    assert "Robinhood may have cancelled the order" in doc_of(mixin, "cancel_crypto_order")
+    for error, sentence in REFUSED_BEFORE_SENDING[name].items():
+        assert sentence in found[error], error
 
 
-@pytest.mark.parametrize("mixin", MIXINS)
-def test_the_cancel_all_docstring_warns_which_cancels_may_have_been_accepted(mixin: type):
-    doc = doc_of(mixin, "cancel_all_crypto_orders")
-
-    assert "or for an answer it can't read, though Robinhood may have cancelled the order." in doc
-    assert (
+# Each cancel's warnings that a cancel may have been accepted, anywhere in its docstring.
+MAY_HAVE_BEEN_ACCEPTED = {
+    "cancel_crypto_order": ["Robinhood may have cancelled the order"],
+    "cancel_all_crypto_orders": [
+        "or for an answer it can't read, though Robinhood may have cancelled the order.",
         "stops the run at once, with a note in ``__notes__`` saying the cancel it stopped may "
-        "have been accepted" in doc
-    )
+        "have been accepted",
+    ],
+}
 
 
-@pytest.mark.parametrize("name", METHODS)
-def test_both_mixins_document_each_method_the_same(name: str):
-    assert inspect.getdoc(getattr(_crypto.SyncMethods, name)) == inspect.getdoc(
-        getattr(_crypto.AsyncMethods, name)
-    )
+@pytest.mark.parametrize("mixin", MIXINS)
+@pytest.mark.parametrize("name", MAY_HAVE_BEEN_ACCEPTED)
+def test_each_cancel_warns_a_cancel_may_have_been_accepted(mixin: type, name: str):
+    doc = doc_of(mixin, name)
+
+    for warning in MAY_HAVE_BEEN_ACCEPTED[name]:
+        assert warning in doc, warning

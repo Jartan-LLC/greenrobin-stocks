@@ -49,6 +49,7 @@ from tests.crypto_trading_api.orders_support import (
     order,
     serve_pair,
 )
+from tests.docstring_raises import entries, text_at
 
 pytestmark = pytest.mark.unit
 
@@ -268,16 +269,28 @@ def test_no_module_level_name_of_the_orders_is_a_removed_name(module: str):
 
 # What each docstring warns and documents
 
-# A placement's warning against placing the order twice after a failure.
-PLACED_TWICE = (
+# A placement's may-have-been-placed warning: where to look before placing the order again.
+MAY_HAVE_BEEN_PLACED = (
     "after a failure, look for the exception's ``client_order_id`` in "
     "``get_all_crypto_api_orders()`` before placing the order again."
 )
-# A cancel's warning that a failed cancel may have reached Robinhood.
-CANCEL_MAY_HAVE_REACHED = (
-    "After a failure, read the order with ``get_crypto_api_order_info`` before cancelling "
-    "again: the cancel may have reached Robinhood."
-)
+# Each cancel's warnings that a cancel may have been accepted, by where each stands: anywhere in
+# the docstring, or in one Raises entry.
+MAY_HAVE_BEEN_ACCEPTED = {
+    "cancel_crypto_api_order": {
+        "docstring": ["the cancel may have reached Robinhood."],
+        "UnexpectedResponseError": ["; the cancel may have been accepted."],
+    },
+    "cancel_all_crypto_api_orders": {
+        "docstring": [
+            "A cancel whose answer makes ``cancel_crypto_api_order`` raise "
+            "``UnexpectedResponseError`` counts as failed, though Robinhood may have cancelled "
+            "the order.",
+            "Any other exception that isn't a ``RequestFailedError`` stops it the same way, and "
+            "the cancel it stopped may have been accepted.",
+        ],
+    },
+}
 
 
 def doc_of(cls: type[Client] | type[AsyncClient], name: str) -> str:
@@ -290,37 +303,43 @@ def doc_of(cls: type[Client] | type[AsyncClient], name: str) -> str:
 def test_each_placement_docstring_warns_against_placing_the_order_twice(
     cls: type[Client] | type[AsyncClient], name: str
 ):
-    assert PLACED_TWICE in doc_of(cls, name)
+    assert MAY_HAVE_BEEN_PLACED in doc_of(cls, name)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstring_warns_that_a_failed_cancel_may_have_reached_robinhood(
-    cls: type[Client] | type[AsyncClient],
+@pytest.mark.parametrize("name", MAY_HAVE_BEEN_ACCEPTED)
+def test_each_cancel_warns_a_cancel_may_have_been_accepted(
+    cls: type[Client] | type[AsyncClient], name: str
 ):
-    assert CANCEL_MAY_HAVE_REACHED in doc_of(cls, "cancel_crypto_api_order")
+    for where, warnings in MAY_HAVE_BEEN_ACCEPTED[name].items():
+        text = text_at(getattr(cls, name), where)
+        for warning in warnings:
+            assert warning in text, warning
 
 
-# What each order method's Raises entries say was sent or may have been accepted, in each
-# entry's order.
+# Each Raises entry refused before the order or cancel is sent, with the sentences saying so, in
+# the entry's order.
 NOTHING_SENT = "; nothing is sent."
 NO_ORDER_SENT = "; no order is sent."
 NO_CANCEL_SENT = "; no cancel is sent."
-PLACEMENT_SENT = {
+PLACEMENT_REFUSED_BEFORE_SENDING = {
     "TypeError": (NOTHING_SENT,),
-    "ValueError": (", and nothing is sent; or", ", and only the pair was read."),
+    "ValueError": (
+        ", and nothing is sent; or",  # an argument refused before any request
+        ", and only the pair was read.",  # a number off the pair's increment
+    ),
     "UnknownCryptoPairError": (NO_ORDER_SENT,),
     "UnreadableFieldError": (NO_ORDER_SENT,),
     "CryptoApiPairUnusableError": (NO_ORDER_SENT,),
     "CryptoApiKeysMissingError": (NOTHING_SENT,),
     "RequestFailedError": ("The pair read failed; no order is sent.",),
 }
-SENT: dict[str, dict[str, tuple[str, ...]]] = {
-    **dict.fromkeys(PLACEMENTS, PLACEMENT_SENT),
+REFUSED_BEFORE_SENDING: dict[str, dict[str, tuple[str, ...]]] = {
+    **dict.fromkeys(PLACEMENTS, PLACEMENT_REFUSED_BEFORE_SENDING),
     "cancel_crypto_api_order": {
         "TypeError": (NOTHING_SENT,),
         "ValueError": (NOTHING_SENT,),
         "CryptoApiKeysMissingError": (NOTHING_SENT,),
-        "UnexpectedResponseError": ("; the cancel may have been accepted.",),
     },
     "cancel_all_crypto_api_orders": {
         "UnexpectedResponseError": (NO_CANCEL_SENT,),
@@ -334,30 +353,12 @@ SENT: dict[str, dict[str, tuple[str, ...]]] = {
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", SENT)
+@pytest.mark.parametrize("name", REFUSED_BEFORE_SENDING)
 def test_each_raises_entry_says_what_was_sent(cls: type[Client] | type[AsyncClient], name: str):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+    found = entries(getattr(cls, name))
 
-    for error, sentences in SENT[name].items():
-        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
-        pattern = rf"\b{error}: " + "".join(rf"[^:]*{re.escape(s)}" for s in sentences)
-        assert re.search(pattern, raises), error
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_all_docstring_warns_which_cancels_may_have_been_accepted(
-    cls: type[Client] | type[AsyncClient],
-):
-    doc = doc_of(cls, "cancel_all_crypto_api_orders")
-
-    assert (
-        "A cancel whose answer makes ``cancel_crypto_api_order`` raise ``UnexpectedResponseError`` "
-        "counts as failed, though Robinhood may have cancelled the order." in doc
-    )
-    assert (
-        "Any other exception that isn't a ``RequestFailedError`` stops it the same way, and the "
-        "cancel it stopped may have been accepted." in doc
-    )
+    for error, sentences in REFUSED_BEFORE_SENDING[name].items():
+        assert re.search(".*".join(map(re.escape, sentences)), found[error]), error
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

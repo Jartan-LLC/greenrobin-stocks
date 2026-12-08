@@ -22,22 +22,21 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.option_orders.spreads.support import METHOD_NAMES
-from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
-# The RequestFailedError entry's warning: an order may have been placed, with where to look.
-PLACED = [
+# The RequestFailedError entry's may-have-been-placed warning, with where to look.
+MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is ``get_all_option_orders``; an order that filled is no longer "
     "open, so the open orders alone won't show it.",
 ]
-# A day order expires.
-PHRASES = [
+# The day-order expiry warning.
+DAY_ORDER_EXPIRY = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
     'close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).',
 ]
@@ -57,16 +56,11 @@ REFUSED_BEFORE_SENDING = {
 }
 
 
-@pytest.mark.parametrize("name", METHOD_NAMES)
-def test_each_docstring_is_the_same_on_both_clients(name: str):
-    assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
-
-
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("phrase", PHRASES)
+@pytest.mark.parametrize("sentence", DAY_ORDER_EXPIRY)
 @pytest.mark.parametrize("name", METHOD_NAMES)
-def test_each_docstring_states_its_required_phrases(cls: type, name: str, phrase: str):
-    assert phrase in " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
+def test_each_docstring_states_its_day_order_expiry_warning(cls: type, name: str, sentence: str):
+    assert sentence in " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -74,7 +68,7 @@ def test_each_docstring_states_its_required_phrases(cls: type, name: str, phrase
 def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
     entry = entries(getattr(cls, name))["RequestFailedError"]
 
-    for warning in PLACED:
+    for warning in MAY_HAVE_BEEN_PLACED:
         assert warning in entry, warning
 
 

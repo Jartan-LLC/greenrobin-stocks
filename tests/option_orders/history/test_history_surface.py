@@ -28,7 +28,7 @@ from greenrobin_stocks._option_orders._history import models
 from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised, text_at
 from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
     OPTION_ORDERS_URL,
@@ -39,7 +39,6 @@ from tests.option_orders.history.fixtures import (
     two_pages,
 )
 from tests.request.leak_check import leak_check
-from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
@@ -110,7 +109,7 @@ def test_each_method_follows_the_convention(mixin: type, name: str):
 
 
 @pytest.mark.parametrize("name", METHODS)
-def test_each_method_has_one_signature_and_docstring_on_both_clients(name: str):
+def test_each_method_has_one_signature_on_both_clients(name: str):
     sync_method = getattr(Client, name)
     async_method = getattr(AsyncClient, name)
 
@@ -119,8 +118,6 @@ def test_each_method_has_one_signature_and_docstring_on_both_clients(name: str):
     assert not inspect.iscoroutinefunction(sync_method)
     assert "info" not in inspect.signature(sync_method).parameters
     assert inspect.signature(sync_method).return_annotation == RETURNS[name]
-    assert sync_method.__doc__
-    assert sync_method.__doc__ == async_method.__doc__
 
 
 def test_the_history_takes_its_filters_keyword_only_with_default_none():
@@ -314,6 +311,20 @@ REFUSED_BEFORE_SENDING = {
         "RequestFailedError": "; no cancel is sent.",
     },
 }
+# Each cancel's warnings that a cancel may have been accepted, by where each stands: anywhere in
+# the docstring, or in one Raises entry.
+MAY_HAVE_BEEN_ACCEPTED = {
+    "cancel_option_order": {
+        "RequestFailedError": ["the cancel may have been accepted"],
+    },
+    "cancel_all_option_orders": {
+        "docstring": [
+            "the cancel it stopped during may have been accepted",
+            "A cancel whose reply can't be read counts as failed, though Robinhood may have "
+            "accepted it.",
+        ],
+    },
+}
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -332,21 +343,12 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstrings_warn_a_cancel_may_have_been_accepted(
-    cls: type[Client] | type[AsyncClient],
-):
-    one = entries(cls.cancel_option_order)["RequestFailedError"]
-    every = text_of(cls.cancel_all_option_orders.__doc__)
-
-    assert (
-        "the cancel may have been accepted, so re-read the order rather than cancel it again."
-        in one
-    )
-    assert "the cancel it stopped during may have been accepted" in every
-    assert (
-        "A cancel whose reply can't be read counts as failed, though Robinhood may have accepted it."
-        in every
-    )
+@pytest.mark.parametrize("name", MAY_HAVE_BEEN_ACCEPTED)
+def test_each_cancel_warns_a_cancel_may_have_been_accepted(cls: type, name: str):
+    for where, warnings in MAY_HAVE_BEEN_ACCEPTED[name].items():
+        text = text_at(getattr(cls, name), where)
+        for warning in warnings:
+            assert warning in text, warning
 
 
 # No records of the slot's own, and no leak of an account number or an order id

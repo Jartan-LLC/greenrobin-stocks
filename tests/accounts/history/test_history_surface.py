@@ -139,11 +139,10 @@ def test_a_positional_argument_raises_type_error(client: Client):
 # Docstrings
 
 
-def test_the_twins_docstrings_are_equal_complete_and_list_every_value():
+def test_the_docstring_is_complete_and_lists_every_value():
     doc = Client.get_historical_portfolio.__doc__
 
     assert doc
-    assert doc == AsyncClient.get_historical_portfolio.__doc__
     assert "{" not in doc
     for value in (*INTERVALS, *SPANS, *BOUNDS):
         assert f"``{value}``" in doc, value

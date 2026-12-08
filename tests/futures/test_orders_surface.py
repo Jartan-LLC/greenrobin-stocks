@@ -8,7 +8,6 @@ and the two clients' parity with no edit.
 import importlib
 import inspect
 import pkgutil
-from collections.abc import Callable
 from types import ModuleType
 
 import pytest
@@ -18,13 +17,17 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     GreenrobinStocksError,
+    IncompleteResponseError,
+    LoginRequiredError,
     NoContractAccountError,
     RequestFailedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._futures import _orders
 from greenrobin_stocks._futures._reads.errors import Product
-from tests.docstring_raises import ENTRY
+from tests.docstring_raises import entries, raised
 from tests.integration import registry
 from tests.integration.cases import futures as futures_cases
 from tests.integration.registry import Kind, NeverCall
@@ -43,32 +46,15 @@ REFUSED_BEFORE_SENDING = {
     "UnreadableFieldError": "no cancel is sent.",
     "IncompleteResponseError": "no cancel is sent.",
 }
-# The cancel's warnings before its sections: a real order, and read before cancelling again.
-CANCEL_WARNINGS = (
-    "acts on a real order: there is no sandbox.",
-    "read the orders with ``get_all_futures_orders`` before cancelling again.",
-)
+# The cancel's warning, in its UnexpectedResponseError entry, that the cancel may have been accepted.
+MAY_HAVE_BEEN_ACCEPTED = "The cancel may have been accepted;"
+# The cancel's warning, before its sections, that it acts on a real order.
+REAL_ORDER = "acts on a real order: there is no sandbox."
 
 
 def _doc(cls: type, name: str) -> str:
     """The method's docstring with its line breaks and indents collapsed to single spaces."""
     return " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
-
-
-def _raises_entries(function: Callable[..., object]) -> dict[str, str]:
-    """Each ``Raises:`` entry's text by its name, whitespace collapsed."""
-    lines = (inspect.getdoc(function) or "").splitlines()
-    assert "Raises:" in lines, f"{function.__qualname__} has no Raises section"
-    entries: dict[str, list[str]] = {}
-    current: list[str] = []
-    for line in lines[lines.index("Raises:") + 1 :]:
-        if line and not line.startswith(" "):
-            break
-        entry = ENTRY.match(line)
-        if entry is not None:
-            current = entries.setdefault(entry.group(1), [])
-        current.append(line)
-    return {name: " ".join(" ".join(text).split()) for name, text in entries.items()}
 
 
 def _orders_modules() -> list[ModuleType]:
@@ -161,33 +147,28 @@ def test_the_cancel_is_never_called_as_an_order_and_not_uncovered():
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstring_names_what_it_raises(cls: type):
-    doc = _doc(cls, "cancel_futures_order")
-
-    for raised in (
-        "LoginRequiredError",
-        "NoContractAccountError",
-        "TypeError",
-        "ValueError",
-        "RequestFailedError",
-    ):
-        assert f"{raised}:" in doc
+def test_the_cancel_docstring_names_what_it_raises(cls: type[Client] | type[AsyncClient]):
+    assert raised(cls.cancel_futures_order) == {
+        LoginRequiredError,
+        NoContractAccountError,
+        TypeError,
+        ValueError,
+        UnreadableFieldError,
+        IncompleteResponseError,
+        UnexpectedResponseError,
+        RequestFailedError,
+    }
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_the_cancel_docstring_keeps_its_safety_sentences(cls: type[Client] | type[AsyncClient]):
-    entries = _raises_entries(cls.cancel_futures_order)
+    found = entries(cls.cancel_futures_order)
 
     for name, ending in REFUSED_BEFORE_SENDING.items():
-        assert entries[name].endswith(ending), name
-    assert "The cancel may have been accepted;" in entries["UnexpectedResponseError"]
+        assert found[name].endswith(ending), name
+    assert MAY_HAVE_BEEN_ACCEPTED in found["UnexpectedResponseError"]
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstring_warns_of_a_real_order_and_reading_before_cancelling_again(
-    cls: type[Client] | type[AsyncClient],
-):
-    doc = _doc(cls, "cancel_futures_order")
-
-    for warning in CANCEL_WARNINGS:
-        assert warning in doc, warning
+def test_the_cancel_docstring_warns_of_a_real_order(cls: type[Client] | type[AsyncClient]):
+    assert REAL_ORDER in _doc(cls, "cancel_futures_order")

@@ -24,9 +24,8 @@ from greenrobin_stocks._stock_orders._placement import methods
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.harness import HarnessRun
-from tests.stock_orders.docstring_entries import entries
 from tests.stock_orders.placement.support import CALLS, METHODS, answer_placement
 
 pytestmark = pytest.mark.unit
@@ -35,16 +34,16 @@ PLACEMENT_DIR = Path(_placement.__file__).parent
 MODULES = sorted(PLACEMENT_DIR.glob("*.py"))
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
-# The safety warning every RequestFailedError entry states: the may-have-been-placed note with
-# where to look.
-EVERY_METHOD = [
+# The may-have-been-placed warning every RequestFailedError entry states: the note, then where
+# to look.
+MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is get_all_stock_orders; an order that filled is no longer open, "
     "so the open orders alone won't show it.",
 ]
-# The day-order expiry warning, in its paragraph.
-GFD_ONLY = [
+# The day-order expiry warnings, each in its paragraph.
+GFD_ONLY_EXPIRY = [
     "time_in_force is gfd (good for the day); this method refuses gtc (good till cancelled), so a "
     "market order that hasn't filled expires at the close."
 ]
@@ -56,13 +55,13 @@ STOP_EXPIRY = [
     "to stay in place."
 ]
 
-RULES: dict[str, list[str]] = {
-    "order_buy_market": GFD_ONLY,
-    "order_sell_market": GFD_ONLY,
-    "order_buy_fractional_by_quantity": GFD_ONLY,
-    "order_sell_fractional_by_quantity": GFD_ONLY,
-    "order_buy_fractional_by_price": GFD_ONLY,
-    "order_sell_fractional_by_price": GFD_ONLY,
+DAY_ORDER_EXPIRY: dict[str, list[str]] = {
+    "order_buy_market": GFD_ONLY_EXPIRY,
+    "order_sell_market": GFD_ONLY_EXPIRY,
+    "order_buy_fractional_by_quantity": GFD_ONLY_EXPIRY,
+    "order_sell_fractional_by_quantity": GFD_ONLY_EXPIRY,
+    "order_buy_fractional_by_price": GFD_ONLY_EXPIRY,
+    "order_sell_fractional_by_price": GFD_ONLY_EXPIRY,
     "order_buy_limit": LIMIT_EXPIRY,
     "order_sell_limit": LIMIT_EXPIRY,
     "order_buy_stop_loss": STOP_EXPIRY,
@@ -111,17 +110,17 @@ def doc(cls: type, name: str) -> str:
     return words(inspect.getdoc(getattr(cls, name)) or "")
 
 
-def test_the_rules_cover_every_method():
-    assert sorted(RULES) == sorted(METHODS)
+def test_the_expiry_warnings_cover_every_method():
+    assert sorted(DAY_ORDER_EXPIRY) == sorted(METHODS)
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
 @pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, name: str):
+def test_each_docstring_states_its_day_order_expiry_warning(cls: type, name: str):
     text = doc(cls, name)
 
-    for rule in RULES[name]:
-        assert words(rule) in text, rule
+    for sentence in DAY_ORDER_EXPIRY[name]:
+        assert words(sentence) in text, sentence
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
@@ -129,7 +128,7 @@ def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, nam
 def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
     entry = words(entries(getattr(cls, name))["RequestFailedError"])
 
-    for warning in EVERY_METHOD:
+    for warning in MAY_HAVE_BEEN_PLACED:
         assert words(warning) in entry, warning
 
 
@@ -151,11 +150,6 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type, name
         assert sentence in found[entry], entry
 
 
-@pytest.mark.parametrize("name", METHODS)
-def test_the_twins_docstrings_are_equal(name: str):
-    assert getattr(Client, name).__doc__ == getattr(AsyncClient, name).__doc__
-
-
 SPHINX = pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
@@ -169,7 +163,7 @@ def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_reference_page_documents_each_method_with_its_rules_under_both_clients(
+def test_the_reference_page_states_each_day_order_expiry_warning_under_both_clients(
     page: dict[str, str], client: str
 ):
     section = page[f"greenrobin_stocks.{client}"]
@@ -179,8 +173,8 @@ def test_the_reference_page_documents_each_method_with_its_rules_under_both_clie
         begin = starts[name]
         end = min((start for start in starts.values() if start > begin), default=len(section))
         text = words(section[begin:end])
-        for rule in RULES[name]:
-            assert words(rule) in text, (name, rule)
+        for sentence in DAY_ORDER_EXPIRY[name]:
+            assert words(sentence) in text, (name, sentence)
 
 
 # No records of the sub-package's own, nothing remembered

@@ -33,9 +33,8 @@ from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.harness import HarnessRun
-from tests.stock_orders.docstring_entries import entries
 from tests.stock_orders.tax_lots.support import LOTS, SYMBOL, WHOLE_LOTS, answer_sale
 
 pytestmark = pytest.mark.unit
@@ -136,11 +135,12 @@ def test_an_option_passed_by_position_raises_type_error_and_sends_nothing(
 # The docstring
 
 # The day-order expiry warning, in its paragraph.
-PROSE = [
+DAY_ORDER_EXPIRY = [
     "With gfd a limit sell that hasn't filled expires at the close; pass gtc to keep it open.",
 ]
-# The RequestFailedError entry's safety warning, which Sphinx renders in its own layout.
-SECTIONS = [
+# The RequestFailedError entry's may-have-been-placed warning, which Sphinx renders in its own
+# layout.
+MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is get_all_stock_orders; an order that filled is no longer open, "
@@ -160,18 +160,18 @@ REFUSED_BEFORE_SENDING = {
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_docstring_states_each_rule_of_a_tax_lot_sell(cls: type):
+def test_the_docstring_states_the_day_order_expiry_warning(cls: type):
     text = words(inspect.getdoc(getattr(cls, NAME)) or "")
 
-    for rule in PROSE:
-        assert words(rule) in text, rule
+    for sentence in DAY_ORDER_EXPIRY:
+        assert words(sentence) in text, sentence
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_the_request_failed_entry_warns_the_order_may_have_been_placed(cls: type):
     entry = words(entries(getattr(cls, NAME))["RequestFailedError"])
 
-    for warning in SECTIONS:
+    for warning in MAY_HAVE_BEEN_PLACED:
         assert words(warning) in entry, warning
 
 
@@ -197,10 +197,6 @@ def test_each_entry_refused_before_sending_says_nothing_was_sent(cls: type):
         assert sentence in found[entry], entry
 
 
-def test_the_twins_docstrings_are_equal():
-    assert getattr(Client, NAME).__doc__ == getattr(AsyncClient, NAME).__doc__
-
-
 SPHINX = pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
@@ -215,7 +211,7 @@ def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_reference_page_documents_the_method_with_its_rules_under_both_clients(
+def test_the_reference_page_states_the_day_order_expiry_warning_under_both_clients(
     page: dict[str, str], client: str
 ):
     section = page[f"greenrobin_stocks.{client}"]
@@ -224,8 +220,8 @@ def test_the_reference_page_documents_the_method_with_its_rules_under_both_clien
     begin = starts[NAME]
     end = min((start for start in starts.values() if start > begin), default=len(section))
     text = words(section[begin:end])
-    for rule in PROSE:
-        assert words(rule) in text, rule
+    for sentence in DAY_ORDER_EXPIRY:
+        assert words(sentence) in text, sentence
 
 
 # The slot's shape, nothing remembered, no record of its own

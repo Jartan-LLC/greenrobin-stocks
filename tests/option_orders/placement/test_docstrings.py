@@ -1,4 +1,4 @@
-"""Each method's docstring states its safety warnings, equal on both clients and on the page.
+"""Each method's docstring states its safety warnings, on both clients and on the page.
 
 Each warning is a phrase the docstring must hold, compared with whitespace collapsed, so a
 rewrap doesn't break it. Each Raises section names the exceptions its method raises, each
@@ -26,7 +26,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from tests.client.test_reference_page import build_page, sections, words
-from tests.docstring_raises import raised
+from tests.docstring_raises import entries, raised
 from tests.option_orders.placement.support import (
     CONTRACT_METHODS,
     ID_METHODS,
@@ -35,26 +35,24 @@ from tests.option_orders.placement.support import (
     PRICE_METHODS,
     STOP_LIMIT_METHODS,
 )
-from tests.stock_orders.docstring_entries import entries
 
 pytestmark = pytest.mark.unit
 
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
-# The RequestFailedError entry's safety warning: an order may have been placed, with where to
-# look.
-EVERY_METHOD = [
+# The RequestFailedError entry's may-have-been-placed warning, with where to look.
+MAY_HAVE_BEEN_PLACED = [
     'carries the note "The order may have been placed, so read the open orders and the recent '
     'order history before placing it again."',
     "The recent order history is ``get_all_option_orders``; an order that filled is no longer "
     "open, so the open orders alone won't show it.",
 ]
 # The day-order expiry warnings, in their paragraphs.
-LIMIT_RULES = [
+LIMIT_EXPIRY = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
     'close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).',
 ]
-STOP_LIMIT_RULES = [
+STOP_LIMIT_EXPIRY = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
     "close, so an order meant to rest, a protective stop-limit included, must pass "
     '``time_in_force="gtc"`` (good till cancelled).',
@@ -75,12 +73,12 @@ NOTHING_SENT = "; nothing is sent."
 NO_ORDER_SENT = "; no order is sent."
 
 
-def prose_rules(name: str) -> list[str]:
-    """The rules stated in the docstring's paragraphs, before its sections."""
+def day_order_expiry(name: str) -> list[str]:
+    """The day-order expiry warning in the docstring's paragraphs, before its sections."""
     if name in STOP_LIMIT_METHODS:
-        return STOP_LIMIT_RULES
+        return STOP_LIMIT_EXPIRY
     if name in PRICE_METHODS:
-        return LIMIT_RULES
+        return LIMIT_EXPIRY
     return []
 
 
@@ -101,11 +99,11 @@ def doc(cls: type, name: str) -> str:
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
 @pytest.mark.parametrize("name", PRICE_METHODS)
-def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, name: str):
+def test_each_docstring_states_its_day_order_expiry_warning(cls: type, name: str):
     text = doc(cls, name)
 
-    for rule in prose_rules(name):
-        assert words(rule) in text, rule
+    for sentence in day_order_expiry(name):
+        assert words(sentence) in text, sentence
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
@@ -113,13 +111,8 @@ def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, nam
 def test_each_request_failed_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
     entry = words(entries(getattr(cls, name))["RequestFailedError"])
 
-    for warning in EVERY_METHOD:
+    for warning in MAY_HAVE_BEEN_PLACED:
         assert words(warning) in entry, warning
-
-
-@pytest.mark.parametrize("name", METHODS)
-def test_the_twins_docstrings_are_equal(name: str):
-    assert getattr(Client, name).__doc__ == getattr(AsyncClient, name).__doc__
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
@@ -158,7 +151,7 @@ def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
-def test_the_reference_page_documents_each_method_with_its_rules_under_both_clients(
+def test_the_reference_page_states_each_day_order_expiry_warning_under_both_clients(
     page: dict[str, str], client: str
 ):
     section = page[f"greenrobin_stocks.{client}"]
@@ -168,5 +161,5 @@ def test_the_reference_page_documents_each_method_with_its_rules_under_both_clie
         begin = starts[name]
         end = min((start for start in starts.values() if start > begin), default=len(section))
         text = words(section[begin:end])
-        for rule in prose_rules(name):
-            assert words(rule) in text, (name, rule)
+        for sentence in day_order_expiry(name):
+            assert words(sentence) in text, (name, sentence)

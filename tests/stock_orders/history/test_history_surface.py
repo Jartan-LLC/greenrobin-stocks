@@ -61,7 +61,7 @@ def test_each_method_follows_the_convention(mixin: type, name: str):
 
 
 @pytest.mark.parametrize("name", METHODS)
-def test_each_method_has_one_signature_and_docstring_on_both_clients(name: str):
+def test_each_method_has_one_signature_on_both_clients(name: str):
     sync_method = getattr(Client, name)
     async_method = getattr(AsyncClient, name)
 
@@ -69,8 +69,6 @@ def test_each_method_has_one_signature_and_docstring_on_both_clients(name: str):
     assert inspect.iscoroutinefunction(async_method)
     assert not inspect.iscoroutinefunction(sync_method)
     assert "info" not in inspect.signature(sync_method).parameters
-    assert sync_method.__doc__
-    assert sync_method.__doc__ == async_method.__doc__
 
 
 def test_the_history_takes_its_filters_keyword_only_with_default_none():

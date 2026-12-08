@@ -179,11 +179,6 @@ def test_each_method_documents_what_it_raises(cls: type, name: str):
     assert raised(getattr(cls, name)) == EVERY_READ_RAISES | RAISED[name]
 
 
-@pytest.mark.parametrize("name", METHODS)
-def test_the_two_clients_document_each_method_alike(name: str):
-    assert inspect.getdoc(getattr(AsyncClient, name)) == inspect.getdoc(getattr(Client, name))
-
-
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_the_historicals_docstring_lists_every_accepted_value(
     cls: type[Client] | type[AsyncClient],

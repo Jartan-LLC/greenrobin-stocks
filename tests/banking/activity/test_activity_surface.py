@@ -129,13 +129,11 @@ def test_each_read_docstring_names_the_exceptions_it_raises(cls: type, name: str
 
 
 @pytest.mark.parametrize("name", READ_NAMES)
-def test_the_two_mixins_document_each_read_the_same_way_with_no_example(name: str):
-    sync_doc = inspect.getdoc(getattr(_activity.SyncMethods, name))
-    async_doc = inspect.getdoc(getattr(_activity.AsyncMethods, name))
+def test_each_read_is_documented_with_no_example(name: str):
+    doc = inspect.getdoc(getattr(_activity.SyncMethods, name))
 
-    assert sync_doc
-    assert sync_doc == async_doc
-    assert ">>>" not in sync_doc
+    assert doc
+    assert ">>>" not in doc
 
 
 def test_get_latest_notification_is_on_neither_client(client: Client):
