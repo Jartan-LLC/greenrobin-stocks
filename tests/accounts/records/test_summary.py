@@ -1,0 +1,249 @@
+"""The user profile summary of one account, resolved once.
+
+Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
+requests sent, in order.
+"""
+
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import (
+    AccountSummary,
+    Client,
+    DefaultAccountError,
+    RequestRefusedError,
+    UnreadableFieldError,
+)
+from tests.accounts.records.support import (
+    ACCOUNTS,
+    DIVIDENDS,
+    DIVIDENDS_REQUEST,
+    FIRST,
+    LISTING_REQUEST,
+    PORTFOLIOS,
+    SECOND,
+    account,
+    accounts,
+    answer_listing,
+    answer_pages,
+    default_last,
+    edited,
+    get,
+    marked,
+    portfolio,
+    sent,
+    two_account_dividends,
+)
+from tests.conftest import HttpMock
+
+pytestmark = pytest.mark.unit
+
+
+def answer_portfolio(http: HttpMock, number: str, **reply: Any) -> None:
+    http.get(f"{PORTFOLIOS}{number}/", **reply)
+
+
+def portfolio_request(number: str) -> tuple[str, str, dict[str, str]]:
+    return get(f"{PORTFOLIOS}{number}/")
+
+
+# The default, listed last
+
+
+def test_the_default_listed_last_is_summarized_from_its_own_figures(client: Client, http: HttpMock):
+    record = {**portfolio(FIRST), "equity": "122.5555", "extended_hours_equity": "121.25"}
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, json=record)
+    answer_pages(http, DIVIDENDS, two_account_dividends())
+
+    summary = client.build_user_profile()
+
+    assert isinstance(summary, AccountSummary)
+    assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST), DIVIDENDS_REQUEST]
+    assert summary.equity == Decimal("122.5555")
+    assert summary.extended_hours_equity == Decimal("121.25")
+    assert summary.cash == Decimal(account(FIRST)["portfolio_cash"])
+    assert summary.dividend_total == Decimal("0.11")
+
+
+def test_another_accounts_unreadable_dividend_and_account_dont_stop_the_summary(
+    client: Client, http: HttpMock
+):
+    first, second, third = two_account_dividends()
+    listed = default_last()
+    edited(listed[0], cash="abc")
+    answer_listing(http, listed)
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, [first, second, edited(third, amount="abc")])
+
+    summary = client.build_user_profile()
+
+    assert summary.dividend_total == Decimal("0.11")
+    assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST), DIVIDENDS_REQUEST]
+
+
+def test_the_accounts_own_unreadable_dividend_raises(client: Client, http: HttpMock):
+    first, second, third = two_account_dividends()
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, [first, edited(second, paid_at="yesterday"), third])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_user_profile()
+
+    assert str(raised.value) == "Dividend.paid_at: expected a timestamp with a time zone"
+
+
+def test_an_unattributable_dividend_raises_in_the_summary(client: Client, http: HttpMock):
+    first, second, third = two_account_dividends()
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, [first, second, edited(third, account=None)])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_user_profile()
+
+    assert str(raised.value) == "Dividend.account: expected an account URL"
+
+
+def test_the_cash_is_unrounded_and_every_figure_a_decimal(client: Client, http: HttpMock):
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, two_account_dividends())
+
+    summary = client.build_user_profile()
+
+    assert account(FIRST)["portfolio_cash"] == "122.5555"
+    assert str(summary.cash) == "122.5555"
+    assert type(summary.equity) is Decimal
+    assert summary.equity == Decimal(portfolio(FIRST)["equity"])
+    assert type(summary.dividend_total) is Decimal
+    assert portfolio(FIRST)["extended_hours_equity"] is None
+    assert summary.extended_hours_equity is None
+
+
+def test_the_raw_holds_the_figures_as_written(client: Client, http: HttpMock):
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, two_account_dividends())
+
+    summary = client.build_user_profile()
+
+    assert summary.raw == {
+        "equity": portfolio(FIRST)["equity"],
+        "extended_hours_equity": None,
+        "cash": "122.5555",
+        "dividend_total": "0.11",
+    }
+
+
+# The account asked for
+
+
+def test_a_given_number_reads_its_record_portfolio_and_dividends_with_no_listing(
+    client: Client, http: HttpMock
+):
+    http.get(f"{ACCOUNTS}{SECOND}/", json=account(SECOND))
+    answer_portfolio(http, SECOND, json={**portfolio(SECOND), "equity": "7.25"})
+    answer_pages(http, DIVIDENDS, two_account_dividends())
+
+    summary = client.build_user_profile(account_number=SECOND)
+
+    assert sent(http) == [
+        get(f"{ACCOUNTS}{SECOND}/"),
+        portfolio_request(SECOND),
+        DIVIDENDS_REQUEST,
+    ]
+    assert summary.equity == Decimal("7.25")
+    assert summary.cash == Decimal(account(SECOND)["portfolio_cash"])
+    assert summary.dividend_total == Decimal("0.06")
+
+
+@pytest.mark.parametrize("given", [False, True], ids=["default", "given"])
+def test_an_account_without_a_url_is_summarized(client: Client, http: HttpMock, given: bool):
+    first, *rest = accounts()
+    without_url = edited(first, url=None)
+    answer_listing(http, [*rest, without_url])
+    http.get(f"{ACCOUNTS}{FIRST}/", json=without_url)
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, two_account_dividends())
+
+    summary = client.build_user_profile(account_number=FIRST if given else None)
+
+    assert sent(http) == [
+        get(f"{ACCOUNTS}{FIRST}/") if given else LISTING_REQUEST,
+        portfolio_request(FIRST),
+        DIVIDENDS_REQUEST,
+    ]
+    assert summary.cash == Decimal("122.5555")
+
+
+# Failures raise, with no summary
+
+
+@pytest.mark.parametrize(
+    "listed",
+    [
+        pytest.param(marked(False, False, False), id="none"),
+        pytest.param(marked(True, True, False), id="two"),
+    ],
+)
+def test_an_undeterminable_default_raises_with_no_portfolio_or_dividend_request(
+    client: Client, http: HttpMock, listed: list[dict[str, Any]]
+):
+    answer_listing(http, listed)
+
+    with pytest.raises(DefaultAccountError):
+        client.build_user_profile()
+
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [
+        pytest.param("", ValueError, id="empty"),
+        pytest.param("../orders", ValueError, id="path"),
+        pytest.param(12345, TypeError, id="int"),
+    ],
+)
+def test_a_refused_number_raises_and_sends_nothing(
+    client: Client, http: HttpMock, value: Any, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^account_number must be "):
+        client.build_user_profile(account_number=value)
+
+    assert http.calls == []
+
+
+def test_a_failed_account_request_raises(client: Client, http: HttpMock):
+    http.get(f"{ACCOUNTS}{SECOND}/", status=404, json={"detail": "Not found."})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client.build_user_profile(account_number=SECOND)
+
+    assert raised.value.status == 404
+    assert sent(http) == [get(f"{ACCOUNTS}{SECOND}/")]
+
+
+def test_a_failed_portfolio_request_raises_with_no_dividend_request(client: Client, http: HttpMock):
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, status=500, json={})
+
+    with pytest.raises(RequestRefusedError):
+        client.build_user_profile()
+
+    assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST)]
+
+
+def test_a_failed_dividend_request_raises(client: Client, http: HttpMock):
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    http.get(DIVIDENDS, status=500, json={})
+
+    with pytest.raises(RequestRefusedError):
+        client.build_user_profile()
+
+    assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST), DIVIDENDS_REQUEST]

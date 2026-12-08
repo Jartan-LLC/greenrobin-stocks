@@ -1,0 +1,17 @@
+{
+  "url": "https://api.robinhood.com/user/",
+  "id": "facade15-0000-4000-8000-000000000001",
+  "id_info": "https://api.robinhood.com/user/id/",
+  "username": "xxxxxx",
+  "email": "user@example.com",
+  "email_verified": true,
+  "first_name": "xxxxxxxx",
+  "last_name": "xxxxxx",
+  "origin": {
+    "locality": "xx"
+  },
+  "profile_name": "xxxxxx",
+  "created_at": "2026-01-02T03:04:05.000000-04:00",
+  "has_mononym": null,
+  "moderation_removed": false
+}

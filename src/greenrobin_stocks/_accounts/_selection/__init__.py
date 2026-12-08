@@ -1,0 +1,60 @@
+"""Account listing and the default account, and the selection other areas share.
+
+This sub-package holds ``get_all_accounts``, ``load_account_profile`` and
+``load_portfolio_profile`` on ``SyncMethods`` and ``AsyncMethods``, the ``Account``,
+``AccountCashBalance``, ``AccountMarginBalance`` and ``Portfolio`` models, and
+``DefaultAccountError``. It also holds, package-private, the account-selection routines
+the other sub-packages and slots call.
+
+``_records``, ``_holdings`` and ``_history`` import those routines from here; every other slot
+imports the ones it calls from ``greenrobin_stocks._accounts``, which re-imports only those.
+Only the classes in ``__all__`` are exported from the package.
+"""
+
+# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
+# read as an explicit re-export.
+
+from greenrobin_stocks._accounts._selection.errors import (
+    DefaultAccountError as DefaultAccountError,
+)
+from greenrobin_stocks._accounts._selection.methods import AsyncMethods as AsyncMethods
+from greenrobin_stocks._accounts._selection.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._accounts._selection.models import Account as Account
+from greenrobin_stocks._accounts._selection.models import (
+    AccountCashBalance as AccountCashBalance,
+)
+from greenrobin_stocks._accounts._selection.models import (
+    AccountMarginBalance as AccountMarginBalance,
+)
+from greenrobin_stocks._accounts._selection.models import Portfolio as Portfolio
+from greenrobin_stocks._accounts._selection.operations import choose_account as choose_account
+from greenrobin_stocks._accounts._selection.operations import (
+    list_account_entries as list_account_entries,
+)
+from greenrobin_stocks._accounts._selection.operations import list_accounts as list_accounts
+from greenrobin_stocks._accounts._selection.operations import read_account as read_account
+from greenrobin_stocks._accounts._selection.operations import read_portfolio as read_portfolio
+from greenrobin_stocks._accounts._selection.operations import (
+    resolve_account as resolve_account,
+)
+from greenrobin_stocks._accounts._selection.operations import (
+    resolve_account_number as resolve_account_number,
+)
+from greenrobin_stocks._accounts._selection.rules import (
+    account_number_of as account_number_of,
+)
+from greenrobin_stocks._accounts._selection.rules import (
+    check_account_number as check_account_number,
+)
+from greenrobin_stocks._accounts._selection.rules import default_account as default_account
+
+# Ordered, not sorted: the models, then the exception.
+__all__: list[str] = [  # noqa: RUF022
+    "Account",
+    "AccountCashBalance",
+    "AccountMarginBalance",
+    "Portfolio",
+    "DefaultAccountError",
+]
+
+CLIENT_DOC = ""

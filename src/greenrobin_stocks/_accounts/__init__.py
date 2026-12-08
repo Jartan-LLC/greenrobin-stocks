@@ -1,7 +1,7 @@
 """The accounts package: profiles, positions, portfolio, holdings and the other account reads.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition
+The accounts area adds to ``Client``, ``AsyncClient`` and the package exports from this
+package only. It fills the five names every slot has, which the composition
 (``_clients.py``) and the package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
@@ -13,27 +13,109 @@ only. It fills the five names every slot has, which the composition
 - ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
+
+The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
+``CLIENT_DOC``: ``_selection`` (account listing and the default account), ``_records``
+(account records), ``_holdings`` (holdings) and ``_history`` (portfolio history). This
+module is their only composition: the mixins derive from the sub-packages' in that order,
+``__all__`` merges theirs and ``CLIENT_DOC`` joins theirs in the same order. At import, a
+member two sub-packages define, or one defines beside the core base, and a class two of
+them export, fail naming it.
+
+Other slots import the account selection from here, where it is re-imported from
+``_selection``. The sub-packages import it from ``greenrobin_stocks._accounts._selection``
+instead, since this module imports them.
 """
 
-from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+from greenrobin_stocks._accounts import _history, _holdings, _records, _selection
+
+# Each sub-package's exports, through these star imports (F403) and the merges below:
+# static forms a type checker reads.
+from greenrobin_stocks._accounts._history import *  # noqa: F403
+from greenrobin_stocks._accounts._holdings import *  # noqa: F403
+from greenrobin_stocks._accounts._records import *  # noqa: F403
+from greenrobin_stocks._accounts._selection import *  # noqa: F403
+
+# The package-private names are re-imported with a redundant alias, the form type checkers
+# and ruff's F401 read as an explicit re-export.
+from greenrobin_stocks._accounts._selection import (
+    check_account_number as check_account_number,
+)
+from greenrobin_stocks._accounts._selection import (
+    list_account_entries as list_account_entries,
+)
+from greenrobin_stocks._accounts._selection import (
+    resolve_account as resolve_account,
+)
+from greenrobin_stocks._core import (
+    AsyncCore,
+    ClientState,
+    SyncCore,
+    check_exports,
+    check_members,
+)
 
 __all__: list[str] = []
+__all__ += _selection.__all__
+__all__ += _records.__all__
+__all__ += _holdings.__all__
+__all__ += _history.__all__
 
 # Added to both clients' docstrings, in slot order.
-CLIENT_DOC = ""
+CLIENT_DOC = "\n\n".join(
+    doc
+    for doc in (
+        _selection.CLIENT_DOC,
+        _records.CLIENT_DOC,
+        _holdings.CLIENT_DOC,
+        _history.CLIENT_DOC,
+    )
+    if doc
+)
 
 
-class SyncMethods(SyncCore):
+class SyncMethods(
+    _selection.SyncMethods, _records.SyncMethods, _holdings.SyncMethods, _history.SyncMethods
+):
     """The account methods on ``Client``."""
 
 
-class AsyncMethods(AsyncCore):
+class AsyncMethods(
+    _selection.AsyncMethods, _records.AsyncMethods, _holdings.AsyncMethods, _history.AsyncMethods
+):
     """The account methods on ``AsyncClient``, as coroutines."""
 
 
 def construct(state: ClientState) -> None:
     """Set up this slot's part of a new client; its constructor calls this once.
 
+    The slot keeps no state, so there is nothing to set up.
+
     Args:
         state: The new client's state.
     """
+
+
+check_members(
+    SyncMethods,
+    SyncCore,
+    [
+        _selection.SyncMethods,
+        _records.SyncMethods,
+        _holdings.SyncMethods,
+        _history.SyncMethods,
+    ],
+)
+check_members(
+    AsyncMethods,
+    AsyncCore,
+    [
+        _selection.AsyncMethods,
+        _records.AsyncMethods,
+        _holdings.AsyncMethods,
+        _history.AsyncMethods,
+    ],
+)
+check_exports(
+    (sub.__name__, vars(sub), sub.__all__) for sub in (_selection, _records, _holdings, _history)
+)

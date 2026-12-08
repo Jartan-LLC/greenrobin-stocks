@@ -1,0 +1,101 @@
+"""The holding model: one position with its instrument, market values and dividends."""
+
+import inspect
+from decimal import Decimal
+
+from greenrobin_stocks._models.base import Model, id_field, number_field, text_field
+
+# The values a holding lacks, written once into ``Holding``'s docstring and the holdings
+# methods' by ``write_absent_values``, so ``help()`` on each shows the rule whole.
+ABSENT_VALUES = """\
+An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
+``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with no
+symbol or one whose quote names another instrument, as when another stock takes a
+delisted stock's ticker. A holding whose quote has no trade price or no instrument id, or
+whose quote Robinhood reports unknown, lacks the same values but ``pe_ratio``.
+``percentage`` is absent from every holding of an account whose ``cash``,
+``uncleared_deposits`` or portfolio ``equity`` is absent, or whose total equity less cash
+is ``0``. ``percent_change`` is absent from a holding whose ``average_buy_price`` is
+``0``, and ``intraday_percent_change`` from one whose average price paid today is ``0``.
+Sums, differences and products are exact; ``percent_change``, ``intraday_percent_change``
+and ``percentage`` are rounded to 28 significant digits."""
+
+
+def write_absent_values(owner: object) -> None:
+    """Write ``ABSENT_VALUES`` into the ``{absent_values}`` placeholder of ``owner``'s docstring.
+
+    The docstring is dedented first, so the rule's lines, which carry no indent, line up
+    with the static text on every Python version (3.13 and later dedent docstrings when
+    compiling).
+
+    Args:
+        owner: A class or function whose docstring holds the placeholder.
+    """
+    if owner.__doc__ is not None:
+        owner.__doc__ = inspect.cleandoc(owner.__doc__).format(absent_values=ABSENT_VALUES)
+
+
+class Holding(Model):
+    """One holding of one account: a position joined with its instrument and market data.
+
+    The library computes it, from the position, its instrument, its quote and
+    fundamentals, and its own account's portfolio and cash. Its ``.raw`` holds the
+    holding's values under the field names below, numbers as written decimal strings, and
+    no key for an absent value. Every field may be ``None``.
+
+    {absent_values}
+
+    Attributes:
+        symbol: The stock's ticker, as the position or its instrument gives it; ``None``
+            when neither gives one that isn't blank and holds no comma, and the holding is
+            keyed by its instrument id.
+        account_number: The number of the account the holding belongs to, as the
+            account's record gives it.
+        instrument_state: The instrument's state, such as ``"active"`` or ``"unlisted"``;
+            ``"inactive"`` for a delisted stock.
+        name: The instrument's short name, else its full name.
+        type: The instrument's kind, such as ``"stock"``.
+        id: The instrument's id, lower-cased: the key of a holding keyed by its id.
+        quantity: The shares held.
+        average_buy_price: The average price paid per share.
+        price: The latest price, by ``get_latest_price``'s rule with its defaults.
+        equity: The holding's value: ``quantity`` times ``price``.
+        equity_change: The gain or loss: ``equity`` less ``quantity`` times
+            ``average_buy_price``.
+        percent_change: The price change against ``average_buy_price``, in percent;
+            ``None`` when ``average_buy_price`` is ``0``.
+        intraday_percent_change: The price change against the average price paid today,
+            in percent; ``None`` when that price is ``0``.
+        percentage: The holding's ``equity`` as a percentage of its account's total equity
+            less cash. Total equity is the larger of the portfolio's ``equity`` and
+            ``extended_hours_equity``; cash is the account's ``cash`` plus its
+            ``uncleared_deposits``.
+        pe_ratio: The price-to-earnings ratio, from the fundamentals.
+        dividend_rate: The rate of the stock's first dividend in its account, in the order
+            Robinhood lists the account's dividends, whatever its state.
+        total_dividend: The amount of that same dividend.
+        amount_paid_to_date: The exact sum of the stock's paid and reinvested dividends
+            in its account.
+    """
+
+    symbol: str | None = text_field()
+    account_number: str | None = text_field()
+    instrument_state: str | None = text_field()
+    name: str | None = text_field()
+    type: str | None = text_field()
+    id: str | None = id_field()
+    quantity: Decimal | None = number_field()
+    average_buy_price: Decimal | None = number_field()
+    price: Decimal | None = number_field()
+    equity: Decimal | None = number_field()
+    equity_change: Decimal | None = number_field()
+    percent_change: Decimal | None = number_field()
+    intraday_percent_change: Decimal | None = number_field()
+    percentage: Decimal | None = number_field()
+    pe_ratio: Decimal | None = number_field()
+    dividend_rate: Decimal | None = number_field()
+    total_dividend: Decimal | None = number_field()
+    amount_paid_to_date: Decimal | None = number_field()
+
+
+write_absent_values(Holding)

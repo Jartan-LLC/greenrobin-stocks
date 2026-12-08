@@ -1,0 +1,336 @@
+"""Every request failure raises for the whole call, and the input guards' refusals.
+
+A failure at any step reaches the caller as the request path's exception, with nothing
+returned and no request after the failing one. Every case runs on both clients.
+"""
+
+from decimal import Decimal
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    DefaultAccountError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
+from greenrobin_stocks._accounts._holdings import figures
+from tests.accounts.holdings.support import (
+    ACCOUNTS,
+    DIVIDENDS,
+    FUNDAMENTALS,
+    INSTRUMENTS,
+    LISTING,
+    LISTING_QUERY,
+    POSITIONS,
+    QUOTES,
+    A,
+    B,
+    C,
+    account,
+    account_url,
+    accounts,
+    answer_dividends,
+    answer_fundamentals,
+    answer_instruments,
+    answer_listing,
+    answer_portfolio,
+    answer_positions,
+    answer_quotes,
+    by_state,
+    dividend,
+    edited,
+    fundamentals_for,
+    ids_query,
+    link,
+    marked,
+    page,
+    portfolio,
+    portfolio_url,
+    position,
+    positions,
+    positions_query,
+    positions_reads,
+    quote_for,
+    sent,
+    symbols_query,
+)
+from tests.conftest import HttpMock
+from tests.request.leak_check import leak_check
+
+pytestmark = pytest.mark.unit
+
+RECORDS = [by_state("active")[0], by_state("unlisted")[0], by_state("inactive")[0]]
+FAILURES = [
+    pytest.param(
+        {"status": 500, "json": {"detail": "server error"}}, RequestRefusedError, id="500"
+    ),
+    pytest.param({"status": 400, "json": {"detail": "bad request"}}, RequestRefusedError, id="400"),
+    pytest.param({"body": httpx2.ReadTimeout("timed out")}, RequestTimeoutError, id="timeout"),
+    pytest.param({"status": 200, "body": "not json"}, UnexpectedResponseError, id="malformed"),
+]
+# Each step of ``build_holdings(with_dividends=True)`` over ``RECORDS``, and its URL.
+STEPS = {
+    "listing": ACCOUNTS,
+    "positions": POSITIONS,
+    "positions page 2": POSITIONS,
+    "portfolio": portfolio_url(A),
+    "instruments": INSTRUMENTS,
+    "quotes": QUOTES,
+    "fundamentals": FUNDAMENTALS,
+    "dividends": DIVIDENDS,
+}
+
+
+def answer_failing(http: HttpMock, failing: str, reply: dict[str, Any]) -> None:
+    """Register every step's answer, the ``failing`` step's being ``reply``."""
+    held = positions(RECORDS)
+    query = positions_query(A)
+    symbols = symbols_query(record["symbol"] for record in RECORDS[:2])
+    answers: dict[str, tuple[str, dict[str, str], dict[str, Any]]] = {
+        "listing": (ACCOUNTS, LISTING_QUERY, {"json": page(accounts())}),
+        "positions": (POSITIONS, query, {"json": page(held[:2], link(POSITIONS, **query))}),
+        "positions page 2": (POSITIONS, {**query, "cursor": "page2"}, {"json": page(held[2:])}),
+        "portfolio": (portfolio_url(A), {}, {"json": portfolio(A)}),
+        "instruments": (
+            INSTRUMENTS,
+            ids_query(record["id"] for record in RECORDS),
+            {"json": page([*RECORDS[:2], None])},
+        ),
+        "quotes": (QUOTES, symbols, {"json": page([quote_for(record) for record in RECORDS[:2]])}),
+        "fundamentals": (
+            FUNDAMENTALS,
+            symbols,
+            {"json": page([fundamentals_for(record) for record in RECORDS[:2]])},
+        ),
+        "dividends": (DIVIDENDS, {}, {"json": page([])}),
+    }
+    for step, (url, step_query, answer) in answers.items():
+        http.get(url, query=step_query, **(reply if step == failing else answer))
+
+
+# A failure at each step raises, returns nothing, and is the last request
+
+
+@pytest.mark.parametrize(("reply", "error"), FAILURES)
+@pytest.mark.parametrize("step", list(STEPS))
+def test_a_failure_at_each_step_raises_with_nothing_after(
+    client: Client, http: HttpMock, step: str, reply: dict[str, Any], error: type[Exception]
+):
+    answer_failing(http, step, reply)
+
+    with pytest.raises(error):
+        client.build_holdings(with_dividends=True)
+
+    assert sent(http)[-1][1] == STEPS[step]
+    assert len(sent(http)) == list(STEPS).index(step) + 1
+
+
+@pytest.mark.parametrize(("reply", "error"), FAILURES)
+def test_a_failed_account_record_raises_with_nothing_after(
+    client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
+):
+    http.get(account_url(A), query={}, **reply)
+
+    with pytest.raises(error):
+        client.build_holdings(account_number=A)
+
+    assert sent(http) == [("GET", account_url(A), {})]
+
+
+def test_a_quotes_answer_of_another_length_raises_and_is_not_absorbed(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions(RECORDS))
+    answer_portfolio(http, A)
+    answer_instruments(http, RECORDS)
+    answer_quotes(http, RECORDS, [quote_for(RECORDS[0])])
+
+    with pytest.raises(UnexpectedResponseError):
+        client.build_holdings()
+
+    assert sent(http)[-1][1] == QUOTES
+
+
+# An undeterminable default, or a refused number
+
+
+@pytest.mark.parametrize(
+    "markers", [(False, False, False), (True, True, False)], ids=["none", "two"]
+)
+def test_an_undeterminable_default_raises_after_the_listing_only(
+    client: Client, http: HttpMock, markers: tuple[bool, ...]
+):
+    answer_listing(http, marked(*markers))
+
+    with pytest.raises(DefaultAccountError):
+        client.build_holdings()
+
+    assert sent(http) == [LISTING]
+
+
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [
+        pytest.param("", ValueError, id="empty"),
+        pytest.param("../orders", ValueError, id="path"),
+        pytest.param("AB 12", ValueError, id="space"),
+        pytest.param(12345, TypeError, id="int"),
+    ],
+)
+def test_a_refused_number_raises_and_sends_nothing(
+    client: Client, http: HttpMock, value: object, error: type[Exception]
+):
+    with pytest.raises(error, match="account_number"):
+        client.build_holdings(account_number=value)  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+# The default is resolved once; every figure is that account's
+
+
+def test_a_marker_moved_mid_call_changes_nothing_the_call_uses(client: Client, http: HttpMock):
+    record = by_state("active")[0]
+    answer_listing(http, accounts())
+    answer_listing(http, marked(False, True, False))
+    answer_positions(http, A, positions([record], A))
+    answer_portfolio(http, A, portfolio(A, equity="1000.00", extended_hours_equity=None))
+    answer_instruments(http, [record])
+    answer_quotes(http, [record])
+    answer_fundamentals(http, [record])
+    answer_dividends(http, [dividend(record, A, amount="0.10"), dividend(record, B, amount="9.00")])
+
+    [holding] = client.build_holdings(with_dividends=True).values()
+
+    assert [request for request in sent(http) if request[1] == ACCOUNTS] == [LISTING]
+    assert positions_reads(A)[0] in sent(http)
+    assert ("GET", portfolio_url(A), {}) in sent(http)
+    assert holding.account_number == A
+    first = account(A)
+    expected = figures.percentage(
+        holding.quantity,
+        holding.price,
+        Decimal("1000.00"),
+        Decimal(first["cash"]) + Decimal(first["uncleared_deposits"]),
+    )
+    assert expected is not None
+    assert holding.percentage == expected
+    assert holding.amount_paid_to_date == Decimal("0.10")
+
+
+# A failed positions or portfolio read of one account raises for every account
+
+
+@pytest.mark.parametrize("failing", ["positions", "portfolio"])
+def test_a_failed_read_of_one_account_raises_for_the_whole_call(
+    client: Client, http: HttpMock, failing: str
+):
+    record = by_state("active")[0]
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions([record], A))
+    if failing == "positions":
+        http.get(POSITIONS, query=positions_query(B), status=500, json={})
+    else:
+        answer_positions(http, B, [])
+        answer_positions(http, C, [])
+        http.get(portfolio_url(A), query={}, status=500, json={})
+
+    with pytest.raises(RequestRefusedError):
+        client.build_all_holdings()
+
+    assert sent(http)[-1][1] == (POSITIONS if failing == "positions" else portfolio_url(A))
+
+
+# The two input guards
+
+
+def test_a_listed_account_without_a_number_raises_before_its_positions_read(
+    client: Client, http: HttpMock
+):
+    first, second, third = accounts()
+    answer_listing(http, [first, edited(second, account_number=None), third])
+    answer_positions(http, A, positions([by_state("active")[0]], A))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_all_holdings()
+
+    assert str(raised.value) == "Account.account_number: expected a string"
+    assert raised.value.__cause__ is None
+    assert raised.value.__context__ is None
+    assert sent(http) == [LISTING, *positions_reads(A)]
+
+
+# Strings a listing could hold for an account's number, each failing the account-number rule.
+UNUSABLE_LISTED_NUMBERS = [
+    pytest.param("800000001?x=1", id="query"),
+    pytest.param("../orders", id="path"),
+    pytest.param("AB 12", id="space"),
+]
+UNUSABLE_LISTED_NUMBER = "Account.account_number: expected a string of ASCII letters and digits"
+
+
+@pytest.mark.parametrize("number", UNUSABLE_LISTED_NUMBERS)
+def test_a_default_number_failing_the_rule_raises_before_any_further_request(
+    client: Client, http: HttpMock, number: str
+):
+    first, second, third = accounts()
+    answer_listing(http, [edited(first, account_number=number), second, third])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_holdings()
+
+    assert str(raised.value) == UNUSABLE_LISTED_NUMBER
+    assert raised.value.__context__ is None
+    assert sent(http) == [LISTING]
+
+
+@pytest.mark.parametrize("number", UNUSABLE_LISTED_NUMBERS)
+def test_a_listed_number_failing_the_rule_raises_before_its_positions_read(
+    client: Client, http: HttpMock, number: str
+):
+    first, second, third = accounts()
+    answer_listing(http, [first, edited(second, account_number=number), third])
+    answer_positions(http, A, positions([by_state("active")[0]], A))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_all_holdings()
+
+    assert str(raised.value) == UNUSABLE_LISTED_NUMBER
+    assert raised.value.__context__ is None
+    assert sent(http) == [LISTING, *positions_reads(A)]
+
+
+@pytest.mark.parametrize("method", ["build_holdings", "build_all_holdings"])
+def test_a_position_without_an_instrument_id_raises_before_any_further_request(
+    client: Client, http: HttpMock, method: str
+):
+    record = by_state("active")[0]
+    answer_listing(http, accounts())
+    answer_positions(http, A, [position(record, A, instrument_id=None)])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        getattr(client, method)()
+
+    assert str(raised.value) == "StockPosition.instrument_id: expected a hyphenated UUID"
+    assert raised.value.__context__ is None
+    assert sent(http) == [LISTING, *positions_reads(A)]
+
+
+# The guards' messages carry no account number
+
+
+def test_the_number_guard_leaks_no_account_number(client: Client, http: HttpMock):
+    first, second, third = accounts()
+    answer_listing(http, [first, edited(second, account_number=None), third])
+    answer_positions(http, A, positions([by_state("active")[0]], A))
+
+    with pytest.raises(UnreadableFieldError), leak_check(A, C):
+        client.build_all_holdings()
+
+    assert sent(http) == [LISTING, *positions_reads(A)]

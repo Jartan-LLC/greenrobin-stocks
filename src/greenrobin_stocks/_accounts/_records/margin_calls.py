@@ -1,0 +1,40 @@
+"""Margin calls as response models, and the routine that reads every page of them."""
+
+from greenrobin_stocks._accounts._records.urls import MARGIN_CALLS
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_symbol
+from greenrobin_stocks._models.base import Model, build
+from greenrobin_stocks._request import paginate
+
+
+class MarginCall(Model):
+    """One margin call, as Robinhood's margin-call list gives it.
+
+    It declares no field; read its data from ``.raw``.
+    """
+
+
+def read_margin_calls(state: ClientState, symbol: str | None) -> Routine[list[MarginCall]]:
+    """Read every margin call, of every account, or those of one stock, every page.
+
+    Args:
+        state: The client's state.
+        symbol: The stock's symbol, trimmed and upper-cased and looked up once before the
+            margin calls are read; ``None`` for every stock.
+
+    Returns:
+        Every page's margin calls, in order.
+
+    Raises:
+        TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+        ValueError: ``symbol`` is empty after trimming; nothing is sent.
+        UnknownSymbolError: Robinhood doesn't know the symbol; no margin-call request is
+            sent.
+        UnreadableFieldError: A margin call isn't an object.
+    """
+    params = None
+    if symbol is not None:
+        instrument_id = yield from instrument_id_for_symbol(state, normalize_symbol(symbol))
+        params = {"equity_instrument_id": instrument_id}
+    entries = yield from paginate(state, MARGIN_CALLS, params=params)
+    return [build(MarginCall, entry) for entry in entries]

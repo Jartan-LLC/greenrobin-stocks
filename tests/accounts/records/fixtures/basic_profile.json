@@ -1,0 +1,16 @@
+{
+  "user": "xxxxxxxxxxxxxxxxxxxxxxx",
+  "address": "1111 XXXXXXXX XX",
+  "city": "xxxxxxxxxx",
+  "state": "xx",
+  "zipcode": "12222",
+  "phone_number": "12222222222",
+  "marital_status": "xxxxxx",
+  "date_of_birth": "2026-01-02",
+  "citizenship": "xx",
+  "country_of_residence": "xx",
+  "number_dependents": 1,
+  "signup_as_rhs": true,
+  "tax_id_ssn": "",
+  "updated_at": "2026-01-02T03:04:05.000000Z"
+}

@@ -1,0 +1,20 @@
+{
+  "user": "xxxxxxxxxxxxxxxxxxxxxxx",
+  "total_net_worth": "1_11111",
+  "annual_income": "1_11111",
+  "source_of_funds": "xxxxxxxxxxxxxxxxxxxxxxx",
+  "investment_objective": "xxxxxxxxxxxxxxxxxxxxxxx",
+  "investment_experience": "xxxxxxxxxxxxxxxxxxxxxx",
+  "liquid_net_worth": "1_11111",
+  "risk_tolerance": "xxxxxxxxxxxxxxxxxx",
+  "tax_bracket": "11_XXX",
+  "time_horizon": "xxxxxxxxxxxxxxxxxx",
+  "liquidity_needs": "xxxxxxxxxxxxxxxxxxxxxxx",
+  "investment_experience_collected": true,
+  "suitability_verified": false,
+  "option_trading_experience": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "professional_trader": false,
+  "understand_option_spreads": false,
+  "interested_in_options": null,
+  "updated_at": "2026-01-02T03:04:05.000000Z"
+}
