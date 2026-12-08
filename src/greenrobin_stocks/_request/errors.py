@@ -1,4 +1,4 @@
-"""The exceptions a request to Robinhood raises when it fails."""
+"""The exceptions a request to Robinhood raises when it fails, or its answer lacks a field."""
 
 from collections.abc import Sequence
 from typing import ClassVar
@@ -122,10 +122,47 @@ class UnexpectedResponseError(RequestFailedError):
     or back to a page already read, and a reply to an order's or a cancel's POST that can't
     be read as an order, which Robinhood may have acted on; ``status`` and ``body`` hold that
     answer. Raised also, with no status or body, for an answer whose content encoding can't
-    be decoded.
+    be decoded. When an answer isn't the shape the call reads, such as a batched answer whose
+    results don't match the values sent, ``status`` is ``None`` and ``body`` holds the answer
+    or the records read from it.
     """
 
     _phrase: ClassVar[str] = "Unexpected answer"
+
+
+class IncompleteResponseError(GreenrobinStocksError):
+    """A record in Robinhood's answer lacks a field the call needs.
+
+    Raised for a missing field the call needs, such as a name, symbol, id, instrument or
+    price, in an answer that otherwise has the shape the call reads; an answer of another
+    shape, such as one without its ``results`` list or a list that doesn't match the values
+    sent, raises ``UnexpectedResponseError``. It isn't a ``RequestFailedError``: the request
+    succeeded, and the exception has no method, URL, status or body. The message names the
+    field and what was asked about, never a value from the answer.
+
+    Example:
+        >>> from greenrobin_stocks import IncompleteResponseError
+        >>> str(IncompleteResponseError("name", subject="AAPL"))
+        "Robinhood's answer for 'AAPL' has no name"
+        >>> str(IncompleteResponseError("id"))
+        "Robinhood's answer has no id"
+
+    Attributes:
+        field: The missing field, such as ``"name"`` or ``"id"``.
+        subject: The symbol, URL or market asked about, or ``None`` when there is none.
+    """
+
+    def __init__(self, field: str, *, subject: str | None = None) -> None:
+        """Build the exception for the missing ``field``.
+
+        Args:
+            field: The missing field or link name.
+            subject: The symbol, URL or market asked about, if one.
+        """
+        self.field = field
+        self.subject = subject
+        about = "" if subject is None else f" for {subject!r}"
+        super().__init__(f"Robinhood's answer{about} has no {field}")
 
 
 class RequestTimeoutError(RequestFailedError):

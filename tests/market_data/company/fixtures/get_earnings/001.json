@@ -1,0 +1,168 @@
+{
+  "results": [
+    {
+      "symbol": "AAPL",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "year": 1,
+      "quarter": 1,
+      "eps": {
+        "estimate": "1.555555",
+        "actual": "1.555555"
+      },
+      "report": {
+        "date": "2026-01-02",
+        "time": "2026-01-02T03:04:05Z",
+        "timing": "xx",
+        "verified": true
+      },
+      "call": {
+        "datetime": "2026-01-02T03:04:05Z",
+        "broadcast_url": null,
+        "replay_url": "http://mmm.wallstreethorizon.com/xxxxx?u=122222"
+      }
+    },
+    {
+      "symbol": "AAPL",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "year": 1,
+      "quarter": 1,
+      "eps": {
+        "estimate": "1.555555",
+        "actual": "1.555555"
+      },
+      "report": {
+        "date": "2026-01-02",
+        "time": "2026-01-02T03:04:05Z",
+        "timing": "xx",
+        "verified": true
+      },
+      "call": {
+        "datetime": "2026-01-02T03:04:05Z",
+        "broadcast_url": null,
+        "replay_url": "http://mmm.wallstreethorizon.com/xxxxx?u=122222"
+      }
+    },
+    {
+      "symbol": "AAPL",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "year": 1,
+      "quarter": 1,
+      "eps": {
+        "estimate": "1.555555",
+        "actual": "1.555555"
+      },
+      "report": {
+        "date": "2026-01-02",
+        "time": "2026-01-02T03:04:05Z",
+        "timing": "xx",
+        "verified": true
+      },
+      "call": {
+        "datetime": "2026-01-02T03:04:05Z",
+        "broadcast_url": null,
+        "replay_url": "http://mmm.wallstreethorizon.com/xxxxx?u=122222"
+      }
+    },
+    {
+      "symbol": "AAPL",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "year": 1,
+      "quarter": 1,
+      "eps": {
+        "estimate": "1.555555",
+        "actual": "1.555555"
+      },
+      "report": {
+        "date": "2026-01-02",
+        "time": "2026-01-02T03:04:05Z",
+        "timing": "xx",
+        "verified": true
+      },
+      "call": {
+        "datetime": "2026-01-02T03:04:05Z",
+        "broadcast_url": null,
+        "replay_url": "http://mmm.wallstreethorizon.com/xxxxx?u=122222"
+      }
+    },
+    {
+      "symbol": "AAPL",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "year": 1,
+      "quarter": 1,
+      "eps": {
+        "estimate": "1.555555",
+        "actual": "1.555555"
+      },
+      "report": {
+        "date": "2026-01-02",
+        "time": "2026-01-02T03:04:05Z",
+        "timing": "xx",
+        "verified": true
+      },
+      "call": {
+        "datetime": "2026-01-02T03:04:05Z",
+        "broadcast_url": null,
+        "replay_url": "http://mmm.wallstreethorizon.com/xxxxx?u=122222"
+      }
+    },
+    {
+      "symbol": "AAPL",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "year": 1,
+      "quarter": 1,
+      "eps": {
+        "estimate": "1.555555",
+        "actual": "1.555555"
+      },
+      "report": {
+        "date": "2026-01-02",
+        "time": "2026-01-02T03:04:05Z",
+        "timing": "xx",
+        "verified": true
+      },
+      "call": {
+        "datetime": "2026-01-02T03:04:05Z",
+        "broadcast_url": null,
+        "replay_url": "http://mmm.wallstreethorizon.com/xxxxx?u=122222"
+      }
+    },
+    {
+      "symbol": "AAPL",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "year": 1,
+      "quarter": 1,
+      "eps": {
+        "estimate": "1.555555",
+        "actual": "1.555555"
+      },
+      "report": {
+        "date": "2026-01-02",
+        "time": "2026-01-02T03:04:05Z",
+        "timing": "xx",
+        "verified": true
+      },
+      "call": {
+        "datetime": "2026-01-02T03:04:05Z",
+        "broadcast_url": null,
+        "replay_url": "http://mmm.wallstreethorizon.com/xxxxx?u=122222"
+      }
+    },
+    {
+      "symbol": "AAPL",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "year": 1,
+      "quarter": 1,
+      "eps": {
+        "estimate": "1.555555",
+        "actual": null
+      },
+      "report": {
+        "date": "2026-01-02",
+        "time": "2026-01-02T03:04:05Z",
+        "timing": "xx",
+        "verified": false
+      },
+      "call": null
+    }
+  ]
+}

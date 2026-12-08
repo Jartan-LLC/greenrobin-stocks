@@ -1,0 +1,72 @@
+"""The one-symbol company reads: ratings, option events, earnings, news and splits.
+
+Ratings, events and splits are read by instrument id, so each looks the symbol up first,
+and that lookup raises for an unknown symbol. Robinhood answers earnings and news for a
+symbol it doesn't know with nothing, as for a stock with nothing to report, so an empty
+answer is followed by one lookup to tell the two apart. Request failures reach the caller
+unchanged.
+"""
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._market_data._company.models import (
+    Earnings,
+    NewsArticle,
+    OptionEvent,
+    RatingOverview,
+    Split,
+)
+from greenrobin_stocks._market_data._company.urls import (
+    EARNINGS,
+    EVENTS,
+    news_url,
+    ratings_url,
+    splits_url,
+)
+from greenrobin_stocks._market_data._lookups import (
+    instrument_for_symbol,
+    instrument_id_for_symbol,
+    normalize_symbol,
+)
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._request import paginate, request
+
+
+def ratings(state: ClientState, symbol: str) -> Routine[RatingOverview]:
+    """``get_ratings``: the instrument id, then its ratings."""
+    instrument_id = yield from instrument_id_for_symbol(state, symbol)
+    answer = yield from request(state, "GET", ratings_url(instrument_id))
+    return build(RatingOverview, answer)
+
+
+def events(state: ClientState, symbol: str) -> Routine[list[OptionEvent]]:
+    """``get_events``: the instrument id, then every page of its option events."""
+    instrument_id = yield from instrument_id_for_symbol(state, symbol)
+    items = yield from paginate(state, EVENTS, params={"equity_instrument_id": instrument_id})
+    return [build(OptionEvent, item) for item in items]
+
+
+def splits(state: ClientState, symbol: str) -> Routine[list[Split]]:
+    """``get_splits``: the instrument id, then every page of its splits."""
+    instrument_id = yield from instrument_id_for_symbol(state, symbol)
+    items = yield from paginate(state, splits_url(instrument_id))
+    return [build(Split, item) for item in items]
+
+
+def earnings(state: ClientState, symbol: str) -> Routine[list[Earnings]]:
+    """``get_earnings``: every page; an empty answer is checked with one lookup."""
+    sent = normalize_symbol(symbol)
+    items = yield from paginate(state, EARNINGS, params={"symbol": sent})
+    records = [build(Earnings, item) for item in items]
+    if not records:
+        yield from instrument_for_symbol(state, sent)
+    return records
+
+
+def news(state: ClientState, symbol: str) -> Routine[list[NewsArticle]]:
+    """``get_news``: every page; an empty answer is checked with one lookup."""
+    sent = normalize_symbol(symbol)
+    items = yield from paginate(state, news_url(sent))
+    records = [build(NewsArticle, item) for item in items]
+    if not records:
+        yield from instrument_for_symbol(state, sent)
+    return records

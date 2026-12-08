@@ -18,8 +18,9 @@ from greenrobin_stocks import (
     CryptoCurrency,
     CurrencyPair,
     GreenrobinStocksError,
+    IncompleteResponseError,
+    RequestFailedError,
     RequestRefusedError,
-    UnexpectedResponseError,
     UnknownCryptoPairError,
     UnreadableFieldError,
 )
@@ -244,17 +245,31 @@ def test_a_pair_without_an_asset_currency_matches_no_symbol(client: Client, http
         client.get_crypto_info("DOGE")
 
 
-def test_a_matched_pair_without_an_id_raises(client: Client, http: HttpMock):
+@pytest.mark.parametrize(
+    "lookup",
+    [
+        pytest.param(on_symbol(lambda c, s: c.get_crypto_id(s)), id="get_crypto_id"),
+        pytest.param(on_symbol(lambda c, s: c.get_crypto_quote(s)), id="get_crypto_quote"),
+        pytest.param(
+            on_symbol(lambda c, s: c.get_crypto_historicals(s)), id="get_crypto_historicals"
+        ),
+    ],
+)
+def test_a_matched_pair_without_an_id_raises_incomplete_response_error(
+    client: Client, http: HttpMock, lookup: Callable[[Client, str], object]
+):
     without_id = pair("DOGE", DOGE_PAIR_ID)
     del without_id["id"]
     http.get(PAIRS_URL, query={}, json=pairs_page(without_id))
 
-    with pytest.raises(UnexpectedResponseError) as raised:
-        client.get_crypto_id("DOGE")
+    with pytest.raises(IncompleteResponseError) as raised:
+        lookup(client, "DOGE")
 
     error = raised.value
-    assert str(error) == f"Unexpected answer: GET {PAIRS_URL}: pair has no id"
-    assert error.body == without_id
+    assert not isinstance(error, RequestFailedError)
+    assert (error.field, error.subject) == ("id", "DOGE")
+    assert str(error) == "Robinhood's answer for 'DOGE' has no id"
+    assert sent_requests(http) == [("GET", PAIRS_URL)]
 
 
 # A symbol that isn't a string, or is blank, raises before any request

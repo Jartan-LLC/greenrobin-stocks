@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "ask_price": "122.555555",
+      "ask_size": 1,
+      "venue_ask_time": "2026-01-02T03:04:05.000000000Z",
+      "bid_price": "122.555555",
+      "bid_size": 1,
+      "venue_bid_time": "2026-01-02T03:04:05.000000000Z",
+      "last_trade_price": "122.555555",
+      "venue_last_trade_time": "2026-01-02T03:04:05.000000000Z",
+      "last_extended_hours_trade_price": null,
+      "last_non_reg_trade_price": null,
+      "venue_last_non_reg_trade_time": null,
+      "previous_close": "122.555555",
+      "adjusted_previous_close": "122.555555",
+      "previous_close_date": "2026-01-02",
+      "symbol": "AAPL",
+      "trading_halted": false,
+      "has_traded": true,
+      "last_trade_price_source": "xxx",
+      "last_non_reg_trade_price_source": "",
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "instrument_id": "e5d2ebed-896c-53a6-8f94-8f4fa9072255",
+      "state": "active"
+    }
+  ]
+}
