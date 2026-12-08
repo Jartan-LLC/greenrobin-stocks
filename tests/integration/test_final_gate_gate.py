@@ -7,6 +7,7 @@ only as ``{id}``.
 """
 
 import io
+from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
 
@@ -721,3 +722,42 @@ def test_a_restamped_window_that_would_let_a_resend_pass_is_refused() -> None:
         gate.armed(screen(), resend=True, restamp=lambda _held: None),
     ):
         pass
+
+
+def new_method(held: httpx2.Request) -> None:
+    held.method = "PUT"
+
+
+def new_url(held: httpx2.Request) -> None:
+    held.url = httpx2.URL(f"{ORDERS_URL}x/")
+
+
+def new_body(held: httpx2.Request) -> None:
+    setattr(held, "_content", b'{"price":"9"}')  # noqa: B010 -- the request's own body store
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param(new_method, id="method"),
+        pytest.param(new_url, id="url"),
+        pytest.param(new_body, id="body"),
+    ],
+)
+def test_a_restamp_that_changes_more_than_headers_is_refused_and_lets_nothing_out(
+    change: Callable[[httpx2.Request], None],
+) -> None:
+    # The screen showed the request as approved: a restamp may re-sign it, never change it
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+    approved: list[str] = []
+
+    with (
+        gate.armed(
+            screen(), resend=False, on_approve=lambda: approved.append("yes"), restamp=change
+        ) as window,
+        pytest.raises(ValueError, match="restamp"),
+    ):
+        gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
+
+    assert window.approved is None
+    assert approved == []

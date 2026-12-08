@@ -183,9 +183,13 @@ class Gate:
             raise Refused
         if not self.ask(request_screen(request, window.screen)):
             raise Declined
+        shown = _sent(request)
         if window.restamp is not None:
             window.restamp(request)
-        window.given.append(_sent(request))
+            if _sent(request) != shown:
+                msg = "a restamp changed the request's method, URL or body, which were approved"
+                raise ValueError(msg)
+        window.given.append(shown)
         if window.on_approve is not None:
             window.on_approve()
 
@@ -235,7 +239,9 @@ class Gate:
             The window, which shows whether its request was approved; it closes on exit.
 
         Raises:
-            ValueError: ``restamp`` is given with ``resend`` true; nothing is let out.
+            ValueError: ``restamp`` is given with ``resend`` true; nothing is let out. Also,
+                from the request, when the restamp changed its method, URL or body: the screen
+                showed them, so the request isn't let out and the window stays unapproved.
         """
         if restamp is not None and resend:
             raise ValueError("a restamped window can't let a resend pass: it would go unstamped")
