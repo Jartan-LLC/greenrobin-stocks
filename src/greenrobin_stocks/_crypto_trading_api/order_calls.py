@@ -8,7 +8,7 @@ needs no data, before any request; then, after the pair's read, each quantity an
 the pair's increment, exactly, never rounding. The POST carries the caller's client order id, or
 a fresh one, and goes out once; every failure after it carries that id (``order_errors``).
 
-The order list reads every page, with the filters given, or raises; the open orders are the
+The order list reads every page, with the filters given; the open orders are the
 unfiltered list's orders in every state not in ``ENDED_STATES``. For the cancels,
 ``_send_cancel`` says what a cancel's answer means, ``_cancel_all`` how cancel-all runs and
 when it stops, and the client methods' docstrings what a caller sees.
@@ -285,6 +285,8 @@ def _limit(  # noqa: PLR0913 -- the method's arguments, passed on
     amount_in: object,
     client_order_id: object,
 ) -> Routine[CryptoApiOrder]:
+    # No time in force: Robinhood's published v1 schema (``AddOrder``, on
+    # https://docs.robinhood.com/crypto/trading/) gives ``limit_order_config`` none.
     return _place(
         state,
         "limit",
@@ -455,12 +457,10 @@ def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | 
         body, ``{}``, or v1's ``text/plain`` sentence.
 
     Raises:
-        UnexpectedResponseError: The answer's content encoding can't be decoded, or the 2xx
-            answer is neither JSON nor ``text/plain`` (both chained from the request path's
-            ``UnexpectedResponseError``), can't be read as an order
-            (chained from the ``UnreadableFieldError``), or is a non-empty object with no
-            order ``id`` or another order's, though the cancel may have been accepted;
-            ``status`` and ``body`` hold the answer, or ``None`` when it can't be decoded.
+        UnexpectedResponseError: The answer can't be decoded, is neither JSON nor
+            ``text/plain``, can't be read as an order, or is a non-empty object with no
+            order ``id`` or another order's; the cancel may have been accepted. ``status``
+            and ``body`` hold the answer, or ``None`` when it can't be decoded.
     """
     # Robinhood's docs show v1 answering a cancel with a text/plain sentence (no live answer
     # confirms it yet), so only here a 2xx text/plain answer that isn't JSON is success, as
@@ -524,22 +524,14 @@ def _stopped_note(
 def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
     """Cancel every open order it can name, by its id, in order, each once, whatever the others'.
 
-    An open order the model can't read, or with no id that can name an order, is counted and
-    not cancelled: refusing the whole run for it would block cancel-all for as long as
-    Robinhood keeps listing that order. An id read twice, as when an order moves across a
-    page boundary, is cancelled once. Each cancel is ``_send_cancel``'s, so an answer it
-    refuses is a failed cancel, as a failed request is. A cancel answered 401
-    (``CryptoApiKeysRefusedError``) stops the run and propagates with a note saying the
-    cancels left weren't sent: a signed request has no session to renew, so the 401 is taken
-    as refusing the keys or the signature, not the order, and each cancel left would get it
-    too. Any other exception stops the run at once and propagates with a note saying the
-    cancel it stopped may have been accepted. Both notes count the orders cancelled, failed,
-    not attempted and not cancellable, and name no order id, since a traceback may be logged
-    and ``docs/logging.md`` says a request exception's message names the kind of failure, the
-    method, the redacted URL (an order id in it shown as ``{id}``) and the status. Only an
-    ``Exception`` is noted: a ``KeyboardInterrupt`` or a task cancellation mostly arrives
-    while a request is out, where the driver sees it and closes the routine, so it carries no
-    note.
+    An open order the model can't read, or whose id can't name an order, is counted, not
+    cancelled: refusing the run for it would block cancel-all for as long as Robinhood lists
+    that order. An id listed twice is cancelled once. An answer ``_send_cancel`` refuses
+    counts as a failed cancel, as a failed request does. A ``CryptoApiKeysRefusedError``
+    stops the run, because every cancel left would get it too; any other exception that
+    isn't a ``RequestFailedError`` stops it as well. Either propagates with
+    ``_stopped_note``'s note, which names no order id (``docs/logging.md``). A
+    ``KeyboardInterrupt`` or a task cancellation isn't an ``Exception`` and carries no note.
 
     Returns:
         The open orders read before cancelling, each once, as first read, when every open
@@ -651,11 +643,9 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed: Robinhood
-                refused it, answered something that isn't an order, timed out or couldn't
-                be reached. It is also that failure's kind, such as
-                ``RequestTimeoutError``, and carries the ``client_order_id`` sent. A
-                success answer that isn't a readable order raises
+            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
@@ -683,9 +673,8 @@ class SyncMethods(SyncCore):
         rounded by the library: a quantity must be a whole multiple of the pair's
         ``asset_increment``, and ``limit_price`` of its ``quote_increment``; Robinhood's docs
         give a dollar amount no increment, so the library checks it against none. For an order
-        by dollar amount, Robinhood decides the quantity it buys or sells. Robinhood's
-        published v1 schema (``AddOrder``, on https://docs.robinhood.com/crypto/trading/) gives
-        ``limit_order_config`` no ``time_in_force``, so none is sent.
+        by dollar amount, Robinhood decides the quantity it buys or sells. A limit order takes
+        no time in force.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -901,14 +890,12 @@ class SyncMethods(SyncCore):
     ) -> list[CryptoApiOrder]:
         """Read every official-API crypto order, or those matching the filters you give.
 
-        Every page is read; the call returns every order, in Robinhood's order, or raises.
-        Each filter is sent only when given, as its query parameter on the first page;
-        later pages follow Robinhood's ``next`` links as given.
+        Every page is read, and the orders come back as Robinhood lists them. Each filter
+        is sent only when given.
 
-        Each time bound takes a ``datetime`` with a time zone, sent in UTC as
-        ``YYYY-MM-DDTHH:MM:SSZ`` (with ``.ffffff`` after the seconds when its microseconds
-        aren't zero); a ``datetime.date``, meaning midnight UTC that day; or an ISO 8601
-        string, sent as given with surrounding whitespace removed.
+        Each time bound takes a ``datetime`` with a time zone, sent in UTC; a
+        ``datetime.date``, meaning midnight UTC that day; or an ISO 8601 string, sent as
+        given with surrounding whitespace removed.
 
         Args:
             created_at_start: Only orders placed at or after this time.
@@ -929,12 +916,11 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: A time bound is a ``datetime`` without a time zone or isn't a
                 ``datetime``, a ``datetime.date`` or a ``str``, or another filter isn't
-                ``None`` and isn't a ``str``; nothing is sent.
+                ``None`` and isn't a ``str``.
             ValueError: A time bound is an empty or blank string, or a ``datetime`` outside
                 the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming; or
-                ``side``, ``order_type`` or ``state`` isn't one of its values; nothing is
-                sent.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+                ``side``, ``order_type`` or ``state`` isn't one of its values.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -967,7 +953,7 @@ class SyncMethods(SyncCore):
             The open orders, in Robinhood's order; ``[]`` when none is open.
 
         Raises:
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -989,10 +975,10 @@ class SyncMethods(SyncCore):
             The order.
 
         Raises:
-            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``; nothing is sent.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+                letter, a digit or ``-``.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request, such as a 404 for an order
                 id it doesn't know, with its status and body.
@@ -1027,8 +1013,9 @@ class SyncMethods(SyncCore):
                 filled or cancelled or an id it doesn't know, with its status and body.
             UnexpectedResponseError: Robinhood answered 2xx with a body that is neither JSON
                 nor ``text/plain``, such as a gateway's HTML page, or with JSON that can't be
-                read as an order or is an object with no order ``id`` or another order's;
-                the cancel may have been accepted. Its ``status`` and ``body`` hold the answer.
+                read as an order or is a non-empty object with no order ``id`` or another
+                order's; the cancel may have been accepted. Its ``status`` and ``body`` hold
+                the answer.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
         """
@@ -1037,32 +1024,27 @@ class SyncMethods(SyncCore):
     def cancel_all_crypto_api_orders(self) -> list[CryptoApiOrder]:
         """Cancel every open official-API crypto order, one at a time.
 
-        The open orders are read as ``get_all_open_crypto_api_orders`` reads them, every page;
-        an order the list holds twice is cancelled once. Then each is cancelled one at a time,
-        in the order read, each cancel sent once and never resent, and its answer read as
-        ``cancel_crypto_api_order`` reads it: an answer that method raises
-        ``UnexpectedResponseError`` for counts as a failed cancel, though Robinhood may have
-        cancelled the order. A failed cancel doesn't stop the rest: every open order it can name
-        is tried, then ``CancelAllError`` names the ids cancelled and the ids that failed, such
-        as an order that filled between the read and its cancel. Only a ``RequestFailedError``
-        counts as a failed cancel, and not a ``CryptoApiKeysRefusedError``: a cancel answered
-        401 is taken as refusing the keys or the signature, which every cancel left would meet
-        too, so it stops the run at once and sends none of the rest, with a note saying so.
-        Any other exception stops the run the same way, with a note saying the cancel it
-        stopped may have been accepted. Each note counts the orders cancelled, failed, not
-        attempted and not cancellable, naming no order id; a ``KeyboardInterrupt`` or a task
-        cancellation carries no such note. The orders cancelled stay cancelled. Read the open
-        orders again with ``get_all_open_crypto_api_orders`` to see what is left.
+        The open orders are read as ``get_all_open_crypto_api_orders`` reads them, then each
+        is cancelled once, in the order read, and never resent; an order listed twice is
+        cancelled once. A failed cancel doesn't stop the rest: every open order the call can
+        name is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed, such as an order that filled between the read and its cancel. A cancel whose
+        answer makes ``cancel_crypto_api_order`` raise ``UnexpectedResponseError`` counts as
+        failed, though Robinhood may have cancelled the order.
 
-        Only the open orders are read with the full model: an ended order holding a value
-        the model can't read is left out. An open order it can't read or name isn't
-        cancelled but counted, and the others are still cancelled: one holding a value a
-        field can't read, a ``state`` that isn't text included, a list item that isn't a
-        JSON object, and one with no id or an id that can't name an order.
-        ``CancelAllError`` then counts them in ``uncancelled``, naming none. Cancel such an
-        order in the Robinhood app, or with ``cancel_crypto_api_order`` by the id its
-        placement returned; the ``CancelAllError`` entry of the Error handling page says how
-        to find it with ``get_all_crypto_api_orders``.
+        A cancel answered 401 (``CryptoApiKeysRefusedError``) stops the run, since every
+        cancel left would be refused too, and the cancels left aren't sent. Any other
+        exception that isn't a ``RequestFailedError`` stops it the same way, and the cancel
+        it stopped may have been accepted. Either carries a note counting the orders
+        cancelled, failed, not attempted and not cancellable; a ``KeyboardInterrupt`` or a
+        task cancellation carries no such note. The orders cancelled stay cancelled: read the
+        open orders again with ``get_all_open_crypto_api_orders`` to see what is left.
+
+        An open order the call can't read or name isn't cancelled, and ``CancelAllError``
+        counts it in ``uncancelled``. Cancel such an order in the Robinhood app, or with
+        ``cancel_crypto_api_order`` by the id its placement returned; "A crypto cancel-all
+        leaves an unreadable order" on the Troubleshooting page says how to find it with
+        ``get_all_crypto_api_orders``. An ended order the model can't read is left out.
 
         Returns:
             The open orders as read before cancelling, each once, as first read, when each
@@ -1076,11 +1058,8 @@ class SyncMethods(SyncCore):
                 the read, and no cancel is sent, or on a cancel, which stops the run with a
                 note.
             CancelAllError: At least one cancel failed, or at least one open order couldn't
-                be read or named, after every other cancel was sent. The first failed cancel,
-                such as a ``RequestRefusedError`` with Robinhood's status and body, is its
-                ``__cause__``; when none failed, it is an ``UnexpectedResponseError`` for the
-                read, with no status or body. ``uncancelled`` counts the open orders not
-                cancelled.
+                be read or named, after every other cancel was sent; ``uncancelled`` counts
+                the open orders not cancelled.
             RequestRefusedError: Robinhood refused a page with another status; no cancel is
                 sent.
             RequestTimeoutError: A page got no answer in time; no cancel is sent.
@@ -1100,25 +1079,26 @@ class AsyncMethods(AsyncCore):
         *,
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
-        """Place a market order through the official API, as ``Client``'s does.
+        """Place a market order for a quantity of a crypto pair through the official API.
 
-        The pair is read, then one POST is sent, once. Every value is sent as given and
-        never rounded: ``quantity`` must be a whole multiple of the pair's
-        ``asset_increment``. After a failure, look for the exception's ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
-        or a timeout around the call raises no such exception: to know the id then, give your
-        own ``client_order_id``, keep it and look for it the same way;
-        ``CryptoApiOrderSentError`` says what to check without one.
+        The pair is read first, for its increments, then the order is POSTed once and never
+        again: after a failure, look for the exception's ``client_order_id`` in
+        ``get_all_crypto_api_orders()`` before placing the order again. An interrupted call
+        raises no such exception: to know the id whatever interrupts the call, give your own
+        ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
+        says what to check without one. Every value is sent as given, or refused, and never
+        rounded: ``quantity`` must be a whole multiple of the pair's ``asset_increment``.
 
         Args:
-            symbol: The pair's symbol, such as ``"BTC-USD"``.
-            quantity: The quantity of the asset, greater than zero.
+            symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
+            quantity: The quantity of the asset, greater than zero, as a ``Decimal``, a
+                ``str`` or an ``int``.
             side: ``"buy"`` or ``"sell"``.
-            client_order_id: The order's client order id, a non-blank ``str``; ``None`` sends
-                a fresh UUID4.
+            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
+                ``None``, the default, sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed.
+            The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
@@ -1137,11 +1117,9 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed: Robinhood
-                refused it, answered something that isn't an order, timed out or couldn't
-                be reached. It is also that failure's kind, such as
-                ``RequestTimeoutError``, and carries the ``client_order_id`` sent. A
-                success answer that isn't a readable order raises
+            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
@@ -1158,29 +1136,34 @@ class AsyncMethods(AsyncCore):
         amount_in: str = "quantity",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
-        """Place a limit order through the official API, as ``Client``'s does.
+        """Place a limit order by quantity or dollar amount through the official API.
 
-        The pair is read, then one POST is sent, once. Every value is sent as given and never
-        rounded by the library: a quantity must be a whole multiple of the pair's
-        ``asset_increment``, and ``limit_price`` of its ``quote_increment``; a dollar amount is
-        checked against no increment, and Robinhood decides the quantity it buys or sells for
-        it. After a failure, look for the exception's ``client_order_id`` in
-        ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task or a
-        timeout around the call raises no such exception: to know the id then, give your own
+        The pair is read first, for its increments, then the order is POSTed once and never
+        again: after a failure, look for the exception's ``client_order_id`` in
+        ``get_all_crypto_api_orders()`` before placing the order again. An interrupted call
+        raises no such exception: to know the id whatever interrupts the call, give your own
         ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
-        says what to check without one.
+        says what to check without one. Every value is sent as given, or refused, and never
+        rounded by the library: a quantity must be a whole multiple of the pair's
+        ``asset_increment``, and ``limit_price`` of its ``quote_increment``; Robinhood's docs
+        give a dollar amount no increment, so the library checks it against none. For an order
+        by dollar amount, Robinhood decides the quantity it buys or sells. A limit order takes
+        no time in force.
 
         Args:
-            symbol: The pair's symbol, such as ``"BTC-USD"``.
-            quantity_or_price: The quantity, or with ``amount_in="price"`` the dollar amount.
+            symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
+            quantity_or_price: The quantity of the asset, or with ``amount_in="price"`` the
+                amount in the quote currency, greater than zero, as a ``Decimal``, a ``str``
+                or an ``int``.
             side: ``"buy"`` or ``"sell"``.
-            limit_price: The limit price, greater than zero.
-            amount_in: ``"quantity"`` or ``"price"``.
-            client_order_id: The order's client order id, a non-blank ``str``; ``None`` sends
-                a fresh UUID4.
+            limit_price: The limit price, greater than zero, as a ``Decimal``, a ``str`` or
+                an ``int``.
+            amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
+            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
+                ``None``, the default, sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed.
+            The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -1224,32 +1207,36 @@ class AsyncMethods(AsyncCore):
         time_in_force: str = "gtc",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
-        """Place a stop-loss order through the official API, as ``Client``'s does.
+        """Place a stop-loss order by quantity or dollar amount through the official API.
 
-        The pair is read, then one POST is sent, once. Every value is sent as given and never
-        rounded by the library: a quantity must be a whole multiple of the pair's
-        ``asset_increment``, and ``stop_price`` of its ``quote_increment``; a dollar amount is
-        checked against no increment, and Robinhood decides the quantity it buys or sells for
-        it. After a failure, look for the exception's ``client_order_id`` in
-        ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task or a
-        timeout around the call raises no such exception: to know the id then, give your own
+        The pair is read first, for its increments, then the order is POSTed once and never
+        again: after a failure, look for the exception's ``client_order_id`` in
+        ``get_all_crypto_api_orders()`` before placing the order again. An interrupted call
+        raises no such exception: to know the id whatever interrupts the call, give your own
         ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
-        says what to check without one.
+        says what to check without one. Every value is sent as given, or refused, and never
+        rounded by the library: a quantity must be a whole multiple of the pair's
+        ``asset_increment``, and ``stop_price`` of its ``quote_increment``; Robinhood's docs
+        give a dollar amount no increment, so the library checks it against none. For an order
+        by dollar amount, Robinhood decides the quantity it buys or sells.
 
         Args:
-            symbol: The pair's symbol, such as ``"BTC-USD"``.
-            quantity_or_price: The quantity, or with ``amount_in="price"`` the dollar amount.
+            symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
+            quantity_or_price: The quantity of the asset, or with ``amount_in="price"`` the
+                amount in the quote currency, greater than zero, as a ``Decimal``, a ``str``
+                or an ``int``.
             side: ``"buy"`` or ``"sell"``.
-            stop_price: The stop price, greater than zero.
-            amount_in: ``"quantity"`` or ``"price"``.
+            stop_price: The stop price, greater than zero, as a ``Decimal``, a ``str`` or an
+                ``int``.
+            amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-blank ``str``; ``None`` sends
-                a fresh UUID4.
+            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
+                ``None``, the default, sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed.
+            The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -1296,33 +1283,38 @@ class AsyncMethods(AsyncCore):
         time_in_force: str = "gtc",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
-        """Place a stop-limit order through the official API, as ``Client``'s does.
+        """Place a stop-limit order by quantity or dollar amount through the official API.
 
-        The pair is read, then one POST is sent, once. Every value is sent as given and never
+        The pair is read first, for its increments, then the order is POSTed once and never
+        again: after a failure, look for the exception's ``client_order_id`` in
+        ``get_all_crypto_api_orders()`` before placing the order again. An interrupted call
+        raises no such exception: to know the id whatever interrupts the call, give your own
+        ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
+        says what to check without one. Every value is sent as given, or refused, and never
         rounded by the library: a quantity must be a whole multiple of the pair's
         ``asset_increment``, and ``limit_price`` and ``stop_price`` of its ``quote_increment``;
-        a dollar amount is checked against no increment, and Robinhood decides the quantity it
-        buys or sells for it. After a failure, look for the exception's ``client_order_id`` in
-        ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task or a
-        timeout around the call raises no such exception: to know the id then, give your own
-        ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
-        says what to check without one.
+        Robinhood's docs give a dollar amount no increment, so the library checks it against
+        none. For an order by dollar amount, Robinhood decides the quantity it buys or sells.
 
         Args:
-            symbol: The pair's symbol, such as ``"BTC-USD"``.
-            quantity_or_price: The quantity, or with ``amount_in="price"`` the dollar amount.
+            symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
+            quantity_or_price: The quantity of the asset, or with ``amount_in="price"`` the
+                amount in the quote currency, greater than zero, as a ``Decimal``, a ``str``
+                or an ``int``.
             side: ``"buy"`` or ``"sell"``.
-            limit_price: The limit price, greater than zero.
-            stop_price: The stop price, greater than zero.
-            amount_in: ``"quantity"`` or ``"price"``.
+            limit_price: The limit price, greater than zero, as a ``Decimal``, a ``str`` or
+                an ``int``.
+            stop_price: The stop price, greater than zero, as a ``Decimal``, a ``str`` or an
+                ``int``.
+            amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-blank ``str``; ``None`` sends
-                a fresh UUID4.
+            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
+                ``None``, the default, sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed.
+            The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -1370,23 +1362,27 @@ class AsyncMethods(AsyncCore):
         order_type: str | None = None,
         state: str | None = None,
     ) -> list[CryptoApiOrder]:
-        """Read every official-API crypto order, or those the filters match, as ``Client``'s does.
+        """Read every official-API crypto order, or those matching the filters you give.
 
-        Every page is read; each filter is sent only when given. Each time bound takes a
-        ``datetime`` with a time zone (sent in UTC), a ``datetime.date`` (midnight UTC) or
-        an ISO 8601 string, as ``Client``'s does.
+        Every page is read, and the orders come back as Robinhood lists them. Each filter
+        is sent only when given.
+
+        Each time bound takes a ``datetime`` with a time zone, sent in UTC; a
+        ``datetime.date``, meaning midnight UTC that day; or an ISO 8601 string, sent as
+        given with surrounding whitespace removed.
 
         Args:
             created_at_start: Only orders placed at or after this time.
             created_at_end: Only orders placed at or before this time.
             updated_at_start: Only orders last changed at or after this time.
             updated_at_end: Only orders last changed at or before this time.
-            symbol: Only orders for this pair; trimmed and upper-cased.
+            symbol: Only orders for this pair, such as ``"BTC-USD"``; trimmed and
+                upper-cased.
             side: Only ``"buy"`` or only ``"sell"`` orders.
-            order_type: ``"limit"``, ``"market"``, ``"stop_limit"`` or ``"stop_loss"``;
-                sent as the API's ``type`` filter.
-            state: ``"open"``, ``"canceled"``, ``"partially_filled"``, ``"filled"`` or
-                ``"failed"``.
+            order_type: Only orders of this kind: ``"limit"``, ``"market"``,
+                ``"stop_limit"`` or ``"stop_loss"``; sent as the API's ``type`` filter.
+            state: Only orders in this state: ``"open"``, ``"canceled"``,
+                ``"partially_filled"``, ``"filled"`` or ``"failed"``.
 
         Returns:
             The orders; ``[]`` when there are none.
@@ -1394,12 +1390,11 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: A time bound is a ``datetime`` without a time zone or isn't a
                 ``datetime``, a ``datetime.date`` or a ``str``, or another filter isn't
-                ``None`` and isn't a ``str``; nothing is sent.
+                ``None`` and isn't a ``str``.
             ValueError: A time bound is an empty or blank string, or a ``datetime`` outside
                 the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming; or
-                ``side``, ``order_type`` or ``state`` isn't one of its values; nothing is
-                sent.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+                ``side``, ``order_type`` or ``state`` isn't one of its values.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -1421,16 +1416,18 @@ class AsyncMethods(AsyncCore):
         return await self._run(_filtered_orders(self._state, filters))
 
     async def get_all_open_crypto_api_orders(self) -> list[CryptoApiOrder]:
-        """Read every open official-API crypto order, as ``Client``'s does.
+        """Read every open official-API crypto order.
 
-        Every page is read, and every state but ``canceled``, ``filled`` and ``failed``
-        counts as open.
+        Every page of the order list is read, unfiltered, and the orders kept are those in
+        every state but ``canceled``, ``filled`` and ``failed``: ``open``,
+        ``partially_filled``, and a state the API doesn't list or no state at all count as
+        open.
 
         Returns:
-            The open orders; ``[]`` when none is open.
+            The open orders, in Robinhood's order; ``[]`` when none is open.
 
         Raises:
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
@@ -1443,19 +1440,19 @@ class AsyncMethods(AsyncCore):
         return await self._run(_open_orders(self._state))
 
     async def get_crypto_api_order_info(self, order_id: str) -> CryptoApiOrder:
-        """Read one official-API crypto order by its id, as ``Client``'s does.
+        """Read one official-API crypto order by its id.
 
         Args:
-            order_id: The order's id.
+            order_id: The order's id, as Robinhood gave it.
 
         Returns:
             The order.
 
         Raises:
-            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``; nothing is sent.
-            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+                letter, a digit or ``-``.
+            CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request, such as a 404 for an order
                 id it doesn't know, with its status and body.
@@ -1467,16 +1464,18 @@ class AsyncMethods(AsyncCore):
         return await self._run(_order_info(self._state, order_id))
 
     async def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
-        """Cancel one official-API crypto order by its id, as ``Client``'s does.
+        """Cancel one official-API crypto order by its id.
 
-        One POST is sent, once. After a failure, read the order with
-        ``get_crypto_api_order_info`` before cancelling again.
+        One POST is sent, once and never again. After a failure, read the order with
+        ``get_crypto_api_order_info`` before cancelling again: the cancel may have reached
+        Robinhood.
 
         Args:
-            order_id: The order's id.
+            order_id: The order's id, as Robinhood gave it.
 
         Returns:
-            The order, when Robinhood answers with it; ``None`` otherwise.
+            The order, when Robinhood answers with it; ``None`` when its answer holds no
+            order, such as the v1 API's sentence that the cancel was submitted.
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
@@ -1488,24 +1487,38 @@ class AsyncMethods(AsyncCore):
                 filled or cancelled or an id it doesn't know, with its status and body.
             UnexpectedResponseError: Robinhood answered 2xx with a body that is neither JSON
                 nor ``text/plain``, such as a gateway's HTML page, or with JSON that can't be
-                read as an order or is an object with no order ``id`` or another order's;
-                the cancel may have been accepted. Its ``status`` and ``body`` hold the answer.
+                read as an order or is a non-empty object with no order ``id`` or another
+                order's; the cancel may have been accepted. Its ``status`` and ``body`` hold
+                the answer.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
         """
         return await self._run(_cancel(self._state, order_id))
 
     async def cancel_all_crypto_api_orders(self) -> list[CryptoApiOrder]:
-        """Cancel every open official-API crypto order, one at a time, as ``Client``'s does.
+        """Cancel every open official-API crypto order, one at a time.
 
-        The open orders are read, then cancelled one at a time, in the order read, each
-        cancel sent once and never resent. A failed cancel doesn't stop the rest: every open
-        order it can name is tried, then ``CancelAllError`` names the ids cancelled and the
-        ids that failed. A cancel answered 401 (``CryptoApiKeysRefusedError``) isn't counted
-        as failed: it stops the run, and the cancels left aren't sent. The orders cancelled
-        stay cancelled. Read the open orders again with ``get_all_open_crypto_api_orders`` to
-        see what is left. ``Client``'s docstring says which failures stop the run, and how to cancel
-        an open order it can't read or name.
+        The open orders are read as ``get_all_open_crypto_api_orders`` reads them, then each
+        is cancelled once, in the order read, and never resent; an order listed twice is
+        cancelled once. A failed cancel doesn't stop the rest: every open order the call can
+        name is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed, such as an order that filled between the read and its cancel. A cancel whose
+        answer makes ``cancel_crypto_api_order`` raise ``UnexpectedResponseError`` counts as
+        failed, though Robinhood may have cancelled the order.
+
+        A cancel answered 401 (``CryptoApiKeysRefusedError``) stops the run, since every
+        cancel left would be refused too, and the cancels left aren't sent. Any other
+        exception that isn't a ``RequestFailedError`` stops it the same way, and the cancel
+        it stopped may have been accepted. Either carries a note counting the orders
+        cancelled, failed, not attempted and not cancellable; a ``KeyboardInterrupt`` or a
+        task cancellation carries no such note. The orders cancelled stay cancelled: read the
+        open orders again with ``get_all_open_crypto_api_orders`` to see what is left.
+
+        An open order the call can't read or name isn't cancelled, and ``CancelAllError``
+        counts it in ``uncancelled``. Cancel such an order in the Robinhood app, or with
+        ``cancel_crypto_api_order`` by the id its placement returned; "A crypto cancel-all
+        leaves an unreadable order" on the Troubleshooting page says how to find it with
+        ``get_all_crypto_api_orders``. An ended order the model can't read is left out.
 
         Returns:
             The open orders as read before cancelling, each once, as first read, when each
@@ -1519,9 +1532,8 @@ class AsyncMethods(AsyncCore):
                 the read, and no cancel is sent, or on a cancel, which stops the run with a
                 note.
             CancelAllError: At least one cancel failed, or at least one open order couldn't
-                be read or named, after every other cancel was sent. The first failed cancel
-                is its ``__cause__``, and ``uncancelled`` counts the open orders not
-                cancelled.
+                be read or named, after every other cancel was sent; ``uncancelled`` counts
+                the open orders not cancelled.
             RequestRefusedError: Robinhood refused a page with another status; no cancel is
                 sent.
             RequestTimeoutError: A page got no answer in time; no cancel is sent.

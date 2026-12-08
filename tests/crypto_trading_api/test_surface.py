@@ -96,6 +96,21 @@ def test_each_method_follows_the_convention(cls: type[Client] | type[AsyncClient
     assert_follows_convention(getattr(cls, name))
 
 
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_save_and_load_warn_to_keep_the_key_file_private(cls: type[Client] | type[AsyncClient]):
+    save = " ".join((inspect.getdoc(cls.save_crypto_api_keys) or "").split())
+    load = " ".join((inspect.getdoc(cls.load_crypto_api_keys) or "").split())
+
+    assert (
+        "The file holds both keys, so keep it as private as the session file: never commit it "
+        "or share it." in save
+    )
+    assert (
+        "The file's mode isn't checked on load: a key file other users can read loads without a "
+        "warning, so keep it ``0600``, as ``save_crypto_api_keys`` leaves it." in load
+    )
+
+
 def test_a_client_never_logged_in_calls_each_method(
     logged_out_client: Client, harness_run: HarnessRun
 ):

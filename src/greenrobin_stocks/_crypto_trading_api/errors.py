@@ -28,11 +28,7 @@ class CryptoApiKeysRefusedError(RequestRefusedError):
     Robinhood answered 401. A signed request has no session to renew, so the 401 is taken as
     Robinhood refusing the API key or the signature, which carries a timestamp: check the
     keys and the machine's clock. The request is not sent again. ``status`` and ``body`` hold
-    Robinhood's answer, as for any ``RequestRefusedError``, so a caller catching that
-    catches this too. Neither the message nor an attribute holds a key or the signature.
-    Raised by a cancel in ``cancel_all_crypto_api_orders``, it stops the run: the orders
-    cancelled before it stay cancelled, the cancels left aren't sent, and a note on it counts
-    the orders cancelled, failed and not attempted.
+    Robinhood's answer; neither the message nor an attribute holds a key or the signature.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused the API key or the signature"

@@ -116,13 +116,8 @@ def build_keyed_client(
 ) -> Client | AsyncClient:
     """Build a harness client of ``cls``, as ``build_client`` does, holding the fake keys.
 
-    Its caller closes its httpx2 client (``client._state.http``), as for ``build_client``.
-
-    Args:
-        cls: ``Client``, ``AsyncClient`` or a subclass of either.
-        handler: Answers each request, as an ``httpx2.MockTransport`` handler.
-        logged_in: Mark the client logged in, with the harness's synthetic login.
-        clock: The client's clock; a new ``FakeClock`` by default.
+    Takes ``build_client``'s arguments except ``stream``. Its caller closes its httpx2
+    client (``client._state.http``), as for ``build_client``.
 
     Returns:
         The new client, holding ``FAKE_API_KEY`` and ``FAKE_PRIVATE_KEY``.

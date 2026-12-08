@@ -6,15 +6,27 @@ the convention, and the two clients' parity.
 
 import dataclasses
 import inspect
+import re
 from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client, CryptoOrder, LoginRequiredError, _crypto
+from greenrobin_stocks import (
+    AsyncClient,
+    CancelAllError,
+    Client,
+    CryptoOrder,
+    LoginRequiredError,
+    RequestFailedError,
+    RequestRefusedError,
+    UnreadableFieldError,
+    _crypto,
+)
 from tests.conftest import HttpMock
 from tests.crypto.support import ORDER_ID_A, on_client
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -140,46 +152,25 @@ def doc_of(mixin: type, name: str) -> str:
     return " ".join((inspect.getdoc(getattr(mixin, name)) or "").split())
 
 
-PHRASES: dict[str, tuple[str, ...]] = {
-    "get_all_crypto_orders": ("``[]``", "the whole order history"),
-    "get_all_open_crypto_orders": (
-        "``[]``",
-        "the whole order history",
-        "``cancel_url`` is set, whatever its ``state``",
-    ),
-    "get_crypto_order_info": (
-        "TypeError:",
-        "ValueError:",
-        "a character other than an ASCII letter, a digit or ``-``",
-        "nothing is sent",
-    ),
-    "cancel_crypto_order": (
-        "TypeError:",
-        "ValueError:",
-        "a character other than an ASCII letter, a digit or ``-``",
-        "nothing is sent",
-        "never resent after a timeout, a lost connection or any answer but a 401",
-        "``None``",
-        "isn't an order object",
-        "raises ``UnexpectedResponseError``",
-        "Robinhood may have cancelled the order",
-    ),
-    "cancel_all_crypto_orders": (
-        "``[]``",
-        "the whole order history",
-        "``cancel_url`` is set, whatever its ``state``",
-        "resent only after a 401",
-        "any other exception, such as a session that can't be renewed, stops the run at once",
-        "``CancelAllError``",
-        "every open order it can name is tried",
-        "isn't cancelled but counted",
-        "in the Robinhood app",
-        "``uncancelled``",
-        "CancelAllError:",
-        "stay cancelled",
-        "never to the received ``cancel_url``",
-        "``get_all_open_crypto_orders``",
-    ),
+# The Raises entries each method has beyond the ones every method has.
+RAISED: dict[str, set[type[BaseException]]] = {
+    "get_all_crypto_orders": set(),
+    "get_all_open_crypto_orders": set(),
+    "get_crypto_order_info": {TypeError, ValueError, RequestRefusedError},
+    "cancel_crypto_order": {TypeError, ValueError},
+    "cancel_all_crypto_orders": {CancelAllError},
+}
+# What each cancel's Raises entries say was sent, for a call refused before its cancel.
+SENT: dict[str, dict[str, str]] = {
+    "cancel_crypto_order": {
+        "LoginRequiredError": "; nothing is sent.",
+        "TypeError": "; nothing is sent.",
+        "ValueError": "; nothing is sent.",
+    },
+    "cancel_all_crypto_orders": {
+        "LoginRequiredError": "; nothing is sent.",
+        "RequestFailedError": "The history read failed; no cancel is sent.",
+    },
 }
 
 
@@ -187,18 +178,41 @@ PHRASES: dict[str, tuple[str, ...]] = {
 @pytest.mark.parametrize("name", METHODS)
 def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str):
     doc = doc_of(mixin, name)
+    errors = raised(getattr(mixin, name))
 
-    for section in ("Returns:", "Raises:"):
-        assert section in doc
-    for raised in ("LoginRequiredError:", "RequestFailedError:"):
-        assert raised in doc
+    assert "Returns:" in doc
+    assert {LoginRequiredError, RequestFailedError, *RAISED[name]} <= errors
     # A cancel's one answer is its POST's reply, which can't raise UnreadableFieldError, and
     # cancel-all counts an open order it can't read instead of raising.
     cancels = ("cancel_crypto_order", "cancel_all_crypto_orders")
-    assert ("UnreadableFieldError:" in doc) == (name not in cancels)
-    for phrase in PHRASES[name]:
-        assert phrase in doc, phrase
+    assert (UnreadableFieldError in errors) == (name not in cancels)
     assert ">>>" not in doc
+
+
+@pytest.mark.parametrize("mixin", MIXINS)
+@pytest.mark.parametrize("name", SENT)
+def test_each_cancel_says_a_refused_call_sends_nothing(mixin: type, name: str):
+    raises = doc_of(mixin, name).split(" Raises: ", maxsplit=1)[1]
+
+    for error, sentence in SENT[name].items():
+        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
+        assert re.search(rf"\b{error}: [^:]*{re.escape(sentence)}", raises), error
+
+
+@pytest.mark.parametrize("mixin", MIXINS)
+def test_the_cancel_docstring_warns_that_robinhood_may_have_cancelled_the_order(mixin: type):
+    assert "Robinhood may have cancelled the order" in doc_of(mixin, "cancel_crypto_order")
+
+
+@pytest.mark.parametrize("mixin", MIXINS)
+def test_the_cancel_all_docstring_warns_which_cancels_may_have_been_accepted(mixin: type):
+    doc = doc_of(mixin, "cancel_all_crypto_orders")
+
+    assert "or for an answer it can't read, though Robinhood may have cancelled the order." in doc
+    assert (
+        "stops the run at once, with a note in ``__notes__`` saying the cancel it stopped may "
+        "have been accepted" in doc
+    )
 
 
 @pytest.mark.parametrize("name", METHODS)

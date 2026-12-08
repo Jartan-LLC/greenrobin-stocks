@@ -107,8 +107,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
     """Send one signed request to ``OFFICIAL_HOST + path``; return its status and answer.
 
     The keys are read once, before anything is sent, and sign every send of the call,
-    retries included. Everything else is as ``request`` does it: the bound, the GET retry
-    on 429 and 503, no resend of a POST, the ``User-Agent``.
+    retries included. Otherwise the request is sent as ``request`` sends one.
 
     Args:
         state: The client's state.
@@ -128,8 +127,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
-        RequestRefusedError: Any other status outside 200 to 299, a 403 and a redirect's
-            3XX included.
+        RequestRefusedError: Any other status outside 200 to 299.
         UnexpectedResponseError: As ``request`` raises it, so not for a 2xx ``text/plain``
             body that isn't JSON when ``plain_text_ok``.
         RequestTimeoutError: As ``request`` raises it.
@@ -174,10 +172,9 @@ def signed_pages(
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``OFFICIAL_HOST + path`` on, signed, following ``next`` links.
 
-    Each page's request is signed over its own path and query; a ``next`` link is followed
-    only to the official host on its default port, with no userinfo, and any other is
-    refused before another request is sent, as is one back to a page already read. The keys
-    are read once, before anything is sent.
+    Each page's request is signed over its own path and query, and ``next`` links are
+    followed as ``paginate`` follows a signed read's. The keys are read once, before
+    anything is sent.
 
     Args:
         state: The client's state.
@@ -192,8 +189,7 @@ def signed_pages(
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered a page 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299, for any page.
-        UnexpectedResponseError: As ``paginate`` raises it, an off-host ``next`` or one that
-            repeats a page included.
+        UnexpectedResponseError: As ``paginate`` raises it.
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """

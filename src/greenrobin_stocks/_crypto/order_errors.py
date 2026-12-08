@@ -22,9 +22,6 @@ class NoCryptoAccountError(GreenrobinStocksError):
     Raised by every crypto order method after the crypto account read, when that read
     finds no crypto account; nothing else is sent: no pair, quote or order request. Open a
     crypto account in Robinhood before trading crypto.
-
-    It derives from ``GreenrobinStocksError`` only, so one ``except GreenrobinStocksError``
-    catches it; it is neither a ``ValueError`` nor a ``RequestFailedError``.
     """
 
     def __init__(self) -> None:
@@ -35,19 +32,10 @@ class NoCryptoAccountError(GreenrobinStocksError):
 class UnusableCryptoDataError(GreenrobinStocksError):
     """Robinhood's account, pair or quote data can't place the crypto order asked for.
 
-    Raised by the crypto order methods before the order is sent, and nothing is sent after
-    it, when the crypto account has no id, when the pair has no id or a price or quantity
-    increment that is absent, zero or negative, or too long to write (more than 100 digits
-    before or after the decimal point, trailing zeros dropped), or when the quote price a
-    market order uses (the ask for a buy, the bid for a sell) is absent, zero or negative,
-    or too long to write, or is a bid that rounds down to zero at the pair's price
-    increment. A pair's increment is checked after the pairs read, before any quote read.
-
-    The message names the symbol, the field, the reason and, once known, the pair's id; that
-    id is the only value Robinhood sent it holds, never a price, quantity or reply body. It
-    derives from ``GreenrobinStocksError`` only, so one
-    ``except GreenrobinStocksError`` catches it; it is neither a ``ValueError`` nor a
-    ``RequestFailedError``.
+    Raised before the order is sent, and nothing is sent after it: the crypto account has
+    no id, the pair has no id or an unusable price or quantity increment, or the quote price
+    a market order uses is unusable. The message names the symbol, the field, the reason
+    and, once known, the pair's id, and no other value Robinhood sent.
 
     Attributes:
         symbol: The symbol of the order, as the caller gave it.

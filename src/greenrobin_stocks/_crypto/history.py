@@ -114,17 +114,14 @@ def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | 
 
 
 def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
-    """Cancel every open order it can name, by its id, in order, once each, even if another fails.
+    """Cancel every open order it can name, once each, carrying on past a failed cancel.
 
     An open order whose record can't be built, or whose id can't name an order, is counted
-    and not cancelled; an id read twice is cancelled once. Each cancel is ``send_cancel``'s,
-    so a reply it refuses is a failed cancel, as is a 2xx answer that isn't JSON. Any other
-    exception stops the run at once and propagates with a note saying the cancel it stopped
-    may have been accepted, counting the orders cancelled, failed and not attempted, pointing
-    to ``get_all_open_crypto_orders``, and giving the orders counted; it names no order id.
-    Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task cancellation mostly
-    arrives while a request is out, where the driver sees it and closes the routine, so it
-    carries no note.
+    and not cancelled; an id read twice is cancelled once. A ``RequestFailedError`` from
+    ``send_cancel`` is a failed cancel; any other exception stops the run and propagates with
+    ``_stopped_note``'s note. Only an ``Exception`` gets the note: a ``KeyboardInterrupt`` or
+    a task cancellation mostly arrives while a request is out, where the driver sees it and
+    closes the routine.
 
     Returns:
         The open orders read before cancelling, each once, as first read, when every open

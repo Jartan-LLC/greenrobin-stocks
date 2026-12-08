@@ -107,13 +107,12 @@ def by_dollar_quantity(amount: Decimal, reference: Decimal, step: Decimal) -> De
 
     Returns:
         The smallest whole multiple of ``step`` whose value at ``reference`` is
-        ``amount`` or more. It is never under the amount at ``reference``, and over it by
-        less than one step at ``reference``; both bounds are checked by exact
-        multiplication before the quantity is returned.
+        ``amount`` or more.
 
     Raises:
         ValueError: An operand is not finite, or outside the range above.
-        ArithmeticError: A bound check failed, a library defect.
+        ArithmeticError: The result failed its exact check against ``amount`` at
+            ``reference``, a library defect.
 
     >>> by_dollar_quantity(
     ...     Decimal("1"), Decimal("0.05555555"), Decimal("0.100000000000000000")

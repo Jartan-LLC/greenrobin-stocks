@@ -6,6 +6,7 @@ exported class here against the convention, and the two clients' parity.
 
 import inspect
 import pickle
+import re
 from collections.abc import Callable
 from typing import Any
 from unittest import mock
@@ -21,6 +22,8 @@ from greenrobin_stocks import (
     LoginRequiredError,
     NoCryptoAccountError,
     RequestFailedError,
+    UnknownCryptoPairError,
+    UnreadableFieldError,
     UnusableCryptoDataError,
     _crypto,
 )
@@ -33,6 +36,7 @@ from greenrobin_stocks._crypto.order_errors import (
 )
 from tests.conftest import HttpMock
 from tests.crypto.support import DOGE_PAIR_ID, PLACED_NOTE, on_client
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -85,21 +89,6 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
     ],
 }
 METHODS = tuple(SIGNATURES)
-MARKET = (
-    "order_buy_crypto_by_quantity",
-    "order_sell_crypto_by_quantity",
-    "order_buy_crypto_by_price",
-    "order_sell_crypto_by_price",
-)
-BY_DOLLAR = {
-    "order_buy_crypto_by_price": "the ask as read",
-    "order_sell_crypto_by_price": "the price sent",
-    "order_buy_crypto_limit_by_price": "the limit price",
-    "order_sell_crypto_limit_by_price": "the limit price",
-}
-# A market by-dollar order sends a computed price and quantity only: no caller value to refuse.
-MARKET_BY_DOLLAR = ("order_buy_crypto_by_price", "order_sell_crypto_by_price")
-LIMIT = tuple(name for name in METHODS if "_limit" in name)
 EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
@@ -144,18 +133,9 @@ def test_the_numeric_parameters_take_decimal_str_or_int(cls: type[Client] | type
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_states_the_no_account_and_send_once_rules(cls: type, name: str):
+def test_each_docstring_warns_against_placing_the_order_twice(cls: type, name: str):
     doc = doc_of(cls, name)
 
-    assert (
-        "With no crypto account it raises ``NoCryptoAccountError`` after the account read "
-        "and sends nothing else." in doc
-    )
-    assert (
-        "The order's POST is never resent after a timeout, a lost connection or any answer "
-        "but a 401, which gets one resend, with the same ``ref_id``, once the session is "
-        "renewed." in doc
-    )
     assert (
         "read the open orders (``get_all_open_crypto_orders``) and the recent order history "
         "(``get_all_crypto_orders``) before placing it again, because an order that filled "
@@ -165,18 +145,57 @@ def test_each_docstring_states_the_no_account_and_send_once_rules(cls: type, nam
     assert "``None`` when Robinhood accepted the order" in returns
     assert "the order is placed" in returns
     assert "Don't place it again." in returns
-    raises = doc.split(" Raises: ", maxsplit=1)[1]
-    for error in (
-        "LoginRequiredError",
-        "TypeError",
-        "ValueError",
-        "NoCryptoAccountError",
-        "UnknownCryptoPairError",
-        "UnusableCryptoDataError",
-        "RequestFailedError",
-        "UnreadableFieldError",
-    ):
-        assert f"{error}: " in raises
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_names_every_error_it_raises(cls: type, name: str):
+    assert {
+        LoginRequiredError,
+        TypeError,
+        ValueError,
+        NoCryptoAccountError,
+        UnknownCryptoPairError,
+        UnusableCryptoDataError,
+        RequestFailedError,
+        UnreadableFieldError,
+    } <= raised(getattr(cls, name))
+
+
+# What each order method's Raises entries say was sent, in each entry's order. The
+# ``ValueError`` entry's later sentences are for a number refused after the reads.
+NO_ORDER_SENT = "; no order is sent."
+NO_QUOTE_OR_ORDER_SENT = "; no quote or order is sent."
+REFUSED_AFTER_READS: dict[str, tuple[str, ...]] = {
+    **{f"order_{side}_crypto_by_quantity": (NO_QUOTE_OR_ORDER_SENT,) for side in ("buy", "sell")},
+    **{f"order_{side}_crypto_by_price": (NO_ORDER_SENT,) for side in ("buy", "sell")},
+    **{f"order_{side}_crypto_limit": (NO_ORDER_SENT,) for side in ("buy", "sell")},
+    **{
+        f"order_{side}_crypto_limit_by_price": (NO_ORDER_SENT, NO_ORDER_SENT)
+        for side in ("buy", "sell")
+    },
+    "order_crypto": (NO_QUOTE_OR_ORDER_SENT, NO_ORDER_SENT),
+}
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_raises_entry_says_what_was_sent(cls: type, name: str):
+    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+    sent = {
+        "LoginRequiredError": ("; nothing is sent.",),
+        "TypeError": ("; nothing is sent.",),
+        "ValueError": ("; nothing is sent.", *REFUSED_AFTER_READS[name]),
+        "NoCryptoAccountError": ("; nothing else is sent.",),
+        "UnknownCryptoPairError": (NO_ORDER_SENT,),
+        "UnusableCryptoDataError": (NO_ORDER_SENT,),
+        "UnreadableFieldError": (NO_ORDER_SENT,),
+    }
+
+    for error, sentences in sent.items():
+        # [^:]* keeps the match inside the entry: the next entry starts with its name and a colon.
+        pattern = rf"\b{error}: " + "".join(rf"[^:]*{re.escape(s)}" for s in sentences)
+        assert re.search(pattern, raises), error
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -191,113 +210,6 @@ def test_each_docstring_states_which_post_failures_say_the_order_may_have_been_p
         f'a dropped connection, carries the note "{PLACED_NOTE}" in ``__notes__``; a 4xx '
         "refusal and a POST never sent, such as a refused connection, carry none." in raises
     )
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_a_docstring_states_the_increment_rule_only_where_the_caller_gives_a_value(
-    cls: type, name: str
-):
-    doc = doc_of(cls, name)
-    gives_a_value = name not in MARKET_BY_DOLLAR
-
-    assert ("is refused with ``ValueError``, never rounded." in doc) == gives_a_value
-    assert ("off the pair's increment" in doc.split(" Raises: ", maxsplit=1)[1]) == gives_a_value
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_only_a_by_dollar_docstring_refuses_an_amount_too_large_after_the_reads(
-    cls: type, name: str
-):
-    value_error = (
-        doc_of(cls, name)
-        .split(" ValueError: ", maxsplit=1)[1]
-        .split(" NoCryptoAccountError: ", maxsplit=1)[0]
-    )
-    by_dollar = name in BY_DOLLAR or name == "order_crypto"
-
-    assert ("too large for the" in value_error) == by_dollar
-    assert ("whose quantity is too long to send, raises it after" in value_error) == by_dollar
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_a_docstring_gives_a_pair_increment_too_long_to_write_to_the_data_error(
-    cls: type, name: str
-):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
-    value_error = raises.split(" ValueError: ", maxsplit=1)[1].split(" NoCryptoAccountError: ")[0]
-    data_error = raises.split(" UnusableCryptoDataError: ", maxsplit=1)[1]
-
-    # A limit order reads no quote, so only the others name the quote among the data.
-    named = "account or pair" if name in LIMIT else "account, pair or quote"
-
-    assert "decimal places" not in value_error
-    assert "increment with too many" not in value_error
-    assert data_error.startswith(f"Robinhood's {named} data can't place the order")
-    assert name not in LIMIT or "quote" not in raises
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_a_docstring_refuses_an_empty_symbol_and_any_time_in_force_but_gtc(cls: type, name: str):
-    value_error = doc_of(cls, name).split(" ValueError: ", maxsplit=1)[1]
-
-    assert "``symbol`` is empty once trimmed" in value_error
-    assert '``time_in_force`` is anything but ``"gtc"``' in value_error
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_only_a_limit_docstring_refuses_a_none_limit_price(cls: type, name: str):
-    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
-
-    assert ("a required limit price is ``None``" in raises) == (name in LIMIT)
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_states_gtc_as_the_default_and_only_value(cls: type, name: str):
-    doc = doc_of(cls, name)
-    args = doc.split(" Args: ", maxsplit=1)[1].split(" Returns: ", maxsplit=1)[0]
-    time_in_force = args.split(" time_in_force: ", maxsplit=1)[1]
-
-    assert time_in_force.startswith(
-        'The time in force, ``"gtc"`` (good till cancelled) by default and the only value crypto'
-        ' orders accept, in any case, surrounding spaces ignored; it is sent as ``"gtc"``.'
-    )
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", [*MARKET, "order_crypto"])
-def test_a_market_docstring_states_the_rounding_direction_and_why(cls: type, name: str):
-    doc = doc_of(cls, name)
-
-    if "_buy_" in name or name == "order_crypto":
-        assert "the ask rounded up to the pair's price increment" in doc
-    if "_sell_" in name or name == "order_crypto":
-        assert "the bid rounded down to the pair's price increment" in doc
-    assert "so the price sent never makes the order stricter than the quote" in doc
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("name", [*BY_DOLLAR, "order_crypto"])
-def test_a_by_dollar_docstring_states_the_bound_reference_and_any_over_held_sell(
-    cls: type, name: str
-):
-    doc = doc_of(cls, name)
-    sells = "_sell_" in name or name == "order_crypto"
-
-    assert (
-        "never under the amount, and over it by less than one quantity step at the "
-        "reference price" in doc
-    )
-    references = BY_DOLLAR.values() if name == "order_crypto" else [BY_DOLLAR[name]]
-    for reference in references:
-        assert reference in doc.split("which is ", maxsplit=1)[1]
-    assert ("that is left to Robinhood's answer" in doc) == sells
-    assert ("``order_sell_crypto_by_quantity``" in doc) == sells
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

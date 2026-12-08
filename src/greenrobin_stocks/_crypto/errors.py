@@ -6,12 +6,9 @@ from greenrobin_stocks._core import GreenrobinStocksError
 class UnknownCryptoPairError(GreenrobinStocksError):
     """No crypto currency pair has the asset symbol or the pair id asked for.
 
-    Raised by the crypto methods that look a pair up, by symbol (such as
-    ``get_crypto_info``, ``get_crypto_id``, ``get_crypto_quote`` and
-    ``get_crypto_historicals``, and the official Crypto Trading API's ``order_crypto_api_``
-    methods) or by id (``get_crypto_info_by_id``), when Robinhood's currency pairs hold no
-    match. It derives from ``GreenrobinStocksError``, so one ``except GreenrobinStocksError``
-    also catches it.
+    Raised by a crypto method that looks a pair up, by symbol or by id, the Crypto Trading
+    API's ``order_crypto_api_`` methods included, when Robinhood's currency pairs hold no
+    match.
 
     Attributes:
         symbol: The symbol asked for, as given, before trimming and upper-casing; ``None``
