@@ -15,7 +15,7 @@ import pytest
 from greenrobin_stocks import Account, BankTransfer
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
-from tests.integration.final_gate.deposit import (
+from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,

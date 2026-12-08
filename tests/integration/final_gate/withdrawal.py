@@ -22,7 +22,7 @@ from typing import Final
 
 from greenrobin_stocks import Account, BankTransfer, Client, FullLoginRequiredError
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.deposit import (
+from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,

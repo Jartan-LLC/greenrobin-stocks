@@ -21,19 +21,21 @@ import pytest
 from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequiredError
 from greenrobin_stocks._models.base import build
 from tests.conftest import API, HttpMock
-from tests.integration.final_gate.deposit import (
+from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
-    DEPOSIT_AMOUNT,
     LINKED_ACCOUNT_NOT_SHOWN,
     LINKED_TO_GATE_ACCOUNT,
     LINKS_NOT_READ,
     NO_RECORD,
     NO_SINGLE_LINK,
-    deposit_outcome,
     linked_account_number,
     usable_link,
+)
+from tests.integration.final_gate.deposit import (
+    DEPOSIT_AMOUNT,
+    deposit_outcome,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD, Gate, Refused
 from tests.integration.final_gate.output import (
