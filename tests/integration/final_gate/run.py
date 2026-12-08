@@ -54,6 +54,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate import option_reads
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.confirmation import (
     CONFIRMATION_DECLINED,
     NO_OPTIONS_LEVEL,
@@ -643,12 +644,9 @@ class _Run:
 
     def _read_history(self) -> _HistoryRecords | _HistoryNotRead:
         """Read the transfer history for the daily stop and the confirmation screen."""
-        try:
-            return _HistoryRecords(self._client.get_unified_transfers())
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            return _HistoryNotRead(exc)
+        return attempt(
+            lambda: _HistoryRecords(self._client.get_unified_transfers()), _HistoryNotRead
+        )
 
     def _check_internal_left(self, history: _HistoryRecords | _HistoryNotRead) -> None:
         """Stop the run when the internal transfer can't be known to have one left today.
@@ -766,47 +764,45 @@ class _Run:
             return f"{NOT_READ}, {error_kind(history.error)}"
         window = day_window(self._clock.now())
         labels = listing_labels(self._accounts)
-        try:
-            bank = self._client.get_bank_transfers()
-            return todays_transfers(bank, history.records, labels, window)
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            return f"{NOT_READ}, {error_kind(exc)}"
+        return attempt(
+            lambda: todays_transfers(
+                self._client.get_bank_transfers(), history.records, labels, window
+            ),
+            lambda exc: f"{NOT_READ}, {error_kind(exc)}",
+        )
 
     def _internal_to(self) -> str:
         found = self._second
         return f"none ({NO_SECOND_ACCOUNT})" if found is None else found.described
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:
-        try:
-            instrument = self._client.get_option_instrument_data_by_id(option_id)
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
+
+        def unread(exc: Exception) -> NoReturn:
             raise _Stop(XSP_BUY.name, f"{role} read failed, {error_kind(exc)}") from None
+
+        instrument = attempt(
+            lambda: self._client.get_option_instrument_data_by_id(option_id), unread
+        )
         if instrument.chain_symbol != XSP_SYMBOL:
             raise _Stop(XSP_BUY.name, f"{role} is not an option on XSP")
         return instrument
 
     def _stopping(self, step: str, read: Callable[[], _T]) -> _T:
-        try:
-            return read()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
+
+        def unread(exc: Exception) -> NoReturn:
             raise _Stop(step, error_kind(exc)) from None
+
+        return attempt(read, unread)
 
     # The safeguards: each refusal skips the step with its reason, except a non-terminal
     # input, which stops the run.
 
     def skip_unless_read(self, fetch: Callable[[], _T], what: str) -> _T:
-        try:
-            return fetch()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
+
+        def unread(exc: Exception) -> NoReturn:
             raise _Skip(f"{what} not read, {error_kind(exc)}") from None
+
+        return attempt(fetch, unread)
 
     def check_session(self, step: Step) -> None:
         if step.session is Session.NONE:
@@ -855,14 +851,11 @@ class _Run:
 
     def cash_short(self, most: Decimal) -> str | None:
         """Why the gate account's settled cash doesn't cover ``most``; ``None`` when it does."""
-        try:
-            account = self._client.load_account_profile(account_number=self._number)
-        except FullLoginRequiredError:
-            raise
-        except Exception:
-            settled = None
-        else:
-            settled = settled_cash(account)
+        account = attempt(
+            lambda: self._client.load_account_profile(account_number=self._number),
+            lambda _exc: None,
+        )
+        settled = None if account is None else settled_cash(account)
         return None if covers(most, settled) else CASH_SHORT
 
     def _positions(self) -> list[StockPosition]:
@@ -920,15 +913,13 @@ class _Run:
 
         Any other failed read skips the step.
         """
-        try:
-            quote = self._client.get_stock_quote_by_symbol(symbol)
-        except UnknownSymbolError:
-            return None
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            raise _Skip(f"stock quote not read, {error_kind(exc)}") from None
-        return Quote(quote.bid_price, quote.ask_price)
+
+        def unread(exc: Exception) -> None:
+            if not isinstance(exc, UnknownSymbolError):
+                raise _Skip(f"stock quote not read, {error_kind(exc)}") from None
+
+        quote = attempt(lambda: self._client.get_stock_quote_by_symbol(symbol), unread)
+        return None if quote is None else Quote(quote.bid_price, quote.ask_price)
 
     def check_terminal(self, step: Step) -> None:
         if self._terminal_checked:
@@ -1099,13 +1090,15 @@ class _Run:
 
     def _send_cancel(self, step: Step, order_id: str, cancel: Callable[[], object]) -> None:
         """Send a cancel through the gate and print its reply; a failure stops the run."""
-        try:
+
+        def cancelled() -> object:
             with self._gate.cancelling(order_id):
-                reply = cancel()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
+                return cancel()
+
+        def failed_cancel(exc: Exception) -> NoReturn:
             raise self._record_failure(step, exc, possibly_open=True) from None
+
+        reply = attempt(cancelled, failed_cancel)
         self._write([cancel_reply_line(step.name, reply)])
 
     def _wait_for(
@@ -1129,12 +1122,7 @@ class _Run:
         """
         deadline = self._clock.now() + seconds
         while True:
-            try:
-                answer = read()
-            except FullLoginRequiredError:
-                raise
-            except Exception as exc:
-                raise _Stop(step.name, error_kind(exc)) from None
+            answer = self._stopping(step.name, read)
             state = state_of(answer)
             if state is wanted or state in ends:
                 return answer
@@ -1439,12 +1427,7 @@ class _Run:
 
     @staticmethod
     def _option_read(read: Callable[[], str]) -> str:
-        try:
-            return read()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            return failed(exc)
+        return attempt(read, failed)
 
     def _run_products(self, step: Step) -> None:
         if not self._product_steps:

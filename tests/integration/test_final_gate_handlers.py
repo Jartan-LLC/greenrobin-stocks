@@ -18,6 +18,9 @@ from pathlib import Path
 
 import pytest
 
+from greenrobin_stocks import FullLoginRequiredError
+from tests.integration.final_gate.attempt import attempt
+
 pytestmark = pytest.mark.unit
 
 FINAL_GATE = Path(__file__).resolve().parent / "final_gate"
@@ -164,3 +167,16 @@ def test_unguarded_names_each_broad_handler_the_login_error_does_not_precede(
     source: str, expected: list[int]
 ) -> None:
     assert unguarded(source) == expected
+
+
+def test_attempt_lets_a_lost_session_through_and_gives_failed_for_any_other_failure() -> None:
+    def lost() -> str:
+        raise FullLoginRequiredError
+
+    def broken() -> str:
+        raise KeyError("x")
+
+    with pytest.raises(FullLoginRequiredError):
+        attempt(lost, lambda exc: f"failed: {type(exc).__name__}")
+    assert attempt(broken, lambda exc: f"failed: {type(exc).__name__}") == "failed: KeyError"
+    assert attempt(lambda: "read", lambda exc: f"failed: {type(exc).__name__}") == "read"

@@ -25,6 +25,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._core.clock import Clock
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -235,14 +236,9 @@ def _read_back(
     """
     deadline = clock.now() + READ_BACK_SECONDS
     while True:
-        try:
-            records = client.get_unified_transfers()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            unreadable = isinstance(exc, UnreadableFieldError)
-            run = Stops(HISTORY_UNREADABLE) if unreadable else GoesOn.FAILS_RUN
-            return Transferred(Outcome(_not_read_back(exc)), run=run)
+        records = attempt(client.get_unified_transfers, _history_not_read)
+        if isinstance(records, Transferred):
+            return records
         record = _with_id(records, transfer_id)
         if record is None:
             return Transferred(Outcome(f"sent, no record; {CHECK_HISTORY}"), run=GoesOn.FAILS_RUN)
@@ -253,6 +249,13 @@ def _read_back(
             ran = Ran.YES if record.state == COMPLETED else Ran.UNCONFIRMED
             return Transferred(Outcome(f"sent, read back, state {record.state or 'none'}", ran))
         clock.sleep(POLL_SECONDS)
+
+
+def _history_not_read(exc: Exception) -> Transferred:
+    """How the step ends when the history read after the transfer raised ``exc``."""
+    unreadable = isinstance(exc, UnreadableFieldError)
+    run = Stops(HISTORY_UNREADABLE) if unreadable else GoesOn.FAILS_RUN
+    return Transferred(Outcome(_not_read_back(exc)), run=run)
 
 
 def _not_read_back(exc: Exception) -> str:

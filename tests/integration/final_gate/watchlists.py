@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from typing import Final, Generic, NoReturn, Protocol, TypeVar
 
 from greenrobin_stocks import Client, FullLoginRequiredError, UnknownWatchlistError, Watchlist
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -156,12 +157,11 @@ class WatchlistSection:
 
     def _owner_matches(self, reply: Watchlist | None) -> str:
         """Say whether the list's ``owner`` is the profile's id: ``yes`` or ``no``, never an id."""
-        try:
-            profile = self._client.load_user_profile()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            return f"not read, {error_kind(exc)}"
+        profile = attempt(
+            self._client.load_user_profile, lambda exc: f"not read, {error_kind(exc)}"
+        )
+        if isinstance(profile, str):
+            return profile
         owner = None if reply is None else reply.raw.get("owner")
         return "yes" if owner is not None and owner == profile.id else "no"
 

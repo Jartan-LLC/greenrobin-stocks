@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Final
 
 from greenrobin_stocks import Account, BankTransfer, Client, FullLoginRequiredError
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.deposit import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
@@ -145,12 +146,14 @@ def run_withdrawal(
 
 
 def _read_back(client: Client, record: BankTransfer, account_number: str) -> Transferred:
-    try:
-        transfers = client.get_bank_transfers()
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return Transferred(Outcome(f"{NOT_READ_BACK}, {error_kind(exc)}"), run=GoesOn.FAILS_RUN)
+    transfers = attempt(
+        client.get_bank_transfers,
+        lambda exc: Transferred(
+            Outcome(f"{NOT_READ_BACK}, {error_kind(exc)}"), run=GoesOn.FAILS_RUN
+        ),
+    )
+    if isinstance(transfers, Transferred):
+        return transfers
     found = _with_id(transfers, record.id)
     if found is None:
         return Transferred(Outcome(NOT_FOUND), run=GoesOn.FAILS_RUN)
@@ -171,10 +174,9 @@ def _link_or_reason(client: Client, account_number: str) -> str | TransferSkip:
     link = transfer_link(client, account_number)
     if isinstance(link, TransferSkip):
         return link
-    try:
-        account = client.load_account_profile(account_number=account_number)
-    except FullLoginRequiredError:
-        raise
-    except Exception:
+    account = attempt(
+        lambda: client.load_account_profile(account_number=account_number), lambda _exc: None
+    )
+    if account is None:
         return TransferSkip(CASH_NOT_READ)
     return link if withdrawable(account) else TransferSkip(CASH_SHORT)

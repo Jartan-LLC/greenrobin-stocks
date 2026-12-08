@@ -20,6 +20,7 @@ from typing import Final
 import httpx2
 
 from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequiredError
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -155,11 +156,8 @@ def transfer_link(client: Client, account_number: str) -> str | TransferSkip:
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
-    try:
-        links = client.get_linked_bank_accounts()
-    except FullLoginRequiredError:
-        raise
-    except Exception:
+    links = attempt(client.get_linked_bank_accounts, lambda _exc: None)
+    if links is None:
         return TransferSkip(LINKS_NOT_READ)
     link = usable_link(links)
     if link is None or link.url is None:

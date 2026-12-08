@@ -21,6 +21,7 @@ from typing import Final
 
 from greenrobin_stocks import Client, FullLoginRequiredError, RequestRefusedError
 from greenrobin_stocks._sessions.state import SessionState, make_current, replace_current
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -124,14 +125,18 @@ def check_refresh(
     )
     broken = dataclasses.replace(current, record=record)
     make_current(state, broken)
-    try:
+
+    def renewed() -> None:
         with gate.refusing():
             client.load_user_profile()
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
+
+    def not_renewed(exc: Exception) -> RefreshChecked:
         replace_current(state, broken, current)
         return RefreshChecked(failed(exc), failed=True)
+
+    refused = attempt(renewed, not_renewed)
+    if refused is not None:
+        return refused
     after = sessions.current
     if after is None or after.record.access_token == BROKEN_ACCESS_TOKEN:
         replace_current(state, broken, current)

@@ -25,6 +25,7 @@ from greenrobin_stocks import (
     FullLoginRequiredError,
     NoCryptoAccountError,
 )
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -180,13 +181,12 @@ class CryptoSection:
         }
 
     def _no_crypto_account_check(self, step: Step) -> str | Outcome:
-        try:
-            account = self._client.load_crypto_profile()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
+
+        def unread(exc: Exception) -> NoReturn:
             self._unread = f"{ACCOUNT_NOT_READ}, {error_kind(exc)}"
             self._run.skip(self._unread)
+
+        account = attempt(self._client.load_crypto_profile, unread)
         if account is not None:
             self._has_account = True
             return NOT_APPLICABLE

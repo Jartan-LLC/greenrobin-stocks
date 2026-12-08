@@ -46,6 +46,7 @@ from greenrobin_stocks._crypto_trading_api.signed import _signed_headers
 from greenrobin_stocks._request import SigningInput
 from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -306,23 +307,17 @@ class CryptoTradingApiSection:
     def _state_filter(self, step: Step) -> str:
         first = self._first()
         parts = [f"{state}: {self._lists(first, state)}" for state in FILTERED_STATES]
-        try:
-            listed = self._client.get_all_crypto_api_orders()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            same_id = failed(exc)
+        listed = attempt(self._client.get_all_crypto_api_orders, failed)
+        if isinstance(listed, str):
+            same_id = listed
         else:
             same_id = str(sum(order.client_order_id == self._client_order_id for order in listed))
         return "; ".join([*parts, f"orders with its client order id: {same_id}"])
 
     def _lists(self, first: CryptoApiOrder, state: str) -> str:
-        try:
-            found = self._client.get_all_crypto_api_orders(state=state)
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            return failed(exc)
+        found = attempt(lambda: self._client.get_all_crypto_api_orders(state=state), failed)
+        if isinstance(found, str):
+            return found
         return "lists it" if any(order.id == first.id for order in found) else "doesn't list it"
 
     def _cancel_resting(self, step: Step) -> str:
@@ -367,22 +362,18 @@ class CryptoTradingApiSection:
 
     def _order_states(self, step: Step) -> str:
         self._check_keys()
-        try:
-            orders = self._client.get_all_crypto_api_orders()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            return failed(exc)
-        return _count_states(orders)
+        orders = attempt(self._client.get_all_crypto_api_orders, failed)
+        return orders if isinstance(orders, str) else _count_states(orders)
 
     def _load_keys(self) -> None:
-        try:
-            loaded = loads_owner_keys(self._client)
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
+
+        def unloaded(exc: Exception) -> str:
             # Named by its kind alone: the message names the file.
-            self._unloaded = f"{KEY_FILE_NOT_LOADED}, {error_kind(exc)}"
+            return f"{KEY_FILE_NOT_LOADED}, {error_kind(exc)}"
+
+        loaded = attempt(lambda: loads_owner_keys(self._client), unloaded)
+        if isinstance(loaded, str):
+            self._unloaded = loaded
         else:
             self._unloaded = None if loaded else NO_KEY_FILE
         self._check_keys()
@@ -501,13 +492,12 @@ class CryptoTradingApiSection:
         if state != _OPEN:
             self._run.stop(step, f"{state} before its cancel")
         replies: list[httpx2.Response] = []
-        try:
+
+        def cancel() -> None:
             with self._gate.cancelling(order_id), self._replies(replies):
                 self._client.cancel_crypto_api_order(order_id)
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            self._run.stop(step, f"cancel {error_kind(exc)}")
+
+        attempt(cancel, lambda exc: self._run.stop(step, f"cancel {error_kind(exc)}"))
         shape = reply_shape(replies[-1] if replies else None)
         deadline = self._clock.now() + _CANCEL_WAIT_SECONDS
         while (state := self._state_of(step, order_id)) == _OPEN:
@@ -520,12 +510,10 @@ class CryptoTradingApiSection:
         return shape
 
     def _state_of(self, step: Step, order_id: str) -> str:
-        try:
-            order = self._client.get_crypto_api_order_info(order_id)
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            self._run.stop(step, error_kind(exc))
+        order = attempt(
+            lambda: self._client.get_crypto_api_order_info(order_id),
+            lambda exc: self._run.stop(step, error_kind(exc)),
+        )
         return order.state or "no state"
 
     @contextmanager

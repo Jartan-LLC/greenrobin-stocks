@@ -37,11 +37,11 @@ from typing import Final, NamedTuple, TypeVar
 
 from greenrobin_stocks import (
     Client,
-    FullLoginRequiredError,
     OptionInstrument,
     OptionTickSchedule,
     QuotedOption,
 )
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import error_kind
 from tests.integration.final_gate.safeguards import (
@@ -578,12 +578,7 @@ def pick_leg(client: Client, role: str, bought: OptionInstrument) -> Pick:
 
 
 def _reading(pick: Callable[[], _T], unread: Callable[[str], _T]) -> _T:
-    try:
-        return pick()
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return unread(f"read failed, {error_kind(exc)}")
+    return attempt(pick, lambda exc: unread(f"read failed, {error_kind(exc)}"))
 
 
 def _picked(role: str, result: QuotedOption, why: str) -> Pick:
