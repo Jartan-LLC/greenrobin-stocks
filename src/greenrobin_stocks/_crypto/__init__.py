@@ -15,20 +15,36 @@ root read the same way in each slot:
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 """
 
-from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+from greenrobin_stocks._core import ClientState
+from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
+from greenrobin_stocks._crypto.methods import AsyncMethods as AsyncMethods
+from greenrobin_stocks._crypto.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._crypto.models import (
+    CryptoAccount,
+    CryptoCurrency,
+    CryptoHistoricalBar,
+    CryptoOrder,
+    CryptoPosition,
+    CryptoQuote,
+    CurrencyPair,
+)
+from greenrobin_stocks._crypto.order_errors import NoCryptoAccountError, UnusableCryptoDataError
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "CryptoAccount",
+    "CryptoCurrency",
+    "CryptoHistoricalBar",
+    "CryptoOrder",
+    "CryptoPosition",
+    "CryptoQuote",
+    "CurrencyPair",
+    "NoCryptoAccountError",
+    "UnknownCryptoPairError",
+    "UnusableCryptoDataError",
+]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
-
-
-class SyncMethods(SyncCore):
-    """The crypto methods on ``Client``."""
-
-
-class AsyncMethods(AsyncCore):
-    """The crypto methods on ``AsyncClient``, as coroutines."""
 
 
 def construct(state: ClientState) -> None:

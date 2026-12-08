@@ -32,6 +32,7 @@ from greenrobin_stocks._request import recordfilter as recordfilter
 from greenrobin_stocks._request.entries import request as request
 from greenrobin_stocks._request.entries import request_document as request_document
 from greenrobin_stocks._request.errors import (
+    CancelAllError,
     ConnectionFailedError,
     RequestFailedError,
     RequestRefusedError,
@@ -53,6 +54,7 @@ from greenrobin_stocks._request.urls import user_profile_url as user_profile_url
 from greenrobin_stocks._request.values import JSONValue as JSONValue
 
 __all__: list[str] = [
+    "CancelAllError",
     "ConnectionFailedError",
     "RequestFailedError",
     "RequestRefusedError",

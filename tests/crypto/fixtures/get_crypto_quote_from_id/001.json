@@ -1,0 +1,15 @@
+{
+  "ask_price": "12222.55555555",
+  "ask_source": "111111X111XX11XX1111111X1XX11XX1X1111X11X111111X1111XX11111X1111",
+  "bid_price": "12222",
+  "bid_source": "XXXXXX11111111111X1X11X1XXXX1XXXXXXX1X1XX1111XX111X11X1111X11X11",
+  "mark_price": "12222.555555555",
+  "high_price": "12222.555",
+  "low_price": "12222.555",
+  "open_price": "12222.555",
+  "symbol": "BTCUSD",
+  "id": "ff517ab3-6e7a-57bb-8dc1-c6e47a106ad6",
+  "volume": "0",
+  "updated_at": "2026-01-02T03:04:05.000Z",
+  "routing_group": "xxxxxx"
+}

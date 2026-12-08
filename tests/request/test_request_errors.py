@@ -8,6 +8,7 @@ from collections.abc import Callable
 import pytest
 
 from greenrobin_stocks import (
+    CancelAllError,
     ConnectionFailedError,
     GreenrobinStocksError,
     RequestFailedError,
@@ -120,7 +121,8 @@ def test_the_url_loses_its_user_name_and_password():
     assert_no_secret(exc, "user", "pw")
 
 
-# Every request exception survives pickle and copy, as a process pool needs
+# Every request exception's message and attributes survive pickle and copy, as a process
+# pool needs; its __cause__, as any exception's, doesn't
 
 COPIES: dict[str, Callable[[RequestFailedError], object]] = {
     "pickle": lambda exc: pickle.loads(pickle.dumps(exc)),  # noqa: S301 -- our own bytes
@@ -138,6 +140,17 @@ COPIES: dict[str, Callable[[RequestFailedError], object]] = {
             for cls in PHRASES
         ),
         RetryLaterError(method="GET", url=URL, status=429, body=REFUSAL, retry_after=2.5),
+        CancelAllError(
+            cancelled_ids=["a"],
+            failed_ids=["b"],
+            first_failure=RequestRefusedError(method="POST", url=URL, status=400, body=REFUSAL),
+        ),
+        CancelAllError(
+            cancelled_ids=["a"],
+            failed_ids=[],
+            first_failure=UnexpectedResponseError(method="GET", url=URL),
+            uncancelled=2,
+        ),
     ],
     ids=lambda exc: type(exc).__name__,
 )
@@ -203,3 +216,105 @@ def test_retry_later_documents_the_retry_limits_from_the_constants():
     assert f"it waits {BACKOFF_TEXT} seconds in turn" in doc
     assert "retry_after:" in (inspect.getdoc(RetryLaterError) or "")
     assert "{" not in doc
+
+
+# CancelAllError: a request failure built from the first failed cancel, holding both lists
+
+
+def first_failure() -> RequestRefusedError:
+    return RequestRefusedError(method="post", url=ACCOUNT_URL, status=400, body=REFUSAL)
+
+
+def test_cancel_all_is_a_request_failure_of_no_single_kind():
+    exc = CancelAllError(cancelled_ids=[], failed_ids=["b"], first_failure=first_failure())
+
+    for caught in (CancelAllError, RequestFailedError, GreenrobinStocksError):
+        with pytest.raises(caught):
+            raise exc
+    assert [kind for kind in KINDS if isinstance(exc, kind)] == []
+
+
+def test_cancel_all_takes_keywords_only():
+    parameters = inspect.signature(CancelAllError).parameters
+
+    assert list(parameters) == ["cancelled_ids", "failed_ids", "first_failure", "uncancelled"]
+    assert parameters["uncancelled"].default == 0
+    assert {p.kind for p in parameters.values()} == {inspect.Parameter.KEYWORD_ONLY}
+
+
+def test_cancel_all_holds_the_ids_and_the_first_failures_request_chained_as_cause():
+    cause = first_failure()
+    exc = CancelAllError(cancelled_ids=["a", "c"], failed_ids=["b"], first_failure=cause)
+
+    assert (exc.cancelled_ids, exc.failed_ids) == (("a", "c"), ("b",))
+    assert (exc.method, exc.url, exc.status, exc.body) == (
+        "POST",
+        REDACTED_ACCOUNT_URL,
+        400,
+        REFUSAL,
+    )
+    assert exc.__cause__ is cause
+    assert exc.__suppress_context__
+
+
+def test_cancel_all_message_counts_the_failures_and_names_no_id_or_body():
+    exc = CancelAllError(
+        cancelled_ids=["id-cancelled"], failed_ids=["id-failed"], first_failure=first_failure()
+    )
+
+    assert str(exc) == (
+        f"Cancel-all failed: POST {REDACTED_ACCOUNT_URL}, status 400: "
+        "1 of 2 cancels failed, the first with RequestRefusedError"
+    )
+    assert exc.args == (str(exc),)
+    assert_no_secret(exc, "id-cancelled", "id-failed", "buying power", QUERY_VALUE)
+
+
+def test_cancel_all_counts_the_open_orders_it_could_not_cancel_naming_no_id():
+    exc = CancelAllError(
+        cancelled_ids=["id-cancelled"],
+        failed_ids=["id-failed"],
+        first_failure=first_failure(),
+        uncancelled=3,
+    )
+
+    assert exc.uncancelled == 3
+    assert str(exc) == (
+        f"Cancel-all failed: POST {REDACTED_ACCOUNT_URL}, status 400: "
+        "1 of 2 cancels failed, the first with RequestRefusedError; "
+        "3 open orders with an id or record that can't be read weren't cancelled: "
+        "cancel them in the Robinhood app"
+    )
+    assert_no_secret(exc, "id-cancelled", "id-failed")
+
+
+def test_cancel_all_with_only_uncancelled_orders_gives_their_count_alone():
+    exc = CancelAllError(
+        cancelled_ids=["id-cancelled"],
+        failed_ids=[],
+        first_failure=UnexpectedResponseError(method="GET", url=URL),
+        uncancelled=1,
+    )
+
+    assert str(exc).endswith(
+        ": 1 open order with an id or record that can't be read wasn't cancelled: "
+        "cancel it in the Robinhood app"
+    )
+    assert "cancels failed" not in str(exc)
+
+
+def test_cancel_all_with_nothing_failed_or_uncancelled_ends_its_message_at_the_url():
+    exc = CancelAllError(
+        cancelled_ids=["id-cancelled"],
+        failed_ids=[],
+        first_failure=UnexpectedResponseError(method="GET", url=URL),
+    )
+
+    assert str(exc) == f"Cancel-all failed: GET {URL}"
+
+
+def test_cancel_all_counts_none_uncancelled_by_default():
+    exc = CancelAllError(cancelled_ids=[], failed_ids=["b"], first_failure=first_failure())
+
+    assert exc.uncancelled == 0
+    assert "Robinhood app" not in str(exc)
