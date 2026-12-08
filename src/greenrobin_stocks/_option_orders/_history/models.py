@@ -79,7 +79,7 @@ class OptionOrder(Model):
     stay in ``.raw``: ``agent_display_name``, ``agent_id``, ``approval_id``,
     ``canceled_agent_id``, ``canceled_agent_name``, ``client_time_at_submission``,
     ``response_category`` and ``sales_taxes``. The Limitations page's "Response fields"
-    section says which reads those were.
+    section says which accounts were read.
 
     Attributes:
         id: The order's id.

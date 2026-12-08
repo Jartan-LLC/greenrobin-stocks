@@ -143,7 +143,7 @@ class PortfolioHistoricalSeries(Model):
     null or sends it empty. These fields came back ``null`` or empty in every live read, so
     they stay in ``.raw``: ``benchmark_ids``, ``is_smoothing_enabled``, ``legend_data``,
     ``line_ordering``, ``performance_baseline``, ``title`` and ``weight``. The Limitations
-    page's "Response fields" section says which reads those were.
+    page's "Response fields" section says which accounts were read.
 
     Attributes:
         id: The chart's id, as sent.

@@ -22,7 +22,7 @@ class AccountCashBalance(Model):
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string. These
     fields came back ``null`` in every live read, so they stay in ``.raw``:
     ``marked_pattern_day_trader_date`` and ``pattern_day_trader_expiry_date``. The
-    Limitations page's "Response fields" section says which reads those were.
+    Limitations page's "Response fields" section says which accounts were read.
 
     Attributes:
         backup_withholding_total: Cash withheld for backup tax withholding.
@@ -96,7 +96,7 @@ class AccountMarginBalance(Model):
     fields came back ``null`` in every live read, so they stay in ``.raw``:
     ``margin_withdrawal_limit``, ``marked_pattern_day_trader_date`` and
     ``pattern_day_trader_expiry_date``. The Limitations page's "Response fields" section says
-    which reads those were.
+    which accounts were read.
 
     Attributes:
         cash: The cash balance.
@@ -173,7 +173,7 @@ class Account(Model):
     ``cash_available_trading_only_expiry_date``, ``group_id``, ``group_tax_type``,
     ``group_type``, ``ipo_access_restricted_reason``, ``is_pending_ownership_transition``,
     ``sbloc_enabled_at`` and ``user_option_level``. The Limitations page's "Response fields"
-    section says which reads those were.
+    section says which accounts were read.
 
     Attributes:
         url: The account's URL, which orders send as their account.

@@ -40,7 +40,7 @@ class StockOrderExecution(Model):
     Every field may be ``None`` when Robinhood leaves it out, and every other key Robinhood
     sends is in ``.raw``. These fields came back ``null`` or empty in every live read, so they
     stay in ``.raw``: ``ftt_fee``, ``ftt_fx_fee``, ``ipo_access_execution_rank`` and
-    ``sales_taxes``. The Limitations page's "Response fields" section says which reads those were.
+    ``sales_taxes``. The Limitations page's "Response fields" section says which accounts were read.
 
     Attributes:
         id: The fill's id.
@@ -84,7 +84,7 @@ class StockOrder(Model):
     ``parent_advanced_order_id``, ``pending_cancel_open_agent``, ``reject_reason``,
     ``replaces``, ``requested_notional_amount``, ``root_advanced_order_contingency_type``,
     ``root_advanced_order_id``, ``sales_taxes`` and ``stop_triggered_at``. The Limitations
-    page's "Response fields" section says which reads those were.
+    page's "Response fields" section says which accounts were read.
 
     Attributes:
         id: The order's id.

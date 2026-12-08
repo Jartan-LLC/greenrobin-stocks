@@ -41,7 +41,7 @@ class StockInstrument(Model):
     ``internal_halt_end_time``, ``internal_halt_reason``, ``internal_halt_sessions``,
     ``internal_halt_source``, ``internal_halt_start_time``, ``ipo_access_cob_deadline``,
     ``ipo_access_status``, ``ipo_roadshow_url``, ``ipoa_start_date`` and ``otc_market_tier``.
-    The Limitations page's "Response fields" section says which reads those were.
+    The Limitations page's "Response fields" section says which accounts were read.
 
     Attributes:
         id: The instrument's id.
