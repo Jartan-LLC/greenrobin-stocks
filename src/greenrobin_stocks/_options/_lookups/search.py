@@ -10,7 +10,7 @@ option is ``active``. The lookup sends nothing after the search.
 from typing import cast
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import IncompleteResponseError, normalize_symbol
+from greenrobin_stocks._market_data import normalize_symbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._models.time_input import day_text
@@ -24,7 +24,7 @@ from greenrobin_stocks._options._lookups.checks import (
 from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, OptionNotFoundError
 from greenrobin_stocks._options._lookups.models import ChainRef, OptionInstrument
 from greenrobin_stocks._options._lookups.urls import OPTION_INSTRUMENTS
-from greenrobin_stocks._request import paginate
+from greenrobin_stocks._request import IncompleteResponseError, paginate
 
 _ACTIVE = "active"
 

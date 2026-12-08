@@ -2,8 +2,7 @@
 
 A sample method builds its request with the state's httpx2 client and the state's headers,
 and sends it through the client's routine runner. Requests reach the suite mock or a
-caller-built ``MockTransport``; every header value is synthetic. No test here imports an
-interim module.
+caller-built ``MockTransport``; every header value is synthetic.
 """
 
 import asyncio

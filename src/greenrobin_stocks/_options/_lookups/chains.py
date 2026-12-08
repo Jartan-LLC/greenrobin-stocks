@@ -8,11 +8,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
-    instrument_for_symbol,
-    normalize_symbol,
-)
+from greenrobin_stocks._market_data import instrument_for_symbol, normalize_symbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, NoTradableChainError
 from greenrobin_stocks._options._lookups.indexes import (
@@ -22,7 +18,7 @@ from greenrobin_stocks._options._lookups.indexes import (
 )
 from greenrobin_stocks._options._lookups.models import ChainRef, OptionChain
 from greenrobin_stocks._options._lookups.urls import OPTION_CHAINS
-from greenrobin_stocks._request import UnexpectedResponseError, request
+from greenrobin_stocks._request import IncompleteResponseError, UnexpectedResponseError, request
 
 
 def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:

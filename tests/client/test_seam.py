@@ -1,8 +1,7 @@
 """The contribution seam: the slots composed into the clients and the package root.
 
 The sample slot (``tests.client.sample_area``), composed into ``tests.client.sample_package``,
-contributes the way an area does. Its requests reach caller-built ``MockTransport``s; no
-test here imports an interim module.
+contributes the way an area does. Its requests reach caller-built ``MockTransport``s.
 """
 
 import asyncio
@@ -95,7 +94,7 @@ def test_the_seam_and_every_slot_say_which_names_an_area_fills(module: ModuleTyp
 
 
 def is_slot_import_forbidden(name: str) -> bool:
-    """The root, ``_clients`` and any interim module (``globals`` included) are off limits."""
+    """The root, ``_clients`` and any module without a leading ``_`` are off limits."""
     if name == "greenrobin_stocks":
         return True
     if not within(name, "greenrobin_stocks"):
@@ -111,11 +110,11 @@ def slot_files() -> list[Path]:
 
 
 @pytest.mark.parametrize("path", slot_files(), ids=lambda path: f"{path.parent.name}/{path.name}")
-def test_no_slot_module_imports_the_clients_the_root_or_interim_code(path: Path):
+def test_no_slot_module_imports_the_clients_the_root_or_a_public_module(path: Path):
     assert [name for name in imported(path) if is_slot_import_forbidden(name)] == []
 
 
-def test_the_slot_import_rule_refuses_the_root_the_clients_and_interim_modules():
+def test_the_slot_import_rule_refuses_the_root_the_clients_and_public_modules():
     for forbidden in (
         "greenrobin_stocks",
         "greenrobin_stocks._clients",

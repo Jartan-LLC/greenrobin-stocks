@@ -1,7 +1,7 @@
 """The exception base: exported, and the base of every exception class the package defines.
 
-No test here imports an interim module by name: the module walk imports each module of the
-package through ``pkgutil``, and the guard cases run on the clients against the suite mock.
+The module walk imports each module of the package through ``pkgutil``, and the guard cases
+run on the clients against the suite mock.
 """
 
 import asyncio

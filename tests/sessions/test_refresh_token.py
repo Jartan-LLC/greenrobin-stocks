@@ -509,9 +509,3 @@ def test_refresh_token_takes_no_argument_declares_none_and_follows_the_conventio
     assert typing.get_type_hints(method) == {"return": type(None)}
     assert inspect.iscoroutinefunction(method) is (cls is AsyncClient)
     assert_follows_convention(method)
-
-
-def test_the_interim_module_level_refresh_token_keeps_its_signature() -> None:
-    from greenrobin_stocks import authentication  # noqa: PLC0415 -- the interim module, read once
-
-    assert list(inspect.signature(authentication.refresh_token).parameters) == ["refresh_token"]

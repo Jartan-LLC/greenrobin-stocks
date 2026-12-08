@@ -5,8 +5,7 @@ for every unit test and doctest), so no request reaches the network. Each fixtur
 registers one family of read endpoints with fixed, made-up data, so a test of a function
 that sends a POST registers only that POST and asserts on it.
 
-This file imports no ``greenrobin_stocks`` module, so the client tests keep using it once
-the interim modules are gone.
+This file imports no ``greenrobin_stocks`` module.
 """
 
 import json

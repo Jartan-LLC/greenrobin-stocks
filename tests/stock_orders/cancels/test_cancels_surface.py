@@ -201,7 +201,7 @@ def test_cancels_logs_nothing_of_its_own(
 
 
 @pytest.mark.parametrize("path", OWN_MODULES, ids=lambda p: p.name)
-def test_no_module_imports_the_clients_the_root_the_slot_root_or_interim_code(path: Path):
+def test_no_module_imports_the_clients_the_root_the_slot_root_or_a_public_module(path: Path):
     names = list(imported(path))
 
     assert [name for name in names if is_slot_import_forbidden(name)] == []

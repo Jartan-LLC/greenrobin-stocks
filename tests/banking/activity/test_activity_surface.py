@@ -201,7 +201,7 @@ def test_no_module_level_name_is_a_removed_name(module: ModuleType):
     assert defined_names(module) & REMOVED_NAMES == set()
 
 
-# Import direction: no sibling, no slot, no interim code
+# Import direction: no sibling, no slot
 
 
 @pytest.mark.parametrize("module", [_activity, models, reads], ids=lambda m: m.__name__)

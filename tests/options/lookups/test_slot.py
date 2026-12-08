@@ -211,7 +211,7 @@ def slot_modules() -> list[Path]:
 
 
 @pytest.mark.parametrize("path", slot_modules(), ids=lambda p: str(p.relative_to(SLOT_DIR)))
-def test_no_module_imports_the_clients_the_root_interim_code_or_logging(path: Path):
+def test_no_module_imports_the_clients_the_root_a_public_module_or_logging(path: Path):
     names = list(imported(path))
     assert [name for name in names if is_slot_import_forbidden(name)] == []
     assert "logging" not in names

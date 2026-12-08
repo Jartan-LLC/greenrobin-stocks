@@ -1,7 +1,4 @@
-"""Per-client state: headers, the slot-state registry, the clock and the private setters.
-
-No test here imports an interim module.
-"""
+"""Per-client state: headers, the slot-state registry, the clock and the private setters."""
 
 import asyncio
 import time

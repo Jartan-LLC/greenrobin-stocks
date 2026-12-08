@@ -137,8 +137,8 @@ with `_`. Every other name is private. Callers import public names from `greenro
   functions. A function defined at the top level of a module is private.
 - The functions 3.4.16 exported become public methods of `Client` and `AsyncClient`, except those
   the migration guide lists as renamed or removed and those a decision below makes private. A
-  3.4.16 function outside the exports becomes private, whether or not the 3.4.16 reference
-  documented it, unless a decision below makes it public.
+  3.4.16 function outside the exports is removed, or private where 4.0.0 keeps it, whether or not
+  the 3.4.16 reference documented it, unless a decision below makes it public.
 - A private name starts with `_`. Every submodule of the package is private, and its name starts
   with `_`; the names inside a private module need no further mark. A private method or attribute
   of a public class starts with `_`.
@@ -489,18 +489,19 @@ the caller would lose tokens Robinhood issued or retry an order it already place
 | `order_trailing_stop` | Public method | N-7, A-4 | The trailing-stop order that takes `side`, as `order` does for the other stock orders |
 | `get_crypto_id` | Public method | N-7 | Returns the ID that `get_crypto_quote_from_id` takes |
 | `get_unified_transfers` | Public method | N-7 | A transfer read like `get_bank_transfers`, which 3.4.16 exports |
-| `request_get` | Private | N-7 | It takes a raw URL and returns raw payloads, so publishing it would freeze the request path under semantic versioning. Callers use it in 3.4.16 to see failed requests; in 4.0.0 every failed request raises an exception with Robinhood's status and body (R-6), so a caller no longer needs the helper to see a failure |
-| `request_post` | Private | N-7 | As `request_get`. A rejected order or transfer raises with the status and body (R-6) instead of needing the raw response |
-| `request_delete` | Private | N-7 | As `request_get` |
-| `request_document` | Private | N-7 | As `request_get`; it also returns an HTTP library's response type, which the public API never exposes. Downloading a document is the document methods' job |
-| `update_session` | Private | N-7 | It edits the headers of the one shared session. Each client holds its own session, and `http_client=` (A-3) gives callers their own headers, proxies and hooks |
-| `filter_data` | Private | N-7, R-4 | It implements `info=`, which 4.0.0 drops (#27 below) |
-| the `jsonify_data` parameter | Private, with the request helpers | N-7, R-5 | It switches a request helper's result to the raw response; failures raise instead (R-6) |
-| `login_required` | Private | N-7 | A decorator for module-level functions, which 4.0.0 doesn't have; client methods check their own login state |
-| `round_price` | Private | N-7 | 3.4.16's `order` rounded a caller's limit and stop prices; 4.0.0 refuses a caller's price off the increment Robinhood accepts (R-6) and rounds only the prices it computes. A public rounding helper would publish a rule the library doesn't apply |
-| `generate_device_token` | Private | N-7 | A step of the login flow. The device token is a credential, which callers don't handle |
+| `request_get` | Removed | N-7 | It takes a raw URL and returns raw payloads, so publishing it would freeze the request path under semantic versioning. Callers use it in 3.4.16 to see failed requests; in 4.0.0 every failed request raises an exception with Robinhood's status and body (R-6), so a caller no longer needs the helper to see a failure |
+| `request_post` | Removed | N-7 | As `request_get`. A rejected order or transfer raises with the status and body (R-6) instead of needing the raw response |
+| `request_delete` | Removed | N-7 | As `request_get` |
+| `request_document` | Removed | N-7 | As `request_get`; it also returns an HTTP library's response type, which the public API never exposes. Downloading a document is the document methods' job |
+| `update_session` | Removed | N-7 | It edits the headers of the one shared session. Each client holds its own session, and `http_client=` (A-3) gives callers their own headers, proxies and hooks |
+| `filter_data` | Removed | N-7, R-4 | It implements `info=`, which 4.0.0 drops (#27 below) |
+| the `jsonify_data` parameter | Removed, with the request helpers | N-7, R-5 | It switches a request helper's result to the raw response; failures raise instead (R-6) |
+| `login_required` | Removed | N-7 | A decorator for module-level functions, which 4.0.0 doesn't have; client methods check their own login state |
+| `round_price` | Removed | N-7 | 3.4.16's `order` rounded a caller's limit and stop prices; 4.0.0 refuses a caller's price off the increment Robinhood accepts (R-6) and rounds only the prices it computes. A public rounding helper would publish a rule the library doesn't apply |
+| `generate_device_token` | Removed | N-7 | A step of the login flow. The device token is a credential, which callers don't handle |
 
-Every other function the 3.4.16 reference documents outside the exports is private (N-7).
+Every other function the 3.4.16 reference documents outside the exports is removed, or private
+where 4.0.0 keeps it (N-7).
 
 ### Order arguments (#59)
 

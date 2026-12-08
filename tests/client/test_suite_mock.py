@@ -1,6 +1,6 @@
 """The suite's httpx2 mock: how it matches, answers and records, and how it fails a test.
 
-These tests use plain httpx2 clients and import no interim module.
+These tests use plain httpx2 clients.
 """
 
 import asyncio

@@ -3,7 +3,7 @@
 One rotation per shared session file rests on one entry point: only ``renewal.py`` builds the
 refresh grant, the session file is saved only by a login's commit and by ``renew``, no request
 the slot sends calls the session hook (``renew`` holds the named lock, which isn't re-entrant),
-and the slot imports no interim module.
+and the slot imports only the package's private modules.
 """
 
 import ast
@@ -92,7 +92,7 @@ def test_every_request_the_slot_sends_passes_hooked_false() -> None:
         assert hooked[0].value is False, f"{name}:{node.lineno} sends a hooked request"
 
 
-def test_the_slot_imports_no_interim_module() -> None:
+def test_the_slot_imports_only_private_modules() -> None:
     for name, tree in modules():
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module is not None:

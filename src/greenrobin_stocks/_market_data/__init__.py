@@ -30,9 +30,9 @@ them from ``_lookups``. A sub-package imports the shared names from
 ``greenrobin_stocks._market_data._lookups`` instead, never from this module, since this
 module imports them.
 
-Import ``IncompleteResponseError`` from ``greenrobin_stocks._request``, which defines and
-exports it. Its re-imports here and in ``_lookups`` serve only the code that already imports
-it from this module.
+``IncompleteResponseError`` is re-imported here from ``greenrobin_stocks._request``, which
+defines and exports it, for the code whose import rules leave the request path out; other
+code imports it from ``_request``.
 """
 
 from greenrobin_stocks._core import (
@@ -51,9 +51,6 @@ from greenrobin_stocks._market_data._company import (
     fundamentals_for_refs as fundamentals_for_refs,
 )
 from greenrobin_stocks._market_data._lookups import *  # noqa: F403
-from greenrobin_stocks._market_data._lookups import (
-    IncompleteResponseError as IncompleteResponseError,
-)
 from greenrobin_stocks._market_data._lookups import (
     InstrumentRef as InstrumentRef,
 )
@@ -100,6 +97,9 @@ from greenrobin_stocks._market_data._lookups import (
     symbol_by_url as symbol_by_url,
 )
 from greenrobin_stocks._market_data._markets import *  # noqa: F403
+from greenrobin_stocks._request import (
+    IncompleteResponseError as IncompleteResponseError,
+)
 
 __all__: list[str] = []
 __all__ += _lookups.__all__

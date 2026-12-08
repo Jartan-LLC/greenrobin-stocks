@@ -1,12 +1,13 @@
 """The option lookup by id: one read of ``options/instruments/<id>/``."""
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import IncompleteResponseError, check_instrument_id
+from greenrobin_stocks._market_data import check_instrument_id
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups.errors import OptionNotFoundError
 from greenrobin_stocks._options._lookups.models import OptionInstrument
 from greenrobin_stocks._options._lookups.urls import option_instrument_url
 from greenrobin_stocks._request import (
+    IncompleteResponseError,
     JSONValue,
     RequestRefusedError,
     UnexpectedResponseError,

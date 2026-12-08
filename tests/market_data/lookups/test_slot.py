@@ -107,12 +107,12 @@ def test_each_export_resolves_from_the_package(name: str):
 
 
 def test_incomplete_response_error_is_one_object_on_every_import_path():
-    # The request path defines and exports it; the slot re-imports it for its importers.
+    # The request path defines and exports it; the slot root re-imports it for its importers.
     defined = errors.IncompleteResponseError
     assert greenrobin_stocks.IncompleteResponseError is defined
     assert _request.IncompleteResponseError is defined
     assert _market_data.IncompleteResponseError is defined
-    assert _lookups.IncompleteResponseError is defined
+    assert not hasattr(_lookups, "IncompleteResponseError")
     assert "IncompleteResponseError" in _request.__all__
     for namespace in (_market_data, _lookups, _company, _markets):
         assert "IncompleteResponseError" not in namespace.__all__
@@ -218,7 +218,7 @@ def slot_modules() -> list[Path]:
 
 
 @pytest.mark.parametrize("path", slot_modules(), ids=lambda p: str(p.relative_to(SLOT_DIR)))
-def test_no_module_imports_the_clients_the_root_or_interim_code(path: Path):
+def test_no_module_imports_the_clients_the_root_or_a_public_module(path: Path):
     assert [name for name in imported(path) if is_slot_import_forbidden(name)] == []
 
 
