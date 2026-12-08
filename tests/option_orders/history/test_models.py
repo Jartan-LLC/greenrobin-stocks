@@ -111,11 +111,7 @@ def test_an_orders_null_or_empty_keys_stay_in_raw():
 
     order = build(OptionOrder, payload)
 
-    for name in ORDER_NULL_OR_EMPTY:
-        assert name not in declared_fields(OptionOrder), name
-        assert not hasattr(order, name), name
-        assert order.raw[name] == payload[name], name
-        assert f"``{name}``" in (OptionOrder.__doc__ or ""), name
+    assert_kept_in_raw(OptionOrder, order, {name: payload[name] for name in ORDER_NULL_OR_EMPTY})
 
 
 def test_the_leg_declares_the_option_instruments_strategy_code_names():

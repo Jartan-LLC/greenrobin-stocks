@@ -22,7 +22,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._accounts._history.models import read_epoch_seconds, series_from_answer
-from greenrobin_stocks._models.base import build, declared_fields
+from greenrobin_stocks._models.base import build
 from tests.accounts.history.support import (
     AMOUNTS,
     OTHER,
@@ -35,6 +35,7 @@ from tests.accounts.history.support import (
     register_listing,
 )
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 
 pytestmark = pytest.mark.unit
 
@@ -148,11 +149,7 @@ SERIES_NULL_OR_EMPTY: dict[str, object] = {
 def test_the_null_or_empty_keys_stay_in_raw_named_in_the_docstring():
     series = build(PortfolioHistoricalSeries, SERIES_NULL_OR_EMPTY)
 
-    for name, value in SERIES_NULL_OR_EMPTY.items():
-        assert name not in declared_fields(PortfolioHistoricalSeries), name
-        assert not hasattr(series, name), name
-        assert series.raw[name] == value, name
-        assert f"``{name}``" in (PortfolioHistoricalSeries.__doc__ or ""), name
+    assert_kept_in_raw(PortfolioHistoricalSeries, series, SERIES_NULL_OR_EMPTY)
 
 
 # The points: every point of the returns line, in order, with .raw the point as received

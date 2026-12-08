@@ -104,7 +104,7 @@ def test_an_orders_keys_other_than_its_id_stay_in_raw_as_sent(client: Client, ht
     (found,) = client.get_all_futures_orders()
 
     assert declared_fields(FuturesOrder) == ("orderId",)
-    assert_kept_in_raw(FuturesOrder, found, {k: v for k, v in sent.items() if k in MOVED})
+    assert_kept_in_raw(FuturesOrder, found, {key: sent[key] for key in MOVED})
 
 
 # An account with no order

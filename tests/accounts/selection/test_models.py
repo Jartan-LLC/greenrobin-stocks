@@ -8,7 +8,12 @@ import pytest
 from greenrobin_stocks import Account, AccountCashBalance, AccountMarginBalance, Portfolio
 from greenrobin_stocks._models.base import Model, build, declared_fields
 from tests.accounts.selection.support import ABSENT, edited, entries, portfolio
-from tests.declared_keys import assert_kept_in_raw, assert_last_declared_fields, declared_kinds
+from tests.declared_keys import (
+    assert_in_raw_only,
+    assert_kept_in_raw,
+    assert_last_declared_fields,
+    declared_kinds,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -183,12 +188,9 @@ def test_an_accounts_null_only_and_held_keys_stay_in_raw():
 
     account = build(Account, entry)
 
-    for name in (*ACCOUNT_NULL_ONLY, "rhs_account_number", "instant_eligibility"):
-        assert name not in declared_fields(Account), name
-        assert not hasattr(account, name), name
-        assert account.raw[name] == entry[name], name
-    for name in ACCOUNT_NULL_ONLY:
-        assert f"``{name}``" in (Account.__doc__ or ""), name
+    assert_kept_in_raw(Account, account, {name: entry[name] for name in ACCOUNT_NULL_ONLY})
+    held = ("rhs_account_number", "instant_eligibility")
+    assert_in_raw_only(Account, account, {name: entry[name] for name in held})
 
 
 # AccountMarginBalance
@@ -216,12 +218,9 @@ def test_a_margin_balance_key_reads_none_when_absent_null_or_empty(empty: object
 def test_the_margin_balances_other_keys_stay_in_raw():
     balances = build(AccountMarginBalance, {**sent(MARGIN_KEYS), **MARGIN_RAW_ONLY})
 
-    for name, value in MARGIN_RAW_ONLY.items():
-        assert name not in declared_fields(AccountMarginBalance), name
-        assert not hasattr(balances, name), name
-        assert balances.raw[name] == value, name
-    for name in MARGIN_NULL_ONLY:
-        assert f"``{name}``" in (AccountMarginBalance.__doc__ or ""), name
+    assert_in_raw_only(AccountMarginBalance, balances, MARGIN_RAW_ONLY)
+    null_only = {name: MARGIN_RAW_ONLY[name] for name in MARGIN_NULL_ONLY}
+    assert_kept_in_raw(AccountMarginBalance, balances, null_only)
 
 
 def test_the_margin_balances_declare_each_shared_key_with_the_cash_balances_kind():
@@ -239,11 +238,7 @@ def test_the_margin_balances_declare_each_shared_key_with_the_cash_balances_kind
 def test_the_cash_balances_null_only_keys_stay_in_raw():
     balances = build(AccountCashBalance, dict.fromkeys(CASH_NULL_ONLY))
 
-    for name in CASH_NULL_ONLY:
-        assert name not in declared_fields(AccountCashBalance), name
-        assert not hasattr(balances, name), name
-        assert name in balances.raw, name
-        assert f"``{name}``" in (AccountCashBalance.__doc__ or ""), name
+    assert_kept_in_raw(AccountCashBalance, balances, dict.fromkeys(CASH_NULL_ONLY))
 
 
 # Portfolio

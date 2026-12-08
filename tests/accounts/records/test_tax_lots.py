@@ -63,7 +63,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
-from tests.declared_keys import assert_kept_in_raw, declared_kinds
+from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, declared_kinds
 from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
@@ -383,9 +383,7 @@ def test_an_open_lots_order_id_stays_in_raw_only(client: Client, http: HttpMock)
 
     [lot] = client.get_tax_lots(SYMBOL, account_number=FIRST)
 
-    assert "order_id" not in declared_fields(TaxLot)
-    assert not hasattr(lot, "order_id")
-    assert lot.raw["order_id"] == entry["order_id"]
+    assert_in_raw_only(TaxLot, lot, {"order_id": entry["order_id"]})
 
 
 # The lots an order selected or closed
@@ -577,10 +575,7 @@ def test_a_closed_lots_unread_keys_stay_in_raw():
     lot = build(ClosedTaxLot, entry)
 
     assert_kept_in_raw(ClosedTaxLot, lot, {"cost_per_share": None, "is_wash_sale": None})
-    for name in CLOSED_LOT_UNNAMED:
-        assert name not in declared_fields(ClosedTaxLot), name
-        assert not hasattr(lot, name), name
-        assert lot.raw[name] == entry[name], name
+    assert_in_raw_only(ClosedTaxLot, lot, {name: entry[name] for name in CLOSED_LOT_UNNAMED})
 
 
 # The order-id rule
