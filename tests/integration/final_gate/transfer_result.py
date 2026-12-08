@@ -12,10 +12,12 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
 
-from greenrobin_stocks import Client, FullLoginRequiredError
+from greenrobin_stocks import Client, FullLoginRequiredError, RequestFailedError
 from greenrobin_stocks._core.clock import Clock
-from tests.integration.final_gate.gate import Gate
+from greenrobin_stocks._request.errors import unsent
+from tests.integration.final_gate.gate import Armed, Gate, window_approved
 from tests.integration.final_gate.output import GateAccount, Outcome
+from tests.integration.final_gate.safeguards import transfer_refused
 
 CHECK_HISTORY: Final = "check the app's history"
 """Ends a transfer step's line when the money may have moved and its record isn't shown."""
@@ -32,6 +34,43 @@ class TransferSkip:
     """
 
     reason: str
+
+
+class FailedSend(enum.Enum):
+    """What a transfer call's failure shows about its requests, by :func:`failed_send`."""
+
+    REFUSED = "refused"
+    """Robinhood refused it: nothing was made."""
+    NOT_SENT = "not sent"
+    """Nothing reached Robinhood."""
+    NOT_SENT_AFTER_EARLIER = "not sent after earlier"
+    """An earlier request of the call went out, and the failed one never reached Robinhood."""
+    POSSIBLY_SENT = "possibly sent"
+    """The transfer may have been made."""
+
+
+def failed_send(exc: Exception, window: Armed | None) -> FailedSend:
+    """Classify a transfer call's failure, the one rule every transfer step words its line by.
+
+    Args:
+        exc: What the transfer call raised.
+        window: The approval window it ran in, or ``None`` when the step raised before it.
+
+    Returns:
+        :attr:`FailedSend.REFUSED` for a refusal (``safeguards.transfer_refused``);
+        :attr:`FailedSend.NOT_SENT` when the window let nothing out, or let out only the request
+        the library's error shows never reached Robinhood; :attr:`FailedSend.NOT_SENT_AFTER_EARLIER`
+        when that request came after an earlier one of the call; else
+        :attr:`FailedSend.POSSIBLY_SENT`, which errs toward money that may have moved.
+    """
+    if transfer_refused(exc):
+        return FailedSend.REFUSED
+    if window is None or not window_approved(window):
+        return FailedSend.NOT_SENT
+    if isinstance(exc, RequestFailedError) and unsent(exc):
+        # Each approved request is a distinct one, and the failed one is the last approved.
+        return FailedSend.NOT_SENT if len(window.given) == 1 else FailedSend.NOT_SENT_AFTER_EARLIER
+    return FailedSend.POSSIBLY_SENT
 
 
 @dataclass(frozen=True)

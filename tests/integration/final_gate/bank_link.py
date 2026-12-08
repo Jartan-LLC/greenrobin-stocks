@@ -12,9 +12,9 @@ from typing import Final
 
 import httpx2
 
-from greenrobin_stocks import BankAccount, Client, RequestFailedError
-from greenrobin_stocks._request.errors import unsent
+from greenrobin_stocks import BankAccount, Client
 from tests.integration.final_gate.attempt import attempt
+from tests.integration.final_gate.gate import Armed
 from tests.integration.final_gate.output import (
     GateAccount,
     Outcome,
@@ -24,11 +24,12 @@ from tests.integration.final_gate.output import (
     skipped,
     unconfirmed,
 )
-from tests.integration.final_gate.safeguards import transfer_refused
 from tests.integration.final_gate.transfer_result import (
     TRANSFER_NOT_SENT,
+    FailedSend,
     Transferred,
     TransferSkip,
+    failed_send,
 )
 
 ACCOUNT_MATCHES: Final = "sent, account matches"
@@ -109,26 +110,28 @@ def routing_unproven(link: BankAccount, account_number: str) -> str | None:
     return LINKED_TO_GATE_ACCOUNT if linked == account_number else None
 
 
-def transfer_error(exc: Exception, account: GateAccount) -> Transferred:
-    """Give how a transfer ended whose call raised after its approval.
+def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
+    """Give how a bank transfer ended whose call raised, by ``failed_send``'s rule.
 
     Args:
         exc: What the transfer call raised.
+        window: The approval window the call ran in, or ``None`` when it raised before it.
         account: The gate account, whose number and the listing's other numbers the reason
             line masks.
 
     Returns:
-        ``rejected`` on Robinhood's 4xx refusal, its answer that nothing was made, other than a
-        408 or 409 (:func:`transfer_refused`); ``skipped, not sent`` when the library's error
-        shows the send never reached Robinhood. Any other error, a 5xx answer, a 408 and a 409
-        included, leaves the transfer possibly made, so its outcome is
-        ``unconfirmed`` and the step doesn't count as run. The reason line follows when
-        Robinhood sent one.
+        ``rejected`` on Robinhood's refusal; ``skipped, not sent`` when nothing reached
+        Robinhood; else ``unconfirmed``, the transfer possibly made, and the step doesn't
+        count as run. The reason line follows when Robinhood sent one.
     """
-    if isinstance(exc, RequestFailedError) and unsent(exc):
-        return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
-    outcome = Outcome(rejected(exc)) if transfer_refused(exc) else unconfirmed(exc)
-    return Transferred(outcome, reason_line(exc, account))
+    match failed_send(exc, window):
+        case FailedSend.REFUSED:
+            return Transferred(Outcome(rejected(exc)), reason_line(exc, account))
+        case FailedSend.NOT_SENT:
+            return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
+        case FailedSend.NOT_SENT_AFTER_EARLIER | FailedSend.POSSIBLY_SENT:
+            # A bank transfer sends one request, so nothing went out before the failed one.
+            return Transferred(unconfirmed(exc), reason_line(exc, account))
 
 
 def transfer_link(client: Client, account_number: str) -> str | TransferSkip:

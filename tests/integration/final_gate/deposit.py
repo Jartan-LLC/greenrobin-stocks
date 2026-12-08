@@ -24,7 +24,7 @@ from tests.integration.final_gate.bank_link import (
     transfer_error,
     transfer_link,
 )
-from tests.integration.final_gate.gate import Declined
+from tests.integration.final_gate.gate import Armed, Declined
 from tests.integration.final_gate.output import (
     DECLINED,
     Outcome,
@@ -77,8 +77,11 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
     if isinstance(link, TransferSkip):
         return Transferred(skipped(link.reason))
     context.check_terminal()
+    window: Armed | None = None
     try:
-        with gate.armed(account.screen(step.name), resend=False, on_approve=context.on_approve):
+        with gate.armed(
+            account.screen(step.name), resend=False, on_approve=context.on_approve
+        ) as window:
             record = client.deposit_funds_to_robinhood_account(
                 link, DEPOSIT_AMOUNT, account_number=account.number
             )
@@ -87,5 +90,5 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return transfer_error(exc, account)
+        return transfer_error(exc, window, account)
     return Transferred(Outcome(deposit_outcome(record, account.number)))

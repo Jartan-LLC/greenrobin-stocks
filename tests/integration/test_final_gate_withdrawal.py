@@ -12,7 +12,7 @@ from urllib.parse import parse_qsl
 import httpx2
 import pytest
 
-from greenrobin_stocks import Account, BankTransfer, FullLoginRequiredError
+from greenrobin_stocks import Account, BankTransfer, Client, FullLoginRequiredError
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.bank_link import (
@@ -390,3 +390,20 @@ def test_a_withdrawal_that_never_connected_reads_not_sent(
 
     assert ran.outcome(NAME) == "skipped, not sent, ConnectionFailedError, no status"
     assert len(withdrawals(http)) == 1
+
+
+def test_a_withdrawal_that_fails_before_its_approval_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refused_before_any_request(*args: object, **kwargs: object) -> object:
+        raise ValueError("planted")
+
+    monkeypatch.setattr(Client, "withdraw_funds_to_bank_account", refused_before_any_request)
+
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    assert ran.outcome(NAME) == "skipped, not sent, ValueError, no status"
+    assert withdrawals(http) == []

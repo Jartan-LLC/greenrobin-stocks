@@ -31,7 +31,7 @@ from tests.integration.final_gate.bank_link import (
     transfer_error,
     transfer_link,
 )
-from tests.integration.final_gate.gate import Declined
+from tests.integration.final_gate.gate import Armed, Declined
 from tests.integration.final_gate.output import (
     DECLINED,
     Outcome,
@@ -125,8 +125,11 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
     if isinstance(ready, TransferSkip):
         return Transferred(skipped(ready.reason))
     context.check_terminal()
+    window: Armed | None = None
     try:
-        with gate.armed(account.screen(step.name), resend=False, on_approve=context.on_approve):
+        with gate.armed(
+            account.screen(step.name), resend=False, on_approve=context.on_approve
+        ) as window:
             record = client.withdraw_funds_to_bank_account(
                 ready, WITHDRAWAL_AMOUNT, account_number=account.number
             )
@@ -135,7 +138,7 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return transfer_error(exc, account)
+        return transfer_error(exc, window, account)
     if record is None:
         return Transferred(Outcome(NO_RECORD))
     try:

@@ -13,13 +13,19 @@ from typing import Any
 import httpx2
 import pytest
 
-from greenrobin_stocks import Account, FullLoginRequiredError
+from greenrobin_stocks import (
+    Account,
+    ConnectionFailedError,
+    FullLoginRequiredError,
+    RequestRefusedError,
+)
 from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
 from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
 from greenrobin_stocks._models.base import build
+from greenrobin_stocks._request.errors import mark_unsent
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import TRANSFERS_PREFIX
-from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.gate import APPROVAL_WORD, Armed
 from tests.integration.final_gate.internal_transfer import (
     CHECK_HISTORY,
     DEFAULT_DEACTIVATED,
@@ -34,11 +40,11 @@ from tests.integration.final_gate.internal_transfer import (
     READ_BACK_SECONDS,
     second_account,
 )
-from tests.integration.final_gate.output import listing_labels
+from tests.integration.final_gate.output import GateAccount, listing_labels
 from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, Ended, run, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INTERNAL_TRANSFER, POLL_SECONDS, GateSection
-from tests.integration.final_gate.transfer_result import TransferSkip
+from tests.integration.final_gate.transfer_result import FailedSend, TransferSkip, failed_send
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_TRANSFER_ACCOUNTS,
@@ -939,3 +945,65 @@ def test_a_gate_account_that_isnt_individual_skips_the_transfer_named_at_the_con
 
     assert f"$1 internal transfer to: none ({GATE_NOT_INDIVIDUAL})" in ran.confirmation
     assert ran.outcome(INTERNAL_TRANSFER.name) == f"skipped, {GATE_NOT_INDIVIDUAL}"
+
+
+def connection_failed(*, unsent: bool) -> ConnectionFailedError:
+    error = ConnectionFailedError(method="POST", url=CREATE_URL)
+    if unsent:
+        mark_unsent(error)
+    return error
+
+
+def refused_at(status: int) -> RequestRefusedError:
+    return RequestRefusedError(method="POST", url=CREATE_URL, status=status, body={})
+
+
+def armed_window(given: int, approvals: int) -> Armed:
+    window = Armed(GateAccount(GATE, "margin", {}).screen("a transfer"), resend=False)
+    window.approvals = approvals
+    window.given.extend([("POST", f"{CREATE_URL}{n}", b"{}") for n in range(given)])
+    return window
+
+
+@pytest.mark.parametrize(
+    ("exc", "window", "kind"),
+    [
+        pytest.param(refused_at(400), armed_window(1, 1), FailedSend.REFUSED, id="4xx"),
+        pytest.param(refused_at(409), armed_window(1, 1), FailedSend.POSSIBLY_SENT, id="409"),
+        pytest.param(connection_failed(unsent=False), None, FailedSend.NOT_SENT, id="no-window"),
+        pytest.param(
+            connection_failed(unsent=False),
+            armed_window(0, 2),
+            FailedSend.NOT_SENT,
+            id="unapproved",
+        ),
+        pytest.param(
+            connection_failed(unsent=True),
+            armed_window(1, 1),
+            FailedSend.NOT_SENT,
+            id="only-unsent",
+        ),
+        pytest.param(
+            connection_failed(unsent=True),
+            armed_window(1, 2),
+            FailedSend.NOT_SENT,
+            id="first-of-two",
+        ),
+        pytest.param(
+            connection_failed(unsent=True),
+            armed_window(2, 2),
+            FailedSend.NOT_SENT_AFTER_EARLIER,
+            id="second-of-two",
+        ),
+        pytest.param(
+            connection_failed(unsent=False),
+            armed_window(1, 1),
+            FailedSend.POSSIBLY_SENT,
+            id="broken-after-sending",
+        ),
+    ],
+)
+def test_a_failed_transfer_send_is_classified_by_one_rule(
+    exc: Exception, window: Armed | None, kind: FailedSend
+) -> None:
+    assert failed_send(exc, window) is kind

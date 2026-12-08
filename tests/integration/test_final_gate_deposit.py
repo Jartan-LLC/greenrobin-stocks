@@ -643,3 +643,20 @@ def test_a_deposit_that_never_connected_reads_not_sent(
     assert ran.outcome(STEP_NAME) == "skipped, not sent, ConnectionFailedError, no status"
     assert len(deposits(http)) == 1
     assert STEP_NAME in ran.not_run
+
+
+def test_a_deposit_that_fails_before_its_approval_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refused_before_any_request(*args: object, **kwargs: object) -> object:
+        raise ValueError("planted")
+
+    monkeypatch.setattr(Client, "deposit_funds_to_robinhood_account", refused_before_any_request)
+
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch)
+
+    assert ran.outcome(STEP_NAME) == "skipped, not sent, ValueError, no status"
+    assert deposits(http) == []

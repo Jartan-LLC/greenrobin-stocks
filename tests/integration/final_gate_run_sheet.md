@@ -633,8 +633,8 @@ only when no order of the run is still open and every round trip is sold back.
       408 or 409 (either may answer a request Robinhood took), a timeout, a broken connection
       or an answer the tool can't read. The run goes on, but an `unconfirmed` deposit doesn't
       count as run, so a pass leaves the passing tag in place.
-    - `skipped, not sent, <exception type>, no status`: the library's error shows the send
-      never reached Robinhood, so nothing was sent.
+    - `skipped, not sent, <exception type>, no status`: the call failed before its approval, or
+      the library's error shows the send never reached Robinhood, so nothing was sent.
     - `skipped, no single linked bank account` or `skipped, linked bank accounts not read`:
       no usable link.
     - `skipped, bank link is linked to the gate account`: the run's account is the link's

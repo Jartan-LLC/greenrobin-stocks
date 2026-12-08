@@ -23,12 +23,10 @@ from greenrobin_stocks import (
     Account,
     Client,
     FullLoginRequiredError,
-    RequestFailedError,
     UnifiedTransfer,
     UnreadableFieldError,
 )
 from greenrobin_stocks._core.clock import Clock
-from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, window_approved
 from tests.integration.final_gate.output import (
@@ -41,17 +39,18 @@ from tests.integration.final_gate.output import (
     reason_line,
     skipped,
 )
-from tests.integration.final_gate.safeguards import transfer_refused
 from tests.integration.final_gate.steps import POLL_SECONDS, Step
 from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
     TRANSFER_NOT_SENT,
+    FailedSend,
     GoesOn,
     NeedsFullLogin,
     Stops,
     TransferContext,
     Transferred,
     TransferSkip,
+    failed_send,
 )
 
 INDIVIDUAL: Final = "individual"
@@ -192,18 +191,18 @@ def run_internal_transfer(
 
 def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
     """How the step ended when the transfer call raised ``exc`` in or after ``window``."""
-    if transfer_refused(exc):
-        outcome = Outcome(f"rejected, {error_with_body_keys(exc)}", Ran.UNANSWERED)
-        return Transferred(outcome, reason_line(exc, account))
-    sent_none = isinstance(exc, RequestFailedError) and unsent(exc)
-    if not window_approved(window) or (sent_none and window is not None and len(window.given) < 2):
-        return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_with_body_keys(exc)}"))
-    if sent_none:
-        # pre_create went out and leaves no record; the request that moves the money didn't.
-        return Transferred(
-            Outcome(f"{NOT_SENT_AFTER_PRE_CREATE}, {error_with_body_keys(exc)}", Ran.SKIPPED)
-        )
-    return Transferred(Outcome(f"unconfirmed, {error_with_body_keys(exc)}", Ran.UNCONFIRMED))
+    named = error_with_body_keys(exc)
+    match failed_send(exc, window):
+        case FailedSend.REFUSED:
+            outcome = Outcome(f"rejected, {named}", Ran.UNANSWERED)
+            return Transferred(outcome, reason_line(exc, account))
+        case FailedSend.NOT_SENT:
+            return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {named}"))
+        case FailedSend.NOT_SENT_AFTER_EARLIER:
+            # pre_create went out and leaves no record; the request that moves the money didn't.
+            return Transferred(Outcome(f"{NOT_SENT_AFTER_PRE_CREATE}, {named}", Ran.SKIPPED))
+        case FailedSend.POSSIBLY_SENT:
+            return Transferred(Outcome(f"unconfirmed, {named}", Ran.UNCONFIRMED))
 
 
 def _read_back(
