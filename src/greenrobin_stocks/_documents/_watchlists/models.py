@@ -41,7 +41,9 @@ class WatchlistItem(Model):
     """One item of a watchlist: a stock or another object, with its market data.
 
     Every field may be ``None`` when Robinhood leaves it out or sends it empty, as for an
-    item that isn't a stock. Fields not listed here stay reachable through ``.raw``.
+    item that isn't a stock. Fields not listed here stay reachable through ``.raw``. These
+    fields came back ``null`` in every live read, so they stay in ``.raw``: ``open_price``
+    and ``total_return_percentage``.
 
     Attributes:
         id: The item's id.
@@ -58,7 +60,6 @@ class WatchlistItem(Model):
         bid_price: The bid price.
         ask_price: The ask price.
         previous_close: The previous close.
-        open_price: The day's open.
         high: The day's high.
         low: The day's low.
         high_52_weeks: The 52-week high.
@@ -66,7 +67,6 @@ class WatchlistItem(Model):
         market_cap: The market capitalization.
         pe_ratio: The price-to-earnings ratio.
         average_volume: The average volume.
-        total_return_percentage: The total return, as a percentage.
         one_day_dollar_change: The day's change in dollars.
         one_day_percent_change: The day's change, as a percentage.
         one_day_rolling_dollar_change: The change over the last day, in dollars.
@@ -90,7 +90,6 @@ class WatchlistItem(Model):
     bid_price: Decimal | None = number_field()
     ask_price: Decimal | None = number_field()
     previous_close: Decimal | None = number_field()
-    open_price: Decimal | None = number_field()
     high: Decimal | None = number_field()
     low: Decimal | None = number_field()
     high_52_weeks: Decimal | None = number_field()
@@ -98,7 +97,6 @@ class WatchlistItem(Model):
     market_cap: Decimal | None = number_field()
     pe_ratio: Decimal | None = number_field()
     average_volume: Decimal | None = number_field()
-    total_return_percentage: Decimal | None = number_field()
     one_day_dollar_change: Decimal | None = number_field()
     one_day_percent_change: Decimal | None = number_field()
     one_day_rolling_dollar_change: Decimal | None = number_field()

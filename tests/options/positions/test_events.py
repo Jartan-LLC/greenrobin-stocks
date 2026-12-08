@@ -6,7 +6,6 @@ stock's events, read once whatever the number of accounts.
 """
 
 import datetime
-from decimal import Decimal
 from typing import Any
 
 import httpx2
@@ -25,6 +24,7 @@ from greenrobin_stocks import (
 )
 from tests.accounts.selection.support import ABSENT, edited
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 from tests.options.positions.fixtures import (
     ACCOUNT_A,
     ACCOUNT_B,
@@ -138,29 +138,42 @@ def test_an_empty_events_answer_is_an_empty_list(client: Client, http: HttpMock)
     assert sent(http) == READ
 
 
-def test_an_event_reads_as_a_model_with_its_kinds(client: Client, http: HttpMock):
+def test_an_event_reads_as_a_model_with_its_account_and_type(client: Client, http: HttpMock):
     payload = event()
     answer_read(http, payload)
 
     [found] = client.get_events("AAPL")
 
     assert isinstance(found, OptionEvent)
-    assert found.quantity == Decimal("1.0000")
-    assert found.total_cash_amount == Decimal("12255.5500")
-    assert found.underlying_price == Decimal("122.5555")
-    assert found.event_date == datetime.date(2026, 1, 2)
-    assert found.created_at == datetime.datetime(2026, 1, 2, 3, 4, 5, 123456, tzinfo=UTC)
-    assert found.updated_at == datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=UTC)
-    assert (found.type, found.state, found.direction) == ("assignment", "confirmed", "credit")
-    assert found.id == payload["id"]
-    assert found.chain_id == payload["chain_id"]
-    assert (found.account, found.option, found.position) == (
-        payload["account"],
-        payload["option"],
-        payload["position"],
-    )
+    assert found.type == "assignment"
+    assert found.account == payload["account"]
     assert found.raw["cash_component"] is None
     assert found.raw["equity_components"] == payload["equity_components"]
+
+
+def test_an_events_fields_no_live_read_has_shown_stay_in_raw_as_sent(
+    client: Client, http: HttpMock
+):
+    payload = event()
+    answer_read(http, payload)
+
+    [found] = client.get_events("AAPL")
+
+    moved = (
+        "chain_id",
+        "created_at",
+        "direction",
+        "event_date",
+        "id",
+        "option",
+        "position",
+        "quantity",
+        "state",
+        "total_cash_amount",
+        "underlying_price",
+        "updated_at",
+    )
+    assert_kept_in_raw(OptionEvent, found, {name: payload[name] for name in moved})
 
 
 # An event whose account isn't an account URL raises, on every path

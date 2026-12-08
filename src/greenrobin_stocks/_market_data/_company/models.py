@@ -266,39 +266,18 @@ class OptionEvent(Model):
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``, among them
-    ``cash_component`` and ``equity_components``, whose shape isn't known.
+    ``cash_component`` and ``equity_components``, whose shape isn't known. Robinhood's
+    ``chain_id``, ``created_at``, ``direction``, ``event_date``, ``id``, ``option``,
+    ``position``, ``quantity``, ``state``, ``total_cash_amount``, ``underlying_price`` and
+    ``updated_at`` aren't attributes: read them from ``.raw`` when the answer holds them.
 
     Attributes:
-        id: The event's id.
-        chain_id: The id of the option chain.
         account: The URL of the account the position is in.
-        option: The URL of the option.
-        position: The URL of the option position.
-        type: The kind of event, such as ``"expiration"``.
-        state: The event's state, such as ``"confirmed"``.
-        direction: Whether the event debits or credits the account.
-        quantity: The number of contracts.
-        total_cash_amount: The cash the event moves.
-        underlying_price: The stock's price the event used.
-        event_date: The day of the event.
-        created_at: When Robinhood recorded the event.
-        updated_at: When the event last changed.
+        type: The kind of event, as text.
     """
 
-    id: str | None = id_field()
-    chain_id: str | None = id_field()
     account: str | None = text_field()
-    option: str | None = text_field()
-    position: str | None = text_field()
     type: str | None = text_field()
-    state: str | None = text_field()
-    direction: str | None = text_field()
-    quantity: Decimal | None = number_field()
-    total_cash_amount: Decimal | None = number_field()
-    underlying_price: Decimal | None = number_field()
-    event_date: dt.date | None = date_field()
-    created_at: dt.datetime | None = timestamp_field()
-    updated_at: dt.datetime | None = timestamp_field()
 
 
 class EarningsEps(Model):

@@ -233,6 +233,8 @@ class SyncMethods(SyncCore):
         known: if it doesn't, their events are missing, with no error. The Limitations page's
         "Reads of several accounts" section says more.
 
+        Only ``account`` and ``type`` are modelled; every other key stays in ``.raw``.
+
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.
             account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
@@ -538,6 +540,8 @@ class AsyncMethods(AsyncCore):
         account is left out. Whether that read covers accounts other than the default isn't
         known: if it doesn't, their events are missing, with no error. The Limitations page's
         "Reads of several accounts" section says more.
+
+        Only ``account`` and ``type`` are modelled; every other key stays in ``.raw``.
 
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.

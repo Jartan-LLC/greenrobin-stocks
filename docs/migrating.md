@@ -1364,8 +1364,10 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   models it returns.
 - `get_earnings`, argument `info`: removed; read the field as an attribute of the `Earnings` models
   it returns, except a call's `broadcast_url`, which is only in that call's `.raw`.
-- `get_events`, argument `info`: removed; read the field as an attribute of the `OptionEvent`
-  models it returns.
+- `get_events`, argument `info`: removed; read the field as an attribute of the `OptionEvent` models
+  it returns, except `chain_id`, `created_at`, `direction`, `event_date`, `id`, `option`,
+  `position`, `quantity`, `state`, `total_cash_amount`, `underlying_price` and `updated_at`, which
+  are only in their `.raw`, when the answer holds them.
 - `get_fundamentals`, argument `info`: removed; read the field as an attribute of the
   `Fundamentals` models it returns.
 - `get_fundamentals`, argument `inputSymbols`: renamed to `input_symbols`.
@@ -1464,7 +1466,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_top_movers_sp500`, argument `info`: removed; read the field as an attribute of the `Mover`
   models it returns.
 - `get_watchlist_by_name`, argument `info`: removed; read the field as an attribute of the
-  `WatchlistItem` models it returns.
+  `WatchlistItem` models it returns, except `open_price` and `total_return_percentage`, which are
+  only in their `.raw`.
 - `get_watchlist_by_name`, argument `name`: now required; pass the list's name, such as
   `rh.get_watchlist_by_name("My First List")` for the list 3.4.0 read by default.
 - `load_account_profile`, argument `dataType`: removed; `load_account_profile` returns one
