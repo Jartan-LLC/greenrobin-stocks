@@ -27,6 +27,8 @@ class RequestFailedError(GreenrobinStocksError):
     """
 
     _phrase: ClassVar[str] = "Request failed"
+    # Kept off the public attributes: set by ``mark_unsent``, read by ``unsent``.
+    _unsent: bool = False
 
     def __init__(
         self,
@@ -71,11 +73,39 @@ def _rebuilt(cls: type[RequestFailedError], args: tuple[object, ...]) -> Request
     return cls.__new__(cls, *args)
 
 
+def mark_unsent(error: RequestFailedError) -> None:
+    """Record that the send ``error`` reports never reached Robinhood.
+
+    Args:
+        error: The failure of a send whose connection was never made.
+    """
+    error._unsent = True  # pyright: ignore[reportPrivateUsage] -- the flag's own setter
+
+
+def unsent(error: RequestFailedError) -> bool:
+    """Whether the send ``error`` reports never reached Robinhood, so nothing was sent.
+
+    True only for a failure before the connection was made (refused, a name that doesn't
+    resolve, a failed TLS handshake, a connect or pool timeout) on the request itself, not
+    on a redirect hop. It speaks for the failed send only: an earlier send of the same call,
+    such as the first before a 401 resend, may have reached Robinhood.
+
+    Args:
+        error: A failure the request path raised.
+
+    Returns:
+        Whether nothing of that send reached Robinhood.
+    """
+    return error._unsent  # pyright: ignore[reportPrivateUsage] -- the flag's own getter
+
+
 class RequestRefusedError(RequestFailedError):
     """Robinhood answered with a status outside 200 to 299, such as a rejected order.
 
     ``status`` and ``body`` hold Robinhood's answer: for a rejection, its reason. A
-    redirect left unfollowed, one without a ``Location``, raises it too.
+    redirect left unfollowed, one without a ``Location``, raises it too. A ``RetryLaterError``
+    for a session renewal held off has no answer, since nothing was sent: its ``status`` and
+    ``body`` are ``None``.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused"
@@ -124,9 +154,13 @@ class RetryLaterError(RequestRefusedError):
     than the wait left. A POST, PATCH or DELETE answered 429 or 503 raises it at once,
     unsent again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
 
+    A session renewal held off after such an answer, as the authentication guide describes,
+    raises it without sending the token POST, with ``status`` and ``body`` ``None``.
+
     Attributes:
         retry_after: The seconds the last answer's ``Retry-After`` asked for, read from
-            its seconds or its HTTP date; ``None`` when it had none or none readable.
+            its seconds or its HTTP date; ``None`` when it had none or none readable. For a
+            renewal held off, the seconds left of the wait.
     """
 
     _phrase: ClassVar[str] = "Retry later"

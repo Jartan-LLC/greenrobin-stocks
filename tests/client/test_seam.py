@@ -421,6 +421,8 @@ def test_the_docstrings_carry_every_slots_section_in_slot_order(monkeypatch: pyt
         SLOTS[1]: "Models section.",
         SLOTS[-1]: "IPO section.\n\nIts second paragraph.",
     }
+    for slot in SLOTS:
+        monkeypatch.setattr(slot, "CLIENT_DOC", "")
     for slot, section in sections.items():
         monkeypatch.setattr(slot, "CLIENT_DOC", section)
 

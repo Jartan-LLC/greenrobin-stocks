@@ -23,6 +23,7 @@ from greenrobin_stocks._request.errors import (
     RequestTimeoutError,
     RetryLaterError,
     UnexpectedResponseError,
+    mark_unsent,
 )
 from greenrobin_stocks._request.judge import response_body
 from greenrobin_stocks._request.recordfilter import send_gated
@@ -53,6 +54,12 @@ _FAILURES: tuple[tuple[type[Exception], type[RequestFailedError]], ...] = (
     (httpx2.DecodingError, UnexpectedResponseError),
 )
 _MAPPED: tuple[type[Exception], ...] = tuple(raised for raised, _ in _FAILURES)
+# The failures httpx2 raises before a connection is made, so no byte of the request was sent.
+_BEFORE_CONNECTION: tuple[type[httpx2.RequestError], ...] = (
+    httpx2.ConnectError,
+    httpx2.ConnectTimeout,
+    httpx2.PoolTimeout,
+)
 
 
 def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the entries pass through
@@ -111,7 +118,8 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
     """Send one built request, following its redirects, map a transport failure, and log it.
 
     Each call emits one DEBUG record: ``SENT`` with the final status, or ``SEND_FAILED``
-    with the mapped failure's kind, such as "timed out".
+    with the mapped failure's kind, such as "timed out". A failure before the connection
+    to ``request`` itself was made, not to a redirect hop, is marked ``unsent``.
 
     Args:
         request: The request this pass built.
@@ -131,6 +139,8 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
     except _MAPPED as exc:
         failure = next(kind for raised, kind in _FAILURES if isinstance(exc, raised))
         detail = type(exc).__name__
+        # httpx2 sets the failed request on the exception; a redirect hop's is another one.
+        before_connection = isinstance(exc, _BEFORE_CONNECTION) and exc.request is request
     else:
         logger.debug(SENT, method, redact_url(url), response.status_code)
         return response
@@ -138,9 +148,12 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
     # private: a public attribute would add to the exported exceptions' API.
     kind = failure._phrase.lower()  # pyright: ignore[reportPrivateUsage]
     logger.debug(SEND_FAILED, method, redact_url(url), kind)
+    error = failure(method=method, url=url, detail=detail)
+    if before_connection:
+        mark_unsent(error)
     # Raised here, after the handler, so it chains neither httpx2's exception nor its
     # request, whose headers hold the Authorization.
-    raise failure(method=method, url=url, detail=detail)
+    raise error
 
 
 def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
