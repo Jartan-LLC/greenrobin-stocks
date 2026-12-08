@@ -43,6 +43,7 @@ from tests.integration.final_gate.output import (
     OrderCall,
     OrderEnding,
     Screen,
+    body_keys,
     call_screen,
     closing_lines,
     error_kind,
@@ -584,3 +585,16 @@ def test_a_screens_notes_follow_the_request_and_its_body() -> None:
 
     body = next(index for index, line in enumerate(lines) if line.startswith("body: "))
     assert lines[body + 1] == "to: A0"
+
+
+def test_mask_account_passes_over_an_empty_other_number() -> None:
+    text = f"from {ACCOUNT} to {OTHER}"
+
+    assert mask_account(text, GateAccount(ACCOUNT, "margin", ("", OTHER))) == (
+        "from {id} to {other}"
+    )
+
+
+@pytest.mark.parametrize("body", [["key"], "text", None], ids=["list", "str", "none"])
+def test_body_keys_is_none_for_a_body_that_isnt_a_mapping(body: object) -> None:
+    assert body_keys(body) is None

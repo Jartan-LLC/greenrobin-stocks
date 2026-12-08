@@ -12,7 +12,7 @@ from urllib.parse import parse_qsl
 import httpx2
 import pytest
 
-from greenrobin_stocks import Account, BankTransfer
+from greenrobin_stocks import Account, BankTransfer, FullLoginRequiredError
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.bank_link import (
@@ -22,6 +22,7 @@ from tests.integration.final_gate.bank_link import (
     LINKED_ACCOUNT_NOT_SHOWN,
     LINKED_TO_GATE_ACCOUNT,
     LINKS_NOT_READ,
+    NO_RECORD,
     NO_SINGLE_LINK,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -49,6 +50,7 @@ from tests.integration.final_gate_offline import (
     refusal,
     with_gate,
 )
+from tests.integration.live_login import SETUP_MESSAGE
 
 pytestmark = pytest.mark.unit
 
@@ -301,3 +303,27 @@ def test_withdrawable_needs_both_cash_figures_to_cover_a_dollar() -> None:
     assert not withdrawable(account(cash="1.40", unsettled_funds="0.41"))
     assert not withdrawable(account(cash_available_for_withdrawal=None))
     assert not withdrawable(account(unsettled_funds=None))
+
+
+def test_a_withdrawal_answered_with_an_empty_body_reads_no_record(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply="")
+
+    assert ran.outcome(NAME) == NO_RECORD
+    assert len(withdrawals(http)) == 1
+
+
+def test_a_full_login_needed_at_the_withdrawal_stops_with_the_setup_message(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply=FullLoginRequiredError())
+
+    assert ran.code == STOP_EXIT
+    assert ran.outside[-1] == SETUP_MESSAGE
+    assert ran.outcome(NAME) is None
+    assert len(withdrawals(http)) == 1

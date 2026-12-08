@@ -73,6 +73,12 @@ STOP_LIMIT = "XSP stop-limit buy"
 SPREAD = "XSP debit spread"
 
 
+def schedule_at(below: str | None, above: str, cutoff: str) -> OptionTickSchedule:
+    return build(
+        OptionTickSchedule, {"below_tick": below, "above_tick": above, "cutoff_price": cutoff}
+    )
+
+
 def schedule(below: str, above: str) -> OptionTickSchedule:
     return build(
         OptionTickSchedule, {"below_tick": below, "above_tick": above, "cutoff_price": "3.00"}
@@ -197,6 +203,22 @@ def test_the_controls_price_is_the_off_tick_price_floored_onto_every_tick(
     assert off_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == Decimal(off_tick)
     assert price == Decimal(control)
     assert Decimal(0) < Decimal(control) < Decimal(off_tick)
+
+
+def test_the_controls_price_gives_the_off_tick_prices_refusal() -> None:
+    quote = Quote(Decimal("0.10"), Decimal("9.00"))
+
+    assert on_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == OFF_TICK_NONE
+
+
+def test_the_controls_price_needs_a_tick_where_it_lands() -> None:
+    # The off-tick price is 3.04, at or above a 3.03 cutoff; floored to the legs' ten cents it
+    # lands on 3.00, below the cutoff, where these legs give no tick
+    legs = schedule_at(None, "0.10", "3.03")
+    quote = Quote(Decimal("6.08"), Decimal("9.00"))
+
+    assert off_tick_spread_price(quote, legs, legs, SPX_MULTILEG) == Decimal("3.04")
+    assert on_tick_spread_price(quote, legs, legs, SPX_MULTILEG) == NO_QUOTE
 
 
 @pytest.mark.parametrize(

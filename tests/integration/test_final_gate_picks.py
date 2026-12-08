@@ -7,6 +7,7 @@ plants one, with the XSP roles left unnamed.
 
 import dataclasses
 import datetime
+import types
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any, cast
@@ -33,6 +34,7 @@ from tests.integration.final_gate.picks import (
     MIN_BID,
     NO_BOUGHT_QUOTE,
     NO_CALL,
+    NO_EXPIRATION,
     SCHEDULE_COST_CAP,
     far_call,
     nearest_expiration,
@@ -487,6 +489,30 @@ def test_a_failed_chain_read_picks_no_spx_leg_with_its_error_kind() -> None:
         (role, None, "no usable contract: read failed, RequestRefusedError, status 404")
         for role in (*off_tick, *at_schedule)
     ]
+
+
+class NearChain:
+    """A client stand-in whose SPX chain lists only an expiration under the days-out floor."""
+
+    def get_chains(self, symbol: str) -> Any:
+        return types.SimpleNamespace(
+            symbol=symbol, expiration_dates=[TODAY], min_ticks_multileg=None
+        )
+
+    def find_options_by_expiration(self, *args: object, **kwargs: object) -> Any:
+        raise AssertionError("no expiration qualifies, so no options are read")
+
+
+def test_with_no_expiration_far_enough_no_spx_leg_is_picked() -> None:
+    roles = ("bought leg", "sold leg")
+    at_schedule = ("$3.05 bought leg", "$3.05 sold leg")
+
+    legs = pick_spx_legs(cast("Client", NearChain()), roles, at_schedule, TODAY)
+
+    assert legs.multileg is None
+    assert [(pick.value, pick.why) for pick in (*legs.pair, *legs.schedule)] == [
+        (None, f"no usable contract: {NO_EXPIRATION}")
+    ] * 4
 
 
 def test_a_session_that_cant_be_renewed_during_a_pick_is_raised() -> None:

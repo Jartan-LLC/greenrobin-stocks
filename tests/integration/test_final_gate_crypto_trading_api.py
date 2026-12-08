@@ -1102,6 +1102,27 @@ def test_an_order_found_pending_before_its_cancel_stops_with_the_limit_buy_still
     assert ran.code == STOP_EXIT
 
 
+def test_an_order_found_filled_after_its_cancel_stops_at_the_cancel(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the limit buy reading `filled` at every read by id after its cancel was sent
+    cancels: list[str] = []
+
+    def filled_after_cancel(request: httpx2.Request) -> None:
+        if request.method == "POST" and "cancel" in str(request.url):
+            cancels.append(str(request.url))
+        elif cancels and by_id(request):
+            for order in api.placed:
+                order["state"] = "filled"
+
+    answer_first(http, api, monkeypatch, filled_after_cancel)
+
+    ran = run_section()
+
+    assert f"stopped at {CANCEL}: filled after its cancel" in ran.outside
+    assert ran.code == STOP_EXIT
+
+
 @pytest.mark.usefixtures("api")
 def test_no_request_asks_for_orders_in_the_pending_state(run_section: RunSection) -> None:
     ran = run_section()

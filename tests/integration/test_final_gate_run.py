@@ -1185,6 +1185,19 @@ def test_the_xsp_buy_is_the_first_xsp_order_on_half_the_bid_with_its_cost_multip
     assert ran.code == 0
 
 
+def test_an_xsp_order_filled_when_its_wait_ends_stops_the_run(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    filled = {"state": "filled", "processed_quantity": "1"}
+
+    ran = start(
+        final_gate_setup, final_gate_scenario, answers={"XSP buy limit by contract": filled}
+    )
+
+    assert "stopped at XSP buy limit by contract: filled" in ran.outside
+    assert ran.code == STOP_EXIT
+
+
 def test_the_xsp_buy_rejected_is_the_result_with_its_reason_line_and_exits_zero(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
