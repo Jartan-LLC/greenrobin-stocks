@@ -160,7 +160,7 @@ def run_internal_transfer(
 
     Raises:
         FullLoginRequiredError: The session can't be renewed before create is answered; the
-            run stops on it. Once create is answered, the step's ``run`` is
+            run stops on it. Once create is answered, the step's ``then`` is
             :class:`NeedsFullLogin` instead, so its line says the $1 was sent.
     """
     client, gate, account = context.client, context.gate, context.account
@@ -192,7 +192,7 @@ def run_internal_transfer(
             clock=context.clock,
         )
     except FullLoginRequiredError as exc:
-        return Transferred(Outcome(_not_read_back(exc)), run=NeedsFullLogin(exc))
+        return Transferred(Outcome(_not_read_back(exc)), then=NeedsFullLogin(exc))
 
 
 def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
@@ -232,7 +232,7 @@ def _read_back(
             return records
         record = _with_id(records, transfer_id)
         if record is None:
-            return Transferred(Outcome(f"sent, no record; {CHECK_HISTORY}"), run=GoesOn.FAILS_RUN)
+            return Transferred(Outcome(f"sent, no record; {CHECK_HISTORY}"), then=GoesOn.FAILS_RUN)
         mismatch = _mismatch(record, sender=sender, receiver=receiver)
         if mismatch is not None:
             return mismatch
@@ -245,8 +245,8 @@ def _read_back(
 def _history_not_read(exc: Exception) -> Transferred:
     """How the step ends when the history read after the transfer raised ``exc``."""
     unreadable = isinstance(exc, UnreadableFieldError)
-    run = Stops(HISTORY_UNREADABLE) if unreadable else GoesOn.FAILS_RUN
-    return Transferred(Outcome(_not_read_back(exc)), run=run)
+    then = Stops(HISTORY_UNREADABLE) if unreadable else GoesOn.FAILS_RUN
+    return Transferred(Outcome(_not_read_back(exc)), then=then)
 
 
 def _not_read_back(exc: Exception) -> str:
@@ -257,12 +257,12 @@ def _not_read_back(exc: Exception) -> str:
 def _mismatch(record: UnifiedTransfer, *, sender: str, receiver: str) -> Transferred | None:
     """How the step ends on a record that doesn't show the $1 sent; ``None`` when it does."""
     if record.originating_account_id != sender or record.receiving_account_id != receiver:
-        return Transferred(Outcome("sent, accounts differ"), run=Stops(NOT_GATE_TO_SECOND))
+        return Transferred(Outcome("sent, accounts differ"), then=Stops(NOT_GATE_TO_SECOND))
     # The record's currency isn't checked: no read has recorded the value an internal
     # transfer's record carries there, and a wrong guess would stop a live run after the money
     # moved.
     if record.amount != AMOUNT:
-        return Transferred(Outcome("sent, amount differs"), run=Stops(NOT_ONE_DOLLAR))
+        return Transferred(Outcome("sent, amount differs"), then=Stops(NOT_ONE_DOLLAR))
     return None
 
 

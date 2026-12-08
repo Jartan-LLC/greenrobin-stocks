@@ -143,19 +143,19 @@ def _read_back(client: Client, record: BankTransfer, account_number: str) -> Tra
     transfers = attempt(
         client.get_bank_transfers,
         lambda exc: Transferred(
-            Outcome(f"{NOT_READ_BACK}, {error_kind(exc)}"), run=GoesOn.FAILS_RUN
+            Outcome(f"{NOT_READ_BACK}, {error_kind(exc)}"), then=GoesOn.FAILS_RUN
         ),
     )
     if isinstance(transfers, Transferred):
         return transfers
     found = _with_id(transfers, record.id)
     if found is None:
-        return Transferred(Outcome(NOT_FOUND), run=GoesOn.FAILS_RUN)
+        return Transferred(Outcome(NOT_FOUND), then=GoesOn.FAILS_RUN)
     words = readback_outcome(found, account_number)
     if words == ACCOUNT_DIFFERS:
-        return Transferred(Outcome(words), run=Stops(OTHER_ACCOUNT))
+        return Transferred(Outcome(words), then=Stops(OTHER_ACCOUNT))
     if words == ACCOUNT_NOT_SHOWN:
-        return Transferred(Outcome(words), run=GoesOn.FAILS_RUN)
+        return Transferred(Outcome(words), then=GoesOn.FAILS_RUN)
     return Transferred(Outcome(words))
 
 

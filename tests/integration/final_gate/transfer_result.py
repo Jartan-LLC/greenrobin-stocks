@@ -2,7 +2,7 @@
 
 The $1 deposit, the $1 withdrawal and the $1 internal transfer each take a
 :class:`TransferContext` and return a :class:`Transferred`, and the run records each the same
-way: the step line, the reason line when there is one, then the stop or the failure its ``run``
+way: the step line, the reason line when there is one, then the stop or the failure its ``then``
 gives.
 """
 
@@ -80,10 +80,10 @@ class Transferred:
     Attributes:
         outcome: The step's outcome, which its step line words.
         reason: The reason line after a refusal Robinhood answered; ``None`` otherwise.
-        run: Whether the run goes on, unchanged or failed, stops with a cause, or stops for a
-            full login; each step's module says which of its ends gives which.
+        then: What the run does next: goes on, unchanged or failed, stops with a cause, or
+            stops for a full login; each step's module says which of its ends gives which.
     """
 
     outcome: Outcome
     reason: str | None = None
-    run: GoesOn | Stops | NeedsFullLogin = GoesOn.UNCHANGED
+    then: GoesOn | Stops | NeedsFullLogin = GoesOn.UNCHANGED

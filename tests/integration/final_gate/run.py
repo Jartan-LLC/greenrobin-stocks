@@ -36,7 +36,7 @@ import enum
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Final, NoReturn, TypeVar
+from typing import Final, NamedTuple, NoReturn, TypeVar
 
 from greenrobin_stocks import (
     Account,
@@ -443,6 +443,14 @@ def _same(state: OrderState) -> OrderState:
 def _outcome(found: str | Outcome) -> Outcome:
     """A step's outcome; bare words are the outcome of a step that ran."""
     return found if isinstance(found, Outcome) else Outcome(found)
+
+
+class HeldStock(NamedTuple):
+    """A held stock a sell step sells: its symbol, its quote and its price tick."""
+
+    symbol: str
+    quote: Quote
+    tick: Decimal | None
 
 
 class _Run:
@@ -877,7 +885,7 @@ class _Run:
             "positions",
         )
 
-    def _held_stock(self) -> tuple[str, Quote, Decimal | None]:
+    def _held_stock(self) -> HeldStock:
         """The first held position a sell keeps: its symbol, its quote read now, its tick."""
         fitting = list(fitting_positions(self._positions()))
         for held in fitting:
@@ -888,7 +896,7 @@ class _Run:
             f"{NO_POSITION} ({len(fitting)} with a whole share available for sells, none kept)"
         )
 
-    def _sellable(self, held: FittingPosition) -> tuple[str, Quote, Decimal | None] | None:
+    def _sellable(self, held: FittingPosition) -> HeldStock | None:
         """The position's symbol, quote and tick when a sell keeps it; ``None`` to pass it over.
 
         A position is passed over for what its reads show of it; a read that fails for any
@@ -901,7 +909,7 @@ class _Run:
         quote = self._held_quote(symbol)
         if quote is None or quote.bid is None or quote.ask is None:
             return None
-        return symbol, quote, found.min_tick_size
+        return HeldStock(symbol, quote, found.min_tick_size)
 
     def _tradable(self, symbol: str) -> StockInstrument | None:
         """The symbol's instrument when it is ``tradable``; ``None`` to pass the position over.
@@ -1211,7 +1219,7 @@ class _Run:
         )
 
     def _trailing_stop_sell(self, step: Step) -> str:
-        symbol, _, _ = self._held_stock()
+        symbol = self._held_stock().symbol
         return self._rest(
             step,
             None,
@@ -1523,11 +1531,11 @@ class _Run:
         self._outcomes.append((step, outcome))
         reason = transferred.reason
         self._write([step_line(step.name, outcome), *([reason] if reason else [])])
-        if isinstance(transferred.run, Stops):
-            raise _Stop(step.name, transferred.run.cause)
-        if isinstance(transferred.run, NeedsFullLogin):
-            raise transferred.run.error
-        if transferred.run is GoesOn.FAILS_RUN:
+        if isinstance(transferred.then, Stops):
+            raise _Stop(step.name, transferred.then.cause)
+        if isinstance(transferred.then, NeedsFullLogin):
+            raise transferred.then.error
+        if transferred.then is GoesOn.FAILS_RUN:
             self._failures.append(f"{FAILED_STEP}{step.name}")
 
     def _held_back(self, step: Step) -> bool:
