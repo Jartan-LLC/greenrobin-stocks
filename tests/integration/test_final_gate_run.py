@@ -1726,7 +1726,7 @@ def test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run(
     setup = final_gate_setup(APPROVE_ALL * 2, confirm=APPROVAL_WORD)
     arguments = dataclasses.replace(scenario.arguments, selection=EVERY_SECTION)
 
-    # WHEN the run goes through every step
+    # WHEN the run goes through every step of every section
     code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
 
     # THEN each refused step's reason line shows the gate account as {id} and each other by its

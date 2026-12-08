@@ -385,7 +385,6 @@ def test_a_withdrawal_that_never_connected_reads_not_sent(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # The library's error shows the send never reached Robinhood: nothing was sent
     ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply=httpx2.ConnectError("x"))
 
     assert ran.outcome(NAME) == "skipped, not sent, ConnectionFailedError, no status"

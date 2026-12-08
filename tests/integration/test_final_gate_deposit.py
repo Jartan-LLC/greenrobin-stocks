@@ -632,7 +632,6 @@ def test_a_deposit_that_never_connected_reads_not_sent(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The library's error shows the send never reached Robinhood: nothing was sent
     ran = start(
         final_gate_setup,
         final_gate_scenario,
