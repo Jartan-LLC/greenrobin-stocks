@@ -337,12 +337,3 @@ def test_the_client_docstrings_state_the_retry_limit(cls: type[Client | AsyncCli
 
     assert RETRY_RULE in doc
     assert STEP_RULE in doc
-
-
-def test_retry_later_error_states_the_retry_limit():
-    doc = flat(RetryLaterError.__doc__)
-
-    assert RETRY_RULE in doc
-    assert STEP_RULE in doc
-    assert "the client's retries or the total wait are used up" in doc
-    assert "{" not in doc

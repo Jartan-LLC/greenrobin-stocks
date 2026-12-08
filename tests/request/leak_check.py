@@ -97,11 +97,7 @@ class LeakCheck:
             return list(self._records)
 
     def inspect(self, obj: object) -> None:
-        """Inspect an exception with its chain, or any other object's ``str`` and ``repr``.
-
-        Args:
-            obj: The exception or object to inspect.
-        """
+        """Inspect an exception with its chain, or any other object's ``str`` and ``repr``."""
         with self._lock:
             self._inspected += 1
         if isinstance(obj, BaseException):

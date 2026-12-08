@@ -1,6 +1,5 @@
 """The conversion exception: its class, its message, what it leaves out, and its export."""
 
-import inspect
 import traceback
 
 import pytest
@@ -153,14 +152,3 @@ def test_a_caller_imports_it_from_the_package():
     exec("from greenrobin_stocks import UnreadableFieldError", namespace)  # noqa: S102 -- the from form a caller writes
 
     assert namespace["UnreadableFieldError"] is UnreadableFieldError
-
-
-# The docstring says what the message names and that the value is left out
-
-
-def test_the_docstring_says_the_message_names_the_field_and_leaves_out_the_value():
-    doc = " ".join((inspect.getdoc(UnreadableFieldError) or "").split())
-
-    assert "names the model, the path to the field and the kind of value expected" in doc
-    assert "leaves out the value" in doc
-    assert "account data" in doc

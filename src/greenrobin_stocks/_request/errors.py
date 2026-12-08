@@ -5,12 +5,6 @@ from typing import ClassVar
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._request.redaction import redacted_url
-from greenrobin_stocks._request.settings import (
-    BACKOFF,
-    BACKOFF_TEXT,
-    MAX_RETRIES,
-    MAX_RETRY_WAIT,
-)
 
 
 class RequestFailedError(GreenrobinStocksError):
@@ -22,8 +16,13 @@ class RequestFailedError(GreenrobinStocksError):
     Trading API cancel answered 401 stops ``cancel_all_crypto_api_orders`` with
     ``CryptoApiKeysRefusedError`` instead. The message names the kind, the method, the redacted URL,
     the status when Robinhood answered, and a short reason. It never holds the response body, a
-    header value or a query value, so it is safe to log; read the body from ``body``. An order
-    method's failure may carry in ``__notes__`` the note the method documents.
+    header value or a query value, so it is safe to log; read the body from ``body``.
+
+    A request sent with the client's session and answered 401 is sent again once, after the
+    session is renewed. A method whose Raises section gives a note adds it to ``__notes__``
+    when its POST fails after it was sent, other than by a 4xx refusal, since Robinhood may
+    have acted on that POST; a POST never sent gets none. The note is printed with the
+    traceback, not in the message.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.
@@ -94,10 +93,9 @@ def mark_unsent(error: RequestFailedError) -> None:
 def unsent(error: RequestFailedError) -> bool:
     """Whether the send ``error`` reports never reached Robinhood, so nothing was sent.
 
-    True only for a failure before the connection was made (refused, a name that doesn't
-    resolve, a failed TLS handshake, a connect or pool timeout) on the request itself, not
-    on a redirect hop. It speaks for the failed send only: an earlier send of the same call,
-    such as the first before a 401 resend, may have reached Robinhood.
+    True only for a failure before the connection to the request itself was made, not to a
+    redirect hop. It speaks for the failed send only: an earlier send of the same call, such
+    as the first before a 401 resend, may have reached Robinhood.
 
     Args:
         error: A failure the request path raised.
@@ -111,11 +109,9 @@ def unsent(error: RequestFailedError) -> bool:
 class RequestRefusedError(RequestFailedError):
     """Robinhood answered with a status outside 200 to 299, such as a rejected order.
 
-    ``status`` and ``body`` hold Robinhood's answer: for a rejection, its reason. A
-    redirect left unfollowed, one without a ``Location``, raises it too. A ``RetryLaterError``
-    for a session renewal held off has no answer, since nothing was sent: its ``status`` and
-    ``body`` are ``None``. A 5xx isn't a rejection: an order whose POST gets one may have been
-    placed.
+    A redirect left unfollowed, one without a ``Location``, raises it too. ``status`` and
+    ``body`` hold Robinhood's answer: for a rejection, its reason. A 5xx isn't a rejection: an
+    order whose POST gets one may have been placed.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused"
@@ -126,12 +122,14 @@ class UnexpectedResponseError(RequestFailedError):
 
     Raised for a body that isn't JSON where JSON is expected, an empty body to a GET, a page
     without a ``results`` list, a page whose ``next`` link leads off Robinhood's HTTPS hosts
-    or back to a page already read, and a reply to an order's or a cancel's POST that can't
-    be read as an order, which Robinhood may have acted on; ``status`` and ``body`` hold that
-    answer. Raised also, with no status or body, for an answer whose content encoding can't
-    be decoded. When an answer isn't the shape the call reads, such as a batched answer whose
-    results don't match the values sent, ``status`` is ``None`` and ``body`` holds the answer
-    or the records read from it.
+    or back to a page already read, a reply to an order's or a cancel's POST that can't be
+    read as an order, which Robinhood may have acted on, and an answer whose content encoding
+    can't be decoded.
+
+    ``status`` and ``body`` hold the answer, or are both ``None`` for a content encoding that
+    can't be decoded. When the call finds the answer isn't the shape it reads, such as a
+    batched answer whose results don't match the values sent, ``status`` is ``None`` and
+    ``body`` holds the answer or the records read from it.
     """
 
     _phrase: ClassVar[str] = "Unexpected answer"
@@ -140,21 +138,17 @@ class UnexpectedResponseError(RequestFailedError):
 class IncompleteResponseError(GreenrobinStocksError):
     """A record in Robinhood's answer lacks a field the call needs.
 
-    Raised for a missing field the call needs, such as a name, symbol, id, instrument or
-    price, in an answer that otherwise has the shape the call reads; an answer of another
-    shape, such as one without its ``results`` list or a list that doesn't match the values
-    sent, raises ``UnexpectedResponseError``. A call may also count a value it can't use, such
-    as a zero or negative price, as missing; its docstring says which. It isn't a
-    ``RequestFailedError``: the request succeeded, and the exception has no method, URL, status
-    or body. The message names the field and what was asked about, never a value from the
-    answer.
+    Raised for a missing field, such as a name, symbol, id, instrument or price, in an answer
+    that otherwise has the shape the call reads. A call may also count a value it can't use,
+    such as a zero or negative price, as missing; its docstring says which. It isn't a
+    ``RequestFailedError``: the request succeeded, and the exception has no method, URL,
+    status or body. The message names the field and what was asked about, never a value from
+    the answer.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError
         >>> str(IncompleteResponseError("name", subject="AAPL"))
         "Robinhood's answer for 'AAPL' has no name"
-        >>> str(IncompleteResponseError("id"))
-        "Robinhood's answer has no id"
 
     Attributes:
         field: The missing field, such as ``"name"`` or ``"id"``.
@@ -198,14 +192,10 @@ class ConnectionFailedError(RequestFailedError):
 class RetryLaterError(RequestRefusedError):
     """Robinhood answered 429 or 503 (too many requests, or unavailable) and asks to wait.
 
-    A GET answered so waits as its ``Retry-After`` asks and is sent again, at most
-    ``max_retries`` times ({max_retries} by default; ``0`` turns retrying off) and
-    {max_wait} seconds of waiting in all; without a readable ``Retry-After`` it waits
-    {backoff} seconds in turn, then {last_step} seconds before each later retry. This is
-    raised when that isn't enough: the client's retries or the total wait are used up, or
-    ``Retry-After`` asks for longer than the wait left. A POST, PATCH or DELETE answered 429
-    or 503 raises it at once, unsent again. ``status`` and ``body`` hold the last answer; the
-    message ends with the wait.
+    Raised for a GET when the client's retries or the total wait are used up, or
+    ``Retry-After`` asks for longer than the wait left; the client's docstring gives the
+    limits. A POST, PATCH or DELETE answered 429 or 503 raises it at once and is never sent
+    again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
 
     A session renewal held off after such an answer, as the authentication guide describes,
     raises it without sending the token POST, with ``status`` and ``body`` ``None``.
@@ -249,35 +239,26 @@ class RetryLaterError(RequestRefusedError):
         )
 
 
-# The limits are written into the docstring from the constants the retry policy uses.
-RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
-    max_retries=MAX_RETRIES,
-    max_wait=f"{MAX_RETRY_WAIT:g}",
-    backoff=BACKOFF_TEXT,
-    last_step=f"{BACKOFF[-1]:g}",
-)
-
-
 class CancelAllError(RequestFailedError):
     """A cancel-all cancelled what it could, and a cancel failed or an open order was left.
 
-    Each cancel was tried, whether or not an earlier one failed. A cancel through the API the
-    Robinhood app uses is resent only after a 401, once the session is renewed; one through
-    the official Crypto Trading API is never resent.
-    An open order whose id or record can't be read isn't cancelled but counted in
-    ``uncancelled``, and the others are still cancelled: cancel it in the Robinhood app.
+    Each cancel was tried, whether or not an earlier one failed. An open order whose id or
+    record can't be read isn't cancelled but counted in ``uncancelled``, and the others are
+    still cancelled: cancel it in the Robinhood app. A cancel that timed out, lost its
+    connection or got a 5xx or an answer the call can't read after it was sent may still have
+    gone through: call the cancel-all again to cancel the rest, or read ``get_all_stock_orders``
+    or ``get_all_option_orders`` for the orders that still have a cancel URL (``cancel`` on a
+    stock order, ``cancel_url`` on an option order); that read raises ``UnreadableFieldError``
+    if any order in the history can't be read. For a crypto cancel-all, read the open orders,
+    which cover the whole history.
+
     When a cancel failed, the exception the first failed cancel raised is the ``__cause__``,
-    and ``method``, ``url``, ``status`` and ``body`` are its. They are the cancel's own, except
-    through the app's API when the session renewal before the cancel or after its 401 failed
-    without ending the session, such as a refresh answered 429 or 503: then they are the
-    session refresh's. When no cancel failed, they are the open-order read's, with no status,
-    and ``body`` may hold the records of the open orders not cancelled.
-    A cancel that timed out, lost its connection or got a 5xx or an answer the call can't read
-    after it was sent may still have gone through: read the open orders, or for stock orders
-    ``get_all_stock_orders``, to see what is left. The message gives how many cancels failed
-    and the kind of the first failure, and how many open orders weren't cancelled, never an
-    order id. A pickled or copied ``CancelAllError`` keeps its message and attributes but, like
-    any exception, not its ``__cause__``.
+    and ``method``, ``url``, ``status`` and ``body`` are its: the cancel's own, or the session
+    refresh's when a renewal before the cancel or after its 401 failed without ending the
+    session, such as a refresh answered 429 or 503. When no cancel failed, they are the
+    open-order read's, with no status, and ``body`` may hold the records of the open orders
+    not cancelled. The message gives how many cancels failed and the kind of the first
+    failure, and how many open orders weren't cancelled, never an order id.
 
     Attributes:
         cancelled_ids: The ids of the orders whose cancel Robinhood accepted, in the order

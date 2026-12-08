@@ -88,21 +88,15 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
 ) -> httpx2.Request:
     """Build one request on the state's httpx2 client, and sign it when ``signer`` is given.
 
-    The query is the URL's own, then ``params``, each key of ``params`` replacing the
-    URL's: passed whole as ``params``, it survives a caller-built client's default
-    params, which httpx2 would otherwise put in its place. The package headers go without
-    their ``Content-Type``, so httpx2 sets the one matching ``json`` or ``data``, then with
-    ``headers`` over them, then with the library's ``User-Agent``, which replaces the httpx2
-    client's own. The request carries its bound (``request_timeout``), so a redirect hop
-    keeps it.
+    The query is the URL's own with each key of ``params`` replacing it, passed whole as
+    ``params`` so a caller-built client's default params can't take its place. The headers
+    are the package's without ``Content-Type``, so httpx2 sets the one matching the body,
+    with ``headers`` over them and the library's ``User-Agent`` over all. The request
+    carries its bound (``request_timeout``), so a redirect hop keeps it.
 
-    A signed request carries no ``Authorization``: neither the package's, set at login, nor
-    one the httpx2 client adds as a default header. It carries no ``Cookie`` either, neither
-    from the httpx2 client's cookie jar nor from its default headers. Once it is built,
-    ``signer`` is called with its ``SigningInput``: its method, its URL's ``raw_path`` (the
-    path and query as sent), its content (the body bytes httpx2 serialized, ``b""`` when
-    none) and ``state.clock.now()``. The headers it returns are added to this request only,
-    over the others.
+    A signed request carries no ``Authorization`` and no ``Cookie``, whatever the httpx2
+    client would add, as ``signing.py`` describes, and gets the signer's headers over the
+    others.
 
     Args:
         state: The client's state.

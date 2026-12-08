@@ -115,21 +115,15 @@ class SyncMethods(SyncCore):
     ) -> None:
         """Log in with a username and password, verified by app approval or by SMS.
 
-        The client first ends its current login; a login started while another runs on the same
-        client, in another thread or task, waits for it to end. With ``store_session`` on, the
-        session file records the username of the full login that wrote it, and a login refuses a
-        file that isn't its username's, as Raises says: each account needs its own session file. A
-        session file holding an access token is checked with one request: when Robinhood accepts the
-        token, the client is logged in from the stored session, with no approval and no prompt. When
-        it answers 401, or the file holds no access token, the stored session is refreshed first,
-        and a full login with the file's device token follows only when the stored session can't be
-        refreshed. A full login posts the credentials. When Robinhood asks to verify the login,
-        approve it in the Robinhood app; when no approval comes within 120 seconds, or with
-        ``force_sms``, the login asks on the terminal for the code Robinhood sends by SMS or email.
-        Once the login succeeds, the client is logged in, and with ``store_session`` on its session
-        is written to the session file, readable by its owner only. When the login raises, the
-        client stays logged out and no session file is written. With ``store_session`` off, any
-        session file is left as it is.
+        The client first ends its current login. With ``store_session`` on, a stored session in
+        the session file is tried first, with no approval and no prompt; a full login, which posts
+        the credentials, follows only when that session can't be used or refreshed. When
+        Robinhood asks to verify a full login, approve it in the Robinhood app; when no approval
+        comes within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
+        code Robinhood sends by SMS or email. With ``store_session`` on, the session is then
+        written to the session file, readable by its owner only; each account needs its own
+        session file. When the login raises, the client stays logged out and no session file is
+        written. The authentication guide describes the stored session and the session file.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.
@@ -139,27 +133,21 @@ class SyncMethods(SyncCore):
             force_sms: Whether to ask for the verification by SMS instead of app approval.
 
         Raises:
-            SessionUsernameMismatchError: With ``store_session`` on, the session file
-                records another username than the one given, ignoring case and leading or
-                trailing spaces, or none, such as one ``login_with_tokens`` wrote, and nothing
-                is sent; or another than the one typed at the prompt, and no login is posted;
-                or, by the full login's save, another account's login has saved there, and
-                the new session is dropped. The file is left as it is; use a different
-                ``session_name`` or ``session_path`` for this account.
-            RequestRefusedError: Robinhood refused the login, such as for wrong
-                credentials; ``status`` and ``body`` hold its answer.
-            VerificationTimeoutError: The verification was not completed in time; its
-                ``step`` names the step that ran out.
-            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503;
-                no full login follows, and the session file is kept.
+            SessionUsernameMismatchError: With ``store_session`` on, the session file records
+                another username than the one given, or none, such as one ``login_with_tokens``
+                wrote, or another than the one typed at the prompt; the file is left as it is.
+            RequestRefusedError: Robinhood refused the login, such as for wrong credentials.
+            VerificationTimeoutError: The verification was not completed in time.
+            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503; no
+                full login follows, and the session file is kept.
             RequestFailedError: Another request of the login failed, the stored session's
                 check included, or the stored session's refresh failed before its connection
                 was made, which goes on to no full login; the session file is then kept.
             OSError: With ``store_session`` on, the session file, its lock file or their
-                directory can't be read, created or locked. It is raised before Robinhood
-                issues or rotates any token, so the session file is as it was.
-            EOFError: Standard input ended while a prompt for the username, the password or
-                the code waited, as it does at once in a job with nothing on standard input.
+                directory can't be read, created or locked; raised before Robinhood issues or
+                rotates any token.
+            EOFError: Standard input ended while a prompt waited, as it does at once in a job
+                with nothing on standard input.
         """
         self._run(
             run_login(
@@ -180,16 +168,13 @@ class SyncMethods(SyncCore):
     ) -> None:
         """Log in from an access token, a refresh token or both that you already hold.
 
-        The login sends nothing and asks for nothing: Robinhood first sees the tokens on the
-        client's next request. Given only a refresh token, the client is logged in with no
-        access token. The client first ends its current login, once the arguments are checked
-        and any other login running on the client has ended; with ``store_session`` on, the
-        tokens are written to the session file, readable by its owner only, so a later ``login``
-        given no username, on any client, can reuse them; with it off, any session file is left
-        as it is. A session file or lock file that can't be read, written or locked doesn't
-        raise: a WARNING names the file, and the client stays logged in. When the session file
-        it replaces records a username, a WARNING names the file: the clients logged in with
-        that username and sharing the file raise ``SessionUsernameMismatchError`` at their next
+        The login sends nothing: Robinhood first sees the tokens on the client's next request.
+        The client first ends its current login. With ``store_session`` on, the tokens are
+        written to the session file, readable by its owner only, so a later ``login`` given no
+        username can reuse them; if the session file or its lock file can't be read, written or
+        locked, a WARNING names the file and the client stays logged in. When the file it
+        replaces records a username, a WARNING names the file: the clients logged in with that
+        username and sharing the file raise ``SessionUsernameMismatchError`` at their next
         renewal. ``None`` and ``""`` count as a token not given.
 
         Args:
@@ -241,35 +226,29 @@ class SyncMethods(SyncCore):
     def refresh_token(self) -> None:
         """Renew the session once, and save the new pair for every sharer of the session file.
 
-        A scheduled job calls this to keep a stored session alive. The call sends one
-        refresh, which rotates the pair: every other copy of the old tokens stops working.
-        When another sharer of the session file saved a new pair after the call started, the
-        call takes that pair instead and sends nothing. The new pair is not handed back.
-        With ``store_session`` off, the new pair stays in memory and any session file is
-        left as it is.
+        A scheduled job calls this to keep a stored session alive; the authentication guide
+        shows how. The refresh rotates the pair: every other copy of the old tokens stops
+        working. When another sharer of the session file saved a new pair after the call
+        started, the call takes that pair instead and sends nothing. The new pair is not handed
+        back. With ``store_session`` off, the new pair stays in memory. A new pair that can't be
+        saved doesn't raise: a WARNING names the file, and the client goes on with the pair.
 
         Raises:
             LoginRequiredError: The client is not logged in.
-            FullLoginRequiredError: The session can't be renewed: Robinhood refused the
-                refresh, its answer was lost once sent or held no new pair, the session has
-                no refresh or device token, or its pair was already marked dead. Call
-                ``login()``.
-            SessionUsernameMismatchError: With ``store_session`` on, the client logged in
-                with a username, and the session file holds a pair another sharer saved for
-                another username or for none. Nothing is sent and the session is unchanged;
-                give each account its own session file.
+            FullLoginRequiredError: The session can't be renewed, for a reason that exception
+                lists.
+            SessionUsernameMismatchError: With ``store_session`` on, the client logged in with
+                a username, and the session file holds a pair another sharer saved for another
+                username or for none; nothing is sent.
             RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
-                unchanged, so call again later.
-            ConnectionFailedError: The refresh's connection was never made (refused, or a
-                host name that doesn't resolve), so nothing was sent; the session is
-                unchanged, so call again later.
+                unchanged.
+            ConnectionFailedError: The refresh's connection was never made, so nothing was
+                sent; the session is unchanged.
             RequestTimeoutError: The refresh timed out before its connection was made, so
-                nothing was sent; the session is unchanged, so call again later. A timeout
-                after the refresh was sent raises ``FullLoginRequiredError``.
+                nothing was sent; the session is unchanged. A timeout after the refresh was
+                sent raises ``FullLoginRequiredError``.
             OSError: With ``store_session`` on, the session file, its lock file or their
-                directory can't be read, created or locked. It is raised before the refresh
-                is sent, so the session is unchanged. A new pair that can't be saved doesn't
-                raise: a WARNING names the file, and the client goes on with the pair.
+                directory can't be read, created or locked; raised before the refresh is sent.
         """
         self._run(refresh_session(self._state))
 
@@ -287,21 +266,15 @@ class AsyncMethods(AsyncCore):
     ) -> None:
         """Log in with a username and password, verified by app approval or by SMS.
 
-        The client first ends its current login; a login started while another runs on the same
-        client, in another thread or task, waits for it to end. With ``store_session`` on, the
-        session file records the username of the full login that wrote it, and a login refuses a
-        file that isn't its username's, as Raises says: each account needs its own session file. A
-        session file holding an access token is checked with one request: when Robinhood accepts the
-        token, the client is logged in from the stored session, with no approval and no prompt. When
-        it answers 401, or the file holds no access token, the stored session is refreshed first,
-        and a full login with the file's device token follows only when the stored session can't be
-        refreshed. A full login posts the credentials. When Robinhood asks to verify the login,
-        approve it in the Robinhood app; when no approval comes within 120 seconds, or with
-        ``force_sms``, the login asks on the terminal for the code Robinhood sends by SMS or email.
-        Once the login succeeds, the client is logged in, and with ``store_session`` on its session
-        is written to the session file, readable by its owner only. When the login raises, the
-        client stays logged out and no session file is written. With ``store_session`` off, any
-        session file is left as it is.
+        The client first ends its current login. With ``store_session`` on, a stored session in
+        the session file is tried first, with no approval and no prompt; a full login, which posts
+        the credentials, follows only when that session can't be used or refreshed. When
+        Robinhood asks to verify a full login, approve it in the Robinhood app; when no approval
+        comes within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
+        code Robinhood sends by SMS or email. With ``store_session`` on, the session is then
+        written to the session file, readable by its owner only; each account needs its own
+        session file. When the login raises, the client stays logged out and no session file is
+        written. The authentication guide describes the stored session and the session file.
 
         A terminal prompt (the username, the password or the code) waits in a worker
         thread, which can't be interrupted: cancelling the login while a prompt waits,
@@ -315,27 +288,21 @@ class AsyncMethods(AsyncCore):
             force_sms: Whether to ask for the verification by SMS instead of app approval.
 
         Raises:
-            SessionUsernameMismatchError: With ``store_session`` on, the session file
-                records another username than the one given, ignoring case and leading or
-                trailing spaces, or none, such as one ``login_with_tokens`` wrote, and nothing
-                is sent; or another than the one typed at the prompt, and no login is posted;
-                or, by the full login's save, another account's login has saved there, and
-                the new session is dropped. The file is left as it is; use a different
-                ``session_name`` or ``session_path`` for this account.
-            RequestRefusedError: Robinhood refused the login, such as for wrong
-                credentials; ``status`` and ``body`` hold its answer.
-            VerificationTimeoutError: The verification was not completed in time; its
-                ``step`` names the step that ran out.
-            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503;
-                no full login follows, and the session file is kept.
+            SessionUsernameMismatchError: With ``store_session`` on, the session file records
+                another username than the one given, or none, such as one ``login_with_tokens``
+                wrote, or another than the one typed at the prompt; the file is left as it is.
+            RequestRefusedError: Robinhood refused the login, such as for wrong credentials.
+            VerificationTimeoutError: The verification was not completed in time.
+            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503; no
+                full login follows, and the session file is kept.
             RequestFailedError: Another request of the login failed, the stored session's
                 check included, or the stored session's refresh failed before its connection
                 was made, which goes on to no full login; the session file is then kept.
             OSError: With ``store_session`` on, the session file, its lock file or their
-                directory can't be read, created or locked. It is raised before Robinhood
-                issues or rotates any token, so the session file is as it was.
-            EOFError: Standard input ended while a prompt for the username, the password or
-                the code waited, as it does at once in a job with nothing on standard input.
+                directory can't be read, created or locked; raised before Robinhood issues or
+                rotates any token.
+            EOFError: Standard input ended while a prompt waited, as it does at once in a job
+                with nothing on standard input.
         """
         await self._run(
             run_login(
@@ -356,16 +323,13 @@ class AsyncMethods(AsyncCore):
     ) -> None:
         """Log in from an access token, a refresh token or both that you already hold.
 
-        The login sends nothing and asks for nothing: Robinhood first sees the tokens on the
-        client's next request. Given only a refresh token, the client is logged in with no
-        access token. The client first ends its current login, once the arguments are checked
-        and any other login running on the client has ended; with ``store_session`` on, the
-        tokens are written to the session file, readable by its owner only, so a later ``login``
-        given no username, on any client, can reuse them; with it off, any session file is left
-        as it is. A session file or lock file that can't be read, written or locked doesn't
-        raise: a WARNING names the file, and the client stays logged in. When the session file
-        it replaces records a username, a WARNING names the file: the clients logged in with
-        that username and sharing the file raise ``SessionUsernameMismatchError`` at their next
+        The login sends nothing: Robinhood first sees the tokens on the client's next request.
+        The client first ends its current login. With ``store_session`` on, the tokens are
+        written to the session file, readable by its owner only, so a later ``login`` given no
+        username can reuse them; if the session file or its lock file can't be read, written or
+        locked, a WARNING names the file and the client stays logged in. When the file it
+        replaces records a username, a WARNING names the file: the clients logged in with that
+        username and sharing the file raise ``SessionUsernameMismatchError`` at their next
         renewal. ``None`` and ``""`` count as a token not given.
 
         Args:
@@ -417,35 +381,29 @@ class AsyncMethods(AsyncCore):
     async def refresh_token(self) -> None:
         """Renew the session once, and save the new pair for every sharer of the session file.
 
-        A scheduled job calls this to keep a stored session alive. The call sends one
-        refresh, which rotates the pair: every other copy of the old tokens stops working.
-        When another sharer of the session file saved a new pair after the call started, the
-        call takes that pair instead and sends nothing. The new pair is not handed back.
-        With ``store_session`` off, the new pair stays in memory and any session file is
-        left as it is.
+        A scheduled job calls this to keep a stored session alive; the authentication guide
+        shows how. The refresh rotates the pair: every other copy of the old tokens stops
+        working. When another sharer of the session file saved a new pair after the call
+        started, the call takes that pair instead and sends nothing. The new pair is not handed
+        back. With ``store_session`` off, the new pair stays in memory. A new pair that can't be
+        saved doesn't raise: a WARNING names the file, and the client goes on with the pair.
 
         Raises:
             LoginRequiredError: The client is not logged in.
-            FullLoginRequiredError: The session can't be renewed: Robinhood refused the
-                refresh, its answer was lost once sent or held no new pair, the session has
-                no refresh or device token, or its pair was already marked dead. Call
-                ``login()``.
-            SessionUsernameMismatchError: With ``store_session`` on, the client logged in
-                with a username, and the session file holds a pair another sharer saved for
-                another username or for none. Nothing is sent and the session is unchanged;
-                give each account its own session file.
+            FullLoginRequiredError: The session can't be renewed, for a reason that exception
+                lists.
+            SessionUsernameMismatchError: With ``store_session`` on, the client logged in with
+                a username, and the session file holds a pair another sharer saved for another
+                username or for none; nothing is sent.
             RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
-                unchanged, so call again later.
-            ConnectionFailedError: The refresh's connection was never made (refused, or a
-                host name that doesn't resolve), so nothing was sent; the session is
-                unchanged, so call again later.
+                unchanged.
+            ConnectionFailedError: The refresh's connection was never made, so nothing was
+                sent; the session is unchanged.
             RequestTimeoutError: The refresh timed out before its connection was made, so
-                nothing was sent; the session is unchanged, so call again later. A timeout
-                after the refresh was sent raises ``FullLoginRequiredError``.
+                nothing was sent; the session is unchanged. A timeout after the refresh was
+                sent raises ``FullLoginRequiredError``.
             OSError: With ``store_session`` on, the session file, its lock file or their
-                directory can't be read, created or locked. It is raised before the refresh
-                is sent, so the session is unchanged. A new pair that can't be saved doesn't
-                raise: a WARNING names the file, and the client goes on with the pair.
+                directory can't be read, created or locked; raised before the refresh is sent.
         """
         await self._run(refresh_session(self._state))
 

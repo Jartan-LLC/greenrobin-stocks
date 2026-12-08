@@ -49,11 +49,10 @@ rotated to, since the file's pair no longer works.
 The refresh is sent unhooked: the session hook would call ``renew``, whose named lock isn't
 re-entrant.
 
-The session hook's two calls are ``before_request``, which renews a session whose pair is dead,
-which has no access token, or whose token is within ``RENEW_MARGIN_SECONDS`` of the end of its
-``expires_in``; and ``after_unauthorized``, which renews once when a request carrying the
-current pair is answered 401. Each reads the current session once, without a lock, and
-``renew`` checks it again under the lock.
+The session hook's two calls are ``before_request``, which renews a session that is stale, as
+its docstring defines it, or due for the keep-alive; and ``after_unauthorized``, which renews
+once when a request carrying the current pair is answered 401. Each reads the current session
+once, without a lock, and ``renew`` checks it again under the lock.
 
 Records go to this module's logger: an INFO when a renewal gives the client a new pair,
 rotated or adopted from the file, a WARNING when the renewed session can't be saved, and a
@@ -128,22 +127,16 @@ KEEP_ALIVE_FAILED: Final = (
 def before_request(state: ClientState) -> Routine[None]:
     """The session hook's call before each send: renew a session that is stale or too old.
 
-    The current session is stale when its pair is dead, when it has no access token, or when
-    its token's ``issued_at + expires_in`` is at most ``RENEW_MARGIN_SECONDS`` away. A session
-    that records no ``expires_in`` is never stale by the clock: it renews on a 401, or for the
-    keep-alive.
+    A session is stale when its pair is dead, it has no access token, or its token is within
+    ``RENEW_MARGIN_SECONDS`` of the end of its ``expires_in``; one that records no
+    ``expires_in`` is never stale by the clock. A session that isn't stale but is due by the
+    client's keep-alive age (``keep_alive_due``) is renewed for the keep-alive, and a due pair
+    that renewal adopts from the file is renewed once more.
 
-    Otherwise, when the session is due by the client's keep-alive age (``keep_alive_due``,
-    judged at one clock reading), it is renewed for the keep-alive. When that renewal adopted
-    a pair another sharer saved which is itself due, the adopted pair is renewed once more. So
-    one call makes at most two ``renew`` calls, and at most one refresh: the first sent none
-    when the second is made.
-
-    When a keep-alive renewal's refresh is answered 429 or 503, or its connection is never
-    made, and the current session is not stale, the request goes ahead with its access token
-    and a WARNING names the status or the connection failure and the wait; a stale session
-    raises the failure instead. The pair is then held off as the module docstring's steps 5
-    and 6 say.
+    A keep-alive renewal whose refresh is answered 429 or 503, or never connects, doesn't stop
+    the request: it goes ahead with the current access token, a WARNING names the failure and
+    the wait, and the pair is held off (steps 5 and 6 of the module docstring). If the session
+    is stale by then, the failure is raised instead.
 
     Args:
         state: The state of the client whose request it is.

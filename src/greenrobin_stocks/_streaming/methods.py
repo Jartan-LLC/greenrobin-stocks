@@ -19,49 +19,36 @@ class SyncMethods(SyncCore):
     def stream_quotes(self, input_symbols: Symbols) -> QuoteStream:
         """Subscribe to quote updates for a set of stock symbols, and return the stream.
 
-        The call checks the symbols, looks them up with one quotes request per 500 symbols,
-        reads a stream token, opens one connection to Robinhood's quote stream and sends every
-        symbol in one subscription; it returns without waiting for an update. The connection
-        takes the proxy the client's other calls take: ``HTTPS_PROXY`` and ``NO_PROXY`` from the
-        environment, or the proxy of an ``http_client=``. The library sets no limit on how
-        many symbols one subscription takes, and Robinhood's limit, if any, is not known.
-        Each symbol is trimmed and upper-cased, and subscribed once, in the order first asked.
+        The call looks the symbols up, opens one connection to Robinhood's quote stream and
+        subscribes every symbol, trimmed, upper-cased and once each; it returns without waiting
+        for an update. The connection uses the client's proxy, as its other calls do.
 
-        Iterating the stream gives one ``StockQuoteUpdate`` per update, for one symbol, in
-        the order they arrive, blocking the calling thread while it waits. Each update
-        holds only what its message carries: a field it doesn't carry reads ``None``, and
-        nothing is merged from an earlier update. An update comes only under a symbol as it
-        was sent: an event Robinhood sends under another spelling, such as ``BRK/B`` for
-        ``BRK.B``, is dropped, so that symbol gives no update, and the stream raises no
-        ``QuoteStreamTimeoutError`` either while Robinhood's keepalives arrive. Whether
-        Robinhood respells any symbol isn't known.
+        Iterating the stream gives one ``StockQuoteUpdate`` per update, in the order they
+        arrive, blocking the calling thread while it waits.
 
-        A quiet market isn't an error: when observed, Robinhood's stream sent a keepalive
-        every few seconds when it had nothing else, and the library sends its own every 30
-        seconds while the loop waits for the next update. It sends nothing while the caller's
-        code runs between updates, so a loop that spends a minute or more on one update may
-        find that Robinhood ended the stream. The loop ends normally only after the caller
-        stops the stream; every other end raises from it: ``QuoteStreamEndedError`` when
-        Robinhood ends the stream, refuses a message or sends one the library can't read,
-        when the connection is lost (a write Robinhood hasn't taken within the client's write
-        timeout counts as lost), or when the session ends it; ``QuoteStreamTimeoutError``
-        when no message of any kind arrives for 150 seconds; ``UnreadableFieldError`` for an
-        update whose field can't be read, and the other updates of its message are lost with
-        it. ``except QuoteStreamError`` catches the first two, which derive from it, but not
-        ``UnreadableFieldError``. The connection is closed before any of them is raised. The
-        150 seconds and the keepalive's 30 run on the client's clock, wall time by default,
-        so a forward clock step of 150 seconds or more, after the computer sleeps or a time
-        correction, raises the timeout too, and a backward step delays both the timeout and
-        the keepalive by as much.
+        An update holds only what its message carries: a field it doesn't carry reads ``None``,
+        and nothing is merged from an earlier update. An event Robinhood sends under another
+        spelling of a symbol, such as ``BRK/B`` for ``BRK.B``, is dropped, so that symbol gives
+        no update. The Limitations page lists what isn't known about Robinhood's stream.
 
-        Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block
-        that holds it, also when the block raises: the loop then ends with no exception and
-        no further update. A bare ``for`` loop left early, with ``break`` or an exception,
-        doesn't close the stream: call ``close()``, or use ``with``. An open stream keeps
-        the process from exiting. Closing the client doesn't close its streams, and a stream
-        closed only after its client may still keep the process from exiting: close each
-        stream before the client. The library never reconnects or resubscribes: after a
-        stream ends, subscribe again.
+        A quiet market isn't an error. The library keeps the connection alive only while the
+        loop waits for the next update, so a loop that spends a minute or more on one update
+        may find that Robinhood ended the stream.
+
+        The loop ends normally only after the stream is stopped. Every other end closes the
+        connection and raises from the loop: ``QuoteStreamEndedError`` when Robinhood ends the
+        stream, refuses a message or sends one the library can't read, or when the connection
+        is lost or the session ends it; ``QuoteStreamTimeoutError`` when no message of any kind
+        arrives for 150 seconds on the client's clock, wall time by default, so a forward clock
+        step of that much, as after the computer sleeps, raises it too; ``UnreadableFieldError``
+        for an update with a field the library can't read, losing the other updates of its
+        message. ``except QuoteStreamError`` catches the first two. The library never
+        reconnects: subscribe again.
+
+        Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block that
+        holds it. A ``for`` loop left with ``break`` or an exception doesn't close it, and an
+        open stream keeps the process from exiting. Closing the client doesn't close its
+        streams: close each stream before the client.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -70,18 +57,18 @@ class SyncMethods(SyncCore):
             The open stream.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma, or the set is
-                empty; nothing is sent.
+                empty.
             UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;
                 nothing is subscribed, not even the known ones.
             IncompleteResponseError: The lookup or the stream token read lacks a field.
-            UnreadableFieldError: The stream token read's answer, its ``data`` or its
-                ``data.data`` isn't a JSON object, or its token isn't a string.
-            UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
-                match the symbols one to one; or the stream's opening got a success status
-                other than 101.
+            UnreadableFieldError: The stream token's answer holds a value the library can't
+                read.
+            UnexpectedResponseError: The lookup's answer has no ``results`` list or doesn't
+                match the symbols one to one, or the stream's address answered a success
+                status but opened no stream.
             RequestFailedError: A request or the stream's opening failed, timed out or was
                 refused.
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
@@ -105,32 +92,40 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def stream_quotes(self, input_symbols: Symbols) -> AsyncQuoteStream:
-        """Subscribe to quote updates, as ``Client.stream_quotes`` does, and return the stream.
+        """Subscribe to quote updates for a set of stock symbols, and return the stream.
 
-        Awaiting the call gives an ``AsyncQuoteStream``: ``async for`` gives the same
-        updates in the same order, and every wait (the lookup, the opening, each update and
-        the close) is awaited, so other tasks keep running. As on ``Client``, the connection
-        takes the proxy the client's other calls take. The library sets no limit on how
-        many symbols one subscription takes. Each update holds only what its message
-        carries, and comes only under a symbol as it was sent: as on ``Client``, an event
-        under another spelling is dropped, so that symbol gives no update and no timeout.
+        The call looks the symbols up, opens one connection to Robinhood's quote stream and
+        subscribes every symbol, trimmed, upper-cased and once each; it returns without waiting
+        for an update. The connection uses the client's proxy, as its other calls do.
 
-        A quiet market isn't an error. As on ``Client``, the library sends its keepalive
-        only while the loop waits for the next update. Every end but a stop raises as on
-        ``Client``: ``QuoteStreamEndedError`` when the stream ends,
-        ``QuoteStreamTimeoutError`` when no message of any kind arrives for 150 seconds,
-        which a forward step of the client's clock can raise too and a backward step delays,
-        with the keepalive, as on ``Client``;
-        ``UnreadableFieldError`` for an update whose field can't be read, and the other
-        updates of its message are lost with it. As on ``Client``, ``except QuoteStreamError``
-        catches the first two but not ``UnreadableFieldError``. Stop the stream with
-        ``aclose()``, from any task, or by leaving the ``async with`` block that holds it;
-        cancelling the task awaiting the next update closes the connection, and the
-        cancellation propagates. An ``async for`` loop left early doesn't close the stream:
-        await ``aclose()``, or use ``async with``. Closing the client cuts the connection of a
-        stream still open, which then raises ``QuoteStreamEndedError``: close each stream
-        before the client. The library never reconnects or resubscribes: after a stream ends,
-        subscribe again.
+        Awaiting the call gives an ``AsyncQuoteStream``: ``async for`` gives one
+        ``StockQuoteUpdate`` per update, in the order they arrive. Every wait (the lookup, the
+        opening, each update and the close) is awaited, so other tasks keep running.
+
+        An update holds only what its message carries: a field it doesn't carry reads ``None``,
+        and nothing is merged from an earlier update. An event Robinhood sends under another
+        spelling of a symbol, such as ``BRK/B`` for ``BRK.B``, is dropped, so that symbol gives
+        no update. The Limitations page lists what isn't known about Robinhood's stream.
+
+        A quiet market isn't an error. The library keeps the connection alive only while the
+        loop waits for the next update, so a loop that spends a minute or more on one update
+        may find that Robinhood ended the stream.
+
+        The loop ends normally only after the stream is stopped. Every other end closes the
+        connection and raises from the loop: ``QuoteStreamEndedError`` when Robinhood ends the
+        stream, refuses a message or sends one the library can't read, or when the connection
+        is lost or the session ends it; ``QuoteStreamTimeoutError`` when no message of any kind
+        arrives for 150 seconds on the client's clock, wall time by default, so a forward clock
+        step of that much, as after the computer sleeps, raises it too; ``UnreadableFieldError``
+        for an update with a field the library can't read, losing the other updates of its
+        message. ``except QuoteStreamError`` catches the first two. The library never
+        reconnects: subscribe again.
+
+        Stop the stream with ``aclose()``, from any task, or by leaving the ``async with`` block
+        that holds it; cancelling the task awaiting the next update also closes it, and the
+        cancellation propagates. An ``async for`` loop left early doesn't close it. Closing the
+        client cuts the connection of a stream still open, which then raises
+        ``QuoteStreamEndedError``: close each stream before the client.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -139,18 +134,18 @@ class AsyncMethods(AsyncCore):
             The open stream.
 
         Raises:
-            LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
+            LoginRequiredError: The client isn't logged in.
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma, or the set is
-                empty; nothing is sent.
+                empty.
             UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;
                 nothing is subscribed, not even the known ones.
             IncompleteResponseError: The lookup or the stream token read lacks a field.
-            UnreadableFieldError: The stream token read's answer, its ``data`` or its
-                ``data.data`` isn't a JSON object, or its token isn't a string.
-            UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
-                match the symbols one to one; or the stream's opening got a success status
-                other than 101.
+            UnreadableFieldError: The stream token's answer holds a value the library can't
+                read.
+            UnexpectedResponseError: The lookup's answer has no ``results`` list or doesn't
+                match the symbols one to one, or the stream's address answered a success
+                status but opened no stream.
             RequestFailedError: A request or the stream's opening failed, timed out or was
                 refused.
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent

@@ -146,22 +146,13 @@ class SessionHookImpl:
     """The session hook a login installs: each call is the renewal module's of the same name."""
 
     def before_request(self, state: ClientState) -> Routine[None]:
-        """Run before each send of a hooked request.
-
-        Args:
-            state: The state of the client whose request it is.
-        """
+        """Run before each send of a hooked request."""
         return renewal.before_request(state)
 
     # ``request`` shadows the imported ``request()``: pyright strict requires the
     # ``SessionHook`` protocol's parameter name.
     def after_unauthorized(self, state: ClientState, request: httpx2.Request) -> Routine[None]:
-        """Run once when a hooked request is answered 401.
-
-        Args:
-            state: The state of the client whose request it is.
-            request: The request that was answered 401.
-        """
+        """Run once when a hooked request is answered 401."""
         return renewal.after_unauthorized(state, request)
 
 
@@ -171,25 +162,14 @@ def new_device_token() -> str:
 
 
 def end_login(state: ClientState) -> None:
-    """End the client's current login: the no-op hook, logged out, no authorization or session.
-
-    Args:
-        state: The client's state.
-    """
+    """End the client's current login: the no-op hook, logged out, no authorization or session."""
     install_session_hook(state, NO_SESSION_HOOK)
     set_logged_in(state, False)
     make_current(state, None)
 
 
 def login_state(state: ClientState) -> LoginState:
-    """Return the client's login state; a login the slot didn't make has no kind or file.
-
-    Args:
-        state: The client's state.
-
-    Returns:
-        The login state.
-    """
+    """Return the client's login state; a login the slot didn't make has no kind or file."""
     current = state.get(SessionState).current
     if not state.logged_in or current is None:
         return LoginState(logged_in=state.logged_in, kind=None, session_file=None)
@@ -283,14 +263,10 @@ def _check(state: ClientState) -> Routine[bool]:
 
 
 def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -> Routine[None]:
-    """The refused point: renew the stored session, else a full login with its device token.
+    """Renew a stored session whose token was refused, else do a full login with its device token.
 
-    The file's record becomes the current session first, not logged in and with no hook, so
-    ``renew`` finds it current; it carries the client's ``scope`` and ``expires_in``, which
-    the refresh sends. Renewed or adopted, the client is logged in from the stored session
-    with the session ``renew`` left, which records the pair the file holds, and ``renew``
-    saved the file when it could. A ``RetryLaterError``, or any other failure, propagates, and
-    ``run_login`` ends the login.
+    The record is made current first, not logged in, because ``renew`` renews only the current
+    session; it takes the client's ``scope`` and ``expires_in``, which the refresh sends.
     """
     settings = state.get(SessionState).settings
     stored = replace(record, scope=settings.scope, expires_in=settings.expires_in)
