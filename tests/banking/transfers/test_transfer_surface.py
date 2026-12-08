@@ -66,6 +66,12 @@ TRANSFER_PHRASES = [
 # What a transfer says of the account it acts on, and of its reply read after the POST.
 ACCOUNT_PHRASES = [
     "``None`` names the default account.",
+    "Only the default account can be named: Robinhood has recorded every bank transfer seen so "
+    "far against the login's default account, whichever account it named (see the limitations "
+    "page).",
+    "It isn't verified whether Robinhood uses the default account or the account the bank link "
+    "belongs to: with a link that belongs to another account, an IRA included, the money may "
+    "move",
     "The call first reads the account listing",
     "After the request is sent, a success reply that can't be read, or has no id, raises it "
     "too, and the transfer may have been made: see ``RequestFailedError``.",
@@ -180,6 +186,8 @@ def test_each_transfer_docstring_states_the_account_it_acts_on(cls: type, name: 
 
     assert phrase in doc
     assert "names no account" not in doc
+    assert "records the transfer against the account ``account_id`` names" not in doc
+    assert "four live" not in doc
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

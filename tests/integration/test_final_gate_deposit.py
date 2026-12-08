@@ -255,22 +255,17 @@ def test_a_401_resend_of_the_deposit_is_refused_and_nothing_more_is_sent(
     assert len(deposits(http)) == 1
 
 
-@pytest.mark.parametrize(
-    ("account_number", "account"), [(None, GATE), (NAMED.number, NAMED)], ids=["default", "named"]
-)
-def test_an_approved_deposit_sends_one_post_to_the_gate_account_as_its_screen_shows(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+def test_an_approved_deposit_sends_one_post_to_the_gate_account_as_its_screen_shows(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
-    account_number: str | None,
-    account: Any,
 ) -> None:
+    account = GATE
     ran = start(
         final_gate_setup,
         final_gate_scenario,
         monkeypatch,
-        account_number=account_number,
         deposit_reply={"account_id": account.number},
     )
 

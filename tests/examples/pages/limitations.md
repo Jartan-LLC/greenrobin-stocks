@@ -27,6 +27,19 @@ moves cash between the login's own accounts:
 
 No call checks a transfer in advance, and the library checks no cash, cutoff or daily limit.
 
+## Bank deposits and withdrawals use only the default account
+
+[`deposit_funds_to_robinhood_account`](project:#greenrobin_stocks.Client.deposit_funds_to_robinhood_account)
+and
+[`withdraw_funds_to_bank_account`](project:#greenrobin_stocks.Client.withdraw_funds_to_bank_account)
+take `account_number`, but accept only the login's default account: any other listed account
+raises `ValueError` before anything is sent. In four live $1 deposits and withdrawals, two of them
+naming another account, Robinhood recorded all four against the default account. Which account
+the money moves through isn't verified:
+[Bank deposits and withdrawals](#bank-deposits-and-withdrawals) under Not yet proven says what
+that leaves open. To move cash to another of your accounts, use
+[`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts).
+
 ## Not yet proven against Robinhood
 
 Each item below says what the library does until a live check settles it.
@@ -108,6 +121,14 @@ mean the transfer may have been made. Also unknown:
 - What a create reply holding a transfer id and a follow-up for the app means. The method returns
   it, and its docstring says to find the transfer's record and check its `state`.
 - Whether a `transfer/pre_create/` request without a `transfer/create/` leaves a record.
+
+### Bank deposits and withdrawals
+
+It isn't verified whether Robinhood moves a bank deposit's or withdrawal's money through the
+default account or through the account the bank link belongs to: the link's record names none of
+the listed accounts, and the Robinhood app doesn't show which brokerage account a linked bank
+account belongs to. With a link that belongs to another account, an IRA included, the money may
+move into or out of that account, which the library's checks don't cover.
 
 ### Portfolio history
 

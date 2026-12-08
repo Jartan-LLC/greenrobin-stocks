@@ -112,6 +112,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `get_historical_portfolio`, `get_total_dividends`, `order_buy_trailing_stop`,
   `order_sell_trailing_stop` and `withdraw_funds_to_bank_account`. Given none, each reads or acts
   on the default account, as the Breaking entries under Changed say.
+  `deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account` accept only the
+  default account's number, as Changed says.
 - `Account.is_ira`: `True` for a Traditional or Roth IRA, `False` for any other account,
   `None` when Robinhood sends no type (#82).
 - The option methods (`get_chains`, `find_tradable_options`, `get_option_instrument_data`,
@@ -322,8 +324,13 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - Breaking: `deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account` given no
   `account_number` name the default account, where the request named none. After reading the
   account listing, and before the transfer is sent, a transfer raises `ValueError` for an IRA, an
-  account whose type Robinhood doesn't send, or a number the listing doesn't hold; given no
-  `account_number`, it raises `DefaultAccountError` when the listing has no single default.
+  account whose type Robinhood doesn't send, or a number the listing doesn't hold, and
+  `DefaultAccountError` when the listing has no single default, with or without
+  `account_number`. Given an `account_number`, a transfer raises `ValueError` before it is sent
+  unless the number names the default account. In four live $1 bank transfers, two of them naming
+  another account, Robinhood recorded all four against the default account. Whether the money
+  moves through the default account or through the account the bank link belongs to, an IRA
+  included, isn't verified ([limitations]).
 - Breaking: the methods that act on the login's crypto account raise
   `MultipleProductAccountsError` when Robinhood lists several crypto accounts, where they took the
   first listed, and send nothing after the account read: `load_crypto_profile`, `order_crypto` and

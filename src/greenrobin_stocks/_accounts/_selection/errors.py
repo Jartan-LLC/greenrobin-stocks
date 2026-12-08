@@ -32,6 +32,11 @@ class DefaultAccountError(GreenrobinStocksError):
     listed and how many were marked, never which; with none, it says the login lists no
     account.
 
+    A bank deposit or withdrawal is the exception: it can only use the default account, so it
+    raises this whether or not ``account_number`` is given, and adds a note that no transfer
+    can be made until the listing has a single default account. Passing ``account_number``
+    doesn't help.
+
     Example:
         >>> from greenrobin_stocks import DefaultAccountError
         >>> error = DefaultAccountError(listed=3, marked=0)

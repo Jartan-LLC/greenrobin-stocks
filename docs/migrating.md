@@ -1108,7 +1108,14 @@ the call can't use, the `UnexpectedResponseError`'s message says so instead.
 
 With no `account_number`, a transfer names the default account. Once the listing is read, and
 before the transfer is sent, it raises `ValueError` when that account is an IRA or Robinhood
-doesn't send its type, and `DefaultAccountError` when the listing has no single default.
+doesn't send its type, and `DefaultAccountError` when the listing has no single default. A
+transfer can only use the default account: an `account_number` naming another listed account
+raises `ValueError` before anything is sent, and when the default is an IRA no bank transfer can be
+made. To move cash into another of your accounts, deposit into the default, then move the cash with
+`transfer_funds_between_accounts`; to withdraw from another account, move the cash into the
+default first, then withdraw from it. `transfer_funds_between_accounts` moves only cash, and only
+between individual accounts ([limitations](limitations.md)). Which account a bank transfer's money
+moves through isn't verified ([limitations](limitations.md#bank-deposits-and-withdrawals)).
 
 Find:
 

@@ -36,6 +36,9 @@ LISTED_NUMBERS = [INDIVIDUAL_NUMBER, ROTH_NUMBER, TRADITIONAL_NUMBER]
 
 # Synthetic, of the listed numbers' form, and in no listed account.
 UNLISTED_NUMBER = "920000009"
+# Synthetic: one of the listed numbers' form, in no captured account, and one holding letters.
+OTHER_INDIVIDUAL_NUMBER = "920000004"
+MIXED_NUMBER = "5RX00001"
 
 UNLISTED_MESSAGE = "account_number isn't one of the accounts Robinhood lists for this login"
 CASE_MESSAGE = "account_number matches more than one listed account when letter case is ignored"
@@ -45,12 +48,20 @@ UNTYPED_MESSAGE = (
     "so it can't be shown not to be an IRA"
 )
 DEFAULT_IRA_MESSAGE = (
-    "the default account is an IRA: transfers into or out of an IRA aren't supported; "
-    "pass account_number to name another"
+    "the default account is an IRA: transfers into or out of an IRA aren't supported, and a "
+    "bank deposit or withdrawal can only use the default account"
 )
 DEFAULT_UNTYPED_MESSAGE = (
     "Robinhood didn't send the default account's type, so it can't be shown not to be an "
-    "IRA; pass account_number to name another"
+    "IRA; a bank deposit or withdrawal can only use the default account"
+)
+NOT_DEFAULT_MESSAGE = (
+    "account_number names an account other than the default, and a bank deposit or "
+    "withdrawal can only use the default account"
+)
+DEFAULT_NOTE = (
+    "A bank deposit or withdrawal can only use the default account, so none can be made "
+    "until the listing has a single default account, whatever account_number is passed."
 )
 
 
@@ -75,6 +86,22 @@ def default_listing(account_type: str | None, how: str = "null") -> dict[str, An
     listing = listing_page()
     (entry,) = (e for e in listing["results"] if e["is_default"] is True)
     entry["brokerage_account_type"] = account_type
+    return listing
+
+
+def marking(*marks: bool) -> dict[str, Any]:
+    """The listing's three accounts, the first ``len(marks)`` marked as given, the rest not."""
+    listing = listing_page()
+    for entry, mark in zip(listing["results"], [*marks, False, False, False], strict=False):
+        entry["is_default"] = mark
+    return listing
+
+
+def with_other_individual(listing: dict[str, Any]) -> dict[str, Any]:
+    """``listing`` with an individual account ``OTHER_INDIVIDUAL_NUMBER`` appended, unmarked."""
+    listing["results"].append(
+        {**entry_of("individual"), "account_number": OTHER_INDIVIDUAL_NUMBER, "is_default": False}
+    )
     return listing
 
 

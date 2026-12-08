@@ -305,7 +305,9 @@ request was sent. `get_markets` lists the valid ones.
 `GreenrobinStocksError`. A call given no `account_number` found no default account in Robinhood's
 listing, so it read or acted on no account. The only listed account is the default, marked or
 not. When several accounts are listed and none or several are marked, pass `account_number` to
-choose one; when the login lists no account, there is none to choose.
+choose one; when the login lists no account, there is none to choose. A bank deposit or withdrawal
+can only use the default account: until the listing has a single default account, it raises this
+with or without `account_number`, and adds a note saying so.
 
 ### NoTradableChainError
 

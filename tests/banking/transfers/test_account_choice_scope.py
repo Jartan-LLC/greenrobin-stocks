@@ -17,12 +17,15 @@ from tests.banking.support import package_records, watch_logs
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTED_NUMBERS,
+    OTHER_INDIVIDUAL_NUMBER,
     ROTH_NUMBER,
     TRADITIONAL_NUMBER,
     UNLISTED_NUMBER,
+    listing_page,
     register_listing,
     transfer_with_account,
     untyped_listing,
+    with_other_individual,
 )
 from tests.banking.transfers.support import (
     RELATIONSHIP_URL,
@@ -35,13 +38,17 @@ from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
 
-PLANTED = [*LISTED_NUMBERS, UNLISTED_NUMBER]
+PLANTED = [*LISTED_NUMBERS, UNLISTED_NUMBER, OTHER_INDIVIDUAL_NUMBER]
 NEW_NAMES = [
     "check_transfer_account",
     "IRA_MESSAGE",
     "UNTYPED_MESSAGE",
     "DEFAULT_IRA_MESSAGE",
     "DEFAULT_UNTYPED_MESSAGE",
+    "NOT_DEFAULT_MESSAGE",
+    "DEFAULT_NOTE",
+    "refuse_other_than_default",
+    "transfer_default",
 ]
 
 
@@ -70,14 +77,16 @@ def test_a_sent_transfer_with_an_account_leaks_no_account_number(
         (TRADITIONAL_NUMBER, None),
         (INDIVIDUAL_NUMBER, "untyped"),
         (UNLISTED_NUMBER, None),
+        (OTHER_INDIVIDUAL_NUMBER, "other"),
     ],
-    ids=["roth", "traditional", "untyped", "unlisted"],
+    ids=["roth", "traditional", "untyped", "unlisted", "other"],
 )
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_a_refusal_after_the_listing_leaks_no_account_number(
     client: Client, http: HttpMock, name: str, number: str, listing: str | None
 ):
-    register_listing(http, untyped_listing() if listing else None)
+    listings = {"untyped": untyped_listing, "other": lambda: with_other_individual(listing_page())}
+    register_listing(http, listings[listing]() if listing else None)
 
     with leak_check(*PLANTED) as check:
         with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the leak is what is checked
