@@ -19,6 +19,8 @@ from tests.integration.final_gate.output import GateAccount, Outcome
 
 CHECK_HISTORY: Final = "check the app's history"
 """Ends a transfer step's line when the money may have moved and its record isn't shown."""
+TRANSFER_NOT_SENT: Final = "not sent"
+"""Starts a transfer step's line when nothing of its request reached Robinhood."""
 
 
 @dataclass(frozen=True)

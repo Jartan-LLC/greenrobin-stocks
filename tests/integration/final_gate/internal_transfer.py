@@ -6,8 +6,10 @@ they name it by its listing label (:func:`listing_labels`).
 ``transfer_funds_between_accounts`` sends reads, then two POSTs with the same body; the gate
 asks about each POST on its own screen and refuses any resend. Which line the step gives
 depends on how far the window got and what the call raised: a 4xx refusal other than a 408
-or 409 is a line whose question stays open, any other failure before the first approval sends nothing, and any other
-failure after it leaves the transfer possibly made (``unconfirmed``). A line names an error as
+or 409 is a line whose question stays open, any other failure before the first approval sends
+nothing, and so does a POST the library's error shows never reached Robinhood (after pre_create,
+``not sent after pre_create``). Any other failure after the first approval leaves the transfer
+possibly made (``unconfirmed``). A line names an error as
 :func:`error_with_body_keys` does. After create, the transfer's record is read back by its id;
 :func:`_read_back` gives which reads answer the step, fail it or stop the run.
 """
@@ -21,10 +23,12 @@ from greenrobin_stocks import (
     Account,
     Client,
     FullLoginRequiredError,
+    RequestFailedError,
     UnifiedTransfer,
     UnreadableFieldError,
 )
 from greenrobin_stocks._core.clock import Clock
+from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, window_approved
 from tests.integration.final_gate.output import (
@@ -40,6 +44,7 @@ from tests.integration.final_gate.safeguards import transfer_refused
 from tests.integration.final_gate.steps import POLL_SECONDS, Step
 from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
+    TRANSFER_NOT_SENT,
     GoesOn,
     NeedsFullLogin,
     Stops,
@@ -70,6 +75,8 @@ PENDING: Final = "pending"
 READ_BACK_SECONDS: Final = 60
 """How long a ``pending`` record is read again before the step words what it found."""
 DECLINED_AFTER_PRE_CREATE: Final = Outcome("declined after pre_create", Ran.DECLINED)
+NOT_SENT_AFTER_PRE_CREATE: Final = "not sent after pre_create"
+"""The line's words when create never reached Robinhood after pre_create went out."""
 
 
 @dataclass(frozen=True)
@@ -200,8 +207,14 @@ def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Trans
     if transfer_refused(exc):
         outcome = Outcome(f"rejected, {error_with_body_keys(exc)}", Ran.UNANSWERED)
         return Transferred(outcome, reason_line(exc, account))
-    if not window_approved(window):
-        return Transferred(skipped(f"not sent, {error_with_body_keys(exc)}"))
+    sent_none = isinstance(exc, RequestFailedError) and unsent(exc)
+    if not window_approved(window) or (sent_none and window is not None and len(window.given) < 2):
+        return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_with_body_keys(exc)}"))
+    if sent_none:
+        # pre_create went out and leaves no record; the request that moves the money didn't.
+        return Transferred(
+            Outcome(f"{NOT_SENT_AFTER_PRE_CREATE}, {error_with_body_keys(exc)}", Ran.SKIPPED)
+        )
     return Transferred(Outcome(f"unconfirmed, {error_with_body_keys(exc)}", Ran.UNCONFIRMED))
 
 

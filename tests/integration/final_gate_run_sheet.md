@@ -625,8 +625,10 @@ only when no order of the run is still open and every round trip is sold back.
     - `unconfirmed, <exception type>, status <n>` (`no status` when Robinhood didn't answer),
       and the reason line when Robinhood sent one: any other failure, such as a 5xx answer, a
       408 or 409 (either may answer a request Robinhood took), a timeout, a broken connection
-      or an answer the tool can't read. The run goes on, but an
-      `unconfirmed` deposit doesn't count as run, so a pass leaves the passing tag in place.
+      or an answer the tool can't read. The run goes on, but an `unconfirmed` deposit doesn't
+      count as run, so a pass leaves the passing tag in place.
+    - `skipped, not sent, <exception type>, no status`: the library's error shows the send
+      never reached Robinhood, so nothing was sent.
     - `skipped, no single linked bank account` or `skipped, linked bank accounts not read`:
       no usable link.
     - `skipped, bank link is linked to the gate account`: the run's account is the link's
@@ -718,8 +720,12 @@ only when no order of the run is still open and every round trip is sold back.
       the library can't use, named by its keys only. The transfer may have been made: read the app's
       transfer history before a re-run.
     - `skipped, not sent, <exception type>[, status <n>][, body keys <names>]`: a read before
-      the first screen failed, the validation didn't accept the transfer, or the library
-      refused an account, such as one not offered for transfers; nothing was sent.
+      the first screen failed, the validation didn't accept the transfer, the library refused
+      an account, such as one not offered for transfers, or pre_create never reached Robinhood;
+      nothing was sent.
+    - `not sent after pre_create, <exception type>`: pre_create went out, and the library's
+      error shows the transfer's own request never reached Robinhood. pre_create makes no
+      record of its own in the transfer history.
     - `declined after pre_create`: you declined the second screen, so the transfer itself
       wasn't sent. The first request had gone out. pre_create makes no record of its own in
       the transfer history; read the app's transfer history before a re-run all the same.

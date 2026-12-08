@@ -371,3 +371,15 @@ def test_a_full_login_needed_at_the_withdrawals_read_back_says_the_dollar_may_ha
     assert ran.outside[-2:] == [SETUP_MESSAGE, f"money may have moved: {NAME}"]
     assert len(withdrawals(http)) == 1
     assert code == STOP_EXIT
+
+
+def test_a_withdrawal_that_never_connected_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # The library's error shows the send never reached Robinhood: nothing was sent
+    ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply=httpx2.ConnectError("x"))
+
+    assert ran.outcome(NAME) == "skipped, not sent, ConnectionFailedError, no status"
+    assert len(withdrawals(http)) == 1

@@ -13,17 +13,20 @@ from typing import Final
 
 import httpx2
 
-from greenrobin_stocks import BankAccount, Client
+from greenrobin_stocks import BankAccount, Client, RequestFailedError
+from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.output import (
     GateAccount,
     Outcome,
+    error_kind,
     reason_line,
     rejected,
+    skipped,
     unconfirmed,
 )
 from tests.integration.final_gate.safeguards import transfer_refused
-from tests.integration.final_gate.transfer_result import Transferred
+from tests.integration.final_gate.transfer_result import TRANSFER_NOT_SENT, Transferred
 
 ACCOUNT_MATCHES: Final = "sent, account matches"
 ACCOUNT_DIFFERS: Final = "sent, account differs"
@@ -113,11 +116,14 @@ def transfer_error(exc: Exception, account: GateAccount) -> Transferred:
 
     Returns:
         ``rejected`` on Robinhood's 4xx refusal, its answer that nothing was made, other than a
-        408 or 409 (:func:`transfer_refused`). Any other error, a 5xx answer, a 408 and a 409
+        408 or 409 (:func:`transfer_refused`); ``skipped, not sent`` when the library's error
+        shows the send never reached Robinhood. Any other error, a 5xx answer, a 408 and a 409
         included, leaves the transfer possibly made, so its outcome is
         ``unconfirmed`` and the step doesn't count as run. The reason line follows when
         Robinhood sent one.
     """
+    if isinstance(exc, RequestFailedError) and unsent(exc):
+        return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
     outcome = Outcome(rejected(exc)) if transfer_refused(exc) else unconfirmed(exc)
     return Transferred(outcome, reason_line(exc, account))
 

@@ -884,3 +884,36 @@ def test_a_ctrl_c_once_the_transfer_is_approved_says_money_may_have_moved(
         f"stopped at {INTERNAL_TRANSFER.name}: KeyboardInterrupt",
         f"money may have moved: {INTERNAL_TRANSFER.name}",
     ]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "outcome", "posts"),
+    [
+        pytest.param(
+            {"pre_create_reply": httpx2.ConnectError("planted")},
+            "skipped, not sent, ConnectionFailedError",
+            1,
+            id="pre-create-never-connected",
+        ),
+        # pre_create went out, which leaves no record; the request that moves money didn't
+        pytest.param(
+            {"create_reply": httpx2.ConnectError("planted")},
+            "not sent after pre_create, ConnectionFailedError",
+            2,
+            id="create-never-connected",
+        ),
+    ],
+)
+def test_a_post_that_never_connected_reads_not_sent(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    outcome: str,
+    posts: int,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, **overrides)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
+    assert len(internal_posts(http)) == posts
+    assert INTERNAL_TRANSFER.name in ended.not_run

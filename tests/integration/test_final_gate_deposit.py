@@ -390,13 +390,6 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
             id="timeout",
         ),
         pytest.param(
-            httpx2.ConnectError("planted"),
-            "unconfirmed, ConnectionFailedError, no status",
-            None,
-            False,
-            id="connection",
-        ),
-        pytest.param(
             "<html>planted, not json</html>",
             "unconfirmed, UnexpectedResponseError, status 201, body is not JSON",
             None,
@@ -631,3 +624,22 @@ def test_no_planted_value_leaves_the_screen_or_the_reason_line(
             continue
         for value in (*ran.scenario.planted, FINAL_GATE_REASON):
             assert value not in line, (value, line)
+
+
+def test_a_deposit_that_never_connected_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The library's error shows the send never reached Robinhood: nothing was sent
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        monkeypatch,
+        deposit_reply=httpx2.ConnectError("planted"),
+    )
+
+    assert ran.outcome(STEP_NAME) == "skipped, not sent, ConnectionFailedError, no status"
+    assert len(deposits(http)) == 1
+    assert STEP_NAME in ran.not_run
