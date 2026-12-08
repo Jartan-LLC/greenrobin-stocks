@@ -393,20 +393,20 @@ class SpxLegs(NamedTuple):
     """The SPX spreads' legs, as :func:`pick_spx_legs` picks them.
 
     Attributes:
-        off_tick: The bought and sold legs of the on-tick control and the off-tick spread.
+        pair: The bought and sold legs of the on-tick control and the off-tick spread.
         schedule: The bought and sold legs of the spread at $3.05.
         multileg: The chain's ``min_ticks_multileg`` when its calls were read, which each send
             checks its price against again; else no value.
     """
 
-    off_tick: tuple[Pick, Pick]
+    pair: tuple[Pick, Pick]
     schedule: tuple[Pick, Pick]
     multileg: OptionTickSchedule | None
 
 
 def pick_spx_legs(
     client: Client,
-    off_tick_roles: tuple[str, str],
+    pair_roles: tuple[str, str],
     schedule_roles: tuple[str, str],
     today: datetime.date,
 ) -> SpxLegs:
@@ -419,7 +419,8 @@ def pick_spx_legs(
 
     Args:
         client: The gate's client.
-        off_tick_roles: The off-tick legs' roles, bought then sold.
+        pair_roles: The roles of the legs the on-tick control and the off-tick spread share,
+            bought then sold.
         schedule_roles: The $3.05 legs' roles, bought then sold.
         today: Today's date.
 
@@ -430,7 +431,7 @@ def pick_spx_legs(
     """
 
     def unread(reason: str) -> SpxLegs:
-        return SpxLegs(_none_of(off_tick_roles, reason), _none_of(schedule_roles, reason), None)
+        return SpxLegs(_none_of(pair_roles, reason), _none_of(schedule_roles, reason), None)
 
     def pick() -> SpxLegs:
         chain = client.get_chains(SPX_SYMBOL)
@@ -449,7 +450,7 @@ def pick_spx_legs(
         off_tick = off_tick_pair(legs, multileg)
         schedule = schedule_pair(legs, multileg)
         return SpxLegs(
-            _pair_picks(off_tick_roles, off_tick, OFF_TICK_WHY, NO_OFF_TICK_PAIR),
+            _pair_picks(pair_roles, off_tick, OFF_TICK_WHY, NO_OFF_TICK_PAIR),
             _pair_picks(schedule_roles, schedule, SCHEDULE_WHY, NO_SCHEDULE_PAIR),
             multileg,
         )

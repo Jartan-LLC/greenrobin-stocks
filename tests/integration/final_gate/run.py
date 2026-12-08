@@ -237,7 +237,7 @@ FRACTIONAL_ROLE: Final = "fractional stock"
 OPTION_ROLE: Final = "equity option"
 XSP_ROLE: Final = "XSP option"
 SPREAD_ROLE: Final = "XSP spread option"
-OFF_TICK_ROLES: Final = ("SPX off-tick spread bought leg", "SPX off-tick spread sold leg")
+SPX_ROLES: Final = ("SPX spread bought leg", "SPX spread sold leg")
 SCHEDULE_ROLES: Final = ("SPX $3.05 spread bought leg", "SPX $3.05 spread sold leg")
 PAIR_ROLE: Final = "crypto pair"
 
@@ -741,11 +741,11 @@ class _Run:
         return spread
 
     def _pick_spx(self, today: datetime.date) -> list[Pick]:
-        legs = pick_spx_legs(self._client, OFF_TICK_ROLES, SCHEDULE_ROLES, today)
-        self._spreads.set_legs(SpreadLegs.SPX, *legs.off_tick)
+        legs = pick_spx_legs(self._client, SPX_ROLES, SCHEDULE_ROLES, today)
+        self._spreads.set_legs(SpreadLegs.SPX, *legs.pair)
         self._spreads.set_legs(SpreadLegs.SCHEDULE, *legs.schedule)
         self._spreads.set_multileg(legs.multileg)
-        return [*legs.off_tick, *legs.schedule]
+        return [*legs.pair, *legs.schedule]
 
     @staticmethod
     def _named_or(role: str, named: str | None, flag: str, value: str, why: str) -> Pick:

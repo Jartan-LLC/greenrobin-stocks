@@ -781,7 +781,7 @@ only when no order of the run is still open and every round trip is sold back.
     <yes, no or unknown>`, which answers the step whatever the price word.
     [Spread lines](#spread-lines) says what every other line means and what to do.
 - SPX debit spread on the tick — one SPX debit spread on the two SPX legs the tool picks (the
-  confirmation screen's `SPX off-tick spread bought leg` and `sold leg`), sent under the `SPX`
+  confirmation screen's `SPX spread bought leg` and `sold leg`), sent under the `SPX`
   symbol, at the off-tick spread's net price floored to the largest of the legs' and the
   multi-leg tick at that price, so it is on every tick.
   - Purpose: the control for the off-tick spread: it shows that Robinhood takes an SPX spread on

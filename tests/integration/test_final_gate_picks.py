@@ -483,7 +483,7 @@ def test_a_failed_chain_read_picks_no_spx_leg_with_its_error_kind() -> None:
     legs = pick_spx_legs(cast("Client", FailingChains(error)), off_tick, at_schedule, TODAY)
 
     assert legs.multileg is None
-    assert [(pick.role, pick.value, pick.why) for pick in (*legs.off_tick, *legs.schedule)] == [
+    assert [(pick.role, pick.value, pick.why) for pick in (*legs.pair, *legs.schedule)] == [
         (role, None, "no usable contract: read failed, RequestRefusedError, status 404")
         for role in (*off_tick, *at_schedule)
     ]

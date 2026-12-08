@@ -201,11 +201,11 @@ def test_the_spx_legs_and_the_why_are_on_the_confirmation_screen(
         "it by its bid-ask width, at least a cent"
     )
     assert (
-        f"SPX off-tick spread bought leg: SPX 2026-01-16 call 5800, bid 0.30, ask 0.32 ({why})"
+        f"SPX spread bought leg: SPX 2026-01-16 call 5800, bid 0.30, ask 0.32 ({why})"
         in ran.confirmation
     )
     assert (
-        f"SPX off-tick spread sold leg: SPX 2026-01-16 call 5805, bid 0.10, ask 0.12 ({why})"
+        f"SPX spread sold leg: SPX 2026-01-16 call 5805, bid 0.10, ask 0.12 ({why})"
         in ran.confirmation
     )
     at_schedule = (
