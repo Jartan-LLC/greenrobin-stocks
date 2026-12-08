@@ -1,0 +1,476 @@
+"""Stage 1 of stock placement: the caller's arguments checked into one ``OrderSpec``.
+
+Each check is pure and raises the built-in ``TypeError`` or ``ValueError`` before any request,
+naming the argument (or the caller's label for it) and, where it helps, the value and the
+values accepted; no message carries an account number. The builders run them in one fixed
+order, so a call with several mistakes is refused for the first:
+
+1. the symbol;
+2. each number, in signature order, as the numeric-input rule reads it, then greater than
+   zero;
+3. each choice, in signature order: ``side``, ``trail_type``, ``time_in_force``,
+   ``market_hours``;
+4. the whole-share rule on the quantity, by order kind and session, then its places against
+   ``QUANTITY_PLACES``;
+5. each caller price's band places, every failing price named together; the by-dollar $1
+   minimum;
+6. the market time-in-force rule: a market order refuses ``"gtc"``;
+7. the session rule: the library sends only limit orders outside regular hours.
+
+The tick rule needs the instrument record, so it runs after that read
+(:func:`check_ticks`).
+"""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final, Literal, TypeVar
+
+from greenrobin_stocks._market_data import normalize_symbol
+from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._stock_orders._placement.increments import (
+    BELOW_ONE_PLACES,
+    QUANTITY_PLACES,
+    band_places,
+    on_band,
+    on_tick,
+    places,
+)
+
+Side = Literal["buy", "sell"]
+TimeInForce = Literal["gtc", "gfd"]
+Session = Literal["regular_hours", "extended_hours", "all_day_hours"]
+TrailType = Literal["amount", "percentage"]
+OrderKind = Literal["market", "limit", "stop_loss", "stop_limit", "trailing_stop"]
+NamedKind = Literal["limit", "stop_loss", "stop_limit"]
+
+SIDES: Final[tuple[Side, ...]] = ("buy", "sell")
+TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd")
+SESSIONS: Final[tuple[Session, ...]] = ("regular_hours", "extended_hours", "all_day_hours")
+TRAIL_TYPES: Final[tuple[TrailType, ...]] = ("amount", "percentage")
+
+_Choice = TypeVar("_Choice", bound=str)
+
+_KIND_WORDS: Final[dict[OrderKind, str]] = {
+    "market": "market",
+    "limit": "limit",
+    "stop_loss": "stop-loss",
+    "stop_limit": "stop-limit",
+    "trailing_stop": "trailing-stop",
+}
+_OUTSIDE_REGULAR_HOURS: Final = "orders outside regular hours take whole shares"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class OrderSpec:
+    """One stock order, its caller values checked.
+
+    Constructing one runs no check: its maker has run them (the builders below, or a
+    tax-lot sell building the spec for its lots' total).
+
+    Attributes:
+        symbol: The symbol, trimmed and upper-cased.
+        side: ``"buy"`` or ``"sell"``.
+        kind: The order kind the arguments describe.
+        quantity: The share quantity; ``None`` for a by-dollar order.
+        amount_in_dollars: A by-dollar order's amount; ``None`` otherwise.
+        limit_price: The caller's limit price, or ``None``.
+        stop_price: The caller's stop price, or ``None``.
+        trail_amount: A trailing stop's trail, or ``None``.
+        trail_type: How ``trail_amount`` reads, or ``None``.
+        time_in_force: ``"gtc"`` or ``"gfd"``.
+        market_hours: The session the order trades in.
+    """
+
+    symbol: str
+    side: Side
+    kind: OrderKind
+    quantity: Decimal | None = None
+    amount_in_dollars: Decimal | None = None
+    limit_price: Decimal | None = None
+    stop_price: Decimal | None = None
+    trail_amount: Decimal | None = None
+    trail_type: TrailType | None = None
+    time_in_force: TimeInForce
+    market_hours: Session
+
+
+def check_symbol(value: object) -> str:
+    """Check a symbol and return it as it is sent.
+
+    It is ``normalize_symbol`` under this module's name, so the tax-lot sell takes every
+    stage-1 check from this module.
+
+    Args:
+        value: The caller's ``symbol``.
+
+    Returns:
+        The symbol, trimmed and upper-cased.
+
+    Raises:
+        TypeError: ``value`` isn't a ``str``.
+        ValueError: ``value`` is empty after trimming or holds a comma.
+    """
+    return normalize_symbol(value)
+
+
+def check_positive(value: object, name: str) -> Decimal:
+    """Check a caller number and that it is greater than zero.
+
+    Args:
+        value: The number the caller passed.
+        name: The argument's name, shown in every message.
+
+    Returns:
+        The exact ``Decimal`` of ``value``, its digits kept.
+
+    Raises:
+        TypeError: The numeric-input rule refuses the type.
+        ValueError: ``value`` isn't a finite number, or isn't greater than zero.
+    """
+    number = check_number(value, name)
+    if not number > 0:
+        msg = f"{name} must be greater than zero, not {plain_decimal(number)}"
+        raise ValueError(msg)
+    return number
+
+
+def check_choice(value: object, name: str, accepted: tuple[_Choice, ...]) -> _Choice:
+    """Check that a choice is exactly one of the accepted values.
+
+    Case and spacing are not normalized.
+
+    Args:
+        value: The caller's value.
+        name: The argument's name, shown in the message.
+        accepted: The accepted values, in the order the message lists them.
+
+    Returns:
+        The member of ``accepted`` equal to ``value``.
+
+    Raises:
+        ValueError: ``value`` isn't a ``str`` equal to one of ``accepted``.
+    """
+    if isinstance(value, str):
+        for member in accepted:
+            # The base comparison, so a subclass's own equality can't pass a choice.
+            if str.__eq__(value, member):
+                return member
+    listed = ", ".join(repr(member) for member in accepted)
+    msg = f"{name} must be one of {listed}, not {value!r}"
+    raise ValueError(msg)
+
+
+def check_quantity(value: Decimal, name: str, *, kind: OrderKind, market_hours: Session) -> None:
+    """Check a share quantity against the whole-share rule and the quantity-places rule.
+
+    Only a market order in regular hours takes a fractional quantity; a whole value written
+    with decimals (``10.000``) is whole.
+
+    Args:
+        value: A quantity :func:`check_positive` returned.
+        name: The caller's label for it, shown verbatim (``"quantity"``, or a lot's).
+        kind: The order kind.
+        market_hours: The order's session.
+
+    Raises:
+        ValueError: ``value`` is fractional on another kind or session, or has more than
+            ``QUANTITY_PLACES`` decimal places.
+    """
+    shown = plain_decimal(value)
+    if places(value) and (kind != "market" or market_hours != "regular_hours"):
+        reasons: list[str] = []
+        if kind != "market":
+            reasons.append(f"a {_KIND_WORDS[kind]} order takes whole shares")
+        if market_hours != "regular_hours":
+            reasons.append(_OUTSIDE_REGULAR_HOURS)
+        msg = f"{name} must be a whole number of shares, not {shown}: {', and '.join(reasons)}"
+        raise ValueError(msg)
+    if places(value) > QUANTITY_PLACES:
+        msg = f"{name} is {shown}, but a quantity takes at most {QUANTITY_PLACES} decimal places"
+        raise ValueError(msg)
+
+
+def check_prices(prices: Mapping[str, Decimal]) -> None:
+    """Check each caller price's decimal places against its band.
+
+    Args:
+        prices: Each price by the argument name it came in, in the order to report them.
+
+    Raises:
+        ValueError: A price has more places than its band takes; the message names every
+            such price.
+    """
+    failures: list[str] = []
+    for name, price in prices.items():
+        if not on_band(price):
+            allowed = band_places(price)
+            band = "below $1" if allowed == BELOW_ONE_PLACES else "from $1 up"
+            failures.append(
+                f"{name} is {plain_decimal(price)}, but prices {band} take at most {allowed} "
+                "decimal places"
+            )
+    if failures:
+        raise ValueError("; ".join(failures))
+
+
+def check_ticks(prices: Mapping[str, Decimal], tick: Decimal) -> None:
+    """Check each caller price is a whole multiple of the instrument's tick.
+
+    Args:
+        prices: Each price by the argument name it came in, in the order to report them.
+        tick: The instrument's ``min_tick_size``.
+
+    Raises:
+        ValueError: A price isn't a multiple of ``tick``; the message names every such
+            price and the tick. Also raised when a price is given and ``tick`` isn't greater
+            than zero.
+    """
+    shown_tick = plain_decimal(tick)
+    failures = [
+        f"{name} is {plain_decimal(price)}, not a multiple of the instrument's tick {shown_tick}"
+        for name, price in prices.items()
+        if not on_tick(price, tick)
+    ]
+    if failures:
+        raise ValueError("; ".join(failures))
+
+
+def check_dollar_minimum(amount: Decimal) -> None:
+    """Check a by-dollar amount is at least $1, Robinhood's fractional minimum.
+
+    Args:
+        amount: An amount :func:`check_positive` returned.
+
+    Raises:
+        ValueError: ``amount`` is under $1.
+    """
+    if amount < 1:
+        msg = f"amount_in_dollars must be at least $1, not {plain_decimal(amount)}"
+        raise ValueError(msg)
+
+
+def check_market_time_in_force(time_in_force: TimeInForce, *, kind: OrderKind, side: Side) -> None:
+    """Refuse ``"gtc"`` on a market order, buy or sell, which takes ``"gfd"``.
+
+    Args:
+        time_in_force: The checked time in force.
+        kind: The order kind.
+        side: The order side, named in the message.
+
+    Raises:
+        ValueError: A market order has ``time_in_force`` ``"gtc"``.
+    """
+    if kind == "market" and time_in_force == "gtc":
+        msg = (
+            f"time_in_force 'gtc' is refused for a market {side}, which takes 'gfd': "
+            'pass time_in_force="gfd"'
+        )
+        raise ValueError(msg)
+
+
+def check_session(market_hours: Session, *, kind: OrderKind) -> None:
+    """Refuse a session other than regular hours on any kind but a limit order.
+
+    Args:
+        market_hours: The checked session.
+        kind: The order kind.
+
+    Raises:
+        ValueError: ``market_hours`` isn't ``"regular_hours"`` and ``kind`` isn't
+            ``"limit"``.
+    """
+    if market_hours != "regular_hours" and kind != "limit":
+        msg = (
+            f"market_hours is {market_hours!r}, but this library sends only limit orders outside "
+            "regular hours"
+        )
+        raise ValueError(msg)
+
+
+def caller_prices(spec: OrderSpec) -> dict[str, Decimal]:
+    """List a spec's caller prices by argument name.
+
+    Args:
+        spec: The order.
+
+    Returns:
+        ``limit_price`` then ``stop_price``, each when it is set.
+    """
+    prices: dict[str, Decimal] = {}
+    if spec.limit_price is not None:
+        prices["limit_price"] = spec.limit_price
+    if spec.stop_price is not None:
+        prices["stop_price"] = spec.stop_price
+    return prices
+
+
+def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-2, A-4)
+    symbol: object,
+    quantity: object,
+    side: object,
+    *,
+    limit_price: object = None,
+    stop_price: object = None,
+    time_in_force: object,
+    market_hours: object,
+    named_kind: NamedKind | None = None,
+) -> OrderSpec:
+    """Check a share-quantity order: market, limit, stop-loss or stop-limit.
+
+    The kind follows from the prices given: both, stop-limit; the limit only, limit; the
+    stop only, stop-loss; neither, market. Without ``named_kind``, a price left as ``None`` is
+    not checked. With ``named_kind``, each price that kind sends is required, so a ``None``
+    for it raises ``TypeError`` instead of turning the order into another kind.
+
+    Args:
+        symbol: The caller's symbol.
+        quantity: The share quantity.
+        side: ``"buy"`` or ``"sell"``.
+        limit_price: The limit price, or ``None``.
+        stop_price: The stop price, or ``None``.
+        time_in_force: ``"gtc"`` or ``"gfd"``.
+        market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+        named_kind: The kind a named order method places, or ``None`` for the generic
+            ``order``.
+
+    Returns:
+        The checked order.
+
+    Raises:
+        TypeError: The symbol or a number is of a refused type, or a price ``named_kind``
+            sends is ``None``.
+        ValueError: Any other refusal, the first in the module's order.
+    """
+    checked_symbol = check_symbol(symbol)
+    checked_quantity = check_positive(quantity, "quantity")
+    checked_limit = _price(
+        limit_price, "limit_price", required=named_kind in {"limit", "stop_limit"}
+    )
+    checked_stop = _price(
+        stop_price, "stop_price", required=named_kind in {"stop_loss", "stop_limit"}
+    )
+    checked_side: Side = check_choice(side, "side", SIDES)
+    checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
+    checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
+    kind = _kind_by_prices(checked_limit, checked_stop)
+    check_quantity(checked_quantity, "quantity", kind=kind, market_hours=checked_hours)
+    spec = OrderSpec(
+        symbol=checked_symbol,
+        side=checked_side,
+        kind=kind,
+        quantity=checked_quantity,
+        limit_price=checked_limit,
+        stop_price=checked_stop,
+        time_in_force=checked_time,
+        market_hours=checked_hours,
+    )
+    check_prices(caller_prices(spec))
+    check_market_time_in_force(checked_time, kind=kind, side=checked_side)
+    check_session(checked_hours, kind=kind)
+    return spec
+
+
+def dollar_order(
+    symbol: object,
+    amount_in_dollars: object,
+    side: object,
+    *,
+    time_in_force: object,
+    market_hours: object,
+) -> OrderSpec:
+    """Check a by-dollar market order.
+
+    Args:
+        symbol: The caller's symbol.
+        amount_in_dollars: The amount, at least $1.
+        side: ``"buy"`` or ``"sell"``.
+        time_in_force: ``"gtc"`` or ``"gfd"``.
+        market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+
+    Returns:
+        The checked order, kind ``"market"``.
+
+    Raises:
+        TypeError: The symbol or the amount is of a refused type.
+        ValueError: Any other refusal, the first in the module's order.
+    """
+    checked_symbol = check_symbol(symbol)
+    amount = check_positive(amount_in_dollars, "amount_in_dollars")
+    checked_side: Side = check_choice(side, "side", SIDES)
+    checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
+    checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
+    check_dollar_minimum(amount)
+    check_market_time_in_force(checked_time, kind="market", side=checked_side)
+    check_session(checked_hours, kind="market")
+    return OrderSpec(
+        symbol=checked_symbol,
+        side=checked_side,
+        kind="market",
+        amount_in_dollars=amount,
+        time_in_force=checked_time,
+        market_hours=checked_hours,
+    )
+
+
+def trailing_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, A-2, A-4)
+    symbol: object,
+    quantity: object,
+    side: object,
+    trail_amount: object,
+    *,
+    trail_type: object,
+    time_in_force: object,
+    market_hours: object,
+) -> OrderSpec:
+    """Check a trailing-stop order.
+
+    The trail is sent as written and checked only to be a positive number.
+
+    Args:
+        symbol: The caller's symbol.
+        quantity: The share quantity, whole.
+        side: ``"buy"`` or ``"sell"``.
+        trail_amount: The trail: dollars, or a percentage of the last trade price.
+        trail_type: ``"amount"`` or ``"percentage"``.
+        time_in_force: ``"gtc"`` or ``"gfd"``.
+        market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+
+    Returns:
+        The checked order, kind ``"trailing_stop"``.
+
+    Raises:
+        TypeError: The symbol or a number is of a refused type.
+        ValueError: Any other refusal, the first in the module's order.
+    """
+    checked_symbol = check_symbol(symbol)
+    checked_quantity = check_positive(quantity, "quantity")
+    checked_trail = check_positive(trail_amount, "trail_amount")
+    checked_side: Side = check_choice(side, "side", SIDES)
+    checked_type: TrailType = check_choice(trail_type, "trail_type", TRAIL_TYPES)
+    checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
+    checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
+    check_quantity(checked_quantity, "quantity", kind="trailing_stop", market_hours=checked_hours)
+    check_session(checked_hours, kind="trailing_stop")
+    return OrderSpec(
+        symbol=checked_symbol,
+        side=checked_side,
+        kind="trailing_stop",
+        quantity=checked_quantity,
+        trail_amount=checked_trail,
+        trail_type=checked_type,
+        time_in_force=checked_time,
+        market_hours=checked_hours,
+    )
+
+
+def _price(value: object, name: str, *, required: bool) -> Decimal | None:
+    if value is None and not required:
+        return None
+    return check_positive(value, name)
+
+
+def _kind_by_prices(limit_price: Decimal | None, stop_price: Decimal | None) -> OrderKind:
+    if limit_price is not None:
+        return "limit" if stop_price is None else "stop_limit"
+    return "market" if stop_price is None else "stop_loss"

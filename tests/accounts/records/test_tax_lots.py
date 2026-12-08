@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+import greenrobin_stocks
 from greenrobin_stocks import (
     Client,
     ClosedTaxLot,
@@ -22,7 +23,9 @@ from greenrobin_stocks import (
     TaxLot,
     UnknownSymbolError,
     UnreadableFieldError,
+    _accounts,
 )
+from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._records.tax_lots import check_order_id, lot_price
 from tests.accounts.records.lot_support import (
     INSTRUMENT_ID,
@@ -69,10 +72,18 @@ REFUSED_NUMBERS = [
 REFUSED_ORDER_IDS = [
     pytest.param("", ValueError, id="empty"),
     pytest.param("a/b", ValueError, id="slash"),
+    pytest.param("..\\x", ValueError, id="backslash"),
     pytest.param("a?b", ValueError, id="question-mark"),
     pytest.param("a#b", ValueError, id="hash"),
+    pytest.param("a\tb", ValueError, id="tab"),
+    pytest.param("a\nb", ValueError, id="newline"),
+    pytest.param("a\x00b", ValueError, id="nul"),
+    pytest.param("a b", ValueError, id="space"),
     pytest.param(".", ValueError, id="dot"),
     pytest.param("..", ValueError, id="dot-dot"),
+    pytest.param("a.b", ValueError, id="inner-dot"),
+    pytest.param("%2e%2e", ValueError, id="percent-encoded"),
+    pytest.param("a\u00e9", ValueError, id="non-ascii-letter"),
     pytest.param(None, TypeError, id="none"),
 ]
 NO_SINGLE_DEFAULT = [
@@ -393,9 +404,15 @@ def test_check_order_id_refuses_without_the_value(value: Any, error: type[Except
         assert value not in message
 
 
-@pytest.mark.parametrize("value", [ORDER_ID, "ABC-123", "a.b", "..."])
+@pytest.mark.parametrize("value", [ORDER_ID, ORDER_ID.upper(), "ABC-123", "-"])
 def test_check_order_id_returns_an_accepted_id_unchanged(value: str):
     assert check_order_id(value) == value
+
+
+def test_the_slot_re_imports_check_order_id_and_exports_it_from_nowhere():
+    assert _accounts.check_order_id is _records.check_order_id is check_order_id
+    for namespace in (_accounts, _records, greenrobin_stocks):
+        assert "check_order_id" not in namespace.__all__
 
 
 # Pages, failures, empty answers and unreadable lots, for each read

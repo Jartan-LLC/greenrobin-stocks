@@ -1,7 +1,7 @@
 """The stock orders package: stock order placement, queries and cancels.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition
+This package adds stock orders to ``Client``, ``AsyncClient`` and the package exports, and
+is the only place that does. It fills the names every slot has, which the composition
 (``_clients.py``) and the package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
@@ -13,27 +13,89 @@ only. It fills the five names every slot has, which the composition
 - ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
+
+The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
+``CLIENT_DOC``. This module is their only composition: the mixins derive from the
+sub-packages', and ``__all__`` and ``CLIENT_DOC`` merge theirs, in one order. At import, a
+member two sub-packages define, or one defines beside the core base, and a class two of them
+export, fail naming it.
+
+The sub-packages import the stock-order vocabulary from
+``greenrobin_stocks._stock_orders._history``, not from here, since this module imports them.
 """
 
-from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+from greenrobin_stocks._core import (
+    AsyncCore,
+    ClientState,
+    SyncCore,
+    check_exports,
+    check_members,
+)
+from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax_lots
+
+# The star imports (F403) and the merges below export each sub-package's names in forms a
+# type checker can follow.
+from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
+from greenrobin_stocks._stock_orders._history import *  # noqa: F403
+from greenrobin_stocks._stock_orders._placement import *  # noqa: F403
+from greenrobin_stocks._stock_orders._tax_lots import *  # noqa: F403
 
 __all__: list[str] = []
+__all__ += _history.__all__
+__all__ += _cancels.__all__
+__all__ += _placement.__all__
+__all__ += _tax_lots.__all__
 
 # Added to both clients' docstrings, in slot order.
-CLIENT_DOC = ""
+CLIENT_DOC = "\n\n".join(
+    doc
+    for doc in (
+        _history.CLIENT_DOC,
+        _cancels.CLIENT_DOC,
+        _placement.CLIENT_DOC,
+        _tax_lots.CLIENT_DOC,
+    )
+    if doc
+)
 
 
-class SyncMethods(SyncCore):
+class SyncMethods(
+    _history.SyncMethods, _cancels.SyncMethods, _placement.SyncMethods, _tax_lots.SyncMethods
+):
     """The stock-order methods on ``Client``."""
 
 
-class AsyncMethods(AsyncCore):
+class AsyncMethods(
+    _history.AsyncMethods, _cancels.AsyncMethods, _placement.AsyncMethods, _tax_lots.AsyncMethods
+):
     """The stock-order methods on ``AsyncClient``, as coroutines."""
 
 
 def construct(state: ClientState) -> None:
     """Set up this slot's part of a new client; its constructor calls this once.
 
+    The slot keeps no state, so there is nothing to set up.
+
     Args:
         state: The new client's state.
     """
+
+
+check_members(
+    SyncMethods,
+    SyncCore,
+    [_history.SyncMethods, _cancels.SyncMethods, _placement.SyncMethods, _tax_lots.SyncMethods],
+)
+check_members(
+    AsyncMethods,
+    AsyncCore,
+    [
+        _history.AsyncMethods,
+        _cancels.AsyncMethods,
+        _placement.AsyncMethods,
+        _tax_lots.AsyncMethods,
+    ],
+)
+check_exports(
+    (sub.__name__, vars(sub), sub.__all__) for sub in (_history, _cancels, _placement, _tax_lots)
+)

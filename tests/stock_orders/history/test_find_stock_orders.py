@@ -1,0 +1,333 @@
+"""The matching orders on both clients: keywords checked first, then one list read.
+
+``symbol`` costs one instrument request, sent before the pages; every refusal sends nothing.
+"""
+
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    IncompleteResponseError,
+    RequestRefusedError,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
+from tests.conftest import HttpMock
+from tests.stock_orders.history.fixtures import (
+    ACCOUNT_1,
+    EMPTY_PAGE,
+    GOOGL_ID,
+    INSTRUMENTS_URL,
+    LIST_REQUESTS,
+    ORDERS_URL,
+    PAGE_2_URL,
+    UNREADABLE_FIELDS,
+    all_orders,
+    cancellable_order,
+    first_order,
+    first_page,
+    googl_page,
+    instrument_page_without_id,
+    page,
+    quantity_one_order,
+    register_list,
+    requests,
+)
+
+pytestmark = pytest.mark.unit
+
+
+def ids(orders: list[dict[str, object]]) -> list[object]:
+    return [order["id"] for order in orders]
+
+
+def test_orders_are_matched_on_a_field_in_list_order(client: Client, http: HttpMock):
+    register_list(http)
+
+    found = client.find_stock_orders(state="filled")
+
+    expected = [o for o in all_orders() if o["state"] == "filled"]
+    assert [o.id for o in found] == ids(expected)
+    assert len(found) == 13
+    assert requests(http) == LIST_REQUESTS
+
+
+def test_every_keyword_must_match(client: Client, http: HttpMock):
+    register_list(http)
+
+    found = client.find_stock_orders(state="filled", side="sell")
+
+    expected = [o for o in all_orders() if o["state"] == "filled" and o["side"] == "sell"]
+    assert [o.id for o in found] == ids(expected)
+    assert 0 < len(found) < 13
+
+
+def test_a_none_value_matches_an_absent_field(client: Client, http: HttpMock):
+    other = first_page()["results"][1]
+    http.get(ORDERS_URL, query={}, json=page(cancellable_order(), other))
+
+    found = client.find_stock_orders(cancel=None)
+
+    assert [o.id for o in found] == [other["id"]]
+
+
+def test_a_none_value_keeps_every_recorded_order(client: Client, http: HttpMock):
+    register_list(http)
+
+    assert len(client.find_stock_orders(cancel=None)) == 17
+
+
+@pytest.mark.parametrize("quantity", [1, "1", Decimal("1.0")], ids=["int", "str", "decimal"])
+def test_a_number_field_matches_as_a_number(client: Client, http: HttpMock, quantity: object):
+    one = quantity_one_order()
+    other = first_page()["results"][1]
+    http.get(ORDERS_URL, query={}, json=page(other, one))
+
+    found = client.find_stock_orders(quantity=quantity)
+
+    assert [o.id for o in found] == [one["id"]]
+
+
+@pytest.mark.parametrize("quantity", [1.0, True], ids=["float", "bool"])
+def test_a_number_field_refuses_a_float_or_bool_before_sending(
+    client: Client, http: HttpMock, quantity: object
+):
+    with pytest.raises(TypeError, match=r"^quantity must be a Decimal, a str or an int"):
+        client.find_stock_orders(quantity=quantity)
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    ("keyword", "value", "message"),
+    [
+        pytest.param(
+            "created_at", "2024-01-01", "created_at must be a datetime or None, not str", id="date"
+        ),
+        pytest.param("state", 1, "state must be a str or None, not int", id="text"),
+        pytest.param(
+            "extended_hours", 0, "extended_hours must be a bool or None, not int", id="bool"
+        ),
+        pytest.param("executions", (), "executions must be a list or None, not tuple", id="list"),
+    ],
+)
+def test_a_value_of_another_type_than_its_field_is_refused_before_sending(
+    client: Client, http: HttpMock, keyword: str, value: object, message: str
+):
+    with pytest.raises(TypeError) as raised:
+        client.find_stock_orders(**{keyword: value})  # pyright: ignore[reportArgumentType] -- refused input
+
+    assert str(raised.value) == message
+    assert http.calls == []
+
+
+def test_a_time_field_matches_an_aware_datetime_by_its_instant(client: Client, http: HttpMock):
+    register_list(http)
+    # The recorded orders were all created at 2026-01-02T03:04:05Z.
+    same_instant = datetime(2026, 1, 1, 22, 4, 5, tzinfo=timezone(timedelta(hours=-5)))
+
+    found = client.find_stock_orders(created_at=same_instant)
+
+    assert [o.id for o in found] == ids(all_orders())
+
+
+@pytest.mark.parametrize("keyword", ["created_at", "updated_at", "last_transaction_at"])
+def test_a_time_field_refuses_a_naive_datetime_before_sending(
+    client: Client, http: HttpMock, keyword: str
+):
+    naive = datetime(2026, 1, 2, 3, 4, 5)  # noqa: DTZ001 -- the naive value refused
+    with pytest.raises(TypeError) as raised:
+        client.find_stock_orders(**{keyword: naive})  # pyright: ignore[reportArgumentType] -- refused input
+
+    assert str(raised.value) == (
+        f"{keyword} must be a datetime with a time zone, not a naive datetime"
+    )
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("keyword", ["stat", "order_form_type"])
+def test_a_keyword_that_isnt_a_field_is_refused_before_sending(
+    client: Client, http: HttpMock, keyword: str
+):
+    with pytest.raises(ValueError, match="not a StockOrder field or symbol") as raised:
+        client.find_stock_orders(**{keyword: "secret-value"})
+
+    assert repr(keyword) in str(raised.value)
+    assert "secret-value" not in str(raised.value)
+    assert http.calls == []
+
+
+def test_every_unknown_keyword_is_named_in_the_order_given(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match="zeta") as raised:
+        client.find_stock_orders(zeta=1, state="filled", alpha=2)
+
+    assert str(raised.value) == (
+        "find_stock_orders can't match 'zeta', 'alpha': not a StockOrder field or symbol"
+    )
+    assert http.calls == []
+
+
+def test_a_symbol_is_resolved_with_one_instrument_request_before_the_pages(
+    client: Client, http: HttpMock
+):
+    http.get(INSTRUMENTS_URL, query={"symbol": "GOOGL"}, json=googl_page())
+    register_list(http)
+
+    found = client.find_stock_orders(symbol="googl")
+
+    expected = [o for o in all_orders() if o["instrument_id"] == GOOGL_ID]
+    assert [o.id for o in found] == ids(expected)
+    assert len(found) == 2
+    assert requests(http) == [("GET", INSTRUMENTS_URL, {"symbol": "GOOGL"}), *LIST_REQUESTS]
+
+
+def test_a_symbol_matches_its_instrument_id_in_any_case(client: Client, http: HttpMock):
+    upper = first_order()
+    upper["instrument_id"] = GOOGL_ID.upper()
+    other = first_page()["results"][1]
+    other["instrument_id"] = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+    http.get(INSTRUMENTS_URL, query={"symbol": "GOOGL"}, json=googl_page())
+    http.get(ORDERS_URL, query={}, json=page(upper, other))
+
+    found = client.find_stock_orders(symbol="GOOGL")
+
+    assert [o.id for o in found] == [upper["id"]]
+
+
+def test_an_unknown_symbol_raises_after_one_request(client: Client, http: HttpMock):
+    http.get(INSTRUMENTS_URL, query={"symbol": "ZZZZ"}, json=EMPTY_PAGE)
+
+    with pytest.raises(UnknownSymbolError) as raised:
+        client.find_stock_orders(symbol="ZZZZ")
+
+    assert raised.value.symbol == "ZZZZ"
+    assert "'ZZZZ'" in str(raised.value)
+    assert requests(http) == [("GET", INSTRUMENTS_URL, {"symbol": "ZZZZ"})]
+
+
+def test_an_instrument_without_an_id_raises(client: Client, http: HttpMock):
+    http.get(INSTRUMENTS_URL, query={"symbol": "AAPL"}, json=instrument_page_without_id())
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        client.find_stock_orders(symbol="aapl")
+
+    assert (raised.value.field, raised.value.subject) == ("id", "aapl")
+    assert len(http.calls) == 1
+
+
+def test_no_match_reads_as_no_orders(client: Client, http: HttpMock):
+    register_list(http)
+
+    assert client.find_stock_orders(state="filled", side="short") == []
+
+
+def test_no_keyword_reads_every_order(client: Client, http: HttpMock):
+    register_list(http)
+    every = client.get_all_stock_orders()
+    http.reset()
+    register_list(http)
+
+    found = client.find_stock_orders()
+
+    assert [o.raw for o in found] == [o.raw for o in every]
+    assert requests(http) == LIST_REQUESTS
+
+
+def test_a_failed_page_raises(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query={}, json=first_page())
+    http.get(PAGE_2_URL, status=500, json={"detail": "synthetic"})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client.find_stock_orders(state="filled")
+
+    assert raised.value.status == 500
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_FIELDS)
+def test_an_order_the_model_cant_read_raises_with_no_partial_list(
+    client: Client, http: HttpMock, field: str, value: object
+):
+    closed = first_page()["results"][1]
+    closed[field] = value
+    http.get(ORDERS_URL, query={}, json=page(first_order(), closed))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.find_stock_orders(state="filled")
+
+    assert str(raised.value).startswith(f"StockOrder.{field}:")
+
+
+def test_a_ref_id_that_isnt_a_uuid_matches_as_text(client: Client, http: HttpMock):
+    order = first_order()
+    order["ref_id"] = "synthetic-ref"
+    http.get(ORDERS_URL, query={}, json=page(first_page()["results"][1], order))
+
+    found = client.find_stock_orders(ref_id="synthetic-ref")
+
+    assert [o.raw for o in found] == [order]
+
+
+# Only one account's orders
+
+
+def test_an_account_number_is_sent_as_the_account_filter(client: Client, http: HttpMock):
+    register_list(http, {"account_numbers": ACCOUNT_1})
+
+    found = client.find_stock_orders(account_number=ACCOUNT_1, state="filled")
+
+    assert len(found) == 13
+    assert requests(http)[0] == ("GET", ORDERS_URL, {"account_numbers": ACCOUNT_1})
+    assert requests(http)[1:] == LIST_REQUESTS[1:]
+
+
+def test_an_account_number_and_a_symbol_send_the_instrument_read_then_the_filtered_list(
+    client: Client, http: HttpMock
+):
+    http.get(INSTRUMENTS_URL, query={"symbol": "GOOGL"}, json=googl_page())
+    register_list(http, {"account_numbers": ACCOUNT_1})
+
+    found = client.find_stock_orders(symbol="GOOGL", account_number=ACCOUNT_1)
+
+    assert len(found) == 2
+    assert requests(http) == [
+        ("GET", INSTRUMENTS_URL, {"symbol": "GOOGL"}),
+        ("GET", ORDERS_URL, {"account_numbers": ACCOUNT_1}),
+        *LIST_REQUESTS[1:],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("account_number", "error"),
+    [
+        pytest.param("", ValueError, id="empty"),
+        pytest.param("Ä1234567", ValueError, id="non-ascii"),
+        pytest.param(12345678, TypeError, id="non-str"),
+    ],
+)
+def test_a_bad_account_number_is_refused_before_the_symbol_is_read(
+    client: Client, http: HttpMock, account_number: object, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^account_number must be"):
+        client.find_stock_orders(account_number=account_number, symbol="AAPL")  # pyright: ignore[reportArgumentType] -- refused input
+
+    assert http.calls == []
+
+
+# The check order: names first, then numbers, then the symbol
+
+
+def test_an_unknown_keyword_is_refused_before_a_float_value(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match="'stat'"):
+        client.find_stock_orders(stat="x", quantity=1.0)
+
+    assert http.calls == []
+
+
+def test_a_float_value_is_refused_before_the_symbol_is_read(client: Client, http: HttpMock):
+    with pytest.raises(TypeError, match=r"^quantity "):
+        client.find_stock_orders(symbol="ZZZZ", quantity=1.0)
+
+    assert http.calls == []

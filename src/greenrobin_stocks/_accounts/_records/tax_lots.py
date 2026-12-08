@@ -6,6 +6,7 @@ writes it.
 """
 
 import decimal
+import re
 from decimal import Decimal
 from typing import TypeVar
 
@@ -28,10 +29,12 @@ from greenrobin_stocks._models.base import (
 )
 from greenrobin_stocks._request import paginate
 
-# The characters that would move an order id out of its path segment, and the dot segments
-# httpx2 resolves to a path above it.
-_ORDER_ID_REFUSED = frozenset("/?#")
-_DOT_SEGMENTS = (".", "..")
+# The characters an order id may hold, which keep it one path segment; the order ids Robinhood
+# has been seen to send are UUIDs, which fit. Anything else could end the id's path segment
+# ("/", "?", "#"), be resolved by httpx2 ("." and ".."), be read as a separator by a server (a
+# backslash, or "%2f" decoded) or make httpx2 raise its own InvalidURL, which isn't a
+# ValueError (whitespace and control characters).
+_ORDER_ID = re.compile(r"[A-Za-z0-9-]+")
 
 
 class TaxLot(Model):
@@ -130,8 +133,8 @@ _ORDER_LOT_KINDS: dict[type[SelectedTaxLot] | type[ClosedTaxLot], OrderLotKind] 
 def check_order_id(value: object) -> str:
     """Check an order id before it goes into a request's path.
 
-    The id must be a non-empty string holding none of ``/``, ``?`` and ``#``, and neither
-    ``.`` nor ``..``. Neither message holds the value.
+    The id must be one or more ASCII letters, digits or ``-``, which keeps it one path
+    segment. Neither message holds the value.
 
     Args:
         value: The caller's order id.
@@ -141,20 +144,21 @@ def check_order_id(value: object) -> str:
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``.
+        ValueError: ``value`` is empty or holds a character other than an ASCII letter, a
+            digit or ``-``.
 
     >>> check_order_id("0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b")
     '0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b'
-    >>> check_order_id("a/b")
+    >>> check_order_id("%2e%2e")
     Traceback (most recent call last):
     ...
-    ValueError: order_id must be a non-empty string without '/', '?' or '#', and not a dot segment
+    ValueError: order_id must be one or more ASCII letters, digits or '-'
     """
     if not isinstance(value, str):
         msg = "order_id must be a string"
         raise TypeError(msg)
-    if not value or _ORDER_ID_REFUSED.intersection(value) or value in _DOT_SEGMENTS:
-        msg = "order_id must be a non-empty string without '/', '?' or '#', and not a dot segment"
+    if _ORDER_ID.fullmatch(value) is None:
+        msg = "order_id must be one or more ASCII letters, digits or '-'"
         raise ValueError(msg)
     return value
 

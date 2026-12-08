@@ -2,8 +2,8 @@
 
 This page states the rules the public API of greenrobin-stocks 4.0.0 follows: the methods of
 `Client` and `AsyncClient`, the model classes they return, the exceptions they raise, and what
-the package exports. It also records the decisions these rules settle for three issues: public
-names ([#60](https://github.com/Jartan-LLC/greenrobin-stocks/issues/60)), order arguments
+the package exports. Its Decisions section records what these rules settle for public names
+([#60](https://github.com/Jartan-LLC/greenrobin-stocks/issues/60)), order arguments
 ([#59](https://github.com/Jartan-LLC/greenrobin-stocks/issues/59)) and single-field returns
 ([#27](https://github.com/Jartan-LLC/greenrobin-stocks/issues/27)).
 
@@ -41,7 +41,7 @@ Other documents cover what this page leaves out:
 ### N-1 Method names are snake_case
 
 A public method's name is lowercase ASCII words joined by single underscores: it matches
-`[a-z][a-z0-9]*(_[a-z0-9]+)*`. A word after the first may be all digits (`get_top_100`).
+`[a-z][a-z0-9]*(_[a-z0-9]+)*`. A word after the first may be all digits (3.4.16's `get_top_100`).
 
 **Applies to:** every method whose name doesn't start with `_`. `__init__` and the other dunder
 methods are not public methods, so this rule doesn't apply to them.
@@ -73,7 +73,7 @@ doesn't have.
 A new method or parameter takes the name an existing one gives the same thing: `symbol` for one
 ticker, `input_symbols` for one or more tickers, `account_number`, `expiration_date`,
 `strike_price` for a strike on a read and `strike` on an option order, `option_type`,
-`time_in_force`, `extended_hours`.
+`time_in_force`, `market_hours`.
 
 **Applies to:** the method names, parameter names and dictionary-argument keys of `Client` and
 `AsyncClient`.
@@ -181,6 +181,10 @@ takes it:
 A method that places an option order takes the contract keyword-only instead: `expiration_date`,
 `strike` and `option_type` for one leg, `spread` for several legs.
 
+A trailing-stop order method (`order_buy_trailing_stop`, `order_sell_trailing_stop` and
+`order_trailing_stop`) takes `trail_type` keyword-only, with no default: `"percentage"` or
+`"amount"`, saying whether `trail_amount` is a percentage or dollars.
+
 **Applies to:** every public method of `Client` and `AsyncClient`.
 
 **Reason:** two methods that take the same kinds of argument take them in the same order, so a
@@ -191,7 +195,10 @@ first, as `order` does, so a 3.4.16 call that passes them by position passes the
 amount, which is refused before anything is sent (R-6). On an option order, the strike and the
 limit price are both prices: passed by position, a slip between them places a different order, so
 the call names the contract. A read method keeps the required contract parameters positional, as
-3.4.16 callers pass them.
+3.4.16 callers pass them. `trail_amount` reads as dollars, so with 3.4.16's `"percentage"`
+default for `trail_type`, `order_sell_trailing_stop("X", 10, 5)` placed a 5% trail where the call
+reads as a $5 one: the default, not the caller, chose what the number meant. Required and
+keyword-only, `trail_type` is named in every call.
 
 **Mark:** Review
 
@@ -501,6 +508,15 @@ Stock and option orders default to `time_in_force="gfd"` rather than 3.4.16's `"
 fractional stock orders already used `"gfd"`), crypto orders keep `"gtc"`, and each order method
 refuses the values it doesn't take (A-6).
 
+Stock order methods take no `extended_hours`
+([#46](https://github.com/Jartan-LLC/greenrobin-stocks/issues/46)). 3.4.16's `order` sent
+`extended_hours` and `market_hours` as given, `market_hours` defaulting to `"regular_hours"`, and
+Robinhood refuses an order whose two disagree ("Extended hours and market hours mismatch."), so
+the 3.4.16 wrappers that took `extended_hours` but not `market_hours` couldn't place an
+extended-hours order. Each 4.0.0 stock order method takes one `market_hours` argument,
+`"regular_hours"`, `"extended_hours"` or `"all_day_hours"`, and the order sends `extended_hours`
+true for either of the last two.
+
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
 and annotations left out; `time_in_force` defaults to `"gfd"` as A-6 says, and the other
 defaults are shown as in 3.4.16: a method's reference entry gives its 4.0.0 defaults):
@@ -515,7 +531,6 @@ def order(
     stop_price=None,
     account_number=None,
     time_in_force="gfd",
-    extended_hours=False,
     market_hours="regular_hours",
 ): ...
 
@@ -540,10 +555,10 @@ def order_buy_option_limit(
 ): ...
 ```
 
-`order` keeps its 3.4.16 signature without `jsonify`, with `"gfd"` in place of 3.4.16's `"gtc"`
-default. `order_option_spread` moves `symbol` first, `direction` after `quantity`, and `spread` to
-keyword-only. `order_buy_option_limit` moves `symbol` first and `quantity` into the leading
-arguments, and keeps the contract keyword-only.
+`order` keeps its 3.4.16 signature without `jsonify` and `extended_hours`, with `"gfd"` in place of
+3.4.16's `"gtc"` default; `market_hours` picks the session. `order_option_spread` moves `symbol`
+first, `direction` after `quantity`, and `spread` to keyword-only. `order_buy_option_limit` moves
+`symbol` first and `quantity` into the leading arguments, and keeps the contract keyword-only.
 
 ### Single-field returns (#27)
 

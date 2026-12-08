@@ -1,0 +1,102 @@
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "url": "https://api.robinhood.com/markets/XNYS/",
+      "todays_hours": "https://api.robinhood.com/markets/XNYS/hours/2026-01-02/",
+      "mic": "XNYS",
+      "operating_mic": "xxxx",
+      "acronym": "xxxx",
+      "name": "xxxxxxxxxxxxxxxxxxxx",
+      "city": "xxxxxx",
+      "country": "xxxxxxxxxxxxxxxxxxxxxxxx",
+      "timezone": "xxxxxxxxxx",
+      "website": "xxxxxxxxxxxx"
+    },
+    {
+      "url": "https://api.robinhood.com/markets/XNAS/",
+      "todays_hours": "https://api.robinhood.com/markets/XNAS/hours/2026-01-02/",
+      "mic": "XNAS",
+      "operating_mic": "xxxx",
+      "acronym": "xxx",
+      "name": "xxxxxxxxxx",
+      "city": "xxxxxxxx",
+      "country": "xxxxxxxxxxxxxxxxxxxxxxxx",
+      "timezone": "xxxxxxxxxx",
+      "website": "xxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "url": "https://api.robinhood.com/markets/XASE/",
+      "todays_hours": "https://api.robinhood.com/markets/XASE/hours/2026-01-02/",
+      "mic": "XASE",
+      "operating_mic": "xxxx",
+      "acronym": "xxxx",
+      "name": "xxxxxxxxxxx",
+      "city": "xxxxxxxx",
+      "country": "xxxxxxxxxxxxxxxxxxxxxxxx",
+      "timezone": "xxxxxxxxxx",
+      "website": "xxxxxxxxxxxxxxxxxx"
+    },
+    {
+      "url": "https://api.robinhood.com/markets/ARCX/",
+      "todays_hours": "https://api.robinhood.com/markets/ARCX/hours/2026-01-02/",
+      "mic": "ARCX",
+      "operating_mic": "xxxx",
+      "acronym": "xxxx",
+      "name": "xxxxxxxxxxxx",
+      "city": "xxxxxxxx",
+      "country": "xxxxxxxxxxxxxxxxxxxxxxxx",
+      "timezone": "xxxxxxxxxx",
+      "website": "xxxxxxxxxxxx"
+    },
+    {
+      "url": "https://api.robinhood.com/markets/BATS/",
+      "todays_hours": "https://api.robinhood.com/markets/BATS/hours/2026-01-02/",
+      "mic": "BATS",
+      "operating_mic": "xxxx",
+      "acronym": "xxxx",
+      "name": "xxxxxxxxx",
+      "city": "xxxxxxxx",
+      "country": "xxxxxxxxxxxxxxxxxxxxxxxx",
+      "timezone": "xxxxxxxxxx",
+      "website": "xxxxxxxxxxxx"
+    },
+    {
+      "url": "https://api.robinhood.com/markets/IEXG/",
+      "todays_hours": "https://api.robinhood.com/markets/IEXG/hours/2026-01-02/",
+      "mic": "IEXG",
+      "operating_mic": "xxxx",
+      "acronym": "xxxx",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "city": "xxxxxxxx",
+      "country": "xxxxxxxxxxxxxxxxxxxxxxxx",
+      "timezone": "xxxxxxxxxx",
+      "website": "xxxxxxxxxxxx"
+    },
+    {
+      "url": "https://api.robinhood.com/markets/XCBO/",
+      "todays_hours": "https://api.robinhood.com/markets/XCBO/hours/2026-01-02/",
+      "mic": "XCBO",
+      "operating_mic": "xxxx",
+      "acronym": "xxxxxx",
+      "name": "xxxxxxxxxxxxxxxxxxxx",
+      "city": "xxxxxxxx",
+      "country": "xxxxxxxxxxxxxxxxxxxxxxxx",
+      "timezone": "xxxxxxxxxx",
+      "website": "xxxxxxxxxxxxxx"
+    },
+    {
+      "url": "https://api.robinhood.com/markets/OTCM/",
+      "todays_hours": "https://api.robinhood.com/markets/OTCM/hours/2026-01-02/",
+      "mic": "OTCM",
+      "operating_mic": "xxxx",
+      "acronym": "xxxx",
+      "name": "xxxxxxxxxxxxx",
+      "city": "xxxxxxxx",
+      "country": "xxxxxxxxxxxxxxxxxxxxxxxx",
+      "timezone": "xxxxxxxxxx",
+      "website": "xxxxxxxxxxxx"
+    }
+  ]
+}
