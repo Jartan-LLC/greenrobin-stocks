@@ -1,0 +1,25 @@
+{
+  "data_points": [
+    {
+      "begins_at": "2026-01-02T03:04:05Z",
+      "open_price": "1.555555",
+      "close_price": "1.555555",
+      "high_price": "1.555555",
+      "low_price": "1.555555",
+      "volume": 1,
+      "session": "xxx",
+      "interpolated": false
+    }
+  ],
+  "open_time": "2026-01-02T03:04:05Z",
+  "open_price": "0.000000",
+  "previous_close_time": "2026-01-02T03:04:05Z",
+  "previous_close_price": "0.000000",
+  "interval": "hour",
+  "span": "week",
+  "bounds": "regular",
+  "id": "58ed3651-0ef6-5622-97ba-9152a88f9150",
+  "instrument": "https://api.robinhood.com/options/instruments/58ed3651-0ef6-5622-97ba-9152a88f9150/",
+  "symbol": "AAPL",
+  "occ_symbol": "XXXX  111111X11111111"
+}

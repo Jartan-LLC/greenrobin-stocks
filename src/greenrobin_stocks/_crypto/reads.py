@@ -276,8 +276,9 @@ def _set_series_symbol(series: CryptoHistoricalSeries) -> list[CryptoHistoricalB
     bars = list(series.data_points or ())
     for bar in bars:
         # A bar's .raw stays the data point as received, so the symbol is set past the
-        # model's freeze. Ceiling: one declared field of one model; once the model base can
-        # supply a field from outside the payload, this moves to it.
+        # model's freeze; the option price history sets its bars' symbol the same way.
+        # Ceiling: one declared field per bar model; once the model base can supply a field
+        # from outside the payload, these move to it.
         object.__setattr__(bar, "symbol", series.symbol)
     return bars
 

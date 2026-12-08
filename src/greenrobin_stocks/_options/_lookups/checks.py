@@ -1,0 +1,106 @@
+"""The option lookups' input rules: expiration date, strike and option type.
+
+Each rule raises a built-in exception naming the argument before anything is sent. The
+expiration date is a calendar day, read by ``check_day``.
+"""
+
+import datetime
+from dataclasses import dataclass
+from decimal import Decimal
+
+from greenrobin_stocks._models.numeric_input import check_number
+from greenrobin_stocks._models.time_input import check_day
+
+_OPTION_TYPES = ("call", "put")
+
+
+@dataclass(frozen=True)
+class OptionFilters:
+    """The contract fields a search narrows by; ``None`` where not given.
+
+    Attributes:
+        expiration_date: The expiration date.
+        strike_price: The strike, as the caller's exact ``Decimal``.
+        option_type: ``"call"`` or ``"put"``.
+    """
+
+    expiration_date: datetime.date | None
+    strike_price: Decimal | None
+    option_type: str | None
+
+
+@dataclass(frozen=True)
+class CheckedContract(OptionFilters):
+    """The contract a one-option lookup asks for: search filters with every field set.
+
+    Attributes:
+        expiration_date: The expiration date.
+        strike_price: The strike, as the caller's exact ``Decimal``.
+        option_type: ``"call"`` or ``"put"``.
+    """
+
+    expiration_date: datetime.date
+    strike_price: Decimal
+    option_type: str
+
+
+def _option_type(value: object) -> str:
+    if not isinstance(value, str):
+        msg = f"option_type must be a str, 'call' or 'put', not {type(value).__name__}"
+        raise TypeError(msg)
+    normalized = value.strip().lower()
+    if normalized not in _OPTION_TYPES:
+        msg = "option_type must be 'call' or 'put'"
+        raise ValueError(msg)
+    return normalized
+
+
+def check_filters(
+    *, expiration_date: object = None, strike_price: object = None, option_type: object = None
+) -> OptionFilters:
+    """Check the search filters given, in signature order; a filter left ``None`` stays so.
+
+    Args:
+        expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``, or ``None``.
+        strike_price: A ``Decimal``, ``str`` or integral number, or ``None``.
+        option_type: ``"call"`` or ``"put"`` in any case, with any surrounding space, or
+            ``None``.
+
+    Returns:
+        The filters, read.
+
+    Raises:
+        TypeError: A filter of a type its rule refuses, a ``datetime`` expiration date
+            or a ``float`` or ``bool`` strike included; the message names it.
+        ValueError: A filter its rule can't read; the message names it.
+    """
+    return OptionFilters(
+        None if expiration_date is None else check_day(expiration_date, "expiration_date"),
+        None if strike_price is None else check_number(strike_price, "strike_price"),
+        None if option_type is None else _option_type(option_type),
+    )
+
+
+def check_contract(
+    expiration_date: object, strike_price: object, option_type: object
+) -> CheckedContract:
+    """Check the contract fields a one-option lookup needs, in signature order.
+
+    Args:
+        expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
+        strike_price: A ``Decimal``, ``str`` or integral number.
+        option_type: ``"call"`` or ``"put"`` in any case, with any surrounding space.
+
+    Returns:
+        The contract.
+
+    Raises:
+        TypeError: A field of a type its rule refuses, ``None`` and a ``datetime``
+            expiration date included; the message names it.
+        ValueError: A field its rule can't read; the message names it.
+    """
+    return CheckedContract(
+        check_day(expiration_date, "expiration_date"),
+        check_number(strike_price, "strike_price"),
+        _option_type(option_type),
+    )
