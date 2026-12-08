@@ -26,6 +26,7 @@ from tests.integration.final_gate.internal_transfer import (
     DEFAULT_IS_GATE,
     DEFAULT_NOT_INDIVIDUAL,
     DEFAULT_WHY,
+    GATE_NOT_INDIVIDUAL,
     HISTORY_UNREADABLE,
     NO_SINGLE_DEFAULT,
     NOT_GATE_TO_SECOND,
@@ -104,6 +105,17 @@ def test_a_default_that_doesnt_qualify_sends_to_no_other_account(
     listed = [account(number, **fields), account(GATE), account("5QR00004")]
 
     assert second_account(listed, GATE) == TransferSkip(reason)
+
+
+@pytest.mark.parametrize("kind", ["ira_roth", "joint"])
+def test_a_gate_account_that_isnt_individual_sends_to_no_account(kind: str) -> None:
+    # The library refuses a sender that isn't individual; the confirmation names it first
+    listed = [
+        account("5QR00001", is_default=True),
+        account(GATE, brokerage_account_type=kind),
+    ]
+
+    assert second_account(listed, GATE) == TransferSkip(GATE_NOT_INDIVIDUAL)
 
 
 @pytest.mark.parametrize(
@@ -915,3 +927,15 @@ def test_a_post_that_never_connected_reads_not_sent(  # noqa: PLR0913, PLR0917 -
     assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
     assert len(internal_posts(http)) == posts
     assert INTERNAL_TRANSFER.name in ended.not_run
+
+
+def test_a_gate_account_that_isnt_individual_skips_the_transfer_named_at_the_confirmation(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    first, gate, last = TRANSFER_ACCOUNTS
+    accounts = (first, dataclasses.replace(gate, brokerage_account_type="ira_roth"), last)
+
+    ran, _ = transfer(final_gate_setup, final_gate_scenario, accounts=accounts)
+
+    assert f"$1 internal transfer to: none ({GATE_NOT_INDIVIDUAL})" in ran.confirmation
+    assert ran.outcome(INTERNAL_TRANSFER.name) == f"skipped, {GATE_NOT_INDIVIDUAL}"

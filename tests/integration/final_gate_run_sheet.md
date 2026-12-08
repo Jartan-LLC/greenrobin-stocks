@@ -133,15 +133,15 @@ transfer sends to by its listing label, `A<n>`: the account's place in the login
 listing, counting from `A0`. It is always the login's default account, the one the app opens on
 and the one the bank transfers record, when that account isn't the gate account, is of type
 `individual` and isn't deactivated; so a run that sends it names its gate account with
-`--account`. Otherwise the line reads `none (<reason>)`: `no single default account`, `the
-default account is the gate account`, `the default account isn't individual` or `the default
-account is deactivated`. The transfers line lists the day's $1 bank transfers by direction and
-state, then its $1 internal transfers by state and the two accounts' labels (`unlisted` for an
-account the listing doesn't hold). The day is the New York day the run falls in, counted
-generously: from 04:00 UTC on that date for 25 hours. When the bank transfers or the transfer
-history can't be read, the line reads `not read, <exception type>, status <n>`; with a second
-account to send the internal transfer to, a failed history read stops the run at the account
-reads instead.
+`--account`. Otherwise the line reads `none (<reason>)`: `the gate account isn't individual`
+(the library refuses such a sender), `no single default account`, `the default account is the
+gate account`, `the default account isn't individual` or `the default account is deactivated`.
+The transfers line lists the day's $1 bank transfers by direction and state, then its $1
+internal transfers by state and the two accounts' labels (`unlisted` for an account the listing
+doesn't hold). The day is the New York day the run falls in, counted generously: from 04:00 UTC
+on that date for 25 hours. When the bank transfers or the transfer history can't be read, the
+line reads `not read, <exception type>, status <n>`; with a second account to send the internal
+transfer to, a failed history read stops the run at the account reads instead.
 
 Check before typing `approve`:
 
