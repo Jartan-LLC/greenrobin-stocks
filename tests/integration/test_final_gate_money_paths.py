@@ -46,7 +46,6 @@ from tests.integration.final_gate.output import SCREEN_OPEN
 from tests.integration.final_gate.run import Ended, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS
-from tests.integration.final_gate.transfer_result import CHECK_HISTORY
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_ORDERS,
@@ -80,6 +79,8 @@ PLANTED = "planted-fault-detail-q4w"
 STILL_OPEN = "still open: "
 UNFINISHED = "round trip unfinished: "
 MOVED = "money may have moved: "
+CHECK_HISTORY = "check the app's history"
+"""The run sheet's words that send the owner to the history."""
 
 
 class Point(enum.Enum):
@@ -104,7 +105,6 @@ class Listing(enum.Enum):
 
     MUST = "must"
     MUST_NOT = "must not"
-    EITHER = "either"
 
 
 @dataclass(frozen=True)
@@ -122,6 +122,9 @@ class Fault:
         transfer: Whether the transfer may have moved money, so it must be flagged (rule 4).
         refusal: Whether Robinhood refused the request itself, which some steps take as their
             answer; a 401 or 429 refuses the caller, not the request.
+        later_transfer: In place of ``transfer``, for a transfer request after an approved one
+            of its step: the internal transfer's create, after pre_create.
+        official_order: In place of ``order``, for an order of the official API.
     """
 
     name: str
@@ -130,22 +133,28 @@ class Fault:
     order: Listing = Listing.MUST
     transfer: Listing = Listing.MUST
     refusal: bool = False
+    later_transfer: Listing | None = None
+    official_order: Listing | None = None
 
 
 FAULTS: tuple[Fault, ...] = (
     Fault("none", Point.NONE, order=Listing.MUST_NOT, transfer=Listing.MUST_NOT),
     Fault("declined", Point.PROMPT, order=Listing.MUST_NOT, transfer=Listing.MUST_NOT),
+    # The sheet lists a transfer you approved whose line never came: create's prompt comes
+    # after pre_create's approval
     Fault(
         "ctrl-c-at-prompt",
         Point.PROMPT,
         KeyboardInterrupt,
         order=Listing.MUST_NOT,
-        transfer=Listing.EITHER,
+        transfer=Listing.MUST_NOT,
+        later_transfer=Listing.MUST,
     ),
     Fault("400", Point.POST, 400, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
-    # A 401 is a 4xx, which takes an order off; the private API's becomes a lost session.
-    # A transfer's 401 may read unconfirmed: the gate refuses the library's resend after it
-    Fault("401", Point.POST, 401, Listing.EITHER, Listing.EITHER),
+    # The private API's 401 is a session that can't be renewed after the approval, which leaves
+    # an order listed; the official API's is a 4xx answer, which takes it off. A transfer's
+    # reads unconfirmed, any other failure after its approval: the gate refuses the resend.
+    Fault("401", Point.POST, 401, Listing.MUST, Listing.MUST, official_order=Listing.MUST_NOT),
     Fault("408", Point.POST, 408),
     Fault("409", Point.POST, 409),
     # A 429 refuses the caller's rate, not the request's form: it answers no step
@@ -484,22 +493,30 @@ def check_approval(cell: Cell, target: Target, fault: Fault) -> None:
     assert cell.injector.money_sent <= cell.prompts.approvals
 
 
+def listing_of(target: Target, fault: Fault) -> Listing:
+    """Whether the fault leaves the target's request listed, by the run sheet."""
+    if target.kind is Kind.TRANSFER:
+        later = fault.later_transfer if target.screen > 1 else None
+        return later or fault.transfer
+    official = fault.official_order if target.family is Family.CRYPTO_API else None
+    return official or fault.order
+
+
 def check_listing(cell: Cell, target: Target, fault: Fault) -> None:
     """Rule 2: a request Robinhood may have taken is listed until it is settled."""
+    listing = listing_of(target, fault)
     if target.kind is Kind.ORDER:
-        listing = fault.order
         # A sell's round trip stays unfinished on its buy's account, sent or not, so only
         # ``still open:`` speaks for the sell
         unfinished = cell.listed(UNFINISHED) if target.screen == 1 else []
         listed = target.step in cell.listed(STILL_OPEN) + unfinished
     else:
-        listing = fault.transfer
         listed = target.step in cell.listed(MOVED)
         if cell.outcome(target.step) is not None and listing is Listing.MUST:
             return  # Its line is written: rule 4 says what it must tell
     if listing is Listing.MUST:
         assert listed, cell.lines[-6:]
-    elif listing is Listing.MUST_NOT:
+    else:
         assert not listed, cell.lines[-6:]
 
 
@@ -519,9 +536,10 @@ def check_history(cell: Cell, target: Target, fault: Fault) -> None:
     line = cell.outcome(target.step)
     if target.kind is Kind.ORDER or line is None:
         return
-    if fault.transfer is Listing.MUST:
+    listing = listing_of(target, fault)
+    if listing is Listing.MUST:
         assert CHECK_HISTORY in line or target.step in cell.listed(MOVED), line
-    elif fault.transfer is Listing.MUST_NOT:
+    else:
         assert CHECK_HISTORY not in line, line
 
 

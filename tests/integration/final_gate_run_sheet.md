@@ -642,6 +642,9 @@ only when no order of the run is still open and every round trip is sold back.
       passing tag in place.
     - `skipped, not sent, <exception type>, no status`: the call failed before its approval, or
       the library's error shows the send never reached Robinhood, so nothing was sent.
+    - No line, and the setup command: the session couldn't be renewed at the deposit's own
+      request. Robinhood refused it with a 401 or never got it, so nothing moved, and the stop
+      doesn't list it under `money may have moved`.
     - `skipped, no single linked bank account` or `skipped, linked bank accounts not read`:
       no usable link.
     - `skipped, bank link is linked to the gate account`: the run's account is the link's
@@ -680,6 +683,8 @@ only when no order of the run is still open and every round trip is sold back.
     - Skipped as the deposit is without a usable link, and with
       `skipped, cash available for withdrawal short of $1` or
       `skipped, withdrawable cash not read`.
+    - No line, and the setup command, as the deposit's: the session couldn't be renewed at the
+      withdrawal's own request, so nothing moved.
 - $1 internal transfer — one $1 transfer from the gate account to a second account of the
   login through `transfer_funds_between_accounts`, after the withdrawal.
   - Purpose: confirms that Robinhood moves cash between two of the login's accounts, from
@@ -748,6 +753,10 @@ only when no order of the run is still open and every round trip is sold back.
     - `declined after pre_create`: you declined the second screen, so the transfer itself
       wasn't sent. The first request had gone out. pre_create makes no record of its own in
       the transfer history; read the app's transfer history before a re-run all the same.
+    - No line, and the setup command, as the deposit's: the session couldn't be renewed at
+      pre_create's or create's own request, so the transfer wasn't made. A stop between the two
+      screens, such as a Ctrl-C at create's, lists it under `money may have moved`, since
+      pre_create was approved.
 - XSP buy limit — one contract of `--xsp-option-id`, a buy limit by option id through
   `order_buy_option_limit_by_id`, far below the market, the first XSP order.
   - Purpose: the live proof of #83, orders on index options such as XSP, here by option id.
