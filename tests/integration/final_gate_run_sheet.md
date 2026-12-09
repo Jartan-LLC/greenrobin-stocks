@@ -611,9 +611,10 @@ only when no order of the run is still open and every round trip is sold back.
     contract. While the library places no futures or event-contract order, that directory
     holds no module, so this step always skips: enabling a product on the account changes
     nothing at the gate.
-  - Safeguard: the limit is at most half the bid, on the product's tick; settled cash covers the
-    most it can cost; cancelled at once. If it fills, the tool stops and lists the step: close
-    the position at once.
+  - Safeguard: the limit is at most half the bid, on the product's tick; the most it can cost,
+    as the product's module gives it, is at most $100 (`COST_CAP`), else `skipped, costs more
+    than $100`, and settled cash covers it; cancelled at once. If it fills, the tool stops and
+    lists the step: close the position at once.
   - Session: none.
   - Expected answer: `product order: skipped, no product step` when no product module
     exists; per product, `product order (<product>): rested, cancel confirmed`, or

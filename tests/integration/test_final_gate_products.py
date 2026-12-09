@@ -27,6 +27,7 @@ from tests.conftest import HttpMock
 from tests.integration import gate_products
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE, SCREEN_CLOSE, SCREEN_OPEN
+from tests.integration.final_gate.picks import COST_CAP
 from tests.integration.final_gate.products import (
     ProductOrder,
     ProductQuote,
@@ -51,6 +52,7 @@ from tests.integration.final_gate_offline import (
     FinalGateScenarioFactory,
     http_of,
     non_gets,
+    with_gate,
 )
 
 pytestmark = pytest.mark.unit
@@ -59,14 +61,17 @@ API = "https://api.robinhood.com"
 PRODUCT_URL = f"{API}/test-products"
 ORDERS_URL = f"{PRODUCT_URL}/orders/"
 GATE = FINAL_GATE_ACCOUNTS[1]
-SETTLED = Decimal(GATE.cash or "0") - Decimal(GATE.unsettled_funds or "0")
+SETTLED = Decimal("95.00")
+"""The gate account's settled cash in a product run: under the $100 cap, so the cash check
+decides a cost below the cap."""
 PRODUCT = "FUTX"
 CONTRACT = "FUT-CONTRACT-qz9"
 ORDER_ID = "0f000001-0000-4000-8000-0000000000f1"
 BID, ASK, TICK = "37.46", "37.52", "0.25"
 FAR_PRICE = Decimal("18.50")
 """Half the bid, 18.73, floored to the quote's tick."""
-MULTIPLIER = Decimal(50)
+MULTIPLIER = Decimal(5)
+"""The test product's multiplier: its far price, 18.50, costs $92.50, under the $100 cap."""
 STEP_NAME = "product order"
 LINE_NAME = f"{STEP_NAME} ({PRODUCT})"
 TEST_PACKAGE = "final_gate_test_products"
@@ -139,10 +144,13 @@ TEST_STEP = ProductStep(
 )
 
 
-def quiet_scenario(scenario_factory: FinalGateScenarioFactory) -> RunArguments:
+def quiet_scenario(
+    scenario_factory: FinalGateScenarioFactory, settled: Decimal = SETTLED
+) -> RunArguments:
     """Register a run whose order steps before and after the product's all skip unscreened."""
     no_quote = (None, None)
     return scenario_factory(
+        accounts=with_gate(cash=f"{settled:f}", unsettled_funds="0.00"),
         positions=[],
         quotes={FINAL_GATE_STOCK: no_quote, FINAL_GATE_FRACTIONAL: no_quote},
         option_quotes={FINAL_GATE_OPTION_ID: no_quote, FINAL_GATE_XSP_ID: no_quote},
@@ -166,16 +174,17 @@ def product_replies(
     http.post(f"{ORDERS_URL}{ORDER_ID}/cancel/", json={})
 
 
-def start(
+def start(  # noqa: PLR0913 -- the fixtures, the input and the product run's terms
     setup_factory: FinalGateFactory,
     scenario_factory: FinalGateScenarioFactory,
     typed: str = f"{APPROVAL_WORD}\n",
     *,
     steps: tuple[ProductStep, ...] = (TEST_STEP,),
     contracts: Mapping[str, str] | None = None,
+    settled: Decimal = SETTLED,
 ) -> FinalGateRun:
     arguments = replace(
-        quiet_scenario(scenario_factory),
+        quiet_scenario(scenario_factory, settled),
         product_contracts={PRODUCT: CONTRACT} if contracts is None else contracts,
         selection=selecting({GateSection.PRODUCTS}, "--only"),
     )
@@ -442,6 +451,43 @@ def test_settled_cash_that_just_covers_the_product_order_lets_it_go_on(
     )
 
     assert ran.outcome(LINE_NAME) == "rested, cancel confirmed"
+
+
+def costing(most: Decimal) -> Callable[[ProductOrder], Decimal]:
+    """A product's cost that is ``most`` whatever the order."""
+
+    def cost(_order: ProductOrder) -> Decimal:
+        return most
+
+    return cost
+
+
+@pytest.mark.parametrize(
+    ("most", "outcome"),
+    [
+        pytest.param(COST_CAP, "rested, cancel confirmed", id="exactly-the-cap"),
+        pytest.param(COST_CAP + Decimal("0.01"), "skipped, costs more than $100", id="a-cent-over"),
+    ],
+)
+def test_a_product_order_is_capped_at_100_dollars_at_its_send(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    most: Decimal,
+    outcome: str,
+) -> None:
+    # GIVEN settled cash well over the cap, so the cap alone decides
+    product_replies(http)
+
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        steps=(replace(TEST_STEP, most_cost=costing(most)),),
+        settled=Decimal(500),
+    )
+
+    assert ran.outcome(LINE_NAME) == outcome
+    assert len(product_orders(http)) == (1 if outcome.startswith("rested") else 0)
 
 
 def test_a_declined_product_order_sends_nothing_and_the_run_goes_on(

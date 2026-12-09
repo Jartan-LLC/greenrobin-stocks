@@ -1174,6 +1174,9 @@ class _Run:
         )
         order = ProductOrder(contract, quantity, price, self._read.number)
         most = product.most_cost(order)
+        # A product's writer gives its cost, so the tool's own cap bounds it, as an option's.
+        if most > COST_CAP:
+            raise Skip(OVER_CAP.format(cap=COST_CAP))
         self._desk.check_cash(most)
         screen = self._desk.screen(step, most, Ending.AT_ONCE)
         order_id = self._desk.send(step, screen, lambda: product.place_buy_limit(client, order))
