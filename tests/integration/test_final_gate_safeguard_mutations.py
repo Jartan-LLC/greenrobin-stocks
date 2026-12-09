@@ -24,10 +24,9 @@ equal to the functions the rows weaken. Every other function of those modules is
 :data:`OTHER_MODULES` with its reason. Tests walk the tool's source to hold every function to
 one list or the other.
 
-Not every guard of an inventory function has a row. A branch that only keeps a value a read or
-a call left out from reaching code that needs it has none: weakened, that code raises, and the
-run's handler stops with its lists written. A probe of every branch and check call of the money
-modules found each other guard killed by a row, or one of these left unpinned on purpose.
+Each inventory function has at least one row, not one per guard. A branch that only keeps a
+value a read or a call left out from reaching code that needs it has none: weakened, that code
+raises, and the run's handler stops with its lists written.
 
 Left unpinned on purpose
 ------------------------
@@ -64,6 +63,8 @@ from types import CellType, FunctionType, ModuleType
 from typing import Any, Final, cast
 
 import pytest
+
+pytestmark = pytest.mark.unit
 
 PACKAGE = "tests.integration.final_gate"
 # The run's module imports every module of the tool, so each module that holds a mutation's
@@ -2310,6 +2311,13 @@ MUTATIONS: tuple[Mutation, ...] = (
             "test_final_gate_crypto_trading_api.py::"
             "test_a_cancelled_order_that_part_filled_stops_as_a_round_trip_unfinished",
         ),
+    ),
+    Mutation(
+        'Gate._discard_typed_ahead keeps `if sys.platform == "win32":`',
+        "gate:Gate._discard_typed_ahead",
+        'if sys.platform == "win32":',
+        "if False:",
+        (f"{GATE}::test_on_windows_the_gate_shows_no_screen_it_cant_clear_typed_ahead_input_for",),
     ),
 )
 
