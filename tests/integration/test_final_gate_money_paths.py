@@ -19,7 +19,9 @@ test:
    included, and an option order is capped at its send (``COSTS`` and ``CAPPED``).
 
 Every step of the table is a target or on ``NO_MONEY``, the reviewed list of steps that move no
-money, so a new money step can't run without its cells.
+money. Each target step's control cell shows exactly as many screens as it has targets, and
+each ``NO_MONEY`` step is run and sends no money request, so a new money request, in a new
+step or an old one, can't run without its cells.
 
 Four guards are left unpinned on purpose, here and in every other final-gate test, since
 weakening each leaves nothing unsafe:
@@ -41,6 +43,7 @@ other screen the approval word.
 import dataclasses
 import enum
 import json
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, Decimal
@@ -81,6 +84,7 @@ from tests.integration.test_final_gate_crypto_trading_api import (
     OfficialApi,
     write_key_file,
 )
+from tests.integration.test_final_gate_watchlists import WatchlistServer
 
 pytestmark = pytest.mark.unit
 
@@ -197,6 +201,7 @@ class Family(enum.Enum):
     CRYPTO = "crypto orders with a crypto account"
     TRANSFERS = "$1 transfers, the gate account named"
     CRYPTO_API = "official Crypto Trading API orders on made-up keys"
+    WATCHLISTS = "watchlist writes on a stand-in for the lists"
 
 
 @dataclass(frozen=True)
@@ -355,6 +360,10 @@ NO_MONEY: Mapping[str, str] = {
 step has to be classified as a target or here."""
 
 
+SCREENS = Counter(target.step for target in TARGETS)
+"""How many approval screens, one per money request, each target step shows."""
+
+
 def test_every_step_is_a_money_target_or_reviewed_as_moving_no_money() -> None:
     targets = {target.step for target in TARGETS}
 
@@ -379,6 +388,8 @@ class FaultInjector:
     order_id: str | None = None
     struck: bool = False
     sent_body: bytes | None = None
+    money_by_step: Counter[str] = field(default_factory=Counter[str])
+    """Each money request let out, by the step whose screen was approved last."""
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         request.read()
@@ -386,6 +397,7 @@ class FaultInjector:
         if request.method == "POST" and url in MONEY_URLS:
             self.money_sent += 1
             assert self.prompts is not None
+            self.money_by_step[self.prompts.current[0] if self.prompts.current else ""] += 1
             if self.prompts.current == (self.target.step, self.target.screen):
                 self.target_sent += 1
                 self.sent_body = request.content
@@ -513,6 +525,8 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     if target.family is Family.CRYPTO_API:
         write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
         OfficialApi(http).install(monkeypatch)
+    if target.family is Family.WATCHLISTS:
+        WatchlistServer(http).install(monkeypatch)
     # A cell run after another in the same test wraps the scenario's answers, not the last cell's
     # injector
     handle = http.handle
@@ -547,6 +561,14 @@ def check_approval(cell: Cell, target: Target, fault: Fault) -> None:
     # Every screen in these sections asks about one money request, which the gate lets out once
     assert cell.injector.money_sent == cell.prompts.approvals
     assert cell.injector.struck or fault.point in {Point.NONE, Point.PROMPT}
+    if fault.point is Point.NONE:
+        # Every screen the section shows, and every money request it sends, is a target's: a
+        # further one on a targeted step, or one on any other step, would have no cells
+        assert cell.prompts.shown == {
+            step: SCREENS[step] for step in cell.prompts.shown if step in SCREENS
+        }
+        assert set(cell.prompts.shown) <= set(SCREENS)
+        assert set(cell.injector.money_by_step) <= set(SCREENS)
 
 
 def listing_of(target: Target, fault: Fault) -> Listing:
@@ -884,3 +906,35 @@ def test_a_buy_filled_with_no_quantity_stops_with_its_round_trip_unfinished(  # 
 
     assert f"stopped at {target.step}: filled with no quantity" in cell.lines
     assert target.step in cell.listed(UNFINISHED)
+
+
+@pytest.mark.parametrize("name", list(NO_MONEY))
+def test_a_step_reviewed_as_moving_no_money_sends_no_money_request(  # noqa: PLR0913, PLR0917 -- fixtures and the case
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    name: str,
+) -> None:
+    # GIVEN the step's section run with every screen approved
+    family = Family.ORDERS
+    if name.startswith("crypto API"):
+        family = Family.CRYPTO_API
+    elif name.startswith("watchlist"):
+        family = Family.WATCHLISTS
+    step_only = Target(name, "", family, Kind.ORDER, ())
+    cell = run_cell(
+        step_only,
+        NONE,
+        setup_factory=final_gate_setup,
+        scenario_factory=final_gate_scenario,
+        http=http,
+        monkeypatch=monkeypatch,
+        tmp_path=tmp_path,
+    )
+
+    # THEN no money request leaves under its screen, or under none
+    assert cell.injector.money_by_step[name] == 0
+    assert cell.injector.money_by_step[""] == 0
+    assert set(cell.injector.money_by_step) <= set(SCREENS)
