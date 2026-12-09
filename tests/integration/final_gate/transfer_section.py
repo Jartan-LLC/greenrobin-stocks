@@ -20,6 +20,7 @@ from tests.integration.final_gate.internal_transfer import (
     SecondAccount,
     run_internal_transfer,
 )
+from tests.integration.final_gate.orders import StepList
 from tests.integration.final_gate.output import GateAccount, Outcome, step_line
 from tests.integration.final_gate.steps import DEPOSIT, INTERNAL_TRANSFER, WITHDRAWAL, Step
 from tests.integration.final_gate.transfer_result import (
@@ -39,6 +40,11 @@ class TransferRun(Protocol):
     @property
     def gate_account(self) -> GateAccount:
         """The gate account, which the approval screens and the reason lines show."""
+        ...
+
+    @property
+    def moved(self) -> StepList:
+        """The transfer steps approved whose line isn't written: their money may have moved."""
         ...
 
     def check_terminal(self, step: Step) -> None:
@@ -80,8 +86,6 @@ class TransferSection:
         self._clock = clock
         self.second: SecondAccount | TransferSkip = TransferSkip(NO_SINGLE_DEFAULT)
         """The account the internal transfer sends to, or why none."""
-        # Steps approved whose step line isn't written yet: their money may have moved.
-        self._moved: list[str] = []
         self._steps: dict[Step, Callable[[Step, TransferContext], Transferred]] = {
             DEPOSIT: run_deposit,
             WITHDRAWAL: run_withdrawal,
@@ -89,11 +93,6 @@ class TransferSection:
                 step, context, to=self.second
             ),
         }
-
-    @property
-    def moved(self) -> Sequence[str]:
-        """The steps whose money may have moved and whose line isn't written, by name."""
-        return self._moved
 
     def runs(self, step: Step) -> bool:
         """Whether ``step`` is one of the section's."""
@@ -129,12 +128,10 @@ class TransferSection:
             raise
 
     def _unmark_moved(self, step: Step) -> None:
-        if step.name in self._moved:
-            self._moved.remove(step.name)
+        self._run.moved.remove(step.name)
 
     def _mark_moved(self, step: Step) -> None:
-        if step.name not in self._moved:
-            self._moved.append(step.name)
+        self._run.moved.add(step.name)
 
     def _end(self, step: Step, transferred: Transferred) -> None:
         """Record a transfer step's lines, then the stop or the failure it gives."""

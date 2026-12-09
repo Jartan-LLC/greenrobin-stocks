@@ -29,6 +29,7 @@ from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
 from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.orders import CANCEL_WAIT_SECONDS, FILL_WAIT_SECONDS
 from tests.integration.final_gate.output import (
     NOT_SENT,
     REASON_PREFIX,
@@ -36,14 +37,7 @@ from tests.integration.final_gate.output import (
     SCREEN_OPEN,
 )
 from tests.integration.final_gate.picks import DEFAULT_STOCK, STOCK_WHY
-from tests.integration.final_gate.run import (
-    CANCEL_WAIT_SECONDS,
-    EVERY_STEP_SKIPPED,
-    FILL_WAIT_SECONDS,
-    STOP_EXIT,
-    RunArguments,
-    run,
-)
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.selection import EVERY_SECTION
 from tests.integration.final_gate.steps import (
     CRYPTO_API_STOPS,
