@@ -21,6 +21,17 @@ test:
 Every step of the table is a target or on ``NO_MONEY``, the reviewed list of steps that move no
 money, so a new money step can't run without its cells.
 
+Four guards are left unpinned on purpose, here and in every other final-gate test, since
+weakening each leaves nothing unsafe:
+
+- the internal transfer read-back's exact compare of the record's account ids: compared without
+  case, they still name the same accounts;
+- its exact compare of the state word: ``COMPLETED`` without case is still completed;
+- the internal transfer window's limit of two approvals: with three, a third distinct request
+  would still need its own typed approval;
+- the transfer step's own terminal check: the confirmation runs the run's one terminal check
+  first.
+
 ``FaultInjector`` sits between the approval gate and the scenario's answers, so it sees only
 requests the gate let out and answers the cell's one request with the failure. The approval
 prompt is answered by screen: the target's screen gets the cell's decline or Ctrl-C, every
