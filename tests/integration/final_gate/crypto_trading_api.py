@@ -155,6 +155,10 @@ class ApiRun(Protocol):
         """Write the step's line for a failed request, and Robinhood's reason when it gave one."""
         ...
 
+    def note_interrupted(self, step: Step, window: Armed | None) -> None:
+        """Write the step's line when an interruption came before its approval."""
+        ...
+
     def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
         """End the step on Robinhood's refusal, printed with its reason line.
 
@@ -486,6 +490,9 @@ class CryptoTradingApiSection:
             if is_refusal(exc):
                 self._run.refused(exc, answered=refusal_answers and refuses_the_request(exc))
             return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
+        except BaseException:
+            self._run.note_interrupted(step, window)
+            raise
 
     def _restamp(self, request: httpx2.Request) -> None:
         state = self._client._state

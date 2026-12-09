@@ -378,11 +378,15 @@ class OrderDesk:
                 possibly_open=window_approved(window) and not sent_nothing(exc),
             ) from None
         except BaseException:
-            if not window_approved(window):
-                self.write([step_line(step.name, NOT_SENT)])
+            self.note_interrupted(step, window)
             raise
         self.mark_open(step)
         return answer
+
+    def note_interrupted(self, step: Step, window: Armed | None) -> None:
+        """Write the step's line when an interruption came before its approval: nothing was sent."""
+        if not window_approved(window):
+            self.write([step_line(step.name, NOT_SENT)])
 
     def write_rejection(self, step: Step, exc: BaseException) -> None:
         self.write(rejection_lines(step.name, exc, self.gate_account))

@@ -594,6 +594,12 @@ def check_reason(cell: Cell, target: Target, fault: Fault) -> None:
         assert f"reason: detail: {PLANTED}" in cell.lines, cell.lines[-4:]
 
 
+def check_interrupted(cell: Cell, target: Target, fault: Fault) -> None:
+    """An order a Ctrl-C stops before its approval says so on its line, as the sheet promises."""
+    if target.kind is Kind.ORDER and fault.point is Point.PROMPT and fault.answer is not None:
+        assert cell.outcome(target.step) == "not sent, interrupted before its approval"
+
+
 def check_history(cell: Cell, target: Target, fault: Fault) -> None:
     """Rule 4: a transfer line whose money may have moved sends the owner to the history."""
     line = cell.outcome(target.step)
@@ -631,6 +637,7 @@ def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0
     check_counted(cell, target, fault)
     check_history(cell, target, fault)
     check_reason(cell, target, fault)
+    check_interrupted(cell, target, fault)
 
 
 # Rule 5: what a buy may cost. The screen's figure is the price sent, raised to the tick
