@@ -223,13 +223,14 @@ def test_armed_without_resend_passes_the_approved_request_once_and_refuses_its_r
     assert stdout.getvalue().splitlines().count(SCREEN_OPEN) == 1
 
 
-def test_armed_keeps_its_identical_resend_by_default() -> None:
+def test_armed_refuses_its_identical_resend_by_default() -> None:
     stdout = io.StringIO()
-    gate = Gate(io.StringIO(APPROVE), stdout)
+    gate = Gate(io.StringIO(f"{APPROVE}{APPROVE}"), stdout)
 
     with gate.armed(deposit_screen()):
         gate.check(deposit_post())
-        gate.check(deposit_post())
+        with pytest.raises(Refused):
+            gate.check(deposit_post())
 
     assert stdout.getvalue().splitlines().count(SCREEN_OPEN) == 1
 

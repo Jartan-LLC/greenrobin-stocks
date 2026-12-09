@@ -250,7 +250,7 @@ class WatchlistSection:
         )
         window: Armed | None = None
         try:
-            with self._gate.armed(screen, on_approve=made) as window:
+            with self._gate.armed(screen, resend=True, on_approve=made) as window:
                 return _Wrote(call())
         except Declined:
             return _Declined()

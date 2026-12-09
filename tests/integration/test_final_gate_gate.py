@@ -258,11 +258,11 @@ def order_post(content: bytes) -> httpx2.Request:
     return httpx2.Request("POST", ORDERS_URL, content=content)
 
 
-def test_an_identical_resend_of_the_approved_request_passes_without_a_second_prompt() -> None:
+def test_a_window_letting_resends_pass_lets_an_identical_one_out_without_a_second_prompt() -> None:
     stdout = io.StringIO()
     gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), stdout)
 
-    with gate.armed(screen()):
+    with gate.armed(screen(), resend=True):
         gate.check(order_post(b'{"ref_id":"a"}'))
         gate.check(order_post(b'{"ref_id":"a"}'))
 
@@ -284,7 +284,7 @@ def test_a_resend_that_differs_from_the_approved_request_is_refused(
 ) -> None:
     gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n"), io.StringIO())
 
-    with gate.armed(screen()):
+    with gate.armed(screen(), resend=True):
         gate.check(order_post(b'{"ref_id":"a"}'))
         with pytest.raises(Refused):
             gate.check(resend)
@@ -815,7 +815,7 @@ def test_a_decline_at_the_second_screen_leaves_the_first_approval_recorded() -> 
     assert len(window.given) == 1
 
 
-def test_a_restamp_alone_makes_the_window_refuse_an_identical_resend() -> None:
+def test_a_restamped_window_refuses_an_identical_resend() -> None:
     gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
 
     with gate.armed(screen(), restamp=lambda _held: None):

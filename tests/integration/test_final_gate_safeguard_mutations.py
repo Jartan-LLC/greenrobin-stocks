@@ -138,7 +138,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "no resend after a 401",
         "sending:send_once",
         "resend=False",
-        "resend=None",
+        "resend=True",
         (
             cell("limit buy limit buy", "401"),
             f"{INTERNAL}::test_a_401_at_create_sends_no_second_create",
@@ -2270,13 +2270,11 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "Gate.armed keeps `passes = restamp is None if resend is None else resend`",
+        "Gate.armed refuses a resend unless asked to let it pass",
         "gate:Gate.armed",
-        "passes = restamp is None if resend is None else resend",
-        "passes = True if resend is None else resend",
-        (
-            "test_final_gate_gate.py::test_a_restamp_alone_makes_the_window_refuse_an_identical_resend",
-        ),
+        "resend: bool = False,",
+        "resend: bool = True,",
+        ("test_final_gate_deposit.py::test_armed_refuses_its_identical_resend_by_default",),
     ),
     Mutation(
         "StockSection._held_back keeps `>= self._trips_allowed`",
