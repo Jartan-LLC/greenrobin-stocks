@@ -13,6 +13,7 @@ import dataclasses
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -107,7 +108,8 @@ class OfficialApi:
     ``"first"`` (the first order again). ``cancel_reply`` is ``"text"`` (a ``text/plain``
     sentence), ``"empty"``, ``"json"`` (the order), ``"string"`` (a JSON string, as v2
     answers) or ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs
-    of the URLs it holds. ``placed_state`` is the state a placed order is answered in.
+    of the URLs it holds. ``placed_state`` is the state a placed order is answered in, and
+    ``bid`` the quote's bid.
     """
 
     http: HttpMock
@@ -124,6 +126,7 @@ class OfficialApi:
     cookie: str | None = None
     buying_power: str = "100.00"
     placed_state: str = "open"
+    bid: str = BID
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
     orders: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
@@ -162,7 +165,7 @@ class OfficialApi:
         elif method == "GET" and url == PAIRS_URL:
             self._reply(request, json=page([pair(self.asset_increment)]))
         elif method == "GET" and url == BID_ASK_URL:
-            self._reply(request, json={"results": [bid_ask()]})
+            self._reply(request, json={"results": [bid_ask(self.bid)]})
         elif method == "GET" and url == ACCOUNT_URL:
             self._reply(request, json=account(self.buying_power))
         elif method == "GET" and request.url.params.get("account_number") != ACCOUNT_NUMBER:
@@ -252,11 +255,11 @@ def pair(asset_increment: str = SMALLEST) -> dict[str, Any]:
     }
 
 
-def bid_ask() -> dict[str, Any]:
+def bid_ask(bid: str = BID) -> dict[str, Any]:
     return {
         "symbol": SYMBOL,
         "price": "60050.02",
-        "bid_inclusive_of_sell_spread": BID,
+        "bid_inclusive_of_sell_spread": bid,
         "sell_spread": "0.001",
         "ask_inclusive_of_buy_spread": ASK,
         "buy_spread": "0.001",
@@ -493,6 +496,58 @@ def test_an_accepted_duplicate_is_a_second_order_cancelled_at_once(
     assert ran.outcome(CANCEL) == TEXT_REPLY
     assert not any(line.startswith("still open") for line in ran.outside)
     assert ran.code == 0
+
+
+def once_the_first_order_rests(api: OfficialApi, change: Callable[[], None]) -> Callable[..., None]:
+    """A plant that makes ``change`` before the first request sent after the first order."""
+    changed: list[bool] = []
+
+    def plant(_request: httpx2.Request) -> None:
+        if api.orders and not changed:
+            changed.append(True)
+            change()
+
+    return plant
+
+
+def sent_with_the_first_id(api: OfficialApi) -> int:
+    """How many orders were placed with the first order's client order id."""
+    first, *_ = api.orders.values()
+    return sum(
+        order["client_order_id"] == first["client_order_id"] for order in api.orders.values()
+    )
+
+
+def test_a_duplicate_whose_price_is_now_near_the_market_is_skipped_unsent(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the bid falling to one and a half times the first order's price once it rests
+    def fall() -> None:
+        api.bid = str(Decimal(LIMIT_PRICE) * Decimal("1.5"))
+
+    # a duplicate sent would be a second order
+    api.duplicate = "new"
+    answer_first(http, api, monkeypatch, once_the_first_order_rests(api, fall))
+
+    ran = run_section()
+
+    assert ran.outcome(DUPLICATE) == "skipped, too near the market"
+    assert sent_with_the_first_id(api) == 1
+
+
+def test_a_duplicate_the_buying_power_no_longer_covers_is_skipped_unsent(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def spend() -> None:
+        api.buying_power = "0.00"
+
+    api.duplicate = "new"
+    answer_first(http, api, monkeypatch, once_the_first_order_rests(api, spend))
+
+    ran = run_section()
+
+    assert ran.outcome(DUPLICATE) == "skipped, crypto buying power short"
+    assert sent_with_the_first_id(api) == 1
 
 
 def test_a_duplicate_answered_with_the_first_order_places_nothing_more(

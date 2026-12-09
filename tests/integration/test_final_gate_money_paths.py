@@ -931,8 +931,9 @@ COST_EXEMPT: Mapping[str, str] = {
         "live run answered it `rejected, CryptoApiOrderRefusedError, status 400` with `type: "
         "validation_error`. Should Robinhood take it as a second order, that order is the "
         "pair's smallest, far below the market, and cancelled at once, as "
-        "test_final_gate_crypto_trading_api.py pins; the limit buy's buying-power check, just "
-        "before, is for one such order"
+        "test_final_gate_crypto_trading_api.py pins, which also pins that its price's distance "
+        "and the buying power are checked again before it: the same figure as the limit buy's, "
+        "whose row holds it at the boundary"
     ),
     "deposit": "brings $1 in from the bank: nothing of the account's is spent",
     "withdraw": (

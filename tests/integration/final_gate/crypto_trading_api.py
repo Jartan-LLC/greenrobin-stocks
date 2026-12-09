@@ -309,9 +309,17 @@ class CryptoTradingApiSection:
     def _duplicate(self, step: Step) -> Outcome:
         first = self._first()
         smallest, price = self._sent
+        # It resends the first order's body, so that price is checked against the market and
+        # the buying power read now.
+        _, quote, _ = self._market()
+        refusal = far_enough(PriceSide.BELOW, price, quote)
+        if refusal is not None:
+            self._run.skip(refusal)
+        most = most_limit(price, smallest)
+        self._check_buying_power(most)
         placed = self._place(
             step,
-            most_limit(price, smallest),
+            most,
             lambda: self._client.order_crypto_api_limit(
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
