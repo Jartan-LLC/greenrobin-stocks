@@ -19,9 +19,10 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._request.errors import unsent
-from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
+from tests.integration.final_gate.gate import Armed, Gate, window_approved
 from tests.integration.final_gate.output import GateAccount, Outcome, Screen
 from tests.integration.final_gate.safeguards import is_refusal
+from tests.integration.final_gate.sending import NotSent, send_once
 
 CHECK_HISTORY: Final = "check the app's history"
 """Ends a transfer step's line when the money may have moved and its record isn't shown."""
@@ -107,19 +108,6 @@ class TransferContext:
 _T = TypeVar("_T")
 
 
-@dataclass(frozen=True)
-class NotSent:
-    """A transfer call that gave no answer: the owner declined a screen, or the call raised.
-
-    Attributes:
-        window: The approval window, or ``None`` when the step raised before it opened.
-        error: What the call raised; ``None`` when the owner declined.
-    """
-
-    window: Armed | None
-    error: Exception | None
-
-
 def send_transfer(
     context: TransferContext, screen: Screen, call: Callable[[], _T], *, approvals: int = 1
 ) -> _T | NotSent:
@@ -138,18 +126,7 @@ def send_transfer(
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
     context.check_terminal()
-    window: Armed | None = None
-    try:
-        with context.gate.armed(
-            screen, resend=False, approvals=approvals, on_approve=context.on_approve
-        ) as window:
-            return call()
-    except Declined:
-        return NotSent(window, None)
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return NotSent(window, exc)
+    return send_once(context.gate, screen, call, on_approve=context.on_approve, approvals=approvals)
 
 
 class GoesOn(enum.Enum):

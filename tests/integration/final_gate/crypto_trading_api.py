@@ -37,7 +37,6 @@ from greenrobin_stocks import (
     CryptoApiBidAsk,
     CryptoApiOrder,
     CryptoApiTradingPair,
-    FullLoginRequiredError,
 )
 from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysMissingError
@@ -48,7 +47,7 @@ from greenrobin_stocks._request import SigningInput
 from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
+from tests.integration.final_gate.gate import Armed, Gate, window_approved
 from tests.integration.final_gate.output import (
     DECLINED,
     CancelledBy,
@@ -69,9 +68,9 @@ from tests.integration.final_gate.safeguards import (
     is_refusal,
     most_limit,
     refuses_the_request,
-    sent_nothing,
     step_price,
 )
+from tests.integration.final_gate.sending import NotSent, send_once
 from tests.integration.final_gate.steps import (
     CRYPTO_API_CANCEL,
     CRYPTO_API_COOKIES,
@@ -468,33 +467,30 @@ class CryptoTradingApiSection:
             most,
             Ending.AT_ONCE if cancelled_by is None else CancelledBy(cancelled_by.name),
         )
-        window: Armed | None = None
-        try:
-            with self._gate.armed(
-                screen,
-                on_approve=lambda: self._run.mark_open(step),
-                restamp=self._restamp,
-            ) as window:
-                return call()
-        except Declined:
+        sent = send_once(
+            self._gate,
+            screen,
+            call,
+            on_approve=lambda: self._run.mark_open(step),
+            restamp=self._restamp,
+            on_interrupt=lambda window: self._run.note_interrupted(step, window),
+        )
+        if not isinstance(sent, NotSent):
+            return sent
+        exc = sent.error
+        if exc is None:
             return DECLINED
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            # The pair read and the library's checks come before the screen: only an approved
-            # request can have gone out.
-            if not window_approved(window):
-                return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
-            if not sent_nothing(exc):
-                self._run.write_rejection(step, exc)
-                self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
-            self._run.mark_closed(step)
-            if is_refusal(exc):
-                self._run.refused(exc, answered=refusal_answers and refuses_the_request(exc))
+        # The pair read and the library's checks come before the screen: only an approved
+        # request can have gone out.
+        if not window_approved(sent.window):
             return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
-        except BaseException:
-            self._run.note_interrupted(step, window)
-            raise
+        if sent.may_have_been_taken:
+            self._run.write_rejection(step, exc)
+            self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
+        self._run.mark_closed(step)
+        if is_refusal(exc):
+            self._run.refused(exc, answered=refusal_answers and refuses_the_request(exc))
+        return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
 
     def _restamp(self, request: httpx2.Request) -> None:
         # With no public signing call at this commit, the client's keys and clock come from its

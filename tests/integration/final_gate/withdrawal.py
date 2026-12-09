@@ -37,11 +37,11 @@ from tests.integration.final_gate.output import (
     skipped,
 )
 from tests.integration.final_gate.safeguards import settled_cash
+from tests.integration.final_gate.sending import NotSent
 from tests.integration.final_gate.steps import Step
 from tests.integration.final_gate.transfer_result import (
     GoesOn,
     NeedsFullLogin,
-    NotSent,
     Stops,
     TransferContext,
     Transferred,

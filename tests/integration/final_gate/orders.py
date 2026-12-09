@@ -18,14 +18,13 @@ from typing import Final, NamedTuple, NoReturn, TypeVar
 from greenrobin_stocks import (
     Client,
     CryptoOrder,
-    FullLoginRequiredError,
     OptionInstrument,
     OptionOrder,
     StockOrder,
 )
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
+from tests.integration.final_gate.gate import Armed, Gate, window_approved
 from tests.integration.final_gate.output import (
     FILLED,
     NOT_SENT,
@@ -54,10 +53,10 @@ from tests.integration.final_gate.safeguards import (
     order_state,
     refuses_the_request,
     required_id,
-    sent_nothing,
     session_open,
     settled_cash,
 )
+from tests.integration.final_gate.sending import NotSent, send_once
 from tests.integration.final_gate.spreads import (
     HOLD_SECONDS,
     refusal_answers,
@@ -352,36 +351,27 @@ class OrderDesk:
         on_refusal: OnRefusal = OnRefusal.STOPS,
     ) -> T:
         self.check_terminal(step)
-        window: Armed | None = None
-        try:
-            # From the typed approval on, the order may go out whatever happens next. One
-            # approval lets one request out: a 401's resend would be a second.
-            with self._gate.armed(
-                screen, resend=False, on_approve=lambda: self.mark_open(step)
-            ) as window:
-                answer = place()
-        except Declined:
-            raise StepDeclined from None
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
-            refusal = refusal_ending(step, exc, on_refusal)
-            if refusal is not None:
-                self.mark_closed(step)
-                if refusal.ends_section:
-                    self.write_rejection(step, exc)
-                    raise SectionEnd(refusal.ran) from None
-                raise RefusedStep(exc, refusal.ran) from None
-            raise self.record_failure(
-                step,
-                exc,
-                possibly_open=window_approved(window) and not sent_nothing(exc),
-            ) from None
-        except BaseException:
-            self.note_interrupted(step, window)
-            raise
-        self.mark_open(step)
-        return answer
+        sent = send_once(
+            self._gate,
+            screen,
+            place,
+            on_approve=lambda: self.mark_open(step),
+            on_interrupt=lambda window: self.note_interrupted(step, window),
+        )
+        if not isinstance(sent, NotSent):
+            self.mark_open(step)
+            return sent
+        if sent.error is None:
+            raise StepDeclined
+        exc = sent.error
+        refusal = refusal_ending(step, exc, on_refusal)
+        if refusal is not None:
+            self.mark_closed(step)
+            if refusal.ends_section:
+                self.write_rejection(step, exc)
+                raise SectionEnd(refusal.ran)
+            raise RefusedStep(exc, refusal.ran)
+        raise self.record_failure(step, exc, possibly_open=sent.may_have_been_taken)
 
     def note_interrupted(self, step: Step, window: Armed | None) -> None:
         """Write the step's line when an interruption came before its approval: nothing was sent."""

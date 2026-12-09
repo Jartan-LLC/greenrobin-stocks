@@ -41,6 +41,7 @@ from tests.integration.final_gate.output import (
     reason_line,
     skipped,
 )
+from tests.integration.final_gate.sending import NotSent
 from tests.integration.final_gate.steps import POLL_SECONDS, Step
 from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
@@ -48,7 +49,6 @@ from tests.integration.final_gate.transfer_result import (
     FailedSend,
     GoesOn,
     NeedsFullLogin,
-    NotSent,
     Stops,
     TransferContext,
     Transferred,

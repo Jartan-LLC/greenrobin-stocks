@@ -25,11 +25,11 @@ from tests.integration.final_gate.output import (
     rejected,
     skipped,
 )
+from tests.integration.final_gate.sending import NotSent
 from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
     TRANSFER_NOT_SENT,
     FailedSend,
-    NotSent,
     Transferred,
     TransferSkip,
     failed_send,
