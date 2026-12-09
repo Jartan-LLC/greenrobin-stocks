@@ -627,12 +627,14 @@ only when no order of the run is still open and every round trip is sold back.
       made. Read the bank transfers in the app before any new transfer
       ([After a stop](#after-a-stop)).
     - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx
-      refusal, any but a 408 or 409.
+      refusal, any but a 408 or 409. A refusal doesn't show which account Robinhood routes
+      the money to, so a `rejected` deposit doesn't count as run.
     - `unconfirmed, <exception type>, status <n>` (`no status` when Robinhood didn't answer),
       and the reason line when Robinhood sent one: any other failure, such as a 5xx answer, a
       408 or 409 (either may answer a request Robinhood took), a timeout, a broken connection
-      or an answer the tool can't read. The run goes on, but an `unconfirmed` deposit doesn't
-      count as run, so a pass leaves the passing tag in place.
+      or an answer the tool can't read. An `unconfirmed` deposit doesn't count as run either.
+    - The run goes on after a `rejected` or `unconfirmed` deposit, but a pass leaves the
+      passing tag in place.
     - `skipped, not sent, <exception type>, no status`: the call failed before its approval, or
       the library's error shows the send never reached Robinhood, so nothing was sent.
     - `skipped, no single linked bank account` or `skipped, linked bank accounts not read`:
@@ -667,8 +669,8 @@ only when no order of the run is still open and every round trip is sold back.
       with the setup command to run and `money may have moved: $1 withdrawal`; read the bank
       transfers in the app before a re-run.
     - `sent, no record`, or any `rejected` or `unconfirmed` line, worded as the deposit's are:
-      the transfer may have been made ([After a stop](#after-a-stop)). An `unconfirmed`
-      withdrawal doesn't count as run either.
+      the transfer may have been made ([After a stop](#after-a-stop)). A `rejected` or
+      `unconfirmed` withdrawal doesn't count as run either.
     - Skipped as the deposit is without a usable link, and with
       `skipped, cash available for withdrawal short of $1` or
       `skipped, withdrawable cash not read`.
@@ -958,8 +960,8 @@ prints `final-gate-passed not moved: <reason>` instead when:
 
 - `--only` left out a section the changes chose;
 - a step of a chosen section didn't run (`not run: <steps>`): skipped, held, declined, a
-  transfer `unconfirmed`, a spread line that leaves its question open, or never reached because
-  its section ended early, so the next run chooses its section again. The crypto steps the
+  transfer `unconfirmed` or `rejected`, a spread line that leaves its question open, or never
+  reached because its section ended early, so the next run chooses its section again. The crypto steps the
   account's kind rules out don't count;
 - a tracked file has uncommitted edits (`uncommitted edits`), so the next run chooses the
   edits' sections again;

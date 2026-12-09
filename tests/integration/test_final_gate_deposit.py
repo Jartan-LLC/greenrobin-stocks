@@ -351,20 +351,18 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
 
 
 @pytest.mark.parametrize(
-    ("reply", "outcome", "reason", "proven"),
+    ("reply", "outcome", "reason"),
     [
         pytest.param(
             refusal(REFUSED_FIELD),
             "rejected, RequestRefusedError, status 400",
             masked_reason(REFUSED_FIELD),
-            True,
             id="refused",
         ),
         pytest.param(
             refusal(REFUSED_FIELD, 500),
             "unconfirmed, RequestRefusedError, status 500",
             masked_reason(REFUSED_FIELD),
-            False,
             id="5xx",
         ),
         # A 408 or 409 may answer a request Robinhood took: the deposit may have been made
@@ -372,35 +370,30 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
             refusal(REFUSED_FIELD, 408),
             "unconfirmed, RequestRefusedError, status 408",
             masked_reason(REFUSED_FIELD),
-            False,
             id="408",
         ),
         pytest.param(
             refusal(REFUSED_FIELD, 409),
             "unconfirmed, RequestRefusedError, status 409",
             masked_reason(REFUSED_FIELD),
-            False,
             id="409",
         ),
         pytest.param(
             httpx2.ReadTimeout("planted"),
             "unconfirmed, RequestTimeoutError, no status",
             None,
-            False,
             id="timeout",
         ),
         pytest.param(
             "<html>planted, not json</html>",
             "unconfirmed, UnexpectedResponseError, status 201, body is not JSON",
             None,
-            False,
             id="unreadable",
         ),
         pytest.param(
             refusal(REFUSED_FIELD, 401),
             "unconfirmed, Refused, no status",
             None,
-            False,
             id="401-resend",
         ),
     ],
@@ -413,7 +406,6 @@ def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa:
     reply: object,
     outcome: str,
     reason: str | None,
-    proven: bool,
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
 
@@ -428,9 +420,9 @@ def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa:
     assert ran.outcome(WITHDRAWAL_NAME) is not None
     assert ran.index_of(STEP_NAME) < ran.index_of(WITHDRAWAL_NAME)
     assert ran.code == 0
-    # Only Robinhood's refusal answers whether the deposit was made; any other failure
-    # leaves it unproven, so a pass keeps the tag in place.
-    assert (STEP_NAME not in ran.not_run) is proven
+    # A refusal reads unanswered, as the internal transfer's does: it doesn't show which
+    # account Robinhood routes the money to, so it mustn't move the passing tag.
+    assert STEP_NAME in ran.not_run
 
 
 def test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message(

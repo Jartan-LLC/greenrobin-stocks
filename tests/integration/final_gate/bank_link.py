@@ -18,6 +18,7 @@ from tests.integration.final_gate.gate import Armed
 from tests.integration.final_gate.output import (
     GateAccount,
     Outcome,
+    Ran,
     error_kind,
     reason_line,
     rejected,
@@ -120,13 +121,15 @@ def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -
             line masks.
 
     Returns:
-        ``rejected`` on Robinhood's refusal; ``skipped, not sent`` when nothing reached
-        Robinhood; else ``unconfirmed``, the transfer possibly made, and the step doesn't
-        count as run. The reason line follows when Robinhood sent one.
+        ``rejected`` on Robinhood's refusal, which leaves the step's question open;
+        ``skipped, not sent`` when nothing reached Robinhood; else ``unconfirmed``, the
+        transfer possibly made. None counts as run. The reason line follows when Robinhood
+        sent one.
     """
     match failed_send(exc, window):
         case FailedSend.REFUSED:
-            return Transferred(Outcome(rejected(exc)), reason_line(exc, account))
+            outcome = Outcome(rejected(exc), Ran.UNANSWERED)
+            return Transferred(outcome, reason_line(exc, account))
         case FailedSend.NOT_SENT:
             return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
         case FailedSend.NOT_SENT_AFTER_EARLIER | FailedSend.POSSIBLY_SENT:

@@ -173,20 +173,18 @@ def test_a_declined_withdrawal_sends_nothing(
 
 
 @pytest.mark.parametrize(
-    ("reply", "outcome", "reason", "proven"),
+    ("reply", "outcome", "reason"),
     [
         pytest.param(
             refusal("detail"),
             "rejected, RequestRefusedError, status 400",
             masked_reason("detail"),
-            True,
             id="refused",
         ),
         pytest.param(
             httpx2.ReadTimeout("planted"),
             "unconfirmed, RequestTimeoutError, no status",
             None,
-            False,
             id="timeout",
         ),
         # A 408 or 409 may answer a request Robinhood took: the withdrawal may have been made
@@ -194,26 +192,23 @@ def test_a_declined_withdrawal_sends_nothing(
             refusal("detail", 409),
             "unconfirmed, RequestRefusedError, status 409",
             masked_reason("detail"),
-            False,
             id="409",
         ),
         pytest.param(
             "<html>planted, not json</html>",
             "unconfirmed, UnexpectedResponseError, status 201, body is not JSON",
             None,
-            False,
             id="unreadable",
         ),
     ],
 )
-def test_a_failed_withdrawal_is_sent_once_and_only_a_refusal_counts_as_run(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+def test_a_failed_withdrawal_is_sent_once_and_never_counts_as_run(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
     reply: FinalGateDepositReply,
     outcome: str,
     reason: str | None,
-    proven: bool,
 ) -> None:
     scenario = final_gate_scenario(
         accounts=FINAL_GATE_TRANSFER_ACCOUNTS,
@@ -232,7 +227,9 @@ def test_a_failed_withdrawal_is_sent_once_and_only_a_refusal_counts_as_run(  # n
     assert following[:1] == ([reason] if reason else [f"{INTERNAL_TRANSFER.name}: declined"])
     assert len(withdrawals(http)) == 1
     assert ended.code == 0
-    assert (NAME not in ended.not_run) is proven
+    # A refusal reads unanswered, as the internal transfer's does: it doesn't show which
+    # account Robinhood takes the money from, so it mustn't move the passing tag.
+    assert NAME in ended.not_run
 
 
 @pytest.mark.parametrize(
