@@ -10,6 +10,7 @@ import base64
 import json
 import re
 import sys
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -52,30 +53,59 @@ def answer_account(request: httpx2.Request) -> httpx2.Response:
     )
 
 
-def run_snippet(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[httpx2.Client]:
+refused: list[httpx2.Request] = []
+"""The account reads :func:`refusing_first` has answered in this test."""
+
+
+def refusing_first(request: httpx2.Request) -> httpx2.Response:
+    """Refuse the first read with a 401, as Robinhood does with the machine's clock off, then answer."""
+    refused.append(request)
+    if len(refused) == 1:
+        return httpx2.Response(401, json={"type": "client_error", "errors": []})
+    return answer_account(request)
+
+
+@pytest.fixture
+def built() -> Iterator[list[httpx2.Client]]:
+    """The HTTP clients the guide's clients are given, each closed at the end of the test.
+
+    A client handed an HTTP client leaves it open, so the test closes each it built.
+    """
+    clients: list[httpx2.Client] = []
+    refused.clear()
+    yield clients
+    for http in clients:
+        http.close()
+
+
+def run_snippet(
+    home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    built: list[httpx2.Client],
+    answer: Callable[[httpx2.Request], httpx2.Response] = answer_account,
+) -> None:
     """Run the snippet in ``home``, a temporary home directory, its input answered and reads mocked.
 
     The snippet writes the default key file under the home directory, so it never runs
-    without pointing that at ``home``: the owner's own key file stays untouched.
+    without pointing that at ``home``: the owner's own key file stays untouched. Each client
+    made afterwards in the test reads through ``answer`` too.
     """
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
-    built: list[httpx2.Client] = []
     real_client = greenrobin_stocks.Client
 
     def mocked_client(**kwargs: Any) -> greenrobin_stocks.Client:
-        http = httpx2.Client(transport=httpx2.MockTransport(answer_account))
+        http = httpx2.Client(transport=httpx2.MockTransport(answer))
         built.append(http)
         return real_client(http_client=http, **kwargs)
 
     monkeypatch.setattr(greenrobin_stocks, "Client", mocked_client)
     monkeypatch.setattr("builtins.input", lambda prompt="": f"  {API_KEY}  ")
     exec(compile(snippet(), "authentication.md", "exec"), {"__name__": "__guide__"})  # noqa: S102 -- the page's own snippet
-    return built
 
 
 def test_the_snippet_writes_its_key_file_under_the_home_it_is_given_whatever_home_was(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built: list[httpx2.Client]
 ) -> None:
     # GIVEN HOME naming another directory, as the owner's own home would
     elsewhere = tmp_path / "elsewhere"
@@ -85,18 +115,19 @@ def test_the_snippet_writes_its_key_file_under_the_home_it_is_given_whatever_hom
     home = tmp_path / "home"
     home.mkdir()
 
-    for http in run_snippet(home, monkeypatch):
-        http.close()
+    run_snippet(home, monkeypatch, built)
 
     assert (home / KEY_FILE).is_file()
     assert not (elsewhere / KEY_FILE).exists()
 
 
 def test_the_snippet_saves_both_keys_and_prints_neither_the_private_key_nor_the_account(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    built: list[httpx2.Client],
 ) -> None:
-    for http in run_snippet(tmp_path, monkeypatch):
-        http.close()
+    run_snippet(tmp_path, monkeypatch, built)
 
     printed = capsys.readouterr().out
     saved = json.loads((tmp_path / KEY_FILE).read_text(encoding="utf-8"))
@@ -112,10 +143,9 @@ def test_the_snippet_saves_both_keys_and_prints_neither_the_private_key_nor_the_
 
 
 def test_the_saved_keys_load_back_and_the_file_is_private(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built: list[httpx2.Client]
 ) -> None:
-    for http in run_snippet(tmp_path, monkeypatch):
-        http.close()
+    run_snippet(tmp_path, monkeypatch, built)
 
     client = greenrobin_stocks.Client()
     try:
@@ -127,11 +157,10 @@ def test_the_saved_keys_load_back_and_the_file_is_private(
 
 
 def test_the_read_made_again_from_the_saved_keys_reads_the_account(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, built: list[httpx2.Client]
 ) -> None:
     # GIVEN the keys the snippet saved
-    for http in run_snippet(tmp_path, monkeypatch):
-        http.close()
+    run_snippet(tmp_path, monkeypatch, built)
 
     # WHEN a new client loads them and reads the account, as the refusal recovery says
     client = greenrobin_stocks.Client()
@@ -143,3 +172,34 @@ def test_the_read_made_again_from_the_saved_keys_reads_the_account(
 
     # THEN the read, signed with the saved API key, gives the account
     assert account.account_number == PLANTED_ACCOUNT_NUMBER
+
+
+def test_a_refused_first_read_leaves_the_keys_saved_for_the_read_made_again(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    built: list[httpx2.Client],
+) -> None:
+    # GIVEN the snippet's first read refused, as with the machine's clock off
+    with pytest.raises(greenrobin_stocks.CryptoApiKeysRefusedError):
+        run_snippet(tmp_path, monkeypatch, built, refusing_first)
+
+    # THEN the keys were saved before the read, so the private key isn't lost
+    printed = capsys.readouterr().out.splitlines()
+    assert "Keys saved." in printed
+    assert "Keys accepted." not in printed
+    saved = json.loads((tmp_path / KEY_FILE).read_text(encoding="utf-8"))
+    assert saved["api_key"] == API_KEY
+    assert saved["private_key"]
+
+    # WHEN the read is made once more from the saved keys, on a new client, as step 2 says
+    client = greenrobin_stocks.Client()
+    try:
+        client.load_crypto_api_keys()
+        account = client.get_crypto_api_account()
+    finally:
+        client.close()
+
+    # THEN it reads the account
+    assert account.account_number == PLANTED_ACCOUNT_NUMBER
+    assert len(refused) == 2
