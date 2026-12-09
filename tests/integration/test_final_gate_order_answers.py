@@ -27,16 +27,18 @@ from tests.integration.final_gate.output import SCREEN_CLOSE, reply_shape
 from tests.integration.final_gate.run import RunArguments, run
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
+    TOO_NEAR,
+    Quote,
+    with_trailing_zeros,
+)
+from tests.integration.final_gate.spread_prices import (
     OFF_TICK_NONE,
     SCHEDULE_NONE,
     SCHEDULE_PRICE,
-    TOO_NEAR,
-    Quote,
     SpreadTicks,
     off_tick_spread_price,
     on_tick_spread_price,
     schedule_spread_price,
-    with_trailing_zeros,
 )
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,

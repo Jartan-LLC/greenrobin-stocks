@@ -52,7 +52,9 @@ from tests.integration.final_gate.run import (
     RunArguments,
     run_ended,
 )
-from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.safeguards import (
+    Session,
+)
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import STEPS, GateSection, Section
 from tests.integration.final_gate.transfer_result import CHECK_HISTORY

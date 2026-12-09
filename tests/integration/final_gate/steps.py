@@ -29,7 +29,9 @@ from dataclasses import dataclass
 from typing import Final
 
 from greenrobin_stocks._crypto_trading_api.order_calls import TIMES_IN_FORCE
-from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.safeguards import (
+    Session,
+)
 
 POLL_SECONDS: Final = 2
 """How long the run waits between two reads of what it waits on, at every wait."""

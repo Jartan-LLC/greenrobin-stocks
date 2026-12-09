@@ -41,6 +41,10 @@ from tests.integration.final_gate.output import (
     rejection_lines,
     step_line,
 )
+from tests.integration.final_gate.refusals import (
+    is_refusal,
+    refuses_the_request,
+)
 from tests.integration.final_gate.safeguards import (
     FILLED_STATES,
     OrderState,
@@ -49,9 +53,7 @@ from tests.integration.final_gate.safeguards import (
     Session,
     covers,
     far_enough,
-    is_refusal,
     order_state,
-    refuses_the_request,
     required_id,
     session_open,
     settled_cash,
@@ -124,7 +126,7 @@ class RefusedStep(Exception):  # noqa: N818 -- Robinhood's refusal, the answer a
 
 
 class OnRefusal(enum.Enum):
-    """What Robinhood's refusal of an order (``safeguards.is_refusal``) means for the run."""
+    """What Robinhood's refusal of an order (``refusals.is_refusal``) means for the run."""
 
     STOPS = "stops"
     """A surprise: the order section ends at once."""
@@ -160,7 +162,7 @@ def refusal_ending(step: Step, exc: BaseException, on_refusal: OnRefusal) -> Ref
 
     Returns:
         ``None`` for a step a refusal stops, or for a failure that isn't a refusal
-        (``safeguards.is_refusal``); else whether it ends the section and how it counts.
+        (``refusals.is_refusal``); else whether it ends the section and how it counts.
     """
     if on_refusal is OnRefusal.STOPS or not is_refusal(exc):
         return None

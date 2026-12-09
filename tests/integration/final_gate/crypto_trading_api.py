@@ -59,15 +59,17 @@ from tests.integration.final_gate.output import (
     failed,
     skipped,
 )
+from tests.integration.final_gate.refusals import (
+    is_refusal,
+    refuses_the_request,
+)
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     PriceSide,
     Quote,
     covers,
     far_enough,
-    is_refusal,
     most_limit,
-    refuses_the_request,
     step_price,
 )
 from tests.integration.final_gate.sending import NotSent, send_once

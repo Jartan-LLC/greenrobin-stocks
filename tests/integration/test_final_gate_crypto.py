@@ -36,7 +36,9 @@ from tests.integration.final_gate.run import (
     run,
     run_ended,
 )
-from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.safeguards import (
+    Session,
+)
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
 from tests.integration.final_gate.steps import (
     GATE_SECTIONS,

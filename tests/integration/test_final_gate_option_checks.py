@@ -30,12 +30,14 @@ from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.picks import LEG_WHY
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import (
-    NO_TICK,
     PriceSide,
     Quote,
     Session,
-    SpreadTicks,
     far_enough,
+)
+from tests.integration.final_gate.spread_prices import (
+    NO_TICK,
+    SpreadTicks,
     spread_price,
 )
 from tests.integration.final_gate.spreads import SPREAD_RULES

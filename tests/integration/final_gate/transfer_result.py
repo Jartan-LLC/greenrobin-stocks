@@ -21,7 +21,9 @@ from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate.gate import Armed, Gate, window_approved
 from tests.integration.final_gate.output import GateAccount, Outcome, Screen
-from tests.integration.final_gate.safeguards import is_refusal
+from tests.integration.final_gate.refusals import (
+    is_refusal,
+)
 from tests.integration.final_gate.sending import NotSent, send_once
 
 CHECK_HISTORY: Final = "check the app's history"
@@ -62,7 +64,7 @@ def failed_send(exc: Exception, window: Armed | None) -> FailedSend:
         window: The approval window it ran in, or ``None`` when the step raised before it.
 
     Returns:
-        :attr:`FailedSend.REFUSED` for a refusal (``safeguards.is_refusal``);
+        :attr:`FailedSend.REFUSED` for a refusal (``refusals.is_refusal``);
         :attr:`FailedSend.NOT_SENT` when the window let nothing out, or let out only the request
         the library's error shows never reached Robinhood;
         :attr:`FailedSend.NOT_SENT_AFTER_EARLIER` when that request came after an earlier one of

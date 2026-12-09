@@ -33,12 +33,14 @@ from tests.integration.final_gate.safeguards import (
     RESTING_WORD,
     WAITING_WORDS,
     OrderState,
-    PriceKept,
     Quote,
+    order_state,
+)
+from tests.integration.final_gate.spread_prices import (
+    PriceKept,
     SpreadTicks,
     off_tick_spread_price,
     on_tick_spread_price,
-    order_state,
     price_kept,
     schedule_spread_price,
     ticked_spread_price,

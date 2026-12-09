@@ -16,7 +16,9 @@ import httpx2
 from greenrobin_stocks import FullLoginRequiredError
 from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
 from tests.integration.final_gate.output import Screen
-from tests.integration.final_gate.safeguards import sent_nothing
+from tests.integration.final_gate.refusals import (
+    sent_nothing,
+)
 
 _T = TypeVar("_T")
 
@@ -37,7 +39,7 @@ class NotSent:
     def may_have_been_taken(self) -> bool:
         """Whether Robinhood may hold the request: approved, and not known to have changed nothing.
 
-        ``safeguards.sent_nothing`` says which failures are known to have changed nothing: a
+        ``refusals.sent_nothing`` says which failures are known to have changed nothing: a
         refusal, or a send that never connected.
         """
         if self.error is None or not window_approved(self.window):

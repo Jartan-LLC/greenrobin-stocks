@@ -34,7 +34,10 @@ from tests.integration.final_gate.products import (
     collect_product_steps,
 )
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
-from tests.integration.final_gate.safeguards import OrderState, order_state
+from tests.integration.final_gate.safeguards import (
+    OrderState,
+    order_state,
+)
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import STEPS, GateSection, Section
 from tests.integration.final_gate_offline import (

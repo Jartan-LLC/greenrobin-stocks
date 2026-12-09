@@ -32,14 +32,16 @@ from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import error_kind
 from tests.integration.final_gate.safeguards import (
-    NO_TICK,
     OPTION_MULTIPLIER,
-    SCHEDULE_HELD_PRICE,
     TRADABLE,
     Quote,
+    most_option,
+)
+from tests.integration.final_gate.spread_prices import (
+    NO_TICK,
+    SCHEDULE_HELD_PRICE,
     SpreadTicks,
     adverse_spread_quote,
-    most_option,
     most_spread,
     off_tick_spread_price,
     schedule_spread_price,
@@ -289,7 +291,7 @@ def schedule_price(
     Returns:
         ``schedule_spread_price``'s price or refusal, the legs' ``min_ticks`` its schedules;
         :data:`OVER_SCHEDULE_CAP` when the most it may cost after a re-price
-        (``safeguards.most_spread``) is more than :data:`SCHEDULE_COST_CAP`; :data:`NO_TICK`
+        (``spread_prices.most_spread``) is more than :data:`SCHEDULE_COST_CAP`; :data:`NO_TICK`
         when a schedule gives no tick at it.
     """
     price = schedule_spread_price(

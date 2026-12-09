@@ -36,7 +36,10 @@ from tests.integration.final_gate.output import (
     failed,
     reply_shape,
 )
-from tests.integration.final_gate.safeguards import is_refusal, sent_nothing
+from tests.integration.final_gate.refusals import (
+    is_refusal,
+    sent_nothing,
+)
 from tests.integration.final_gate.steps import (
     WATCHLIST_CREATE,
     WATCHLIST_DELETE,

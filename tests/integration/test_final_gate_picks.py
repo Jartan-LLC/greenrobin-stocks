@@ -49,11 +49,13 @@ from tests.integration.final_gate.picks import (
 )
 from tests.integration.final_gate.run import NO_XSP_OPTION, RunArguments, run
 from tests.integration.final_gate.safeguards import (
+    Quote,
+    most_option,
+)
+from tests.integration.final_gate.spread_prices import (
     SCHEDULE_HELD_PRICE,
     SCHEDULE_PRICE,
     SPREAD_TICK,
-    Quote,
-    most_option,
 )
 from tests.integration.final_gate_offline import (
     FINAL_GATE_XSP_EXPIRATION,

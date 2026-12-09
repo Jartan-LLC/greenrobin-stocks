@@ -14,7 +14,12 @@ import pytest
 from tests.integration.final_gate.command import parse_arguments
 from tests.integration.final_gate.internal_transfer import READ_BACK_SECONDS
 from tests.integration.final_gate.picks import COST_CAP, DAYS_OUT, MIN_BID, SCHEDULE_COST_CAP
-from tests.integration.final_gate.safeguards import SCHEDULE_PRICE, STOP_TICKS
+from tests.integration.final_gate.safeguards import (
+    STOP_TICKS,
+)
+from tests.integration.final_gate.spread_prices import (
+    SCHEDULE_PRICE,
+)
 from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
 from tests.integration.final_gate.steps import (
     DEPOSIT,

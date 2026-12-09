@@ -20,15 +20,17 @@ from tests.integration.final_gate.output import GateAccount, Outcome
 from tests.integration.final_gate.picks import NO_USABLE_CONTRACT, NOT_PICKED, OVER_CAP, Pick
 from tests.integration.final_gate.safeguards import (
     FILLED_STATES,
-    NO_TICK,
     OrderState,
     PriceSide,
     Quote,
+    order_state,
+    required_id,
+)
+from tests.integration.final_gate.spread_prices import (
+    NO_TICK,
     SpreadTicks,
     most_spread,
-    order_state,
     price_kept,
-    required_id,
     spread_quote,
 )
 from tests.integration.final_gate.spreads import (
