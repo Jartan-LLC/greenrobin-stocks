@@ -38,9 +38,12 @@ _UNKNOWN: Final = "unknown"
 _UNLISTED: Final = "unlisted"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Confirmation:
     """What the confirmation screen shows.
+
+    Its fields are keyword-only: ``transfers`` and ``internal_to`` share a type, so swapped
+    positional values would type-check and put a line under the wrong heading.
 
     Attributes:
         account: The gate account, whose type the screen shows and whose number, and the

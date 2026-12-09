@@ -774,14 +774,14 @@ class _Run:
         internal_to = self._internal_to() if GateSection.TRANSFERS in self._sections else None
         screen = confirmation_screen(
             Confirmation(
-                self.gate_account,
-                self._level,
-                self._arguments.account_number is not None,
-                self._day_trades,
-                self._arguments.selection,
-                picks,
-                transfers,
-                internal_to,
+                account=self.gate_account,
+                option_level=self._level,
+                account_named=self._arguments.account_number is not None,
+                day_trades=self._day_trades,
+                selection=self._arguments.selection,
+                picks=picks,
+                transfers=transfers,
+                internal_to=internal_to,
             )
         )
         self.check_terminal(CONFIRMATION)
