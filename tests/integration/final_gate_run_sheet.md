@@ -131,8 +131,8 @@ transfer was made today.
 
 When the transfers section runs, `$1 internal transfer to:` names the account the $1 internal
 transfer sends to by its listing label, `A<n>`: the account's place in the login's account
-listing, counting from `A0`. It is always the login's default account, the one the app opens on
-and the one the bank transfers record, when that account isn't the gate account, is of type
+listing, counting from `A0`. It is always the login's default account, the one the listing
+marks `is_default`, when that account isn't the gate account, is of type
 `individual` and isn't deactivated; so a run that sends it names its gate account with
 `--account`. Otherwise the line reads `none (<reason>)`: `the gate account isn't individual`
 (the library refuses such a sender), `no single default account`, `the default account is the
@@ -154,8 +154,8 @@ Check before typing `approve`:
 - Today's $1 transfers. If an earlier run sent one, decline that transfer's screen this run,
   or leave the transfers out with `--only`.
 - The `$1 internal transfer to: A<n>` line, when the transfers section runs: the $1 goes to the
-  login's default account, the one the app opens on. Check that it is the account you mean the
-  $1 to reach.
+  login's default account, the one the listing marks `is_default`. Check that it is the account
+  you mean the $1 to reach.
 - The legs of the SPX debit spread at $3.05, when the option orders run. Its order may hold up
   to $310 (`SCHEDULE_COST_CAP`) if Robinhood re-prices it to $3.10, the one order above $100,
   and a full run needs about $315 settled.
@@ -488,7 +488,9 @@ only when no order of the run is still open and every round trip is sold back.
     accepts is cancelled at once and read back.
   - Session: none.
   - Expected answer: `crypto API duplicate client order id: rejected, <exception type>, status
-    <n>` and its reason line: the refusal is the answer. `accepted as a second order;
+    <n>` and its reason line: the refusal is the answer. The 2026-12-08 live run gave
+    `rejected, CryptoApiOrderRefusedError, status 400` with the reason `type:
+    validation_error`. `accepted as a second order;
     cancelled, reply <shape>; read back canceled` means v1 placed a second order;
     `accepted, answered with the first order` means it answered with the resting one. A 409,
     which may answer a request Robinhood took, isn't taken as the refusal: it stops the run

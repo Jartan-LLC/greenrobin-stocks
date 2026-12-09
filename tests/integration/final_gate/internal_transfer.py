@@ -116,8 +116,9 @@ class SecondAccount:
 def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccount | TransferSkip:
     """Choose the account the internal transfer sends to: the login's default account.
 
-    Only the default may receive it, since the owner can tell it apart in the app (the account
-    it opens on, and the one the bank transfers record) without the tool printing a number.
+    Only the default may receive it: the listing marks it ``is_default``, the login's own choice,
+    so the tool never picks a destination itself, and the screens show it by its listing label,
+    never its number.
 
     Args:
         accounts: The login's accounts, in ``get_all_accounts()``'s order.
