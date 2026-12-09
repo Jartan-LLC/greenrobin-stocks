@@ -99,6 +99,8 @@ class Mutation:
         old: The text weakened, found exactly once in the function's source.
         new: The text it becomes.
         killers: The tests that must fail, as pytest IDs relative to this directory.
+        posix_only: Whether the killers need a pseudo-terminal, which Windows lacks: there the
+            row and its killers' unweakened run are skipped.
     """
 
     safeguard: str
@@ -106,6 +108,7 @@ class Mutation:
     old: str
     new: str
     killers: tuple[str, ...]
+    posix_only: bool = False
 
 
 def cell(target: str, fault: str) -> str:
@@ -1180,6 +1183,7 @@ MUTATIONS: tuple[Mutation, ...] = (
             f"{GATE}::test_an_approval_typed_before_its_screen_is_shown_doesnt_answer_it",
             f"{GATE}::test_one_paste_of_two_approvals_answers_only_the_screen_shown",
         ),
+        posix_only=True,
     ),
     Mutation(
         "an order answered without an id stops the run",
@@ -2994,8 +2998,28 @@ def test_every_mutation_names_its_killing_tests() -> None:
     assert len({mutation.safeguard for mutation in MUTATIONS}) == len(MUTATIONS)
 
 
+def runnable() -> tuple[Mutation, ...]:
+    """The rows whose killers run on this platform: on Windows, none that needs a terminal."""
+    return tuple(row for row in MUTATIONS if not (row.posix_only and sys.platform == "win32"))
+
+
+def test_on_windows_only_the_rows_needing_a_terminal_are_left_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    posix_only = [row for row in MUTATIONS if row.posix_only]
+    assert posix_only
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    on_windows = runnable()
+    monkeypatch.setattr(sys, "platform", "linux")
+    on_linux = runnable()
+
+    assert on_linux == MUTATIONS
+    assert on_windows == tuple(row for row in MUTATIONS if not row.posix_only)
+
+
 def test_the_killing_tests_pass_unweakened(pytester: pytest.Pytester) -> None:
-    killers = tuple(sorted({killer for mutation in MUTATIONS for killer in mutation.killers}))
+    killers = tuple(sorted({killer for mutation in runnable() for killer in mutation.killers}))
 
     passed, asserted, crashed = run_tests(pytester, killers)
 
@@ -3003,7 +3027,17 @@ def test_the_killing_tests_pass_unweakened(pytester: pytest.Pytester) -> None:
     assert passed == set(killers)
 
 
-@pytest.mark.parametrize("mutation", MUTATIONS, ids=lambda mutation: mutation.safeguard)
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        pytest.param(
+            row,
+            id=row.safeguard,
+            marks=pytest.mark.skipif(row not in runnable(), reason="its killers need a terminal"),
+        )
+        for row in MUTATIONS
+    ],
+)
 def test_a_weakened_safeguard_fails_each_test_named_for_it(
     mutation: Mutation, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
 ) -> None:
