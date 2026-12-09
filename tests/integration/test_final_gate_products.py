@@ -25,6 +25,7 @@ import pytest
 from greenrobin_stocks import Client
 from tests.conftest import HttpMock
 from tests.integration import gate_products
+from tests.integration.final_gate import run as run_steps
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE, SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.picks import COST_CAP
@@ -54,6 +55,7 @@ from tests.integration.final_gate_offline import (
     non_gets,
     with_gate,
 )
+from tests.integration.test_final_gate_money_paths import near_price
 
 pytestmark = pytest.mark.unit
 
@@ -488,6 +490,23 @@ def test_a_product_order_is_capped_at_100_dollars_at_its_send(
 
     assert ran.outcome(LINE_NAME) == outcome
     assert len(product_orders(http)) == (1 if outcome.startswith("rested") else 0)
+
+
+def test_a_product_order_priced_near_the_market_is_skipped_before_its_screen(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the step's price function gives the bid, a price the market may fill at once
+    product_replies(http)
+    monkeypatch.setattr(run_steps, "step_price", near_price)
+
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    assert ran.outcome(LINE_NAME) == "skipped, too near the market"
+    assert SCREEN_OPEN not in ran.lines
+    assert product_orders(http) == []
 
 
 def test_a_declined_product_order_sends_nothing_and_the_run_goes_on(

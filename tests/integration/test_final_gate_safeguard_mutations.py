@@ -34,6 +34,11 @@ CELL = f"{MATRIX}::test_a_money_request_keeps_every_rule_whatever_fails"
 COST = f"{MATRIX}::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost"
 SEND_CAP = f"{MATRIX}::test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over"
 NO_MONEY = f"{MATRIX}::test_a_step_reviewed_as_moving_no_money_sends_no_money_request"
+NEAR = f"{MATRIX}::test_a_resting_order_priced_near_the_market_is_skipped_before_its_screen"
+PRODUCT_NEAR = (
+    "test_final_gate_products.py::"
+    "test_a_product_order_priced_near_the_market_is_skipped_before_its_screen"
+)
 GATE = "test_final_gate_gate.py"
 INTERNAL = "test_final_gate_internal_transfer.py"
 PICKS = "test_final_gate_picks.py"
@@ -265,6 +270,61 @@ MUTATIONS: tuple[Mutation, ...] = (
         "most_limit(stop, smallest)",
         f"most_limit(stop, smallest){CENT_LESS}",
         (f"{COST}[stop gtc]",),
+    ),
+    Mutation(
+        "a resting order is far from the market",
+        "orders:OrderDesk.check_far",
+        "if refusal is not None:",
+        "if False:",
+        (
+            f"{NEAR}[limit buy]",
+            f"{NEAR}[equity option limit buy]",
+            f"{NEAR}[XSP debit spread]",
+            f"{NEAR}[crypto limit buy]",
+            PRODUCT_NEAR,
+        ),
+    ),
+    Mutation(
+        "a stock order checks its distance from the market",
+        "run:_Run._far_price",
+        "self._desk.check_far(side, price, quote)",
+        "None",
+        (f"{NEAR}[limit buy]", f"{NEAR}[limit sell]"),
+    ),
+    Mutation(
+        "an option order checks its distance from the market",
+        "run:_Run._far_option_order",
+        "self._desk.check_far(side, price, quote)",
+        "None",
+        (f"{NEAR}[equity option limit buy]", f"{NEAR}[XSP buy limit]"),
+    ),
+    Mutation(
+        "a spread checks its distance from the market",
+        "spread_section:SpreadSection._order",
+        "self._run.check_far(PriceSide.BELOW, price, quote)",
+        "None",
+        (f"{NEAR}[XSP debit spread]", f"{NEAR}[SPX debit spread at $3.05]"),
+    ),
+    Mutation(
+        "a crypto order checks its distance from the market",
+        "crypto:CryptoSection._far_price",
+        "self._run.check_far(PriceSide.BELOW, price, quote)",
+        "None",
+        (f"{NEAR}[crypto limit buy]",),
+    ),
+    Mutation(
+        "a product order checks its distance from the market",
+        "run:_Run._product_order",
+        "self._desk.check_far(PriceSide.BELOW, price, quote)",
+        "None",
+        (PRODUCT_NEAR,),
+    ),
+    Mutation(
+        "an official API order is far from the market",
+        "crypto_trading_api:CryptoTradingApiSection._far",
+        "refusal = far_enough(side, price, quote)",
+        "refusal = None",
+        (f"{NEAR}[limit 1]", f"{NEAR}[stop gtc]"),
     ),
     Mutation(
         "settled cash covers a buy",

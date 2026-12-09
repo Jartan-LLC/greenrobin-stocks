@@ -69,13 +69,18 @@ from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
 from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
 from greenrobin_stocks._sessions.wire import TOKEN_URL
 from tests.conftest import HttpMock
+from tests.integration.final_gate import crypto as crypto_steps
+from tests.integration.final_gate import crypto_trading_api as crypto_api_steps
+from tests.integration.final_gate import run as run_steps
 from tests.integration.final_gate.confirmation import CONFIRMATION_OPEN
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import SCREEN_OPEN
 from tests.integration.final_gate.products import collect_product_steps
 from tests.integration.final_gate.run import Ended, run_ended
+from tests.integration.final_gate.safeguards import PriceSide, Quote
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection
+from tests.integration.final_gate.spreads import SPREAD_RULES, SpreadRule
+from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection, Step
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_ORDERS,
@@ -1208,6 +1213,110 @@ def test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over(  # 
         assert cell.outcome(cap.target.step) == f"skipped, costs more than ${cap.cap}"
     else:
         assert cell.injector.target_sent == 1, cell.outcome(cap.target.step)
+
+
+def near_price(side: PriceSide, quote: Quote, *_: object) -> Decimal:
+    """The quote's own bid for a price below the market, its ask for one above: never far."""
+    near = quote.bid if side is PriceSide.BELOW else quote.ask
+    assert near is not None
+    return near
+
+
+def near_spread_price(quote: Quote, *_: object) -> Decimal:
+    """A debit spread's net price at its own bid."""
+    return near_price(PriceSide.BELOW, quote)
+
+
+def stock_priced_near(monkeypatch: pytest.MonkeyPatch, _step: str) -> None:
+    monkeypatch.setattr(run_steps, "stock_price", near_price)
+
+
+def option_priced_near(monkeypatch: pytest.MonkeyPatch, _step: str) -> None:
+    monkeypatch.setattr(run_steps, "option_price", near_price)
+
+
+def spread_priced_near(monkeypatch: pytest.MonkeyPatch, step_name: str) -> None:
+    # Only the target's own rule: the spreads after the control skip unless it rests.
+    step = next(step for step in SPREAD_RULES if step.name == step_name)
+    near = dataclasses.replace(SPREAD_RULES[step], price=near_spread_price)
+    monkeypatch.setitem(cast("dict[Step, SpreadRule]", SPREAD_RULES), step, near)
+
+
+def crypto_priced_near(monkeypatch: pytest.MonkeyPatch, _step: str) -> None:
+    monkeypatch.setattr(crypto_steps, "step_price", near_price)
+
+
+def crypto_api_priced_near(monkeypatch: pytest.MonkeyPatch, _step: str) -> None:
+    monkeypatch.setattr(crypto_api_steps, "step_price", near_price)
+
+
+NEAR_MARKET: Mapping[str, Callable[[pytest.MonkeyPatch, str], None]] = {
+    **dict.fromkeys(
+        (
+            "limit buy",
+            "limit buy with trailing zeros",
+            "limit sell",
+            "stop-loss sell",
+            "stop-limit buy",
+            "extended-hours limit buy",
+            "tax-lot limit sell",
+        ),
+        stock_priced_near,
+    ),
+    **dict.fromkeys(
+        (
+            "equity option limit buy",
+            "XSP buy limit",
+            "XSP buy limit by contract",
+            "XSP buy limit with quantity 1.0",
+            "XSP stop-limit buy",
+        ),
+        option_priced_near,
+    ),
+    **dict.fromkeys(
+        (
+            "XSP debit spread",
+            "SPX debit spread on the tick",
+            "SPX debit spread off the tick",
+            "SPX debit spread at $3.05",
+        ),
+        spread_priced_near,
+    ),
+    "crypto limit buy": crypto_priced_near,
+    **dict.fromkeys(
+        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm"), crypto_api_priced_near
+    ),
+}
+"""Each request that rests at a price the tool chooses, by the price function its step calls,
+made to give a price the market may fill at once. The product order's is pinned in
+``test_final_gate_products.py``, since no product module is installed here."""
+
+
+@pytest.mark.parametrize("request_name", list(NEAR_MARKET))
+def test_a_resting_order_priced_near_the_market_is_skipped_before_its_screen(  # noqa: PLR0913, PLR0917 -- fixtures and the case
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    request_name: str,
+) -> None:
+    target = by_request(request_name)
+    NEAR_MARKET[request_name](monkeypatch, target.step)
+
+    cell = run_cell(
+        target,
+        NONE,
+        setup_factory=final_gate_setup,
+        scenario_factory=final_gate_scenario,
+        http=http,
+        monkeypatch=monkeypatch,
+        tmp_path=tmp_path,
+    )
+
+    assert cell.outcome(target.step) == "skipped, too near the market"
+    assert cell.injector.target_sent == 0
+    assert cell.prompts.shown.get(target.step, 0) == 0
 
 
 SELLS = [target for target in TARGETS if target.kind is Kind.ORDER and target.screen == 2]
