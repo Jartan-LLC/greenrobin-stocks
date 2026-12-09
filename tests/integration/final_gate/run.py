@@ -65,14 +65,8 @@ from tests.integration.final_gate.confirmation import (
 )
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSection
-from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
-from tests.integration.final_gate.internal_transfer import (
-    NO_SINGLE_DEFAULT,
-    SecondAccount,
-    run_internal_transfer,
-    second_account,
-)
+from tests.integration.final_gate.internal_transfer import SecondAccount, second_account
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -162,13 +156,11 @@ from tests.integration.final_gate.spreads import (
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
     CONFIRMATION,
-    DEPOSIT,
     EQUITY_OPTION_BUY,
     EXTENDED_HOURS_LIMIT_BUY,
     FRACTIONAL_ROUND_TRIP,
     GATE_SECTIONS,
     INDEX_CHAIN,
-    INTERNAL_TRANSFER,
     LIMIT_BUY,
     LIMIT_BUY_TRAILING_ZEROS,
     LIMIT_SELL,
@@ -183,7 +175,6 @@ from tests.integration.final_gate.steps import (
     STOP_LOSS_SELL,
     TAX_LOT_SELL,
     TRAILING_STOP_SELL,
-    WITHDRAWAL,
     XSP_BUY,
     XSP_CONTRACT_BUY,
     XSP_QUANTITY_BUY,
@@ -197,16 +188,9 @@ from tests.integration.final_gate.transfer_day import (
     day_window,
     internal_today,
 )
-from tests.integration.final_gate.transfer_result import (
-    GoesOn,
-    NeedsFullLogin,
-    Stops,
-    TransferContext,
-    Transferred,
-    TransferSkip,
-)
+from tests.integration.final_gate.transfer_result import TransferSkip
+from tests.integration.final_gate.transfer_section import TransferSection
 from tests.integration.final_gate.watchlists import WatchlistSection
-from tests.integration.final_gate.withdrawal import run_withdrawal
 from tests.integration.live_login import SETUP_MESSAGE
 
 STOP_EXIT: Final = 1
@@ -477,7 +461,6 @@ class _Run:
         self._number = ""
         self._numbers: tuple[str, ...] = ()
         self._accounts: Sequence[Account] = ()
-        self._second: SecondAccount | TransferSkip = TransferSkip(NO_SINGLE_DEFAULT)
         # None when the transfers section doesn't run.
         self._history: _HistoryRecords | _HistoryNotRead | None = None
         self._others: Mapping[str, str] = {}
@@ -497,8 +480,6 @@ class _Run:
         self._at = ACCOUNT_READS.name
         self._still_open: list[str] = []
         self._unfinished: list[str] = []
-        # Transfer steps approved whose step line isn't written yet: their money may have moved.
-        self._moved: list[str] = []
         self._failures: list[str] = []
         self._outcomes: list[tuple[Step, Outcome]] = []
         self._reached = 0
@@ -526,13 +507,7 @@ class _Run:
             XSP_QUANTITY_BUY: self._xsp_quantity_buy,
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
         }
-        self._transfers: dict[Step, Callable[[Step, TransferContext], Transferred]] = {
-            DEPOSIT: run_deposit,
-            WITHDRAWAL: run_withdrawal,
-            INTERNAL_TRANSFER: lambda step, context: run_internal_transfer(
-                step, context, to=self._second
-            ),
-        }
+        self._transfers = TransferSection(self, client=client, gate=gate, clock=clock)
         self._spreads = SpreadSection(self, client=client, clock=clock)
         self._runners.update(self._spreads.runners())
         crypto = CryptoSection(self, client=client, gate=gate, pair=self._pair)
@@ -556,12 +531,12 @@ class _Run:
                     stop.cause,
                     still_open=self._still_open,
                     unfinished=self._unfinished,
-                    moved=self._moved,
+                    moved=self._transfers.moved,
                 )
             )
             return STOP_EXIT
         except FullLoginRequiredError:
-            closing = closing_lines(self._still_open, self._unfinished, moved=self._moved)
+            closing = closing_lines(self._still_open, self._unfinished, moved=self._transfers.moved)
             self._write([SETUP_MESSAGE, *closing])
             return STOP_EXIT
         except BaseException as exc:
@@ -572,12 +547,12 @@ class _Run:
                     type(exc).__name__,
                     still_open=self._still_open,
                     unfinished=self._unfinished,
-                    moved=self._moved,
+                    moved=self._transfers.moved,
                 )
             )
             raise
         self._failures += self._sections_that_sent_nothing()
-        closing = closing_lines(self._still_open, self._unfinished, moved=self._moved)
+        closing = closing_lines(self._still_open, self._unfinished, moved=self._transfers.moved)
         self._write([*closing, *self._failures])
         return STOP_EXIT if self._unfinished or self._failures else 0
 
@@ -608,8 +583,8 @@ class _Run:
             self._at = step.name
             if step.section is Section.PRODUCT:
                 self._run_products(step)
-            elif step in self._transfers:
-                self._end_transfer(step, self._transfer(step))
+            elif self._transfers.runs(step):
+                self._transfers.run_step(step)
             elif not self._run_step(step, self._runners[step]):
                 return
 
@@ -662,7 +637,7 @@ class _Run:
         self._number, self._type, self._day_trades = number, account.type, count
         self._level = account.effective_option_level
         self._accounts = accounts
-        self._second = second_account(accounts, number)
+        self._transfers.second = second_account(accounts, number)
         self._trips_allowed = stock_round_trips_allowed(account.type, count)
         level = self._level or NO_OPTIONS_LEVEL
         return step_line(name, f"{account.type}, {level}, {count} day trades")
@@ -687,7 +662,7 @@ class _Run:
         bank transfers read. With one, a failed read stops the run, since the count can't be
         made, and so do :data:`INTERNAL_TRANSFERS_A_DAY` made today.
         """
-        if not isinstance(self._second, SecondAccount):
+        if not isinstance(self._transfers.second, SecondAccount):
             return
         if isinstance(history, _HistoryNotRead):
             raise _Stop(ACCOUNT_READS.name, error_kind(history.error))
@@ -807,7 +782,7 @@ class _Run:
         )
 
     def _internal_to(self) -> str:
-        found = self._second
+        found = self._transfers.second
         return f"none ({found.reason})" if isinstance(found, TransferSkip) else found.described
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:
@@ -1516,53 +1491,8 @@ class _Run:
             self._write([step_line(step.name, refused_outcome(error))])
             raise
         if checked.failed:
-            self._failures.append(f"{FAILED_STEP}{step.name}")
+            self.fail(step)
         return checked.outcome
-
-    def _transfer_context(self, step: Step) -> TransferContext:
-        return TransferContext(
-            self._client,
-            self._gate,
-            self.gate_account,
-            lambda: self.check_terminal(step),
-            self.cash_short,
-            self._clock,
-            lambda: self._mark_moved(step),
-        )
-
-    def _transfer(self, step: Step) -> Transferred:
-        try:
-            return self._transfers[step](step, self._transfer_context(step))
-        except FullLoginRequiredError:
-            # Raised at the transfer's own request, a lost session means it was refused with a
-            # 401 or never sent: nothing moved.
-            self._unmark_moved(step)
-            raise
-
-    def _unmark_moved(self, step: Step) -> None:
-        if step.name in self._moved:
-            self._moved.remove(step.name)
-
-    def _mark_moved(self, step: Step) -> None:
-        if step.name not in self._moved:
-            self._moved.append(step.name)
-
-    def _end_transfer(self, step: Step, transferred: Transferred) -> None:
-        """Record a transfer step's lines, then the stop or the failure it gives."""
-        # The step's line now says whether the transfer was sent; a lost session after the
-        # transfer keeps it listed, since the run stops on it.
-        if not isinstance(transferred.then, NeedsFullLogin):
-            self._unmark_moved(step)
-        outcome = transferred.outcome
-        self._outcomes.append((step, outcome))
-        reason = transferred.reason
-        self._write([step_line(step.name, outcome), *([reason] if reason else [])])
-        if isinstance(transferred.then, Stops):
-            raise _Stop(step.name, transferred.then.cause)
-        if isinstance(transferred.then, NeedsFullLogin):
-            raise transferred.then.error
-        if transferred.then is GoesOn.FAILS_RUN:
-            self._failures.append(f"{FAILED_STEP}{step.name}")
 
     def _held_back(self, step: Step) -> bool:
         return _ROUND_TRIPS.index(step) >= self._trips_allowed
@@ -1683,6 +1613,13 @@ class _Run:
 
     def stop(self, step: Step, cause: str) -> NoReturn:
         raise _Stop(step.name, cause)
+
+    def end_step(self, step: Step, outcome: Outcome, lines: Sequence[str]) -> None:
+        self._outcomes.append((step, outcome))
+        self._write(lines)
+
+    def fail(self, step: Step) -> None:
+        self._failures.append(f"{FAILED_STEP}{step.name}")
 
     def refused(self, exc: Exception) -> NoReturn:
         raise _Refused(exc)

@@ -1,9 +1,9 @@
 """What a transfer step takes from the run and gives it back.
 
 The $1 deposit, the $1 withdrawal and the $1 internal transfer each take a
-:class:`TransferContext` and return a :class:`Transferred`, and the run records each the same
-way: the step line, the reason line when there is one, then the stop or the failure its ``then``
-gives.
+:class:`TransferContext` and return a :class:`Transferred`, and the transfer section
+(``transfer_section.py``) records each the same way: the step line, the reason line when there
+is one, then the stop or the failure its ``then`` gives.
 """
 
 import enum
