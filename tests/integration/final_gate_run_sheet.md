@@ -1065,8 +1065,10 @@ commit the local tag `final-gate-passed` names (a moved file counts at both path
 untracked files under `src/`. Without the tag, the base is the nearest `v*` tag reachable from
 `HEAD`, and without either, every section runs. `SECTIONS_BY_PATH` in
 `tests/integration/final_gate/selection.py` maps paths to sections. Login, the request path,
-accounts and models, the gate's own files, a path under `src/` the table doesn't name, and a
-committed change to `pyproject.toml`'s `[project].dependencies` reach every section.
+accounts and models, the gate's own files, a path under `src/` the table doesn't name, a
+committed change to `pyproject.toml`'s `[project].dependencies`, and a `uv.lock` change to a
+version locked for the package's dependencies or theirs reach every section; a lock change to
+dev tools alone reaches none.
 
 ## How the tool picks instruments
 

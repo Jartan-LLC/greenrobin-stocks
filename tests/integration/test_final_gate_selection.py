@@ -86,6 +86,11 @@ def test_every_entry_of_the_package_is_in_the_table() -> None:
         ),
         pytest.param("tests/integration/final_gate/run.py", ORDER_SECTIONS, id="the-gate"),
         pytest.param("tests/integration/conftest.py", ORDER_SECTIONS, id="the-gate-conftest"),
+        pytest.param(
+            "tests/integration/cases/crypto_trading_api.py",
+            {API},
+            id="the-cases-the-api-section-loads-keys-with",
+        ),
         pytest.param("tests/integration/gate_products/x.py", {GateSection.PRODUCTS}, id="products"),
         pytest.param("docs/index.md", NO_SECTION, id="docs"),
         pytest.param("uv.lock", NO_SECTION, id="lock"),
@@ -108,11 +113,12 @@ def test_an_order_or_documents_path_leaves_the_refresh_check_out(path: str) -> N
     assert GateSection.SESSION not in choose([path], dependencies_changed=False)
 
 
+@pytest.mark.parametrize("path", ["pyproject.toml", "uv.lock"])
 @pytest.mark.parametrize(("changed", "sections"), [(True, ORDER_SECTIONS), (False, NO_SECTION)])
-def test_pyproject_reaches_every_section_only_with_its_dependencies_changed(
-    changed: bool, sections: set[GateSection]
+def test_pyproject_and_the_lock_reach_every_section_only_with_the_dependencies_changed(
+    path: str, changed: bool, sections: set[GateSection]
 ) -> None:
-    assert set(choose(["pyproject.toml"], dependencies_changed=changed)) == sections
+    assert set(choose([path], dependencies_changed=changed)) == sections
 
 
 def test_each_section_lists_the_paths_that_reach_it_in_order() -> None:
@@ -309,6 +315,59 @@ def test_pyproject_reaches_every_section_only_when_its_dependencies_changed(
     repository.commit("pyproject.toml", text=before)
     repository.git("tag", PASSED_TAG)
     repository.commit("pyproject.toml", text=after)
+
+    assert set(read_selection((), repository.runner()).chosen) == sections
+
+
+def lock(*, httpx2: str = "2.16.2", h11: str = "0.16.0", ruff: str = "0.15.0") -> str:
+    """A ``uv.lock`` whose package needs httpx2, which needs h11, and whose dev group has ruff."""
+    return f"""version = 1
+
+[[package]]
+name = "greenrobin-stocks"
+source = {{ editable = "." }}
+dependencies = [{{ name = "httpx2", extra = ["ws"] }}]
+
+[package.dev-dependencies]
+dev = [{{ name = "ruff" }}]
+
+[[package]]
+name = "httpx2"
+version = "{httpx2}"
+dependencies = [{{ name = "idna" }}]
+
+[package.optional-dependencies]
+ws = [{{ name = "h11" }}]
+
+[[package]]
+name = "idna"
+version = "3.10"
+
+[[package]]
+name = "h11"
+version = "{h11}"
+
+[[package]]
+name = "ruff"
+version = "{ruff}"
+"""
+
+
+@pytest.mark.parametrize(
+    ("after", "sections"),
+    [
+        pytest.param(lock(httpx2="2.17.0"), ORDER_SECTIONS, id="a-dependency"),
+        pytest.param(lock(h11="0.16.1"), ORDER_SECTIONS, id="a-dependency-of-an-extra"),
+        pytest.param(lock(ruff="0.15.1"), NO_SECTION, id="a-dev-tool"),
+        pytest.param("not toml [", ORDER_SECTIONS, id="unreadable"),
+    ],
+)
+def test_the_lock_reaches_every_section_only_when_a_runtime_version_changed(
+    repository: Repository, after: str, sections: set[GateSection]
+) -> None:
+    repository.commit("uv.lock", text=lock())
+    repository.git("tag", PASSED_TAG)
+    repository.commit("uv.lock", text=after)
 
     assert set(read_selection((), repository.runner()).chosen) == sections
 

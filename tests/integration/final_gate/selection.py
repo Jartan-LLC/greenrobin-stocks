@@ -26,8 +26,9 @@ import subprocess
 import tomllib
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from tests.integration.final_gate.steps import GateSection
 
@@ -46,6 +47,9 @@ _OPTION: Final = frozenset({GateSection.OPTION_ORDERS})
 _API: Final = frozenset({GateSection.CRYPTO_TRADING_API})
 _SRC: Final = "src/greenrobin_stocks/"
 PYPROJECT: Final = "pyproject.toml"
+UV_LOCK: Final = "uv.lock"
+PROJECT: Final = "greenrobin-stocks"
+"""The package's name in ``uv.lock``, whose locked dependencies the orders run on."""
 
 SECTIONS_BY_PATH: Final[tuple[tuple[str, frozenset[GateSection]], ...]] = (
     # The package's version and re-exports change every release and send nothing themselves.
@@ -80,6 +84,8 @@ SECTIONS_BY_PATH: Final[tuple[tuple[str, frozenset[GateSection]], ...]] = (
     ("tests/integration/conftest.py", ORDER_SECTIONS),
     ("tests/integration/live_login.py", ORDER_SECTIONS),
     ("tests/integration/report.py", ORDER_SECTIONS),
+    # The official API section loads the owner's keys with the live cases' loader.
+    ("tests/integration/cases/crypto_trading_api.py", _API),
     ("tests/integration/gate_products/", frozenset({GateSection.PRODUCTS})),
 )
 """Each path prefix and the sections a change under it reaches; a path ending in ``/`` is a
@@ -185,17 +191,17 @@ def choose(paths: Iterable[str], *, dependencies_changed: bool) -> dict[GateSect
     Args:
         paths: The changed paths, from the checkout's root.
         dependencies_changed: Whether ``pyproject.toml``'s ``[project].dependencies``
-            changed.
+            changed, or a version ``uv.lock`` locks for them or theirs.
 
     Returns:
         Each section a path reaches, with the paths that reach it in their order. A path
         no entry matches reaches every section when it is under ``src/`` and none
-        otherwise; ``pyproject.toml`` reaches every section only with its dependencies
-        changed.
+        otherwise; ``pyproject.toml`` and ``uv.lock`` reach every section only with the
+        dependencies changed.
     """
     chosen: dict[GateSection, list[str]] = {}
     for path in paths:
-        if path == PYPROJECT:
+        if path in {PYPROJECT, UV_LOCK}:
             reached = ORDER_SECTIONS if dependencies_changed else frozenset[GateSection]()
         else:
             found = sections_of(path)
@@ -224,6 +230,43 @@ def dependencies(text: str | None) -> object:
         return None
     project: object = parsed.get("project")
     return project.get("dependencies") if isinstance(project, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType] -- TOML tables are untyped
+
+
+def locked_runtime(text: str | None) -> object:
+    """Read the versions a ``uv.lock`` locks for the package's dependencies and theirs.
+
+    A dev tool's bump changes none of them, so it reaches no section; a bump of the HTTP stack
+    every order goes through does.
+
+    Args:
+        text: The file's text, or ``None`` when it couldn't be read.
+
+    Returns:
+        Each package the package needs, directly or through another, extras included, by name,
+        with its locked versions; ``None`` when the text is absent or not TOML.
+    """
+    if text is None:
+        return None
+    try:
+        parsed = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None
+    entries: dict[str, list[dict[str, Any]]] = {}
+    for package in parsed.get("package", []):
+        entries.setdefault(str(package.get("name")), []).append(package)
+    locked: dict[str, list[str]] = {}
+    needed = [PROJECT]
+    while needed:
+        name = needed.pop()
+        if name in locked:
+            continue
+        found = entries.get(name, [])
+        locked[name] = sorted(str(package.get("version")) for package in found)
+        for package in found:
+            extras = package.get("optional-dependencies", {}).values()
+            wanted = [*package.get("dependencies", []), *chain(*extras)]
+            needed.extend(str(dependency.get("name")) for dependency in wanted)
+    return locked
 
 
 def read_selection(only: Iterable[GateSection], git: Git = run_git) -> Selection:
@@ -321,11 +364,17 @@ def _changes(git: Git, base: str, head: str) -> dict[GateSection, str]:
 
 
 def _dependencies_changed(git: Git, base: str, head: str, paths: Sequence[str]) -> bool:
-    if PYPROJECT not in paths:
-        return False
-    before, after = (
-        dependencies(git(["show", f"{commit}:{PYPROJECT}"])) for commit in (base, head)
+    return any(
+        _changed(git, base, head, path, read)
+        for path, read in ((PYPROJECT, dependencies), (UV_LOCK, locked_runtime))
+        if path in paths
     )
+
+
+def _changed(
+    git: Git, base: str, head: str, path: str, read: Callable[[str | None], object]
+) -> bool:
+    before, after = (read(git(["show", f"{commit}:{path}"])) for commit in (base, head))
     # A side that can't be read, or has no dependencies list, counts as a change.
     return before is None or after is None or before != after
 
