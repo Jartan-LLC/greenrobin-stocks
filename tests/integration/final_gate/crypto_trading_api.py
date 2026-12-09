@@ -10,17 +10,17 @@ its stop at least one and a half times the ask, each cancelled at once; the cook
 ``trading.robinhood.com`` set during the section; and the owner's orders counted by state.
 
 Each order shows its request on its own approval screen and is sent only on the typed approval word,
-signed again right after it (``restamp_signed``), since the official API rejects a timestamp more
-than 30 seconds old (Robinhood's Crypto Trading API documentation,
-https://docs.robinhood.com/crypto/trading/); from that word on it counts as possibly open, until its
-cancel is read back. A refusal of the second order or of a stop-loss buy
-(``refusals.refuses_the_request``) is the answer its step asks for; one of the limit buy leaves its
-step's question open. An order that sent nothing, the library raising before its approval or its
-approved send never connecting, skips its step, which then keeps the passing tag in place. Any other
-failure after an order's request went out, a cancel that fails, or an order found in a state other
-than ``open`` before its cancel stops the run, the order listed still open. Step lines hold no key,
-signature, account number, order id or cookie value: a cancel's reply is named by its content type
-and its JSON keys, a cookie by its domain and name.
+signed again right after it through the library's public ``sign_crypto_api_request``
+(``restamp_signed``), since the official API rejects a timestamp more than 30 seconds old
+(Robinhood's Crypto Trading API documentation, https://docs.robinhood.com/crypto/trading/); from
+that word on it counts as possibly open, until its cancel is read back. A refusal of the second
+order or of a stop-loss buy (``refusals.refuses_the_request``) is the answer its step asks for; one
+of the limit buy leaves its step's question open. An order that sent nothing, the library raising
+before its approval or its approved send never connecting, skips its step, which then keeps the
+passing tag in place. Any other failure after an order's request went out, a cancel that fails, or
+an order found in a state other than ``open`` before its cancel stops the run, the order listed
+still open. Step lines hold no key, signature, account number, order id or cookie value: a cancel's
+reply is named by its content type and its JSON keys, a cookie by its domain and name.
 """
 
 import collections
@@ -40,12 +40,7 @@ from greenrobin_stocks import (
     CryptoApiTradingPair,
 )
 from greenrobin_stocks._core.clock import Clock
-from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysMissingError
-from greenrobin_stocks._crypto_trading_api.keys import CryptoApiKeys, CryptoTradingApiState
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDER_STATES, TIMES_IN_FORCE
-from greenrobin_stocks._crypto_trading_api.signed import _signed_headers
-from greenrobin_stocks._request import SigningInput
-from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Gate, window_approved
@@ -98,6 +93,8 @@ FILTERED_STATES: Final = ("open", "partially_filled")
 """The ``state`` filters read while the limit buy rests, in order."""
 APP_HOST: Final = "api.robinhood.com"
 """The app session's host: a cookie whose domain matches it would ride on its requests."""
+OFFICIAL_API_HOST: Final = "trading.robinhood.com"
+"""The official Crypto Trading API's host: only a signed request to it is restamped."""
 
 # As the run waits for its own cancels.
 _CANCEL_WAIT_SECONDS: Final = 60
@@ -113,34 +110,27 @@ _T = TypeVar("_T")
 _CookieKey = tuple[str, str, str]
 
 
-def restamp_signed(request: httpx2.Request, keys: CryptoApiKeys | None, now: float) -> None:
-    """Sign an official API request again at ``now``: its ``x-timestamp`` and ``x-signature``.
+def restamp_signed(request: httpx2.Request, client: Client) -> None:
+    """Sign an official API request again at the client's clock: its timestamp and signature.
 
-    The library's own signer signs the request's method, its path with the query as sent, and
-    its body bytes, with the client's keys; nothing else of the request changes. A request
-    without ``x-signature``, or to a host other than the official API's, is left as it is.
+    ``Client.sign_crypto_api_request`` signs the request's method, its raw path with the query as
+    sent, and its body bytes, with the client's keys; nothing else of the request changes. A built
+    request's raw path is already in httpx2's form, so the signature is the one the library's own
+    send would set at that moment. A request without ``x-signature``, or to another host, is left
+    as it is.
 
     Args:
         request: The request the gate holds, as the library built it.
-        keys: The client's keys.
-        now: The client's clock, read at the approval.
+        client: The run's client, holding the keys and the clock.
 
     Raises:
-        CryptoApiKeysMissingError: The request is signed and ``keys`` is ``None``.
+        CryptoApiKeysMissingError: The request is signed and the client holds no keys.
     """
-    if "x-signature" not in request.headers or request.url.host != SIGNED_PAGE_HOST:
+    if "x-signature" not in request.headers or request.url.host != OFFICIAL_API_HOST:
         return
-    if keys is None:
-        raise CryptoApiKeysMissingError
-    signing = SigningInput(
-        method=request.method,
-        path=request.url.raw_path.decode("ascii"),
-        body=request.content,
-        now=now,
+    signed = client.sign_crypto_api_request(
+        request.method, request.url.raw_path.decode("ascii"), body=request.content
     )
-    # The library has no public signing call, so this calls its private one: a rename under
-    # src/ fails pyright here.
-    signed = _signed_headers(keys, signing)
     for name in ("x-timestamp", "x-signature"):
         request.headers[name] = signed[name]
 
@@ -507,9 +497,7 @@ class CryptoTradingApiSection:
         return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
 
     def _restamp(self, request: httpx2.Request) -> None:
-        # With no public signing call, the client's keys and clock come from its private state.
-        state = self._client._state
-        restamp_signed(request, state.get(CryptoTradingApiState).keys, state.clock.now())
+        restamp_signed(request, self._client)
 
     def _check_open(self, step: Step, order: CryptoApiOrder) -> None:
         state = order.state or "no state"

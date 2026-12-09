@@ -1479,15 +1479,6 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "restamp_signed keeps `if keys is None:`",
-        "crypto_trading_api:restamp_signed",
-        "if keys is None:",
-        "if False:",
-        (
-            "test_final_gate_crypto_trading_api.py::test_a_restamp_that_fails_sends_nothing_and_lists_nothing_open",
-        ),
-    ),
-    Mutation(
         "run_deposit keeps `if isinstance(link, TransferSkip):`",
         "deposit:run_deposit",
         "if isinstance(link, TransferSkip):",
@@ -1520,7 +1511,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "if window.restamp is not None:",
         "if False:",
         (
-            "test_final_gate_crypto_trading_api.py::test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_byte_for_byte",
+            "test_final_gate_crypto_trading_api.py::test_with_the_clock_unmoved_a_restamp_signs_through_the_public_method_what_the_library_built",
             "test_final_gate_crypto_trading_api.py::test_each_order_carries_the_time_it_was_approved_and_a_signature_that_verifies",
             "test_final_gate_crypto_trading_api.py::test_a_restamp_that_fails_sends_nothing_and_lists_nothing_open",
         ),
@@ -2233,9 +2224,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "restamp_signed keeps `or request.url.host != SIGNED_PAGE_HOST`",
+        "restamp_signed keeps `or request.url.host != OFFICIAL_API_HOST`",
         "crypto_trading_api:restamp_signed",
-        " or request.url.host != SIGNED_PAGE_HOST",
+        " or request.url.host != OFFICIAL_API_HOST",
         "",
         (
             "test_final_gate_crypto_trading_api.py::test_a_restamp_leaves_a_request_it_didnt_sign_unchanged[another-host]",

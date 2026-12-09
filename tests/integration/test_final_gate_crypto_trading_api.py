@@ -11,33 +11,29 @@ are built, so the client's handler goes through it.
 import base64
 import dataclasses
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 import httpx2
 import pytest
 from nacl.signing import SigningKey
 
+from greenrobin_stocks import Client
 from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
-from greenrobin_stocks._crypto_trading_api.keys import (
-    CryptoApiKeys,
-    CryptoTradingApiState,
-    build_keys,
-)
+from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH, PLACEMENT_PATH
 from greenrobin_stocks._crypto_trading_api.reads import (
     ACCOUNT_PATH,
     BEST_BID_ASK_PATH,
     TRADING_PAIRS_PATH,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, _signed_headers
-from greenrobin_stocks._request import SigningInput
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
-from tests.integration.final_gate import crypto_trading_api as section
+from tests.harness import FakeClock, build_client
 from tests.integration.final_gate.command import launch
 from tests.integration.final_gate.crypto_trading_api import restamp_signed
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -946,16 +942,31 @@ def verifies(request: httpx2.Request) -> bool:
     return True
 
 
-KEYS = build_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+KeyedClient = Callable[[FakeClock], Client]
+"""Builds a client holding the made-up keys, on the clock given."""
 
 
-def signed_request(now: float) -> tuple[httpx2.Request, dict[str, str]]:
-    """An order POST signed by the library's own signer at ``now``, and the headers it gave."""
+@pytest.fixture
+def keyed_client(http: HttpMock) -> Iterator[KeyedClient]:
+    built: list[Client] = []
+
+    def make(clock: FakeClock) -> Client:
+        client = build_client(Client, handler=http.handle, clock=clock)
+        client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+        built.append(client)
+        return client
+
+    yield make
+    for client in built:
+        cast("httpx2.Client", client._state.http).close()
+
+
+def signed_request(client: Client) -> tuple[httpx2.Request, dict[str, str]]:
+    """An order POST signed through the client's public signing method, and the headers it gave."""
     request = httpx2.Request("POST", ORDERS_URL, json={"symbol": SYMBOL, "side": "buy"})
-    signing = SigningInput(
-        method="POST", path=request.url.raw_path.decode("ascii"), body=request.content, now=now
+    headers = client.sign_crypto_api_request(
+        request.method, request.url.raw_path.decode("ascii"), body=request.content
     )
-    headers = dict(_signed_headers(KEYS, signing))
     request.headers.update(headers)
     return request, headers
 
@@ -964,11 +975,10 @@ SIGNED = ("x-api-key", "x-timestamp", "x-signature")
 """The headers the library's signer sets."""
 
 
-# A canary for the library's signer, not the gate: the restamp rebuilds its private signing
-# input (``SigningInput`` for ``_signed_headers``), so a change to what the library signs
-# fails here.
+# The restamp signs through the library's public signing method, so a change to what that
+# method signs, or to what the library builds, fails here.
 @pytest.mark.usefixtures("api")
-def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_byte_for_byte(
+def test_with_the_clock_unmoved_a_restamp_signs_through_the_public_method_what_the_library_built(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
@@ -992,14 +1002,15 @@ def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_by
         check(request)
 
     monkeypatch.setattr(setup.gate, "check", recording)
-    # AND every signing input the restamp hands the library's signer
-    inputs: list[SigningInput] = []
+    # AND every method, path and body the restamp hands the client's public signing method
+    inputs: list[tuple[str, str, bytes | str]] = []
+    sign = setup.client.sign_crypto_api_request
 
-    def spying(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, str]:
-        inputs.append(signing)
-        return _signed_headers(keys, signing)
+    def spying(method: str, path: str, *, body: bytes | str = b"") -> dict[str, str]:
+        inputs.append((method, path, body))
+        return sign(method, path, body=body)
 
-    monkeypatch.setattr(section, "_signed_headers", spying)
+    monkeypatch.setattr(setup.client, "sign_crypto_api_request", spying)
     arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
 
     code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
@@ -1008,7 +1019,7 @@ def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_by
     sent = order_posts(http)
     assert len(built) == len(inputs) == len(sent) > 0
     for (method, path, body, headers), signing, request in zip(built, inputs, sent, strict=True):
-        assert (signing.method, signing.path, signing.body) == (method, path, body)
+        assert signing == (method, path, body)
         assert (request.method, request.url.raw_path.decode("ascii"), request.content) == (
             method,
             path,
@@ -1018,10 +1029,15 @@ def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_by
     assert code == 0
 
 
-def test_a_restamp_later_carries_the_later_time_and_a_signature_that_verifies() -> None:
-    request, signed = signed_request(1_700_000_000.0)
+def test_a_restamp_later_carries_the_later_time_and_a_signature_that_verifies(
+    keyed_client: KeyedClient,
+) -> None:
+    clock = FakeClock(1_700_000_000.0)
+    client = keyed_client(clock)
+    request, signed = signed_request(client)
+    clock.sleep(60)
 
-    restamp_signed(request, KEYS, 1_700_000_060.0)
+    restamp_signed(request, client)
 
     assert request.headers["x-timestamp"] == "1700000060"
     assert request.headers["x-api-key"] == signed["x-api-key"]
@@ -1033,18 +1049,21 @@ def test_a_restamp_later_carries_the_later_time_and_a_signature_that_verifies() 
     "request_",
     [
         pytest.param(httpx2.Request("POST", ORDERS_URL, json={}), id="unsigned"),
+        # A path the signing method takes, so only the host keeps it unsigned
         pytest.param(
             httpx2.Request(
-                "POST", "https://api.robinhood.com/orders/", headers={"x-signature": "a"}
+                "POST", f"https://api.robinhood.com{PLACEMENT_PATH}", headers={"x-signature": "a"}
             ),
             id="another-host",
         ),
     ],
 )
-def test_a_restamp_leaves_a_request_it_didnt_sign_unchanged(request_: httpx2.Request) -> None:
+def test_a_restamp_leaves_a_request_it_didnt_sign_unchanged(
+    keyed_client: KeyedClient, request_: httpx2.Request
+) -> None:
     before = dict(request_.headers)
 
-    restamp_signed(request_, KEYS, 1_700_000_060.0)
+    restamp_signed(request_, keyed_client(FakeClock()))
 
     assert dict(request_.headers) == before
 
