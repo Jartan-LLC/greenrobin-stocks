@@ -110,7 +110,8 @@ class OfficialApi:
     answers) or ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs
     of the URLs it holds. ``placed_state`` is the state a placed order is answered in, unless
     ``placed_states`` gives the next orders' states in turn; ``cancel_takes`` says whether a
-    cancel leaves the order cancelled; ``bid`` is the quote's bid.
+    cancel leaves the order cancelled, and ``cancel_fill`` the quantity it shows filled; ``bid``
+    is the quote's bid.
     """
 
     http: HttpMock
@@ -129,6 +130,7 @@ class OfficialApi:
     placed_state: str = "open"
     placed_states: list[str] = field(default_factory=list[str])
     cancel_takes: bool = True
+    cancel_fill: str | None = None
     bid: str = BID
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
@@ -231,6 +233,8 @@ class OfficialApi:
         cancelled = self.orders[order_id]
         if self.cancel_takes:
             cancelled["state"] = "canceled"
+        if self.cancel_fill is not None:
+            cancelled["filled_asset_quantity"] = self.cancel_fill
         if self.cancel_reply == "text":
             sentence = f"Cancel request has been submitted for order {order_id}"
             self._reply(request, "text/plain", body=sentence)
@@ -1184,6 +1188,32 @@ def test_each_order_answered_in_a_state_other_than_open_stops_with_it_still_open
 
     assert ran.outside[-2:] == [f"stopped at {step}: pending when placed", f"still open: {left}"]
     assert ran.code == FAILED_EXIT
+
+
+def test_a_cancelled_order_that_part_filled_stops_as_a_round_trip_unfinished(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    # GIVEN the resting limit buy reading cancelled after its cancel, with a quantity filled
+    api.cancel_fill = "0.00000001"
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: canceled after a partial fill",
+        f"round trip unfinished: {LIMIT}",
+    ]
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_cancelled_order_with_nothing_filled_is_cancelled_cleanly(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    api.cancel_fill = "0"
+
+    ran = run_section()
+
+    assert ran.outcome(CANCEL) == TEXT_REPLY
+    assert ran.code == 0
 
 
 def test_a_cancel_the_order_never_shows_stops_when_its_wait_ends_with_the_order_open(

@@ -2301,6 +2301,16 @@ MUTATIONS: tuple[Mutation, ...] = (
             "test_final_gate_spreads.py::test_a_filled_quantity_outranks_the_state_word_and_stops_the_run[filled]",
         ),
     ),
+    Mutation(
+        "CryptoTradingApiSection._cancel keeps `if filled is not None and filled > 0:`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "if filled is not None and filled > 0:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::"
+            "test_a_cancelled_order_that_part_filled_stops_as_a_round_trip_unfinished",
+        ),
+    ),
 )
 
 INVENTORY: Final[tuple[str, ...]] = (
@@ -2590,6 +2600,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "reads, parses or finds what a check then takes; a failed read skips the step or "
         "stops the run, and no read moves money"
     ): (
+        "crypto_trading_api:CryptoTradingApiSection._read",
         "bank_link:linked_account_number",
         "bank_link:sent",
         "crypto:_terms",

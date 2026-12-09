@@ -470,7 +470,8 @@ only when no order of the run is still open and every round trip is sold back.
     approval screen shows the POST and its body, and says the order rests until the `crypto
     API cancel` step cancels it. The order counts as still open from the approval until the
     cancel reads it back cancelled. One answered or read back filled stops the run as a round
-    trip unfinished, to sell back; partly filled, it is listed both ways.
+    trip unfinished, to sell back; partly filled, it is listed both ways; and one its cancel
+    reads back cancelled with a quantity filled stops the run as a round trip unfinished.
   - Session: none.
   - Expected answer: `crypto API limit buy: resting, time in force answered: <word>` (`none`
     when the answer gives none). A refusal prints its reason line and leaves the step's

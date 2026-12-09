@@ -548,21 +548,30 @@ class CryptoTradingApiSection:
         attempt(cancel, lambda exc: self._run.stop(step, f"cancel {error_kind(exc)}"))
         shape = reply_shape(replies[-1] if replies else None)
         deadline = self._clock.now() + _CANCEL_WAIT_SECONDS
-        while (state := self._state_of(step, order_id)) == _OPEN:
+        order = self._read(step, order_id)
+        while order.state == _OPEN:
             if self._clock.now() >= deadline:
                 self._run.stop(step, f"{_OPEN} when its wait ended")
             self._clock.sleep(POLL_SECONDS)
+            order = self._read(step, order_id)
+        state = order.state or "no state"
         if state != _CANCELLED:
             self._stop_on_state(step, opened, state, f"{state} after its cancel")
+        # A cancel ends an order that may have filled in part first: what filled was bought.
+        filled = order.filled_asset_quantity
+        if filled is not None and filled > 0:
+            self._stop_on_state(step, opened, _FILLED, f"{_CANCELLED} after a partial fill")
         self._run.ledger.still_open.remove(opened.name)
         return shape
 
     def _state_of(self, step: Step, order_id: str) -> str:
-        order = attempt(
+        return self._read(step, order_id).state or "no state"
+
+    def _read(self, step: Step, order_id: str) -> CryptoApiOrder:
+        return attempt(
             lambda: self._client.get_crypto_api_order_info(order_id),
             lambda exc: self._run.stop(step, error_kind(exc)),
         )
-        return order.state or "no state"
 
     @contextmanager
     def _replies(self, replies: list[httpx2.Response]) -> Generator[None, None, None]:
