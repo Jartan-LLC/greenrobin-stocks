@@ -43,6 +43,7 @@ from tests.integration.final_gate.safeguards import (
     most_option,
     option_price,
     order_state,
+    required_id,
     session_open,
     settled_cash,
     step_price,
@@ -602,6 +603,13 @@ def test_fitting_lot_none_fits() -> None:
 )
 def test_order_state_kinds(state: str | None, filled: str | None, expected: OrderState) -> None:
     assert order_state(state, None if filled is None else D(filled)) is expected
+
+
+@pytest.mark.parametrize("missing", [None, ""])
+def test_an_order_id_the_run_checked_must_be_there(missing: str | None) -> None:
+    # A missing id would leave nothing to cancel by: the run stops on the tool's own error
+    with pytest.raises(RuntimeError, match="order id"):
+        required_id(missing)
 
 
 @pytest.mark.parametrize(

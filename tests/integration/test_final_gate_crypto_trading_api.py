@@ -107,7 +107,7 @@ class OfficialApi:
     ``"first"`` (the first order again). ``cancel_reply`` is ``"text"`` (a ``text/plain``
     sentence), ``"empty"``, ``"json"`` (the order), ``"string"`` (a JSON string, as v2
     answers) or ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs
-    of the URLs it holds.
+    of the URLs it holds. ``placed_state`` is the state a placed order is answered in.
     """
 
     http: HttpMock
@@ -123,6 +123,7 @@ class OfficialApi:
     )
     cookie: str | None = None
     buying_power: str = "100.00"
+    placed_state: str = "open"
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
     orders: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
@@ -211,7 +212,7 @@ class OfficialApi:
             "client_order_id": body["client_order_id"],
             "side": body["side"],
             "type": kind,
-            "state": "open",
+            "state": self.placed_state,
             f"{kind}_order_config": config,
         }
         self.orders[order_id] = placed
@@ -1080,6 +1081,18 @@ def by_id(request: httpx2.Request) -> bool:
     """Whether ``request`` reads one order by its id."""
     url = str(request.url).split("?", 1)[0]
     return request.method == "GET" and url.startswith(ORDERS_URL) and url != ORDERS_URL
+
+
+@pytest.mark.parametrize("state", ["pending", "filled"])
+def test_an_order_answered_in_a_state_other_than_open_stops_with_it_still_open(
+    run_section: RunSection, api: OfficialApi, state: str
+) -> None:
+    api.placed_state = state
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [f"stopped at {LIMIT}: {state} when placed", f"still open: {LIMIT}"]
+    assert ran.code == FAILED_EXIT
 
 
 def test_an_order_found_pending_before_its_cancel_stops_with_the_limit_buy_still_open(
