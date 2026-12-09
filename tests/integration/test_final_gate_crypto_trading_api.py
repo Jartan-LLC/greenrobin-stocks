@@ -1083,15 +1083,27 @@ def by_id(request: httpx2.Request) -> bool:
     return request.method == "GET" and url.startswith(ORDERS_URL) and url != ORDERS_URL
 
 
-@pytest.mark.parametrize("state", ["pending", "filled"])
-def test_an_order_answered_in_a_state_other_than_open_stops_with_it_still_open(
-    run_section: RunSection, api: OfficialApi, state: str
+@pytest.mark.parametrize(
+    ("state", "left"),
+    [
+        pytest.param("pending", [f"still open: {LIMIT}"], id="pending"),
+        # A fill is bought crypto to sell back, as the run sheet says
+        pytest.param("filled", [f"round trip unfinished: {LIMIT}"], id="filled"),
+        pytest.param(
+            "partially_filled",
+            [f"still open: {LIMIT}", f"round trip unfinished: {LIMIT}"],
+            id="partially-filled",
+        ),
+    ],
+)
+def test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves(
+    run_section: RunSection, api: OfficialApi, state: str, left: list[str]
 ) -> None:
     api.placed_state = state
 
     ran = run_section()
 
-    assert ran.outside[-2:] == [f"stopped at {LIMIT}: {state} when placed", f"still open: {LIMIT}"]
+    assert ran.outside[-1 - len(left) :] == [f"stopped at {LIMIT}: {state} when placed", *left]
     assert ran.code == FAILED_EXIT
 
 
@@ -1133,8 +1145,31 @@ def test_an_order_found_filled_after_its_cancel_stops_at_the_cancel(
 
     ran = run_section()
 
-    assert f"stopped at {CANCEL}: filled after its cancel" in ran.outside
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: filled after its cancel",
+        f"round trip unfinished: {LIMIT}",
+    ]
     assert ran.code == FAILED_EXIT
+
+
+def test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the resting limit buy reading `filled` once the cancel step reads it by id
+    def filled(request: httpx2.Request) -> None:
+        if by_id(request):
+            for order in api.placed:
+                order["state"] = "filled"
+
+    answer_first(http, api, monkeypatch, filled)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: filled before its cancel",
+        f"round trip unfinished: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
 
 
 @pytest.mark.usefixtures("api")

@@ -102,6 +102,9 @@ APP_HOST: Final = "api.robinhood.com"
 _CANCEL_WAIT_SECONDS: Final = 60
 _OPEN: Final = "open"
 _CANCELLED: Final = "canceled"
+_FILLED: Final = "filled"
+_BOUGHT: Final = frozenset({_FILLED, "partially_filled"})
+"""The states in which the order bought crypto, a round trip to sell back."""
 
 _T = TypeVar("_T")
 _CookieKey = tuple[str, str, str]
@@ -499,8 +502,18 @@ class CryptoTradingApiSection:
         restamp_signed(request, state.get(CryptoTradingApiState).keys, state.clock.now())
 
     def _check_open(self, step: Step, order: CryptoApiOrder) -> None:
-        if order.state != _OPEN:
-            self._run.stop(step, f"{order.state or 'no state'} when placed")
+        state = order.state or "no state"
+        if state != _OPEN:
+            self._stop_on_state(step, step, state, f"{state} when placed")
+
+    def _stop_on_state(self, step: Step, opened: Step, state: str, cause: str) -> NoReturn:
+        """Stop the run at ``step``; an order ``opened`` placed that bought is a round trip
+        unfinished, and one wholly filled is no longer open."""
+        if state in _BOUGHT:
+            self._run.ledger.unfinished.add(opened.name)
+        if state == _FILLED:
+            self._run.ledger.still_open.remove(opened.name)
+        self._run.stop(step, cause)
 
     def _id(self, order: CryptoApiOrder) -> str:
         # The library refuses an answer without an id, so a placed order has one.
@@ -513,11 +526,12 @@ class CryptoTradingApiSection:
     def _cancel(self, step: Step, opened: Step, order_id: str) -> str:
         """Cancel the order ``opened`` placed, wait for it to read back cancelled, name the reply.
 
-        A failure stops the run at ``step``, ``opened`` still listed open.
+        A failure stops the run at ``step``, ``opened`` still listed open, or as a round trip
+        unfinished once it bought.
         """
         state = self._state_of(step, order_id)
         if state != _OPEN:
-            self._run.stop(step, f"{state} before its cancel")
+            self._stop_on_state(step, opened, state, f"{state} before its cancel")
         replies: list[httpx2.Response] = []
 
         def cancel() -> None:
@@ -532,7 +546,7 @@ class CryptoTradingApiSection:
                 self._run.stop(step, f"{_OPEN} when its wait ended")
             self._clock.sleep(POLL_SECONDS)
         if state != _CANCELLED:
-            self._run.stop(step, f"{state} after its cancel")
+            self._stop_on_state(step, opened, state, f"{state} after its cancel")
         self._run.ledger.still_open.remove(opened.name)
         return shape
 

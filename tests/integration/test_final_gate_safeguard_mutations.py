@@ -905,10 +905,11 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "an official API order is open when placed",
         "crypto_trading_api:CryptoTradingApiSection._check_open",
-        "if order.state != _OPEN:",
+        "if state != _OPEN:",
         "if False:",
         (
-            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_with_it_still_open[filled]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[pending]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
         ),
     ),
     Mutation(
