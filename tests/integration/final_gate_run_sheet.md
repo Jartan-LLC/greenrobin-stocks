@@ -1034,16 +1034,21 @@ safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
    - `still open: watchlist create` (and `watchlist duplicate create`) names a temporary list,
      not an order: delete each list named `final gate check <time>`, or that name followed by
      `renamed`.
-2. After any deposit or withdrawal line other than `raised before sending`, `declined`, a skip,
-   or a `rejected` line on a refusal check's row (the one without `(default account)` in its
-   name, on a gate account other than the default) and the stop after it (nothing was sent
-   there), read the bank transfers in the app before any new transfer: the transfer may have
-   been made. After `sent, account matches` too, check in the app which account the money moved
-   in: that line shows only that Robinhood's record names the account, not which account the
-   money moved through. After any internal transfer line other than `sent, read back, state completed`,
-   `declined` or a skip, `declined after pre_create` included, read the app's transfer history
-   the same way. A stop line followed by `money may have moved: <steps>` names transfers you
-   approved whose step line never came, such as after a Ctrl-C: read their histories too.
+2. Before any new transfer, read the app's transfer history after every transfer line except
+   these:
+   - A deposit or withdrawal line `raised before sending`, `declined` or a skip: nothing was
+     sent.
+   - A `rejected` line on a refusal check's row, and the stop after it: nothing was sent. That
+     row is the one without `(default account)` in its name, on a gate account other than the
+     default.
+   - An internal transfer line `sent, read back, state completed`, `declined` or a skip.
+     `declined after pre_create` is not one of these.
+
+   After any other transfer line the transfer may have been made. After `sent, account matches`,
+   also check in the app which account the money moved in: the line shows only that Robinhood's
+   record names the account, not which account the money moved through. A stop line followed by
+   `money may have moved: <steps>` names transfers you approved whose step line never came, such
+   as after a Ctrl-C: read their histories too.
 3. Re-run only once everything is unwound. On a re-run after a transfer was sent, decline its
    screen or leave the transfers out with `--only`. For a bank transfer on a gate account other
    than the default, declining its refusal check skips its `(default account)` row too.

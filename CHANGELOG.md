@@ -325,10 +325,11 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `account_number` name the default account, where the request named none. After reading the
   account listing, and before the transfer is sent, a transfer raises `ValueError` for an IRA, an
   account whose type Robinhood doesn't send, or a number the listing doesn't hold, and
-  `DefaultAccountError` when the listing has no single default, with or without
-  `account_number`. Given an `account_number`, a transfer raises `ValueError` before it is sent
-  unless the number names the default account. In four live $1 bank transfers, two of them naming
-  another account, Robinhood recorded all four against the default account. Whether the money
+  `DefaultAccountError` when the listing has no single default, given an `account_number` too
+  once the number passes those checks. Given an `account_number`, a transfer raises `ValueError`
+  before it is sent unless the number names the default account. In four live $1 bank transfers
+  on 2026-12-01 and 2026-12-08, two of them naming another account, Robinhood recorded all four
+  against the default account. Whether the money
   moves through the default account or through the account the bank link belongs to, an IRA
   included, isn't verified ([limitations]).
 - Breaking: the methods that act on the login's crypto account raise

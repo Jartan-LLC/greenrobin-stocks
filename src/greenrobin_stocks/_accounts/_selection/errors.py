@@ -33,9 +33,11 @@ class DefaultAccountError(GreenrobinStocksError):
     account.
 
     A bank deposit or withdrawal is the exception: it can only use the default account, so it
-    raises this whether or not ``account_number`` is given, and adds a note that no transfer
-    can be made until the listing has a single default account. Passing ``account_number``
-    doesn't help.
+    raises this given ``account_number`` too, and adds a note that no transfer can be made until
+    the listing has a single default account. Passing ``account_number`` doesn't help. A given
+    number is checked against the listing first: one the listing doesn't hold, one matching two
+    listed numbers only when letter case is ignored, or one naming an IRA or an untyped account
+    raises ``ValueError`` instead, as every number does when no account is listed.
 
     Example:
         >>> from greenrobin_stocks import DefaultAccountError

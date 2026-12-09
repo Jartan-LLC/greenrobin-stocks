@@ -349,8 +349,8 @@ class _Run:
         self._sections = arguments.selection.sections
         self._at = ACCOUNT_READS.name
         self._reached = 0
-        # The row a section runs of the step reached, on its own, such as a bank transfer's on
-        # the default account: a stop there is a stop at that row.
+        # The row the run is at: the step reached, or a row a section runs of it on its own,
+        # such as a bank transfer's on the default account, so a stop there is a stop at that row.
         self._row: Step | None = None
         self._stopped = False
         self._account: AccountRead | None = None
@@ -426,9 +426,8 @@ class _Run:
         recorded = {step for step, _ in self._desk.ledger.outcomes}
         # A step the run stopped at, with no line of its own or one written without an
         # outcome, didn't run to an answer.
-        at = self._row or (STEPS[self._reached - 1] if self._reached else None)
-        if self._stopped and at is not None and at not in recorded:
-            unrun.append(at)
+        if self._stopped and self._row is not None and self._row not in recorded:
+            unrun.append(self._row)
         unrun += STEPS[self._reached :]
         chosen = self._arguments.selection.chosen
         return tuple(step.name for step in unrun if GATE_SECTIONS[step.section] in chosen)
@@ -488,7 +487,7 @@ class _Run:
         )
         for index, step in enumerate(STEPS):
             self._reached = index + 1
-            self._row = None
+            self._row = step
             if step is ACCOUNT_READS or GATE_SECTIONS[step.section] not in self._sections:
                 continue
             self._at = step.name

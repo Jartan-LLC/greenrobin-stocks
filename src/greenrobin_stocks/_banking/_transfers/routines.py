@@ -89,8 +89,10 @@ def check_transfer_account(state: ClientState, account_number: str | None) -> Ro
         The account's number in the listing's spelling.
 
     Raises:
-        DefaultAccountError: The listing gives no single default, with or without
-            ``account_number``; it carries ``DEFAULT_NOTE``.
+        DefaultAccountError: The listing gives no single default; it carries
+            ``DEFAULT_NOTE``. Given ``account_number``, only once the number has passed the
+            ``ValueError`` checks for an unlisted number, a letter-case match, an IRA and an
+            untyped account, which run first.
         ValueError: The number isn't listed, or matches two listed spellings only when letter
             case is ignored, or the account is an IRA or of no type, or the number names an
             account other than the default.

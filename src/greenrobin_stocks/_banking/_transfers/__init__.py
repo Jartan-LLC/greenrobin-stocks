@@ -76,9 +76,12 @@ class SyncMethods(SyncCore):
                 ``account_number``, when the default account is an IRA or Robinhood didn't
                 send its type; only the listing was read.
             DefaultAccountError: Robinhood lists no account, or lists several and marks none
-                or several as the default, with or without ``account_number``: no transfer can
-                be made until the listing has a single default account; only the listing was
-                read.
+                or several as the default: no transfer can be made until the listing has a
+                single default account; only the listing was read. Given ``account_number``,
+                the number is checked against the listing first: one the listing doesn't hold,
+                one matching two listed numbers only when letter case is ignored, or one
+                naming an IRA or an account whose type Robinhood didn't send raises
+                ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
@@ -159,9 +162,12 @@ class SyncMethods(SyncCore):
                 ``account_number``, when the default account is an IRA or Robinhood didn't
                 send its type; only the listing was read.
             DefaultAccountError: Robinhood lists no account, or lists several and marks none
-                or several as the default, with or without ``account_number``: no transfer can
-                be made until the listing has a single default account; only the listing was
-                read.
+                or several as the default: no transfer can be made until the listing has a
+                single default account; only the listing was read. Given ``account_number``,
+                the number is checked against the listing first: one the listing doesn't hold,
+                one matching two listed numbers only when letter case is ignored, or one
+                naming an IRA or an account whose type Robinhood didn't send raises
+                ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
@@ -280,9 +286,12 @@ class AsyncMethods(AsyncCore):
                 ``account_number``, when the default account is an IRA or Robinhood didn't
                 send its type; only the listing was read.
             DefaultAccountError: Robinhood lists no account, or lists several and marks none
-                or several as the default, with or without ``account_number``: no transfer can
-                be made until the listing has a single default account; only the listing was
-                read.
+                or several as the default: no transfer can be made until the listing has a
+                single default account; only the listing was read. Given ``account_number``,
+                the number is checked against the listing first: one the listing doesn't hold,
+                one matching two listed numbers only when letter case is ignored, or one
+                naming an IRA or an account whose type Robinhood didn't send raises
+                ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
@@ -363,9 +372,12 @@ class AsyncMethods(AsyncCore):
                 ``account_number``, when the default account is an IRA or Robinhood didn't
                 send its type; only the listing was read.
             DefaultAccountError: Robinhood lists no account, or lists several and marks none
-                or several as the default, with or without ``account_number``: no transfer can
-                be made until the listing has a single default account; only the listing was
-                read.
+                or several as the default: no transfer can be made until the listing has a
+                single default account; only the listing was read. Given ``account_number``,
+                the number is checked against the listing first: one the listing doesn't hold,
+                one matching two listed numbers only when letter case is ignored, or one
+                naming an IRA or an account whose type Robinhood didn't send raises
+                ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
