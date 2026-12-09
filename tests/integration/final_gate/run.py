@@ -46,6 +46,7 @@ from greenrobin_stocks import (
     FullLoginRequiredError,
     OptionInstrument,
     OptionOrder,
+    OptionTickSchedule,
     StockInstrument,
     StockPosition,
     TaxLot,
@@ -65,7 +66,11 @@ from tests.integration.final_gate.confirmation import (
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSection
 from tests.integration.final_gate.gate import Gate
-from tests.integration.final_gate.internal_transfer import SecondAccount, second_account
+from tests.integration.final_gate.internal_transfer import (
+    NO_SINGLE_DEFAULT,
+    SecondAccount,
+    second_account,
+)
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.orders import (
     CANCEL_WAIT_SECONDS,
@@ -421,9 +426,9 @@ class _Run:
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
         }
         desk = self._desk
-        self._transfers = TransferSection(desk, client=client, gate=gate, clock=clock)
-        self._spreads = SpreadSection(desk, client=client, clock=clock)
-        self._runners.update(self._spreads.runners())
+        self._second: SecondAccount | TransferSkip = TransferSkip(NO_SINGLE_DEFAULT)
+        self._spread_legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
+        self._multilegs: dict[SpreadLegs, OptionTickSchedule | None] = {}
         crypto = CryptoSection(desk, client=client, gate=gate, pair=self._pair)
         self._runners.update(crypto.runners())
         api = CryptoTradingApiSection(desk, client=client, gate=gate, clock=clock, pair=self._pair)
@@ -500,6 +505,14 @@ class _Run:
         return tuple(step.name for step in unrun if GATE_SECTIONS[step.section] in chosen)
 
     def _run_steps(self) -> None:
+        desk, client, clock = self._desk, self._client, self._clock
+        spreads = SpreadSection(
+            desk, client=client, clock=clock, legs=self._spread_legs, multilegs=self._multilegs
+        )
+        runners = {**self._runners, **spreads.runners()}
+        transfers = TransferSection(
+            desk, client=client, gate=self._gate, clock=clock, to=self._second
+        )
         for index, step in enumerate(STEPS):
             self._reached = index + 1
             if step is ACCOUNT_READS or GATE_SECTIONS[step.section] not in self._sections:
@@ -507,9 +520,9 @@ class _Run:
             self._at = step.name
             if step.section is Section.PRODUCT:
                 self._run_products(step)
-            elif self._transfers.runs(step):
-                self._transfers.run_step(step)
-            elif not self._run_step(step, self._runners[step]):
+            elif transfers.runs(step):
+                transfers.run_step(step)
+            elif not self._run_step(step, runners[step]):
                 return
 
     def _run_step(self, step: Step, runner: Callable[[Step], Outcome]) -> bool:
@@ -562,7 +575,7 @@ class _Run:
             number=number, type_=account.type, level=self._level, others=self._others
         )
         self._accounts = accounts
-        self._transfers.second = second_account(accounts, number)
+        self._second = second_account(accounts, number)
         self._trips_allowed = stock_round_trips_allowed(account.type, count)
         level = self._level or NO_OPTIONS_LEVEL
         return step_line(name, f"{account.type}, {level}, {count} day trades")
@@ -587,7 +600,7 @@ class _Run:
         bank transfers read. With one, a failed read stops the run, since the count can't be
         made, and so do :data:`INTERNAL_TRANSFERS_A_DAY` made today.
         """
-        if not isinstance(self._transfers.second, SecondAccount):
+        if not isinstance(self._second, SecondAccount):
             return
         if isinstance(history, _HistoryNotRead):
             raise Stop(ACCOUNT_READS.name, error_kind(history.error))
@@ -653,18 +666,18 @@ class _Run:
             spread = unusable(SPREAD_ROLE, NO_XSP_OPTION)
         else:
             spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
-        self._spreads.set_legs(SpreadLegs.XSP, self._xsp_pick, spread)
+        self._spread_legs[SpreadLegs.XSP] = (self._xsp_pick, spread)
         if spread.value is not None:
             multileg = chain_multileg(self._client, XSP_SYMBOL)
-            self._spreads.set_multileg(SpreadLegs.XSP, multileg)
+            self._multilegs[SpreadLegs.XSP] = multileg
         return spread
 
     def _pick_spx(self, today: datetime.date) -> list[Pick]:
         legs = pick_spx_legs(self._client, SPX_ROLES, SCHEDULE_ROLES, today)
-        self._spreads.set_legs(SpreadLegs.SPX, *legs.pair)
-        self._spreads.set_legs(SpreadLegs.SCHEDULE, *legs.schedule)
-        self._spreads.set_multileg(SpreadLegs.SPX, legs.multileg)
-        self._spreads.set_multileg(SpreadLegs.SCHEDULE, legs.multileg)
+        self._spread_legs[SpreadLegs.SPX] = legs.pair
+        self._spread_legs[SpreadLegs.SCHEDULE] = legs.schedule
+        self._multilegs[SpreadLegs.SPX] = legs.multileg
+        self._multilegs[SpreadLegs.SCHEDULE] = legs.multileg
         return [*legs.pair, *legs.schedule]
 
     @staticmethod
@@ -707,7 +720,7 @@ class _Run:
         )
 
     def _internal_to(self) -> str:
-        found = self._transfers.second
+        found = self._second
         return f"none ({found.reason})" if isinstance(found, TransferSkip) else found.described
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:

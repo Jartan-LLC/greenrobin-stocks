@@ -16,7 +16,6 @@ from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.internal_transfer import (
-    NO_SINGLE_DEFAULT,
     SecondAccount,
     run_internal_transfer,
 )
@@ -71,27 +70,32 @@ class TransferRun(Protocol):
 class TransferSection:
     """The transfer steps, and the ones whose money may have moved."""
 
-    def __init__(self, run: TransferRun, *, client: Client, gate: Gate, clock: Clock) -> None:
-        """Build the section; the run sets :attr:`second` once it has read the listing.
+    def __init__(
+        self,
+        run: TransferRun,
+        *,
+        client: Client,
+        gate: Gate,
+        clock: Clock,
+        to: SecondAccount | TransferSkip,
+    ) -> None:
+        """Build the section once the run has read the listing.
 
         Args:
             run: The run's safeguards and records.
             client: The run's client, every non-GET request through ``gate``.
             gate: The approval gate.
             clock: The run's clock, for a read-back's wait.
+            to: The account the internal transfer sends to, or why none.
         """
         self._run = run
         self._client = client
         self._gate = gate
         self._clock = clock
-        self.second: SecondAccount | TransferSkip = TransferSkip(NO_SINGLE_DEFAULT)
-        """The account the internal transfer sends to, or why none."""
         self._steps: dict[Step, Callable[[Step, TransferContext], Transferred]] = {
             DEPOSIT: run_deposit,
             WITHDRAWAL: run_withdrawal,
-            INTERNAL_TRANSFER: lambda step, context: run_internal_transfer(
-                step, context, to=self.second
-            ),
+            INTERNAL_TRANSFER: lambda step, context: run_internal_transfer(step, context, to=to),
         }
 
     def runs(self, step: Step) -> bool:

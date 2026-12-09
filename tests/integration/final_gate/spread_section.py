@@ -9,7 +9,7 @@ spread is read until it rests through its hold, ends or its wait ends, and a res
 cancelled; Robinhood's rejection, failure or cancel is a line, and a fill stops the run.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import Final, NoReturn, Protocol, TypeVar
 
@@ -124,28 +124,32 @@ class SpreadRun(Protocol):
 class SpreadSection:
     """The spread steps, each run by its rule in ``spreads.SPREAD_RULES``."""
 
-    def __init__(self, run: SpreadRun, *, client: Client, clock: Clock) -> None:
-        """Build the section; the run sets its legs once they are picked.
+    def __init__(
+        self,
+        run: SpreadRun,
+        *,
+        client: Client,
+        clock: Clock,
+        legs: Mapping[SpreadLegs, tuple[Pick, Pick]],
+        multilegs: Mapping[SpreadLegs, OptionTickSchedule | None],
+    ) -> None:
+        """Build the section on the legs the run picked.
 
         Args:
             run: The run's safeguards and order machinery.
             client: The run's client, every order through the run's approval gate.
             clock: The run's clock, which the spread's reads wait on.
+            legs: The bought and sold legs each step sending them sends; a step whose legs
+                weren't picked is skipped as not picked.
+            multilegs: The chain's multi-leg tick schedule each step sending those legs is
+                priced on.
         """
         self._run = run
         self._client = client
         self._clock = clock
-        self._legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
-        self._multilegs: dict[SpreadLegs, OptionTickSchedule | None] = {}
+        self._legs = legs
+        self._multilegs = multilegs
         self._control: Spread | None = None
-
-    def set_legs(self, legs: SpreadLegs, bought: Pick, sold: Pick) -> None:
-        """Set the picked legs the steps sending ``legs`` send."""
-        self._legs[legs] = (bought, sold)
-
-    def set_multileg(self, legs: SpreadLegs, multileg: OptionTickSchedule | None) -> None:
-        """Set the chain's multi-leg tick schedule the steps sending ``legs`` are priced on."""
-        self._multilegs[legs] = multileg
 
     def runners(self) -> dict[Step, Callable[[Step], Outcome]]:
         """Each spread step's runner."""
