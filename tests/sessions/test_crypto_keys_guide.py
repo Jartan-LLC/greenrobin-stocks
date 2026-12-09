@@ -11,6 +11,7 @@ import json
 import re
 import sys
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -53,16 +54,18 @@ def answer_account(request: httpx2.Request) -> httpx2.Response:
     )
 
 
-refused: list[httpx2.Request] = []
-"""The account reads :func:`refusing_first` has answered in this test."""
+@dataclass
+class RefusingFirst:
+    """Refuses the first read with a 401, as with the machine's clock off, then answers."""
 
+    reads: list[httpx2.Request] = field(default_factory=list[httpx2.Request])
+    """The account reads answered so far."""
 
-def refusing_first(request: httpx2.Request) -> httpx2.Response:
-    """Refuse the first read with a 401, as Robinhood does with the machine's clock off, then answer."""
-    refused.append(request)
-    if len(refused) == 1:
-        return httpx2.Response(401, json={"type": "client_error", "errors": []})
-    return answer_account(request)
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        self.reads.append(request)
+        if len(self.reads) == 1:
+            return httpx2.Response(401, json={"type": "client_error", "errors": []})
+        return answer_account(request)
 
 
 @pytest.fixture
@@ -72,7 +75,6 @@ def built() -> Iterator[list[httpx2.Client]]:
     A client handed an HTTP client leaves it open, so the test closes each it built.
     """
     clients: list[httpx2.Client] = []
-    refused.clear()
     yield clients
     for http in clients:
         http.close()
@@ -181,6 +183,7 @@ def test_a_refused_first_read_leaves_the_keys_saved_for_the_read_made_again(
     built: list[httpx2.Client],
 ) -> None:
     # GIVEN the snippet's first read refused, as with the machine's clock off
+    refusing_first = RefusingFirst()
     with pytest.raises(greenrobin_stocks.CryptoApiKeysRefusedError):
         run_snippet(tmp_path, monkeypatch, built, refusing_first)
 
@@ -202,4 +205,4 @@ def test_a_refused_first_read_leaves_the_keys_saved_for_the_read_made_again(
 
     # THEN it reads the account
     assert account.account_number == PLANTED_ACCOUNT_NUMBER
-    assert len(refused) == 2
+    assert len(refusing_first.reads) == 2

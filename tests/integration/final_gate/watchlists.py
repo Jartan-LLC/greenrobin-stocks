@@ -10,10 +10,11 @@ The create records the reply's shape, and whether the list's ``owner`` is the ``
 profile's id, read once after it, as ``yes`` or ``no``. An empty reply makes
 ``create_watchlist`` raise after the list was made, so a create that raised after its request
 went out counts as possibly made: the rename and the delete still run, and the delete tries
-each name the list may have, the renamed one first. The duplicate's 4xx refusal is the answer
-the step asks for. Once a second list may share the name, the library can't tell the two apart
-(each by-name call raises before any write), so the rename and the delete are skipped and both
-lists are left, by name, for the owner to delete in the app. A write that went out with no
+each name the list may have, the renamed one first. The duplicate's refusal
+(``refusals.is_refusal``) is the answer the step asks for. Once a second list may share the
+name, the library can't tell the two apart (each by-name call raises before any write), so the
+rename and the delete are skipped and both lists are left, by name, for the owner to delete in
+the app. A write that went out with no
 answer the library could read is recorded by its error kind. No step line holds a value but the
 made-up name.
 """
@@ -262,7 +263,7 @@ class WatchlistSection:
             return _Failed(exc, sent=window_approved(window) and not sent_nothing(exc))
 
     def _failure(self, failure: _Failed, *, undo: Callable[[], None] | None = None) -> str:
-        """Word a failed write's outcome; a 4xx refusal ends the step by ``refused``."""
+        """Word a failed write's outcome; Robinhood's refusal ends the step by ``refused``."""
         error = failure.error
         if failure.sent:
             return f"{MAY_HAVE_BEEN_MADE}, {error_kind(error)}"

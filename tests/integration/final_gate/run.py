@@ -15,15 +15,15 @@ on, while Robinhood's surprises and the tool's own safety stops end the order se
 The order machinery the run and every section share, the gate's window, the read-back, the
 cancel and the lists the run ends with, is ``orders.OrderDesk``.
 The steps that ask Robinhood whether it takes a form (a price with trailing zeros, the
-quantity ``"1.0"``) take its 4xx refusal as their answer: the step line and the reason line
-record it, and the run goes on. The debit spreads (XSP's, then SPX's on-tick control and
-SPX's off-tick spread on the same legs, then SPX's spread at $3.05 on legs of its own, the one
-order allowed to cost more than ``COST_CAP``, up to ``SCHEDULE_COST_CAP``) are the spread
-section's (``spread_section.py``), each by its rule in ``spreads.SPREAD_RULES``; the run
-gives it the approval, the cancel and the stops. A rejected, failed or cancelled spread is a
-line, not a stop, as is a 4xx refusal of its POST, and a line that doesn't answer the step's
-question (``spreads.answers``, or ``spreads.refusal_answers`` for a refused POST) leaves it
-open (:attr:`Ran.UNANSWERED`).
+quantity ``"1.0"``) take its refusal (``refusals.refuses_the_request``) as their answer: the
+step line and the reason line record it, and the run goes on. The debit spreads (XSP's, then SPX's
+on-tick control and SPX's off-tick spread on the same legs, then SPX's spread at $3.05 on legs of
+its own, the one order allowed to cost more than ``COST_CAP``, up to ``SCHEDULE_COST_CAP``) are the
+spread section's (``spread_section.py``), each by its rule in ``spreads.SPREAD_RULES``; the run
+gives it the approval, the cancel and the stops. A rejected, failed or cancelled spread is a line,
+not a stop, as is a refusal of its POST (``refusals.is_refusal``), and a line that doesn't answer
+the step's question (``spreads.answers``, or ``spreads.refusal_answers`` for a refused POST) leaves
+it open (:attr:`Ran.UNANSWERED`).
 A read-only option check places nothing: one that fails prints its failure and the run goes on.
 
 Every read and order that takes an account number gets the gate account's, apart from the

@@ -108,8 +108,8 @@ class SpreadRule:
         cap: The most it may cost, checked at the pick and again at the send.
         rest_answers: The price words with which a rest answers the step.
         rejection_answers: Whether Robinhood's rejection before the cancel answers it.
-        refusal_by_reason: Whether a 4xx refusal of its POST answers it when the reason names
-            the tick (:func:`refusal_answers`).
+        refusal_by_reason: Whether a refusal of its POST (``refusals.is_refusal``) answers it
+            when the reason names the tick (:func:`refusal_answers`).
         order: Where it stands to the control: alone, the control, or after it.
     """
 
@@ -199,7 +199,7 @@ _AFTER_CANCEL: Final[Mapping[OrderState, SpreadEnd]] = {
 
 
 def refusal_answers(step: Step, exc: BaseException) -> bool:
-    """Whether Robinhood's 4xx refusal of a spread step's POST answers the step's question.
+    """Whether Robinhood's refusal (``refusals.is_refusal``) of a spread step's POST answers it.
 
     A refused POST places nothing, so it has no :class:`Spread`. Only a step whose rule has
     ``refusal_by_reason`` can be answered so, and only when the refusal's reason, read as the

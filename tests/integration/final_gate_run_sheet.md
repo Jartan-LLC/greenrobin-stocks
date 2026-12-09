@@ -1109,8 +1109,9 @@ The tool picks each instrument a flag doesn't name, with GETs only:
 - The two legs of the SPX debit spread at $3.05, from the same calls: of the pairs whose sold
   leg is at a higher strike and whose spread still bids at least $6.20, twice $3.10, the price
   $3.05 may be re-priced to, under the moved-quote check, and costs at most $310
-  (`SCHEDULE_COST_CAP`) at $3.10, the narrowest strike gap, then the highest bid once moved. Such pairs are wide or deep in the money; the off-tick
-  legs, whose spread costs at most $100, bid too little.
+  (`SCHEDULE_COST_CAP`) at $3.10, the narrowest strike gap, then the highest bid once moved.
+  Such pairs are wide or deep in the money; the off-tick legs, whose spread costs at most $100,
+  bid too little.
 - A buy stop on an option sits at least 5 ticks above the ask (`STOP_TICKS`), and at least one
   and a half times it.
 

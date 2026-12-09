@@ -8,8 +8,11 @@ one), and the untracked files under ``src/``. The base is the commit the local t
 the nearest ``v*`` tag reachable from ``HEAD``; without either, every section runs. An
 uncommitted edit counts, so a run covers the code it runs. :data:`SECTIONS_BY_PATH` maps each
 path to the sections it reaches. A path under ``src/`` the table doesn't name reaches every
-section, and ``pyproject.toml`` reaches every section only when its committed
-``[project].dependencies`` changed. ``--only`` replaces the choice. The read-only checks,
+section. ``pyproject.toml`` and ``uv.lock`` reach every section only when their committed
+content changed the dependencies: ``[project].dependencies``, or a version ``uv.lock`` locks
+for them or theirs. An uncommitted edit to either reaches no section until it is committed;
+the tag doesn't move while it is uncommitted, so the next run after the commit picks it up.
+``--only`` replaces the choice. The read-only checks,
 :attr:`GateSection.READS`, run whatever is chosen.
 
 The tool never pushes the tag. It moves it only after a run that exits 0, ran every section
@@ -190,8 +193,9 @@ def choose(paths: Iterable[str], *, dependencies_changed: bool) -> dict[GateSect
 
     Args:
         paths: The changed paths, from the checkout's root.
-        dependencies_changed: Whether ``pyproject.toml``'s ``[project].dependencies``
-            changed, or a version ``uv.lock`` locks for them or theirs.
+        dependencies_changed: Whether the committed ``pyproject.toml``'s
+            ``[project].dependencies`` changed, or a version the committed ``uv.lock`` locks
+            for them or theirs.
 
     Returns:
         Each section a path reaches, with the paths that reach it in their order. A path

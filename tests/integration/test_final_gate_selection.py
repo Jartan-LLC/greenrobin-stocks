@@ -210,7 +210,7 @@ def refs_and_config(root: Path) -> tuple[str, str]:
         text=True,
         check=True,
     ).stdout
-    return refs, (root / ".git" / "config").read_text()
+    return refs, (root / ".git" / "config").read_text(encoding="utf-8")
 
 
 def test_the_helpers_git_works_in_its_own_repository_whatever_git_dir_names(

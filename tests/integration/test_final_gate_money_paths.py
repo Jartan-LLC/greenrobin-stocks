@@ -63,14 +63,15 @@ from tests.conftest import HttpMock
 from tests.integration import gate_products
 from tests.integration.final_gate import crypto as crypto_steps
 from tests.integration.final_gate import crypto_trading_api as crypto_api_steps
-from tests.integration.final_gate import option_section, stock_section
+from tests.integration.final_gate import option_section, stock_section, transfer_result
 from tests.integration.final_gate.confirmation import CONFIRMATION_OPEN
-from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.output import SCREEN_OPEN
+from tests.integration.final_gate.gate import APPROVAL_WORD, Gate
+from tests.integration.final_gate.output import SCREEN_OPEN, Screen
 from tests.integration.final_gate.products import collect_product_steps
 from tests.integration.final_gate.run import Ended, run_ended
 from tests.integration.final_gate.safeguards import PriceSide, Quote
 from tests.integration.final_gate.selection import selecting
+from tests.integration.final_gate.sending import send_once
 from tests.integration.final_gate.spreads import SPREAD_RULES, SpreadRule
 from tests.integration.final_gate.steps import (
     GATE_SECTIONS,
@@ -786,6 +787,48 @@ def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0
     check_interrupted(cell, target, fault)
 
 
+def test_each_transfer_call_sends_its_money_request_last(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # A lost session that escapes a transfer call takes its step off the moved list, which is
+    # right only while no request of the call can follow the one that moves the money
+    lasts: list[tuple[str, str]] = []
+
+    def watched(gate: Gate, screen: Screen, call: Callable[[], object], **terms: Any) -> object:
+        def last_sent() -> object:
+            answer = call()
+            request = http.calls[-1].request
+            lasts.append((request.method, str(request.url)))
+            return answer
+
+        return send_once(gate, screen, last_sent, **terms)
+
+    monkeypatch.setattr(transfer_result, "send_once", watched)
+    deposit = next(target for target in TARGETS if target.request == "deposit")
+    (none,) = [fault for fault in FAULTS if fault.point is Point.NONE]
+
+    cell = run_cell(
+        deposit,
+        none,
+        setup_factory=final_gate_setup,
+        scenario_factory=final_gate_scenario,
+        http=http,
+        monkeypatch=monkeypatch,
+        tmp_path=tmp_path,
+    )
+
+    assert cell.ended is not None
+    assert lasts == [
+        ("POST", FINAL_GATE_TRANSFERS),
+        ("POST", FINAL_GATE_TRANSFERS),
+        ("POST", CREATE_URL),
+    ]
+
+
 # Rule 5: what a buy may cost. The figure is the price sent, raised to the tick Robinhood may
 # re-price it to, times the quantity and the multiplier; the screen shows it, when it shows a
 # cost, and the settled-cash or buying-power check takes that same figure. A single-leg option
@@ -1412,7 +1455,8 @@ def test_a_product_module_without_its_matrix_rows_is_named(
     (tmp_path / "aa_planted.py").write_text(
         "from dataclasses import replace\n"
         "from tests.integration.test_final_gate_products import TEST_STEP\n"
-        'STEPS = (replace(TEST_STEP, product="PLANTEDX"),)\n'
+        'STEPS = (replace(TEST_STEP, product="PLANTEDX"),)\n',
+        encoding="utf-8",
     )
     monkeypatch.setattr(gate_products, "__path__", [str(tmp_path)])
     try:

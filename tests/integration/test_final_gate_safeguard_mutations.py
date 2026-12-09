@@ -2958,7 +2958,7 @@ def functions_of(module: str) -> set[str]:
     text. Any other form, an ``async def``, a ``def`` under ``if`` or ``try``, or a class inside
     another, fails the walk rather than go unseen.
     """
-    tree = ast.parse((HERE / "final_gate" / f"{module}.py").read_text())
+    tree = ast.parse((HERE / "final_gate" / f"{module}.py").read_text(encoding="utf-8"))
     found: set[str] = set()
     seen: set[ast.AST] = set()
     for node in tree.body:

@@ -7,10 +7,11 @@ when the link names the gate account or names no account. The deposit goes throu
 bank account when exactly one is usable, behind the same approval screen and typed approval as
 every order. The gate is armed with its resend refused, so a request that got a 401, timed out
 or got no readable answer is never sent again: the transfer may have been made. Such a deposit
-is ``unconfirmed``. Robinhood's 4xx refusal is ``rejected``, which doesn't show where the money
-would have gone. Neither counts as run, so a pass leaves the passing tag in place. No
-value of the record reaches a step line: an outcome holds only fixed words, an error's class
-and its HTTP status. No outcome stops the run.
+is ``unconfirmed``. Robinhood's refusal, a 4xx other than a 408 or 409
+(``refusals.is_refusal``), is ``rejected``, which doesn't show where the money would have gone;
+a 408 or 409 may answer a deposit Robinhood took, so it is ``unconfirmed``. Neither counts as
+run, so a pass leaves the passing tag in place. No value of the record reaches a step line: an
+outcome holds only fixed words, an error's class and its HTTP status. No outcome stops the run.
 """
 
 from decimal import Decimal

@@ -126,8 +126,9 @@ class TransferSection:
         try:
             return self._steps[step](step, self._context(step))
         except FullLoginRequiredError:
-            # Raised at the transfer's own request, a lost session means it was refused with a
-            # 401 or never sent: nothing moved.
+            # Each transfer call sends the request that moves the money last, so a lost session
+            # that escapes it came at that request or before: refused with a 401 or never sent,
+            # nothing moved.
             self._unmark_moved(step)
             raise
 

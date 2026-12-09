@@ -8,10 +8,11 @@ skipped unless the gate account's ``cash_available_for_withdrawal`` and its sett
 to leave out cash an instant deposit made available but not yet settled.
 
 The gate is armed with its resend refused, as for the deposit, so the request is never sent
-twice, and a failure other than Robinhood's 4xx refusal is ``unconfirmed``, as the deposit's
-is. Afterwards the bank transfers are read and the withdrawal's record found by its id:
-an ``account_id`` or ``account`` naming the gate account passes; one naming another account
-stops the run, since money left an account the run didn't name. The step fails when the
+twice, and a failure other than Robinhood's refusal, a 4xx other than a 408 or 409, is
+``unconfirmed``, as the deposit's is. Afterwards the bank transfers are read and the
+withdrawal's record found by its id: an ``account_id`` or ``account`` naming the gate account
+passes; one naming another account stops the run, since money left an account the run didn't
+name. The step fails when the
 transfers can't be read back, or the record isn't found or names no account in either form.
 As for the deposit, no value of a record reaches a step line.
 """
