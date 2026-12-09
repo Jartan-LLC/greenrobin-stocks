@@ -22,8 +22,9 @@ test:
 
 Every step of the table is a target or on ``NO_MONEY``, the reviewed list of steps that move no
 money. Each target step's control cell shows exactly as many screens as it has targets, and
-each ``NO_MONEY`` step is run and sends no money request, so a new money request, in a new
-step or an old one, can't run without its cells.
+each ``NO_MONEY`` step is run and shows exactly the screens it was reviewed with, none for
+money. A new money request needs an approval screen the gate shows, so, in a new step or an
+old one, it can't run without its cells.
 
 Four guards are left unpinned on purpose, here and in every other final-gate test, since
 weakening each leaves nothing unsafe:
@@ -51,7 +52,7 @@ from dataclasses import KW_ONLY, dataclass, field
 from decimal import ROUND_CEILING, Decimal
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 import httpx2
 import pytest
@@ -200,6 +201,8 @@ FAULTS: tuple[Fault, ...] = (
         transfer=Listing.MUST_NOT,
     ),
     Fault("unreadable", Point.POST, (201, "<html>planted, not json</html>")),
+    # An order stays listed after a session that can't be renewed; at a transfer's own request
+    # the sheet reads it as refused with a 401 or never sent, so no money moved
     Fault(
         "lost-session",
         Point.POST,
@@ -357,25 +360,40 @@ TARGETS: tuple[Target, ...] = (
 )
 
 
-NO_MONEY: Mapping[str, str] = {
-    "account reads": "reads the account, its day trades and the listing",
-    "refresh after a real 401": "renews the session: its one POST is the token refresh",
-    "option market data batches": "reads",
-    "option finder by strike and type": "reads",
-    "index chain": "reads",
-    "option orders account filter": "reads",
-    "no crypto account check": "the gate refuses every order request it makes",
-    "crypto API state filter reads": "reads",
-    "crypto API cancel": "cancels the limit buy's order, which its row covers",
-    "crypto API cookies": "reads the client's cookie jar",
-    "crypto API order states": "reads",
-    "watchlist create": "writes a watchlist, which holds no money",
-    "watchlist duplicate create": "writes a watchlist, which holds no money",
-    "watchlist rename": "writes a watchlist, which holds no money",
-    "watchlist delete": "writes a watchlist, which holds no money",
-    "product order": (
+class Reviewed(NamedTuple):
+    """A step reviewed as moving no money.
+
+    Attributes:
+        screens: How many approval screens it shows today, none of them for money.
+        reason: Why it moves no money.
+    """
+
+    screens: int
+    reason: str
+
+
+NO_MONEY: Mapping[str, Reviewed] = {
+    "account reads": Reviewed(0, "reads the account, its day trades and the listing"),
+    "refresh after a real 401": Reviewed(
+        0, "renews the session: its one POST is the token refresh"
+    ),
+    "option market data batches": Reviewed(0, "reads"),
+    "option finder by strike and type": Reviewed(0, "reads"),
+    "index chain": Reviewed(0, "reads"),
+    "option orders account filter": Reviewed(0, "reads"),
+    "no crypto account check": Reviewed(0, "the gate refuses every order request it makes"),
+    "crypto API state filter reads": Reviewed(0, "reads"),
+    "crypto API cancel": Reviewed(0, "cancels the limit buy's order, which its row covers"),
+    "crypto API cookies": Reviewed(0, "reads the client's cookie jar"),
+    "crypto API order states": Reviewed(0, "reads"),
+    "watchlist create": Reviewed(1, "writes a watchlist, which holds no money"),
+    "watchlist duplicate create": Reviewed(1, "writes a watchlist, which holds no money"),
+    "watchlist rename": Reviewed(1, "writes a watchlist, which holds no money"),
+    "watchlist delete": Reviewed(1, "writes a watchlist, which holds no money"),
+    "product order": Reviewed(
+        0,
         "this package has no product module, so the step only skips; "
-        "test_final_gate_products.py runs a product order's path"
+        "test_final_gate_products.py runs a product order's path",
     ),
 }
 """Each step of the table that places no order and moves no money, with why: reviewed, so a new
@@ -1063,7 +1081,13 @@ def test_a_step_reviewed_as_moving_no_money_sends_no_money_request(  # noqa: PLR
         tmp_path=tmp_path,
     )
 
-    # THEN no money request leaves under its screen, or under none
+    # THEN it shows only the screens reviewed, each step of the section shows its own count,
+    # and every money request left on a target's screen: a new screen, or a money request to
+    # a URL MONEY_URLS doesn't name, fails here
+    shown = cell.prompts.shown
+    assert shown.get(name, 0) == NO_MONEY[name].screens
+    for step, count in shown.items():
+        assert count == (NO_MONEY[step].screens if step in NO_MONEY else SCREENS[step]), step
+    assert cell.injector.money_sent == sum(SCREENS[step] for step in shown if step in SCREENS)
     assert cell.injector.money_by_step[name] == 0
     assert cell.injector.money_by_step[""] == 0
-    assert set(cell.injector.money_by_step) <= set(SCREENS)
