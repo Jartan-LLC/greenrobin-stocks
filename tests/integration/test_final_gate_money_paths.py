@@ -8,7 +8,9 @@ test:
 1. No order or money request leaves without its own typed approval, and the request is sent at
    most once.
 2. A request Robinhood may have taken is listed until it is settled: an order under
-   ``still open:`` or ``round trip unfinished:``, a transfer under ``money may have moved:``.
+   ``still open:``, which a round trip's buy may leave for ``round trip unfinished:`` once it
+   filled but a sell never does, since the owner cancels the one and sells the other; a
+   transfer under ``money may have moved:``.
 3. A failure counts as run only when the run sheet makes it the step's answer, so the passing
    tag can't move on it.
 4. A transfer whose money may have moved tells the owner to read the history: its line says
@@ -486,10 +488,9 @@ def check_listing(cell: Cell, target: Target, fault: Fault) -> None:
     """Rule 2: a request Robinhood may have taken is listed until it is settled."""
     if target.kind is Kind.ORDER:
         listing = fault.order
-        # A sell's round trip stays unfinished on its buy's account, sent or not
-        unfinished = (
-            cell.listed(UNFINISHED) if listing is Listing.MUST or target.screen == 1 else []
-        )
+        # A sell's round trip stays unfinished on its buy's account, sent or not, so only
+        # ``still open:`` speaks for the sell
+        unfinished = cell.listed(UNFINISHED) if target.screen == 1 else []
         listed = target.step in cell.listed(STILL_OPEN) + unfinished
     else:
         listing = fault.transfer
