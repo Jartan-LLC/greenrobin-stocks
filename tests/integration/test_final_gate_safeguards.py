@@ -659,11 +659,11 @@ def test_a_spreads_most_cost_is_at_its_held_price_and_its_legs_larger_multiplier
     assert most_spread(D(price), bought, sold, multileg) == D(expected)
 
 
-def test_a_spreads_most_cost_with_no_multi_leg_tick_is_its_price_as_sent() -> None:
-    # No spread step sends such a price: each one's price function refuses it
+def test_a_spreads_most_cost_is_none_where_a_schedule_gives_no_tick() -> None:
+    # A re-price can't be counted there, so the cost isn't known
     bought = leg("0.05", "0.10", "100")
 
-    assert most_spread(D("3.05"), bought, bought, None) == D("305")
+    assert most_spread(D("3.05"), bought, bought, None) is None
 
 
 CENT = schedule("0.01", "0.01", "3.00")

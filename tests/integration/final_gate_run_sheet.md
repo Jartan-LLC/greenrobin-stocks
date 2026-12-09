@@ -888,6 +888,10 @@ answers show the net price sent (`unknown` when one of them shows no price). The
 decides the line. An order Robinhood rejected, failed or cancelled is a line, not a stop, and
 leaves nothing still open.
 
+Each spread step's net price is one every schedule gives a tick at, so its cost counts the
+re-price. Should a schedule give none there, the step is skipped with `skipped, no tick at the
+net price to count a re-price by`, before its screen.
+
 A spread line either answers its step's question or leaves it open. A line that leaves it open
 counts as not run: the run still exits 0, but `final-gate-passed` doesn't move
 ([When the run ends](#when-the-run-ends)).

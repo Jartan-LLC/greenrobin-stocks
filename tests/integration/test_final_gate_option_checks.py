@@ -29,11 +29,21 @@ from tests.integration.final_gate.option_reads import Contract, finder_by_strike
 from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.picks import LEG_WHY
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
-from tests.integration.final_gate.safeguards import PriceSide, Quote, Session, far_enough
+from tests.integration.final_gate.safeguards import (
+    NO_TICK,
+    PriceSide,
+    Quote,
+    Session,
+    SpreadTicks,
+    far_enough,
+    spread_price,
+)
+from tests.integration.final_gate.spreads import SPREAD_RULES
 from tests.integration.final_gate.steps import (
     EQUITY_OPTION_BUY,
     STEPS,
     XSP_BUY,
+    XSP_DEBIT_SPREAD,
     Section,
 )
 from tests.integration.final_gate_offline import (
@@ -381,6 +391,28 @@ def test_the_debit_spreads_most_cost_counts_a_re_price_to_its_chains_multi_leg_t
     assert body["price"] == "0.03"
     # Robinhood may re-price 0.03 up to the multi-leg tick of 0.05
     assert "most it can cost: 5.000000" in ran.screen(SPREAD)
+
+
+def test_a_spread_priced_where_a_schedule_gives_no_tick_is_skipped_at_its_send(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the XSP spread's rule pricing without its tick check, and a chain with no
+    # multi-leg tick
+    def unticked_price(quote: Quote, _ticks: SpreadTicks) -> Decimal | str:
+        return spread_price(quote)
+
+    unticked = dataclasses.replace(SPREAD_RULES[XSP_DEBIT_SPREAD], price=unticked_price)
+    monkeypatch.setitem(SPREAD_RULES, XSP_DEBIT_SPREAD, unticked)
+
+    ran = start(final_gate_setup, final_gate_scenario, xsp_multileg=None)
+
+    # THEN its cost can't count a re-price, so it is skipped before its screen
+    assert ran.outcome(SPREAD) == f"skipped, {NO_TICK}"
+    assert not ran.screened(SPREAD)
+    assert SPREAD not in option_orders(http)
 
 
 def test_a_debit_spread_whose_chain_gives_no_multi_leg_tick_is_skipped_with_no_screen(

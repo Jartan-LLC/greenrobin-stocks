@@ -32,6 +32,7 @@ from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import error_kind
 from tests.integration.final_gate.safeguards import (
+    NO_TICK,
     OPTION_MULTIPLIER,
     SCHEDULE_HELD_PRICE,
     TRADABLE,
@@ -266,7 +267,7 @@ def off_tick_pair(
         if not isinstance(price, Decimal) or not has_headroom:
             return None
         cost = most_spread(price, bought.result.option, sold.result.option, multileg)
-        return price if cost <= COST_CAP else None
+        return price if cost is not None and cost <= COST_CAP else None
 
     return _narrowest_pair(found, net_price)
 
@@ -296,6 +297,8 @@ def schedule_price(
     if isinstance(price, str):
         return price
     most = most_spread(price, bought, sold, multileg)
+    if most is None:
+        return NO_TICK
     return price if most <= SCHEDULE_COST_CAP else OVER_SCHEDULE_CAP
 
 

@@ -20,6 +20,7 @@ from tests.integration.final_gate.output import GateAccount, Outcome
 from tests.integration.final_gate.picks import NO_USABLE_CONTRACT, NOT_PICKED, OVER_CAP, Pick
 from tests.integration.final_gate.safeguards import (
     FILLED_STATES,
+    NO_TICK,
     OrderState,
     PriceSide,
     Quote,
@@ -183,7 +184,8 @@ class SpreadSection:
         """Place the spread at its rule's price on quotes read again, skipped above its cap.
 
         The cap is checked here as well as at the pick: quotes that move between the two change
-        the price sent.
+        the price sent. A price a schedule gives no tick at is skipped, since the most a
+        re-price may cost isn't known there.
         """
         bought_id, sold_id = leg_ids
         self._run.check_session(step)
@@ -196,6 +198,8 @@ class SpreadSection:
             self._run.skip(price)
         self._run.check_far(PriceSide.BELOW, price, quote)
         most = most_spread(price, bought, sold, multileg)
+        if most is None:
+            self._run.skip(NO_TICK)
         if most > rule.cap:
             self._run.skip(OVER_CAP.format(cap=rule.cap))
         self._run.check_cash(most)

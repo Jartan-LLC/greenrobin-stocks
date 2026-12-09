@@ -65,6 +65,9 @@ TOO_NEAR: Final = "too near the market"
 OFF_TICK_NONE: Final = "no whole-cent price off and above the legs' and the multi-leg tick"
 ON_TICK_NONE: Final = "no price on every tick below the off-tick one"
 SCHEDULE_NONE: Final = "3.05 isn't on the multi-leg tick and off each leg's tick"
+NO_TICK: Final = "no tick at the net price to count a re-price by"
+"""Why a spread is skipped when a schedule gives no tick at its net price, so the most it may
+cost after a re-price isn't known."""
 TRAIL_PERCENT: Final = Decimal(50)
 """The trailing stop's trail, in percent."""
 
@@ -571,7 +574,7 @@ def most_option(price: Decimal, quantity: Decimal, multiplier: Decimal | None) -
     return _product(_product(price, quantity), shares)
 
 
-def held_price(price: Decimal, ticks: SpreadTicks) -> Decimal:
+def held_price(price: Decimal, ticks: SpreadTicks) -> Decimal | None:
     """Give the most a spread sent at ``price`` may rest at if Robinhood re-prices it to a tick.
 
     Args:
@@ -580,12 +583,10 @@ def held_price(price: Decimal, ticks: SpreadTicks) -> Decimal:
 
     Returns:
         ``price`` raised to the next multiple of the largest tick the schedules give at it;
-        ``price`` itself when one gives none. No spread step sends such a price: each one's
-        price refuses it with :data:`NO_QUOTE`, the XSP spread's by
-        :func:`ticked_spread_price`.
+        ``None`` when one gives none, since then the re-price can't be counted.
     """
     found = ticks.at(price)
-    return price if found is None else _on_step(price, found.largest, up=True)
+    return None if found is None else _on_step(price, found.largest, up=True)
 
 
 def most_spread(
@@ -593,7 +594,7 @@ def most_spread(
     bought: OptionInstrument,
     sold: OptionInstrument,
     multileg: OptionTickSchedule | None,
-) -> Decimal:
+) -> Decimal | None:
     """Give the most a debit spread sent at ``price`` can cost, a re-price included.
 
     Args:
@@ -604,9 +605,11 @@ def most_spread(
 
     Returns:
         :func:`held_price` times the larger of the two legs' multipliers (100 when neither
-        gives one), for one spread.
+        gives one), for one spread; ``None`` when a schedule gives no tick at ``price``.
     """
     held = held_price(price, SpreadTicks.of(bought=bought, sold=sold, multileg=multileg))
+    if held is None:
+        return None
     multipliers = [
         leg.trade_value_multiplier for leg in (bought, sold) if leg.trade_value_multiplier
     ]
