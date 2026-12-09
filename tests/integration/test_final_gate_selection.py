@@ -150,7 +150,7 @@ class Repository:
             # set, would send every call to that repository instead of cwd's. The machine's
             # global and system config could add hooks or signing to each commit.
             env={
-                **{key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+                **environ_without_git(),
                 "GIT_CONFIG_GLOBAL": os.devnull,
                 "GIT_CONFIG_NOSYSTEM": "1",
             },
@@ -182,6 +182,11 @@ class Repository:
         return self.git("rev-parse", "HEAD").strip()
 
 
+def environ_without_git() -> dict[str, str]:
+    """The environment with none of the caller's ``GIT_*`` variables."""
+    return {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+
+
 @pytest.fixture
 def repository(tmp_path: Path) -> Repository:
     found = Repository(tmp_path)
@@ -191,7 +196,7 @@ def repository(tmp_path: Path) -> Repository:
 
 def refs_and_config(root: Path) -> tuple[str, str]:
     """A repository's refs and its config, read with no ``GIT_*`` variable of the caller's."""
-    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    env = environ_without_git()
     refs = subprocess.run(  # noqa: S603 -- git with the test's fixed arguments
         ["git", "-C", str(root), "for-each-ref"],  # noqa: S607 -- the machine's git
         env=env,

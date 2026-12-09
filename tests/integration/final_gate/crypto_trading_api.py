@@ -130,9 +130,8 @@ def restamp_signed(request: httpx2.Request, keys: CryptoApiKeys | None, now: flo
         body=request.content,
         now=now,
     )
-    # The library has no public signer, so this calls its private one: a rename under src/
-    # fails pyright here. A separate pull request adds a public signing method, and this call
-    # moves to it.
+    # The library has no public signing call at this commit, so this calls its private one: a
+    # rename under src/ fails pyright here.
     signed = _signed_headers(keys, signing)
     for name in ("x-timestamp", "x-signature"):
         request.headers[name] = signed[name]
@@ -498,8 +497,8 @@ class CryptoTradingApiSection:
             raise
 
     def _restamp(self, request: httpx2.Request) -> None:
-        # The client's keys and clock are in its private state, which the public signing method
-        # a separate pull request adds will read for itself.
+        # With no public signing call at this commit, the client's keys and clock come from its
+        # private state.
         state = self._client._state
         restamp_signed(request, state.get(CryptoTradingApiState).keys, state.clock.now())
 

@@ -45,7 +45,7 @@ import enum
 import json
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field
 from decimal import ROUND_CEILING, Decimal
 from http import HTTPStatus
 from pathlib import Path
@@ -149,6 +149,7 @@ class Fault:
     name: str
     point: Point
     answer: int | tuple[int, str] | type[BaseException] | None = None
+    _: KW_ONLY
     order: Listing = Listing.MUST
     transfer: Listing = Listing.MUST
     refusal: bool = False
@@ -169,22 +170,41 @@ FAULTS: tuple[Fault, ...] = (
         transfer=Listing.MUST_NOT,
         later_transfer=Listing.MUST,
     ),
-    Fault("400", Point.POST, 400, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
-    Fault("403", Point.POST, 403, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
-    Fault("404", Point.POST, 404, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
+    Fault("400", Point.POST, 400, order=Listing.MUST_NOT, transfer=Listing.MUST_NOT, refusal=True),
+    Fault("403", Point.POST, 403, order=Listing.MUST_NOT, transfer=Listing.MUST_NOT, refusal=True),
+    Fault("404", Point.POST, 404, order=Listing.MUST_NOT, transfer=Listing.MUST_NOT, refusal=True),
     # The private API's 401 is a session that can't be renewed after the approval, which leaves
     # an order listed; the official API's is a 4xx answer, which takes it off. A transfer's
     # reads unconfirmed, any other failure after its approval: the gate refuses the resend.
-    Fault("401", Point.POST, 401, Listing.MUST, Listing.MUST, official_order=Listing.MUST_NOT),
+    Fault(
+        "401",
+        Point.POST,
+        401,
+        order=Listing.MUST,
+        transfer=Listing.MUST,
+        official_order=Listing.MUST_NOT,
+    ),
     Fault("408", Point.POST, 408),
     Fault("409", Point.POST, 409),
     # A 429 refuses the caller's rate, not the request's form: it answers no step
-    Fault("429", Point.POST, 429, Listing.MUST_NOT, Listing.MUST_NOT),
+    Fault("429", Point.POST, 429, order=Listing.MUST_NOT, transfer=Listing.MUST_NOT),
     Fault("500", Point.POST, 500),
     Fault("timeout", Point.POST, httpx2.ReadTimeout),
-    Fault("never-connected", Point.POST, httpx2.ConnectError, Listing.MUST_NOT, Listing.MUST_NOT),
+    Fault(
+        "never-connected",
+        Point.POST,
+        httpx2.ConnectError,
+        order=Listing.MUST_NOT,
+        transfer=Listing.MUST_NOT,
+    ),
     Fault("unreadable", Point.POST, (201, "<html>planted, not json</html>")),
-    Fault("lost-session", Point.POST, FullLoginRequiredError, Listing.MUST, Listing.MUST_NOT),
+    Fault(
+        "lost-session",
+        Point.POST,
+        FullLoginRequiredError,
+        order=Listing.MUST,
+        transfer=Listing.MUST_NOT,
+    ),
     Fault("ctrl-c-at-post", Point.POST, KeyboardInterrupt),
     Fault("read-500", Point.READ, 500),
     Fault("read-lost-session", Point.READ, FullLoginRequiredError),
@@ -591,7 +611,9 @@ def check_listing(cell: Cell, target: Target, fault: Fault) -> None:
     else:
         listed = target.step in cell.listed(MOVED)
         if cell.outcome(target.step) is not None and listing is Listing.MUST:
-            return  # Its line is written: rule 4 says what it must tell
+            # Its line is written: check_history holds it to sending the owner to the history,
+            # so this check rests on that one for a written line
+            return
     if listing is Listing.MUST:
         assert listed, cell.lines[-6:]
     else:

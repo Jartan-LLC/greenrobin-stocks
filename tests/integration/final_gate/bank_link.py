@@ -136,8 +136,8 @@ def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -
     Returns:
         ``rejected`` on Robinhood's refusal, which leaves the step's question open;
         ``skipped, not sent`` when nothing reached Robinhood; else ``unconfirmed``, the
-        transfer possibly made, its line ending with :data:`CHECK_HISTORY`. None counts as run. The reason line follows when Robinhood
-        sent one.
+        transfer possibly made, its line ending with :data:`CHECK_HISTORY`. None of these
+        counts as run. The reason line follows when Robinhood sent one.
     """
     match failed_send(exc, window):
         case FailedSend.REFUSED:
