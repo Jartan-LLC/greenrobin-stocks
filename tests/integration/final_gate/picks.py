@@ -288,8 +288,9 @@ def schedule_price(
 
     Returns:
         ``schedule_spread_price``'s price or refusal, the legs' ``min_ticks`` its schedules;
-        :data:`OVER_SCHEDULE_CAP` when that price times the bought leg's multiplier is more
-        than :data:`SCHEDULE_COST_CAP`.
+        :data:`OVER_SCHEDULE_CAP` when the most it may cost after a re-price
+        (``safeguards.most_spread``) is more than :data:`SCHEDULE_COST_CAP`; :data:`NO_TICK`
+        when a schedule gives no tick at it.
     """
     price = schedule_spread_price(
         quote, SpreadTicks.of(bought=bought, sold=sold, multileg=multileg)

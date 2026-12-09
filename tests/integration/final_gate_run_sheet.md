@@ -626,7 +626,10 @@ only when no order of the run is still open and every round trip is sold back.
   - Safeguard:
     - The screen shows the POST as it will be sent, with the account number as `{id}`.
     - It is sent only on the typed approval, and once. The tool never resends it, after a 401
-      either.
+      either: the gate refuses the resend the library would make, and the step then reads
+      `unconfirmed, Refused, no status; check the app's history`, as any send that may have
+      been taken does. The withdrawal reads the same after a 401, and the internal transfer
+      `unconfirmed, Refused; check the app's history`.
     - The money goes into the gate account. The library refuses an IRA.
     - It needs exactly one linked, verified bank account, linked to an account other than the
       gate account; otherwise it is skipped.
@@ -707,9 +710,7 @@ only when no order of the run is still open and every round trip is sold back.
       sent only on the typed approval, and once. The tool never resends either, after a 401 either.
     - Afterwards the tool reads the transfer history and finds the transfer's record by its
       id. A `pending` record is read again for up to 60 seconds (`READ_BACK_SECONDS`); a
-      record missing from the first read isn't. Both live internal transfers, on 2026-12-04
-      and 2026-12-08, were read back `completed`; the 2026-12-08 one, sent by this step, was
-      in the history at its first read.
+      record missing from the first read isn't.
   - Session: any.
   - Expected answer: `$1 internal transfer: sent, read back, state completed`, the record
     naming the gate account as the sender and the second account as the receiver. Otherwise:
@@ -903,9 +904,10 @@ answers show the net price sent (`unknown` when one of them shows no price). The
 decides the line. An order Robinhood rejected, failed or cancelled is a line, not a stop, and
 leaves nothing still open.
 
-Each spread step's net price is one every schedule gives a tick at, so its cost counts the
-re-price. Should a schedule give none there, the step is skipped with `skipped, no tick at the
-net price to count a re-price by`, before its screen.
+Each spread step's price rule refuses a net price a schedule gives no tick at, with `skipped,
+no quote`, so its cost counts the re-price. Should a price get past that, the step's cost check
+skips it with `skipped, no tick at the net price to count a re-price by`, before its screen: a
+backstop no price rule reaches today.
 
 A spread line either answers its step's question or leaves it open. A line that leaves it open
 counts as not run: the run still exits 0, but `final-gate-passed` doesn't move
@@ -968,12 +970,15 @@ An order counts as still open from the moment `approve` is typed for it, and sta
 after a failed send, since Robinhood may have taken it: a 5xx answer, a timeout, a broken
 connection, an answer the tool can't read, or a session that can't be renewed after the
 approval all leave it listed, and so does a 408 or 409, either of which may answer a request
-Robinhood took. Any other 4xx answer, a connection never made, or a read showing that
-Robinhood rejected, failed or cancelled the order takes it off.
+Robinhood took. A 401 to an order's send stops the run with the order listed too: the tool
+refuses the resend the library would make after renewing the session, as a session that can't
+be renewed does; the official API's 401, a refusal of its keys, takes it off. Any other 4xx
+answer, a connection never made, or a read showing that Robinhood rejected, failed or cancelled
+the order takes it off.
 
 An order whose step a Ctrl-C stops before its approval isn't listed, since nothing was sent:
-its step line reads `<step>: not sent, interrupted before its approval`. The deposit and the
-no crypto account check never list their step and print only the stop line.
+its step line reads `<step>: not sent, interrupted before its approval`. A Ctrl-C before the
+deposit's approval, or at the no crypto account check, prints only the stop line.
 
 ## When the run ends
 
