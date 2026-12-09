@@ -436,6 +436,30 @@ def test_the_screens_name_the_default_by_its_label_wherever_it_is_listed(
 
 
 @pytest.mark.parametrize(
+    ("settled", "sent"),
+    [pytest.param("0.99", False, id="a-cent-short"), pytest.param("1.00", True, id="exactly")],
+)
+def test_the_settled_dollar_check_holds_at_its_boundary(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    settled: str,
+    sent: bool,
+) -> None:
+    gate = dataclasses.replace(TRANSFER_ACCOUNTS[1], cash=settled, unsettled_funds="0.00")
+    accounts = (TRANSFER_ACCOUNTS[0], gate, TRANSFER_ACCOUNTS[2])
+
+    ran, _ = transfer(final_gate_setup, final_gate_scenario, accounts=accounts)
+
+    if sent:
+        assert ran.outcome(INTERNAL_TRANSFER.name) == COMPLETED
+        assert len(internal_posts(http)) == 2
+    else:
+        assert ran.outcome(INTERNAL_TRANSFER.name) == "skipped, settled cash short"
+        assert internal_posts(http) == []
+
+
+@pytest.mark.parametrize(
     ("overrides", "outcome"),
     [
         pytest.param(

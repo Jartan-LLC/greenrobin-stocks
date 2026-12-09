@@ -18,8 +18,9 @@ test:
    ``check the app's history``, or the closing lines name it.
 5. A buy's screen, when it shows one, and its settled-cash or buying-power check take the most
    it may cost, a re-price to the tick included (``COSTS``, which every money request joins or
-   is reviewed out of on ``COST_EXEMPT``), and an option order named by id is capped at its
-   send (``CAPPED``). The spreads' send-time caps are pinned in ``test_final_gate_spreads.py``.
+   is reviewed out of on ``COST_EXEMPT``), and each capped buy lets a cost at its cap go and
+   skips one just over at its send (``SEND_CAPS``, which every cost row joins or is reviewed
+   out of on ``UNCAPPED``).
 
 Every step of the table is a target or on ``NO_MONEY``, the reviewed list of steps that move no
 money, and every product module's row is a target. Each target step's control cell shows
@@ -80,9 +81,12 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_OPTION_ID,
     FINAL_GATE_SESSION_DIR,
+    FINAL_GATE_SPX_DEEP_IDS,
+    FINAL_GATE_SPX_IDS,
     FINAL_GATE_TRANSFER_ACCOUNTS,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_XSP_ID,
+    FINAL_GATE_XSP_SPREAD_ID,
     FinalGateFactory,
     FinalGateScenarioFactory,
     screen_blocks,
@@ -910,8 +914,12 @@ COST_EXEMPT: Mapping[str, str] = {
         "a sell spends nothing",
     ),
     "limit 2": (
-        "sends the resting limit buy's order again, its client order id reused, to see it refused;"
-        " the limit buy's buying-power check, just before, is for that order"
+        "sends the resting limit buy's order again, its client order id reused: the 2026-12-08 "
+        "live run answered it `rejected, CryptoApiOrderRefusedError, status 400` with `type: "
+        "validation_error`. Should Robinhood take it as a second order, that order is the "
+        "pair's smallest, far below the market, and cancelled at once, as "
+        "test_final_gate_crypto_trading_api.py pins; the limit buy's buying-power check, just "
+        "before, is for one such order"
     ),
     "deposit": "brings $1 in from the bank: nothing of the account's is spent",
     "withdraw": (
@@ -919,7 +927,10 @@ COST_EXEMPT: Mapping[str, str] = {
         "test_final_gate_withdrawal.py"
     ),
     "pre_create": "sends no money: the transfer's create does",
-    "create": "its $1 against settled cash is pinned in test_final_gate_internal_transfer.py",
+    "create": (
+        "its $1 against settled cash is pinned at $0.99 and $1.00 in "
+        "test_final_gate_internal_transfer.py"
+    ),
 }
 """Each money request with no cost row, with why: reviewed, so a new buy needs its row."""
 BUYING_POWER = "buying_power"
@@ -1005,45 +1016,195 @@ def test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost(  # no
     assert enough.injector.target_sent == 1
 
 
-DEAR = ("2.40", "2.50")
-"""A quote whose far price costs more than the $100 cap at a multiplier of 100: half the bid,
-1.20, for a buy limit, and the ask's one and a half times, 3.75, for a stop-limit buy."""
-CAPPED: tuple[tuple[Target, str], ...] = (
-    (by_request("equity option limit buy"), FINAL_GATE_OPTION_ID),
-    (by_request("XSP buy limit"), FINAL_GATE_XSP_ID),
-    (by_request("XSP buy limit by contract"), FINAL_GATE_XSP_ID),
-    (by_request("XSP buy limit with quantity 1.0"), FINAL_GATE_XSP_ID),
-    (by_request("XSP stop-limit buy"), FINAL_GATE_XSP_ID),
-    (by_request("XSP debit spread"), FINAL_GATE_XSP_ID),
+@dataclass(frozen=True)
+class SendCap:
+    """A buy's cost cap at its send, and how a run reaches it exactly or just over.
+
+    Attributes:
+        target: The buy's request.
+        cap: The cap, by the run sheet.
+        quotes: Option quotes that price it so its cost sits at the cap with ``at``.
+        multiplied: The options whose multiplier the run sets: in their records, or only at
+            the send, for legs a pick checked at a multiplier of 100.
+        at: The multiplier that puts its cost exactly at the cap.
+        over: The multiplier that puts it just over.
+        at_send: Whether ``multiplied`` changes only at the send.
+    """
+
+    target: Target
+    cap: Decimal
+    quotes: Mapping[str, tuple[str, str]]
+    multiplied: tuple[str, ...]
+    at: str
+    over: str
+    at_send: bool = False
+
+
+AT_ONE_DOLLAR = ("2.00", "2.10")
+"""An option quote whose buy limit, half the bid, is $1.00: $100 at a multiplier of 100."""
+STOP_AT_ONE_DOLLAR = ("0.10", "0.6666")
+"""An option quote whose stop-limit buy, one and a half times the ask ceiled, is $1.00."""
+SEND_CAPS: tuple[SendCap, ...] = (
+    SendCap(
+        by_request("equity option limit buy"),
+        Decimal(100),
+        {FINAL_GATE_OPTION_ID: AT_ONE_DOLLAR},
+        (FINAL_GATE_OPTION_ID,),
+        "100.0000",
+        "100.0100",
+    ),
+    *(
+        SendCap(
+            by_request(name),
+            Decimal(100),
+            {FINAL_GATE_XSP_ID: AT_ONE_DOLLAR},
+            (FINAL_GATE_XSP_ID,),
+            "100.0000",
+            "100.0100",
+        )
+        for name in (
+            "XSP buy limit",
+            "XSP buy limit by contract",
+            "XSP buy limit with quantity 1.0",
+        )
+    ),
+    SendCap(
+        by_request("XSP stop-limit buy"),
+        Decimal(100),
+        {FINAL_GATE_XSP_ID: STOP_AT_ONE_DOLLAR},
+        (FINAL_GATE_XSP_ID,),
+        "100.0000",
+        "100.0100",
+    ),
+    # The spread bids 2.05 less 0.05: its net price is $1.00
+    SendCap(
+        by_request("XSP debit spread"),
+        Decimal(100),
+        {FINAL_GATE_XSP_ID: ("2.05", "2.10")},
+        (FINAL_GATE_XSP_SPREAD_ID,),
+        "100.0000",
+        "100.0100",
+    ),
+    # Held at 0.05, 0.10 and 3.10 after a re-price, the SPX spreads reach their caps at these
+    # multipliers, set only at the send since the pick checks them at 100
+    SendCap(
+        by_request("SPX debit spread on the tick"),
+        Decimal(100),
+        {},
+        FINAL_GATE_SPX_IDS,
+        "2000",
+        "2000.2",
+        at_send=True,
+    ),
+    SendCap(
+        by_request("SPX debit spread off the tick"),
+        Decimal(100),
+        {},
+        FINAL_GATE_SPX_IDS,
+        "1000",
+        "1000.1",
+        at_send=True,
+    ),
+    SendCap(
+        by_request("SPX debit spread at $3.05"),
+        Decimal("310.00"),
+        {},
+        FINAL_GATE_SPX_DEEP_IDS,
+        "100",
+        "100.00323",
+        at_send=True,
+    ),
 )
-"""Each option order the owner names by id, so no pick caps it, with the option it buys."""
+"""Each buy capped at its send, at the cap and just over it; ``test_final_gate_spreads.py``
+pins the spreads' caps again on quotes that move between the pick and the send."""
+UNCAPPED: Mapping[str, str] = {
+    **dict.fromkeys(
+        (
+            "limit buy",
+            "limit buy with trailing zeros",
+            "stop-limit buy",
+            "extended-hours limit buy",
+        ),
+        "a one-share stock buy far below the market: the run sheet sets no cap, cash bounds it",
+    ),
+    "crypto limit buy": "the pair's smallest order: the run sheet sets no cap, cash bounds it",
+    **dict.fromkeys(
+        ("penny round trip buy", "fractional round trip buy", "crypto round trip buy"),
+        "a $1 or one-share round trip: the run sheet sets no cap, cash bounds it",
+    ),
+    **dict.fromkeys(
+        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm"),
+        "the pair's smallest order: the run sheet sets no cap, buying power bounds it",
+    ),
+}
+"""Each buy with a cost row and no cap at its send, with why: reviewed, so a new one needs one."""
+
+
+def test_every_buy_is_capped_at_its_send_or_reviewed_as_uncapped() -> None:
+    capped = {cap.target.request for cap in SEND_CAPS}
+
+    assert {cost.target.request for cost in COSTS} - capped == set(UNCAPPED)
+    assert capped.isdisjoint(UNCAPPED)
+
+
+def multiplied_at_send(
+    http: HttpMock, monkeypatch: pytest.MonkeyPatch, option_ids: tuple[str, ...], multiplier: str
+) -> None:
+    """Answer each option's record read by id with ``multiplier``: the send's reads, not the pick's."""
+    handle = http.handle
+    records = {f"/options/instruments/{option_id}/" for option_id in option_ids}
+
+    def multiplied(request: httpx2.Request) -> httpx2.Response:
+        answer = handle(request)
+        if request.method != "GET" or request.url.path not in records:
+            return answer
+        return httpx2.Response(200, json={**answer.json(), "trade_value_multiplier": multiplier})
+
+    monkeypatch.setattr(http, "handle", multiplied)
 
 
 @pytest.mark.parametrize(
-    ("target", "option_id"), [pytest.param(*case, id=case[0].request) for case in CAPPED]
+    ("cap", "over"),
+    [
+        pytest.param(cap, over, id=f"{cap.target.request} {'over' if over else 'at'}")
+        for cap in SEND_CAPS
+        for over in (False, True)
+    ],
 )
-def test_an_option_order_named_by_id_is_capped_at_its_send(  # noqa: PLR0913, PLR0917 -- fixtures and the case
+def test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over(  # noqa: PLR0913, PLR0917 -- fixtures and the case
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    target: Target,
-    option_id: str,
+    cap: SendCap,
+    over: bool,
 ) -> None:
+    multiplier = cap.over if over else cap.at
+    overrides: dict[str, Any] = {"option_quotes": dict(cap.quotes)}
+    if cap.at_send:
+        multiplied_at_send(http, monkeypatch, cap.multiplied, multiplier)
+    else:
+        overrides["options"] = {
+            option_id: {"trade_value_multiplier": multiplier} for option_id in cap.multiplied
+        }
+
     cell = run_cell(
-        target,
+        cap.target,
         NONE,
         setup_factory=final_gate_setup,
         scenario_factory=final_gate_scenario,
         http=http,
         monkeypatch=monkeypatch,
         tmp_path=tmp_path,
-        overrides={"option_quotes": {option_id: DEAR}},
+        overrides=overrides,
     )
 
-    assert cell.injector.target_sent == 0
-    assert cell.outcome(target.step) == "skipped, costs more than $100"
+    if over:
+        assert cell.injector.target_sent == 0
+        assert cell.outcome(cap.target.step) == f"skipped, costs more than ${cap.cap}"
+    else:
+        assert cell.injector.target_sent == 1, cell.outcome(cap.target.step)
 
 
 SELLS = [target for target in TARGETS if target.kind is Kind.ORDER and target.screen == 2]
@@ -1115,7 +1276,7 @@ def product_rows_without_cells() -> list[str]:
     covered = (
         {target.step for target in TARGETS},
         {cost.target.step for cost in COSTS},
-        {target.step for target, _ in CAPPED},
+        {cap.target.step for cap in SEND_CAPS},
     )
     return [row for row in rows if not all(row in each for each in covered)]
 
