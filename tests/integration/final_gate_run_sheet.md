@@ -190,6 +190,10 @@ type approve to send it; anything else declines it
   limit buy, whose screen reads `it rests until the crypto API cancel step cancels it`, and the
   spreads, whose screens read `it is held for 30 seconds after it rests, then cancelled`.
 - A round trip shows two screens: the buy's, then the sell's.
+- Anything typed before a screen appears is dropped, so type `approve` after reading it: a
+  paste of two approvals answers only the screen shown, and the next screen waits for its own.
+  A Windows terminal can't drop it, so there the run stops before its first screen; run the
+  tool on Linux or macOS.
 - Two steps show a call in place of a request: the refresh after a real 401 names the call it
   makes, and the no crypto account check shows the order call and
   `the library is expected to raise before sending: it builds no request`.

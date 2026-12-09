@@ -7,9 +7,13 @@ only as ``{id}``.
 """
 
 import io
-from collections.abc import Callable
+import os
+import sys
+from collections.abc import Callable, Iterator
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
+from typing import TextIO
 
 import httpx2
 import pytest
@@ -32,12 +36,14 @@ from tests.conftest import (
     HttpMock,
 )
 from tests.harness import FakeClock
+from tests.integration.final_gate import gate as gate_module
 from tests.integration.final_gate.gate import (
     APPROVAL_WORD,
     Declined,
     Gate,
     GatedTransport,
     Refused,
+    UnclearableTerminal,
     gated_http_client,
 )
 from tests.integration.final_gate.output import (
@@ -570,6 +576,92 @@ def test_ask_shows_the_lines_and_approves_only_on_the_approval(
     assert gate.ask([SCREEN_OPEN, "call: x", SCREEN_CLOSE]) is approved
 
     assert stdout.getvalue().splitlines() == [SCREEN_OPEN, "call: x", SCREEN_CLOSE]
+
+
+class TypingOwner(io.StringIO):
+    """The owner's screen; each time a screen is shown, the owner types its answer."""
+
+    def __init__(self, terminal: int, answers: list[str]) -> None:
+        super().__init__()
+        self._terminal = terminal
+        self._answers = answers
+
+    def write(self, text: str, /) -> int:
+        written = super().write(text)
+        if SCREEN_CLOSE in text and self._answers:
+            os.write(self._terminal, self._answers.pop(0).encode())
+        return written
+
+
+posix_terminal = pytest.mark.skipif(sys.platform == "win32", reason="no pseudo-terminal")
+
+
+@pytest.fixture
+def terminal() -> Iterator[tuple[int, TextIO]]:
+    """A pseudo-terminal: the end the owner types into, and the input the gate reads."""
+    typed, read = os.openpty()
+    stdin = os.fdopen(read, "r")
+    try:
+        yield typed, stdin
+    finally:
+        stdin.close()
+        os.close(typed)
+
+
+SCREEN = [SCREEN_OPEN, "call: x", SCREEN_CLOSE]
+
+
+@posix_terminal
+def test_an_approval_typed_before_its_screen_is_shown_doesnt_answer_it(
+    terminal: tuple[int, TextIO],
+) -> None:
+    typed, stdin = terminal
+    os.write(typed, f"{APPROVAL_WORD}\n".encode())
+    gate = Gate(stdin, TypingOwner(typed, ["no\n"]))
+
+    assert gate.ask(SCREEN) is False
+
+
+@posix_terminal
+def test_one_paste_of_two_approvals_answers_only_the_screen_shown(
+    terminal: tuple[int, TextIO],
+) -> None:
+    # GIVEN the owner pasting two approvals at the first screen, and typing no at the second
+    typed, stdin = terminal
+    gate = Gate(stdin, TypingOwner(typed, [f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n", "no\n"]))
+
+    assert gate.ask(SCREEN) is True
+    assert gate.ask(SCREEN) is False
+
+
+class ClaimingATerminal(io.StringIO):
+    """Input that says it is a terminal, with a descriptor."""
+
+    def isatty(self) -> bool:
+        return True
+
+    def fileno(self) -> int:
+        return 0
+
+
+def flush_nothing(*_: object) -> None:
+    """A terminal flush that drops nothing."""
+
+
+def test_on_windows_the_gate_shows_no_screen_it_cant_clear_typed_ahead_input_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
+    # A flush that would do nothing, so only the gate's refusal can keep the screen from showing
+    flush = SimpleNamespace(tcflush=flush_nothing, TCIFLUSH=0)
+    monkeypatch.setattr(gate_module, "termios", flush, raising=False)
+    stdout = io.StringIO()
+    gate = Gate(ClaimingATerminal(f"{APPROVAL_WORD}\n"), stdout)
+
+    with pytest.raises(UnclearableTerminal, match="Linux or macOS"):
+        gate.ask(SCREEN)
+
+    assert stdout.getvalue() == ""
 
 
 def test_the_gated_transport_asks_the_gate_before_its_inner_transport() -> None:

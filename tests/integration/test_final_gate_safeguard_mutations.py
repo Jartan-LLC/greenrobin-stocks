@@ -47,6 +47,7 @@ tool's source to hold every function to one list or the other.
 - ``crypto_trading_api:CryptoTradingApiSection._duplicate``: the duplicate checks its price's
   distance from the market again; the duplicate checks the buying power again.
 - ``deposit:deposit_outcome``: a deposit's record must name the gate account.
+- ``gate:Gate._discard_typed_ahead``: input typed before a screen doesn't answer it.
 - ``gate:Gate.ask``: the typed approval word.
 - ``gate:Gate._check_armed``: a window's limit on approvals; the restamp guard.
 - ``gate:window_approved``: a window counts as approved only once approved.
@@ -1284,6 +1285,16 @@ MUTATIONS: tuple[Mutation, ...] = (
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_a_duplicate_the_buying_power_no_longer_covers_is_skipped_unsent",
+        ),
+    ),
+    Mutation(
+        "input typed before a screen doesn't answer it",
+        "gate:Gate._discard_typed_ahead",
+        "termios.tcflush(descriptor, termios.TCIFLUSH)",
+        "None",
+        (
+            f"{GATE}::test_an_approval_typed_before_its_screen_is_shown_doesnt_answer_it",
+            f"{GATE}::test_one_paste_of_two_approvals_answers_only_the_screen_shown",
         ),
     ),
 )

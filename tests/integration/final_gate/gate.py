@@ -16,7 +16,9 @@ refused. A decline or a refusal raises the gate's own exception, which is neithe
 httpx2 error, so it leaves the order method unchanged with nothing sent.
 """
 
+import io
 import json
+import sys
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -27,7 +29,13 @@ import httpx2
 from greenrobin_stocks._sessions.wire import TOKEN_URL
 from tests.integration.final_gate.output import Screen, request_screen
 
+if sys.platform != "win32":
+    import termios
+
 APPROVAL_WORD: Final = "approve"
+UNCLEARABLE: Final = (
+    "this terminal can't drop input typed before an approval screen; run the tool on Linux or macOS"
+)
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
@@ -38,6 +46,10 @@ class Declined(Exception):  # noqa: N818 -- an answer
     def __init__(self) -> None:
         """Hold fixed text only, nothing of the request."""
         super().__init__("the owner declined the order; nothing was sent")
+
+
+class UnclearableTerminal(Exception):  # noqa: N818 -- the gate's refusal to ask, before any screen
+    """The owner's terminal can't drop input typed ahead, so the gate shows no approval screen."""
 
 
 class Refused(Exception):  # noqa: N818 -- an answer
@@ -201,10 +213,30 @@ class Gate:
 
         Returns:
             Whether the answer, stripped, is the approval word; end of input is not.
+
+        Raises:
+            UnclearableTerminal: The input is a terminal on Windows, which can't drop what was
+                typed before the screen; the screen isn't shown.
         """
+        self._discard_typed_ahead()
         self._stdout.write("".join(f"{line}\n" for line in lines))
         self._stdout.flush()
         return self._stdin.readline().strip() == APPROVAL_WORD
+
+    def _discard_typed_ahead(self) -> None:
+        # Input typed before the screen is dropped, so a paste can't answer a screen not yet
+        # shown: a terminal hands each line to a read on its own, the rest staying queued. A
+        # stream with no descriptor has no queue to drop.
+        if not self._stdin.isatty():
+            return
+        try:
+            descriptor = self._stdin.fileno()
+        except io.UnsupportedOperation:
+            return
+        # Windows has no termios: rather than ask without dropping it, no screen is shown.
+        if sys.platform == "win32":
+            raise UnclearableTerminal(UNCLEARABLE)
+        termios.tcflush(descriptor, termios.TCIFLUSH)
 
     @contextmanager
     def armed(
