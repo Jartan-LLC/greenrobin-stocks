@@ -38,14 +38,6 @@ def snippet() -> str:
     return block
 
 
-@pytest.fixture
-def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A temporary home directory, which the default key file path reads."""
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    return tmp_path
-
-
 def answer_account(request: httpx2.Request) -> httpx2.Response:
     assert str(request.url) == OFFICIAL_HOST + ACCOUNT_PATH
     assert request.headers["x-api-key"] == API_KEY
@@ -60,8 +52,14 @@ def answer_account(request: httpx2.Request) -> httpx2.Response:
     )
 
 
-def run_snippet(monkeypatch: pytest.MonkeyPatch) -> list[httpx2.Client]:
-    """Run the snippet with its input answered and its client's reads mocked."""
+def run_snippet(home: Path, monkeypatch: pytest.MonkeyPatch) -> list[httpx2.Client]:
+    """Run the snippet in ``home``, a temporary home directory, its input answered and reads mocked.
+
+    The snippet writes the default key file under the home directory, so it never runs
+    without pointing that at ``home``: the owner's own key file stays untouched.
+    """
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
     built: list[httpx2.Client] = []
     real_client = greenrobin_stocks.Client
 
@@ -76,14 +74,32 @@ def run_snippet(monkeypatch: pytest.MonkeyPatch) -> list[httpx2.Client]:
     return built
 
 
-def test_the_snippet_saves_both_keys_and_prints_neither_the_private_key_nor_the_account(
-    home: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_the_snippet_writes_its_key_file_under_the_home_it_is_given_whatever_home_was(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for http in run_snippet(monkeypatch):
+    # GIVEN HOME naming another directory, as the owner's own home would
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.setenv("HOME", str(elsewhere))
+    monkeypatch.setenv("USERPROFILE", str(elsewhere))
+    home = tmp_path / "home"
+    home.mkdir()
+
+    for http in run_snippet(home, monkeypatch):
+        http.close()
+
+    assert (home / KEY_FILE).is_file()
+    assert not (elsewhere / KEY_FILE).exists()
+
+
+def test_the_snippet_saves_both_keys_and_prints_neither_the_private_key_nor_the_account(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for http in run_snippet(tmp_path, monkeypatch):
         http.close()
 
     printed = capsys.readouterr().out
-    saved = json.loads((home / KEY_FILE).read_text(encoding="utf-8"))
+    saved = json.loads((tmp_path / KEY_FILE).read_text(encoding="utf-8"))
     assert saved["api_key"] == API_KEY
     assert saved["private_key"] not in printed
     assert saved["private_key"].rstrip("=") not in printed
@@ -96,9 +112,9 @@ def test_the_snippet_saves_both_keys_and_prints_neither_the_private_key_nor_the_
 
 
 def test_the_saved_keys_load_back_and_the_file_is_private(
-    home: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for http in run_snippet(monkeypatch):
+    for http in run_snippet(tmp_path, monkeypatch):
         http.close()
 
     client = greenrobin_stocks.Client()
@@ -107,14 +123,14 @@ def test_the_saved_keys_load_back_and_the_file_is_private(
     finally:
         client.close()
     if sys.platform != "win32":
-        assert (home / KEY_FILE).stat().st_mode & 0o777 == 0o600
+        assert (tmp_path / KEY_FILE).stat().st_mode & 0o777 == 0o600
 
 
 def test_the_read_made_again_from_the_saved_keys_reads_the_account(
-    home: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # GIVEN the keys the snippet saved
-    for http in run_snippet(monkeypatch):
+    for http in run_snippet(tmp_path, monkeypatch):
         http.close()
 
     # WHEN a new client loads them and reads the account, as the refusal recovery says
