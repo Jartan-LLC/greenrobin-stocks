@@ -18,6 +18,9 @@ test:
 5. A buy's screen and its cash check take the most it may cost, a re-price to the tick
    included, and an option order is capped at its send (``COSTS`` and ``CAPPED``).
 
+Every step of the table is a target or on ``NO_MONEY``, the reviewed list of steps that move no
+money, so a new money step can't run without its cells.
+
 ``FaultInjector`` sits between the approval gate and the scenario's answers, so it sees only
 requests the gate let out and answers the cell's one request with the failure. The approval
 prompt is answered by screen: the target's screen gets the cell's decline or Ctrl-C, every
@@ -311,6 +314,38 @@ TARGETS: tuple[Target, ...] = (
         for tif in ("gtc", "gfd", "gfw", "gfm")
     ),
 )
+
+
+NO_MONEY: Mapping[str, str] = {
+    "account reads": "reads the account, its day trades and the listing",
+    "refresh after a real 401": "renews the session: its one POST is the token refresh",
+    "option market data batches": "reads",
+    "option finder by strike and type": "reads",
+    "index chain": "reads",
+    "option orders account filter": "reads",
+    "no crypto account check": "the gate refuses every order request it makes",
+    "crypto API state filter reads": "reads",
+    "crypto API cancel": "cancels the limit buy's order, which its row covers",
+    "crypto API cookies": "reads the client's cookie jar",
+    "crypto API order states": "reads",
+    "watchlist create": "writes a watchlist, which holds no money",
+    "watchlist duplicate create": "writes a watchlist, which holds no money",
+    "watchlist rename": "writes a watchlist, which holds no money",
+    "watchlist delete": "writes a watchlist, which holds no money",
+    "product order": (
+        "this package has no product module, so the step only skips; "
+        "test_final_gate_products.py runs a product order's path"
+    ),
+}
+"""Each step of the table that places no order and moves no money, with why: reviewed, so a new
+step has to be classified as a target or here."""
+
+
+def test_every_step_is_a_money_target_or_reviewed_as_moving_no_money() -> None:
+    targets = {target.step for target in TARGETS}
+
+    assert {step.name for step in STEPS} - targets == set(NO_MONEY)
+    assert targets.isdisjoint(NO_MONEY)
 
 
 @dataclass
