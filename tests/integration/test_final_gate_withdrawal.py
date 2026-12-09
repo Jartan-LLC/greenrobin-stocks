@@ -1,8 +1,10 @@
 """The final gate's $1 withdrawal, driven offline in a run of the transfers section alone.
 
 The deposit's screen comes first and is declined, so each run's one transfer request is the
-withdrawal's. The bank link is linked to an account other than the gate account, and the
-transfers listing the read-back reads holds the withdrawal's record unless a test replaces it.
+withdrawal's. The gate account is the default unless a test names another, so the withdrawal is
+sent on it; the refusal check a gate account other than the default gets is in
+``test_final_gate_deposit``. The transfers listing the read-back reads holds the withdrawal's
+record, naming the default account, unless a test replaces it.
 """
 
 import dataclasses
@@ -19,13 +21,13 @@ from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
-    LINKED_ACCOUNT_NOT_SHOWN,
-    LINKED_TO_GATE_ACCOUNT,
     LINKS_NOT_READ,
     NO_RECORD,
     NO_SINGLE_LINK,
+    ROUTING_NOTE,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.output import RAISED_BEFORE_SENDING, REASON_PREFIX
 from tests.integration.final_gate.run import FAILED_EXIT, FAILED_STEP, run, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INTERNAL_TRANSFER, WITHDRAWAL, GateSection
@@ -41,6 +43,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_GATE_NUMBER,
+    FINAL_GATE_REASON,
     FINAL_GATE_TRANSFER_ACCOUNTS,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_WITHDRAWAL_ID,
@@ -62,7 +65,15 @@ GATE = FINAL_GATE_ACCOUNTS[1]
 OTHER = FINAL_GATE_ACCOUNTS[0]
 NAME = WITHDRAWAL.name
 DECLINE_DEPOSIT_THEN_APPROVE = f"no\n{APPROVAL_WORD}\n"
+DEFAULT_ROW = f"{NAME} (default account)"
+ONLY_THE_DEFAULT_ROW = f"no\n{APPROVAL_WORD}\n{APPROVAL_WORD}\n"
+"""With a gate account other than the default: decline the deposit's refusal check, so its
+default-account row isn't offered, then approve the withdrawal's refusal check and the default
+account's withdrawal."""
 TRANSFERS_ONLY = selecting({GateSection.TRANSFERS}, "--only")
+GATE_REASON = f"{REASON_PREFIX}detail: {FINAL_GATE_REASON} for {{A1}}"
+"""A refusal's reason line on the default account's row: the planted reason names the gate
+account, which that row's screen shows by its label."""
 
 
 def record(**fields: object) -> dict[str, object]:
@@ -83,11 +94,15 @@ def start(
     setup_factory: FinalGateFactory,
     scenario_factory: FinalGateScenarioFactory,
     typed: str = DECLINE_DEPOSIT_THEN_APPROVE,
+    *,
+    account_number: str | None = None,
     **overrides: Any,
 ) -> FinalGateRun:
     overrides.setdefault("bank_links", [FINAL_GATE_BANK_LINK])
     scenario = scenario_factory(**overrides)
-    arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
+    arguments = dataclasses.replace(
+        scenario.arguments, selection=TRANSFERS_ONLY, account_number=account_number
+    )
     setup = setup_factory(typed, confirm=APPROVAL_WORD)
     code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
     return FinalGateRun(setup, code)
@@ -116,6 +131,7 @@ def test_an_approved_withdrawal_is_sent_once_from_the_gate_account_and_read_back
     assert form["ach_relationship"] == FINAL_GATE_BANK_LINK["url"]
     (screen,) = [block for block in ran.screens if f"step: {NAME}" in block]
     assert f"request: POST {FINAL_GATE_TRANSFERS}" in screen
+    assert ROUTING_NOTE in screen
     after = http.calls[[call.request for call in http.calls].index(sent) + 1 :]
     urls = [str(call.request.url).split("?")[0] for call in after]
     assert urls[0] == FINAL_GATE_TRANSFERS
@@ -130,16 +146,6 @@ def test_an_approved_withdrawal_is_sent_once_from_the_gate_account_and_read_back
         pytest.param({"bank_links": []}, NO_SINGLE_LINK, id="no-link"),
         pytest.param(
             {"bank_links": FinalGateRefusal(500, "planted")}, LINKS_NOT_READ, id="listing-fails"
-        ),
-        pytest.param(
-            {"bank_links": [{**FINAL_GATE_BANK_LINK, "account": None}]},
-            LINKED_ACCOUNT_NOT_SHOWN,
-            id="no-linked-account",
-        ),
-        pytest.param(
-            {"bank_links": [{**FINAL_GATE_BANK_LINK, "account": f"{API}/accounts/{GATE.number}/"}]},
-            LINKED_TO_GATE_ACCOUNT,
-            id="linked-to-the-gate-account",
         ),
         pytest.param({"accounts": with_gate(withdrawable="0.99")}, CASH_SHORT, id="under-a-dollar"),
         pytest.param({"accounts": with_gate(withdrawable=None)}, CASH_SHORT, id="not-reported"),
@@ -179,7 +185,7 @@ def test_a_declined_withdrawal_sends_nothing(
         pytest.param(
             refusal("detail"),
             "rejected, RequestRefusedError, status 400",
-            masked_reason("detail"),
+            GATE_REASON,
             id="refused",
         ),
         pytest.param(
@@ -192,7 +198,7 @@ def test_a_declined_withdrawal_sends_nothing(
         pytest.param(
             refusal("detail", 409),
             f"unconfirmed, RequestRefusedError, status 409; {CHECK_HISTORY}",
-            masked_reason("detail"),
+            GATE_REASON,
             id="409",
         ),
         pytest.param(
@@ -218,18 +224,18 @@ def test_a_failed_withdrawal_is_sent_once_and_never_counts_as_run(  # noqa: PLR0
         withdrawal_reply=reply,
     )
     arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
-    setup = final_gate_setup(DECLINE_DEPOSIT_THEN_APPROVE, confirm=APPROVAL_WORD)
+    setup = final_gate_setup(ONLY_THE_DEFAULT_ROW, confirm=APPROVAL_WORD)
 
     ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
 
     ran = FinalGateRun(setup, ended.code)
-    assert ran.outcome(NAME) == outcome
-    following = ran.outside[ran.outside.index(f"{NAME}: {outcome}") + 1 :]
+    assert ran.outcome(DEFAULT_ROW) == outcome
+    following = ran.outside[ran.outside.index(f"{DEFAULT_ROW}: {outcome}") + 1 :]
     assert following[:1] == ([reason] if reason else [f"{INTERNAL_TRANSFER.name}: declined"])
     assert len(withdrawals(http)) == 1
     assert ended.code == 0
     # A refusal doesn't count as run: the run sheet's $1 withdrawal entry says why.
-    assert NAME in ended.not_run
+    assert DEFAULT_ROW in ended.not_run
 
 
 def test_another_withdrawals_record_isnt_read_as_this_ones(
@@ -421,4 +427,119 @@ def test_a_withdrawal_that_fails_before_its_approval_reads_not_sent(
     ran = start(final_gate_setup, final_gate_scenario)
 
     assert ran.outcome(NAME) == "skipped, not sent, ValueError, no status"
+    assert withdrawals(http) == []
+
+
+# A gate account other than the default: the $1 withdrawal is also sent on the default account
+
+
+def test_after_the_refusal_check_the_withdrawal_is_sent_once_on_the_default_account_and_read_back(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup, final_gate_scenario, ONLY_THE_DEFAULT_ROW, account_number=OTHER.number
+    )
+
+    (sent,) = withdrawals(http)
+    form = dict(parse_qsl(sent.content.decode()))
+    assert (form["amount"], form["account_id"]) == ("1", GATE.number)
+    (screen,) = [block for block in ran.screens if f"step: {DEFAULT_ROW}" in block]
+    assert ROUTING_NOTE in screen
+    assert ran.outcome(NAME) == RAISED_BEFORE_SENDING
+    assert ran.outcome(DEFAULT_ROW) == ACCOUNT_MATCHES
+    assert not any(n in line for line in ran.lines for n in (OTHER.number, GATE.number))
+    assert ran.code == 0
+
+
+def test_a_declined_default_account_withdrawal_sends_nothing(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        f"no\n{APPROVAL_WORD}\nno\n",
+        account_number=OTHER.number,
+    )
+
+    assert ran.outcome(DEFAULT_ROW) == "declined"
+    assert withdrawals(http) == []
+
+
+def test_a_refused_default_account_withdrawal_is_rejected_with_its_reason(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        ONLY_THE_DEFAULT_ROW,
+        account_number=OTHER.number,
+        withdrawal_reply=refusal("detail"),
+    )
+
+    outcome = "rejected, RequestRefusedError, status 400"
+    assert ran.outcome(DEFAULT_ROW) == outcome
+    assert ran.outside[ran.outside.index(f"{DEFAULT_ROW}: {outcome}") + 1] == masked_reason(
+        "detail"
+    )
+    assert len(withdrawals(http)) == 1
+
+
+def test_a_default_account_withdrawal_read_back_from_another_account_stops_the_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        ONLY_THE_DEFAULT_ROW,
+        account_number=OTHER.number,
+        transfers=[record(account_id=OTHER.number)],
+    )
+
+    assert ran.outside[-2:] == [
+        f"{DEFAULT_ROW}: {ACCOUNT_DIFFERS}; {CHECK_HISTORY}",
+        f"stopped at {DEFAULT_ROW}: {OTHER_ACCOUNT}",
+    ]
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_default_account_withdrawal_the_library_refuses_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        ONLY_THE_DEFAULT_ROW,
+        account_number=OTHER.number,
+        accounts=with_gate(brokerage_account_type="ira_traditional"),
+    )
+
+    assert ran.outcome(DEFAULT_ROW) == "skipped, not sent, ValueError, no status"
+    assert withdrawals(http) == []
+
+
+def test_the_default_account_withdrawal_reads_the_default_accounts_cash(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN a gate account with cash to spare and a default short of $1
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        ONLY_THE_DEFAULT_ROW,
+        account_number=OTHER.number,
+        accounts=with_gate(withdrawable="0.99"),
+    )
+
+    assert ran.outcome(DEFAULT_ROW) == f"skipped, {CASH_SHORT}"
+    assert not ran.screened(DEFAULT_ROW)
     assert withdrawals(http) == []

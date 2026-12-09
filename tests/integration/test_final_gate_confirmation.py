@@ -15,6 +15,7 @@ from greenrobin_stocks import BankTransfer, UnifiedTransfer
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import (
+    BANK_DEFAULT_PREFIX,
     CONFIRMATION_DECLINED,
     CONFIRMATION_PROMPT,
     TRANSFERS_PREFIX,
@@ -103,6 +104,42 @@ def test_a_gate_account_named_by_flag_is_shown_so(
     ran = start(final_gate_setup, final_gate_scenario, account_number=GATE.number)
 
     assert ran.confirmation[0] == "gate account: margin, option_level_3, {id}, named by --account"
+
+
+def test_a_gate_account_other_than_the_default_names_the_default_the_bank_transfers_also_use(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    other = FINAL_GATE_ACCOUNTS[0]
+
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        account_number=other.number,
+        selection=WITH_TRANSFERS,
+    )
+
+    assert (
+        f"{BANK_DEFAULT_PREFIX}A1 (the listing's default); which account the money moves "
+        "through isn't verified"
+    ) in ran.confirmation
+
+
+@pytest.mark.parametrize(
+    ("account_number", "selection"),
+    [(None, WITH_TRANSFERS), (FINAL_GATE_ACCOUNTS[0].number, None)],
+    ids=["gate-account-is-the-default", "transfers-not-run"],
+)
+def test_the_screen_has_no_default_bank_transfers_line_otherwise(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    account_number: str | None,
+    selection: Selection | None,
+) -> None:
+    ran = start(
+        final_gate_setup, final_gate_scenario, account_number=account_number, selection=selection
+    )
+
+    assert not any(line.startswith(BANK_DEFAULT_PREFIX) for line in ran.confirmation)
 
 
 @pytest.mark.parametrize("answer", ["no", "", " approved"])

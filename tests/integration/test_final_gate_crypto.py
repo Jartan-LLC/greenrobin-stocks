@@ -48,6 +48,7 @@ from tests.integration.final_gate.steps import (
     GateSection,
     Section,
 )
+from tests.integration.final_gate.transfer_section import DEFAULT_ROW
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
@@ -676,10 +677,11 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert code == FAILED_EXIT
 
 
-FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 2 + 1 + 3
+FULL_RUN_APPROVALS = 9 + 4 + 1 + 2 + 2 + 2 + 1 + 3
 """The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
-account check, the deposit, the withdrawal, the internal transfer's two and the single-leg XSP
-orders; the spreads skip on the cash account."""
+account check, the deposit's and the withdrawal's refusal checks and their default-account rows,
+the internal transfer's two and the single-leg XSP orders; the spreads skip on the cash
+account."""
 NOT_LEVEL_3 = "skipped, gate account not margin at option_level_3 (cash, option_level_2)"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
@@ -712,8 +714,8 @@ def expected_full_run() -> list[str]:
         LIMIT: PARKED,
         TRIP: PARKED,
         "product order": "skipped, no product step",
-        DEPOSIT: "sent, account matches",
-        WITHDRAWAL: "sent, account matches",
+        DEPOSIT: "raised before sending",
+        WITHDRAWAL: "raised before sending",
         INTERNAL_TRANSFER.name: "sent, read back, state completed",
         **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
         **dict.fromkeys(FINAL_GATE_SPREAD_KEYS, NOT_LEVEL_3),
@@ -732,6 +734,9 @@ def expected_full_run() -> list[str]:
         if "cancel confirmed" in outcome:
             lines.append(f"{CANCEL_REPLY_PREFIX}{step.name}: none")
         lines.append(f"{step.name}: {outcome}")
+        # The gate account isn't the default: each bank transfer moves its $1 on the default
+        if step.name in {DEPOSIT, WITHDRAWAL}:
+            lines.append(f"{step.name} ({DEFAULT_ROW}): sent, account matches")
     return lines
 
 
@@ -779,7 +784,7 @@ def test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_li
     ]
     expected = expected_full_run()
     assert ran.outside[:-2] == expected[: expected.index(f"{CANCEL_REPLY_PREFIX}{XSP}: none")]
-    assert ran.outcome(DEPOSIT) == "sent, account matches"
+    assert ran.outcome(f"{DEPOSIT} ({DEFAULT_ROW})") == "sent, account matches"
     assert ran.code == 0
     # The XSP buy limit's one request is the last request of the run: no later XSP order
     assert len(placed(http, XSP)) == 1

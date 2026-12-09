@@ -161,14 +161,14 @@ MUTATIONS: tuple[Mutation, ...] = (
         "refusals:is_refusal",
         "{HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT}",
         "{HTTPStatus.CONFLICT}",
-        (cell("limit buy limit buy", "408"), cell("$1 deposit deposit", "408")),
+        (cell("limit buy limit buy", "408"), cell("$1 deposit (default account) deposit", "408")),
     ),
     Mutation(
         "a 409 may have been taken",
         "refusals:is_refusal",
         "{HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT}",
         "{HTTPStatus.REQUEST_TIMEOUT}",
-        (cell("limit buy limit buy", "409"), cell("$1 deposit deposit", "409")),
+        (cell("limit buy limit buy", "409"), cell("$1 deposit (default account) deposit", "409")),
     ),
     Mutation(
         "a 401 never answers a step",
@@ -206,7 +206,10 @@ MUTATIONS: tuple[Mutation, ...] = (
         "transfer_result:failed_send",
         "if isinstance(exc, RequestFailedError) and unsent(exc):",
         "if isinstance(exc, RequestFailedError):",
-        (cell("$1 deposit deposit", "timeout"), cell("$1 internal transfer create", "timeout")),
+        (
+            cell("$1 deposit (default account) deposit", "timeout"),
+            cell("$1 internal transfer create", "timeout"),
+        ),
     ),
     Mutation(
         "an order is listed still open from its approval",
@@ -224,8 +227,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         "self._run.ledger.moved.add(step.name)",
         "pass",
         (
-            cell("$1 deposit deposit", "ctrl-c-at-post"),
-            cell("$1 withdrawal withdraw", "ctrl-c-at-post"),
+            cell("$1 deposit (default account) deposit", "ctrl-c-at-post"),
+            cell("$1 withdrawal (default account) withdraw", "ctrl-c-at-post"),
         ),
     ),
     Mutation(
@@ -233,7 +236,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "bank_link:transfer_error",
         "; {CHECK_HISTORY}",
         "",
-        (cell("$1 deposit deposit", "500"),),
+        (cell("$1 deposit (default account) deposit", "500"),),
     ),
     Mutation(
         "an internal transfer possibly made sends the owner to the history",
@@ -874,7 +877,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "transfer_section:TransferSection._transfer",
         "self._unmark_moved(step)",
         "None",
-        (cell("$1 deposit deposit", "lost-session"),),
+        (cell("$1 deposit (default account) deposit", "lost-session"),),
     ),
     Mutation(
         "the gate account is the one named, or the single default",
@@ -958,7 +961,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "if moved:",
         "if False:",
         (
-            cell("$1 deposit deposit", "ctrl-c-at-post"),
+            cell("$1 deposit (default account) deposit", "ctrl-c-at-post"),
             "test_final_gate_internal_transfer.py::test_a_ctrl_c_once_the_transfer_is_approved_says_money_may_have_moved",
         ),
     ),
@@ -1030,23 +1033,11 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "a bank link to the gate account proves no routing",
-        "bank_link:routing_unproven",
-        "return LINKED_TO_GATE_ACCOUNT if linked == account_number else None",
-        "return None",
-        (
-            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[linked-to-the-gate-account]",
-            "test_final_gate_deposit.py::test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_nothing_sent",
-            "test_final_gate_withdrawal.py::test_a_withdrawal_its_checks_refuse_is_skipped_with_nothing_sent_and_no_screen[linked-to-the-gate-account]",
-        ),
-    ),
-    Mutation(
         "an account number is read only from an accounts URL",
         "bank_link:account_number_in",
         'case ["accounts", number]:',
         "case [_, number]:",
         (
-            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[linked-account-unreadable]",
             "test_final_gate_withdrawal.py::test_a_withdrawal_whose_account_isnt_shown_fails_the_step_and_the_run[unknown-forms]",
         ),
     ),
@@ -1503,7 +1494,6 @@ MUTATIONS: tuple[Mutation, ...] = (
         "if False:",
         (
             "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[none]",
-            "test_final_gate_deposit.py::test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_nothing_sent",
         ),
     ),
     Mutation(
@@ -2261,16 +2251,6 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "transfer_link keeps `return link.url if unproven is None else TransferSkip(unproven)`",
-        "bank_link:transfer_link",
-        "return link.url if unproven is None else TransferSkip(unproven)",
-        "return link.url",
-        (
-            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[linked-to-the-gate-account]",
-            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[no-linked-account]",
-        ),
-    ),
-    Mutation(
         "Gate.armed refuses a resend unless asked to let it pass",
         "gate:Gate.armed",
         "resend: bool = False,",
@@ -2352,13 +2332,139 @@ MUTATIONS: tuple[Mutation, ...] = (
             "test_a_windows_terminal_stops_the_run_at_the_confirmation_with_nothing_sent",
         ),
     ),
+    Mutation(
+        "a refusal check runs its call with the gate refusing every request",
+        "bank_link:refusal_check",
+        "with gate.refusing():",
+        "with gate.armed(account.screen(step.name)):",
+        (
+            "test_final_gate_deposit.py::test_a_refusal_check_whose_call_tries_to_send_is_refused_by_the_gate_and_stops_the_run[deposit]",
+            "test_final_gate_deposit.py::test_a_refusal_check_whose_call_tries_to_send_is_refused_by_the_gate_and_stops_the_run[withdrawal]",
+        ),
+    ),
+    Mutation(
+        "a declined refusal check calls nothing",
+        "bank_link:refusal_check",
+        "return Transferred(DECLINED)",
+        "pass",
+        (
+            "test_final_gate_deposit.py::test_a_declined_refusal_check_calls_nothing[$1 deposit]",
+            "test_final_gate_deposit.py::test_a_declined_refusal_check_calls_nothing[$1 withdrawal]",
+        ),
+    ),
+    Mutation(
+        "only the library's refusal of another account passes the refusal check",
+        "bank_link:refusal_check",
+        "if type(exc) is ValueError and exc.args == (NOT_DEFAULT_MESSAGE,):",
+        "if isinstance(exc, ValueError):",
+        (
+            "test_final_gate_deposit.py::test_an_ira_gate_account_other_than_the_default_stops_on_the_librarys_ira_refusal[deposit]",
+            "test_final_gate_deposit.py::test_an_ira_gate_account_other_than_the_default_stops_on_the_librarys_ira_refusal[withdrawal]",
+        ),
+    ),
+    Mutation(
+        "a listing with no single default gives no default-account transfer",
+        "bank_link:refusal_check",
+        "return Transferred(skipped(NO_SINGLE_DEFAULT))",
+        "return Transferred(Outcome(RAISED_BEFORE_SENDING))",
+        (
+            "test_final_gate_deposit.py::test_without_a_single_default_the_check_is_skipped_and_no_default_account_deposit_is_tried",
+        ),
+    ),
+    Mutation(
+        "another error in a refusal check stops the run",
+        "bank_link:refusal_check",
+        "then=Stops(error_kind(exc)),",
+        "",
+        (
+            "test_final_gate_deposit.py::test_another_error_in_a_refusal_check_stops_the_run_on_its_kind[deposit]",
+            "test_final_gate_deposit.py::test_another_error_in_a_refusal_check_stops_the_run_on_its_kind[withdrawal]",
+        ),
+    ),
+    Mutation(
+        "a refusal check whose call answers stops the run",
+        "bank_link:refusal_check",
+        "return Transferred(Outcome(ANSWERED, Ran.UNANSWERED), then=Stops(NOT_DEFAULT_ANSWERED))",
+        "return Transferred(Outcome(RAISED_BEFORE_SENDING))",
+        (
+            "test_final_gate_deposit.py::test_a_refusal_check_whose_call_answers_stops_the_run_as_a_library_finding[deposit]",
+            "test_final_gate_deposit.py::test_a_refusal_check_whose_call_answers_stops_the_run_as_a_library_finding[withdrawal]",
+        ),
+    ),
+    Mutation(
+        "the gate's default rule takes the only listed account",
+        "bank_link:default_account",
+        "if len(accounts) == 1:",
+        "if False:",
+        (
+            "test_final_gate_deposit.py::test_the_gate_picks_the_default_the_library_picks[one-unmarked]",
+            "test_final_gate_deposit.py::test_the_gate_picks_the_default_the_library_picks[one-null]",
+        ),
+    ),
+    Mutation(
+        "the gate's default rule needs exactly one marked account",
+        "bank_link:default_account",
+        "if len(marked) != 1:",
+        "if not marked:",
+        (
+            "test_final_gate_deposit.py::test_the_gate_picks_the_default_the_library_picks[two-marked]",
+        ),
+    ),
+    Mutation(
+        "a default gate account sends its bank transfers on itself",
+        "bank_link:bank_default",
+        "if number == gate_number:",
+        "if False:",
+        (
+            "test_final_gate_deposit.py::test_bank_default_names_the_default_or_why_there_is_none",
+            "test_final_gate_deposit.py::test_an_approved_deposit_sends_one_post_to_the_gate_account_as_its_screen_shows",
+        ),
+    ),
+    Mutation(
+        "a gate account other than the default gets the refusal check",
+        "transfer_section:TransferSection._bank_transfer",
+        "if default is None:",
+        "if True:",
+        ("test_final_gate_deposit.py::test_a_declined_default_account_deposit_sends_nothing",),
+    ),
+    Mutation(
+        "only the expected refusal lets the default account's transfer follow",
+        "transfer_section:TransferSection._bank_transfer",
+        "if checked.outcome != Outcome(RAISED_BEFORE_SENDING):",
+        "if False:",
+        (
+            "test_final_gate_deposit.py::test_a_declined_refusal_check_offers_no_default_account_transfer",
+            "test_final_gate_deposit.py::test_an_unexpected_refusal_check_outcome_runs_no_default_account_transfer",
+        ),
+    ),
+    Mutation(
+        "a stop at a bank transfer's default-account row counts against that row",
+        "transfer_section:TransferSection._bank_transfer",
+        "self._on_row(row)",
+        "None",
+        (
+            cell("$1 deposit (default account) deposit", "lost-session"),
+            cell("$1 withdrawal (default account) withdraw", "lost-session"),
+        ),
+    ),
+    Mutation(
+        "a deposit recorded against another account stops the run",
+        "deposit:run_deposit",
+        "if words == ACCOUNT_DIFFERS:",
+        "if False:",
+        (
+            "test_final_gate_deposit.py::test_a_default_gate_accounts_deposit_recorded_against_another_account_stops_the_run",
+            "test_final_gate_deposit.py::test_a_default_account_deposit_recorded_against_another_account_stops_the_run",
+        ),
+    ),
 )
 
 INVENTORY: Final[tuple[str, ...]] = (
     "bank_link:account_number_in",
-    "bank_link:routing_unproven",
+    "bank_link:bank_default",
+    "bank_link:default_account",
+    "bank_link:refusal_check",
     "bank_link:transfer_error",
-    "bank_link:transfer_link",
     "bank_link:usable_link",
     "crypto:CryptoSection._account_exists",
     "crypto:CryptoSection._far_price",
@@ -2477,6 +2583,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "transfer_day:internal_in",
     "transfer_day:internal_today",
     "transfer_result:failed_send",
+    "transfer_section:TransferSection._bank_transfer",
     "transfer_section:TransferSection._end",
     "transfer_section:TransferSection._mark_moved",
     "transfer_section:TransferSection._transfer",
@@ -2592,6 +2699,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "passes its work to a checked path, the gate's window or the desk's send, read, wait, "
         "cancel or stop, and adds no check of its own"
     ): (
+        "bank_link:TransferCall.make",
         "crypto_trading_api:CryptoTradingApiSection._cancel_resting",
         "crypto_trading_api:CryptoTradingApiSection._cancelled",
         "crypto_trading_api:CryptoTradingApiSection._restamp",
@@ -2615,8 +2723,10 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "orders:OrderDesk.write",
         "orders:OrderDesk.write_rejection",
         "refresh_check:RefreshSection._refresh_after_401",
+        "deposit:check_deposit",
         "refresh_check:check_refresh",
         "transfer_section:TransferSection.run_step",
+        "withdrawal:check_withdrawal",
     ),
     (
         "runs a step: it prices, checks and sends through the desk, whose checks have rows; "
@@ -2642,7 +2752,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "stops the run, and no read moves money"
     ): (
         "crypto_trading_api:CryptoTradingApiSection._read",
-        "bank_link:linked_account_number",
         "bank_link:sent",
         "crypto:_terms",
         "crypto_trading_api:CryptoTradingApiSection._lists",
@@ -2674,6 +2783,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "words a line or a screen; what is listed, and why a run stopped, come from rows of "
         "their own"
     ): (
+        "bank_link:TransferCall.shown",
         "crypto_trading_api:reply_shape",
         "output:GateAccount.screen",
         "output:_fixed_detail",
@@ -2697,6 +2807,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "output:skipped",
         "output:step_line",
         "refresh_check:refused_outcome",
+        "run:_Run._bank_default_shown",
         "spreads:state_word",
     ),
     (
@@ -2762,6 +2873,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "spreads:watch_spread",
     ),
     ("decides whether the passing tag moves or the run fails at its end, which moves no money"): (
+        "run:_Run._reach_row",
         "run:_Run._sections_that_sent_nothing",
         "run:_Run.not_run",
     ),
@@ -2798,6 +2910,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "weakened, that code raises, and the run's handler stops with its lists written"
     ): (
         "bank_link:not_sent",
+        "bank_link:transfer_link",
         "crypto:CryptoSection._market",
         "crypto_trading_api:CryptoTradingApiSection._market",
         "option_section:OptionSection._xsp_contract",

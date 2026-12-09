@@ -23,8 +23,10 @@ test:
    out of on ``UNCAPPED``).
 
 Every step of the table is a target or on ``NO_MONEY``, the reviewed list of steps that move no
-money, and every product module's row is a target. Each target step's control cell shows
-exactly as many screens as it has targets. Each ``NO_MONEY`` step runs, on a scenario that
+money, and every product module's row is a target. A bank transfer's target is its row on the
+default account: the gate account the scenario names isn't the default, so the step's own screen
+is its refusal check, on ``CHECK_SCREENS``, which asks about no money request and lets nothing
+out. Each target step's control cell shows exactly as many screens as it has targets. Each ``NO_MONEY`` step runs, on a scenario that
 reaches it, to its reviewed answer, and shows exactly the screens and lets out exactly the
 requests it was reviewed with, counting every request but a GET, the token refresh and a
 cancel, whatever its URL. A new request that could move money needs an approval screen or a
@@ -80,6 +82,7 @@ from tests.integration.final_gate.steps import (
     GateSection,
     Step,
 )
+from tests.integration.final_gate.transfer_section import DEFAULT_ROW
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_ORDERS,
@@ -327,7 +330,7 @@ TARGETS: tuple[Target, ...] = (
     Target("crypto limit buy", "crypto limit buy", Family.CRYPTO, Kind.ORDER, RESTED),
     *trip("crypto round trip", Family.CRYPTO),
     Target(
-        "$1 deposit",
+        f"$1 deposit ({DEFAULT_ROW})",
         "deposit",
         Family.TRANSFERS,
         Kind.TRANSFER,
@@ -335,7 +338,7 @@ TARGETS: tuple[Target, ...] = (
         points=NEITHER,
     ),
     Target(
-        "$1 withdrawal",
+        f"$1 withdrawal ({DEFAULT_ROW})",
         "withdraw",
         Family.TRANSFERS,
         Kind.TRANSFER,
@@ -431,12 +434,21 @@ NO_MONEY: Mapping[str, Reviewed] = {
 step has to be classified as a target or here."""
 
 
+CHECK_SCREENS: Mapping[str, str] = dict.fromkeys(
+    ("$1 deposit", "$1 withdrawal"),
+    "the refusal check of a gate account other than the default: the gate refuses every request "
+    "but a read while the library is called, so the call can let nothing out",
+)
+"""Each step whose own screen, on the transfer scenario, asks about no money request, with why:
+reviewed, so a new screen of a target's step has to be a target's or here."""
+
+
 SCREENS = Counter(target.step for target in TARGETS)
 """How many approval screens, one per money request, each target step shows."""
 
 
 def test_every_step_is_a_money_target_or_reviewed_as_moving_no_money() -> None:
-    targets = {target.step for target in TARGETS}
+    targets = {step_of(target.step).name for target in TARGETS}
 
     assert {step.name for step in STEPS} - targets == set(NO_MONEY)
     assert targets.isdisjoint(NO_MONEY)
@@ -531,7 +543,10 @@ class Prompts:
     fault: Fault
     out: Callable[[], str]
     approvals: int = 0
+    """How many screens of a money request were approved."""
     shown: dict[str, int] = field(default_factory=dict[str, int])
+    checks: dict[str, int] = field(default_factory=dict[str, int])
+    """How many times each screen on ``CHECK_SCREENS`` was shown; ``shown`` leaves them out."""
     current: tuple[str, int] | None = None
     """The step and the ordinal of the screen asked last."""
 
@@ -542,6 +557,10 @@ class Prompts:
             return f"{APPROVAL_WORD}\n"
         step = next(line for line in lines[opened[-1] :] if line.startswith("step: "))
         name = step.removeprefix("step: ")
+        if name in CHECK_SCREENS:
+            self.checks[name] = self.checks.get(name, 0) + 1
+            self.current = (name, 0)
+            return f"{APPROVAL_WORD}\n"
         self.shown[name] = self.shown.get(name, 0) + 1
         self.current = (name, self.shown[name])
         here = self.current == (self.target.step, self.target.screen)
@@ -592,9 +611,11 @@ def scenario_handle(http: HttpMock) -> Callable[[httpx2.Request], httpx2.Respons
 
 
 def step_of(name: str) -> Step:
-    """The step table's row a target names; a product module's row runs as the product order."""
+    """The step table's row a target names; a product module's row runs as the product order,
+    and a bank transfer's row on the default account as its transfer step."""
     if name.startswith(f"{PRODUCT_ORDER.name} ("):
         return PRODUCT_ORDER
+    name = name.removesuffix(f" ({DEFAULT_ROW})")
     return next(step for step in STEPS if step.name == name)
 
 
@@ -681,6 +702,10 @@ def check_approval(cell: Cell, target: Target, fault: Fault) -> None:
         }
         assert set(cell.prompts.shown) <= set(SCREENS)
         assert set(cell.injector.money_by_step) <= set(SCREENS)
+        # A refusal check shows once on the transfer scenario and lets out no request
+        if target.family is Family.TRANSFERS:
+            assert cell.prompts.checks == dict.fromkeys(CHECK_SCREENS, 1)
+        assert not any(cell.injector.writes_by_step[check] for check in CHECK_SCREENS)
 
 
 def listing_of(target: Target, fault: Fault) -> Listing:
@@ -1469,6 +1494,10 @@ def test_a_product_module_without_its_matrix_rows_is_named(
 
 def test_a_product_modules_row_runs_as_the_product_order() -> None:
     assert step_of(f"{PRODUCT_ORDER.name} (PLANTEDX)") is PRODUCT_ORDER
+
+
+def test_a_bank_transfers_default_account_row_runs_as_its_transfer_step() -> None:
+    assert step_of(f"$1 withdrawal ({DEFAULT_ROW})").name == "$1 withdrawal"
 
 
 SECTION_FAMILIES: Mapping[GateSection, Family] = {

@@ -51,6 +51,7 @@ from tests.integration.final_gate.steps import (
     XSP_BUY,
     Section,
 )
+from tests.integration.final_gate.transfer_section import DEFAULT_ROW
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
@@ -64,6 +65,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_SPREAD_KEYS,
     FINAL_GATE_STOCK,
     FINAL_GATE_TRANSFER_ACCOUNTS,
+    FINAL_GATE_TRANSFERS,
     FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_ID,
     FINAL_GATE_XSP_KEYS,
@@ -250,8 +252,9 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
     )
 
     # THEN no request names another account but the account-filter check's one read of two
-    # named accounts, a GET, and the internal transfer's validation read and two POSTs, which
-    # name the second account; each that names one names the gate's
+    # named accounts, a GET, the internal transfer's validation read and two POSTs, which
+    # name the second account, and the bank transfers' two POSTs, which name the default;
+    # each that names one names the gate's
     named_two = [
         call.request
         for call in http.calls
@@ -264,9 +267,17 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
         if str(call.request.url).split("?", 1)[0] in INTERNAL_TRANSFER_URLS
     ]
     assert [request.method for request in internal] == (["GET", "POST", "POST"] if links else [])
+    default = FINAL_GATE_TRANSFER_ACCOUNTS[0].number
+    bank = [
+        call.request
+        for call in http.calls
+        if call.request.method == "POST" and str(call.request.url) == FINAL_GATE_TRANSFERS
+    ]
+    assert len(bank) == (2 if links else 0)
+    assert all(f"account_id={default}" in request.content.decode() for request in bank)
     others = [account.number for account in FINAL_GATE_ACCOUNTS if account.number != gate.number]
     for call in http.calls:
-        if call.request in named_two or call.request in internal:
+        if call.request in named_two or call.request in internal or call.request in bank:
             continue
         sent = f"{call.request.url} {call.request.content.decode()}"
         assert not any(number in sent for number in others), sent
@@ -1696,12 +1707,15 @@ def test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run(
     # Robinhood's reason is refused with one naming the gate account and both others: a crypto
     # API order, the watchlist duplicate, the three transfers and the XSP buy limit, whose
     # refusal ends only its part, last. The other orders rest. Of the requests a screen shows,
-    # only the internal transfer's name another listed account: its POSTs name the second
+    # only the internal transfer's and the bank transfers' name another listed account: the
+    # internal transfer's POSTs name the second, and the bank transfers', on their own rows,
+    # the default, which their screens and reason lines show as {id}
     others = [account.number for account in OTHERS]
     named = FinalGateRefusal(
         400, {"account": [f"{GATE.number} named beside {others[0]} and {others[1]}"]}
     )
     reason = f"{REASON_PREFIX}account: {{id}} named beside {{A0}} and {{A2}}"
+    on_default = f"{REASON_PREFIX}account: {{A1}} named beside {{id}} and {{A2}}"
     gfw = CRYPTO_API_STOPS[2]
     OfficialApi(http, stops={gfw.name.rsplit(" ", 1)[1]: named}).install(monkeypatch)
     WatchlistServer(http, duplicate=named).install(monkeypatch)
@@ -1726,8 +1740,11 @@ def test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run(
     # THEN each refused step's reason line shows the gate account as {id} and each other by its
     # listing label, and the internal transfer's screens show the second account, A0, as {A0}
     ran = Ran(setup, code, scenario)
-    for step in (gfw, WATCHLIST_DUPLICATE, DEPOSIT, WITHDRAWAL, INTERNAL_TRANSFER, XSP_BUY):
+    for step in (gfw, WATCHLIST_DUPLICATE, INTERNAL_TRANSFER, XSP_BUY):
         assert ran.after_line(f"{step.name}: {ran.outcome(step.name)}") == reason, step.name
+    for step in (DEPOSIT, WITHDRAWAL):
+        row = f"{step.name} ({DEFAULT_ROW})"
+        assert ran.after_line(f"{row}: {ran.outcome(row)}") == on_default, row
     assert ran.screened(CRYPTO_LIMIT_BUY.name)
     internal = [screen for screen in ran.screens if f"step: {INTERNAL_TRANSFER.name}" in screen]
     assert len(internal) == 2

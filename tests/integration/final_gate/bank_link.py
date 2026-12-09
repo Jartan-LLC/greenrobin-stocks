@@ -1,35 +1,61 @@
-"""The bank transfers' shared checks: the bank link both use, its routing, and their record words.
+"""The bank transfers' shared checks: the account and the bank link both use, and their words.
 
-The $1 deposit and the $1 withdrawal each go through the one usable linked bank account, and
-each is skipped when that link is linked to the gate account or names no account, since only a
-transfer for another account shows whether Robinhood took the account number sent
-(:func:`transfer_link`). Both word the account their record names with the same words, such as
-:data:`ACCOUNT_MATCHES`, and both name a failed send with :func:`transfer_error`.
+The library accepts only the login's default account for a bank deposit or withdrawal, and
+refuses any other before sending. So the $1 deposit and the $1 withdrawal move money only in the
+default account (:func:`bank_default`, by the library's rule, :func:`default_account`). With a
+gate account other than the default, each step first checks that refusal instead
+(:func:`refusal_check`): its screen shows the call, approved as an order is, and the call runs
+with the gate refusing every request but a read, so nothing can leave even if the library tried
+to. Both go through the one usable linked bank account (:func:`transfer_link`), word the account
+their record names with the same words, such as :data:`ACCOUNT_MATCHES`, and name a failed send
+with :func:`transfer_error`.
+
+Which account the money moves through isn't verified: the app doesn't show which brokerage
+account a linked bank account belongs to, and the link's record names none of the listed
+accounts. Each transfer's screen says so (:data:`ROUTING_NOTE`).
 """
 
 from collections.abc import Sequence
-from typing import Final
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final, Literal, Protocol
 
 import httpx2
 
-from greenrobin_stocks import BankAccount, Client
+from greenrobin_stocks import (
+    Account,
+    BankAccount,
+    BankTransfer,
+    Client,
+    DefaultAccountError,
+    FullLoginRequiredError,
+)
+from greenrobin_stocks._banking._transfers.routines import NOT_DEFAULT_MESSAGE
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed
 from tests.integration.final_gate.output import (
+    ACCOUNT_MASK,
     DECLINED,
+    NO_REQUEST_NOTE,
+    RAISED_BEFORE_SENDING,
     GateAccount,
     Outcome,
     Ran,
     error_kind,
+    listing_labels,
+    note_screen,
     reason_line,
     rejected,
     skipped,
 )
 from tests.integration.final_gate.sending import NotSent
+from tests.integration.final_gate.steps import Step
 from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
     TRANSFER_NOT_SENT,
     FailedSend,
+    Stops,
+    TransferContext,
     Transferred,
     TransferSkip,
     failed_send,
@@ -41,8 +67,18 @@ ACCOUNT_NOT_SHOWN: Final = "sent, account not shown"
 NO_RECORD: Final = "sent, no record"
 LINKS_NOT_READ: Final = "linked bank accounts not read"
 NO_SINGLE_LINK: Final = "no single linked bank account"
-LINKED_TO_GATE_ACCOUNT: Final = "bank link is linked to the gate account"
-LINKED_ACCOUNT_NOT_SHOWN: Final = "bank link's account not shown"
+NO_SINGLE_DEFAULT: Final = "no single default account"
+"""Why no bank transfer is made: the listing gives no single default, as the library reads it."""
+NO_DEFAULT_NUMBER: Final = "default account has no number"
+ANSWERED: Final = "answered instead of raising"
+NOT_DEFAULT_ANSWERED: Final = "library answered a transfer naming another account"
+"""The stop's cause when a refusal check's call returns: the library didn't refuse it."""
+ROUTING_UNVERIFIED: Final = "which account the money moves through isn't verified"
+ROUTING_NOTE: Final = (
+    "which account a bank transfer moves money through isn't verified: check the app's transfer "
+    "history first, as the run sheet's Before you start says"
+)
+"""The fixed line on every bank transfer's screen that sends money, holding no account value."""
 
 
 def sent(words: str) -> Outcome:
@@ -73,18 +109,6 @@ def usable_link(links: Sequence[BankAccount]) -> BankAccount | None:
     return usable[0] if len(usable) == 1 else None
 
 
-def linked_account_number(link: BankAccount) -> str | None:
-    """Read the number of the brokerage account a bank link is linked to.
-
-    Args:
-        link: The bank link.
-
-    Returns:
-        The number in the link's ``account`` URL, as :func:`account_number_in` reads it.
-    """
-    return account_number_in(link.account)
-
-
 def account_number_in(url: object) -> str | None:
     """Read the account number in a brokerage account's URL.
 
@@ -104,24 +128,6 @@ def account_number_in(url: object) -> str | None:
             return number
         case _:
             return None
-
-
-def routing_unproven(link: BankAccount, account_number: str) -> str | None:
-    """Say why a deposit through ``link`` would not show that ``account_id`` routes the money.
-
-    Args:
-        link: The bank link the deposit would go through.
-        account_number: The gate account's number.
-
-    Returns:
-        :data:`LINKED_TO_GATE_ACCOUNT` when the link is linked to the gate account,
-        :data:`LINKED_ACCOUNT_NOT_SHOWN` when its ``account`` names no account, and ``None``
-        when it is linked to another account.
-    """
-    linked = linked_account_number(link)
-    if linked is None:
-        return LINKED_ACCOUNT_NOT_SHOWN
-    return LINKED_TO_GATE_ACCOUNT if linked == account_number else None
 
 
 def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
@@ -158,13 +164,12 @@ def not_sent(failed: NotSent, account: GateAccount) -> Transferred:
     return transfer_error(failed.error, failed.window, account)
 
 
-def transfer_link(client: Client, account_number: str) -> str | TransferSkip:
-    """Read the bank links and give the one a transfer with the gate account goes through.
+def transfer_link(client: Client) -> str | TransferSkip:
+    """Read the bank links and give the one a bank transfer goes through.
 
     Returns:
-        The ``url`` of the one usable link (:func:`usable_link`) when it is linked to another
-        account; otherwise why the transfer is skipped: :data:`LINKS_NOT_READ`,
-        :data:`NO_SINGLE_LINK` or :func:`routing_unproven`'s reason.
+        The ``url`` of the one usable link (:func:`usable_link`); otherwise why the transfer is
+        skipped: :data:`LINKS_NOT_READ` or :data:`NO_SINGLE_LINK`.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
@@ -175,5 +180,147 @@ def transfer_link(client: Client, account_number: str) -> str | TransferSkip:
     link = usable_link(links)
     if link is None or link.url is None:
         return TransferSkip(NO_SINGLE_LINK)
-    unproven = routing_unproven(link, account_number)
-    return link.url if unproven is None else TransferSkip(unproven)
+    return link.url
+
+
+@dataclass(frozen=True)
+class BankDefault:
+    """The default account a bank transfer moves money in, when it isn't the gate account.
+
+    Attributes:
+        account: The default account, in the shape the transfer steps take: its number masked
+            as ``{id}`` on its screens, the gate account's by its label.
+        label: Its listing label, ``A<n>``, which the confirmation screen shows.
+    """
+
+    account: GateAccount
+    label: str
+
+
+def default_account(accounts: Sequence[Account]) -> Account | None:
+    """Pick the default as the library's ``default_entry`` does: the only listed, or the one marked.
+
+    The library refuses a bank transfer naming any other account, so the gate predicts its
+    refusal by the same rule; a test runs the same listings through both.
+
+    Args:
+        accounts: The login's accounts, in ``get_all_accounts()``'s order.
+
+    Returns:
+        The default account, or ``None`` when the listing gives no single default.
+    """
+    if len(accounts) == 1:
+        return accounts[0]
+    marked = [listed for listed in accounts if listed.is_default is True]
+    if len(marked) != 1:
+        return None
+    return marked[0]
+
+
+def bank_default(
+    accounts: Sequence[Account], gate_number: str
+) -> BankDefault | TransferSkip | None:
+    """Give the account the bank transfers move money in, by the library's default rule.
+
+    Args:
+        accounts: The login's accounts, in ``get_all_accounts()``'s order.
+        gate_number: The gate account's number.
+
+    Returns:
+        ``None`` when the gate account is the default, so the transfers go on it; the default
+        account and its label when another account is; why no transfer can go on the default
+        otherwise: :data:`NO_SINGLE_DEFAULT` or :data:`NO_DEFAULT_NUMBER`.
+    """
+    found = default_account(accounts)
+    if found is None:
+        return TransferSkip(NO_SINGLE_DEFAULT)
+    number = found.account_number
+    if not number:
+        return TransferSkip(NO_DEFAULT_NUMBER)
+    if number == gate_number:
+        return None
+    labels = listing_labels(accounts)
+    others = {listed: label for listed, label in labels.items() if listed != number}
+    return BankDefault(GateAccount(number, found.type or "", others), labels[number])
+
+
+class TransferMethod(Protocol):
+    """A bank transfer method of ``Client``, as a :class:`TransferCall` makes it."""
+
+    def __call__(
+        self, ach_relationship: str, amount: Decimal | str | int, *, account_number: str | None
+    ) -> BankTransfer | None:
+        """Send the transfer."""
+        ...
+
+
+@dataclass(frozen=True)
+class TransferCall:
+    """A bank transfer call, which a refusal check both shows and makes, from the same values.
+
+    Attributes:
+        name: The ``Client`` method's name, which the screen shows.
+        send: That method, bound to the run's client.
+        amount: The amount in dollars.
+    """
+
+    name: Literal["deposit_funds_to_robinhood_account", "withdraw_funds_to_bank_account"]
+    send: TransferMethod
+    amount: Decimal
+
+    def shown(self, link: str) -> str:
+        """The screen's line for the call through ``link``, the account number as ``{id}``."""
+        return f"call: {self.name}({link}, {self.amount}, account_number={ACCOUNT_MASK})"
+
+    def make(self, link: str, account_number: str) -> BankTransfer | None:
+        """Make the call through ``link`` with ``account_number``."""
+        return self.send(link, self.amount, account_number=account_number)
+
+
+def refusal_check(step: Step, context: TransferContext, call: TransferCall) -> Transferred:
+    """Check that the library refuses a transfer naming a gate account other than the default.
+
+    The screen shows the call, the account number as ``{id}``, and asks for approval as an
+    order's does; the call then runs with the gate refusing every request but a read, so
+    nothing is sent even if the library tried to. Nothing can move, so no money is marked as
+    possibly moved.
+
+    Args:
+        step: The transfer's row of the step table.
+        context: The run's collaborators; its gate account isn't the default.
+        call: The transfer call, shown on the screen and made with the gate account's number.
+
+    Returns:
+        :data:`RAISED_BEFORE_SENDING` only when the call raises the library's refusal of an
+        account other than the default; ``declined`` on any answer but approval; a skip
+        without a usable link, or :data:`NO_SINGLE_DEFAULT` when the library finds no single
+        default, since that doesn't exercise the rule. Any other error gives its ``rejected``
+        line and stops the run on its kind, and a return stops it with
+        :data:`NOT_DEFAULT_ANSWERED`.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed; the run stops on it.
+    """
+    link = transfer_link(context.client)
+    if isinstance(link, TransferSkip):
+        return Transferred(skipped(link.reason))
+    account, gate = context.account, context.gate
+    context.check_terminal()
+    if not gate.ask(note_screen([call.shown(link), NO_REQUEST_NOTE], account.screen(step.name))):
+        return Transferred(DECLINED)
+    try:
+        with gate.refusing():
+            call.make(link, account.number)
+    except FullLoginRequiredError:
+        raise
+    except DefaultAccountError:
+        return Transferred(skipped(NO_SINGLE_DEFAULT))
+    except Exception as exc:
+        if type(exc) is ValueError and exc.args == (NOT_DEFAULT_MESSAGE,):
+            return Transferred(Outcome(RAISED_BEFORE_SENDING))
+        return Transferred(
+            Outcome(rejected(exc), Ran.UNANSWERED),
+            reason_line(exc, account),
+            then=Stops(error_kind(exc)),
+        )
+    return Transferred(Outcome(ANSWERED, Ran.UNANSWERED), then=Stops(NOT_DEFAULT_ANSWERED))
