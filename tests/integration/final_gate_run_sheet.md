@@ -489,8 +489,11 @@ only when no order of the run is still open and every round trip is sold back.
 - crypto API duplicate client order id — the same limit buy again, with the resting order's
   `client_order_id`.
   - Purpose: whether v1 refuses a second order with a `client_order_id` already used.
-  - Safeguard: its approval screen; skipped without a resting order. A second order v1
-    accepts is cancelled at once and read back.
+  - Safeguard: its approval screen; skipped without a resting order. Before it is sent, the
+    resting order's price is checked against the market read again and the buying power read
+    again: it is skipped, with nothing sent, when the price is too near the market or the
+    buying power no longer covers it. A second order v1 accepts is cancelled at once and read
+    back.
   - Session: none.
   - Expected answer: `crypto API duplicate client order id: rejected, <exception type>, status
     <n>` and its reason line: the refusal is the answer. The 2026-12-08 live run gave
