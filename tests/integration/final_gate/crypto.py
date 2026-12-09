@@ -203,6 +203,8 @@ class CryptoSection:
             Ending.NO_CANCEL,
         )
         call = OrderCall(ORDER_METHOD, self._pair, terms.smallest, price)
+        # Not through send_once: its window lets the approved request out, and this check
+        # expects the library to raise before sending, so the call runs in a refusing window.
         if not self._gate.ask(call_screen(call, screen)):
             return DECLINED
         try:

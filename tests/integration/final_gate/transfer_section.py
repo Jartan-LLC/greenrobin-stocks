@@ -139,8 +139,8 @@ class TransferSection:
 
     def _end(self, step: Step, transferred: Transferred) -> None:
         """Record a transfer step's lines, then the stop or the failure it gives."""
-        # The step's line now says whether the transfer was sent; a lost session after the
-        # transfer keeps it listed, since the run stops on it.
+        # A step whose line says whether the transfer was sent comes off the moved list; a lost
+        # session after the transfer keeps it listed, since the run stops on it.
         if not isinstance(transferred.then, NeedsFullLogin):
             self._unmark_moved(step)
         outcome = transferred.outcome

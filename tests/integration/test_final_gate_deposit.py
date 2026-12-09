@@ -425,8 +425,7 @@ def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa:
     assert ran.outcome(WITHDRAWAL_NAME) is not None
     assert ran.index_of(STEP_NAME) < ran.index_of(WITHDRAWAL_NAME)
     assert ran.code == 0
-    # A refusal reads unanswered, as the internal transfer's does: it doesn't show which
-    # account Robinhood routes the money to, so it mustn't move the passing tag.
+    # A refusal doesn't count as run: the run sheet's $1 deposit entry says why.
     assert STEP_NAME in ran.not_run
 
 

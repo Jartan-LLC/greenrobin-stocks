@@ -228,8 +228,7 @@ def test_a_failed_withdrawal_is_sent_once_and_never_counts_as_run(  # noqa: PLR0
     assert following[:1] == ([reason] if reason else [f"{INTERNAL_TRANSFER.name}: declined"])
     assert len(withdrawals(http)) == 1
     assert ended.code == 0
-    # A refusal reads unanswered, as the internal transfer's does: it doesn't show which
-    # account Robinhood takes the money from, so it mustn't move the passing tag.
+    # A refusal doesn't count as run: the run sheet's $1 withdrawal entry says why.
     assert NAME in ended.not_run
 
 

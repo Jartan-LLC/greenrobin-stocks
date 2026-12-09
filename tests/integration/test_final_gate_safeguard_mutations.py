@@ -498,8 +498,7 @@ def weakened(mutation: Mutation) -> tuple[object, object]:
     assert found == 1, f"{mutation.function} holds {mutation.old!r} {found} times"
     namespace: dict[str, Any] = {}
     code = compile(source.replace(mutation.old, mutation.new), module.__file__ or "", "exec")
-    # The text is the tool's own source with one change from the table above.
-    exec(code, vars(module), namespace)  # noqa: S102
+    exec(code, vars(module), namespace)  # noqa: S102 -- the tool's own source, changed by one row of MUTATIONS
     return namespace[name], original
 
 

@@ -529,7 +529,7 @@ def _id_of(response: httpx2.Response) -> str | None:
         found = response.json()
     except ValueError:
         return None
-    return found.get("id") if isinstance(found, dict) else None  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
+    return found.get("id") if isinstance(found, dict) else None  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType] -- an answer's JSON has no declared shape
 
 
 @dataclass
