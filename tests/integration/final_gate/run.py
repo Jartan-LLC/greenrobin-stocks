@@ -67,7 +67,6 @@ from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSection
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.internal_transfer import (
-    NO_SINGLE_DEFAULT,
     SecondAccount,
     second_account,
 )
@@ -364,6 +363,33 @@ class HeldStock(NamedTuple):
     tick: Decimal | None
 
 
+@dataclass(frozen=True, kw_only=True)
+class AccountRead:
+    """What the account reads gave, read once before any step and never changed after.
+
+    Attributes:
+        number: The gate account's number.
+        type: Its type, ``cash`` or ``margin``.
+        level: Its options level in effect, or ``None`` when its record gives none.
+        day_trades: Its recent day-trade count.
+        numbers: Its number, then every other number the listing holds.
+        others: Each other number's listing label, ``A<n>``.
+        accounts: The listing.
+        second: The account the internal transfer sends to, or why none.
+        trips_allowed: How many stock round trips the day-trade count allows.
+    """
+
+    number: str
+    type: str
+    level: str | None
+    day_trades: int
+    numbers: tuple[str, ...]
+    others: Mapping[str, str]
+    accounts: Sequence[Account]
+    second: SecondAccount | TransferSkip
+    trips_allowed: int
+
+
 class _Run:
     def __init__(
         self,
@@ -380,15 +406,8 @@ class _Run:
         self._gate = gate
         self._clock = clock
         self._desk = OrderDesk(client=client, gate=gate, clock=clock)
-        self._number = ""
-        self._numbers: tuple[str, ...] = ()
-        self._accounts: Sequence[Account] = ()
         # None when the transfers section doesn't run.
         self._history: _HistoryRecords | _HistoryNotRead | None = None
-        self._others: Mapping[str, str] = {}
-        self._type = ""
-        self._level: str | None = None
-        self._day_trades = 0
         self._stock = arguments.stock or DEFAULT_STOCK
         self._fractional = arguments.fractional_stock or DEFAULT_STOCK
         self._pair = arguments.crypto_pair or DEFAULT_CRYPTO_PAIR
@@ -397,7 +416,6 @@ class _Run:
         self._xsp: OptionInstrument | None = None
         self._passed_over: set[str] = set()
         self._sections = arguments.selection.sections
-        self._trips_allowed = 0
         self._at = ACCOUNT_READS.name
         self._reached = 0
         self._stopped = False
@@ -425,9 +443,16 @@ class _Run:
             XSP_QUANTITY_BUY: self._xsp_quantity_buy,
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
         }
-        self._second: SecondAccount | TransferSkip = TransferSkip(NO_SINGLE_DEFAULT)
+        self._account: AccountRead | None = None
         self._spread_legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
         self._multilegs: dict[SpreadLegs, OptionTickSchedule | None] = {}
+
+    @property
+    def _read(self) -> AccountRead:
+        """The account reads, which every step after them takes."""
+        if self._account is None:
+            raise RuntimeError("the account reads come first")
+        return self._account
 
     def run(self) -> int:
         try:
@@ -514,7 +539,9 @@ class _Run:
         runners = dict(self._runners)
         for section in sections:
             runners.update(section.runners())
-        transfers = TransferSection(desk, client=client, gate=gate, clock=clock, to=self._second)
+        transfers = TransferSection(
+            desk, client=client, gate=gate, clock=clock, to=self._read.second
+        )
         for index, step in enumerate(STEPS):
             self._reached = index + 1
             if step is ACCOUNT_READS or GATE_SECTIONS[step.section] not in self._sections:
@@ -560,26 +587,29 @@ class _Run:
         number = account.account_number
         if number is None:
             raise Stop(name, NO_GATE_DEFAULT)
-        # Set before the checks below, so any line they print can mask the listing's numbers.
         listed = (other.account_number for other in accounts)
-        self._numbers = (number, *(found for found in listed if found and found != number))
+        numbers = (number, *(found for found in listed if found and found != number))
         labels = listing_labels(accounts)
-        self._others = {other: labels[other] for other in self._numbers[1:]}
         history = self._desk.stopping(
             name, lambda: self._client.get_day_trades(account_number=number)
         )
         count = day_trade_count(history)
         if count is None:
             raise Stop(name, "day trades not reported")
-        self._number, self._type, self._day_trades = number, account.type, count
-        self._level = account.effective_option_level
-        self._desk.set_account(
-            number=number, type_=account.type, level=self._level, others=self._others
+        self._account = AccountRead(
+            number=number,
+            type=account.type,
+            level=account.effective_option_level,
+            day_trades=count,
+            numbers=numbers,
+            others={other: labels[other] for other in numbers[1:]},
+            accounts=accounts,
+            second=second_account(accounts, number),
+            trips_allowed=stock_round_trips_allowed(account.type, count),
         )
-        self._accounts = accounts
-        self._second = second_account(accounts, number)
-        self._trips_allowed = stock_round_trips_allowed(account.type, count)
-        level = self._level or NO_OPTIONS_LEVEL
+        read = self._account
+        self._desk.set_account(number=number, type_=read.type, level=read.level, others=read.others)
+        level = read.level or NO_OPTIONS_LEVEL
         return step_line(name, f"{account.type}, {level}, {count} day trades")
 
     def _read_transfers(self) -> None:
@@ -602,7 +632,7 @@ class _Run:
         bank transfers read. With one, a failed read stops the run, since the count can't be
         made, and so do :data:`INTERNAL_TRANSFERS_A_DAY` made today.
         """
-        if not isinstance(self._second, SecondAccount):
+        if not isinstance(self._read.second, SecondAccount):
             return
         if isinstance(history, _HistoryNotRead):
             raise Stop(ACCOUNT_READS.name, error_kind(history.error))
@@ -652,7 +682,7 @@ class _Run:
             self._xsp_pick = pick_call(self._client, XSP_ROLE, XSP_SYMBOL, today)
             self._xsp = self._xsp_pick.option
         picks.append(self._xsp_pick)
-        if options and spreads_allowed(self._type, self._level):
+        if options and spreads_allowed(self._read.type, self._read.level):
             picks += [self._pick_spread(), *self._pick_spx(today)]
         if sections & {GateSection.CRYPTO, GateSection.CRYPTO_TRADING_API}:
             pair = arguments.crypto_pair
@@ -693,9 +723,9 @@ class _Run:
         screen = confirmation_screen(
             Confirmation(
                 account=self._desk.gate_account,
-                option_level=self._level,
+                option_level=self._read.level,
                 account_named=self._arguments.account_number is not None,
-                day_trades=self._day_trades,
+                day_trades=self._read.day_trades,
                 selection=self._arguments.selection,
                 picks=picks,
                 transfers=transfers,
@@ -713,7 +743,7 @@ class _Run:
         if isinstance(history, _HistoryNotRead):
             return f"{NOT_READ}, {error_kind(history.error)}"
         window = day_window(self._clock.now())
-        labels = listing_labels(self._accounts)
+        labels = listing_labels(self._read.accounts)
         return attempt(
             lambda: todays_transfers(
                 self._client.get_bank_transfers(), history.records, labels, window
@@ -722,7 +752,7 @@ class _Run:
         )
 
     def _internal_to(self) -> str:
-        found = self._second
+        found = self._read.second
         return f"none ({found.reason})" if isinstance(found, TransferSkip) else found.described
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:
@@ -765,7 +795,7 @@ class _Run:
 
     def _positions(self) -> list[StockPosition]:
         return self._desk.skip_unless_read(
-            lambda: self._client.get_open_stock_positions(account_number=self._number),
+            lambda: self._client.get_open_stock_positions(account_number=self._read.number),
             "positions",
         )
 
@@ -847,7 +877,7 @@ class _Run:
         return self._desk.rest_order(
             step,
             most,
-            lambda: self._client.order_buy_limit(symbol, 1, sent, account_number=self._number),
+            lambda: self._client.order_buy_limit(symbol, 1, sent, account_number=self._read.number),
             self._stock_orders,
             on_refusal=on_refusal,
         )
@@ -858,7 +888,9 @@ class _Run:
         return self._desk.rest_order(
             step,
             None,
-            lambda: self._client.order_sell_limit(symbol, 1, price, account_number=self._number),
+            lambda: self._client.order_sell_limit(
+                symbol, 1, price, account_number=self._read.number
+            ),
             self._stock_orders,
         )
 
@@ -869,7 +901,7 @@ class _Run:
             step,
             None,
             lambda: self._client.order_sell_stop_loss(
-                symbol, 1, price, account_number=self._number
+                symbol, 1, price, account_number=self._read.number
             ),
             self._stock_orders,
         )
@@ -883,7 +915,7 @@ class _Run:
             step,
             most,
             lambda: self._client.order_buy_stop_limit(
-                symbol, 1, price, price, account_number=self._number
+                symbol, 1, price, price, account_number=self._read.number
             ),
             self._stock_orders,
         )
@@ -894,7 +926,7 @@ class _Run:
             step,
             None,
             lambda: self._client.order_sell_trailing_stop(
-                symbol, 1, TRAIL_PERCENT, trail_type="percentage", account_number=self._number
+                symbol, 1, TRAIL_PERCENT, trail_type="percentage", account_number=self._read.number
             ),
             self._stock_orders,
         )
@@ -909,7 +941,7 @@ class _Run:
             step,
             most,
             lambda: self._client.order_buy_limit(
-                symbol, 1, price, account_number=self._number, market_hours="extended_hours"
+                symbol, 1, price, account_number=self._read.number, market_hours="extended_hours"
             ),
             self._stock_orders,
         )
@@ -922,7 +954,7 @@ class _Run:
             step,
             None,
             lambda: self._client.order_sell_tax_lot(
-                symbol, chosen, limit_price=price, account_number=self._number
+                symbol, chosen, limit_price=price, account_number=self._read.number
             ),
             self._stock_orders,
         )
@@ -940,7 +972,7 @@ class _Run:
 
     def _lots(self, symbol: str) -> list[TaxLot]:
         return self._desk.skip_unless_read(
-            lambda: self._client.get_tax_lots(symbol, account_number=self._number), "tax lots"
+            lambda: self._client.get_tax_lots(symbol, account_number=self._read.number), "tax lots"
         )
 
     def _equity_option_buy(self, step: Step) -> Outcome:
@@ -953,7 +985,7 @@ class _Run:
             step,
             most,
             lambda: self._client.order_buy_option_limit_by_id(
-                option_id, 1, "open", "debit", price, account_number=self._number
+                option_id, 1, "open", "debit", price, account_number=self._read.number
             ),
             on_refusal=OnRefusal.ENDS_SECTION,
         )
@@ -964,7 +996,7 @@ class _Run:
             step,
             most,
             lambda: self._client.order_buy_option_limit_by_id(
-                option_id, 1, "open", "debit", price, account_number=self._number
+                option_id, 1, "open", "debit", price, account_number=self._read.number
             ),
             self._option_orders,
         )
@@ -1028,7 +1060,7 @@ class _Run:
                 expiration_date=contract.expiration_date,
                 strike=contract.strike,
                 option_type=contract.option_type,
-                account_number=self._number,
+                account_number=self._read.number,
             ),
             on_refusal=on_refusal,
         )
@@ -1051,7 +1083,7 @@ class _Run:
                 expiration_date=contract.expiration_date,
                 strike=contract.strike,
                 option_type=contract.option_type,
-                account_number=self._number,
+                account_number=self._read.number,
             ),
         )
 
@@ -1105,7 +1137,7 @@ class _Run:
 
     def _order_account_filter(self, step: Step) -> Outcome:
         return self._option_read(
-            lambda: option_reads.order_account_filter(self._client, self._numbers)
+            lambda: option_reads.order_account_filter(self._client, self._read.numbers)
         )
 
     @staticmethod
@@ -1140,7 +1172,7 @@ class _Run:
         quantity = self._desk.skip_unless_read(
             lambda: product.smallest_quantity(client, contract), "smallest quantity"
         )
-        order = ProductOrder(contract, quantity, price, self._number)
+        order = ProductOrder(contract, quantity, price, self._read.number)
         most = product.most_cost(order)
         self._desk.check_cash(most)
         screen = self._desk.screen(step, most, Ending.AT_ONCE)
@@ -1180,7 +1212,7 @@ class _Run:
         return checked.outcome
 
     def _held_back(self, step: Step) -> bool:
-        return _ROUND_TRIPS.index(step) >= self._trips_allowed
+        return _ROUND_TRIPS.index(step) >= self._read.trips_allowed
 
     def _penny_round_trip(self, step: Step) -> Outcome:
         if self._held_back(step):
@@ -1195,9 +1227,9 @@ class _Run:
         return self._desk.round_trip(
             step,
             most,
-            lambda: self._client.order_buy_market(symbol, 1, account_number=self._number),
+            lambda: self._client.order_buy_market(symbol, 1, account_number=self._read.number),
             lambda quantity: self._client.order_sell_market(
-                symbol, quantity, account_number=self._number
+                symbol, quantity, account_number=self._read.number
             ),
             self._client.get_stock_order_info,
         )
@@ -1216,10 +1248,10 @@ class _Run:
             step,
             most,
             lambda: self._client.order_buy_fractional_by_price(
-                symbol, 1, account_number=self._number
+                symbol, 1, account_number=self._read.number
             ),
             lambda quantity: self._client.order_sell_fractional_by_quantity(
-                symbol, quantity, account_number=self._number
+                symbol, quantity, account_number=self._read.number
             ),
             self._client.get_stock_order_info,
         )
