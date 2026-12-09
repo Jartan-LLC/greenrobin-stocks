@@ -151,6 +151,10 @@ class ApiRun(Protocol):
         """Stop the run at ``step`` for ``cause``."""
         ...
 
+    def write_rejection(self, step: Step, exc: BaseException) -> None:
+        """Write the step's line for a failed request, and Robinhood's reason when it gave one."""
+        ...
+
     def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
         """End the step on Robinhood's refusal, printed with its reason line.
 
@@ -476,6 +480,7 @@ class CryptoTradingApiSection:
             if not window_approved(window):
                 return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
             if not sent_nothing(exc):
+                self._run.write_rejection(step, exc)
                 self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
             self._run.mark_closed(step)
             if is_refusal(exc):

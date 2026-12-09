@@ -478,6 +478,9 @@ only when no order of the run is still open and every round trip is sold back.
     - An order that sent nothing, because the library raised before its approval screen or its
       approved send never connected: `skipped, order not sent, <exception type>, no status`
       (`status <n>` for a refused read). The passing tag stays where it is.
+    - Any other failure after an order's approval: the step's `rejected` line and Robinhood's
+      reason line, when it answered, then `stopped at <step>: may have been placed, <exception
+      type>, status <n>`, the order listed still open.
 - crypto API duplicate client order id — the same limit buy again, with the resting order's
   `client_order_id`.
   - Purpose: whether v1 refuses a second order with a `client_order_id` already used.

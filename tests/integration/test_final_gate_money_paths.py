@@ -33,6 +33,7 @@ import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, Decimal
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
@@ -154,6 +155,8 @@ FAULTS: tuple[Fault, ...] = (
         later_transfer=Listing.MUST,
     ),
     Fault("400", Point.POST, 400, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
+    Fault("403", Point.POST, 403, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
+    Fault("404", Point.POST, 404, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
     # The private API's 401 is a session that can't be renewed after the approval, which leaves
     # an order listed; the official API's is a 4xx answer, which takes it off. A transfer's
     # reads unconfirmed, any other failure after its approval: the gate refuses the resend.
@@ -499,7 +502,12 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     if target.family is Family.CRYPTO_API:
         write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
         OfficialApi(http).install(monkeypatch)
-    injector = FaultInjector(target, fault, http.handle)
+    # A cell run after another in the same test wraps the scenario's answers, not the last cell's
+    # injector
+    handle = http.handle
+    while isinstance(handle, FaultInjector):
+        handle = handle.handle
+    injector = FaultInjector(target, fault, handle)
     monkeypatch.setattr(http, "handle", injector)
     setup = setup_factory()
     prompts = Prompts(target, fault, setup.stdout.getvalue)
@@ -525,7 +533,9 @@ CELLS = [
 def check_approval(cell: Cell, target: Target, fault: Fault) -> None:
     """Rule 1: the target's request leaves on its own approval, at most once."""
     assert cell.injector.target_sent == (0 if fault.point is Point.PROMPT else 1)
-    assert cell.injector.money_sent <= cell.prompts.approvals
+    # Every screen in these sections asks about one money request, which the gate lets out once
+    assert cell.injector.money_sent == cell.prompts.approvals
+    assert cell.injector.struck or fault.point in {Point.NONE, Point.PROMPT}
 
 
 def listing_of(target: Target, fault: Fault) -> Listing:
@@ -560,10 +570,28 @@ def check_counted(cell: Cell, target: Target, fault: Fault) -> None:
     if fault.point is Point.NONE:
         assert cell.ended is not None
         assert target.step not in cell.ended.not_run, cell.outcome(target.step)
-    if cell.ended is not None and target.step not in cell.ended.not_run:
-        outcome = cell.outcome(target.step) or ""
-        refused = fault.refusal and target.refusal_answers and outcome.startswith("rejected, ")
-        assert refused or outcome.startswith(target.answers), outcome
+    if cell.ended is None:
+        return
+    outcome = cell.outcome(target.step) or ""
+    refused = fault.refusal and target.refusal_answers
+    if refused:
+        # The other way: a refusal the step takes as its answer counts it as run
+        assert target.step not in cell.ended.not_run, outcome
+    if target.step not in cell.ended.not_run:
+        assert (refused and outcome.startswith("rejected, ")) or outcome.startswith(target.answers)
+
+
+def check_reason(cell: Cell, target: Target, fault: Fault) -> None:
+    """Robinhood's answer reaches the owner only on a reason line, and every one that came does.
+
+    The internal transfer's ``unconfirmed`` line names an answer by its keys only, as the sheet
+    says, so only its refusal has a reason line.
+    """
+    assert all(line.startswith("reason: ") for line in cell.lines if PLANTED in line)
+    answered = isinstance(fault.answer, int) and fault.answer != HTTPStatus.UNAUTHORIZED
+    keys_only = target.request in {"pre_create", "create"} and not fault.refusal
+    if fault.point is Point.POST and answered and not keys_only:
+        assert f"reason: detail: {PLANTED}" in cell.lines, cell.lines[-4:]
 
 
 def check_history(cell: Cell, target: Target, fault: Fault) -> None:
@@ -602,6 +630,7 @@ def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0
     check_listing(cell, target, fault)
     check_counted(cell, target, fault)
     check_history(cell, target, fault)
+    check_reason(cell, target, fault)
 
 
 # Rule 5: what a buy may cost. The screen's figure is the price sent, raised to the tick
