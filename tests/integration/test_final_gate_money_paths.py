@@ -10,7 +10,8 @@ test:
 2. A request Robinhood may have taken is listed until it is settled: an order under
    ``still open:``, which a round trip's buy may leave for ``round trip unfinished:`` once it
    filled but a sell never does, since the owner cancels the one and sells the other; a
-   transfer under ``money may have moved:``.
+   transfer under ``money may have moved:`` until its line is written, a line ending ``check
+   the app's history`` then standing in for the listing (rule 4).
 3. A failure counts as run only when the run sheet makes it the step's answer, so the passing
    tag can't move on it.
 4. A transfer whose money may have moved tells the owner to read the history: its line says
@@ -21,10 +22,12 @@ test:
    send (``CAPPED``). The spreads' send-time caps are pinned in ``test_final_gate_spreads.py``.
 
 Every step of the table is a target or on ``NO_MONEY``, the reviewed list of steps that move no
-money. Each target step's control cell shows exactly as many screens as it has targets, and
-each ``NO_MONEY`` step is run and shows exactly the screens it was reviewed with, none for
-money. A new money request needs an approval screen the gate shows, so, in a new step or an
-old one, it can't run without its cells.
+money, and every product module's row is a target. Each target step's control cell shows
+exactly as many screens as it has targets. Each ``NO_MONEY`` step runs, on a scenario that
+reaches it, to its reviewed answer, and shows exactly the screens and lets out exactly the
+requests it was reviewed with, counting every request but a GET, the token refresh and a
+cancel, whatever its URL. A new request that could move money needs an approval screen or a
+write, so, in a new step or an old one, it can't run without its cells.
 
 Four guards are left unpinned on purpose, here and in every other final-gate test, since
 weakening each leaves nothing unsafe:
@@ -60,13 +63,15 @@ import pytest
 from greenrobin_stocks import FullLoginRequiredError
 from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
 from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
+from greenrobin_stocks._sessions.wire import TOKEN_URL
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import CONFIRMATION_OPEN
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import SCREEN_OPEN
+from tests.integration.final_gate.products import collect_product_steps
 from tests.integration.final_gate.run import Ended, run_ended
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS
+from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_ORDERS,
@@ -88,7 +93,9 @@ from tests.integration.test_final_gate_crypto_trading_api import (
     OfficialApi,
     write_key_file,
 )
+from tests.integration.test_final_gate_refresh import answer_refused_then
 from tests.integration.test_final_gate_watchlists import WatchlistServer
+from tests.sessions.renewal_support import refresh_answer
 
 pytestmark = pytest.mark.unit
 
@@ -362,39 +369,51 @@ TARGETS: tuple[Target, ...] = (
 
 
 class Reviewed(NamedTuple):
-    """A step reviewed as moving no money.
+    """A step reviewed as moving no money, and what its run shows.
 
     Attributes:
-        screens: How many approval screens it shows today, none of them for money.
+        screens: How many approval screens it shows, none of them for money.
+        writes: How many requests but GETs, the token refresh and cancels it lets out.
+        outcome: How its line starts when it runs, as the run sheet's expected answer.
         reason: Why it moves no money.
     """
 
     screens: int
+    writes: int
+    outcome: str
     reason: str
 
 
+READS = "reads only"
+WATCHLIST = "writes a watchlist, which holds no money"
 NO_MONEY: Mapping[str, Reviewed] = {
-    "account reads": Reviewed(0, "reads the account, its day trades and the listing"),
+    "account reads": Reviewed(0, 0, "margin, option_level_3", READS),
     "refresh after a real 401": Reviewed(
-        0, "renews the session: its one POST is the token refresh"
+        1, 0, "renewed after the 401", "renews the session: its one POST is the token refresh"
     ),
-    "option market data batches": Reviewed(0, "reads"),
-    "option finder by strike and type": Reviewed(0, "reads"),
-    "index chain": Reviewed(0, "reads"),
-    "option orders account filter": Reviewed(0, "reads"),
-    "no crypto account check": Reviewed(0, "the gate refuses every order request it makes"),
-    "crypto API state filter reads": Reviewed(0, "reads"),
-    "crypto API cancel": Reviewed(0, "cancels the limit buy's order, which its row covers"),
-    "crypto API cookies": Reviewed(0, "reads the client's cookie jar"),
-    "crypto API order states": Reviewed(0, "reads"),
-    "watchlist create": Reviewed(1, "writes a watchlist, which holds no money"),
-    "watchlist duplicate create": Reviewed(1, "writes a watchlist, which holds no money"),
-    "watchlist rename": Reviewed(1, "writes a watchlist, which holds no money"),
-    "watchlist delete": Reviewed(1, "writes a watchlist, which holds no money"),
+    "option market data batches": Reviewed(0, 0, "20 options in", READS),
+    "option finder by strike and type": Reviewed(0, 0, "1 option, 0 off", READS),
+    "index chain": Reviewed(0, 0, "XSP chain", READS),
+    "option orders account filter": Reviewed(0, 0, "blank: ", READS),
+    "no crypto account check": Reviewed(
+        1, 0, "raised before sending", "the gate refuses the order request its screen shows"
+    ),
+    "crypto API state filter reads": Reviewed(0, 0, "open: lists it", READS),
+    "crypto API cancel": Reviewed(
+        0, 0, "cancelled, reply", "cancels the limit buy's order, which its row covers"
+    ),
+    "crypto API cookies": Reviewed(0, 0, "none set", "reads the client's cookie jar"),
+    "crypto API order states": Reviewed(0, 0, "canceled", READS),
+    "watchlist create": Reviewed(1, 1, "created, reply Watchlist", WATCHLIST),
+    "watchlist duplicate create": Reviewed(1, 1, "rejected, RequestRefusedError", WATCHLIST),
+    "watchlist rename": Reviewed(1, 1, "renamed", WATCHLIST),
+    "watchlist delete": Reviewed(1, 1, "deleted", WATCHLIST),
     "product order": Reviewed(
         0,
-        "this package has no product module, so the step only skips; "
-        "test_final_gate_products.py runs a product order's path",
+        0,
+        "skipped, no product step",
+        "the rows of each product module are money and must be targets "
+        "(test_every_product_module_has_its_matrix_rows); with none, the step only skips",
     ),
 }
 """Each step of the table that places no order and moves no money, with why: reviewed, so a new
@@ -431,10 +450,16 @@ class FaultInjector:
     sent_body: bytes | None = None
     money_by_step: Counter[str] = field(default_factory=Counter[str])
     """Each money request let out, by the step whose screen was approved last."""
+    writes_by_step: Counter[str] = field(default_factory=Counter[str])
+    """Each request but a GET, the session's token refresh and a cancel let out, by the step
+    whose screen was approved last, whatever its URL."""
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         request.read()
         url = str(request.url).split("?", 1)[0]
+        if request.method != "GET" and url != TOKEN_URL and not url.endswith("/cancel/"):
+            assert self.prompts is not None
+            self.writes_by_step[self.prompts.current[0] if self.prompts.current else ""] += 1
         if request.method == "POST" and url in MONEY_URLS:
             self.money_sent += 1
             assert self.prompts is not None
@@ -565,6 +590,7 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     overrides: Mapping[str, Any] | None = None,
+    stored_session: bool = False,
 ) -> Cell:
     step = next(step for step in STEPS if step.name == target.step)
     overrides = dict(overrides or {})
@@ -596,14 +622,20 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
         WatchlistServer(http).install(monkeypatch)
     injector = FaultInjector(target, fault, http.handle)
     monkeypatch.setattr(http, "handle", injector)
-    setup = setup_factory()
+    setup = setup_factory(session_dir=tmp_path / "sessions" if stored_session else None)
     prompts = Prompts(target, fault, setup.stdout.getvalue)
     injector.prompts = prompts
     monkeypatch.setattr(setup.stdin, "readline", prompts.readline)
     selection = selecting({GATE_SECTIONS[step.section]}, "--only")
     arguments = dataclasses.replace(scenario.arguments, selection=selection)
     try:
-        ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+        ended = run_ended(
+            arguments,
+            client=setup.client,
+            gate=setup.gate,
+            clock=setup.clock,
+            product_steps=collect_product_steps(),
+        )
     except KeyboardInterrupt:
         ended = None
     return Cell(setup.stdout.getvalue().splitlines(), ended, injector, prompts)
@@ -1077,6 +1109,29 @@ def test_a_buy_filled_with_no_quantity_stops_with_its_round_trip_unfinished(  # 
     assert target.step in cell.listed(UNFINISHED)
 
 
+def product_rows_without_cells() -> list[str]:
+    """Each product module's row the matrix has no target, cost row or send cap for."""
+    rows = [f"product order ({step.product})" for step in collect_product_steps()]
+    covered = (
+        {target.step for target in TARGETS},
+        {cost.target.step for cost in COSTS},
+        {target.step for target, _ in CAPPED},
+    )
+    return [row for row in rows if not all(row in each for each in covered)]
+
+
+def test_every_product_module_has_its_matrix_rows() -> None:
+    # A product module adds a real buy limit: it can't land without its cells
+    assert product_rows_without_cells() == []
+
+
+SECTION_FAMILIES: Mapping[GateSection, Family] = {
+    GateSection.CRYPTO_TRADING_API: Family.CRYPTO_API,
+    GateSection.WATCHLISTS: Family.WATCHLISTS,
+}
+"""The scenario a section's steps run in, where it isn't the orders' one."""
+
+
 @pytest.mark.parametrize("name", list(NO_MONEY))
 def test_a_step_reviewed_as_moving_no_money_sends_no_money_request(  # noqa: PLR0913, PLR0917 -- fixtures and the case
     final_gate_setup: FinalGateFactory,
@@ -1086,30 +1141,42 @@ def test_a_step_reviewed_as_moving_no_money_sends_no_money_request(  # noqa: PLR
     tmp_path: Path,
     name: str,
 ) -> None:
-    # GIVEN the step's section run with every screen approved
-    family = Family.ORDERS
-    if name.startswith("crypto API"):
-        family = Family.CRYPTO_API
-    elif name.startswith("watchlist"):
-        family = Family.WATCHLISTS
-    step_only = Target(name, "", family, Kind.ORDER, ())
+    # GIVEN the step's section run with every screen approved, on the scenario that runs it
+    step = next(step for step in STEPS if step.name == name)
+    section = GATE_SECTIONS[step.section]
+    family = SECTION_FAMILIES.get(section, Family.ORDERS)
+    overrides: dict[str, Any] = {}
+    if section is GateSection.SESSION:
+        answer_refused_then(http, refresh=refresh_answer())
+    if name == "no crypto account check":
+        # A quote and no crypto account: the check runs, its request inside a refusing window
+        overrides["crypto_quote"] = FINAL_GATE_CRYPTO_QUOTE
     cell = run_cell(
-        step_only,
+        Target(name, "", family, Kind.ORDER, ()),
         NONE,
         setup_factory=final_gate_setup,
         scenario_factory=final_gate_scenario,
         http=http,
         monkeypatch=monkeypatch,
         tmp_path=tmp_path,
+        overrides=overrides,
+        stored_session=section is GateSection.SESSION,
     )
 
-    # THEN it shows only the screens reviewed, each step of the section shows its own count,
-    # and every money request left on a target's screen: a new screen, or a money request to
-    # a URL MONEY_URLS doesn't name, fails here
-    shown = cell.prompts.shown
-    assert shown.get(name, 0) == NO_MONEY[name].screens
-    for step, count in shown.items():
-        assert count == (NO_MONEY[step].screens if step in NO_MONEY else SCREENS[step]), step
-    assert cell.injector.money_sent == sum(SCREENS[step] for step in shown if step in SCREENS)
+    # THEN it runs to its reviewed answer, shows its reviewed screens and lets out its reviewed
+    # writes, every other step of the section its own, and nothing else leaves: a new screen,
+    # or a new request but a GET whatever its URL, fails here
+    reviewed = NO_MONEY[name]
+    assert (cell.outcome(name) or "").startswith(reviewed.outcome), cell.outcome(name)
+    shown, writes = cell.prompts.shown, cell.injector.writes_by_step
+    assert shown.get(name, 0) == reviewed.screens
+    assert writes[name] == reviewed.writes
+    for other, count in shown.items():
+        assert count == (NO_MONEY[other].screens if other in NO_MONEY else SCREENS[other]), other
+    expected = {
+        other: NO_MONEY[other].writes if other in NO_MONEY else SCREENS[other] for other in shown
+    }
+    assert {other: count for other, count in writes.items() if count} == {
+        other: count for other, count in expected.items() if count
+    }
     assert cell.injector.money_by_step[name] == 0
-    assert cell.injector.money_by_step[""] == 0
