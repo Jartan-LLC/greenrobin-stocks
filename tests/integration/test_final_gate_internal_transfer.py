@@ -553,29 +553,29 @@ def test_a_4xx_refusal_is_a_line_with_its_reason_that_leaves_the_question_open( 
     [
         pytest.param(
             {"create_reply": FinalGateRefusal(500, {"detail": PLANTED})},
-            "unconfirmed, RequestRefusedError, status 500",
+            f"unconfirmed, RequestRefusedError, status 500; {CHECK_HISTORY}",
             id="a-5xx-at-create",
         ),
         # A 408 or 409 may answer a create Robinhood took: the $1 may have moved
         pytest.param(
             {"create_reply": refusal("detail", 408)},
-            "unconfirmed, RequestRefusedError, status 408",
+            f"unconfirmed, RequestRefusedError, status 408; {CHECK_HISTORY}",
             id="a-408-at-create",
         ),
         pytest.param(
             {"create_reply": refusal("detail", 409)},
-            "unconfirmed, RequestRefusedError, status 409",
+            f"unconfirmed, RequestRefusedError, status 409; {CHECK_HISTORY}",
             id="a-409-at-create",
         ),
         pytest.param(
             {"create_reply": httpx2.ReadTimeout("planted")},
-            "unconfirmed, RequestTimeoutError",
+            f"unconfirmed, RequestTimeoutError; {CHECK_HISTORY}",
             id="a-timeout-at-create",
         ),
         pytest.param(
             {"create_reply": {"transfer_id": None, "note": PLANTED}},
             "unconfirmed, UnexpectedResponseError, status 200, body keys transfer_id, "
-            "post_transfer_action, note",
+            f"post_transfer_action, note; {CHECK_HISTORY}",
             id="a-2xx-without-a-transfer-id",
         ),
     ],
@@ -626,12 +626,16 @@ def test_a_decline_at_the_second_screen_is_declined_after_pre_create_and_sends_n
         # read at once, then every POLL_SECONDS until READ_BACK_SECONDS have passed
         pytest.param(
             [{"state": "pending"}],
-            "sent, read back, state pending",
+            f"sent, read back, state pending; {CHECK_HISTORY}",
             1 + READ_BACK_SECONDS // POLL_SECONDS,
             id="pending-too-long",
         ),
-        pytest.param([{"state": "frozen"}], "sent, read back, state frozen", 1, id="unseen"),
-        pytest.param([{"state": None}], "sent, read back, state none", 1, id="no-state"),
+        pytest.param(
+            [{"state": "frozen"}], f"sent, read back, state frozen; {CHECK_HISTORY}", 1, id="unseen"
+        ),
+        pytest.param(
+            [{"state": None}], f"sent, read back, state none; {CHECK_HISTORY}", 1, id="no-state"
+        ),
     ],
 )
 def test_the_record_read_back_answers_only_when_completed(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
@@ -785,7 +789,7 @@ def test_a_401_at_create_sends_no_second_create(
     )
 
     assert [str(r.url) for r in internal_posts(http)] == [PRE_CREATE_URL, CREATE_URL]
-    assert ran.outcome(INTERNAL_TRANSFER.name) == "unconfirmed, Refused"
+    assert ran.outcome(INTERNAL_TRANSFER.name) == f"unconfirmed, Refused; {CHECK_HISTORY}"
     assert INTERNAL_TRANSFER.name in ended.not_run
 
 

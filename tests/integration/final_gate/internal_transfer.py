@@ -206,7 +206,7 @@ def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Trans
             # pre_create went out and leaves no record; the request that moves the money didn't.
             return Transferred(Outcome(f"{NOT_SENT_AFTER_PRE_CREATE}, {named}", Ran.SKIPPED))
         case FailedSend.POSSIBLY_SENT:
-            return Transferred(Outcome(f"unconfirmed, {named}", Ran.UNCONFIRMED))
+            return Transferred(Outcome(f"unconfirmed, {named}; {CHECK_HISTORY}", Ran.UNCONFIRMED))
 
 
 def _read_back(
@@ -238,8 +238,10 @@ def _read_back(
         if mismatch is not None:
             return mismatch
         if record.state != PENDING or clock.now() >= deadline:
-            ran = Ran.YES if record.state == COMPLETED else Ran.UNCONFIRMED
-            return Transferred(Outcome(f"sent, read back, state {record.state or 'none'}", ran))
+            words = f"sent, read back, state {record.state or 'none'}"
+            if record.state == COMPLETED:
+                return Transferred(Outcome(words))
+            return Transferred(_unproven(f"{words}; {CHECK_HISTORY}"))
         clock.sleep(POLL_SECONDS)
 
 

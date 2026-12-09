@@ -29,6 +29,7 @@ from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, run, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INTERNAL_TRANSFER, WITHDRAWAL, GateSection
+from tests.integration.final_gate.transfer_result import CHECK_HISTORY
 from tests.integration.final_gate.withdrawal import (
     CASH_SHORT,
     NOT_FOUND,
@@ -183,20 +184,20 @@ def test_a_declined_withdrawal_sends_nothing(
         ),
         pytest.param(
             httpx2.ReadTimeout("planted"),
-            "unconfirmed, RequestTimeoutError, no status",
+            f"unconfirmed, RequestTimeoutError, no status; {CHECK_HISTORY}",
             None,
             id="timeout",
         ),
         # A 408 or 409 may answer a request Robinhood took: the withdrawal may have been made
         pytest.param(
             refusal("detail", 409),
-            "unconfirmed, RequestRefusedError, status 409",
+            f"unconfirmed, RequestRefusedError, status 409; {CHECK_HISTORY}",
             masked_reason("detail"),
             id="409",
         ),
         pytest.param(
             "<html>planted, not json</html>",
-            "unconfirmed, UnexpectedResponseError, status 201, body is not JSON",
+            f"unconfirmed, UnexpectedResponseError, status 201, body is not JSON; {CHECK_HISTORY}",
             None,
             id="unreadable",
         ),
@@ -248,23 +249,30 @@ def test_a_withdrawal_read_back_from_another_account_stops_the_run(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, transfers=listed)
 
-    assert ran.outside[-2:] == [f"{NAME}: {ACCOUNT_DIFFERS}", f"stopped at {NAME}: {OTHER_ACCOUNT}"]
+    assert ran.outside[-2:] == [
+        f"{NAME}: {ACCOUNT_DIFFERS}; {CHECK_HISTORY}",
+        f"stopped at {NAME}: {OTHER_ACCOUNT}",
+    ]
     assert ran.code == STOP_EXIT
 
 
 @pytest.mark.parametrize(
     ("listed", "outcome"),
     [
-        pytest.param([record(account_id=None, account=None)], ACCOUNT_NOT_SHOWN, id="no-account"),
+        pytest.param(
+            [record(account_id=None, account=None)],
+            f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}",
+            id="no-account",
+        ),
         pytest.param(
             [record(account_id=12345, account=f"{API}/positions/1/")],
-            ACCOUNT_NOT_SHOWN,
+            f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}",
             id="unknown-forms",
         ),
-        pytest.param([], NOT_FOUND, id="not-listed"),
+        pytest.param([], f"{NOT_FOUND}; {CHECK_HISTORY}", id="not-listed"),
         pytest.param(
             FinalGateRefusal(404, {}),
-            "sent, not read back, RequestRefusedError, status 404",
+            f"sent, not read back, RequestRefusedError, status 404; {CHECK_HISTORY}",
             id="read-refused",
         ),
     ],
@@ -324,7 +332,7 @@ def test_a_withdrawal_answered_with_an_empty_body_reads_no_record(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply="")
 
-    assert ran.outcome(NAME) == NO_RECORD
+    assert ran.outcome(NAME) == f"{NO_RECORD}; {CHECK_HISTORY}"
     assert len(withdrawals(http)) == 1
 
 

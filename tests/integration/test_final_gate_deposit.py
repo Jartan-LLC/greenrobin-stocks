@@ -55,6 +55,7 @@ from tests.integration.final_gate.run import (
 from tests.integration.final_gate.safeguards import Session
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import STEPS, GateSection, Section
+from tests.integration.final_gate.transfer_result import CHECK_HISTORY
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_ID,
@@ -299,9 +300,11 @@ def test_an_approved_deposit_sends_one_post_to_the_gate_account_as_its_screen_sh
     ("reply", "outcome"),
     [
         pytest.param({}, ACCOUNT_MATCHES, id="matches"),
-        pytest.param({"account_id": NAMED.number}, ACCOUNT_DIFFERS, id="differs"),
-        pytest.param({"account_id": None}, ACCOUNT_NOT_SHOWN, id="null"),
-        pytest.param("", NO_RECORD, id="empty-body"),
+        pytest.param(
+            {"account_id": NAMED.number}, f"{ACCOUNT_DIFFERS}; {CHECK_HISTORY}", id="differs"
+        ),
+        pytest.param({"account_id": None}, f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}", id="null"),
+        pytest.param("", f"{NO_RECORD}; {CHECK_HISTORY}", id="empty-body"),
     ],
 )
 def test_the_deposit_record_gives_its_outcome(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
@@ -314,7 +317,7 @@ def test_the_deposit_record_gives_its_outcome(  # noqa: PLR0913, PLR0917 -- pyte
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
 
-    assert ran.outcome(STEP_NAME) == f"{outcome}"
+    assert ran.outcome(STEP_NAME) == outcome
     assert len(deposits(http)) == 1
 
 
@@ -361,38 +364,38 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
         ),
         pytest.param(
             refusal(REFUSED_FIELD, 500),
-            "unconfirmed, RequestRefusedError, status 500",
+            f"unconfirmed, RequestRefusedError, status 500; {CHECK_HISTORY}",
             masked_reason(REFUSED_FIELD),
             id="5xx",
         ),
         # A 408 or 409 may answer a request Robinhood took: the deposit may have been made
         pytest.param(
             refusal(REFUSED_FIELD, 408),
-            "unconfirmed, RequestRefusedError, status 408",
+            f"unconfirmed, RequestRefusedError, status 408; {CHECK_HISTORY}",
             masked_reason(REFUSED_FIELD),
             id="408",
         ),
         pytest.param(
             refusal(REFUSED_FIELD, 409),
-            "unconfirmed, RequestRefusedError, status 409",
+            f"unconfirmed, RequestRefusedError, status 409; {CHECK_HISTORY}",
             masked_reason(REFUSED_FIELD),
             id="409",
         ),
         pytest.param(
             httpx2.ReadTimeout("planted"),
-            "unconfirmed, RequestTimeoutError, no status",
+            f"unconfirmed, RequestTimeoutError, no status; {CHECK_HISTORY}",
             None,
             id="timeout",
         ),
         pytest.param(
             "<html>planted, not json</html>",
-            "unconfirmed, UnexpectedResponseError, status 201, body is not JSON",
+            f"unconfirmed, UnexpectedResponseError, status 201, body is not JSON; {CHECK_HISTORY}",
             None,
             id="unreadable",
         ),
         pytest.param(
             refusal(REFUSED_FIELD, 401),
-            "unconfirmed, Refused, no status",
+            f"unconfirmed, Refused, no status; {CHECK_HISTORY}",
             None,
             id="401-resend",
         ),

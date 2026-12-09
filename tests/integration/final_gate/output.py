@@ -244,18 +244,6 @@ def rejected(exc: BaseException) -> str:
     return f"rejected, {error_kind(exc)}"
 
 
-def unconfirmed(exc: BaseException) -> Outcome:
-    """Give the outcome of a transfer whose call raised without Robinhood's refusal.
-
-    Args:
-        exc: What the transfer call raised.
-
-    Returns:
-        ``unconfirmed, <error_kind's words>``, a step not proven to have run.
-    """
-    return Outcome(f"unconfirmed, {error_kind(exc)}", Ran.UNCONFIRMED)
-
-
 def failed(exc: BaseException) -> str:
     """Word the outcome of a read-only step whose read raised, as :func:`error_kind` names it.
 

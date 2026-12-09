@@ -23,9 +23,9 @@ from tests.integration.final_gate.output import (
     reason_line,
     rejected,
     skipped,
-    unconfirmed,
 )
 from tests.integration.final_gate.transfer_result import (
+    CHECK_HISTORY,
     TRANSFER_NOT_SENT,
     FailedSend,
     Transferred,
@@ -47,9 +47,11 @@ def sent(words: str) -> Outcome:
     """Give a bank transfer's outcome once it was sent: run only when its account matches.
 
     Any other record leaves unshown which account the money went to or left, so the step
-    keeps the passing tag in place.
+    keeps the passing tag in place and its line ends with :data:`CHECK_HISTORY`.
     """
-    return Outcome(words, Ran.YES if words == ACCOUNT_MATCHES else Ran.UNCONFIRMED)
+    if words == ACCOUNT_MATCHES:
+        return Outcome(words)
+    return Outcome(f"{words}; {CHECK_HISTORY}", Ran.UNCONFIRMED)
 
 
 def usable_link(links: Sequence[BankAccount]) -> BankAccount | None:
@@ -132,7 +134,7 @@ def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -
     Returns:
         ``rejected`` on Robinhood's refusal, which leaves the step's question open;
         ``skipped, not sent`` when nothing reached Robinhood; else ``unconfirmed``, the
-        transfer possibly made. None counts as run. The reason line follows when Robinhood
+        transfer possibly made, its line ending with :data:`CHECK_HISTORY`. None counts as run. The reason line follows when Robinhood
         sent one.
     """
     match failed_send(exc, window):
@@ -143,7 +145,8 @@ def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -
             return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
         case FailedSend.NOT_SENT_AFTER_EARLIER | FailedSend.POSSIBLY_SENT:
             # A bank transfer sends one request, so nothing went out before the failed one.
-            return Transferred(unconfirmed(exc), reason_line(exc, account))
+            words = f"unconfirmed, {error_kind(exc)}; {CHECK_HISTORY}"
+            return Transferred(Outcome(words, Ran.UNCONFIRMED), reason_line(exc, account))
 
 
 def transfer_link(client: Client, account_number: str) -> str | TransferSkip:

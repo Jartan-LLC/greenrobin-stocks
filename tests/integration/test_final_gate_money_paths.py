@@ -40,6 +40,7 @@ from tests.integration.final_gate.output import SCREEN_OPEN
 from tests.integration.final_gate.run import Ended, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS
+from tests.integration.final_gate.transfer_result import CHECK_HISTORY
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_ORDERS,
@@ -132,8 +133,9 @@ FAULTS: tuple[Fault, ...] = (
         transfer=Listing.EITHER,
     ),
     Fault("400", Point.POST, 400, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
-    # A 401 is a 4xx, which takes an order off; the private API's becomes a lost session
-    Fault("401", Point.POST, 401, Listing.EITHER, Listing.MUST_NOT),
+    # A 401 is a 4xx, which takes an order off; the private API's becomes a lost session.
+    # A transfer's 401 may read unconfirmed: the gate refuses the library's resend after it
+    Fault("401", Point.POST, 401, Listing.EITHER, Listing.EITHER),
     Fault("408", Point.POST, 408),
     Fault("409", Point.POST, 409),
     # A 429 refuses the caller's rate, not the request's form: it answers no step
@@ -498,6 +500,17 @@ def check_counted(cell: Cell, target: Target, fault: Fault) -> None:
         assert refused or outcome.startswith(target.answers), outcome
 
 
+def check_history(cell: Cell, target: Target, fault: Fault) -> None:
+    """Rule 4: a transfer line whose money may have moved sends the owner to the history."""
+    line = cell.outcome(target.step)
+    if target.kind is Kind.ORDER or line is None:
+        return
+    if fault.transfer is Listing.MUST:
+        assert CHECK_HISTORY in line or target.step in cell.listed(MOVED), line
+    elif fault.transfer is Listing.MUST_NOT:
+        assert CHECK_HISTORY not in line, line
+
+
 @pytest.mark.parametrize(("target", "fault"), CELLS)
 def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0917 -- fixtures and the cell
     final_gate_setup: FinalGateFactory,
@@ -521,3 +534,4 @@ def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0
     check_approval(cell, target, fault)
     check_listing(cell, target, fault)
     check_counted(cell, target, fault)
+    check_history(cell, target, fault)

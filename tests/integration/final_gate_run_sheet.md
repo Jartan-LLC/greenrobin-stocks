@@ -623,7 +623,8 @@ only when no order of the run is still open and every round trip is sold back.
     - It needs exactly one linked, verified bank account, linked to an account other than the
       gate account; otherwise it is skipped.
   - Session: any.
-  - Expected answer: `$1 deposit: sent, account matches`. Otherwise:
+  - Expected answer: `$1 deposit: sent, account matches`. Otherwise, each `sent` or
+    `unconfirmed` line below ends with `; check the app's history`:
     - `sent, account differs` or `sent, account not shown`: that form isn't confirmed.
     - `sent, no record`, or any `rejected` or `unconfirmed` line: the transfer may have been
       made. Read the bank transfers in the app before any new transfer
@@ -660,7 +661,8 @@ only when no order of the run is still open and every round trip is sold back.
     - Afterwards the tool reads the bank transfers and finds the withdrawal's record by its id.
   - Session: any.
   - Expected answer: `$1 withdrawal: sent, account matches`, the record naming the gate
-    account. Otherwise:
+    account. Otherwise, each `sent` or `unconfirmed` line below ends with `; check the app's
+    history`:
     - `sent, account differs`: the money left another account. The run stops at once with
       `stopped at $1 withdrawal: withdrawn from another account`.
     - `sent, account not shown`, `sent, not found when read back` or `sent, not read back,
@@ -698,9 +700,10 @@ only when no order of the run is still open and every round trip is sold back.
   - Session: any.
   - Expected answer: `$1 internal transfer: sent, read back, state completed`, the record
     naming the gate account as the sender and the second account as the receiver. Otherwise:
-    - `sent, read back, state <word>` (`none` when the record has no state): the transfer
-      was made but didn't complete while the tool read it, such as one sent after the day's
-      cutoff. It counts as `unconfirmed`: read the app's transfer history before a re-run.
+    - `sent, read back, state <word>; check the app's history` (`none` when the record has no
+      state): the transfer was made but didn't complete while the tool read it, such as one
+      sent after the day's cutoff. It counts as `unconfirmed`: read the app's transfer history
+      before a re-run.
     - `sent, accounts differ; check the app's history`: the record doesn't name the gate
       account as the sender and the second account as the receiver: it names another account,
       the two the wrong way round, or no account. The run stops at once with `stopped at $1
@@ -726,7 +729,8 @@ only when no order of the run is still open and every round trip is sold back.
       any but a 408 or 409, which leaves the step's question open. If the reason names a
       verification workflow, don't approve it in the app; read the app's transfer history before
       any re-run.
-    - `unconfirmed, <exception type>[, status <n>][, body keys <names>]`: any other failure
+    - `unconfirmed, <exception type>[, status <n>][, body keys <names>]; check the app's
+      history`: any other failure
       after the first approval, such as a 5xx answer, a 408 or 409, a timeout, or an answer to
       create the library can't use, named by its keys only. The transfer may have been made:
       read the app's transfer history before a re-run.
