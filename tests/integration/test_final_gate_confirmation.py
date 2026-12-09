@@ -6,6 +6,7 @@ date in UTC, ``TODAY``, is the day the transfers listing is read for.
 
 import dataclasses
 import datetime
+import sys
 from typing import Any
 
 import pytest
@@ -19,7 +20,7 @@ from tests.integration.final_gate.confirmation import (
     TRANSFERS_PREFIX,
     todays_transfers,
 )
-from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.gate import APPROVAL_WORD, UNCLEARABLE, UnclearableTerminal
 from tests.integration.final_gate.run import FAILED_EXIT, run
 from tests.integration.final_gate.selection import Selection, selecting
 from tests.integration.final_gate.steps import GateSection
@@ -117,6 +118,30 @@ def test_any_answer_but_approve_stops_the_run_with_nothing_sent(
         "account reads: margin, option_level_3, 1 day trades",
         f"stopped at confirmation: {CONFIRMATION_DECLINED}",
     ]
+    assert ran.screens == []
+    assert non_gets(http) == []
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_windows_terminal_stops_the_run_at_the_confirmation_with_nothing_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN a terminal on Windows, which can't drop input typed before a screen
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    monkeypatch.setattr(setup.stdin, "fileno", lambda: 0)
+    monkeypatch.setattr(sys, "platform", "win32")
+
+    try:
+        code = run(scenario.arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+    except UnclearableTerminal:
+        pytest.fail("the run raised instead of stopping")
+
+    ran = Ran(setup, code)
+    assert ran.outside[-1] == f"stopped at confirmation: {UNCLEARABLE}"
     assert ran.screens == []
     assert non_gets(http) == []
     assert ran.code == FAILED_EXIT

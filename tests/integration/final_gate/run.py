@@ -61,7 +61,7 @@ from tests.integration.final_gate.confirmation import (
 )
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSection
-from tests.integration.final_gate.gate import Gate
+from tests.integration.final_gate.gate import Gate, UnclearableTerminal
 from tests.integration.final_gate.internal_transfer import (
     SecondAccount,
     second_account,
@@ -664,7 +664,12 @@ class _Run:
             )
         )
         self._desk.check_terminal(CONFIRMATION)
-        if not self._gate.ask(screen):
+        try:
+            approved = self._gate.ask(screen)
+        except UnclearableTerminal as error:
+            # The first screen of every run: a terminal it can't clear stops the run there.
+            raise Stop(CONFIRMATION.name, str(error)) from None
+        if not approved:
             raise Stop(CONFIRMATION.name, CONFIRMATION_DECLINED)
 
     def _utc_today(self) -> datetime.date:

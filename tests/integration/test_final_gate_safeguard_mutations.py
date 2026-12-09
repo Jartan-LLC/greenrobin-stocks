@@ -882,7 +882,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "nothing is sent before the confirmation is approved",
         "run:_Run._confirm",
-        "if not self._gate.ask(screen):",
+        "if not approved:",
         "if False:",
         (
             "test_final_gate_confirmation.py::test_any_answer_but_approve_stops_the_run_with_nothing_sent[no]",
@@ -2318,6 +2318,16 @@ MUTATIONS: tuple[Mutation, ...] = (
         'if sys.platform == "win32":',
         "if False:",
         (f"{GATE}::test_on_windows_the_gate_shows_no_screen_it_cant_clear_typed_ahead_input_for",),
+    ),
+    Mutation(
+        "_Run._confirm keeps `raise Stop(CONFIRMATION.name, str(error)) from None`",
+        "run:_Run._confirm",
+        "raise Stop(CONFIRMATION.name, str(error)) from None",
+        "raise",
+        (
+            "test_final_gate_confirmation.py::"
+            "test_a_windows_terminal_stops_the_run_at_the_confirmation_with_nothing_sent",
+        ),
     ),
 )
 
