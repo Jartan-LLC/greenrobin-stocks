@@ -82,6 +82,7 @@ tool's source to hold every function to one list or the other.
 - ``orders:OrderDesk.cash_short``: settled cash is read before a buy.
 - ``orders:OrderDesk.check_none_open``: the XSP orders wait for no round trip unfinished.
 - ``orders:refusal_ending``: a refusal answers a spread only by its reason.
+- ``orders:OrderDesk.place``: an order answered without an id stops the run.
 - ``orders:OrderDesk.record_failure``: a failure after an approval keeps the order listed.
 - ``orders:OrderDesk.record_surprise``: a fill found in a read is a round trip unfinished.
 - ``orders:OrderDesk.cancel_read``: an order is read again before its cancel.
@@ -147,6 +148,7 @@ tool's source to hold every function to one list or the other.
 - ``watchlists:WatchlistSection._check_alone``: a watchlist step needs the list alone by its
   name.
 - ``withdrawal:withdrawable``: a withdrawal's settled cash.
+- ``withdrawal:_with_id``: a withdrawal reads back only its own record.
 - ``withdrawal:readback_outcome``: a withdrawal's record must name only the gate account.
 
 Left unpinned on purpose
@@ -1297,6 +1299,24 @@ MUTATIONS: tuple[Mutation, ...] = (
             f"{GATE}::test_one_paste_of_two_approvals_answers_only_the_screen_shown",
         ),
     ),
+    Mutation(
+        "an order answered without an id stops the run",
+        "orders:OrderDesk.place",
+        "if order.id is None:",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::"
+            "test_a_crypto_order_answer_without_a_body_or_an_id_stops_with_the_order_listed_open"
+            "[no-id]",
+        ),
+    ),
+    Mutation(
+        "a withdrawal reads back only its own record",
+        "withdrawal:_with_id",
+        "transfer_id and transfer.id == transfer_id",
+        "True",
+        ("test_final_gate_withdrawal.py::test_another_withdrawals_record_isnt_read_as_this_ones",),
+    ),
 )
 
 MONEY_MODULES: Final = (
@@ -1413,7 +1433,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "orders:OrderDesk.filled",
         "orders:OrderDesk.note_interrupted",
         "orders:OrderDesk.option_quote",
-        "orders:OrderDesk.place",
         "orders:OrderDesk.place_spread",
         "orders:OrderDesk.refused",
         "orders:OrderDesk.rest",
@@ -1513,7 +1532,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "transfer_day:day_window",
         "withdrawal:_link_or_reason",
         "withdrawal:_read_back",
-        "withdrawal:_with_id",
     ),
     (
         "words a line or a screen; what is listed, and why a run stopped, come from rows of "

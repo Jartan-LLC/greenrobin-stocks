@@ -232,6 +232,18 @@ def test_a_failed_withdrawal_is_sent_once_and_never_counts_as_run(  # noqa: PLR0
     assert NAME in ended.not_run
 
 
+def test_another_withdrawals_record_isnt_read_as_this_ones(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    # GIVEN only an earlier $1 withdrawal from the gate account listed, not this run's
+    earlier = record(id="0c0000ee-0000-4000-8000-0000000000ef")
+
+    ran = start(final_gate_setup, final_gate_scenario, transfers=[earlier])
+
+    assert ran.outcome(NAME) == f"{NOT_FOUND}; {CHECK_HISTORY}"
+    assert ran.outside[-1] == f"{FAILED_STEP}{NAME}"
+
+
 @pytest.mark.parametrize(
     "listed",
     [

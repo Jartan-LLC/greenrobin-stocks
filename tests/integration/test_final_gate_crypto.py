@@ -9,7 +9,7 @@ with no product step and the $1 deposit approved on one usable bank link.
 
 import dataclasses
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -18,6 +18,7 @@ import pytest
 
 from greenrobin_stocks import Client, CryptoOrder, RequestRefusedError
 from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
+from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -553,14 +554,28 @@ def test_a_gateway_error_on_a_crypto_order_stops_with_the_order_listed_still_ope
     assert ran.code == FAILED_EXIT
 
 
-def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
+def answering_without_an_id(*_args: Any, **_kwargs: Any) -> CryptoOrder | None:
+    return build(CryptoOrder, {"state": "unconfirmed"})
+
+
+@pytest.mark.parametrize(
+    ("answer", "cause"),
+    [
+        pytest.param(answering, "order answer without a body", id="no-body"),
+        pytest.param(answering_without_an_id, "order answer without an id", id="no-id"),
+    ],
+)
+def test_a_crypto_order_answer_without_a_body_or_an_id_stops_with_the_order_listed_open(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     monkeypatch: pytest.MonkeyPatch,
+    answer: Callable[..., CryptoOrder | None],
+    cause: str,
 ) -> None:
+    # An order with no id can't be read back or cancelled, so the run stops with it listed
     scenario = final_gate_scenario(crypto_account=True, crypto_quote=FINAL_GATE_CRYPTO_QUOTE)
     setup = final_gate_setup(APPROVE)
-    monkeypatch.setattr(setup.client, "order_buy_crypto_limit", answering)
+    monkeypatch.setattr(setup.client, "order_buy_crypto_limit", answer)
 
     code = run(
         dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY),
@@ -571,7 +586,7 @@ def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
 
     ran = Ran(setup, code, scenario)
     assert ran.outside[-2:] == [
-        f"stopped at {LIMIT}: order answer without a body",
+        f"stopped at {LIMIT}: {cause}",
         f"still open: {LIMIT}",
     ]
     assert code == FAILED_EXIT
