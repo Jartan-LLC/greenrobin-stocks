@@ -1,0 +1,222 @@
+"""The raw POST on both clients: sent once, signed over its body, its failures noted.
+
+Each case runs on ``Client`` and ``AsyncClient`` through the harness. A failure once the
+POST may have reached Robinhood carries ``RAW_POST_NOTE``; a 4xx answer and a send that never
+connected carry none.
+"""
+
+import json
+from decimal import Decimal
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    ConnectionFailedError,
+    CryptoApiKeysRefusedError,
+    RequestFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+    UnexpectedResponseError,
+)
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._request import install_session_hook
+from tests.conftest import HttpMock
+from tests.crypto_trading_api.support import (
+    FAKE_API_KEY,
+    FAKE_VERIFY_KEY,
+    assert_signed,
+    keyed,
+)
+from tests.harness import HarnessRun
+from tests.request.support import RecordingHook
+
+pytestmark = pytest.mark.unit
+
+ORDERS_PATH = "/api/v2/crypto/trading/orders/?account_number=X1"
+ORDERS = OFFICIAL_HOST + "/api/v2/crypto/trading/orders/"
+CANCEL_PATH = "/api/v2/crypto/trading/orders/c0ffee00-0000-4000-8000-000000000001/cancel/"
+CANCEL = OFFICIAL_HOST + CANCEL_PATH
+BODY = {
+    "symbol": "BTC-USD",
+    "client_order_id": "c0ffee00-0000-4000-8000-000000000002",
+    "side": "buy",
+    "type": "limit",
+    "limit_order_config": {"asset_quantity": "0.0001", "limit_price": "1.00"},
+}
+PLACED = {"id": "c0ffee00-0000-4000-8000-000000000001", "state": "open"}
+RAW_POST_NOTE = (
+    "Robinhood may have acted on this POST, such as by placing or cancelling an order: "
+    "read get_all_crypto_api_orders() before sending it again."
+)
+
+
+def test_a_raw_post_signs_its_json_body_as_the_bytes_sent(
+    client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    http.post(ORDERS, status=201, json=PLACED)
+
+    assert keyed(client).post_crypto_api_raw(ORDERS_PATH, json=BODY) == PLACED
+
+    (call,) = http.calls
+    assert call.request.method == "POST"
+    assert call.request.url.raw_path.decode("ascii") == ORDERS_PATH
+    assert json.loads(call.request.content) == BODY
+    assert_signed(
+        call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
+    )
+
+
+@pytest.mark.parametrize(
+    "value", [{}, [], 0, "", False], ids=["dict", "list", "zero", "str", "false"]
+)
+def test_a_falsy_json_body_is_sent_and_signed(
+    client: Client, harness_run: HarnessRun, http: HttpMock, value: object
+):
+    http.post(ORDERS, status=201, json=PLACED)
+
+    keyed(client).post_crypto_api_raw(ORDERS_PATH, json=value)  # pyright: ignore[reportArgumentType]
+
+    (call,) = http.calls
+    assert call.request.content != b""
+    assert json.loads(call.request.content) == value
+    assert type(json.loads(call.request.content)) is type(value)
+    assert_signed(
+        call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
+    )
+
+
+def test_a_raw_post_without_json_sends_no_body(
+    client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    http.post(CANCEL, json="ok")
+
+    keyed(client).post_crypto_api_raw(CANCEL_PATH)
+
+    (call,) = http.calls
+    assert call.request.content == b""
+    assert "Content-Type" not in call.request.headers
+    assert_signed(
+        call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
+    )
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [{"body": ""}, {"body": "Cancel request has been submitted for order x"}],
+    ids=["empty", "plain-text"],
+)
+def test_a_raw_post_returns_none_for_an_empty_or_a_plain_text_2xx_answer(
+    client: Client, http: HttpMock, reply: dict[str, object]
+):
+    http.post(CANCEL, **reply)  # pyright: ignore[reportArgumentType]
+
+    assert keyed(client).post_crypto_api_raw(CANCEL_PATH) is None
+
+
+def test_a_raw_post_returns_a_json_string_answer_as_the_str(client: Client, http: HttpMock):
+    http.post(CANCEL, json="ok")
+
+    assert keyed(client).post_crypto_api_raw(CANCEL_PATH) == "ok"
+
+
+@pytest.mark.parametrize(
+    ("reply", "kind"),
+    [
+        ({"status": 500, "json": {"type": "server_error"}}, RequestRefusedError),
+        ({"status": 503, "headers": {"Retry-After": "2"}}, RetryLaterError),
+        ({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError),
+        ({"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
+        (
+            {"status": 201, "body": "<html></html>", "headers": {"Content-Type": "text/html"}},
+            UnexpectedResponseError,
+        ),
+    ],
+    ids=["500", "503", "timeout", "dropped", "html"],
+)
+def test_a_raw_post_failing_after_it_may_have_reached_robinhood_is_sent_once_with_the_note(
+    client: Client,
+    harness_run: HarnessRun,
+    http: HttpMock,
+    reply: dict[str, object],
+    kind: type[RequestFailedError],
+):
+    http.post(ORDERS, **reply)  # pyright: ignore[reportArgumentType]
+    http.post(ORDERS, status=201, json=PLACED)
+
+    with pytest.raises(kind) as raised:
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=BODY)
+
+    assert type(raised.value) is kind
+    assert raised.value.__notes__ == [RAW_POST_NOTE]
+    assert len(http.calls) == 1
+    assert harness_run.clock.waits == []
+
+
+@pytest.mark.parametrize(
+    ("status", "kind"),
+    [(400, RequestRefusedError), (401, CryptoApiKeysRefusedError), (429, RetryLaterError)],
+)
+def test_a_raw_post_refused_with_a_4xx_is_sent_once_without_the_note(
+    client: Client,
+    harness_run: HarnessRun,
+    http: HttpMock,
+    status: int,
+    kind: type[RequestFailedError],
+):
+    http.post(ORDERS, status=status, json={"errors": []}, headers={"Retry-After": "2"})
+    http.post(ORDERS, status=201, json=PLACED)
+
+    with pytest.raises(kind) as raised:
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=BODY)
+
+    assert type(raised.value) is kind
+    assert not hasattr(raised.value, "__notes__")
+    assert len(http.calls) == 1
+    assert harness_run.clock.waits == []
+
+
+def test_a_raw_post_that_never_connected_carries_no_note(client: Client, http: HttpMock):
+    http.post(ORDERS, body=httpx2.ConnectError("synthetic"))
+
+    with pytest.raises(ConnectionFailedError) as raised:
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=BODY)
+
+    assert not hasattr(raised.value, "__notes__")
+    assert len(http.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("value", "kind"),
+    [(Decimal(1), TypeError), (float("nan"), ValueError), (float("inf"), ValueError)],
+    ids=["Decimal", "nan", "inf"],
+)
+def test_a_json_body_json_cant_encode_raises_before_sending(
+    client: Client, http: HttpMock, value: object, kind: type[Exception]
+):
+    with pytest.raises(kind):
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json={"limit_price": value})
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("status", [201, 401])
+def test_a_raw_post_carries_no_authorization_or_cookie_and_calls_no_hook(
+    client: Client, harness_run: HarnessRun, http: HttpMock, status: int
+):
+    http.post(ORDERS, status=status, json=PLACED)
+    hook = RecordingHook(http)
+    install_session_hook(harness_run.client._state, hook)
+
+    if status == 401:
+        with pytest.raises(CryptoApiKeysRefusedError):
+            keyed(client).post_crypto_api_raw(ORDERS_PATH, json=BODY)
+    else:
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=BODY)
+
+    (call,) = http.calls
+    assert "Authorization" not in call.request.headers
+    assert "Cookie" not in call.request.headers
+    assert hook.records == []

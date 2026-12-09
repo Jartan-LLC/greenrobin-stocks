@@ -1,0 +1,345 @@
+"""The raw methods on both clients: any official Crypto Trading API path, signed by the library.
+
+``get_crypto_api_raw`` and ``post_crypto_api_raw`` send through ``signed``'s request path, so they
+keep its host guard and path rules, its retry of a GET alone and its redaction, and return the
+decoded JSON. ``sign_crypto_api_request`` signs a request the caller sends, at the client's clock.
+"""
+
+from collections.abc import Mapping, Sequence
+from typing import cast
+
+from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
+from greenrobin_stocks._crypto_trading_api.signed import (
+    sign_caller_request,
+    signed_post_noting_outcome,
+    signed_request,
+)
+from greenrobin_stocks._request import JSONValue
+
+_RAW_POST_OUTCOME = (
+    "Robinhood may have acted on this POST, such as by placing or cancelling an order: "
+    "read get_all_crypto_api_orders() before sending it again"
+)
+
+
+def _post(state: ClientState, path: str, json: object) -> Routine[JSONValue | None]:
+    # The encoder checks it: a value JSON can't encode raises before anything is sent.
+    body = cast("JSONValue", json)
+    answer = yield from signed_post_noting_outcome(
+        state, path, json=body, outcome=_RAW_POST_OUTCOME
+    )
+    return answer.value
+
+
+class SyncMethods(SyncCore):
+    """The official Crypto Trading API raw methods on ``Client``."""
+
+    def get_crypto_api_raw(
+        self, path: str
+    ) -> Mapping[str, object] | Sequence[object] | str | int | float | bool | None:
+        r"""Send a signed GET to any official Crypto Trading API path and return the decoded JSON.
+
+        Use it for an endpoint the library doesn't wrap, such as v2's best bid and ask. The GET goes
+        to ``https://trading.robinhood.com``, signed with the client's keys as the ``crypto_api``
+        reads are, and needs no login. The path and its query are sent as httpx2 encodes them, and
+        signed as sent: a query's ``%20`` goes out as ``+``, and a ``:`` as ``%3A``. A 429 or 503 is
+        retried within the client's limits, each send signed again. A paged answer comes back as one
+        page with its ``next`` link; to read the next page, split the link with
+        ``urllib.parse.urlsplit`` and pass its path and query.
+
+        Args:
+            path: The official API's path with its query, such as
+                ``"/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD"``. It must start
+                ``/api/``, hold only visible ASCII characters and no ``#``, and have no ``\``,
+                ``;``, ``%2f`` or ``%5c`` before its ``?`` and no ``.`` or ``..`` segment,
+                percent-encoded or not.
+
+        Returns:
+            The decoded JSON: a ``dict``, ``list``, ``str``, ``int``, ``float``, ``bool`` or
+            ``None``, JSON numbers as ``int`` or ``float``.
+
+        Raises:
+            TypeError: ``path`` isn't a ``str``; nothing is sent.
+            ValueError: ``path`` breaks a rule above; nothing is sent, and the message doesn't hold
+                the path.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401); the GET
+                isn't sent again.
+            RetryLaterError: Robinhood answered 429 or 503 past the client's retries.
+            RequestRefusedError: Robinhood answered another status outside 200 to 299, a redirect
+                included; ``status`` and ``body`` hold the answer.
+            UnexpectedResponseError: The answer is empty or isn't JSON.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return self._run(signed_request(self._state, "GET", path))
+
+    def post_crypto_api_raw(
+        self,
+        path: str,
+        *,
+        json: Mapping[str, object] | Sequence[object] | str | int | float | bool | None = None,
+    ) -> Mapping[str, object] | Sequence[object] | str | int | float | bool | None:
+        r"""Send one signed POST to any official Crypto Trading API path; return the decoded JSON.
+
+        Use it for an endpoint the library doesn't wrap, such as v2's order placement. The POST may
+        place or cancel a real order: there is no sandbox. It is sent once, and never again: not
+        after a 401, a 429, a 503, a 5xx, a timeout or a dropped connection. ``path`` follows
+        ``get_crypto_api_raw``'s rules and is sent and signed as that method says.
+
+        The library doesn't read or check the body, so you own:
+
+        - every value in it: pass amounts and prices as strings, such as ``"0.0001"``, as the
+          official API's order bodies carry them;
+        - a ``client_order_id``, a UUID you keep, to find the order after a failure, which carries
+          none;
+        - the ``account_number`` v2's placement takes in its query, which
+          ``get_crypto_api_account().account_number`` gives;
+        - v2's routing and cost: a v2 order goes to partner exchanges and pays the fee of the
+          account's fee tier when it fills.
+
+        A failure once the POST may have reached Robinhood carries a note in ``__notes__`` saying
+        Robinhood may have acted on it: a 5xx (503 included), a timeout, a connection dropped after
+        sending, or a 2xx answer that can't be read. A 4xx answer (401 and 429 included), a send
+        that never connected and an input refused before sending carry none; the library takes a 4xx
+        as Robinhood not acting. The failure is a request failure kind, not a
+        ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A call
+        interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no note and
+        may have sent the POST. After any failure, a 4xx included, look for your ``client_order_id``
+        in ``get_all_crypto_api_orders()`` before sending it again: a failure with no note doesn't
+        prove nothing was placed.
+
+        Args:
+            path: The official API's path with its query, such as
+                ``"/api/v2/crypto/trading/orders/?account_number=..."``; the rules are
+                ``get_crypto_api_raw``'s.
+            json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
+                body can't be sent. A mapping must be a ``dict`` and a sequence a ``list`` or a
+                ``tuple``, nested values included: another kind, such as a ``deque`` or ``bytes``,
+                raises ``TypeError`` before anything is sent.
+
+        Returns:
+            The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
+            v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for
+            a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives.
+
+        Raises:
+            TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
+                as a ``Decimal``; nothing is sent.
+            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN or an infinity; nothing is
+                sent, and the message doesn't hold the path.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
+                note.
+            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note.
+            RequestRefusedError: Robinhood answered another status outside 200 to 299; a 5xx carries
+                the note. ``status`` and ``body`` hold the answer.
+            UnexpectedResponseError: A 2xx answer that isn't JSON and is neither empty nor
+                ``text/plain``, with the note.
+            RequestTimeoutError: No answer came in time; with the note unless the connection was
+                never made.
+            ConnectionFailedError: The request couldn't reach Robinhood; with the note when the
+                connection dropped after sending.
+        """
+        return self._run(_post(self._state, path, json))
+
+    def sign_crypto_api_request(
+        self, method: str, path: str, *, body: bytes | str = b""
+    ) -> dict[str, str]:
+        r"""Return the signature headers for an official Crypto Trading API request you send.
+
+        Signs ``method``, ``path`` exactly as given and ``body`` with the client's keys at the
+        client's clock, and returns ``x-api-key``, ``x-timestamp`` and ``x-signature``. Nothing is
+        sent. Robinhood takes a signature for 30 seconds: send the request within them.
+
+        Sign what your HTTP client will send, byte for byte. An HTTP client may re-encode a path or
+        query (httpx2 sends ``?a=b%20c`` as ``?a=b+c``), and the signature then fails. So build the
+        request first, then sign its method, raw path and body. With httpx2::
+
+            request = http.build_request("POST", url, json=body)
+            request.headers.update(
+                rh.sign_crypto_api_request(
+                    request.method, request.url.raw_path.decode("ascii"), body=request.content
+                )
+            )
+
+        For a path already in httpx2's form, as a built request's raw path is, the headers are those
+        the library's own send would set for the same request at the same moment. They hold your API
+        key and a signature good for this request: don't log or share them, even when the keys came
+        from a key file you never read.
+
+        Args:
+            method: ``"GET"`` or ``"POST"``, in capitals.
+            path: The path with its query, as the request sends it; the rules are
+                ``get_crypto_api_raw``'s.
+            body: The exact body bytes the request sends; a ``str`` is taken as its UTF-8 bytes, and
+                ``b""``, the default, means no body.
+
+        Returns:
+            The three headers by name: ``x-api-key``, ``x-timestamp`` and ``x-signature``.
+
+        Raises:
+            TypeError: ``path`` or ``method`` isn't a ``str``, or ``body`` is neither ``bytes`` nor
+                ``str``.
+            ValueError: ``path`` breaks a rule, or ``method`` is neither ``"GET"`` nor ``"POST"``;
+                no message holds the path or the method given.
+            CryptoApiKeysMissingError: The client holds no keys.
+        """
+        return sign_caller_request(self._state, method, path, body)
+
+
+class AsyncMethods(AsyncCore):
+    """The official Crypto Trading API raw methods on ``AsyncClient``, as coroutines."""
+
+    async def get_crypto_api_raw(
+        self, path: str
+    ) -> Mapping[str, object] | Sequence[object] | str | int | float | bool | None:
+        r"""Send a signed GET to any official Crypto Trading API path and return the decoded JSON.
+
+        Use it for an endpoint the library doesn't wrap, such as v2's best bid and ask. The GET goes
+        to ``https://trading.robinhood.com``, signed with the client's keys as the ``crypto_api``
+        reads are, and needs no login. The path and its query are sent as httpx2 encodes them, and
+        signed as sent: a query's ``%20`` goes out as ``+``, and a ``:`` as ``%3A``. A 429 or 503 is
+        retried within the client's limits, each send signed again. A paged answer comes back as one
+        page with its ``next`` link; to read the next page, split the link with
+        ``urllib.parse.urlsplit`` and pass its path and query.
+
+        Args:
+            path: The official API's path with its query, such as
+                ``"/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD"``. It must start
+                ``/api/``, hold only visible ASCII characters and no ``#``, and have no ``\``,
+                ``;``, ``%2f`` or ``%5c`` before its ``?`` and no ``.`` or ``..`` segment,
+                percent-encoded or not.
+
+        Returns:
+            The decoded JSON: a ``dict``, ``list``, ``str``, ``int``, ``float``, ``bool`` or
+            ``None``, JSON numbers as ``int`` or ``float``.
+
+        Raises:
+            TypeError: ``path`` isn't a ``str``; nothing is sent.
+            ValueError: ``path`` breaks a rule above; nothing is sent, and the message doesn't hold
+                the path.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401); the GET
+                isn't sent again.
+            RetryLaterError: Robinhood answered 429 or 503 past the client's retries.
+            RequestRefusedError: Robinhood answered another status outside 200 to 299, a redirect
+                included; ``status`` and ``body`` hold the answer.
+            UnexpectedResponseError: The answer is empty or isn't JSON.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return await self._run(signed_request(self._state, "GET", path))
+
+    async def post_crypto_api_raw(
+        self,
+        path: str,
+        *,
+        json: Mapping[str, object] | Sequence[object] | str | int | float | bool | None = None,
+    ) -> Mapping[str, object] | Sequence[object] | str | int | float | bool | None:
+        r"""Send one signed POST to any official Crypto Trading API path; return the decoded JSON.
+
+        Use it for an endpoint the library doesn't wrap, such as v2's order placement. The POST may
+        place or cancel a real order: there is no sandbox. It is sent once, and never again: not
+        after a 401, a 429, a 503, a 5xx, a timeout or a dropped connection. ``path`` follows
+        ``get_crypto_api_raw``'s rules and is sent and signed as that method says.
+
+        The library doesn't read or check the body, so you own:
+
+        - every value in it: pass amounts and prices as strings, such as ``"0.0001"``, as the
+          official API's order bodies carry them;
+        - a ``client_order_id``, a UUID you keep, to find the order after a failure, which carries
+          none;
+        - the ``account_number`` v2's placement takes in its query, which
+          ``get_crypto_api_account().account_number`` gives;
+        - v2's routing and cost: a v2 order goes to partner exchanges and pays the fee of the
+          account's fee tier when it fills.
+
+        A failure once the POST may have reached Robinhood carries a note in ``__notes__`` saying
+        Robinhood may have acted on it: a 5xx (503 included), a timeout, a connection dropped after
+        sending, or a 2xx answer that can't be read. A 4xx answer (401 and 429 included), a send
+        that never connected and an input refused before sending carry none; the library takes a 4xx
+        as Robinhood not acting. The failure is a request failure kind, not a
+        ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A call
+        interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no note and
+        may have sent the POST. After any failure, a 4xx included, look for your ``client_order_id``
+        in ``get_all_crypto_api_orders()`` before sending it again: a failure with no note doesn't
+        prove nothing was placed.
+
+        Args:
+            path: The official API's path with its query, such as
+                ``"/api/v2/crypto/trading/orders/?account_number=..."``; the rules are
+                ``get_crypto_api_raw``'s.
+            json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
+                body can't be sent. A mapping must be a ``dict`` and a sequence a ``list`` or a
+                ``tuple``, nested values included: another kind, such as a ``deque`` or ``bytes``,
+                raises ``TypeError`` before anything is sent.
+
+        Returns:
+            The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
+            v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for
+            a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives.
+
+        Raises:
+            TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
+                as a ``Decimal``; nothing is sent.
+            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN or an infinity; nothing is
+                sent, and the message doesn't hold the path.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
+                note.
+            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note.
+            RequestRefusedError: Robinhood answered another status outside 200 to 299; a 5xx carries
+                the note. ``status`` and ``body`` hold the answer.
+            UnexpectedResponseError: A 2xx answer that isn't JSON and is neither empty nor
+                ``text/plain``, with the note.
+            RequestTimeoutError: No answer came in time; with the note unless the connection was
+                never made.
+            ConnectionFailedError: The request couldn't reach Robinhood; with the note when the
+                connection dropped after sending.
+        """
+        return await self._run(_post(self._state, path, json))
+
+    async def sign_crypto_api_request(
+        self, method: str, path: str, *, body: bytes | str = b""
+    ) -> dict[str, str]:
+        r"""Return the signature headers for an official Crypto Trading API request you send.
+
+        Signs ``method``, ``path`` exactly as given and ``body`` with the client's keys at the
+        client's clock, and returns ``x-api-key``, ``x-timestamp`` and ``x-signature``. Nothing is
+        sent. Robinhood takes a signature for 30 seconds: send the request within them.
+
+        Sign what your HTTP client will send, byte for byte. An HTTP client may re-encode a path or
+        query (httpx2 sends ``?a=b%20c`` as ``?a=b+c``), and the signature then fails. So build the
+        request first, then sign its method, raw path and body. With httpx2::
+
+            request = http.build_request("POST", url, json=body)
+            request.headers.update(
+                await rh.sign_crypto_api_request(
+                    request.method, request.url.raw_path.decode("ascii"), body=request.content
+                )
+            )
+
+        For a path already in httpx2's form, as a built request's raw path is, the headers are those
+        the library's own send would set for the same request at the same moment. They hold your API
+        key and a signature good for this request: don't log or share them, even when the keys came
+        from a key file you never read.
+
+        Args:
+            method: ``"GET"`` or ``"POST"``, in capitals.
+            path: The path with its query, as the request sends it; the rules are
+                ``get_crypto_api_raw``'s.
+            body: The exact body bytes the request sends; a ``str`` is taken as its UTF-8 bytes, and
+                ``b""``, the default, means no body.
+
+        Returns:
+            The three headers by name: ``x-api-key``, ``x-timestamp`` and ``x-signature``.
+
+        Raises:
+            TypeError: ``path`` or ``method`` isn't a ``str``, or ``body`` is neither ``bytes`` nor
+                ``str``.
+            ValueError: ``path`` breaks a rule, or ``method`` is neither ``"GET"`` nor ``"POST"``;
+                no message holds the path or the method given.
+            CryptoApiKeysMissingError: The client holds no keys.
+        """
+        return sign_caller_request(self._state, method, path, body)

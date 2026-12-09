@@ -3,8 +3,10 @@
 ``set_crypto_api_keys`` and ``save_crypto_api_keys`` are never called: they set or store
 the official API's credentials, the session kind. The official-API placements, the
 cancel and cancel-all are never called either: they place or cancel orders, the order kind.
-Every case first loads the owner's key file from its default place, beside the stored
-session; how that load ends sets the case's mode for the call:
+``post_crypto_api_raw`` is never called: it can place an order.
+
+Every case first loads the owner's key file from its default place, beside the stored session;
+how that load ends sets the case's mode for the call:
 
 - Owner mode, the file loads: the case calls its read with real inputs. The by-symbols case
   takes every pair's symbol from the all-pairs case, the pairs Robinhood doesn't trade
@@ -15,13 +17,16 @@ session; how that load ends sets the case's mode for the call:
   refusal. The order-info case takes the first order the order-list case read (with no order, the
   run reports it ``skipped: nothing to read`` through its source), and fails with
   ``LookupError`` when that order has no id. The load case returns what the load returns.
+  The raw GET case reads v2's best bid and ask for ``BTC-USD``, an endpoint the library
+  doesn't wrap. The sign case signs that GET with the owner's keys and sends nothing.
 - No-access mode, no key file: the load case returns ``NoKeyFile``. A read case writes the
   fake keys from ``tests/crypto_trading_api/support.py`` to a key file under its temporary
   directory, loads it, and calls its read with fixed public inputs (the order-info case a
   zero UUID, an order no account holds), so its own signed GET reaches Robinhood with keys
   no credential matches. Robinhood's 401 is the expected answer: the case returns
   ``NoAccessRefused``. An answer the read returns raises ``FakeKeysAccepted``, and any other
-  exception, a 403 above all, fails the case with its type and status.
+  exception, a 403 above all, fails the case with its type and status. The sign case signs
+  with the made-up keys, sends nothing and returns the headers.
 
 Every request either mode sends is a signed GET. The fake key file is the only file
 written, and the owner's key file is never written. Importing this module reads no file
@@ -47,6 +52,7 @@ NO_ACCESS_SYMBOL = "BTC-USD"
 NO_ACCESS_QUANTITY = "1"
 NO_ACCESS_SIDE = "ask"
 NO_ACCESS_ORDER_ID = "00000000-0000-0000-0000-000000000000"
+RAW_PATH = "/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD"
 
 PAIRS_CASE = "get_crypto_api_trading_pairs"
 ORDERS_CASE = "get_all_crypto_api_orders"
@@ -80,7 +86,7 @@ def loads_owner_keys(client: Client) -> bool:
     return True
 
 
-def _no_access(ctx: CaseContext, read: Callable[[Client], object]) -> NoAccessRefused:
+def _load_fake_keys(ctx: CaseContext) -> None:
     path = ctx.tmp_dir / _FAKE_KEY_FILE
     keys = {
         "format": KEY_FILE_FORMAT,
@@ -90,6 +96,10 @@ def _no_access(ctx: CaseContext, read: Callable[[Client], object]) -> NoAccessRe
     }
     path.write_text(json.dumps(keys), encoding="utf-8")
     ctx.client.load_crypto_api_keys(path=path)
+
+
+def _no_access(ctx: CaseContext, read: Callable[[Client], object]) -> NoAccessRefused:
+    _load_fake_keys(ctx)
     try:
         read(ctx.client)
     except CryptoApiKeysRefusedError:
@@ -116,6 +126,12 @@ def _case(
 
 def _load_keys(ctx: CaseContext) -> NoKeyFile | None:
     return None if loads_owner_keys(ctx.client) else NoKeyFile()
+
+
+def _sign(ctx: CaseContext) -> dict[str, str]:
+    if not loads_owner_keys(ctx.client):
+        _load_fake_keys(ctx)
+    return ctx.client.sign_crypto_api_request("GET", RAW_PATH)
 
 
 def _source_symbols(ctx: CaseContext, *, tradable_only: bool = False) -> list[str]:
@@ -200,6 +216,8 @@ CASES: tuple[ReadCase, ...] = (
         ),
         source=ORDERS_CASE,
     ),
+    ReadCase("get_crypto_api_raw", _case(lambda client: client.get_crypto_api_raw(RAW_PATH))),
+    ReadCase("sign_crypto_api_request", _sign),
 )
 NEVER_CALL: tuple[NeverCall, ...] = (
     NeverCall("set_crypto_api_keys", Kind.SESSION),
@@ -210,4 +228,5 @@ NEVER_CALL: tuple[NeverCall, ...] = (
     NeverCall("order_crypto_api_stop_limit", Kind.ORDER),
     NeverCall("cancel_crypto_api_order", Kind.ORDER),
     NeverCall("cancel_all_crypto_api_orders", Kind.ORDER),
+    NeverCall("post_crypto_api_raw", Kind.ORDER),
 )

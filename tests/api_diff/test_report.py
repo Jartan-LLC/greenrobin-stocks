@@ -1146,6 +1146,8 @@ def test_unresolvable_annotations():
         pytest.param(1.5, "1.5", id="float"),
         pytest.param("x", "'x'", id="str"),
         pytest.param(decimal.Decimal("1.5"), "Decimal('1.5')", id="Decimal"),
+        pytest.param(b"", "b''", id="bytes-empty"),
+        pytest.param(b"x", "b'x'", id="bytes"),
         pytest.param((), "()", id="empty-tuple"),
         pytest.param(("x",), "('x',)", id="one-tuple"),
         pytest.param((1, "a"), "(1, 'a')", id="pair"),

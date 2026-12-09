@@ -17,12 +17,12 @@ root read the same way in each slot:
 The slot reaches Robinhood's official Crypto Trading API (#86): it holds a client's API key
 and Ed25519 private key, and signs each request with them instead of the app session, for
 the account and market reads and the orders. ``SyncMethods`` and ``AsyncMethods`` here
-derive from the ``key_methods``, ``reads`` and ``order_calls`` mixins in that order; at import,
-a member two define fails naming it.
+derive from the ``key_methods``, ``reads``, ``order_calls`` and ``raw_requests`` mixins in that
+order; at import, a member two define fails naming it.
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, check_members
-from greenrobin_stocks._crypto_trading_api import key_methods, order_calls, reads
+from greenrobin_stocks._crypto_trading_api import key_methods, order_calls, raw_requests, reads
 from greenrobin_stocks._crypto_trading_api.errors import (
     CryptoApiKeysMissingError,
     CryptoApiKeysRefusedError,
@@ -77,11 +77,18 @@ __all__ += [
 CLIENT_DOC = ""
 
 
-class SyncMethods(key_methods.SyncMethods, reads.SyncMethods, order_calls.SyncMethods):
+class SyncMethods(
+    key_methods.SyncMethods, reads.SyncMethods, order_calls.SyncMethods, raw_requests.SyncMethods
+):
     """The official Crypto Trading API methods on ``Client``."""
 
 
-class AsyncMethods(key_methods.AsyncMethods, reads.AsyncMethods, order_calls.AsyncMethods):
+class AsyncMethods(
+    key_methods.AsyncMethods,
+    reads.AsyncMethods,
+    order_calls.AsyncMethods,
+    raw_requests.AsyncMethods,
+):
     """The official Crypto Trading API methods on ``AsyncClient``, as coroutines."""
 
 
@@ -95,10 +102,17 @@ def construct(state: ClientState) -> None:
 
 
 check_members(
-    SyncMethods, SyncCore, [key_methods.SyncMethods, reads.SyncMethods, order_calls.SyncMethods]
+    SyncMethods,
+    SyncCore,
+    [key_methods.SyncMethods, reads.SyncMethods, order_calls.SyncMethods, raw_requests.SyncMethods],
 )
 check_members(
     AsyncMethods,
     AsyncCore,
-    [key_methods.AsyncMethods, reads.AsyncMethods, order_calls.AsyncMethods],
+    [
+        key_methods.AsyncMethods,
+        reads.AsyncMethods,
+        order_calls.AsyncMethods,
+        raw_requests.AsyncMethods,
+    ],
 )

@@ -51,6 +51,22 @@ FAKE_PRIVATE_KEY = "Z3JlZW5yb2Jpbi1zdG9ja3MtZmFrZS1zZWVkLTAwMDE="
 FAKE_VERIFY_KEY: VerifyKey = SigningKey(FAKE_SEED).verify_key
 PLANTED_PRIVATE_KEY = FAKE_PRIVATE_KEY.rstrip("=")
 
+# The message as the official API's docs define it: the API key, the timestamp, the path with
+# its query, the method and the body, joined with no separator.
+KNOWN_BODY = b'{"symbol":"BTC-USD","side":"buy","quantity":"0.0001"}'
+KNOWN_PATH = "/api/v1/crypto/trading/orders/?limit=2"
+KNOWN_MESSAGE = (
+    b"rh-api-00000000-0000-0000-0000-000000000000"
+    b"1700000000"
+    b"/api/v1/crypto/trading/orders/?limit=2"
+    b"POST" + KNOWN_BODY
+)
+# Signed once over KNOWN_MESSAGE with the fake seed, apart from the library; Ed25519 signing
+# is deterministic, so the same key and message always give this signature.
+KNOWN_SIGNATURE = (
+    "/skayIK6JT0bLnTdwc/mhPYNxr+qgqbbGCs+NElBBSAf64XPxHvHtKQfYwAXeZ9WuKVK3dvKx+78W22KL7pSBA=="
+)
+
 # A second fake pair, to replace the first.
 OTHER_API_KEY = "rh-api-11111111-1111-1111-1111-111111111111"
 OTHER_SEED = b"greenrobin-stocks-fake-seed-0002"

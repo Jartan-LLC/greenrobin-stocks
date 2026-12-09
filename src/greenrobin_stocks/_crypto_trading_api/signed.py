@@ -5,7 +5,9 @@ signed mode, which ``_request/signing.py`` states. The signer here adds the head
 official API requires: ``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's
 ``now``) and ``x-signature`` (the standard base64 of the Ed25519 signature over the API key,
 the timestamp, the path with its query, the method and the body bytes, joined with no
-separator). It reads no clock and keeps nothing between sends.
+separator). It reads no clock and keeps nothing between sends. ``sign_caller_request`` signs a
+request a caller sends, at the client's clock, sending nothing; ``signed_post_noting_outcome``
+sends a POST that notes a failure Robinhood may have acted on.
 
 Package-private: in no ``__all__``.
 """
@@ -30,7 +32,7 @@ from greenrobin_stocks._request import (
     SigningInput,
     paginate,
 )
-from greenrobin_stocks._request.entries import Answer, exchange
+from greenrobin_stocks._request.entries import Answer, exchange, noting_outcome
 from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from greenrobin_stocks._request.values import Method, QueryParams
 
@@ -41,6 +43,8 @@ OFFICIAL_HOST = f"https://{SIGNED_PAGE_HOST}"
 # Without its leading slash a path would join onto the host name, sending the keys elsewhere.
 _PATH_PREFIX = "/api/"
 _UNAUTHORIZED = 401
+# The only verbs Robinhood's spec uses.
+_SIGNED_METHODS = ("GET", "POST")
 # Refused before the query, matched in lower case: a server may read any of them as a separator
 # or a path parameter.
 _REFUSED_BEFORE_QUERY = ("\\", ";", "%2f", "%5c")
@@ -102,6 +106,45 @@ def _signer(state: ClientState) -> Signer:
     if keys is None:
         raise CryptoApiKeysMissingError
     return lambda signing: _signed_headers(keys, signing)
+
+
+def sign_caller_request(
+    state: ClientState, method: object, path: object, body: object
+) -> dict[str, str]:
+    """Sign one request a caller sends, at the client's clock; nothing is sent.
+
+    ``method``, ``path`` exactly as given and ``body`` are signed with the client's keys, read
+    once, at ``state.clock.now()``: the request path's own signer, over the input it would build.
+    The path is checked first, so no message ever holds it, even when the arguments are swapped.
+
+    Returns:
+        ``x-api-key``, ``x-timestamp`` and ``x-signature``.
+
+    Raises:
+        TypeError: ``path`` or ``method`` isn't a ``str``, or ``body`` is neither ``bytes`` nor
+            ``str``.
+        ValueError: ``path`` breaks a rule of ``_check_path``, or ``method`` is neither ``"GET"``
+            nor ``"POST"``.
+        CryptoApiKeysMissingError: The client holds no keys.
+    """
+    checked = _check_path(path)
+    if not isinstance(method, str):
+        msg = f"method must be a str, not {type(method).__name__}"
+        raise TypeError(msg)
+    # The base comparison, so a subclass's own equality can't pass a method.
+    verb = next((name for name in _SIGNED_METHODS if str.__eq__(method, name) is True), None)
+    if verb is None:
+        msg = "method must be 'GET' or 'POST', in capitals"
+        raise ValueError(msg)
+    if isinstance(body, str):
+        content = body.encode("utf-8")
+    elif isinstance(body, bytes):
+        content = body
+    else:
+        msg = f"body must be bytes or str, not {type(body).__name__}"
+        raise TypeError(msg)
+    signer = _signer(state)
+    return dict(signer(SigningInput(verb, checked, content, state.clock.now())))
 
 
 def _signed_headers(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, str]:
@@ -241,3 +284,22 @@ def signed_pages(
     signer = _signer(state)
     pages = paginate(state, OFFICIAL_HOST + path, params=params, hooked=False, signer=signer)
     return (yield from _keys_checked(pages))
+
+
+def signed_post_noting_outcome(
+    state: ClientState, path: object, *, json: JSONValue | None, outcome: str
+) -> Routine[Answer]:
+    """Send a signed POST as ``signed_exchange`` does; note a failure Robinhood may have acted on.
+
+    A 2xx ``text/plain`` answer that isn't JSON is taken as ``None`` (``plain_text_ok``). The note
+    is ``outcome``, added as ``noting_outcome`` adds it.
+
+    Raises:
+        TypeError: ``path`` isn't a ``str``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
+        RequestFailedError: As ``signed_exchange`` raises it, with the note on a failure after
+            sending other than a 4xx.
+    """
+    checked = _check_path(path)
+    sent = signed_exchange(state, "POST", checked, json=json, plain_text_ok=True)
+    return (yield from noting_outcome(sent, OFFICIAL_HOST + checked, outcome))
