@@ -10,7 +10,7 @@ import enum
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final
+from typing import Final, TypeVar
 
 from greenrobin_stocks import (
     Client,
@@ -20,8 +20,8 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._request.errors import unsent
-from tests.integration.final_gate.gate import Armed, Gate, window_approved
-from tests.integration.final_gate.output import GateAccount, Outcome
+from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
+from tests.integration.final_gate.output import GateAccount, Outcome, Screen
 from tests.integration.final_gate.safeguards import is_refusal
 
 CHECK_HISTORY: Final = "check the app's history"
@@ -122,6 +122,54 @@ class TransferContext:
     cash_short: Callable[[Decimal], str | None]
     clock: Clock
     on_approve: Callable[[], None]
+
+
+_T = TypeVar("_T")
+
+
+@dataclass(frozen=True)
+class NotSent:
+    """A transfer call that gave no answer: the owner declined a screen, or the call raised.
+
+    Attributes:
+        window: The approval window, or ``None`` when the step raised before it opened.
+        error: What the call raised; ``None`` when the owner declined.
+    """
+
+    window: Armed | None
+    error: Exception | None
+
+
+def send_transfer(
+    context: TransferContext, screen: Screen, call: Callable[[], _T], *, approvals: int = 1
+) -> _T | NotSent:
+    """Make a transfer call once, its every request on its own approval and never resent.
+
+    Args:
+        context: The run's collaborators.
+        screen: What each approval screen shows.
+        call: The transfer call.
+        approvals: How many distinct requests the call sends.
+
+    Returns:
+        The call's answer, or :class:`NotSent` when the owner declined or the call raised.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed; the run stops on it.
+    """
+    context.check_terminal()
+    window: Armed | None = None
+    try:
+        with context.gate.armed(
+            screen, resend=False, approvals=approvals, on_approve=context.on_approve
+        ) as window:
+            return call()
+    except Declined:
+        return NotSent(window, None)
+    except FullLoginRequiredError:
+        raise
+    except Exception as exc:
+        return NotSent(window, exc)
 
 
 class GoesOn(enum.Enum):

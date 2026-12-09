@@ -29,7 +29,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Armed, Declined, window_approved
+from tests.integration.final_gate.gate import Armed, window_approved
 from tests.integration.final_gate.output import (
     DECLINED,
     GateAccount,
@@ -47,11 +47,13 @@ from tests.integration.final_gate.transfer_result import (
     FailedSend,
     GoesOn,
     NeedsFullLogin,
+    NotSent,
     Stops,
     TransferContext,
     Transferred,
     TransferSkip,
     failed_send,
+    send_transfer,
 )
 
 INDIVIDUAL: Final = "individual"
@@ -161,26 +163,24 @@ def run_internal_transfer(
             run stops on it. Once create is answered, the step's ``then`` is
             :class:`NeedsFullLogin` instead, so its line says the $1 was sent.
     """
-    client, gate, account = context.client, context.gate, context.account
+    client, account = context.client, context.account
     if isinstance(to, TransferSkip):
         return Transferred(skipped(to.reason))
     short = context.cash_short(AMOUNT)
     if short is not None:
         return Transferred(skipped(short))
-    context.check_terminal()
-    screen = account.screen(step.name, notes=(f"to: {to.described}",))
-    window: Armed | None = None
-    try:
-        with gate.armed(screen, resend=False, approvals=2, on_approve=context.on_approve) as window:
-            made = client.transfer_funds_between_accounts(
-                AMOUNT, from_account_number=account.number, to_account_number=to.number
-            )
-    except Declined:
-        return Transferred(DECLINED_AFTER_PRE_CREATE if window_approved(window) else DECLINED)
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return _failed(exc, window, account)
+    made = send_transfer(
+        context,
+        account.screen(step.name, notes=(f"to: {to.described}",)),
+        lambda: client.transfer_funds_between_accounts(
+            AMOUNT, from_account_number=account.number, to_account_number=to.number
+        ),
+        approvals=2,
+    )
+    if isinstance(made, NotSent):
+        if made.error is not None:
+            return _failed(made.error, made.window, account)
+        return Transferred(DECLINED_AFTER_PRE_CREATE if window_approved(made.window) else DECLINED)
     try:
         return _read_back(
             client,

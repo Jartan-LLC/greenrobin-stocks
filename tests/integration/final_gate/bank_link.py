@@ -16,6 +16,7 @@ from greenrobin_stocks import BankAccount, Client
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed
 from tests.integration.final_gate.output import (
+    DECLINED,
     GateAccount,
     Outcome,
     Ran,
@@ -28,6 +29,7 @@ from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
     TRANSFER_NOT_SENT,
     FailedSend,
+    NotSent,
     Transferred,
     TransferSkip,
     failed_send,
@@ -147,6 +149,13 @@ def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -
             # A bank transfer sends one request, so nothing went out before the failed one.
             words = f"unconfirmed, {error_kind(exc)}; {CHECK_HISTORY}"
             return Transferred(Outcome(words, Ran.UNCONFIRMED), reason_line(exc, account))
+
+
+def not_sent(failed: NotSent, account: GateAccount) -> Transferred:
+    """Give how a bank transfer ended that gave no answer: declined, or by :func:`transfer_error`."""
+    if failed.error is None:
+        return Transferred(DECLINED)
+    return transfer_error(failed.error, failed.window, account)
 
 
 def transfer_link(client: Client, account_number: str) -> str | TransferSkip:

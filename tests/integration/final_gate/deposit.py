@@ -16,23 +16,27 @@ and its HTTP status. No outcome stops the run.
 from decimal import Decimal
 from typing import Final
 
-from greenrobin_stocks import BankTransfer, FullLoginRequiredError
+from greenrobin_stocks import BankTransfer
 from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
+    not_sent,
     sent,
-    transfer_error,
     transfer_link,
 )
-from tests.integration.final_gate.gate import Armed, Declined
 from tests.integration.final_gate.output import (
-    DECLINED,
     skipped,
 )
 from tests.integration.final_gate.steps import Step
-from tests.integration.final_gate.transfer_result import TransferContext, Transferred, TransferSkip
+from tests.integration.final_gate.transfer_result import (
+    NotSent,
+    TransferContext,
+    Transferred,
+    TransferSkip,
+    send_transfer,
+)
 
 DEPOSIT_AMOUNT: Final = Decimal(1)
 """The deposit's amount in dollars, which the library sends as ``amount=1``."""
@@ -73,23 +77,17 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
-    client, gate, account = context.client, context.gate, context.account
+    client, account = context.client, context.account
     link = transfer_link(client, account.number)
     if isinstance(link, TransferSkip):
         return Transferred(skipped(link.reason))
-    context.check_terminal()
-    window: Armed | None = None
-    try:
-        with gate.armed(
-            account.screen(step.name), resend=False, on_approve=context.on_approve
-        ) as window:
-            record = client.deposit_funds_to_robinhood_account(
-                link, DEPOSIT_AMOUNT, account_number=account.number
-            )
-    except Declined:
-        return Transferred(DECLINED)
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return transfer_error(exc, window, account)
+    record = send_transfer(
+        context,
+        account.screen(step.name),
+        lambda: client.deposit_funds_to_robinhood_account(
+            link, DEPOSIT_AMOUNT, account_number=account.number
+        ),
+    )
+    if isinstance(record, NotSent):
+        return not_sent(record, account)
     return Transferred(sent(deposit_outcome(record, account.number)))

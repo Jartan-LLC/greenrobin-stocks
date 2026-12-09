@@ -28,13 +28,11 @@ from tests.integration.final_gate.bank_link import (
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
     account_number_in,
+    not_sent,
     sent,
-    transfer_error,
     transfer_link,
 )
-from tests.integration.final_gate.gate import Armed, Declined
 from tests.integration.final_gate.output import (
-    DECLINED,
     error_kind,
     skipped,
 )
@@ -43,10 +41,12 @@ from tests.integration.final_gate.steps import Step
 from tests.integration.final_gate.transfer_result import (
     GoesOn,
     NeedsFullLogin,
+    NotSent,
     Stops,
     TransferContext,
     Transferred,
     TransferSkip,
+    send_transfer,
 )
 
 WITHDRAWAL_AMOUNT: Final = Decimal(1)
@@ -119,25 +119,19 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
-    client, gate, account = context.client, context.gate, context.account
+    client, account = context.client, context.account
     ready = _link_or_reason(client, account.number)
     if isinstance(ready, TransferSkip):
         return Transferred(skipped(ready.reason))
-    context.check_terminal()
-    window: Armed | None = None
-    try:
-        with gate.armed(
-            account.screen(step.name), resend=False, on_approve=context.on_approve
-        ) as window:
-            record = client.withdraw_funds_to_bank_account(
-                ready, WITHDRAWAL_AMOUNT, account_number=account.number
-            )
-    except Declined:
-        return Transferred(DECLINED)
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return transfer_error(exc, window, account)
+    record = send_transfer(
+        context,
+        account.screen(step.name),
+        lambda: client.withdraw_funds_to_bank_account(
+            ready, WITHDRAWAL_AMOUNT, account_number=account.number
+        ),
+    )
+    if isinstance(record, NotSent):
+        return not_sent(record, account)
     if record is None:
         return Transferred(sent(NO_RECORD))
     try:
