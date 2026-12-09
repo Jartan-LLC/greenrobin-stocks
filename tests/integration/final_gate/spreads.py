@@ -191,8 +191,9 @@ off-tick spread asks whether Robinhood takes an off-tick net price (#151): a res
 was read answers it, as does a rejection before its cancel, since its legs are the control's,
 which just rested, and its debit passed the cash check. The spread at $3.05 asks whether
 Robinhood holds a net price to the multi-leg tick or the legs': only a rest whose price was read
-answers it, since its legs and its debit of up to $310 aren't the control's, so a rejection with no reason
-could be for them. A refusal of either's POST answers it only when its reason names the tick."""
+answers it, since its legs and its debit of up to ``SCHEDULE_COST_CAP`` aren't the control's, so
+a rejection with no reason could be for them. A refusal of either's POST answers it only when
+its reason names the tick."""
 
 
 class SpreadEnd(enum.Enum):

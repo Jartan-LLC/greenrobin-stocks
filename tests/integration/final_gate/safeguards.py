@@ -88,8 +88,8 @@ SCHEDULE_LEGS_TICK: Final = Decimal("0.10")
 SCHEDULE_HELD_PRICE: Final = (SCHEDULE_PRICE / SCHEDULE_LEGS_TICK).to_integral_value(
     ROUND_CEILING
 ) * SCHEDULE_LEGS_TICK
-"""The most the spread at ``SCHEDULE_PRICE`` may rest at: Robinhood may re-price it to its legs'
-tick, so at most $3.10."""
+"""The most the spread at ``SCHEDULE_PRICE`` may rest at: Robinhood may re-price it up to its
+legs' tick."""
 
 LEG_MOVE_FLOOR: Final = Decimal("0.01")
 """The least :func:`adverse_spread_quote` moves a leg's quote: a cent, for a leg whose bid
