@@ -12,7 +12,8 @@ its stop at least one and a half times the ask, each cancelled at once; the cook
 Each order shows its request on its own approval screen and is sent only on the typed approval
 word, signed again right after it (``restamp_signed``), since the official API takes a timestamp
 at most 30 seconds old; from that word on it counts as possibly open, until its cancel is read
-back. A 4xx refusal of an order is the answer its step asks for. An order that sent nothing, the
+back. A 4xx refusal of the second order or of a stop-loss buy is the answer its step asks
+for; one of the limit buy leaves its step's question open. An order that sent nothing, the
 library raising before its approval or its approved send never connecting, skips its step, which
 then keeps the passing tag in place. Any other failure after an order's request went out, a
 cancel that fails, or an order found in a state other than ``open`` before its cancel stops the
@@ -67,6 +68,7 @@ from tests.integration.final_gate.safeguards import (
     far_enough,
     is_refusal,
     most_limit,
+    refuses_the_request,
     sent_nothing,
     step_price,
 )
@@ -149,8 +151,11 @@ class ApiRun(Protocol):
         """Stop the run at ``step`` for ``cause``."""
         ...
 
-    def refused(self, exc: Exception) -> NoReturn:
-        """End the step on Robinhood's refusal, its answer, printed with its reason line."""
+    def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
+        """End the step on Robinhood's refusal, printed with its reason line.
+
+        ``answered`` says whether the refusal answers the step's question.
+        """
         ...
 
     def skip_unless_read(self, fetch: Callable[[], _T], what: str) -> _T:
@@ -278,6 +283,7 @@ class CryptoTradingApiSection:
             lambda: self._client.order_crypto_api_limit(
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
+            refusal_answers=False,
             cancelled_by=CRYPTO_API_CANCEL,
         )
         if not isinstance(placed, CryptoApiOrder):
@@ -297,6 +303,7 @@ class CryptoTradingApiSection:
             lambda: self._client.order_crypto_api_limit(
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
+            refusal_answers=True,
         )
         if not isinstance(placed, CryptoApiOrder):
             return placed
@@ -343,6 +350,7 @@ class CryptoTradingApiSection:
             lambda: self._client.order_crypto_api_stop_loss(
                 self._symbol, smallest, "buy", stop, time_in_force=time_in_force
             ),
+            refusal_answers=True,
         )
         if not isinstance(placed, CryptoApiOrder):
             return placed
@@ -435,11 +443,13 @@ class CryptoTradingApiSection:
         most: Decimal | None,
         call: Callable[[], CryptoApiOrder],
         *,
+        refusal_answers: bool,
         cancelled_by: Step | None = None,
     ) -> CryptoApiOrder | Outcome:
         """Send one order on approval: the order, or the outcome of one that didn't rest.
 
         Its screen says it is cancelled at once, or, given ``cancelled_by``, names that step.
+        ``refusal_answers`` says whether Robinhood's refusal answers the step's question.
         """
         self._run.check_terminal(step)
         screen = Screen(
@@ -469,7 +479,7 @@ class CryptoTradingApiSection:
                 self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
             self._run.mark_closed(step)
             if is_refusal(exc):
-                self._run.refused(exc)
+                self._run.refused(exc, answered=refusal_answers and refuses_the_request(exc))
             return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
 
     def _restamp(self, request: httpx2.Request) -> None:

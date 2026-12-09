@@ -43,6 +43,15 @@ LINKED_TO_GATE_ACCOUNT: Final = "bank link is linked to the gate account"
 LINKED_ACCOUNT_NOT_SHOWN: Final = "bank link's account not shown"
 
 
+def sent(words: str) -> Outcome:
+    """Give a bank transfer's outcome once it was sent: run only when its account matches.
+
+    Any other record leaves unshown which account the money went to or left, so the step
+    keeps the passing tag in place.
+    """
+    return Outcome(words, Ran.YES if words == ACCOUNT_MATCHES else Ran.UNCONFIRMED)
+
+
 def usable_link(links: Sequence[BankAccount]) -> BankAccount | None:
     """Pick the one bank link a deposit can go through.
 

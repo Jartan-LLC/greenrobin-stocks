@@ -67,8 +67,11 @@ class EditRun(Protocol):
         """Skip the step with ``reason``."""
         ...
 
-    def refused(self, exc: Exception) -> NoReturn:
-        """End the step on Robinhood's refusal, its answer, printed with its reason line."""
+    def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
+        """End the step on Robinhood's refusal, printed with its reason line.
+
+        ``answered`` says whether the refusal answers the step's question.
+        """
         ...
 
     def check_terminal(self, step: Step) -> None:
@@ -265,5 +268,5 @@ class WatchlistSection:
         if undo is not None:
             undo()
         if is_refusal(error):
-            self._run.refused(error)
+            self._run.refused(error, answered=True)
         return failed(error)

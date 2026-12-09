@@ -133,6 +133,7 @@ from tests.integration.final_gate.safeguards import (
     most_option,
     option_price,
     order_state,
+    refuses_the_request,
     required_id,
     sent_nothing,
     session_open,
@@ -295,8 +296,8 @@ class Ended:
         not_run: The steps of the chosen sections that didn't run or left their question
             open, in run order: each skipped, held or declined, except the crypto steps the
             account's kind rules out, each transfer left unconfirmed, each whose answer left its
-            question open, and each the run never reached because its section ended early. A
-            pass with any of them leaves the passing tag where it is.
+            question open, the step a stop came at, and each the run never reached because its
+            section ended early. A pass with any of them leaves the passing tag where it is.
     """
 
     code: int
@@ -375,11 +376,13 @@ class _Stop(Exception):  # noqa: N818 -- the end of the order section, caught in
 
 
 class _SectionEnd(Exception):  # noqa: N818 -- the XSP buy limit's rejection, the expected result
-    pass
+    def __init__(self, ran: Ran) -> None:
+        super().__init__(ran.value)
+        self.ran = ran
 
 
 class _Refused(Exception):  # noqa: N818 -- Robinhood's refusal, the answer a step asks for
-    def __init__(self, exc: BaseException, ran: Ran = Ran.YES) -> None:
+    def __init__(self, exc: BaseException, ran: Ran) -> None:
         super().__init__(type(exc).__name__)
         self.exc = exc
         self.ran = ran
@@ -483,6 +486,7 @@ class _Run:
         self._failures: list[str] = []
         self._outcomes: list[tuple[Step, Outcome]] = []
         self._reached = 0
+        self._stopped = False
         self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
         self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
         self._runners: dict[Step, Callable[[Step], Outcome]] = {
@@ -525,6 +529,7 @@ class _Run:
             self._confirm(self._pick())
             self._run_steps()
         except _Stop as stop:
+            self._stopped = True
             self._write(
                 stop_lines(
                     stop.step,
@@ -536,6 +541,7 @@ class _Run:
             )
             return STOP_EXIT
         except FullLoginRequiredError:
+            self._stopped = True
             closing = closing_lines(self._still_open, self._unfinished, moved=self._transfers.moved)
             self._write([SETUP_MESSAGE, *closing])
             return STOP_EXIT
@@ -571,6 +577,11 @@ class _Run:
 
     def not_run(self) -> tuple[str, ...]:
         unrun = [step for step, outcome in self._outcomes if outcome.ran in _UNPROVEN]
+        recorded = {step for step, _ in self._outcomes}
+        # A step the run stopped at, with no line of its own or one written without an
+        # outcome, didn't run to an answer.
+        if self._stopped and self._reached and STEPS[self._reached - 1] not in recorded:
+            unrun.append(STEPS[self._reached - 1])
         unrun += STEPS[self._reached :]
         chosen = self._arguments.selection.chosen
         return tuple(step.name for step in unrun if GATE_SECTIONS[step.section] in chosen)
@@ -597,8 +608,8 @@ class _Run:
             found = skipped(skip.reason)
         except _StepDeclined:
             found = DECLINED
-        except _SectionEnd:
-            self._outcomes.append((step, Outcome(REJECTED)))
+        except _SectionEnd as end:
+            self._outcomes.append((step, Outcome(REJECTED, end.ran)))
             return False
         except _Refused as refused:
             self._outcomes.append((step, Outcome(rejected(refused.exc), refused.ran)))
@@ -987,9 +998,11 @@ class _Run:
                 self.mark_closed(step)
                 if on_refusal is _OnRefusal.ENDS_SECTION:
                     self._write_rejection(step, exc)
-                    raise _SectionEnd from None
-                answered = on_refusal is _OnRefusal.IS_ANSWER or (
-                    on_refusal is _OnRefusal.BY_REASON and refusal_answers(step, exc)
+                    ran = Ran.YES if refuses_the_request(exc) else Ran.UNANSWERED
+                    raise _SectionEnd(ran) from None
+                answered = refuses_the_request(exc) and (
+                    on_refusal is _OnRefusal.IS_ANSWER
+                    or (on_refusal is _OnRefusal.BY_REASON and refusal_answers(step, exc))
                 )
                 raise _Refused(exc, Ran.YES if answered else Ran.UNANSWERED) from None
             raise self._record_failure(
@@ -1624,8 +1637,8 @@ class _Run:
     def fail(self, step: Step) -> None:
         self._failures.append(f"{FAILED_STEP}{step.name}")
 
-    def refused(self, exc: Exception) -> NoReturn:
-        raise _Refused(exc)
+    def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
+        raise _Refused(exc, Ran.YES if answered else Ran.UNANSWERED)
 
     def stop_on(self, step: Step, exc: Exception) -> NoReturn:
         # The gate refuses every order request in the no-crypto-account check, so nothing can

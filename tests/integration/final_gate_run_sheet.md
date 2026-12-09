@@ -466,8 +466,9 @@ only when no order of the run is still open and every round trip is sold back.
     cancel reads it back cancelled.
   - Session: none.
   - Expected answer: `crypto API limit buy: resting, time in force answered: <word>` (`none`
-    when the answer gives none). A refusal prints its reason line, and the steps on the
-    resting order read `skipped, no order resting`. For the whole section:
+    when the answer gives none). A refusal prints its reason line and leaves the step's
+    question open, and the steps on the resting order read `skipped, no order resting`. For
+    the whole section:
     - Without a key file, every step reads `skipped, no key file`, and the run closes with
       `every order step skipped in crypto-trading-api`.
     - A file the library can't load: `skipped, key file not loaded, <exception type>, no
@@ -966,10 +967,12 @@ commit it ran on, so the next run checks only what changed since. The tool never
 prints `final-gate-passed not moved: <reason>` instead when:
 
 - `--only` left out a section the changes chose;
-- a step of a chosen section didn't run (`not run: <steps>`): skipped, held, declined, a
-  transfer `unconfirmed` or `rejected`, a spread line that leaves its question open, or never
-  reached because its section ended early, so the next run chooses its section again. The crypto steps the
-  account's kind rules out don't count;
+- a step of a chosen section didn't run (`not run: <steps>`): skipped, held, declined, the
+  step a stop came at, a transfer whose line isn't its expected answer, a refusal that isn't
+  its step's answer (a 401 or 429, which refuse the caller rather than the request, never is),
+  a spread line that leaves its question open, or never reached because its section ended
+  early, so the next run chooses its section again. The crypto steps the account's kind rules
+  out don't count;
 - a tracked file has uncommitted edits (`uncommitted edits`), so the next run chooses the
   edits' sections again;
 - git couldn't be read.

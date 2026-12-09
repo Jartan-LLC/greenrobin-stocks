@@ -109,7 +109,8 @@ class Fault:
             sheet lists an order from its approval until a 4xx, a connection never made or a
             read takes it off, and 408 and 409 may answer a request Robinhood took.
         transfer: Whether the transfer may have moved money, so it must be flagged (rule 4).
-        refusal: Whether Robinhood refused the request, which some steps take as their answer.
+        refusal: Whether Robinhood refused the request itself, which some steps take as their
+            answer; a 401 or 429 refuses the caller, not the request.
     """
 
     name: str
@@ -135,7 +136,8 @@ FAULTS: tuple[Fault, ...] = (
     Fault("401", Point.POST, 401, Listing.EITHER, Listing.MUST_NOT),
     Fault("408", Point.POST, 408),
     Fault("409", Point.POST, 409),
-    Fault("429", Point.POST, 429, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
+    # A 429 refuses the caller's rate, not the request's form: it answers no step
+    Fault("429", Point.POST, 429, Listing.MUST_NOT, Listing.MUST_NOT),
     Fault("500", Point.POST, 500),
     Fault("timeout", Point.POST, httpx2.ReadTimeout),
     Fault("never-connected", Point.POST, httpx2.ConnectError, Listing.MUST_NOT, Listing.MUST_NOT),
@@ -485,6 +487,17 @@ def check_listing(cell: Cell, target: Target, fault: Fault) -> None:
         assert not listed, cell.lines[-6:]
 
 
+def check_counted(cell: Cell, target: Target, fault: Fault) -> None:
+    """Rule 3: the step counts as run only on an answer."""
+    if fault.point is Point.NONE:
+        assert cell.ended is not None
+        assert target.step not in cell.ended.not_run, cell.outcome(target.step)
+    if cell.ended is not None and target.step not in cell.ended.not_run:
+        outcome = cell.outcome(target.step) or ""
+        refused = fault.refusal and target.refusal_answers and outcome.startswith("rejected, ")
+        assert refused or outcome.startswith(target.answers), outcome
+
+
 @pytest.mark.parametrize(("target", "fault"), CELLS)
 def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0917 -- fixtures and the cell
     final_gate_setup: FinalGateFactory,
@@ -507,3 +520,4 @@ def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0
 
     check_approval(cell, target, fault)
     check_listing(cell, target, fault)
+    check_counted(cell, target, fault)

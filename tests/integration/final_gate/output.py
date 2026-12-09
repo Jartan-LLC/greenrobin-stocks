@@ -52,8 +52,9 @@ class Ran(enum.Enum):
     RULED_OUT = "ruled out"
     """The account's kind rules it out: an account takes one crypto path or the other."""
     UNCONFIRMED = "unconfirmed"
-    """Its transfer may have been made, but no answer of Robinhood's showed that it was, or,
-    for the internal transfer, that it completed."""
+    """Its transfer may have been made, but no answer of Robinhood's showed it made as sent: to
+    or from the gate account, and for the internal transfer to the second account, for $1, and
+    completed."""
     UNANSWERED = "unanswered"
     """It sent a request, and Robinhood's answer leaves the step's question open."""
 

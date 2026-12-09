@@ -814,6 +814,22 @@ def is_refusal(exc: BaseException) -> bool:
     )
 
 
+def refuses_the_request(exc: BaseException) -> bool:
+    """Tell whether Robinhood's refusal is about the request itself, so it can answer a step.
+
+    A 401 refuses the caller's session or keys and a 429 the caller's rate: neither says
+    anything about the order or transfer sent.
+
+    Args:
+        exc: What the call raised.
+
+    Returns:
+        ``True`` for a refusal (:func:`is_refusal`) other than 401 and 429.
+    """
+    status = exc.status if isinstance(exc, RequestRefusedError) else None
+    return is_refusal(exc) and status not in {HTTPStatus.UNAUTHORIZED, HTTPStatus.TOO_MANY_REQUESTS}
+
+
 def sent_nothing(exc: BaseException) -> bool:
     """Tell whether a failed order or account write is known to have changed nothing.
 

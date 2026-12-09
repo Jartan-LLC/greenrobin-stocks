@@ -190,7 +190,7 @@ def run_internal_transfer(
             clock=context.clock,
         )
     except FullLoginRequiredError as exc:
-        return Transferred(Outcome(_not_read_back(exc)), then=NeedsFullLogin(exc))
+        return Transferred(_unproven(_not_read_back(exc)), then=NeedsFullLogin(exc))
 
 
 def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
@@ -231,7 +231,9 @@ def _read_back(
             return records
         record = _with_id(records, transfer_id)
         if record is None:
-            return Transferred(Outcome(f"sent, no record; {CHECK_HISTORY}"), then=GoesOn.FAILS_RUN)
+            return Transferred(
+                _unproven(f"sent, no record; {CHECK_HISTORY}"), then=GoesOn.FAILS_RUN
+            )
         mismatch = _mismatch(record, sender=sender, receiver=receiver)
         if mismatch is not None:
             return mismatch
@@ -245,7 +247,12 @@ def _history_not_read(exc: Exception) -> Transferred:
     """How the step ends when the history read after the transfer raised ``exc``."""
     unreadable = isinstance(exc, UnreadableFieldError)
     then = Stops(HISTORY_UNREADABLE) if unreadable else GoesOn.FAILS_RUN
-    return Transferred(Outcome(_not_read_back(exc)), then=then)
+    return Transferred(_unproven(_not_read_back(exc)), then=then)
+
+
+def _unproven(words: str) -> Outcome:
+    """The step's outcome once the transfer was sent but its record didn't show it as sent."""
+    return Outcome(words, Ran.UNCONFIRMED)
 
 
 def _not_read_back(exc: Exception) -> str:
@@ -257,14 +264,14 @@ def _mismatch(record: UnifiedTransfer, *, sender: str, receiver: str) -> Transfe
     """How the step ends on a record that doesn't show the $1 sent; ``None`` when it does."""
     if record.originating_account_id != sender or record.receiving_account_id != receiver:
         return Transferred(
-            Outcome(f"sent, accounts differ; {CHECK_HISTORY}"), then=Stops(NOT_GATE_TO_SECOND)
+            _unproven(f"sent, accounts differ; {CHECK_HISTORY}"), then=Stops(NOT_GATE_TO_SECOND)
         )
     # The record's currency isn't checked: no read has recorded the value an internal
     # transfer's record carries there, and a wrong guess would stop a live run after the money
     # moved.
     if record.amount != AMOUNT:
         return Transferred(
-            Outcome(f"sent, amount differs; {CHECK_HISTORY}"), then=Stops(NOT_ONE_DOLLAR)
+            _unproven(f"sent, amount differs; {CHECK_HISTORY}"), then=Stops(NOT_ONE_DOLLAR)
         )
     return None
 

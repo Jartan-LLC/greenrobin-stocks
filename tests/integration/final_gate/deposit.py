@@ -22,13 +22,13 @@ from tests.integration.final_gate.bank_link import (
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
+    sent,
     transfer_error,
     transfer_link,
 )
 from tests.integration.final_gate.gate import Armed, Declined
 from tests.integration.final_gate.output import (
     DECLINED,
-    Outcome,
     skipped,
 )
 from tests.integration.final_gate.steps import Step
@@ -92,4 +92,4 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
         raise
     except Exception as exc:
         return transfer_error(exc, window, account)
-    return Transferred(Outcome(deposit_outcome(record, account.number)))
+    return Transferred(sent(deposit_outcome(record, account.number)))
