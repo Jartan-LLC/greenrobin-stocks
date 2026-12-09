@@ -774,3 +774,33 @@ def test_an_option_order_named_by_id_is_capped_at_its_send(  # noqa: PLR0913, PL
 
     assert cell.injector.target_sent == 0
     assert cell.outcome(target.step) == "skipped, costs more than $100"
+
+
+SELLS = [target for target in TARGETS if target.kind is Kind.ORDER and target.screen == 2]
+"""Each round trip's sell, the second screen of its step."""
+
+
+@pytest.mark.parametrize("target", [pytest.param(target, id=target.step) for target in SELLS])
+def test_a_round_trips_sell_screen_shows_no_cost_and_no_cancel(  # noqa: PLR0913, PLR0917 -- fixtures and the case
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    target: Target,
+) -> None:
+    cell = run_cell(
+        target,
+        NONE,
+        setup_factory=final_gate_setup,
+        scenario_factory=final_gate_scenario,
+        http=http,
+        monkeypatch=monkeypatch,
+        tmp_path=tmp_path,
+    )
+
+    buy, sell = [block for block in screen_blocks(cell.lines) if f"step: {target.step}" in block]
+    # A sell costs nothing, and its order fills rather than being cancelled
+    assert any(line.startswith("most it can cost: ") for line in buy)
+    assert not any(line.startswith("most it can cost: ") for line in sell)
+    assert not any("cancelled" in line or "held for" in line for line in sell)
