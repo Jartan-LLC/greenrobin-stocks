@@ -425,16 +425,9 @@ class _Run:
             XSP_QUANTITY_BUY: self._xsp_quantity_buy,
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
         }
-        desk = self._desk
         self._second: SecondAccount | TransferSkip = TransferSkip(NO_SINGLE_DEFAULT)
         self._spread_legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
         self._multilegs: dict[SpreadLegs, OptionTickSchedule | None] = {}
-        crypto = CryptoSection(desk, client=client, gate=gate, pair=self._pair)
-        self._runners.update(crypto.runners())
-        api = CryptoTradingApiSection(desk, client=client, gate=gate, clock=clock, pair=self._pair)
-        self._runners.update(api.runners())
-        watchlists = WatchlistSection(desk, client=client, gate=gate, now=clock.now())
-        self._runners.update(watchlists.runners())
 
     def run(self) -> int:
         try:
@@ -505,14 +498,23 @@ class _Run:
         return tuple(step.name for step in unrun if GATE_SECTIONS[step.section] in chosen)
 
     def _run_steps(self) -> None:
-        desk, client, clock = self._desk, self._client, self._clock
-        spreads = SpreadSection(
-            desk, client=client, clock=clock, legs=self._spread_legs, multilegs=self._multilegs
+        # Every section is built here, once the account reads and the picks are in, each on the
+        # desk. Each gives its steps' runners, except the transfers: a transfer's end writes its
+        # reason line after the step line and may stop or fail the run, which an outcome a
+        # runner returns can't carry.
+        desk, client, gate, clock = self._desk, self._client, self._gate, self._clock
+        sections = (
+            SpreadSection(
+                desk, client=client, clock=clock, legs=self._spread_legs, multilegs=self._multilegs
+            ),
+            CryptoSection(desk, client=client, gate=gate, pair=self._pair),
+            CryptoTradingApiSection(desk, client=client, gate=gate, clock=clock, pair=self._pair),
+            WatchlistSection(desk, client=client, gate=gate, now=clock.now()),
         )
-        runners = {**self._runners, **spreads.runners()}
-        transfers = TransferSection(
-            desk, client=client, gate=self._gate, clock=clock, to=self._second
-        )
+        runners = dict(self._runners)
+        for section in sections:
+            runners.update(section.runners())
+        transfers = TransferSection(desk, client=client, gate=gate, clock=clock, to=self._second)
         for index, step in enumerate(STEPS):
             self._reached = index + 1
             if step is ACCOUNT_READS or GATE_SECTIONS[step.section] not in self._sections:
