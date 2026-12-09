@@ -22,7 +22,7 @@ from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate.gate import Armed, Gate, window_approved
 from tests.integration.final_gate.output import GateAccount, Outcome
-from tests.integration.final_gate.safeguards import transfer_refused
+from tests.integration.final_gate.safeguards import is_refusal
 
 CHECK_HISTORY: Final = "check the app's history"
 """Ends a transfer step's line when the money may have moved and its record isn't shown."""
@@ -65,14 +65,14 @@ def failed_send(exc: Exception, window: Armed | None) -> FailedSend:
         window: The approval window it ran in, or ``None`` when the step raised before it.
 
     Returns:
-        :attr:`FailedSend.REFUSED` for a refusal (``safeguards.transfer_refused``);
+        :attr:`FailedSend.REFUSED` for a refusal (``safeguards.is_refusal``);
         :attr:`FailedSend.NOT_SENT` when the window let nothing out, or let out only the request
         the library's error shows never reached Robinhood; :attr:`FailedSend.NOT_SENT_AFTER_EARLIER`
         when that request came after an earlier one of the call, or when the library stopped on
         pre_create's answer (:func:`_stopped_before_create`); else
         :attr:`FailedSend.POSSIBLY_SENT`, which errs toward money that may have moved.
     """
-    if transfer_refused(exc):
+    if is_refusal(exc):
         return FailedSend.REFUSED
     if window is None or not window_approved(window):
         return FailedSend.NOT_SENT

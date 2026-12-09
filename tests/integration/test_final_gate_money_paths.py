@@ -131,7 +131,8 @@ FAULTS: tuple[Fault, ...] = (
         transfer=Listing.EITHER,
     ),
     Fault("400", Point.POST, 400, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
-    Fault("401", Point.POST, 401, Listing.MUST, Listing.MUST_NOT),
+    # A 401 is a 4xx, which takes an order off; the private API's becomes a lost session
+    Fault("401", Point.POST, 401, Listing.EITHER, Listing.MUST_NOT),
     Fault("408", Point.POST, 408),
     Fault("409", Point.POST, 409),
     Fault("429", Point.POST, 429, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
@@ -464,6 +465,26 @@ def check_approval(cell: Cell, target: Target, fault: Fault) -> None:
     assert cell.injector.money_sent <= cell.prompts.approvals
 
 
+def check_listing(cell: Cell, target: Target, fault: Fault) -> None:
+    """Rule 2: a request Robinhood may have taken is listed until it is settled."""
+    if target.kind is Kind.ORDER:
+        listing = fault.order
+        # A sell's round trip stays unfinished on its buy's account, sent or not
+        unfinished = (
+            cell.listed(UNFINISHED) if listing is Listing.MUST or target.screen == 1 else []
+        )
+        listed = target.step in cell.listed(STILL_OPEN) + unfinished
+    else:
+        listing = fault.transfer
+        listed = target.step in cell.listed(MOVED)
+        if cell.outcome(target.step) is not None and listing is Listing.MUST:
+            return  # Its line is written: rule 4 says what it must tell
+    if listing is Listing.MUST:
+        assert listed, cell.lines[-6:]
+    elif listing is Listing.MUST_NOT:
+        assert not listed, cell.lines[-6:]
+
+
 @pytest.mark.parametrize(("target", "fault"), CELLS)
 def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0917 -- fixtures and the cell
     final_gate_setup: FinalGateFactory,
@@ -485,3 +506,4 @@ def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0
     )
 
     check_approval(cell, target, fault)
+    check_listing(cell, target, fault)

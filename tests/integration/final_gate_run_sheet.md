@@ -755,11 +755,11 @@ only when no order of the run is still open and every round trip is sold back.
     state. Record the word: the spread steps count an order as resting only in the state
     `confirmed`. Otherwise:
     - `XSP buy limit: rejected, <exception type>, status <n>` and its reason line, a 4xx
-      rejection, is the result: it ends the order section, so no later XSP order is placed,
-      nothing is retried, and the run exits 0. The later XSP orders count as not run, so the
-      passing tag stays where it is. Read the `reason:` line to tell an account restriction,
-      such as index options not being enabled, from a malformed order, which is a library bug
-      to report.
+      rejection other than a 408 or 409, is the result: it ends the order section, so no later
+      XSP order is placed, nothing is retried, and the run exits 0. The later XSP orders count
+      as not run, so the passing tag stays where it is. Read the `reason:` line to tell an
+      account restriction, such as index options not being enabled, from a malformed order,
+      which is a library bug to report.
     - Any other failure, a 5xx answer included, stops the run;
       [After a stop](#after-a-stop) says when the order stays listed still open.
     - `XSP buy limit: skipped, round trip unfinished or order open`: an order is open or a
@@ -940,7 +940,8 @@ safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
 An order counts as still open from the moment `approve` is typed for it, and stays listed
 after a failed send, since Robinhood may have taken it: a 5xx answer, a timeout, a broken
 connection, an answer the tool can't read, or a session that can't be renewed after the
-approval all leave it listed. A 4xx answer, a connection never made, or a read showing that
+approval all leave it listed, and so does a 408 or 409, either of which may answer a request
+Robinhood took. Any other 4xx answer, a connection never made, or a read showing that
 Robinhood rejected, failed or cancelled the order takes it off.
 
 An order whose step a Ctrl-C stops before its approval isn't listed, since nothing was sent:

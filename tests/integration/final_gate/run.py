@@ -386,7 +386,7 @@ class _Refused(Exception):  # noqa: N818 -- Robinhood's refusal, the answer a st
 
 
 class _OnRefusal(enum.Enum):
-    """What Robinhood's 4xx refusal of an order means for the run."""
+    """What Robinhood's refusal of an order (``safeguards.is_refusal``) means for the run."""
 
     STOPS = "stops"
     """A surprise: the order section ends at once."""
