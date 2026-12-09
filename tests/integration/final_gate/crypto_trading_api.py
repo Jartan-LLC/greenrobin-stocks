@@ -452,7 +452,6 @@ class CryptoTradingApiSection:
         try:
             with self._gate.armed(
                 screen,
-                resend=False,
                 on_approve=lambda: self._run.mark_open(step),
                 restamp=self._restamp,
             ) as window:

@@ -713,6 +713,15 @@ def test_a_decline_at_the_second_screen_leaves_the_first_approval_recorded() -> 
     assert len(window.given) == 1
 
 
+def test_a_restamp_alone_makes_the_window_refuse_an_identical_resend() -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+
+    with gate.armed(screen(), restamp=lambda _held: None):
+        gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
+        with pytest.raises(Refused):
+            gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
+
+
 def test_a_restamped_window_that_would_let_a_resend_pass_is_refused() -> None:
     # A resend is matched without its headers and passes as it comes, not restamped
     gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())

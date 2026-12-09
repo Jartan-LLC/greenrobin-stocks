@@ -211,7 +211,7 @@ class Gate:
         self,
         screen: Screen,
         *,
-        resend: bool = True,
+        resend: bool | None = None,
         on_approve: Callable[[], None] | None = None,
         restamp: Callable[[httpx2.Request], None] | None = None,
         approvals: int = 1,
@@ -222,16 +222,15 @@ class Gate:
             screen: The step and the gate account the approval screen shows.
             resend: Whether the identical resend of the approved request, the request
                 path's after a 401, passes too; ``False`` refuses every request after the
-                approved one.
+                approved one. ``None``, the default, lets it pass unless ``restamp`` is given.
             on_approve: Runs when the owner types the approval word, before the request is
                 let out, so the caller can count the order as possibly placed from then on.
             restamp: Called once with the request right after the approval word, before
                 ``on_approve``; it may change the request's headers only. If it raises, the
                 request isn't let out and the window stays unapproved. A window with a
-                restamp must refuse resends (``resend=False``): a resend is matched without its
-                headers and would pass as it comes, not restamped. The library doesn't resend
-                the official API's orders, the ones restamped, after a 401: it raises
-                ``CryptoApiKeysRefusedError``.
+                restamp refuses resends: a resend is matched without its headers and would pass
+                as it comes, not restamped. The library doesn't resend the official API's
+                orders, the ones restamped, after a 401: it raises ``CryptoApiKeysRefusedError``.
             approvals: How many distinct requests the window asks about, each on its own
                 screen; a request beyond them is refused.
 
@@ -239,13 +238,14 @@ class Gate:
             The window, which shows whether its request was approved; it closes on exit.
 
         Raises:
-            ValueError: ``restamp`` is given with ``resend`` true; nothing is let out. Also,
+            ValueError: ``restamp`` is given with ``resend=True``; nothing is let out. Also,
                 from the request, when the restamp changed its method, URL or body: the screen
                 showed them, so the request isn't let out and the window stays unapproved.
         """
         if restamp is not None and resend:
             raise ValueError("a restamped window can't let a resend pass: it would go unstamped")
-        window = Armed(screen, resend, on_approve=on_approve, restamp=restamp, approvals=approvals)
+        passes = restamp is None if resend is None else resend
+        window = Armed(screen, passes, on_approve=on_approve, restamp=restamp, approvals=approvals)
         with self._open(window):
             yield window
 
