@@ -27,7 +27,14 @@ from tests.conftest import HttpMock
 from tests.integration import gate_products
 from tests.integration.final_gate import product_section
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.output import CANCEL_NOTE, SCREEN_CLOSE, SCREEN_OPEN
+from tests.integration.final_gate.orders import RefusedStep
+from tests.integration.final_gate.output import (
+    CANCEL_NOTE,
+    SCREEN_CLOSE,
+    SCREEN_OPEN,
+    Outcome,
+    Ran,
+)
 from tests.integration.final_gate.picks import COST_CAP
 from tests.integration.final_gate.products import (
     ProductOrder,
@@ -41,7 +48,7 @@ from tests.integration.final_gate.safeguards import (
     order_state,
 )
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import STEPS, GateSection, Section
+from tests.integration.final_gate.steps import STEPS, GateSection, Section, Step
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_FRACTIONAL,
@@ -578,6 +585,29 @@ def test_a_product_fill_stops_the_run(
     assert ran.outcome("XSP buy limit") is None
     assert len(product_orders(http)) == 1
     assert len(non_gets(http)) == 1 + cancels
+
+
+def test_a_refusal_ending_the_order_section_runs_no_later_product_row(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN two products, the first refused in the way that ends the order section, as the XSP
+    # buy limit's refusal does
+    ordered: list[str] = []
+
+    def refused(_section: object, _step: Step, product: ProductStep) -> Outcome:
+        ordered.append(product.product)
+        raise RefusedStep(RuntimeError("planted"), Ran.YES, ends_section=True)
+
+    monkeypatch.setattr(product_section.ProductSection, "_order", refused)
+    later = replace(TEST_STEP, product="FUTY")
+
+    ran = start(final_gate_setup, final_gate_scenario, steps=(TEST_STEP, later))
+
+    assert ordered == [PRODUCT]
+    assert ran.outcome(LINE_NAME) == "rejected, RuntimeError, no status"
+    assert ran.outcome(f"{STEP_NAME} (FUTY)") is None
 
 
 def test_a_stray_order_request_from_a_product_read_is_refused_with_nothing_sent(

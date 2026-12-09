@@ -475,18 +475,22 @@ class _Run:
                 continue
             self._at = step.name
             if step.section is Section.PRODUCT:
-                self._run_rows(step, products.rows(step))
+                if not self._run_rows(step, products.rows(step)):
+                    return
             elif transfers.runs(step):
                 transfers.run_step(step)
             elif not self._run_step(step, runners[step]):
                 return
 
-    def _run_rows(self, step: Step, rows: Sequence[tuple[Step, Callable[[Step], Outcome]]]) -> None:
-        """Run each row of ``step``, or write its line when it has none."""
+    def _run_rows(self, step: Step, rows: Sequence[tuple[Step, Callable[[Step], Outcome]]]) -> bool:
+        """Run each row of ``step`` until one ends the order section; write its line if it has none.
+
+        Returns:
+            ``False`` when a row ended the order section.
+        """
         if not rows:
             self._desk.write([step_line(step.name, skipped(NO_PRODUCT_STEP))])
-        for row, runner in rows:
-            self._run_step(row, runner)
+        return all(self._run_step(row, runner) for row, runner in rows)
 
     def _run_step(self, step: Step, runner: Callable[[Step], Outcome]) -> bool:
         """Run one step and write its line; ``False`` when the order section ended."""
