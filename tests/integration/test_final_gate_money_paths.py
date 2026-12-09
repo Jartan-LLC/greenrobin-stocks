@@ -53,6 +53,7 @@ other screen the approval word.
 import dataclasses
 import enum
 import json
+import sys
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import KW_ONLY, dataclass, field
@@ -69,6 +70,7 @@ from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
 from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
 from greenrobin_stocks._sessions.wire import TOKEN_URL
 from tests.conftest import HttpMock
+from tests.integration import gate_products
 from tests.integration.final_gate import crypto as crypto_steps
 from tests.integration.final_gate import crypto_trading_api as crypto_api_steps
 from tests.integration.final_gate import run as run_steps
@@ -80,7 +82,13 @@ from tests.integration.final_gate.run import Ended, run_ended
 from tests.integration.final_gate.safeguards import PriceSide, Quote
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.spreads import SPREAD_RULES, SpreadRule
-from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection, Step
+from tests.integration.final_gate.steps import (
+    GATE_SECTIONS,
+    PRODUCT_ORDER,
+    STEPS,
+    GateSection,
+    Step,
+)
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_ORDERS,
@@ -592,6 +600,13 @@ def scenario_handle(http: HttpMock) -> Callable[[httpx2.Request], httpx2.Respons
             return handle
 
 
+def step_of(name: str) -> Step:
+    """The step table's row a target names; a product module's row runs as the product order."""
+    if name.startswith(f"{PRODUCT_ORDER.name} ("):
+        return PRODUCT_ORDER
+    return next(step for step in STEPS if step.name == name)
+
+
 def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     target: Target,
     fault: Fault,
@@ -604,7 +619,7 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     overrides: Mapping[str, Any] | None = None,
     stored_session: bool = False,
 ) -> Cell:
-    step = next(step for step in STEPS if step.name == target.step)
+    step = step_of(target.step)
     overrides = dict(overrides or {})
     buying_power = overrides.pop(BUYING_POWER, None)
     if target.family is Family.CRYPTO:
@@ -1384,7 +1399,7 @@ def test_a_buy_filled_with_no_quantity_stops_with_its_round_trip_unfinished(  # 
 
 def product_rows_without_cells() -> list[str]:
     """Each product module's row the matrix has no target, cost row or send cap for."""
-    rows = [f"product order ({step.product})" for step in collect_product_steps()]
+    rows = [f"{PRODUCT_ORDER.name} ({step.product})" for step in collect_product_steps()]
     covered = (
         {target.step for target in TARGETS},
         {cost.target.step for cost in COSTS},
@@ -1396,6 +1411,29 @@ def product_rows_without_cells() -> list[str]:
 def test_every_product_module_has_its_matrix_rows() -> None:
     # A product module adds a real buy limit: it can't land without its cells
     assert product_rows_without_cells() == []
+
+
+def test_a_product_module_without_its_matrix_rows_is_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the product package holding a module that declares a step, and no rows for it
+    planted = f"{gate_products.__name__}.aa_planted"
+    (tmp_path / "aa_planted.py").write_text(
+        "from dataclasses import replace\n"
+        "from tests.integration.test_final_gate_products import TEST_STEP\n"
+        'STEPS = (replace(TEST_STEP, product="PLANTEDX"),)\n'
+    )
+    monkeypatch.setattr(gate_products, "__path__", [str(tmp_path)])
+    try:
+        missing = product_rows_without_cells()
+    finally:
+        sys.modules.pop(planted, None)
+
+    assert missing == [f"{PRODUCT_ORDER.name} (PLANTEDX)"]
+
+
+def test_a_product_modules_row_runs_as_the_product_order() -> None:
+    assert step_of(f"{PRODUCT_ORDER.name} (PLANTEDX)") is PRODUCT_ORDER
 
 
 SECTION_FAMILIES: Mapping[GateSection, Family] = {
