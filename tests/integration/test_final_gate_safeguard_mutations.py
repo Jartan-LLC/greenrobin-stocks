@@ -161,19 +161,19 @@ MUTATIONS: tuple[Mutation, ...] = (
         (cell("$1 deposit deposit", "timeout"), cell("$1 internal transfer create", "timeout")),
     ),
     Mutation(
-        "an order possibly placed is listed still open",
-        "orders:OrderDesk.mark_open",
-        "self.still_open.add(step.name)",
-        "pass",
+        "an order is listed still open from its approval",
+        "orders:OrderDesk.send",
+        "on_approve=lambda: self.ledger.still_open.add(step.name)",
+        "on_approve=lambda: None",
         (
-            cell("limit buy limit buy", "500"),
-            cell("crypto limit buy crypto limit buy", "unreadable"),
+            cell("limit buy limit buy", "ctrl-c-at-post"),
+            cell("limit buy limit buy", "lost-session"),
         ),
     ),
     Mutation(
         "a transfer possibly made is listed moved",
         "transfer_section:TransferSection._mark_moved",
-        "self._run.moved.add(step.name)",
+        "self._run.ledger.moved.add(step.name)",
         "pass",
         (
             cell("$1 deposit deposit", "ctrl-c-at-post"),

@@ -26,6 +26,7 @@ from typing import Final, Generic, NoReturn, Protocol, TypeVar
 from greenrobin_stocks import Client, FullLoginRequiredError, UnknownWatchlistError, Watchlist
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
+from tests.integration.final_gate.orders import Ledger
 from tests.integration.final_gate.output import (
     DECLINED,
     Ending,
@@ -81,12 +82,9 @@ class EditRun(Protocol):
         """Stop the run at its first prompt when the owner's input isn't a terminal."""
         ...
 
-    def mark_open(self, step: Step) -> None:
-        """List ``step`` still open until :meth:`mark_closed`."""
-        ...
-
-    def mark_closed(self, step: Step) -> None:
-        """Take ``step`` off the still-open list."""
+    @property
+    def ledger(self) -> Ledger:
+        """The lists the run ends with, and each step's outcome."""
         ...
 
 
@@ -148,11 +146,11 @@ class WatchlistSection:
     def _create(self, step: Step) -> Outcome:
         def made() -> None:
             self._names = (self._name,)
-            self._run.mark_open(step)
+            self._run.ledger.still_open.add(step.name)
 
         def undo() -> None:
             self._names = ()
-            self._run.mark_closed(step)
+            self._run.ledger.still_open.remove(step.name)
 
         written = self._write(step, lambda: self._client.create_watchlist(self._name), made)
         if isinstance(written, _Declined):
@@ -179,11 +177,11 @@ class WatchlistSection:
 
         def made() -> None:
             self._shared = True
-            self._run.mark_open(step)
+            self._run.ledger.still_open.add(step.name)
 
         def undo() -> None:
             self._shared = False
-            self._run.mark_closed(step)
+            self._run.ledger.still_open.remove(step.name)
 
         written = self._write(step, lambda: self._client.create_watchlist(self._name), made)
         if isinstance(written, _Declined):
@@ -229,7 +227,7 @@ class WatchlistSection:
 
     def _made_none(self) -> None:
         self._names = ()
-        self._run.mark_closed(WATCHLIST_CREATE)
+        self._run.ledger.still_open.remove(WATCHLIST_CREATE.name)
 
     def _check_made(self) -> None:
         if not self._names:

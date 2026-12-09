@@ -473,31 +473,35 @@ class _Run:
             # number the screens never show; the traceback that follows carries the message.
             self._desk.write(self._stop_report(self._at, type(exc).__name__))
             raise
-        failed = [f"{FAILED_STEP}{name}" for name in self._desk.failures.names]
+        failed = [f"{FAILED_STEP}{name}" for name in self._desk.ledger.failures.names]
         failed += self._sections_that_sent_nothing()
         self._desk.write([*self._closing_lines(), *failed])
-        return FAILED_EXIT if self._desk.unfinished or failed else 0
+        return FAILED_EXIT if self._desk.ledger.unfinished or failed else 0
 
     def _stop_report(self, step: str, cause: str) -> list[str]:
         desk = self._desk
         return stop_lines(
             step,
             cause,
-            still_open=desk.still_open.names,
-            unfinished=desk.unfinished.names,
-            moved=desk.moved.names,
+            still_open=desk.ledger.still_open.names,
+            unfinished=desk.ledger.unfinished.names,
+            moved=desk.ledger.moved.names,
         )
 
     def _closing_lines(self) -> list[str]:
         desk = self._desk
-        return closing_lines(desk.still_open.names, desk.unfinished.names, moved=desk.moved.names)
+        return closing_lines(
+            desk.ledger.still_open.names,
+            desk.ledger.unfinished.names,
+            moved=desk.ledger.moved.names,
+        )
 
     def _sections_that_sent_nothing(self) -> list[str]:
         lines: list[str] = []
         for section in in_order(self._arguments.selection.chosen):
             found = [
                 (step, outcome)
-                for step, outcome in self._desk.outcomes
+                for step, outcome in self._desk.ledger.outcomes
                 if GATE_SECTIONS[step.section] is section
             ]
             if found and all(outcome.ran in _SENT_NOTHING for _, outcome in found):
@@ -506,8 +510,8 @@ class _Run:
         return lines
 
     def not_run(self) -> tuple[str, ...]:
-        unrun = [step for step, outcome in self._desk.outcomes if outcome.ran in _UNPROVEN]
-        recorded = {step for step, _ in self._desk.outcomes}
+        unrun = [step for step, outcome in self._desk.ledger.outcomes if outcome.ran in _UNPROVEN]
+        recorded = {step for step, _ in self._desk.ledger.outcomes}
         # A step the run stopped at, with no line of its own or one written without an
         # outcome, didn't run to an answer.
         if self._stopped and self._reached and STEPS[self._reached - 1] not in recorded:
@@ -558,10 +562,10 @@ class _Run:
         except StepDeclined:
             found = DECLINED
         except RefusedStep as refused:
-            self._desk.outcomes.append((step, Outcome(rejected(refused.exc), refused.ran)))
+            self._desk.ledger.outcomes.append((step, Outcome(rejected(refused.exc), refused.ran)))
             self._desk.write_rejection(step, refused.exc)
             return not refused.ends_section
-        self._desk.outcomes.append((step, found))
+        self._desk.ledger.outcomes.append((step, found))
         self._desk.write([step_line(step.name, found)])
         return True
 

@@ -16,6 +16,7 @@ from typing import Final, NoReturn, Protocol, TypeVar
 from greenrobin_stocks import Client, OptionInstrument, OptionOrder, OptionTickSchedule
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.confirmation import NO_OPTIONS_LEVEL
+from tests.integration.final_gate.orders import Ledger
 from tests.integration.final_gate.output import GateAccount, Outcome
 from tests.integration.final_gate.picks import NO_USABLE_CONTRACT, NOT_PICKED, OVER_CAP, Pick
 from tests.integration.final_gate.safeguards import (
@@ -106,7 +107,7 @@ class SpreadRun(Protocol):
         """Place the spread through its approval screen; a refusal ends the step by its reason."""
         ...
 
-    def stop_unless_read(self, step: Step, read: Callable[[], _T]) -> _T:
+    def stopping(self, step: str, read: Callable[[], _T]) -> _T:
         """Return ``read()``, or stop the run at ``step`` on its failure."""
         ...
 
@@ -114,8 +115,9 @@ class SpreadRun(Protocol):
         """Stop the run at ``step`` on an order state it didn't expect, such as a fill."""
         ...
 
-    def mark_closed(self, step: Step) -> None:
-        """Count the step's order as closed."""
+    @property
+    def ledger(self) -> Ledger:
+        """The lists the run ends with, and each step's outcome."""
         ...
 
     def cancel_option(self, step: Step, order_id: str) -> OptionOrder:
@@ -234,15 +236,15 @@ class SpreadSection:
             self._clock,
             placed,
             sent,
-            lambda: self._run.stop_unless_read(
-                step, lambda: self._client.get_option_order_info(order_id)
+            lambda: self._run.stopping(
+                step.name, lambda: self._client.get_option_order_info(order_id)
             ),
         )
         if isinstance(watched, SpreadRead):
             state = _state(watched.order)
             if state in FILLED_STATES:
                 self._run.surprise(step, state)
-            self._run.mark_closed(step)
+            self._run.ledger.still_open.remove(step.name)
             return closed_by_robinhood(step, state, watched.kept)
         after = self._run.cancel_option(step, order_id)
         kept = price_kept(sent, placed.price, after.price)

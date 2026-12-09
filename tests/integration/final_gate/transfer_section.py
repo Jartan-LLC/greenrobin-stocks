@@ -19,7 +19,7 @@ from tests.integration.final_gate.internal_transfer import (
     SecondAccount,
     run_internal_transfer,
 )
-from tests.integration.final_gate.orders import StepList
+from tests.integration.final_gate.orders import Ledger
 from tests.integration.final_gate.output import GateAccount, Outcome, step_line
 from tests.integration.final_gate.steps import DEPOSIT, INTERNAL_TRANSFER, WITHDRAWAL, Step
 from tests.integration.final_gate.transfer_result import (
@@ -42,8 +42,8 @@ class TransferRun(Protocol):
         ...
 
     @property
-    def moved(self) -> StepList:
-        """The transfer steps approved whose line isn't written: their money may have moved."""
+    def ledger(self) -> Ledger:
+        """The lists the run ends with, and each step's outcome."""
         ...
 
     def check_terminal(self, step: Step) -> None:
@@ -132,10 +132,10 @@ class TransferSection:
             raise
 
     def _unmark_moved(self, step: Step) -> None:
-        self._run.moved.remove(step.name)
+        self._run.ledger.moved.remove(step.name)
 
     def _mark_moved(self, step: Step) -> None:
-        self._run.moved.add(step.name)
+        self._run.ledger.moved.add(step.name)
 
     def _end(self, step: Step, transferred: Transferred) -> None:
         """Record a transfer step's lines, then the stop or the failure it gives."""

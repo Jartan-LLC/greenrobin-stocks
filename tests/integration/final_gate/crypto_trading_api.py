@@ -48,6 +48,7 @@ from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Gate, window_approved
+from tests.integration.final_gate.orders import Ledger
 from tests.integration.final_gate.output import (
     DECLINED,
     CancelledBy,
@@ -177,12 +178,9 @@ class ApiRun(Protocol):
         """Stop the run at its first prompt when the owner's input isn't a terminal."""
         ...
 
-    def mark_open(self, step: Step) -> None:
-        """List ``step`` still open until :meth:`mark_closed`."""
-        ...
-
-    def mark_closed(self, step: Step) -> None:
-        """Take ``step`` off the still-open list."""
+    @property
+    def ledger(self) -> Ledger:
+        """The lists the run ends with, and each step's outcome."""
         ...
 
 
@@ -319,7 +317,7 @@ class CryptoTradingApiSection:
         if not isinstance(placed, CryptoApiOrder):
             return placed
         if placed.id == first.id:
-            self._run.mark_closed(step)
+            self._run.ledger.still_open.remove(step.name)
             return Outcome("accepted, answered with the first order")
         self._check_open(step, placed)
         return Outcome(
@@ -473,7 +471,7 @@ class CryptoTradingApiSection:
             self._gate,
             screen,
             call,
-            on_approve=lambda: self._run.mark_open(step),
+            on_approve=lambda: self._run.ledger.still_open.add(step.name),
             restamp=self._restamp,
             on_interrupt=lambda window: self._run.note_interrupted(step, window),
         )
@@ -489,7 +487,7 @@ class CryptoTradingApiSection:
         if sent.may_have_been_taken:
             self._run.write_rejection(step, exc)
             self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
-        self._run.mark_closed(step)
+        self._run.ledger.still_open.remove(step.name)
         if is_refusal(exc):
             self._run.refused(exc, answered=refusal_answers and refuses_the_request(exc))
         return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
@@ -535,7 +533,7 @@ class CryptoTradingApiSection:
             self._clock.sleep(POLL_SECONDS)
         if state != _CANCELLED:
             self._run.stop(step, f"{state} after its cancel")
-        self._run.mark_closed(opened)
+        self._run.ledger.still_open.remove(opened.name)
         return shape
 
     def _state_of(self, step: Step, order_id: str) -> str:

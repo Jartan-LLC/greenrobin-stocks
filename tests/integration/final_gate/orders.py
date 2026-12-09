@@ -1,8 +1,9 @@
 """The final gate's order machinery, which the run core and every section share.
 
 ``OrderDesk`` sends each order through the approval gate on its own typed approval, refuses
-any resend, and keeps the lists the closing lines print: the orders still open, the round
-trips unfinished, the transfers whose money may have moved and the steps that failed. It reads
+any resend, and keeps in its ``Ledger`` the lists the closing lines print: the orders still
+open, the round trips unfinished, the transfers whose money may have moved and the steps that
+failed. It reads
 an order back until it rests, fills or ends, cancels it and confirms the cancel, and turns
 each refusal or failure into the step's skip, its answer or the run's stop. Every safeguard a
 section takes, a session, a far price, settled cash, a terminal, is one of its checks; each
@@ -11,7 +12,7 @@ refusal skips the step with its reason, except a non-terminal input, which stops
 
 import enum
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final, NamedTuple, NoReturn, TypeVar
 
@@ -223,8 +224,28 @@ class StepList:
         return list(self._names)
 
 
+@dataclass
+class Ledger:
+    """The lists the run ends with, by step name, and each step's outcome.
+
+    Attributes:
+        still_open: The steps whose orders may still be open.
+        unfinished: The round trips whose bought quantity isn't sold.
+        moved: The transfer steps approved whose step line isn't written: their money may
+            have moved.
+        failures: The steps that failed without stopping the run, which fails it at its end.
+        outcomes: Each step's outcome, in run order.
+    """
+
+    still_open: StepList = field(default_factory=StepList)
+    unfinished: StepList = field(default_factory=StepList)
+    moved: StepList = field(default_factory=StepList)
+    failures: StepList = field(default_factory=StepList)
+    outcomes: list[tuple[Step, Outcome]] = field(default_factory=list[tuple[Step, Outcome]])
+
+
 class OrderDesk:
-    """Sends, reads back and cancels the run's orders, and keeps the lists the run ends with.
+    """Sends, reads back and cancels the run's orders; its ledger keeps the lists the run ends with.
 
     The run and each section take it: ``crypto.OrderRun``, ``crypto_trading_api.ApiRun``,
     ``watchlists.EditRun``, ``spread_section.SpreadRun`` and ``transfer_section.TransferRun``
@@ -249,17 +270,8 @@ class OrderDesk:
         self._type = ""
         self._level: str | None = None
         self._others: Mapping[str, str] = {}
-        self.still_open = StepList()
-        """The steps whose orders may still be open."""
-        self.unfinished = StepList()
-        """The round trips whose bought quantity isn't sold."""
-        self.moved = StepList()
-        """The transfer steps approved whose step line isn't written: their money may have
-        moved."""
-        self.failures = StepList()
-        """The steps that failed without stopping the run, which fails it at its end."""
-        self.outcomes: list[tuple[Step, Outcome]] = []
-        """Each step's outcome, in run order."""
+        self.ledger = Ledger()
+        """The lists the run ends with, and each step's outcome."""
 
     def set_account(
         self, *, number: str, type_: str, level: str | None, others: Mapping[str, str]
@@ -352,18 +364,18 @@ class OrderDesk:
             self._gate,
             screen,
             place,
-            on_approve=lambda: self.mark_open(step),
+            on_approve=lambda: self.ledger.still_open.add(step.name),
             on_interrupt=lambda window: self.note_interrupted(step, window),
         )
         if not isinstance(sent, NotSent):
-            self.mark_open(step)
+            self.ledger.still_open.add(step.name)
             return sent
         if sent.error is None:
             raise StepDeclined
         exc = sent.error
         refusal = refusal_ending(step, exc, on_refusal)
         if refusal is not None:
-            self.mark_closed(step)
+            self.ledger.still_open.remove(step.name)
             raise RefusedStep(exc, refusal.ran, ends_section=refusal.ends_section)
         raise self.record_failure(step, exc, possibly_open=sent.may_have_been_taken)
 
@@ -378,28 +390,16 @@ class OrderDesk:
     def record_failure(self, step: Step, exc: BaseException, *, possibly_open: bool) -> Stop:
         self.write_rejection(step, exc)
         if possibly_open:
-            self.mark_open(step)
+            self.ledger.still_open.add(step.name)
         else:
-            self.mark_closed(step)
+            self.ledger.still_open.remove(step.name)
         return Stop(step.name, error_kind(exc))
-
-    def mark_open(self, step: Step) -> None:
-        self.still_open.add(step.name)
-
-    def mark_closed(self, step: Step) -> None:
-        self.still_open.remove(step.name)
-
-    def mark_unfinished(self, step: Step) -> None:
-        self.unfinished.add(step.name)
-
-    def mark_finished(self, step: Step) -> None:
-        self.unfinished.remove(step.name)
 
     def record_surprise(self, step: Step, state: OrderState, *, waited: bool = False) -> Stop:
         if state in FILLED_STATES:
-            self.mark_unfinished(step)
+            self.ledger.unfinished.add(step.name)
         if state in ENDED | {OrderState.FILLED, OrderState.CANCELLED}:
-            self.mark_closed(step)
+            self.ledger.still_open.remove(step.name)
         cause = f"{state.value} when its wait ended" if waited else state.value
         return Stop(step.name, cause)
 
@@ -452,7 +452,7 @@ class OrderDesk:
             raise self.record_surprise(step, current)
         self.send_cancel(step, order_id, cancel)
         confirm()
-        self.mark_closed(step)
+        self.ledger.still_open.remove(step.name)
         return found
 
     def send_cancel(self, step: Step, order_id: str, cancel: Callable[[], object]) -> None:
@@ -515,7 +515,7 @@ class OrderDesk:
         screen = self.screen(step, most, Ending.NO_CANCEL)
         bought = self.filled(step, self.place(step, screen, buy), reread)
         # Filled means shares were bought, even when the read gives no quantity to sell back.
-        self.mark_unfinished(step)
+        self.ledger.unfinished.add(step.name)
         quantity = filled_quantity(bought)
         if quantity is None or quantity <= 0:
             raise Stop(step.name, "filled with no quantity")
@@ -525,7 +525,7 @@ class OrderDesk:
             raise Stop(step.name, skip.reason) from None
         sell_screen = self.screen(step, None, Ending.NO_CANCEL)
         self.filled(step, self.place(step, sell_screen, lambda: sell(quantity)), reread)
-        self.mark_finished(step)
+        self.ledger.unfinished.remove(step.name)
         return Outcome(FILLED)
 
     def filled(self, step: Step, placed: Order, reread: Callable[[str], Order]) -> Order:
@@ -533,7 +533,7 @@ class OrderDesk:
         order = self.await_state(
             step, lambda: reread(order_id), state_of_order, OrderState.FILLED, FILL_WAIT_SECONDS
         )
-        self.mark_closed(step)
+        self.ledger.still_open.remove(step.name)
         return order
 
     def place_spread(
@@ -541,9 +541,6 @@ class OrderDesk:
     ) -> OptionOrder:
         screen = self.screen(step, most, HeldFor(HOLD_SECONDS))
         return self.place(step, screen, place, on_refusal=OnRefusal.BY_REASON)
-
-    def stop_unless_read(self, step: Step, read: Callable[[], T]) -> T:
-        return self.stopping(step.name, read)
 
     def surprise(self, step: Step, state: OrderState) -> NoReturn:
         raise self.record_surprise(step, state)
@@ -560,7 +557,7 @@ class OrderDesk:
             CANCEL_WAIT_SECONDS,
             ends=ENDED,
         )
-        self.mark_closed(step)
+        self.ledger.still_open.remove(step.name)
         return order
 
     @property
@@ -578,11 +575,11 @@ class OrderDesk:
         raise Stop(step.name, cause)
 
     def end_step(self, step: Step, outcome: Outcome, lines: Sequence[str]) -> None:
-        self.outcomes.append((step, outcome))
+        self.ledger.outcomes.append((step, outcome))
         self.write(lines)
 
     def fail(self, step: Step) -> None:
-        self.failures.add(step.name)
+        self.ledger.failures.add(step.name)
 
     def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
         raise RefusedStep(exc, Ran.YES if answered else Ran.UNANSWERED)
@@ -603,7 +600,7 @@ class OrderDesk:
         return self.rest_order(step, most, place, OrderKind(cancel, reread))
 
     def check_none_open(self) -> None:
-        if self.still_open or self.unfinished:
+        if self.ledger.still_open or self.ledger.unfinished:
             raise Skip(XSP_HELD_BACK)
 
     def option_quote(self, option_id: str) -> tuple[OptionInstrument, Quote]:
