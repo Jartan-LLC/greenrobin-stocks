@@ -18,6 +18,7 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     FullLoginRequiredError,
     RequestRefusedError,
+    UnexpectedResponseError,
 )
 from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
 from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
@@ -572,11 +573,6 @@ def test_a_4xx_refusal_is_a_line_with_its_reason_that_leaves_the_question_open( 
             "post_transfer_action, note",
             id="a-2xx-without-a-transfer-id",
         ),
-        pytest.param(
-            {"pre_create_reply": {"pre_transfer_actions": [{"kind": PLANTED}]}},
-            "unconfirmed, UnexpectedResponseError, status 200, body keys pre_transfer_actions",
-            id="pre-create-asking-for-an-action",
-        ),
     ],
 )
 def test_any_other_failure_after_an_approval_is_unconfirmed_and_shows_no_value(
@@ -935,6 +931,33 @@ def test_a_post_that_never_connected_reads_not_sent(  # noqa: PLR0913, PLR0917 -
     assert INTERNAL_TRANSFER.name in ended.not_run
 
 
+@pytest.mark.parametrize(
+    ("reply", "keys"),
+    [
+        pytest.param(
+            {"pre_transfer_actions": [{"kind": PLANTED}]},
+            "pre_transfer_actions",
+            id="asking-for-an-action",
+        ),
+        pytest.param({"note": PLANTED}, "note", id="of-another-shape"),
+    ],
+)
+def test_a_pre_create_answer_the_library_stops_on_reads_not_sent_after_pre_create(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    reply: dict[str, Any],
+    keys: str,
+) -> None:
+    ran, ended = transfer(final_gate_setup, final_gate_scenario, pre_create_reply=reply)
+
+    assert ran.outcome(INTERNAL_TRANSFER.name) == (
+        f"not sent after pre_create, UnexpectedResponseError, status 200, body keys {keys}"
+    )
+    assert len(internal_posts(http)) == 1
+    assert INTERNAL_TRANSFER.name in ended.not_run
+
+
 def test_a_gate_account_that_isnt_individual_skips_the_transfer_named_at_the_confirmation(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
@@ -951,6 +974,13 @@ def connection_failed(*, unsent: bool) -> ConnectionFailedError:
     error = ConnectionFailedError(method="POST", url=CREATE_URL)
     if unsent:
         mark_unsent(error)
+    return error
+
+
+def stopped_at_pre_create(*, noted: bool) -> UnexpectedResponseError:
+    error = UnexpectedResponseError(method="POST", url=PRE_CREATE_URL, status=200, body={})
+    if noted:
+        error.add_note("The transfer may have been made.")
     return error
 
 
@@ -1000,6 +1030,19 @@ def armed_window(given: int, approvals: int) -> Armed:
             armed_window(1, 1),
             FailedSend.POSSIBLY_SENT,
             id="broken-after-sending",
+        ),
+        pytest.param(
+            stopped_at_pre_create(noted=False),
+            armed_window(1, 2),
+            FailedSend.NOT_SENT_AFTER_EARLIER,
+            id="stopped-on-pre-creates-answer",
+        ),
+        # The note is the library's word that the transfer may have been made
+        pytest.param(
+            stopped_at_pre_create(noted=True),
+            armed_window(1, 2),
+            FailedSend.POSSIBLY_SENT,
+            id="pre-create-answer-noted",
         ),
     ],
 )

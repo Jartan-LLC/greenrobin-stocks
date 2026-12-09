@@ -8,10 +8,11 @@ asks about each POST on its own screen and refuses any resend. Which line the st
 depends on how far the window got and what the call raised: a 4xx refusal other than a 408
 or 409 is a line whose question stays open, any other failure before the first approval sends
 nothing, and so does a POST the library's error shows never reached Robinhood (after pre_create,
-``not sent after pre_create``). Any other failure after the first approval leaves the transfer
-possibly made (``unconfirmed``). A line names an error as
-:func:`error_with_body_keys` does. After create, the transfer's record is read back by its id;
-:func:`_read_back` gives which reads answer the step, fail it or stop the run.
+``not sent after pre_create``, also the line when the library stopped on pre_create's answer
+before sending create). Any other failure after the first approval leaves the transfer
+possibly made (``unconfirmed``). A line names an error as :func:`error_with_body_keys` does.
+After create, the transfer's record is read back by its id; :func:`_read_back` gives which
+reads answer the step, fail it or stop the run.
 """
 
 from collections.abc import Sequence

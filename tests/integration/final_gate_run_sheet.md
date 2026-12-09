@@ -725,15 +725,17 @@ only when no order of the run is still open and every round trip is sold back.
       verification workflow, don't approve it in the app; read the app's transfer history before
       any re-run.
     - `unconfirmed, <exception type>[, status <n>][, body keys <names>]`: any other failure
-      after the first approval, such as a 5xx answer, a 408 or 409, a timeout, or an answer
-      the library can't use, named by its keys only. The transfer may have been made: read the app's
-      transfer history before a re-run.
+      after the first approval, such as a 5xx answer, a 408 or 409, a timeout, or an answer to
+      create the library can't use, named by its keys only. The transfer may have been made:
+      read the app's transfer history before a re-run.
     - `skipped, not sent, <exception type>[, status <n>][, body keys <names>]`: a read before
       the first screen failed, the validation didn't accept the transfer, the library refused
       an account, such as one not offered for transfers, or pre_create never reached Robinhood;
       nothing was sent.
-    - `not sent after pre_create, <exception type>`: pre_create went out, and the library's
-      error shows the transfer's own request never reached Robinhood. pre_create makes no
+    - `not sent after pre_create, <exception type>[, status <n>][, body keys <names>]`:
+      pre_create went out, and the library's error shows the transfer's own request never
+      reached Robinhood, or that the library stopped on pre_create's answer, an action
+      Robinhood asks for or an answer it can't use, before sending it. pre_create makes no
       record of its own in the transfer history.
     - `declined after pre_create`: you declined the second screen, so the transfer itself
       wasn't sent. The first request had gone out. pre_create makes no record of its own in
