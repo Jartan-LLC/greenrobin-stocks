@@ -151,6 +151,11 @@ def test_far_call_takes_the_furthest_strike_the_rule_allows() -> None:
         pytest.param(quoted("610", "0.90", str(ASK_AT_CAP)), True, id="cost-at-the-cap"),
         pytest.param(quoted("610", "0.90", str(ASK_AT_CAP + CENT)), False, id="cost-over-the-cap"),
         pytest.param(
+            quoted("610", "0.90", str(ASK_AT_CAP), multiplier="100.0100"),
+            False,
+            id="cost-a-cent-over-the-cap",
+        ),
+        pytest.param(
             quoted("610", "0.90", "1.50", multiplier="10.0000"), True, id="cost-by-its-multiplier"
         ),
         pytest.param(quoted("610", "0.30", None), False, id="no-ask"),
@@ -318,6 +323,25 @@ def test_the_off_tick_pair_passes_over_a_pair_above_the_cost_cap() -> None:
     assert pair_strikes(off_tick_pair(found, MULTILEG)) == (Decimal(5795), Decimal(5805))
 
 
+@pytest.mark.parametrize(
+    ("multiplier", "picked"),
+    [
+        pytest.param("100.0000", (Decimal(5800), Decimal(5805)), id="at-the-cap"),
+        pytest.param("100.0100", (), id="a-cent-over"),
+    ],
+)
+def test_the_off_tick_pair_holds_its_cost_cap_to_the_cent(
+    multiplier: str, picked: tuple[Decimal, ...]
+) -> None:
+    # 5800/5805 bids 1.92, so 0.96, held to 1.00: $100 a spread, $100.01 at a multiplier of 100.01
+    found = [
+        spx("5800", "2.10", "2.12", trade_value_multiplier=multiplier),
+        spx("5805", "0.16", "0.18"),
+    ]
+
+    assert pair_strikes(off_tick_pair(found, MULTILEG)) == picked
+
+
 def test_of_equal_gaps_the_off_tick_pair_is_the_lowest_net_price() -> None:
     # 5800/5805 prices at 0.09 and 5805/5810 at 0.07; with the quotes moved, at 0.08 and 0.06
     found = [spx("5800", "0.40", "0.41"), spx("5805", "0.20", "0.21"), spx("5810", "0.05", "0.06")]
@@ -444,6 +468,8 @@ def test_the_schedule_cap_takes_the_held_price_at_a_multiplier_of_100_not_a_cent
     [
         pytest.param("100.0000", "100.0000", Decimal("3.05"), id="at-the-cap"),
         pytest.param("101.0000", "100.0000", "costs more than $310.00", id="bought-over"),
+        # The $3.10 hold costs $310.00992 at a multiplier of 100.0032, less than a cent over
+        pytest.param("100.0032", "100.0000", "costs more than $310.00", id="under-a-cent-over"),
         pytest.param("100.0000", "101.0000", "costs more than $310.00", id="sold-over"),
     ],
 )

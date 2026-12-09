@@ -1111,7 +1111,7 @@ SEND_CAPS: tuple[SendCap, ...] = (
         {},
         FINAL_GATE_SPX_DEEP_IDS,
         "100",
-        "100.00323",
+        "100.0032",
         at_send=True,
     ),
 )
