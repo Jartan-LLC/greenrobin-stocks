@@ -83,6 +83,14 @@ An order refused with a 4xx status, a 429 included, was not placed;
 For an official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
 instead.
 
+A POST sent with [`post_crypto_api_raw`](project:#greenrobin_stocks.Client.post_crypto_api_raw)
+fails with the kinds above, never a `CryptoApiOrderSentError`, so `except CryptoApiOrderSentError`
+doesn't catch it, and it carries no `client_order_id`. Look for the `client_order_id` you put in
+its body in [`get_all_crypto_api_orders`](project:#greenrobin_stocks.Client.get_all_crypto_api_orders)
+before sending it again. A failure after it may have reached Robinhood carries the note
+"Robinhood may have acted on this POST, such as by placing or cancelling an order: read
+get_all_crypto_api_orders() before sending it again."; a 4xx, 401 and 429 included, carries none.
+
 ## The base exception
 
 ### GreenrobinStocksError
@@ -499,6 +507,9 @@ failed, so Robinhood may have placed the order. The order is never sent again. E
 raised after the POST is one of the kinds below, and also the kind the library raises for that
 failure: `except RequestTimeoutError` still catches a timeout, and one
 `except CryptoApiOrderSentError` catches them all.
+
+A POST sent with `post_crypto_api_raw` raises none of these:
+[When an order may have been placed](#when-an-order-may-have-been-placed) says what it raises.
 
 Before placing the order again, look for its `client_order_id` among the orders
 `get_all_crypto_api_orders(symbol=...)` returns for its pair. Do this after a 401 or a 4xx refusal

@@ -182,6 +182,9 @@ Three kinds of method take part of their input keyword-only instead:
   (`transfer_funds_between_accounts`) takes both account numbers keyword-only, with no default:
   `from_account_number` and `to_account_number`.
 
+`sign_crypto_api_request` takes `method` before `path`, as an HTTP request line does
+([Raw requests to the official Crypto Trading API](#raw-requests-to-the-official-crypto-trading-api)).
+
 **Applies to:** every public method of `Client` and `AsyncClient`.
 
 **Reason:** methods that take the same kinds of argument take them in the same order, so a
@@ -353,6 +356,11 @@ The method, not its arguments, fixes what a call returns:
   response has no body or, for a cancel, is an empty JSON object, `{}`; a call that always
   returns the record raises `UnexpectedResponseError` instead (R-6). R-6 lists the further
   replies for which the official Crypto Trading API's cancel returns `None`.
+- The official Crypto Trading API's raw methods return what their endpoint sends: the decoded
+  JSON (`get_crypto_api_raw`, `post_crypto_api_raw`) or the signature headers
+  (`sign_crypto_api_request`), not a model.
+  [Raw requests to the official Crypto Trading API](#raw-requests-to-the-official-crypto-trading-api)
+  says why.
 - Otherwise, `None` means only that there is no such record (R-6).
 
 Models carry `.raw`, the original payload. Model fields and number types are in the
@@ -472,14 +480,19 @@ Robinhood has acted.
     raises the same `UnexpectedResponseError` for such a reply instead. The official Crypto
     Trading API's cancel also returns `None` for a 2xx `text/plain` body and a 2xx JSON string: v2
     answers a cancel it took with a JSON string.
-  - The POST is sent once, and sent again only after a 401 that renews the session.
+    `post_crypto_api_raw` reads no reply as a record: it returns the decoded JSON, and `None` for
+    an empty or 2xx `text/plain` reply.
+  - The POST is sent once, and sent again only after a 401 that renews the session (the official
+    API's POSTs, `post_crypto_api_raw` included, are never resent).
   - When the POST that places an order fails after it may have reached Robinhood, such as on a
     5xx, a read or write timeout or a connection dropped after sending, the exception carries
     the note "The order may have been placed, so read the open orders and the recent order
     history before placing it again." A bank transfer's POST carries "The transfer may have
     been made: read the bank transfers before trying again." A transfer between accounts carries
-    "The transfer may have been made: read get_unified_transfers() before trying again." A 4xx
-    refusal and a POST never sent carry no note.
+    "The transfer may have been made: read get_unified_transfers() before trying again." A POST
+    sent with `post_crypto_api_raw` carries "Robinhood may have acted on this POST, such as by
+    placing or cancelling an order: read get_all_crypto_api_orders() before sending it again." A
+    4xx refusal and a POST never sent carry no note.
   - `transfer_funds_between_accounts`' docstring and the error guide say which of its
     `UnexpectedResponseError`s were raised before the transfer's create request was sent.
   - After a timeout or one of these failures, a caller reads the open orders and the recent
@@ -569,8 +582,9 @@ couldn't tell from a quiet market.
 
 What these rules settle for public names
 ([#60](https://github.com/Jartan-LLC/greenrobin-stocks/issues/60)), order arguments
-([#59](https://github.com/Jartan-LLC/greenrobin-stocks/issues/59)) and single-field returns
-([#27](https://github.com/Jartan-LLC/greenrobin-stocks/issues/27)).
+([#59](https://github.com/Jartan-LLC/greenrobin-stocks/issues/59)), single-field returns
+([#27](https://github.com/Jartan-LLC/greenrobin-stocks/issues/27)), and raw requests to the
+official Crypto Trading API.
 
 ### Public names (#60)
 
@@ -662,3 +676,16 @@ def order_buy_option_limit(
 | Does 4.0.0 keep `info=`? | No. No method takes `info` | R-4, R-5 |
 | What does a 3.4.16 caller of `info=` do instead? | Read the field from the returned model, or from each model of a returned list with a list comprehension. `.raw` holds the original payload, so `[quote.raw["ask_price"] for quote in rh.get_quotes(symbols)]` gives what 3.4.16 gave for `info="ask_price"` | R-1 |
 | What does `get_option_market_data(..., info=...)` return over several tickers? | The call takes no `info`. It returns a flat list of market-data models, one list for one ticker as for several, which removes the list-of-lists shape #27 found broken; a caller reads the field from each model | R-1, R-3 |
+
+### Raw requests to the official Crypto Trading API
+
+`get_crypto_api_raw`, `post_crypto_api_raw` and `sign_crypto_api_request` reach the official Crypto
+Trading API's endpoints the library doesn't wrap, such as v2's orders and prices, and sign a
+request the caller sends.
+
+| Question | Decision | Rule |
+|---|---|---|
+| What do they return? | The two send methods return the decoded JSON; `sign_crypto_api_request` returns a `dict` of the three signature headers. The library has no model for an endpoint it doesn't wrap. These docs say "decoded JSON", never "response": R-4's "raw HTTP response" is what 3.4.16's `jsonify=False` returned, which these never return | R-1 |
+| Why does `sign_crypto_api_request` take `method` before `path`? | It follows the HTTP request line and Robinhood's own sample client, `get_authorization_header(method, path, body, timestamp)`. The send methods carry the method in their names and take `path` first | A-1 |
+| Why are they public when #60 removed `request_get`? | `request_get` took any URL and returned the private API's payloads, so publishing it would have frozen the private request path. These take only a path under `/api/` on the official API's one host and send it through the checks the `crypto_api` methods use: a failure raises with the same exception types (R-6). Semantic versioning freezes that contract and the endpoints Robinhood publishes, not the request path | N-7 |
+| Why a GET and a POST method, not one? | The verb that can place an order is in the name, a GET takes no body, and each docstring states its own failure contract: the POST is sent once, and a failure after it may have reached Robinhood carries a note | R-6 |

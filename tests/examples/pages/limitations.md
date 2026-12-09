@@ -329,8 +329,12 @@ side by side, with no end date announced for v1 as of 2026-12-03 in its
 two ways to trade, not two versions of one API, as Robinhood's
 [crypto order routing article](https://robinhood.com/us/en/support/articles/crypto-order-routing/)
 describes: a v1 order is routed to market makers, priced with a spread and no fee; a v2 order is
-routed to partner exchanges and pays a fee set by the account's fee tier. The library doesn't place
-v2 orders or read v2's prices.
+routed to partner exchanges and pays a fee set by the account's fee tier. The library's own methods
+don't place v2 orders or read v2's prices;
+[`get_crypto_api_raw`](project:#greenrobin_stocks.Client.get_crypto_api_raw) and
+[`post_crypto_api_raw`](project:#greenrobin_stocks.Client.post_crypto_api_raw) reach those
+endpoints, with the body, the `account_number` v2 takes and the order's `client_order_id` yours to
+supply.
 
 Robinhood refuses a best bid/ask request for more than 100 distinct symbols. The fee and
 tax-withholding values aren't attributes; read them from `.raw` when the answer holds them.
@@ -358,7 +362,10 @@ Unchecked until a live run, for orders:
   raise `UnreadableFieldError` (the open-orders read too while it is open), and cancel-all leaves
   it uncancelled;
 - that noting the time just before the call is early enough for the recovery fallback: it
-  assumes the computer's clock isn't ahead of Robinhood's.
+  assumes the computer's clock isn't ahead of Robinhood's;
+- that v2 places a limit order sent through `post_crypto_api_raw` with its amounts as strings,
+  and cancels it through the same method;
+- that a 4xx answer to `post_crypto_api_raw` means Robinhood didn't act on the POST.
 
 For cancels and the order list:
 
@@ -369,7 +376,9 @@ For cancels and the order list:
 - that Robinhood accepts the official API's cancel of an order placed through the library's other
   crypto order methods;
 - that Robinhood refuses the official API's cancel of an order that has already filled: a 2xx
-  reply is taken as the cancel accepted.
+  reply is taken as the cancel accepted;
+- that the order reads and `cancel_all_crypto_api_orders` see an order placed through v2: v2's
+  order list is meant to show it, so cancel-all would cancel it too.
 
 ### How long a session lasts
 
