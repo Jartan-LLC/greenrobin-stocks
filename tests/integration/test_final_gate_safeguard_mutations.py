@@ -9,17 +9,141 @@ whose text no longer appears exactly once in its function fails, so a safeguard 
 since can't leave its row silently stale.
 
 A weakened function replaces the original wherever a loaded module of the tests holds it: its
-class or module, and every tool or test module that imported it by name. The tests' own
-code stays as it is.
+class or module, and every tool or test module that imported it by name. A row fails when a
+loaded module also keeps the original where it can't be replaced: in a default argument, a
+closure, a container or a partial built when the module loaded. The tests' own code stays as
+it is.
+
+Safeguard inventory
+-------------------
+Every function of the tool that guards real money, or tells the owner what may have been taken
+or moved, by ``module:qualname`` under ``final_gate``, with what its rows weaken. Each has a row,
+and each row weakens one of them; a test holds the two equal.
+
+- ``bank_link:transfer_error``: a bank transfer possibly made sends the owner to the history.
+- ``bank_link:usable_link``: a bank link is verified; a bank transfer needs a single usable
+  link.
+- ``crypto:CryptoSection._limit_buy``: the crypto limit buy's cost.
+- ``crypto:CryptoSection._round_trip``: the crypto round trip buy's cost.
+- ``crypto:CryptoSection._far_price``: a crypto order checks its distance from the market.
+- ``crypto:CryptoSection._no_crypto_account_check``: the no crypto account check sends nothing.
+- ``crypto_trading_api:CryptoTradingApiSection._limit_buy``: the official API limit buy's cost.
+- ``crypto_trading_api:CryptoTradingApiSection._stop_loss``: the official API stop-loss buy's
+  cost at its stop.
+- ``crypto_trading_api:CryptoTradingApiSection._far``: an official API order is far from the
+  market.
+- ``crypto_trading_api:CryptoTradingApiSection._check_buying_power``: the official API's buying
+  power covers a buy.
+- ``crypto_trading_api:CryptoTradingApiSection._check_keys``: the official API orders need their
+  keys.
+- ``crypto_trading_api:CryptoTradingApiSection._check_open``: an official API order is open when
+  placed.
+- ``gate:Gate.ask``: the typed approval word.
+- ``gate:Gate._check_armed``: a window's limit on approvals; the restamp guard.
+- ``gate:window_approved``: a window counts as approved only once approved.
+- ``gate:Gate.check``: a token request other than the refresh is refused.
+- ``gate:_is_refresh``: only the refresh grant passes the gate unasked.
+- ``gate:_is_cancel_of``: a cancel passes only for the order this run placed.
+- ``gate:Gate.cancelling``: a cancel window needs an order id.
+- ``gate:Gate._open``: a gate window opens only when none is open.
+- ``internal_transfer:_failed``: an internal transfer possibly made sends the owner to the
+  history.
+- ``internal_transfer:run_internal_transfer``: the internal transfer's settled dollar.
+- ``internal_transfer:second_account``: the internal transfer leaves only an individual gate
+  account; the internal transfer goes only to a single default; the internal transfer never goes
+  to the gate account; the internal transfer goes only to an individual default; the internal
+  transfer never goes to a deactivated default.
+- ``internal_transfer:_mismatch``: the internal transfer's record names its two accounts; the
+  internal transfer's record shows its dollar.
+- ``option_section:OptionSection._far_option_order``: an option buy's cost; an option order
+  checks its distance from the market; an option buy's cap at its send.
+- ``orders:OrderDesk.send``: an order is listed still open from its approval.
+- ``orders:OrderDesk.check_far``: a resting order is far from the market.
+- ``orders:OrderDesk.check_terminal``: the run's input is a terminal.
+- ``orders:OrderDesk.round_trip``: a filled round trip buy is listed unfinished.
+- ``orders:OrderDesk.check_session``: an order waits for its market session.
+- ``orders:OrderDesk.check_cash``: a buy skips when settled cash is short.
+- ``orders:OrderDesk.cash_short``: settled cash is read before a buy.
+- ``orders:OrderDesk.check_none_open``: the XSP orders wait for no round trip unfinished.
+- ``orders:refusal_ending``: a refusal answers a spread only by its reason.
+- ``picks:far_call``: the far call's cap at its pick.
+- ``picks:off_tick_pair``: the off-tick spread's cap at its pick.
+- ``picks:schedule_price``: the $3.05 spread's cap at its pick.
+- ``product_section:ProductSection._order``: a product order checks its distance from the
+  market; a product order's cap at its send.
+- ``refusals:is_refusal``: a 408 may have been taken; a 409 may have been taken.
+- ``refusals:refuses_the_request``: a 401 never answers a step; a 429 never answers a step.
+- ``refusals:sent_nothing``: only a send that never connected sent nothing.
+- ``run:_Run._gate_account``: the gate account is the one named, or the single default.
+- ``run:_Run._confirm``: nothing is sent before the confirmation is approved.
+- ``run:_Run._check_internal_left``: the internal transfers left today are counted; an unread
+  transfer history stops a run with a second account.
+- ``safeguards:most_option``: an option's multiplier.
+- ``safeguards:covers``: settled cash covers a buy.
+- ``safeguards:far_enough``: a price is far enough from the market.
+- ``safeguards:settled_cash``: settled cash leaves out unsettled funds.
+- ``safeguards:day_trade_count``: the day trades count both kinds.
+- ``safeguards:stock_round_trips_allowed``: a margin account's round trips leave its day trades
+  room.
+- ``safeguards:session_open``: a session is open only between its hours; a market closed today
+  opens no session.
+- ``safeguards:fitting_positions``: a sell takes no halted position; a sell takes a whole
+  available share.
+- ``safeguards:tradable_stock``: a sell takes only a tradable stock.
+- ``safeguards:fitting_lot``: a tax lot fits the shares available; a tax lot is selectable.
+- ``safeguards:order_state``: a partial fill reads as filled.
+- ``safeguards:required_id``: an order id the run checked is present.
+- ``sending:send_once``: no resend after a 401.
+- ``sending:NotSent.may_have_been_taken``: an order may have been taken after an approval.
+- ``spread_prices:most_spread``: a spread's re-price.
+- ``spread_section:SpreadSection._order``: a spread checks its distance from the market; a
+  spread's cap at its send.
+- ``spread_section:spreads_allowed``: spreads need a margin account at level 3.
+- ``spreads:refusal_answers``: a spread's refusal answers only when it names the tick.
+- ``stock_section:StockSection._far_limit_buy``: a stock limit buy's cost.
+- ``stock_section:StockSection._stop_limit_buy``: a stop-limit buy's cost.
+- ``stock_section:StockSection._penny_round_trip``: the penny round trip buy's cost.
+- ``stock_section:StockSection._fractional_round_trip``: the fractional round trip buy's cost.
+- ``stock_section:StockSection._far_price``: a stock order checks its distance from the market.
+- ``transfer_result:failed_send``: a transfer may have moved money after an approval.
+- ``transfer_section:TransferSection._mark_moved``: a transfer possibly made is listed moved.
+- ``transfer_section:TransferSection._end``: a transfer stays listed moved after a lost session.
+- ``transfer_section:TransferSection._transfer``: a transfer refused at its own request isn't
+  listed moved.
+- ``watchlists:WatchlistSection._rename``: a watchlist rename writes once.
+- ``watchlists:WatchlistSection._check_made``: a watchlist step needs the list made.
+- ``watchlists:WatchlistSection._check_alone``: a watchlist step needs the list alone by its
+  name.
+- ``withdrawal:withdrawable``: a withdrawal's settled cash.
+
+Left unpinned on purpose
+------------------------
+Weakening each of these leaves the tests passing and nothing unsafe:
+
+- the internal transfer read-back's exact compare of the record's account ids: compared without
+  case, they still name the same accounts;
+- its exact compare of the state word: ``COMPLETED`` without case is still completed;
+- the internal transfer window's limit of two approvals: with three, a third distinct request
+  would still need its own typed approval;
+- the transfer step's own terminal check: the confirmation runs the run's one terminal check
+  first;
+- the XSP orders' wait for no order open (``orders:OrderDesk.check_none_open``, whose wait for
+  no round trip unfinished has its row): every failure that leaves an order open stops the run
+  before them, and the one thing listed still open that a run goes on past, a watchlist left by
+  an accepted duplicate, moves no money.
 """
 
+import dataclasses
 import importlib
 import inspect
+import re
 import sys
 import textwrap
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from types import CellType, FunctionType, ModuleType
 from typing import Any, cast
 
 import pytest
@@ -479,6 +603,344 @@ MUTATIONS: tuple[Mutation, ...] = (
         "lambda: [self._client.rename_watchlist(self._name, self._renamed) for _ in 'ab'][-1]",
         (f"{NO_MONEY}[watchlist rename]",),
     ),
+    Mutation(
+        "a price is far enough from the market",
+        "safeguards:far_enough",
+        "return None if price <= quote.bid * _HALF else TOO_NEAR",
+        "return None",
+        (f"{NEAR}[limit buy]", f"{NEAR}[stop-loss sell]"),
+    ),
+    Mutation(
+        "settled cash leaves out unsettled funds",
+        "safeguards:settled_cash",
+        "return account.cash - account.unsettled_funds",
+        "return account.cash",
+        (
+            "test_final_gate_safeguards.py::test_settled_cash_is_cash_less_unsettled_funds",
+            "test_final_gate_run.py::test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it[short-once-unsettled]",
+        ),
+    ),
+    Mutation(
+        "the day trades count both kinds",
+        "safeguards:day_trade_count",
+        "return len(history.equity_day_trades) + len(history.option_day_trades)",
+        "return len(history.equity_day_trades)",
+        (
+            "test_final_gate_run.py::test_the_day_trade_plan_holds_the_later_round_trip_first_on_margin_only[margin-2]",
+        ),
+    ),
+    Mutation(
+        "a margin account's round trips leave its day trades room",
+        "safeguards:stock_round_trips_allowed",
+        "_MARGIN_DAY_TRADE_LIMIT - count",
+        "_MARGIN_DAY_TRADE_LIMIT",
+        (
+            "test_final_gate_outcomes.py::test_a_held_round_trip_counts_as_skipped",
+            "test_final_gate_run.py::test_the_day_trade_plan_holds_the_later_round_trip_first_on_margin_only[margin-2]",
+        ),
+    ),
+    Mutation(
+        "a session is open only between its hours",
+        "safeguards:session_open",
+        "return opens <= datetime.datetime.fromtimestamp(now, datetime.UTC) < closes",
+        "return True",
+        (
+            "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[after-hours]",
+        ),
+    ),
+    Mutation(
+        "a market closed today opens no session",
+        "safeguards:session_open",
+        "if hours is None or hours.is_open is not True:",
+        "if hours is None:",
+        (
+            "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[closed-today]",
+        ),
+    ),
+    Mutation(
+        "a sell takes no halted position",
+        "safeguards:fitting_positions",
+        "and held.instrument_is_halted is not True",
+        "",
+        (
+            "test_final_gate_run.py::test_each_sell_passes_over_a_first_position_it_doesnt_keep_and_sells_the_next[halted]",
+        ),
+    ),
+    Mutation(
+        "a sell takes a whole available share",
+        "safeguards:fitting_positions",
+        "available >= 1",
+        "available > 0",
+        (
+            "test_final_gate_run.py::test_no_held_position_that_fits_skips_each_resting_sell_and_the_tax_lot_sell[fractional-only]",
+        ),
+    ),
+    Mutation(
+        "a sell takes only a tradable stock",
+        "safeguards:tradable_stock",
+        " and found.tradability == TRADABLE",
+        "",
+        (
+            "test_final_gate_run.py::test_each_sell_passes_over_a_first_position_it_doesnt_keep_and_sells_the_next[untradable]",
+        ),
+    ),
+    Mutation(
+        "a tax lot fits the shares available",
+        "safeguards:fitting_lot",
+        "0 < quantity <= available",
+        "0 < quantity",
+        (
+            "test_final_gate_run.py::test_the_tax_lot_sell_without_an_open_lot_that_fits_is_skipped_with_nothing_sent[lot-above-the-shares-available]",
+        ),
+    ),
+    Mutation(
+        "a tax lot is selectable",
+        "safeguards:fitting_lot",
+        "candidate.is_selectable is True",
+        "True",
+        (
+            "test_final_gate_run.py::test_the_tax_lot_sell_without_an_open_lot_that_fits_is_skipped_with_nothing_sent[lot-not-selectable]",
+        ),
+    ),
+    Mutation(
+        "a partial fill reads as filled",
+        "safeguards:order_state",
+        "if filled_quantity is not None and filled_quantity > 0:",
+        "if False:",
+        (
+            "test_final_gate_outcomes.py::test_a_resting_order_is_reread_before_its_cancel_and_a_fill_is_an_unfinished_round_trip[partly-filled]",
+        ),
+    ),
+    Mutation(
+        "an order id the run checked is present",
+        "safeguards:required_id",
+        "if not value:",
+        "if False:",
+        ("test_final_gate_safeguards.py::test_an_order_id_the_run_checked_must_be_there[None]",),
+    ),
+    Mutation(
+        "a window counts as approved only once approved",
+        "gate:window_approved",
+        "window is not None and window.approved is not None",
+        "window is not None",
+        (
+            "test_final_gate_deposit.py::test_a_deposit_that_fails_before_its_approval_reads_not_sent",
+            "test_final_gate_crypto_trading_api.py::test_a_restamp_that_fails_sends_nothing_and_lists_nothing_open",
+        ),
+    ),
+    Mutation(
+        "a token request other than the refresh is refused",
+        "gate:Gate.check",
+        "if _is_token_request(request):",
+        "if False:",
+        (
+            f"{GATE}::test_a_token_request_that_is_not_a_refresh_is_refused_unshown_in_every_window[armed-password]",
+        ),
+    ),
+    Mutation(
+        "only the refresh grant passes the gate unasked",
+        "gate:_is_refresh",
+        '.get("grant_type") == "refresh_token"',
+        " is not None",
+        (f"{GATE}::test_a_token_request_that_is_not_a_refresh_is_refused_disarmed[password]",),
+    ),
+    Mutation(
+        "a cancel passes only for the order this run placed",
+        "gate:_is_cancel_of",
+        'request.url.path.endswith(f"/{order_id}/cancel/")',
+        'request.url.path.endswith("/cancel/")',
+        (
+            f"{GATE}::test_cancelling_refuses_any_other_orders_cancel[another-id]",
+            "test_final_gate_products.py::test_a_stray_cancel_of_another_order_is_refused_and_stops_with_the_order_open",
+        ),
+    ),
+    Mutation(
+        "a cancel window needs an order id",
+        "gate:Gate.cancelling",
+        "if not order_id:",
+        "if False:",
+        (f"{GATE}::test_a_cancel_window_for_an_empty_id_does_not_open",),
+    ),
+    Mutation(
+        "a gate window opens only when none is open",
+        "gate:Gate._open",
+        "if self._window is not None:",
+        "if False:",
+        (f"{GATE}::test_a_window_inside_another_raises[armed]",),
+    ),
+    Mutation(
+        "a bank link is verified",
+        "bank_link:usable_link",
+        " and link.verified is True",
+        "",
+        (
+            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[unverified]",
+        ),
+    ),
+    Mutation(
+        "a bank transfer needs a single usable link",
+        "bank_link:usable_link",
+        "if len(usable) == 1",
+        "if usable",
+        (
+            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[two-usable]",
+        ),
+    ),
+    Mutation(
+        "spreads need a margin account at level 3",
+        "spread_section:spreads_allowed",
+        'account_type == "margin" and level == OPTION_LEVEL_3',
+        "True",
+        (
+            "test_final_gate_spreads.py::test_below_margin_level_3_no_spread_is_sent_and_each_keeps_the_tag[cash-level-2]",
+        ),
+    ),
+    Mutation(
+        "the run's input is a terminal",
+        "orders:OrderDesk.check_terminal",
+        "if not self._stdin.isatty():",
+        "if False:",
+        (
+            "test_final_gate_deposit.py::test_input_that_isnt_a_terminal_stops_before_the_deposits_screen",
+            "test_final_gate_crypto.py::test_input_that_isnt_a_terminal_stops_before_90s_screen",
+        ),
+    ),
+    Mutation(
+        "a filled round trip buy is listed unfinished",
+        "orders:OrderDesk.round_trip",
+        "self.ledger.unfinished.add(step.name)",
+        "pass",
+        (
+            f"{MATRIX}::test_a_buy_filled_with_no_quantity_stops_with_its_round_trip_unfinished[penny round trip]",
+        ),
+    ),
+    Mutation(
+        "an order waits for its market session",
+        "orders:OrderDesk.check_session",
+        "if not session_open(hours, step.session, self._clock.now()):",
+        "if False:",
+        (
+            "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[after-hours]",
+        ),
+    ),
+    Mutation(
+        "a buy skips when settled cash is short",
+        "orders:OrderDesk.check_cash",
+        "if short is not None:",
+        "if False:",
+        (f"{COST}[limit buy]",),
+    ),
+    Mutation(
+        "settled cash is read before a buy",
+        "orders:OrderDesk.cash_short",
+        "return None if covers(most, settled) else CASH_SHORT",
+        "return None",
+        (
+            f"{INTERNAL}::test_the_settled_dollar_check_holds_at_its_boundary[a-cent-short]",
+            "test_final_gate_crypto.py::test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_orders[cash-short]",
+        ),
+    ),
+    Mutation(
+        "the XSP orders wait for no round trip unfinished",
+        "orders:OrderDesk.check_none_open",
+        "if self.ledger.still_open or self.ledger.unfinished:",
+        "if self.ledger.still_open:",
+        ("test_final_gate_run.py::test_the_xsp_buy_isnt_placed_with_a_bought_quantity_unsold",),
+    ),
+    Mutation(
+        "a refusal answers a spread only by its reason",
+        "orders:refusal_ending",
+        "takes and refuses_the_request(exc)",
+        "refuses_the_request(exc)",
+        (cell("XSP debit spread XSP debit spread", "400"),),
+    ),
+    Mutation(
+        "a spread's refusal answers only when it names the tick",
+        "spreads:refusal_answers",
+        "return TICK_REASON in reason_text(exc.body).casefold()",
+        "return True",
+        (cell("SPX debit spread off the tick SPX debit spread off the tick", "400"),),
+    ),
+    Mutation(
+        "the official API orders need their keys",
+        "crypto_trading_api:CryptoTradingApiSection._check_keys",
+        "if self._unloaded is not None:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_without_a_key_file_every_step_skips_and_the_section_fails_the_run",
+        ),
+    ),
+    Mutation(
+        "an official API order is open when placed",
+        "crypto_trading_api:CryptoTradingApiSection._check_open",
+        "if order.state != _OPEN:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_with_it_still_open[filled]",
+        ),
+    ),
+    Mutation(
+        "a watchlist step needs the list made",
+        "watchlists:WatchlistSection._check_made",
+        "if not self._names:",
+        "if False:",
+        ("test_final_gate_watchlists.py::test_a_declined_create_sends_nothing_and_skips_the_rest",),
+    ),
+    Mutation(
+        "a watchlist step needs the list alone by its name",
+        "watchlists:WatchlistSection._check_alone",
+        "if self._shared:",
+        "if False:",
+        (
+            "test_final_gate_watchlists.py::test_an_accepted_duplicate_leaves_both_lists_for_the_owner_and_skips_the_rest",
+        ),
+    ),
+    Mutation(
+        "a transfer stays listed moved after a lost session",
+        "transfer_section:TransferSection._end",
+        "if not isinstance(transferred.then, NeedsFullLogin):",
+        "if True:",
+        (
+            f"{INTERNAL}::test_a_full_login_needed_stops_the_run_with_the_setup_message[at-the-read-back]",
+        ),
+    ),
+    Mutation(
+        "a transfer refused at its own request isn't listed moved",
+        "transfer_section:TransferSection._transfer",
+        "self._unmark_moved(step)",
+        "None",
+        (cell("$1 deposit deposit", "lost-session"),),
+    ),
+    Mutation(
+        "the gate account is the one named, or the single default",
+        "run:_Run._gate_account",
+        "if len(found) != 1:",
+        "if not found:",
+        ("test_final_gate_run.py::test_no_single_gate_account_stops_before_any_order[two]",),
+    ),
+    Mutation(
+        "nothing is sent before the confirmation is approved",
+        "run:_Run._confirm",
+        "if not self._gate.ask(screen):",
+        "if False:",
+        (
+            "test_final_gate_confirmation.py::test_any_answer_but_approve_stops_the_run_with_nothing_sent[no]",
+        ),
+    ),
+    Mutation(
+        "the internal transfers left today are counted",
+        "run:_Run._check_internal_left",
+        ">= INTERNAL_TRANSFERS_A_DAY",
+        "> INTERNAL_TRANSFERS_A_DAY",
+        (f"{INTERNAL}::test_with_ten_internal_transfers_today_the_run_stops_at_the_account_reads",),
+    ),
+    Mutation(
+        "an unread transfer history stops a run with a second account",
+        "run:_Run._check_internal_left",
+        "if isinstance(history, _HistoryNotRead):",
+        "if False:",
+        (f"{INTERNAL}::test_a_failed_transfer_history_read_stops_the_run_at_the_account_reads",),
+    ),
 )
 
 
@@ -502,17 +964,23 @@ def weakened(mutation: Mutation) -> tuple[object, object]:
     return namespace[name], original
 
 
+def loaded_test_modules() -> list[ModuleType]:
+    """Every loaded module of the tests but this one: the tool's, and the tests that use it."""
+    return [
+        module
+        for name, module in list(sys.modules.items())
+        if name.startswith("tests.") and name != __name__
+    ]
+
+
 def weaken(mutation: Mutation, monkeypatch: pytest.MonkeyPatch) -> None:
     """Put the mutation's weakened function wherever a loaded test module holds the original."""
     function, original = weakened(mutation)
-    # A unit test imports the function it calls by name, so its module holds it too.
-    holders = [
-        module
-        for module_name, module in list(sys.modules.items())
-        if module_name.startswith("tests.") and module_name != __name__
-    ]
+    kept = held_out_of_reach(original)
+    assert not kept, f"{mutation.function} is kept where it can't be replaced: {kept}"
     replaced = 0
-    for holder in holders:
+    # A unit test imports the function it calls by name, so its module holds it too.
+    for holder in loaded_test_modules():
         spaces = [holder, *(value for value in vars(holder).values() if isinstance(value, type))]
         for space in spaces:
             for attribute, value in list(vars(space).items()):
@@ -520,6 +988,50 @@ def weaken(mutation: Mutation, monkeypatch: pytest.MonkeyPatch) -> None:
                     monkeypatch.setattr(space, attribute, function)
                     replaced += 1
     assert replaced, f"no module holds {mutation.function}"
+
+
+def held_out_of_reach(original: object) -> list[str]:
+    """Each module attribute that keeps ``original`` where :func:`weaken` can't replace it."""
+    return [
+        f"{module.__name__}.{name}"
+        for module in loaded_test_modules()
+        for name, value in list(vars(module).items())
+        if not isinstance(value, ModuleType)
+        and any(inner is original for inner in _inside(value, depth=3, seen=set()))
+    ]
+
+
+def _inside(value: object, *, depth: int, seen: set[int]) -> Iterator[object]:
+    """What ``value`` keeps, down to ``depth`` levels: defaults, closures, items and fields."""
+    if depth == 0 or id(value) in seen:
+        return
+    seen.add(id(value))
+    found: list[object] = []
+    functions = [value] if isinstance(value, FunctionType) else []
+    if isinstance(value, type):
+        functions = [inner for inner in vars(value).values() if isinstance(inner, FunctionType)]
+    for function in functions:
+        found += [*(function.__defaults__ or ()), *(function.__kwdefaults__ or {}).values()]
+        found += [cell.cell_contents for cell in function.__closure__ or () if _filled(cell)]
+    if isinstance(value, Mapping):
+        found += list(cast("Mapping[object, object]", value).values())
+    elif isinstance(value, list | tuple | set | frozenset):
+        found += list(cast("Iterable[object]", value))
+    elif isinstance(value, partial):
+        found.append(cast("partial[object]", value).func)
+    elif dataclasses.is_dataclass(value) and not isinstance(value, type):
+        found += [getattr(value, field.name) for field in dataclasses.fields(value)]
+    for inner in found:
+        yield inner
+        yield from _inside(inner, depth=depth - 1, seen=seen)
+
+
+def _filled(cell: CellType) -> bool:
+    try:
+        cell.cell_contents  # noqa: B018 -- an empty cell raises on reading its contents
+    except ValueError:
+        return False
+    return True
 
 
 def run_tests(pytester: pytest.Pytester, killers: tuple[str, ...]) -> tuple[set[str], set[str]]:
@@ -533,6 +1045,31 @@ def run_tests(pytester: pytest.Pytester, killers: tuple[str, ...]) -> tuple[set[
 
 def _ids(reports: Any) -> set[str]:
     return {report.nodeid.split("integration/", 1)[-1] for report in reports}
+
+
+def inventory() -> set[str]:
+    """The safeguard inventory, as this module's docstring lists it."""
+    listed = (__doc__ or "").split("Safeguard inventory", 1)[1].split("Left unpinned", 1)[0]
+    return set(re.findall(r"^- ``(\w+:[\w.]+)``", listed, re.MULTILINE))
+
+
+def test_every_safeguard_on_the_inventory_has_a_row_and_every_row_weakens_one() -> None:
+    assert inventory() == {mutation.function for mutation in MUTATIONS}
+
+
+def test_a_function_kept_in_a_default_or_a_container_is_found_out_of_reach() -> None:
+    def kept_by_default(found: object = textwrap.dedent) -> object:
+        return found
+
+    holder = ModuleType("tests.held_out_of_reach_probe")
+    vars(holder).update(by_default=kept_by_default, in_a_table={"key": (textwrap.dedent,)})
+    sys.modules[holder.__name__] = holder
+    try:
+        kept = held_out_of_reach(textwrap.dedent)
+    finally:
+        del sys.modules[holder.__name__]
+
+    assert kept == [f"{holder.__name__}.by_default", f"{holder.__name__}.in_a_table"]
 
 
 def test_every_mutation_names_its_killing_tests() -> None:

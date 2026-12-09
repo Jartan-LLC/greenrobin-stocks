@@ -30,19 +30,9 @@ requests it was reviewed with, counting every request but a GET, the token refre
 cancel, whatever its URL. A new request that could move money needs an approval screen or a
 write, so, in a new step or an old one, it can't run without its cells.
 
-``test_final_gate_safeguard_mutations.py`` weakens each safeguard in turn and checks that the
-tests named for it, here or in another final-gate test, fail.
-
-Four guards are left unpinned on purpose, here and in every other final-gate test, since
-weakening each leaves nothing unsafe:
-
-- the internal transfer read-back's exact compare of the record's account ids: compared without
-  case, they still name the same accounts;
-- its exact compare of the state word: ``COMPLETED`` without case is still completed;
-- the internal transfer window's limit of two approvals: with three, a third distinct request
-  would still need its own typed approval;
-- the transfer step's own terminal check: the confirmation runs the run's one terminal check
-  first.
+``test_final_gate_safeguard_mutations.py`` holds the inventory of the tool's safeguards: it
+weakens each in turn and checks that the tests named for it, here or in another final-gate
+test, fail, and it names the guards left unpinned on purpose, and why.
 
 ``FaultInjector`` sits between the approval gate and the scenario's answers, so it sees only
 requests the gate let out and answers the cell's one request with the failure. The approval
