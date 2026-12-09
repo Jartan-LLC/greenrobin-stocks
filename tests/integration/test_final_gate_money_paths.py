@@ -30,6 +30,9 @@ requests it was reviewed with, counting every request but a GET, the token refre
 cancel, whatever its URL. A new request that could move money needs an approval screen or a
 write, so, in a new step or an old one, it can't run without its cells.
 
+``test_final_gate_safeguard_mutations.py`` weakens each safeguard in turn and checks that the
+tests named for it, here or in another final-gate test, fail.
+
 Four guards are left unpinned on purpose, here and in every other final-gate test, since
 weakening each leaves nothing unsafe:
 
