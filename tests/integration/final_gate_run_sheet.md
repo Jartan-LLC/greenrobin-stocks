@@ -172,12 +172,14 @@ step: <step>
 account type: <cash or margin>
 request: <METHOD> <URL>
 body: <body as sent>
+to: A<n> (<why that account>)
 most it can cost: <amount>
 it is cancelled at once after it rests
 type approve to send it; anything else declines it
 ----- end of approval screen -----
 ```
 
+- `to: A<n> (<why that account>)` shows on the internal transfer's screens only.
 - The gate account's number shows as `{id}`, and any other account number of the login as its
   listing label in braces, such as `{A2}`, on the screens and in a reason line. No header is
   shown.
@@ -210,8 +212,8 @@ The gates run in this order:
    crypto-section-alone run (`--only crypto`) gives the no crypto account check (#90: a crypto
    order with no crypto account raises before anything is sent) its live proof: the step line
    reads `no crypto account check: raised before sending`.
-2. Then the owner opens the crypto account. On 2026-12-01, with none yet, the app asked for its
-   Crypto Customer Agreement at the start of a first BTC buy.
+2. Then the owner opens the crypto account. With none yet, the app may ask for its Crypto
+   Customer Agreement at the start of a first crypto buy.
 3. Then the full final gate runs, once the crypto account exists. Its crypto section finds the
    account and places the crypto orders.
 
@@ -1058,7 +1060,8 @@ A run runs only the sections its changes reach:
 - `session`: the refresh after a real 401, which login, the request path and the core reach;
 - `crypto-trading-api`: the official Crypto Trading API's orders and reads, which
   `_crypto_trading_api/` reaches, and `_crypto/` and `_market_data/` too, whose code those
-  orders use;
+  orders use, and `tests/integration/cases/crypto_trading_api.py`, whose key loader the section
+  uses;
 - `watchlists`: the watchlist writes, which `_documents/_watchlists/` reaches;
 - `crypto`, `transfers` and `products`: their steps in [Steps](#steps).
 

@@ -1,9 +1,9 @@
 """The final gate's watchlist writes: a temporary list created, created again, renamed, deleted.
 
-The list's name is made up for the run, :data:`LIST_NAME_PREFIX` and the run's UTC start time,
-so no list of the owner's has it. Each write shows its request on the approval screen and is
-sent only on the typed approval word, as an order is, with the gate's resend after a 401. From
-the create's approval on, the list counts as possibly made: the create's step is listed still
+The list's name is made up for the run, :data:`LIST_NAME_PREFIX` and the run's UTC start time, so no
+list of the owner's has it. Each write shows its request on the approval screen and is sent only on
+the typed approval word, as an order is; unlike an order, its identical resend after a 401 passes.
+From the create's approval on, the list counts as possibly made: the create's step is listed still
 open until the delete answers, and the duplicate's too once it may have made a second list.
 
 The create records the reply's shape, and whether the list's ``owner`` is the ``user/``

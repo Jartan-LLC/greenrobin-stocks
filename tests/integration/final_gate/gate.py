@@ -5,15 +5,15 @@ session's refresh-token request pass; a token request with any other grant, a pa
 included, is refused in every window, before an approval screen could show it. Any other request
 passes only inside a window the tool opens for it: ``armed`` lets out up to ``approvals`` distinct
 requests of the step (an order, a transfer or a watchlist write; one by default), each shown on its
-own approval screen and sent only on the typed approval word (with its identical resend after a 401,
-unless the step refuses that resend, as the deposit does). A step whose request carries a signature
-stamped when it was built passes a restamp, which signs it again right after the approval word, so
-the owner's wait doesn't age the timestamp; the approved method, URL and body are those the screen
-showed. ``cancelling`` passes the cancel of one order this run placed, and ``refusing`` refuses
-every order request, for the no-crypto-account check (#90) and for the refresh after a real 401,
-whose read and refresh are the only requests it lets out. Outside a window every other request is
-refused. A decline or a refusal raises the gate's own exception, which is neither a library nor an
-httpx2 error, so it leaves the order method unchanged with nothing sent.
+own approval screen and sent only on the typed approval word (with its identical resend after a 401
+when the step allows it: only the watchlist writes do; every money request is sent once). A step
+whose request carries a signature stamped when it was built passes a restamp, which signs it again
+right after the approval word, so the owner's wait doesn't age the timestamp; the approved method,
+URL and body are those the screen showed. ``cancelling`` passes the cancel of one order this run
+placed, and ``refusing`` refuses every order request, for the no-crypto-account check (#90) and for
+the refresh after a real 401, whose read and refresh are the only requests it lets out. Outside a
+window every other request is refused. A decline or a refusal raises the gate's own exception, which
+is neither a library nor an httpx2 error, so it leaves the order method unchanged with nothing sent.
 """
 
 import io
