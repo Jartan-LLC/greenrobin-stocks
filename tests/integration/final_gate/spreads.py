@@ -63,8 +63,8 @@ TICK_REASON: Final = "min tick"
 """What a refusal's reason contains, compared without case, when it names the net price's tick.
 
 Robinhood refused the off-tick spread's POST with ``detail: Price does not satisfy the min
-tick value.`` in a live run whose on-tick control, on the same legs, rested with its price
-kept. A reason worded otherwise leaves the question open."""
+tick value.`` in a live run on 2026-12-08 whose on-tick control, on the same legs, rested with
+its price kept. A reason worded otherwise leaves the question open."""
 
 
 class SpreadLegs(enum.Enum):
@@ -105,7 +105,8 @@ class SpreadRule:
         symbol: The underlying the spread is sent under.
         legs: Which picked legs it sends.
         price: Its net price, from quotes read again just before the order.
-        cap: The most it may cost, checked at the pick and again at the send.
+        cap: The most it may cost, checked at the pick for the SPX pairs, and at the send for
+            every spread.
         rest_answers: The price words with which a rest answers the step.
         rejection_answers: Whether Robinhood's rejection before the cancel answers it.
         refusal_by_reason: Whether a refusal of its POST (``refusals.is_refusal``) answers it

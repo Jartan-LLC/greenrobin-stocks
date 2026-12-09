@@ -1,14 +1,13 @@
 """The final gate's debit spreads, offline: the account rule, the reads, and each line.
 
-The XSP debit spread, then SPX's on-tick control and SPX's spread off every tick, on the same
-two SPX legs, then SPX's spread at $3.05 on two legs of its own, run only on a margin account at
-``option_level_3``. Each reads its order until it
-leaves a waiting state, holds a resting one for 30 seconds, cancels it, and words what it found;
-the step's class (``Ended.not_run``) says whether the line answered its question. Every run
-takes ``final_gate_setup``'s collaborators and ``final_gate_scenario``'s answers, chooses the
-option orders alone, and asserts its own steps' lines only. State words other than those the
-live order progression showed (``unconfirmed``, ``confirmed``, ``cancelled``) and ``queued`` are
-synthetic.
+The XSP debit spread, then SPX's on-tick control and SPX's spread off every tick, on the same two
+SPX legs, then SPX's spread at $3.05 on two legs of its own, run only on a margin account at
+``option_level_3``. Each reads its order until it leaves a waiting state, holds a resting one for
+``HOLD_SECONDS``, cancels it, and words what it found; the step's class (``Ended.not_run``) says
+whether the line answered its question. Every run takes ``final_gate_setup``'s collaborators and
+``final_gate_scenario``'s answers, chooses the option orders alone, and asserts its own steps' lines
+only. State words other than those the live order progression showed (``unconfirmed``,
+``confirmed``, ``cancelled``) and ``queued`` are synthetic.
 """
 
 import dataclasses
@@ -314,7 +313,8 @@ def test_the_wait_and_the_hold_poll_on_the_fake_clock(
     )
 
     assert ran.outcome(XSP_SPREAD) == RESTED.format("yes")
-    # Two wait polls, after the queued answer and the queued first read, then each spread's hold
+    # A wait poll after each queued state, the answer's and the first read's, then each
+    # spread's hold
     hold_polls = HOLD_SECONDS // POLL_SECONDS
     assert ran.setup.clock.waits == [POLL_SECONDS] * (2 + len(SPREADS) * hold_polls)
 
@@ -758,8 +758,8 @@ def test_the_off_tick_spread_short_of_cash_for_its_own_debit_is_skipped(
 def test_an_off_tick_spread_declined_after_a_qualifying_control_keeps_the_tag(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
-    # GIVEN every screen approved but the off-tick spread's, the eighth: the equity option,
-    # the four XSP orders, the XSP spread and the control come first
+    # GIVEN every screen approved but the off-tick spread's, which the equity option, the XSP
+    # orders, the XSP spread and the control come before
     screens = 8
     ran = start(
         final_gate_setup,

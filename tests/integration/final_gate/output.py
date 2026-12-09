@@ -194,9 +194,9 @@ def mask_account(text: str, account: GateAccount) -> str:
         account: The gate account, with the listing's other numbers.
 
     Returns:
-        ``text`` with every occurrence of the gate account's number replaced by ``{id}``,
-        then of each other number by its label in braces, such as ``{A2}``, nothing else changed; an empty number
-        masks nothing.
+        ``text`` with every occurrence of the gate account's number replaced by ``{id}``, then of
+        each other number by its label in braces, such as ``{A2}``, nothing else changed; an empty
+        number masks nothing.
     """
     number = account.number
     masked = text.replace(number, ACCOUNT_MASK) if number else text

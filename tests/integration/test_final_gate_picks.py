@@ -209,7 +209,8 @@ def test_spread_leg_needs_a_price_with_each_legs_quote_moved_against_it_by_its_w
 
 
 def test_spread_leg_moves_a_locked_legs_quote_by_a_cent() -> None:
-    # A spread bid of 0.03 prices at 0.01, but 0.01 once each quote moves a cent
+    # A spread bid of 0.03 prices at 0.01, but once each quote moves a cent the bid is 0.01 and
+    # its price under a cent
     bought = quoted("600", "0.20", "0.20")
 
     assert spread_leg([bought, quoted("605", "0.17", "0.17")], bought) is None

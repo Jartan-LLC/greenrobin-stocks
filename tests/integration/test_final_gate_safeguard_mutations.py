@@ -35,8 +35,8 @@ Weakening each of these leaves the tests passing and nothing unsafe:
 - the internal transfer read-back's exact compare of the record's account ids: compared without
   case, they still name the same accounts;
 - its exact compare of the state word: ``COMPLETED`` without case is still completed;
-- the internal transfer window's limit of two approvals: with three, a third distinct request
-  would still need its own typed approval;
+- the internal transfer window's approval limit (``approvals`` in ``run_internal_transfer``):
+  with one more, each further distinct request would still need its own typed approval;
 - each step's own terminal check: the confirmation runs the run's one terminal check first, so
   a later call can't refuse;
 - the XSP orders' wait for no order open (``orders:OrderDesk.check_none_open``, whose wait for

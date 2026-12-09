@@ -78,8 +78,9 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
    when the timestamps don't strictly increase.
 7. On a re-run after a transfer was sent, decline its screen, or leave the transfers out with
    `--only`. The confirmation screen lists the $1 bank and internal transfers made today.
-   Robinhood's help article on transfers between accounts allows 10 internal transfers a day
-   (`INTERNAL_TRANSFERS_A_DAY`); with none left and a second account to send to, the run stops
+   As of December 2026,
+   [Robinhood's help article on transfers between accounts](https://robinhood.com/us/en/support/articles/internal-assets-transfer/)
+   allows 10 internal transfers a day (`INTERNAL_TRANSFERS_A_DAY`); with none left and a second account to send to, the run stops
    at the account reads before any order. Which day Robinhood counts by is unconfirmed, so the
    tool counts the New York day generously ([The confirmation screen](#the-confirmation-screen)).
 
@@ -500,10 +501,10 @@ only when no order of the run is still open and every round trip is sold back.
     back.
   - Session: none.
   - Expected answer: `crypto API duplicate client order id: rejected, <exception type>, status
-    <n>` and its reason line: the refusal is the answer. The 2026-12-08 live run gave
-    `rejected, CryptoApiOrderRefusedError, status 400` with the reason `type:
-    validation_error`. `accepted as a second order;
-    cancelled, reply <shape>; read back canceled` means v1 placed a second order;
+    <n>` and its reason line: the refusal is the answer
+    ([Limitations](../examples/pages/limitations.md#the-official-crypto-trading-api) records a
+    live run's). `accepted as a second order; cancelled, reply <shape>; read back canceled`
+    means v1 placed a second order;
     `accepted, answered with the first order` means it answered with the resting one. A 409,
     which may answer a request Robinhood took, isn't taken as the refusal: it stops the run
     with the order listed still open, though a reused client order id could well be answered
@@ -1074,9 +1075,11 @@ untracked files under `src/`. Without the tag, the base is the nearest `v*` tag 
 `HEAD`, and without either, every section runs. `SECTIONS_BY_PATH` in
 `tests/integration/final_gate/selection.py` maps paths to sections. Login, the request path,
 accounts and models, the gate's own files, a path under `src/` the table doesn't name, a
-committed change to `pyproject.toml`'s `[project].dependencies`, and a `uv.lock` change to a
-version locked for the package's dependencies or theirs reach every section; a lock change to
-dev tools alone reaches none.
+committed change to `pyproject.toml`'s `[project].dependencies`, and a committed `uv.lock`
+change to a version locked for the package's dependencies or theirs reach every section; a lock
+change to dev tools alone reaches none. An uncommitted edit to either file reaches no section
+until it is committed; the tag doesn't move while the edit is uncommitted, so the first run
+after the commit picks it up.
 
 ## How the tool picks instruments
 

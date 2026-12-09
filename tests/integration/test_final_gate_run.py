@@ -276,7 +276,7 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
     held_id = scenario.instrument_ids[gate.held]
     assert any(f"/tax_lots/open/{gate.number}/{held_id}/" in url for url in urls)
     bodies = orders(http)
-    # The spreads run only on the margin Level 3 account, the default
+    # The spreads run only on an account at options Level 3
     spreads = () if gate.effective_option_level else FINAL_GATE_SPREAD_KEYS
     assert len(bodies) == len([key for key in OWN_ORDER_KEYS if key not in spreads])
     assert all(body["account"] == f"{API}/accounts/{gate.number}/" for body in bodies)

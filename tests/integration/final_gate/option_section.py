@@ -2,8 +2,8 @@
 
 Each order is priced far from the option's quote, read just before it, on its tick schedule,
 capped at ``COST_CAP`` at its send since a quote may have moved since the pick, and placed
-through the order desk. The XSP orders after the first run only while no order of the run is
-open and no round trip unfinished. The read-only option checks place nothing, so a failed read
+through the order desk. The XSP orders run only while no order of the run is open and no
+round trip unfinished. The read-only option checks place nothing, so a failed read
 is the step's line and the run goes on.
 """
 

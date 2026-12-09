@@ -120,7 +120,9 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
         to it.
 
     Raises:
-        FullLoginRequiredError: The session can't be renewed; the run stops on it.
+        FullLoginRequiredError: The session can't be renewed before the withdrawal is
+            answered; the run stops on it. Once it is answered, the step's ``then`` is
+            :class:`NeedsFullLogin` instead, so its line says the $1 was sent.
     """
     client, account = context.client, context.account
     ready = _link_or_reason(client, account.number)

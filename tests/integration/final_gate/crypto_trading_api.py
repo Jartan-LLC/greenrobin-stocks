@@ -9,17 +9,18 @@ then cancelled and read back until it is cancelled. Then one stop-loss buy per t
 its stop at least one and a half times the ask, each cancelled at once; the cookies
 ``trading.robinhood.com`` set during the section; and the owner's orders counted by state.
 
-Each order shows its request on its own approval screen and is sent only on the typed approval
-word, signed again right after it (``restamp_signed``), since the official API takes a timestamp
-at most 30 seconds old; from that word on it counts as possibly open, until its cancel is read
-back. A refusal of the second order or of a stop-loss buy (``refusals.refuses_the_request``) is
-the answer its step asks for; one of the limit buy leaves its step's question open. An order that
-sent nothing, the library raising before its approval or its approved send never connecting,
-skips its step, which then keeps the passing tag in place. Any other failure after an order's
-request went out, a cancel that fails, or an order found in a state other than ``open`` before its
-cancel stops the run, the order listed still open. Step lines hold no key, signature, account
-number, order id or cookie value: a cancel's reply is named by its content type and its JSON keys, a
-cookie by its domain and name.
+Each order shows its request on its own approval screen and is sent only on the typed approval word,
+signed again right after it (``restamp_signed``), since the official API rejects a timestamp more
+than 30 seconds old (Robinhood's Crypto Trading API documentation,
+https://docs.robinhood.com/crypto/trading/); from that word on it counts as possibly open, until its
+cancel is read back. A refusal of the second order or of a stop-loss buy
+(``refusals.refuses_the_request``) is the answer its step asks for; one of the limit buy leaves its
+step's question open. An order that sent nothing, the library raising before its approval or its
+approved send never connecting, skips its step, which then keeps the passing tag in place. Any other
+failure after an order's request went out, a cancel that fails, or an order found in a state other
+than ``open`` before its cancel stops the run, the order listed still open. Step lines hold no key,
+signature, account number, order id or cookie value: a cancel's reply is named by its content type
+and its JSON keys, a cookie by its domain and name.
 """
 
 import collections

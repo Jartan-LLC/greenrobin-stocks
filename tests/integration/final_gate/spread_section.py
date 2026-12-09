@@ -191,8 +191,8 @@ class SpreadSection:
     def _order(self, step: Step, rule: SpreadRule, leg_ids: tuple[str, str]) -> Spread:
         """Place the spread at its rule's price on quotes read again, skipped above its cap.
 
-        The cap is checked here as well as at the pick: quotes that move between the two change
-        the price sent. A price a schedule gives no tick at is skipped, since the most a
+        The cap is checked here for every spread, and for the SPX pairs at the pick as well:
+        quotes that move between the two change the price sent. A price a schedule gives no tick at is skipped, since the most a
         re-price may cost isn't known there.
         """
         bought_id, sold_id = leg_ids

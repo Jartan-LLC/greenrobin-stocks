@@ -1,13 +1,12 @@
 """The final gate's order machinery, which the run core and every section share.
 
-``OrderDesk`` sends each order through the approval gate on its own typed approval, refuses
-any resend, and keeps in its ``Ledger`` the lists the closing lines print: the orders still
-open, the round trips unfinished, the transfers whose money may have moved and the steps that
-failed. It reads
-an order back until it rests, fills or ends, cancels it and confirms the cancel, and turns
-each refusal or failure into the step's skip, its answer or the run's stop. Every safeguard a
-section takes, a session, a far price, settled cash, a terminal, is one of its checks; each
-refusal skips the step with its reason, except a non-terminal input, which stops the run.
+``OrderDesk`` sends each order through the approval gate on its own typed approval, refuses any
+resend, and keeps in its ``Ledger`` the lists the closing lines print: the orders still open, the
+round trips unfinished, the transfers whose money may have moved and the steps that failed. It reads
+an order back until it rests, fills or ends, cancels it and confirms the cancel, and turns each
+refusal or failure into the step's skip, its answer or the run's stop. Every safeguard a section
+takes, a session, a far price, settled cash, a terminal, is one of its checks; each refusal skips
+the step with its reason, except a non-terminal input, which stops the run.
 """
 
 import enum

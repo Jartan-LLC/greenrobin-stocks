@@ -1,26 +1,23 @@
 """The final-gate tool's step table: every step it runs, in the order it runs them.
 
-Each step's name is the one its step line uses and the run sheet lists. The account reads
-come first, then the refresh after a real 401, so a refused refresh stops the run before any
-order; then the resting stock orders (the limit buy's price written once more with
-trailing zeros among them), the tax-lot sell, the read-only option checks,
-the equity option, the stock round trips, the crypto section (the no-crypto-account check,
-#90, or the crypto orders once a crypto account exists), the official Crypto Trading API's
-orders and reads on the owner's key file, the watchlist writes (a temporary list created, a
-duplicate of its name tried, the list renamed and deleted), the product orders,
-the $1 deposit, the $1 withdrawal and the $1 internal transfer to a second account of the
-login. The XSP orders are last, the buy limit by option id first, so its expected
-rejection costs no other order; the buy limit with the quantity ``"1.0"`` follows the order it
-repeats, taking Robinhood's refusal as its answer. The SPX debit spreads close the run: the on-tick
-control, then, on the same two legs, the spread whose net price is off every tick, then the
-spread at $3.05, on the multi-leg tick and off the legs', on two legs of its own. They
-belong to the XSP part, so the XSP buy limit's rejection ends them too. A step's session is the
-market session its order needs to
-rest or fill. Resting stock orders need none: they are sent good for the day, the library's
-default, and one placed outside regular hours waits for the next open. The extended-hours
-limit needs the extended session, the option orders and the stock round trips need regular
-hours, and the read-only checks, the refresh, the crypto steps, the official API's steps and
-the watchlist writes need none.
+Each step's name is the one its step line uses and the run sheet lists. The account reads come
+first, then the refresh after a real 401, so a refused refresh stops the run before any order; then
+the resting stock orders (the limit buy's price written once more with trailing zeros among them),
+the tax-lot sell, the read-only option checks, the equity option, the stock round trips, the crypto
+section (the no-crypto-account check, #90, or the crypto orders once a crypto account exists), the
+official Crypto Trading API's orders and reads on the owner's key file, the watchlist writes (a
+temporary list created, a duplicate of its name tried, the list renamed and deleted), the product
+orders, the $1 deposit, the $1 withdrawal and the $1 internal transfer to a second account of the
+login. The XSP orders are last, the buy limit by option id first, so its expected rejection costs no
+other order; the buy limit with the quantity ``"1.0"`` follows the order it repeats, taking
+Robinhood's refusal as its answer. The SPX debit spreads close the run: the on-tick control, then,
+on the same two legs, the spread whose net price is off every tick, then the spread at $3.05, on the
+multi-leg tick and off the legs', on two legs of its own. They belong to the XSP part, so the XSP
+buy limit's rejection ends them too. A step's session is the market session its order needs to rest
+or fill. Resting stock orders need none: they are sent good for the day, the library's default, and
+one placed outside regular hours waits for the next open. The extended-hours limit needs the
+extended session, the option orders and the stock round trips need regular hours, and the read-only
+checks, the refresh, the crypto steps, the official API's steps and the watchlist writes need none.
 """
 
 import enum

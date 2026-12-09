@@ -921,9 +921,6 @@ def test_a_cancel_that_fails_stops_at_the_cancel_with_the_limit_buy_still_open(
     assert ran.code == FAILED_EXIT
 
 
-# Each order signed again at its approval, so the owner's wait doesn't age its timestamp
-
-
 def order_posts(http: HttpMock) -> list[httpx2.Request]:
     """Every order POST the run sent to the official API, cancels left out."""
     return [
@@ -1230,7 +1227,7 @@ def test_a_cancel_the_order_never_shows_stops_when_its_wait_ends_with_the_order_
         f"stopped at {CANCEL}: open when its wait ended",
         f"still open: {LIMIT}",
     ]
-    # A read every two seconds through its 60-second wait, then the stop
+    # A read every POLL_SECONDS through its wait, _CANCEL_WAIT_SECONDS, then the stop
     official = ran.official()
     cancel = next(
         at for at, request in enumerate(official) if request.url.path.endswith("/cancel/")
