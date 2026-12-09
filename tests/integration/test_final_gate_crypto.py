@@ -31,7 +31,7 @@ from tests.integration.final_gate.output import (
 from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
 from tests.integration.final_gate.run import (
     EVERY_STEP_SKIPPED,
-    STOP_EXIT,
+    FAILED_EXIT,
     RunArguments,
     run,
     run_ended,
@@ -304,7 +304,7 @@ def test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent( 
     )
 
     ran = Ran(setup, code, scenario)
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     if step_line is not None:
         assert step_line in ran.outside
         assert ran.outside[ran.outside.index(step_line) + 1] == stop_line
@@ -347,7 +347,7 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
     assert GATE.number not in ran.setup.stdout.getvalue()
     assert ran.outcome(LIMIT) is None
     assert non_gets(http) == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize(
@@ -395,7 +395,7 @@ def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_o
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind(
@@ -417,7 +417,7 @@ def test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_settled_cash_exactly_covering_90s_buy_lets_it_through(
@@ -441,7 +441,7 @@ def test_input_that_isnt_a_terminal_stops_before_90s_screen(
     assert ran.screens == []
     assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 0
     assert non_gets(http) == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize("crypto_account", [True, False], ids=["account", "no-account"])
@@ -519,7 +519,7 @@ def test_a_rejected_crypto_limit_buy_stops_with_its_reason_line(
     assert ran.outside[at + 2] == f"stopped at {LIMIT}: RequestRefusedError, status 400"
     assert len(placed(http, LIMIT)) == 1
     assert ran.outcome(TRIP) is None
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize("status", [502, 504])
@@ -550,7 +550,7 @@ def test_a_gateway_error_on_a_crypto_order_stops_with_the_order_listed_still_ope
     ]
     assert len(placed(http, key)) == 1
     assert str(non_gets(http)[-1].url) == FINAL_GATE_CRYPTO_ORDERS
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
@@ -574,7 +574,7 @@ def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
         f"stopped at {LIMIT}: order answer without a body",
         f"still open: {LIMIT}",
     ]
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
 
 
 def test_a_crypto_limit_buy_that_fills_stops_and_lists_it(
@@ -588,7 +588,7 @@ def test_a_crypto_limit_buy_that_fills_stops_and_lists_it(
     )
 
     assert ran.outside[-2:] == [f"stopped at {LIMIT}: filled", f"round trip unfinished: {LIMIT}"]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize("has_account", [False, True], ids=["no-crypto-account", "crypto-account"])
@@ -655,7 +655,7 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert f"crypto pair: {DEFAULT_CRYPTO_PAIR} ({PAIR_WHY})" in ran.confirmation
     assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
     assert non_gets(http) == []
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
 
 
 FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 2 + 1 + 3
@@ -848,4 +848,4 @@ def test_a_crypto_order_reply_with_an_unreadable_field_names_its_path_and_no_val
         f"still open: {LIMIT}",
     ]
     assert planted not in ran.setup.stdout.getvalue()
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT

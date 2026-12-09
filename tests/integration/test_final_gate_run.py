@@ -37,7 +37,7 @@ from tests.integration.final_gate.output import (
     SCREEN_OPEN,
 )
 from tests.integration.final_gate.picks import DEFAULT_STOCK, STOCK_WHY
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, RunArguments, run
 from tests.integration.final_gate.selection import EVERY_SECTION
 from tests.integration.final_gate.steps import (
     CRYPTO_API_STOPS,
@@ -197,7 +197,7 @@ def test_a_failed_or_unknown_account_read_stops_with_nothing_sent(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, **overrides)
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert ran.lines[0].startswith("stopped at account reads: ")
     assert ran.outcome("account reads") is None
     assert ran.outcome("limit buy") is None
@@ -339,7 +339,7 @@ def test_no_single_gate_account_stops_before_any_order(  # noqa: PLR0913, PLR091
         clock=setup.clock,
     )
 
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
     assert setup.stdout.getvalue().splitlines()[0] == f"stopped at account reads: {cause}"
     assert non_gets(http) == []
     assert [str(call.request.url).split("?")[0] for call in http.calls] == [f"{API}/accounts/"]
@@ -374,7 +374,7 @@ def test_an_unnamed_stock_role_is_spy_shown_on_the_confirmation_screen(
     assert f"{role}: {DEFAULT_STOCK} ({STOCK_WHY})" in ran.confirmation
     assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
     assert non_gets(http) == []
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
 
 
 def test_an_xsp_option_id_not_on_xsp_stops_before_any_order_naming_its_role(
@@ -388,7 +388,7 @@ def test_an_xsp_option_id_not_on_xsp_stops_before_any_order_naming_its_role(
         options={FINAL_GATE_XSP_ID: {"chain_symbol": "SPY"}},
     )
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert ran.outside[0].startswith("account reads: ")
     assert ran.outside[1] == "stopped at XSP buy limit: XSP option is not an option on XSP"
     assert non_gets(http) == []
@@ -492,7 +492,7 @@ def test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with
     # The sells need no cash, and the run goes on; every option buy skipped fails it.
     assert ran.outcome("limit sell") == RESTED
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}option-orders: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 STOCK_ON_SYMBOL = ("limit buy", "stop-limit buy", "extended-hours limit buy", "penny round trip")
@@ -640,7 +640,7 @@ def test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell(
     assert ran.outcome("limit buy") == RESTED
     assert not any(body.get("symbol") == FINAL_GATE_FRACTIONAL for body in orders(http))
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}option-orders: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_failed_market_hours_read_skips_each_session_step_as_not_read(
@@ -652,7 +652,7 @@ def test_a_failed_market_hours_read_skips_each_session_step_as_not_read(
         assert ran.outcome(name) == f"skipped, market hours not read, {READ_REFUSED_KIND}", name
         assert not ran.screened(name)
     assert ran.outcome("limit buy") == RESTED
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_the_extended_session_alone_lets_the_extended_hours_limit_rest(
@@ -690,7 +690,7 @@ def test_a_round_trip_sell_reached_after_its_session_closes_stops_with_it_unfini
     assert len(placed(http, "penny round trip buy")) == 1
     assert placed(http, "penny round trip sell") == []
     assert ran.outcome("fractional round trip") is None
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_declined_resting_order_sends_nothing_and_the_run_goes_on(
@@ -740,7 +740,7 @@ def test_a_declined_round_trip_sell_goes_on_without_the_xsp_buy_and_ends_listing
     assert ran.outcome("XSP buy limit") == "skipped, round trip unfinished or order open"
     assert placed(http, "XSP buy limit") == []
     assert ran.outside[-1] == "round trip unfinished: penny round trip"
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_declining_every_order_sends_nothing_and_exits_zero(
@@ -775,7 +775,7 @@ def test_input_that_isnt_a_terminal_stops_at_the_first_order_with_nothing_sent(
     assert ran.outcome("limit buy") is None
     assert SCREEN_OPEN not in ran.lines
     assert non_gets(http) == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_input_that_isnt_a_terminal_stops_at_the_confirmation_before_any_step(
@@ -843,7 +843,7 @@ def test_a_cancel_that_raises_stops_listing_the_order_still_open(
     ]
     assert ran.outside[-len(expected) :] == expected
     assert non_gets(http)[-1].url.path.endswith("/cancel/")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_an_order_not_cancelled_when_the_wait_ends_stops_listing_it_still_open(
@@ -863,7 +863,7 @@ def test_an_order_not_cancelled_when_the_wait_ends_stops_listing_it_still_open(
     ]
     assert ran.setup.clock.waits == [POLL_SECONDS] * (CANCEL_WAIT_SECONDS // POLL_SECONDS)
     assert len(non_gets(http)) == 2
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def run_interrupted(setup: FinalGateSetup, scenario: FinalGateScenario) -> list[str]:
@@ -965,7 +965,7 @@ def test_a_rejection_prints_its_step_line_then_its_reason_line_and_sends_nothing
     assert ran.outcome("limit buy") == RESTED
     assert len(placed(http, "limit sell")) == 1
     assert non_gets(http)[-1].url.path == "/orders/"
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize(
@@ -990,7 +990,7 @@ def test_a_failure_without_an_answer_has_no_reason_line_and_lists_the_order_poss
     assert ran.outside[-1] == "still open: limit buy"
     assert not any(line.startswith(REASON_PREFIX) for line in ran.lines)
     assert len(non_gets(http)) == 1
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_send_that_never_connected_stops_with_nothing_listed_open(
@@ -1007,7 +1007,7 @@ def test_a_send_that_never_connected_stops_with_nothing_listed_open(
         "stopped at limit buy: ConnectionFailedError, no status",
     ]
     assert len(non_gets(http)) == 1
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def _order_step(key: str) -> str:
@@ -1042,7 +1042,7 @@ def test_a_gateway_error_on_an_order_stops_with_the_order_listed_still_open(
     sent = final_gate_order_keys(non_gets(http))
     assert (sent.count(key), sent[-1]) == (1, key)
     assert str(non_gets(http)[-1].url).split("?", 1)[0] in {ORDERS_URL, OPTION_ORDERS_URL}
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_refusal_before_the_approval_lists_nothing_still_open(
@@ -1062,7 +1062,7 @@ def test_a_refusal_before_the_approval_lists_nothing_still_open(
     assert not any(line.startswith("still open:") for line in ran.outside)
     # AND no approval screen was shown for it
     assert "step: XSP buy limit" not in ran.lines
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_failure_that_isnt_a_refusal_before_the_approval_lists_nothing_still_open(
@@ -1080,7 +1080,7 @@ def test_a_failure_that_isnt_a_refusal_before_the_approval_lists_nothing_still_o
     assert not any(line.startswith("still open:") for line in ran.outside)
     # AND no approval screen was shown for it
     assert "step: XSP buy limit" not in ran.lines
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize(
@@ -1130,7 +1130,7 @@ def test_a_resting_order_that_fills_stops_listing_its_step(  # noqa: PLR0913, PL
     assert ran.outside[-1 - len(lists) :] == [f"stopped at limit buy: {cause}", *lists]
     assert ran.outcome("limit sell") is None
     assert placed(http, "limit sell") == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_round_trip_order_unfilled_when_its_wait_ends_stops_listing_it_open(
@@ -1151,7 +1151,7 @@ def test_a_round_trip_order_unfilled_when_its_wait_ends_stops_listing_it_open(
     assert ran.setup.clock.waits == [POLL_SECONDS] * (FILL_WAIT_SECONDS // POLL_SECONDS)
     assert placed(http, "penny round trip sell") == []
     assert non_gets(http)[-1].url.path == "/orders/"
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_session_that_cant_be_renewed_mid_run_stops_with_the_setup_message(
@@ -1168,7 +1168,7 @@ def test_a_session_that_cant_be_renewed_mid_run_stops_with_the_setup_message(
     assert ran.outside[-2:] == [SETUP_MESSAGE, "still open: limit sell"]
     assert ran.outcome("limit sell") is None
     assert non_gets(http)[-1].url.path == "/orders/"
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_the_xsp_buy_is_the_first_xsp_order_on_half_the_bid_with_its_cost_multiplier_included(
@@ -1204,7 +1204,7 @@ def test_an_xsp_order_filled_when_its_wait_ends_stops_the_run(
     )
 
     assert "stopped at XSP buy limit by contract: filled" in ran.outside
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_the_xsp_buy_rejected_is_the_result_with_its_reason_line_and_exits_zero(
@@ -1264,7 +1264,7 @@ def test_the_xsp_buy_isnt_placed_with_a_bought_quantity_unsold(
     assert ran.outcome("XSP buy limit") == "skipped, round trip unfinished or order open"
     assert not ran.screened("XSP buy limit")
     assert placed(http, "XSP buy limit") == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_each_resting_sell_sells_one_share_of_the_held_position_and_nothing_is_bought_for_it(

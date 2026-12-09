@@ -17,7 +17,7 @@ import pytest
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD, Gate
 from tests.integration.final_gate.output import Ending, GateAccount, Screen
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, run
 from tests.integration.final_gate.selection import EVERY_SECTION
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
@@ -119,7 +119,7 @@ def test_a_chosen_section_whose_every_order_step_skipped_fails_the_run_with_its_
         assert f"{name}: {ran.outcome(name)}" in line, name
     assert "limit sell: skipped, no held position fits" in line
     assert not any(body for body in non_gets(http) if str(body.url) == f"{API}/orders/")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_held_round_trip_counts_as_skipped(
@@ -221,7 +221,7 @@ def test_a_resting_order_is_reread_before_its_cancel_and_a_fill_is_an_unfinished
 
     assert ran.outside[-len(lines) :] == lines
     assert not any(request.url.path.endswith("/cancel/") for request in non_gets(http))
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_the_approve_all_run_takes_every_step_past_its_approval(

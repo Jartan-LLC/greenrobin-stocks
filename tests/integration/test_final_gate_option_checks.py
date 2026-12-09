@@ -28,7 +28,7 @@ from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.option_reads import Contract, finder_by_strike
 from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.picks import LEG_WHY
-from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.run import FAILED_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import (
     PriceSide,
     Quote,
@@ -510,7 +510,7 @@ def test_a_rejected_later_xsp_order_stops_the_run_and_places_no_later_one(
     assert ran.outside[-1] == f"stopped at {STOP_LIMIT}: RequestRefusedError, status 400"
     assert ran.outcome(CONTRACT_BUY) == XSP_RESTED
     assert SPREAD not in option_orders(http)
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_the_later_xsp_orders_are_held_back_with_an_order_open(
@@ -542,7 +542,7 @@ def test_an_xsp_spread_option_not_on_xsp_stops_before_any_order(
 
     assert ran.outside[1] == "stopped at XSP buy limit: XSP spread option is not an option on XSP"
     assert [call for call in http.calls if call.request.method != "GET"] == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_an_unnamed_spread_option_is_the_nearest_further_strike_that_prices_the_spread(

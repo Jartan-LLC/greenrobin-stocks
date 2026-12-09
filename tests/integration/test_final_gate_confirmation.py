@@ -20,7 +20,7 @@ from tests.integration.final_gate.confirmation import (
     todays_transfers,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.run import STOP_EXIT, run
+from tests.integration.final_gate.run import FAILED_EXIT, run
 from tests.integration.final_gate.selection import Selection, selecting
 from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate.transfer_day import day_window, in_window
@@ -119,7 +119,7 @@ def test_any_answer_but_approve_stops_the_run_with_nothing_sent(
     ]
     assert ran.screens == []
     assert non_gets(http) == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_todays_dollar_transfers_are_listed_and_others_left_out(

@@ -23,7 +23,7 @@ from tests.conftest import HttpMock
 from tests.integration.final_gate import picks
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import SCREEN_CLOSE
-from tests.integration.final_gate.run import STOP_EXIT, Ended, run_ended
+from tests.integration.final_gate.run import FAILED_EXIT, Ended, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
 from tests.integration.final_gate.steps import POLL_SECONDS, GateSection
@@ -508,7 +508,7 @@ def test_a_filled_quantity_outranks_the_state_word_and_stops_the_run(  # noqa: P
     tail = ran.outside[-1 - len(lists) :]
     assert tail[0] == f"stopped at {XSP_SPREAD}: {cause}"
     assert [line.split(":", 1)[0] for line in tail[1:]] == lists
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize(
@@ -530,7 +530,7 @@ def test_any_other_failure_of_a_spread_stops_the_run_with_it_listed_open(
     assert ran.outside[-2].startswith(f"stopped at {CONTROL}: ")
     assert ran.outside[-1] == f"still open: {CONTROL}"
     assert ran.outcome(OFF_TICK) is None
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize("name", SPREADS)
@@ -864,7 +864,7 @@ def test_an_xsp_orders_rejection_before_its_cancel_stops_naming_the_word(
     )
 
     assert ran.outside[-1] == "stopped at XSP buy limit by contract: rejected"
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_the_schedule_spread_sends_three_oh_five_on_its_own_deep_legs_and_answers(

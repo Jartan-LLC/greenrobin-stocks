@@ -21,7 +21,7 @@ from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.refresh_check import BROKEN_ACCESS_TOKEN
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, run
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
@@ -161,7 +161,7 @@ def test_a_refused_refresh_stops_the_run_with_the_setup_instruction(
         f"{STEP}: refresh refused, RequestRefusedError, status 400, body keys error",
         SETUP_MESSAGE,
     ]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert [method for method, _, _ in sent(http)] == ["GET", "POST"]
     assert ran.saved_access_token() == PLANTED_ACCESS_TOKEN
 
@@ -196,7 +196,7 @@ def test_a_refresh_answered_without_both_tokens_is_refused_with_no_cause(
     ran = start(final_gate_setup, final_gate_scenario, tmp_path)
 
     assert ran.outside[-2:] == [f"{STEP}: refresh refused, no cause", SETUP_MESSAGE]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_declined_screen_sends_nothing_and_leaves_the_token(
@@ -227,7 +227,7 @@ def test_without_a_stored_session_the_step_is_skipped_with_no_screen(
     assert ran.outside[-1] == (
         f"{EVERY_STEP_SKIPPED}session: {STEP}: skipped, no stored session to renew"
     )
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_read_answered_without_a_401_fails_the_step_and_puts_the_token_back(
@@ -244,7 +244,7 @@ def test_a_read_answered_without_a_401_fails_the_step_and_puts_the_token_back(
     assert ran.outside[-1] == f"failed: {STEP}"
     assert ran.current_access_token() == PLANTED_ACCESS_TOKEN
     assert non_gets(http) == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_read_that_fails_otherwise_fails_the_step_and_puts_the_token_back(
@@ -260,4 +260,4 @@ def test_a_read_that_fails_otherwise_fails_the_step_and_puts_the_token_back(
     assert ran.outcome(STEP) == "failed, RequestRefusedError, status 500"
     assert ran.outside[-1] == f"failed: {STEP}"
     assert ran.current_access_token() == PLANTED_ACCESS_TOKEN
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT

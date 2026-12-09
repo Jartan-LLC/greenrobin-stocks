@@ -17,7 +17,7 @@ import greenrobin_stocks
 from tests.conftest import HttpMock
 from tests.integration.final_gate.command import launch
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.run import STOP_EXIT
+from tests.integration.final_gate.run import FAILED_EXIT
 from tests.integration.final_gate.selection import (
     ORDER_SECTIONS,
     PASSED_TAG,
@@ -457,7 +457,7 @@ def test_launch_moves_the_tag_only_after_a_run_that_exits_zero(
         assert ran.code == 0
         assert ran.outside[-1] == f"{PASSED_TAG} moved to {ScriptedGit.HEAD[:12]}"
     else:
-        assert ran.code == STOP_EXIT
+        assert ran.code == FAILED_EXIT
 
 
 ROUND_TRIPS = ("penny round trip", "fractional round trip")

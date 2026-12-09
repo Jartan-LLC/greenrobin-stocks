@@ -191,7 +191,7 @@ from tests.integration.final_gate.transfer_section import TransferSection
 from tests.integration.final_gate.watchlists import WatchlistSection
 from tests.integration.live_login import SETUP_MESSAGE
 
-STOP_EXIT: Final = 1
+FAILED_EXIT: Final = 1
 """The exit code of a run that stopped, or ended with a round trip unfinished or a failure."""
 
 FAILED_STEP: Final = "failed: "
@@ -327,7 +327,7 @@ def run(
         product_steps: The product steps to run; the run never collects them itself.
 
     Returns:
-        0 when the run went through, the XSP buy limit's 4xx rejection included; :data:`STOP_EXIT`
+        0 when the run went through, the XSP buy limit's 4xx rejection included; :data:`FAILED_EXIT`
         when it stopped, or ended with a round trip unfinished or a step failed. A watchlist
         left still open, such as both lists after an accepted duplicate, doesn't fail the run:
         the owner deletes it in the app, and the steps it skipped keep the passing tag in place.
@@ -463,36 +463,32 @@ class _Run:
             self._run_steps()
         except Stop as stop:
             self._stopped = True
-            self._desk.write(
-                stop_lines(
-                    stop.step,
-                    stop.cause,
-                    still_open=self._desk.still_open.names,
-                    unfinished=self._desk.unfinished.names,
-                    moved=self._desk.moved.names,
-                )
-            )
-            return STOP_EXIT
+            self._desk.write(self._stop_report(stop.step, stop.cause))
+            return FAILED_EXIT
         except FullLoginRequiredError:
             self._stopped = True
             self._desk.write([SETUP_MESSAGE, *self._closing_lines()])
-            return STOP_EXIT
+            return FAILED_EXIT
         except BaseException as exc:
             # A Ctrl-C during a wait comes while a real order rests: the owner needs the lists.
-            self._desk.write(
-                stop_lines(
-                    self._at,
-                    type(exc).__name__,
-                    still_open=self._desk.still_open.names,
-                    unfinished=self._desk.unfinished.names,
-                    moved=self._desk.moved.names,
-                )
-            )
+            # The line names only the exception's type, since its message may hold an account
+            # number the screens never show; the traceback that follows carries the message.
+            self._desk.write(self._stop_report(self._at, type(exc).__name__))
             raise
         failed = [f"{FAILED_STEP}{name}" for name in self._desk.failures.names]
         failed += self._sections_that_sent_nothing()
         self._desk.write([*self._closing_lines(), *failed])
-        return STOP_EXIT if self._desk.unfinished or failed else 0
+        return FAILED_EXIT if self._desk.unfinished or failed else 0
+
+    def _stop_report(self, step: str, cause: str) -> list[str]:
+        desk = self._desk
+        return stop_lines(
+            step,
+            cause,
+            still_open=desk.still_open.names,
+            unfinished=desk.unfinished.names,
+            moved=desk.moved.names,
+        )
 
     def _closing_lines(self) -> list[str]:
         desk = self._desk

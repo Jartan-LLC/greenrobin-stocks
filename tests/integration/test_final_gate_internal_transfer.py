@@ -43,7 +43,7 @@ from tests.integration.final_gate.internal_transfer import (
     second_account,
 )
 from tests.integration.final_gate.output import GateAccount, listing_labels
-from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, Ended, run, run_ended
+from tests.integration.final_gate.run import FAILED_EXIT, FAILED_STEP, Ended, run, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INTERNAL_TRANSFER, POLL_SECONDS, GateSection
 from tests.integration.final_gate.transfer_result import FailedSend, TransferSkip, failed_send
@@ -212,7 +212,7 @@ def test_with_ten_internal_transfers_today_the_run_stops_at_the_account_reads(
     ran = start(final_gate_setup, final_gate_scenario, unified_transfers=[internal_record()] * 10)
 
     assert ran.lines == ["stopped at account reads: no internal transfer left today"]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_with_ten_internal_transfers_today_and_no_second_account_the_run_goes_on(
@@ -289,7 +289,7 @@ def test_a_full_login_needed_at_the_history_read_stops_with_the_setup_message(
         unified_transfers=FullLoginRequiredError(),
     )
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert ran.outside[-1] == SETUP_MESSAGE
     assert not ran.confirmation
 
@@ -724,7 +724,7 @@ def test_a_record_not_naming_the_gate_then_the_second_account_stops_the_run(
         f"stopped at {INTERNAL_TRANSFER.name}: {NOT_GATE_TO_SECOND}",
     ]
     assert not any(account.number in line for account in FINAL_GATE_ACCOUNTS for line in ran.lines)
-    assert ended.code == STOP_EXIT
+    assert ended.code == FAILED_EXIT
 
 
 def test_of_two_records_with_the_transfers_id_the_first_is_read_back(
@@ -761,7 +761,7 @@ def test_a_transfer_not_read_back_fails_the_step_and_the_run(
 
     assert ran.outcome(INTERNAL_TRANSFER.name) == outcome
     assert ran.outside[-1] == f"{FAILED_STEP}{INTERNAL_TRANSFER.name}"
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_full_offline_run_ends_with_exit_0_and_the_internal_transfer_read_back_completed(
@@ -844,7 +844,7 @@ def test_a_full_login_needed_stops_the_run_with_the_setup_message(  # noqa: PLR0
 ) -> None:
     ran, ended = transfer(final_gate_setup, final_gate_scenario, **overrides)
 
-    assert ended.code == STOP_EXIT
+    assert ended.code == FAILED_EXIT
     assert ran.outside[-len(closing) :] == closing
     assert ran.outcome(INTERNAL_TRANSFER.name) == line
     assert [str(r.url) for r in internal_posts(http)] == [PRE_CREATE_URL, CREATE_URL]
@@ -871,7 +871,7 @@ def test_a_record_whose_amount_isnt_the_dollar_sent_stops_the_run(
         f"{INTERNAL_TRANSFER.name}: sent, amount differs; check the app's history",
         f"stopped at {INTERNAL_TRANSFER.name}: {NOT_ONE_DOLLAR}",
     ]
-    assert ended.code == STOP_EXIT
+    assert ended.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize("amount", ["1", "1.00", "1.000"])
@@ -899,7 +899,7 @@ def test_a_history_the_library_cant_read_after_the_transfer_stops_the_run(
         f"stopped at {INTERNAL_TRANSFER.name}: {HISTORY_UNREADABLE}",
     ]
     assert not any("PLANTED" in line for line in ran.lines)
-    assert ended.code == STOP_EXIT
+    assert ended.code == FAILED_EXIT
 
 
 def test_a_ctrl_c_once_the_transfer_is_approved_says_money_may_have_moved(

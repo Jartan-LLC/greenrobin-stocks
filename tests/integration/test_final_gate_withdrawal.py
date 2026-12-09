@@ -26,7 +26,7 @@ from tests.integration.final_gate.bank_link import (
     NO_SINGLE_LINK,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, run, run_ended
+from tests.integration.final_gate.run import FAILED_EXIT, FAILED_STEP, run, run_ended
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INTERNAL_TRANSFER, WITHDRAWAL, GateSection
 from tests.integration.final_gate.transfer_result import CHECK_HISTORY
@@ -252,7 +252,7 @@ def test_a_withdrawal_read_back_from_another_account_stops_the_run(
         f"{NAME}: {ACCOUNT_DIFFERS}; {CHECK_HISTORY}",
         f"stopped at {NAME}: {OTHER_ACCOUNT}",
     ]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize(
@@ -288,7 +288,7 @@ def test_a_withdrawal_whose_account_isnt_shown_fails_the_step_and_the_run(
     assert ran.outcome(NAME) == outcome
     assert ran.outside[-1] == f"{FAILED_STEP}{NAME}"
     assert len(withdrawals(http)) == 1
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def transfer(**fields: object) -> BankTransfer:
@@ -342,7 +342,7 @@ def test_a_full_login_needed_at_the_withdrawal_stops_with_the_setup_message(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply=FullLoginRequiredError())
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert ran.outside[-1] == SETUP_MESSAGE
     assert ran.outcome(NAME) is None
     assert len(withdrawals(http)) == 1
@@ -381,7 +381,7 @@ def test_a_full_login_needed_at_the_withdrawals_read_back_says_the_dollar_may_ha
     )
     assert ran.outside[-2:] == [SETUP_MESSAGE, f"money may have moved: {NAME}"]
     assert len(withdrawals(http)) == 1
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
 
 
 def test_a_withdrawal_that_never_connected_reads_not_sent(

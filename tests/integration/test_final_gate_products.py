@@ -35,7 +35,7 @@ from tests.integration.final_gate.products import (
     ProductStep,
     collect_product_steps,
 )
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import (
     OrderState,
     order_state,
@@ -347,7 +347,7 @@ def test_a_product_the_account_doesnt_show_enabled_is_skipped(
     assert ran.outcome(STEP_NAME) is None
     assert not non_gets(http)
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_product_with_no_contract_named_is_skipped(
@@ -435,7 +435,7 @@ def test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent(  # 
     assert SCREEN_OPEN not in ran.lines
     assert not non_gets(http)
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_settled_cash_that_just_covers_the_product_order_lets_it_go_on(
@@ -543,7 +543,7 @@ def test_a_product_fill_stops_the_run(
 
     ran = start(final_gate_setup, final_gate_scenario)
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     stop = next(line for line in ran.outside if line.startswith("stopped at "))
     assert stop.startswith(f"stopped at {LINE_NAME}: ")
     assert "filled" in stop
@@ -597,7 +597,7 @@ def test_a_stray_cancel_of_another_order_is_refused_and_stops_with_the_order_ope
 
     # THEN only the approved order was sent; the run stopped with it still open
     assert [str(request.url) for request in non_gets(http)] == [ORDERS_URL]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert ran.outcome(LINE_NAME) == "rejected, Refused, no status"
     assert f"stopped at {LINE_NAME}: Refused, no status" in ran.outside
     assert f"still open: {LINE_NAME}" in ran.outside

@@ -48,7 +48,7 @@ from tests.integration.final_gate.output import (
 )
 from tests.integration.final_gate.run import (
     EVERY_STEP_SKIPPED,
-    STOP_EXIT,
+    FAILED_EXIT,
     RunArguments,
     run_ended,
 )
@@ -439,7 +439,7 @@ def test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message(
         final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=FullLoginRequiredError()
     )
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert ran.outside[-1] == SETUP_MESSAGE
     assert ran.outcome(STEP_NAME) is None
     assert ran.outcome(XSP_NAME) is None
@@ -487,7 +487,7 @@ def test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent( 
     assert deposits(http) == []
     assert ran.deposit_calls == 0
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}transfers: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_nothing_sent(
@@ -503,7 +503,7 @@ def test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_n
     assert deposits(http) == []
     assert ran.deposit_calls == 0
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}transfers: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_linked_account_number_reads_the_number_in_an_account_url() -> None:
@@ -581,7 +581,7 @@ def test_input_that_isnt_a_terminal_stops_before_the_deposits_screen(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, terminal=False)
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert "stopped at confirmation: input is not a terminal" in ran.outside
     assert ran.outcome(STEP_NAME) is None
     assert screen_blocks(ran.lines) == []

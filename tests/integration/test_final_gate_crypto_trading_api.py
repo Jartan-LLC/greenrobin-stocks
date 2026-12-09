@@ -41,7 +41,7 @@ from tests.integration.final_gate.command import launch
 from tests.integration.final_gate.crypto_trading_api import restamp_signed
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, run
 from tests.integration.final_gate.selection import PASSED_TAG, selecting
 from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
@@ -459,7 +459,7 @@ def test_without_a_key_file_every_step_skips_and_the_section_fails_the_run(
     assert ran.official() == []
     assert ran.screens == []
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto-trading-api: {LIMIT}: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_key_file_the_library_cant_load_skips_by_its_error_kind_alone(
@@ -709,7 +709,7 @@ def test_a_run_without_a_key_file_fails_and_keeps_the_tag(
     assert ran.outside[-1].startswith(
         f"{EVERY_STEP_SKIPPED}crypto-trading-api: {LIMIT}: skipped, no key file; "
     )
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert not any(call[0] == "tag" for call in git.calls)
 
 
@@ -768,7 +768,7 @@ def test_a_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_op
         f"still open: {LIMIT}",
     ]
     assert len(ran.posted()) == 1
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_refused_limit_buy_is_its_answer_and_leaves_nothing_open(
@@ -854,7 +854,7 @@ def test_a_cancel_that_fails_stops_at_the_cancel_with_the_limit_buy_still_open(
         f"still open: {LIMIT}",
     ]
     assert [order["state"] for order in api.placed] == ["open"]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 # Each order signed again at its approval, so the owner's wait doesn't age its timestamp
@@ -1100,7 +1100,7 @@ def test_an_order_found_pending_before_its_cancel_stops_with_the_limit_buy_still
         f"still open: {LIMIT}",
     ]
     assert ran.cancelled() == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_an_order_found_filled_after_its_cancel_stops_at_the_cancel(
@@ -1121,7 +1121,7 @@ def test_an_order_found_filled_after_its_cancel_stops_at_the_cancel(
     ran = run_section()
 
     assert f"stopped at {CANCEL}: filled after its cancel" in ran.outside
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.usefixtures("api")
@@ -1151,7 +1151,7 @@ def test_a_404_at_the_orders_read_before_its_cancel_stops_with_the_limit_buy_sti
         f"still open: {LIMIT}",
     ]
     assert ran.cancelled() == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_failed_account_read_in_the_cancel_itself_stops_at_the_cancel_with_the_limit_buy_open(
@@ -1177,4 +1177,4 @@ def test_a_failed_account_read_in_the_cancel_itself_stops_at_the_cancel_with_the
         f"still open: {LIMIT}",
     ]
     assert ran.cancelled() == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
