@@ -65,7 +65,7 @@ from tests.sessions.renewal_support import refresh_answer
 pytestmark = pytest.mark.unit
 
 API = "https://api.robinhood.com"
-APPROVE_ALL = f"{APPROVAL_WORD}\n" * 42
+APPROVE_ALL = f"{APPROVAL_WORD}\n" * 43
 RESTED = "rested, cancel confirmed"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 XSP_ORDERS = (
@@ -294,8 +294,11 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
             f" answered: {stop.rsplit(' ', 1)[1]}"
             for stop in API_STOPS
         },
+        "crypto API raw v2 limit buy": (
+            "rested, cancel confirmed, reply text/plain, status 200; time in force answered: gtc"
+        ),
         "crypto API cookies": "none set",
-        "crypto API order states": "canceled 5; outside the five known: none",
+        "crypto API order states": "canceled 6; outside the five known: none",
         **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
         **dict.fromkeys(SPREADS, f"{XSP_RESTED}, price kept: yes"),
         **FINAL_GATE_READ_OUTCOMES,

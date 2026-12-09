@@ -6,8 +6,11 @@ with the reason. The pair is ``--crypto-pair`` quoted in USD. A v1 limit buy of 
 ``min_order_size`` rests at most half the bid, and while it rests a second order reuses its
 client order id and the order list is read with v2's ``state`` filter. The resting order is
 then cancelled and read back until it is cancelled. Then one stop-loss buy per time in force,
-its stop at least one and a half times the ask, each cancelled at once; the cookies
-``trading.robinhood.com`` set during the section; and the owner's orders counted by state.
+its stop at least one and a half times the ask, each cancelled at once. Then a v2 limit buy of the
+same size and price, placed through ``post_crypto_api_raw`` with the account's number in its
+query, its screen and reason line showing that number as ``{API}``, and cancelled at once through
+the same method on v2's cancel path. Then the cookies ``trading.robinhood.com`` set during the
+section, and the owner's orders counted by state.
 
 Each order shows its request on its own approval screen and is sent only on the typed approval word,
 signed again right after it through the library's public ``sign_crypto_api_request``
@@ -15,26 +18,30 @@ signed again right after it through the library's public ``sign_crypto_api_reque
 (Robinhood's Crypto Trading API documentation, https://docs.robinhood.com/crypto/trading/); from
 that word on it counts as possibly open, until its cancel is read back. A refusal of the second
 order or of a stop-loss buy (``refusals.refuses_the_request``) is the answer its step asks for; one
-of the limit buy leaves its step's question open. An order that sent nothing, the library raising
-before its approval or its approved send never connecting, skips its step, which then keeps the
-passing tag in place. Any other failure after an order's request went out, a cancel that fails, or
-an order found in a state other than ``open`` before its cancel stops the run, the order listed
-still open. Step lines hold no key, signature, account number, order id or cookie value: a cancel's
-reply is named by its content type and its JSON keys, a cookie by its domain and name.
+of the limit buy or of the raw v2 limit buy leaves its step's question open. An order that sent
+nothing, the library raising before its approval or its approved send never connecting, skips its
+step, which then keeps the passing tag in place. Any other failure after an order's request went
+out, a cancel that fails, or an order found in a state other than ``open`` before its cancel stops
+the run, the order listed still open. Step lines hold no key, signature, account number, order id or
+cookie value: a cancel's reply is named by its content type and its JSON keys, a cookie by its
+domain and name.
 """
 
 import collections
+import dataclasses
 import functools
 import uuid
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from decimal import Decimal
 from typing import Final, NoReturn, Protocol, TypeVar, cast
+from urllib.parse import urlencode
 
 import httpx2
 
 from greenrobin_stocks import (
     Client,
+    CryptoApiAccount,
     CryptoApiBidAsk,
     CryptoApiOrder,
     CryptoApiTradingPair,
@@ -76,6 +83,7 @@ from tests.integration.final_gate.steps import (
     CRYPTO_API_DUPLICATE,
     CRYPTO_API_LIMIT_BUY,
     CRYPTO_API_ORDER_STATES,
+    CRYPTO_API_RAW_LIMIT_BUY,
     CRYPTO_API_STATE_FILTER,
     CRYPTO_API_STOPS,
     POLL_SECONDS,
@@ -95,6 +103,14 @@ APP_HOST: Final = "api.robinhood.com"
 """The app session's host: a cookie whose domain matches it would ride on its requests."""
 OFFICIAL_API_HOST: Final = "trading.robinhood.com"
 """The official Crypto Trading API's host: only a signed request to it is restamped."""
+V2_ORDERS_PATH: Final = "/api/v2/crypto/trading/orders/"
+"""v2's order path, as Robinhood publishes it: the raw step places on it and cancels under it."""
+RAW_TIME_IN_FORCE: Final = "gtc"
+"""The raw v2 limit buy's time in force: it rests until its cancel."""
+API_ACCOUNT_LABEL: Final = "API"
+"""The label the raw step's screen and reason line show the official API account's number as."""
+NO_API_ACCOUNT_NUMBER: Final = "crypto API account number not read"
+NO_ORDER_ID: Final = "answer holds no order id"
 
 # As the run waits for its own cancels.
 _CANCEL_WAIT_SECONDS: Final = 60
@@ -151,18 +167,27 @@ class ApiRun(Protocol):
         """Stop the run at ``step`` for ``cause``."""
         ...
 
-    def write_rejection(self, step: Step, exc: BaseException) -> None:
-        """Write the step's line for a failed request, and Robinhood's reason when it gave one."""
+    def write_rejection(
+        self, step: Step, exc: BaseException, account: GateAccount | None = None
+    ) -> None:
+        """Write the step's line for a failed request, and Robinhood's reason when it gave one.
+
+        ``account`` masks the reason line in place of the gate account, as the step's approval
+        screen was masked.
+        """
         ...
 
     def note_interrupted(self, step: Step, window: Armed | None) -> None:
         """Write the step's line when an interruption came before its approval."""
         ...
 
-    def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
+    def refused(
+        self, exc: Exception, *, answered: bool, account: GateAccount | None = None
+    ) -> NoReturn:
         """End the step on Robinhood's refusal, printed with its reason line.
 
-        ``answered`` says whether the refusal answers the step's question.
+        ``answered`` says whether the refusal answers the step's question. ``account`` masks its
+        reason line in place of the gate account, as its approval screen was masked.
         """
         ...
 
@@ -206,6 +231,26 @@ def reply_shape(response: httpx2.Response | None) -> str:
         if isinstance(body, dict):
             shape = f"JSON, keys {', '.join(cast('dict[str, object]', body))}"
     return f"{shape}, status {response.status_code}"
+
+
+def _raw_order(answer: object) -> tuple[str | None, str | None, str | None]:
+    """Read a v2 order answer's id, state and time in force; ``None`` for each one it lacks.
+
+    Only a JSON object's string values count, an empty id as none: the raw POST returns the
+    answer as Robinhood sent it, unchecked.
+    """
+    if not isinstance(answer, Mapping):
+        return None, None, None
+    order = cast("Mapping[str, object]", answer)
+    config = order.get("limit_order_config")
+    time_in_force = (
+        cast("Mapping[str, object]", config).get("time_in_force")
+        if isinstance(config, Mapping)
+        else None
+    )
+    found = (order.get("id"), order.get("state"), time_in_force)
+    order_id, state, answered = (value if isinstance(value, str) else None for value in found)
+    return order_id or None, state, answered
 
 
 def _cookies(client: Client) -> dict[_CookieKey, tuple[str | None, int | None]]:
@@ -258,8 +303,8 @@ class CryptoTradingApiSection:
         """Give each official API row's runner, which returns the row's outcome.
 
         Returns:
-            The limit buy, the duplicate, the state filter reads, the cancel, each stop,
-            the cookie check and the order count, by row.
+            The limit buy, the duplicate, the state filter reads, the cancel, each stop, the
+            raw v2 limit buy, the cookie check and the order count, by row.
         """
         stops = {
             step: functools.partial(self._stop_loss, time_in_force=time_in_force)
@@ -271,6 +316,7 @@ class CryptoTradingApiSection:
             CRYPTO_API_STATE_FILTER: self._state_filter,
             CRYPTO_API_CANCEL: self._cancel_resting,
             **stops,
+            CRYPTO_API_RAW_LIMIT_BUY: self._raw_limit_buy,
             CRYPTO_API_COOKIES: self._cookie_check,
             CRYPTO_API_ORDER_STATES: self._order_states,
         }
@@ -375,6 +421,54 @@ class CryptoTradingApiSection:
             f"rested, cancel confirmed, reply {shape}; time in force answered: {answered or 'none'}"
         )
 
+    def _raw_limit_buy(self, step: Step) -> Outcome:
+        self._check_keys()
+        smallest, quote, increment = self._market()
+        price = self._far(PriceSide.BELOW, quote, increment)
+        most = most_limit(price, smallest)
+        number = self._check_buying_power(most).account_number
+        if not number:
+            self._run.skip(NO_API_ACCOUNT_NUMBER)
+        body = {
+            "symbol": self._symbol,
+            "client_order_id": str(uuid.uuid4()),
+            "side": "buy",
+            "type": "limit",
+            "limit_order_config": {
+                "asset_quantity": f"{smallest:f}",
+                "limit_price": f"{price:f}",
+                "time_in_force": RAW_TIME_IN_FORCE,
+            },
+        }
+        path = f"{V2_ORDERS_PATH}?{urlencode({'account_number': number})}"
+        answer = self._place(
+            step,
+            most,
+            lambda: self._client.post_crypto_api_raw(path, json=body),
+            refusal_answers=False,
+            masked=number,
+        )
+        if isinstance(answer, Outcome):
+            return answer
+        order_id, state, answered = _raw_order(answer)
+        if order_id is None:
+            self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {NO_ORDER_ID}")
+        if state != _OPEN:
+            # The answer is untyped: the library's read gives the state and quantity filled that
+            # decide what the stop leaves listed.
+            self._stop_on_state(
+                step, step, self._read(step, order_id), f"{state or 'no state'} when placed"
+            )
+        shape = self._cancel(
+            step,
+            step,
+            order_id,
+            send=lambda: self._client.post_crypto_api_raw(f"{V2_ORDERS_PATH}{order_id}/cancel/"),
+        )
+        return Outcome(
+            f"rested, cancel confirmed, reply {shape}; time in force answered: {answered or 'none'}"
+        )
+
     def _cookie_check(self, step: Step) -> Outcome:
         self._check_keys()
         before = self._cookies_before
@@ -443,31 +537,40 @@ class CryptoTradingApiSection:
             self._run.skip(refusal)
         return price
 
-    def _check_buying_power(self, most: Decimal) -> None:
+    def _check_buying_power(self, most: Decimal) -> CryptoApiAccount:
         account = self._run.skip_unless_read(
             self._client.get_crypto_api_account, "crypto API account"
         )
         if not covers(most, account.buying_power):
             self._run.skip(BUYING_POWER_SHORT)
+        return account
 
-    def _place(
+    def _place(  # noqa: PLR0913 -- the step, its cost and call, and how its screen and refusal read
         self,
         step: Step,
         most: Decimal | None,
-        call: Callable[[], CryptoApiOrder],
+        call: Callable[[], _T],
         *,
         refusal_answers: bool,
         cancelled_by: Step | None = None,
-    ) -> CryptoApiOrder | Outcome:
-        """Send one order on approval: the order, or the outcome of one that didn't rest.
+        masked: str | None = None,
+    ) -> _T | Outcome:
+        """Send one order on approval: the call's answer, or the outcome of one that didn't rest.
 
         Its screen says it is cancelled at once, or, given ``cancelled_by``, names that step.
         ``refusal_answers`` says whether Robinhood's refusal answers the step's question.
+        ``masked``, the official API account's number, shows as ``{API}`` on the screen and in
+        a reason line.
         """
         self._run.check_terminal(step)
+        account = self._run.gate_account
+        if masked is not None:
+            account = dataclasses.replace(
+                account, others={**account.others, masked: API_ACCOUNT_LABEL}
+            )
         screen = Screen(
             step.name,
-            self._run.gate_account,
+            account,
             most,
             Ending.AT_ONCE if cancelled_by is None else CancelledBy(cancelled_by.name),
         )
@@ -489,11 +592,13 @@ class CryptoTradingApiSection:
         if not window_approved(sent.window):
             return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
         if sent.may_have_been_taken:
-            self._run.write_rejection(step, exc)
+            self._run.write_rejection(step, exc, account)
             self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
         self._run.ledger.still_open.remove(step.name)
         if is_refusal(exc):
-            self._run.refused(exc, answered=refusal_answers and refuses_the_request(exc))
+            self._run.refused(
+                exc, answered=refusal_answers and refuses_the_request(exc), account=account
+            )
         return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
 
     def _restamp(self, request: httpx2.Request) -> None:
@@ -526,11 +631,19 @@ class CryptoTradingApiSection:
         shape = self._cancel(step, opened, order_id)
         return f"cancelled, reply {shape}; read back {_CANCELLED}"
 
-    def _cancel(self, step: Step, opened: Step, order_id: str) -> str:
+    def _cancel(
+        self,
+        step: Step,
+        opened: Step,
+        order_id: str,
+        *,
+        send: Callable[[], object] | None = None,
+    ) -> str:
         """Cancel the order ``opened`` placed, wait for it to read back cancelled, name the reply.
 
-        A failure stops the run at ``step``, ``opened`` still listed open, or as a round trip
-        unfinished once it bought.
+        ``send`` sends the cancel; ``cancel_crypto_api_order`` by default. A failure stops the
+        run at ``step``, ``opened`` still listed open, or as a round trip unfinished once it
+        bought.
         """
         before = self._read(step, order_id)
         state = before.state or "no state"
@@ -540,7 +653,10 @@ class CryptoTradingApiSection:
 
         def cancel() -> None:
             with self._gate.cancelling(order_id), self._replies(replies):
-                self._client.cancel_crypto_api_order(order_id)
+                if send is None:
+                    self._client.cancel_crypto_api_order(order_id)
+                else:
+                    send()
 
         attempt(cancel, lambda exc: self._run.stop(step, f"cancel {error_kind(exc)}"))
         shape = reply_shape(replies[-1] if replies else None)

@@ -210,8 +210,9 @@ type approve to send it; anything else declines it
 
 - `to: A<n> (<why that account>)` shows on the internal transfer's screens only.
 - The gate account's number shows as `{id}`, and any other account number of the login as its
-  listing label in braces, such as `{A2}`, on the screens and in a reason line. No header is
-  shown.
+  listing label in braces, such as `{A2}`, on the screens and in a reason line. The crypto API
+  raw v2 limit buy's screen and reason line show the official API account's number, in its
+  request's query, as `{API}`. No header is shown.
 - A crypto API order is signed again the moment `approve` is typed, so a slow answer doesn't
   age the timestamp Robinhood checks; its method, URL and body are those the screen shows.
 - `most it can cost` shows on a buy, apart from the crypto API stop-loss buys. On a spread it
@@ -587,6 +588,33 @@ only when no order of the run is still open and every round trip is sold back.
   - Session: none.
   - Expected answer: `crypto API stop-loss buy gfm: rested, cancel confirmed, reply <shape>;
     time in force answered: gfm`, or a refusal and its reason line.
+- crypto API raw v2 limit buy — `post_crypto_api_raw`: a v2 limit buy of the pair's
+  `min_order_size` with `time_in_force` `gtc`, sent to `/api/v2/crypto/trading/orders/` with the
+  account's `account_number` in the query, then cancelled at once through `post_crypto_api_raw`
+  on v2's cancel path.
+  - Purpose: that v2 places and cancels an order sent through the library's raw POST, with its
+    numbers as decimal strings, and that the library's order reads find an order v2 placed.
+  - Safeguard: the limit is at most half the bid (the bid with the sell spread), on the pair's
+    `quote_increment`; the crypto account's buying power covers the most it can cost. It rests
+    alone, after the section's other orders are cancelled, so it needs no buying power beyond
+    the crypto API limit buy's. Its approval screen shows the POST and its body, the account
+    number as `{API}`, and says it is cancelled at once. The order is read by id before its
+    cancel and cancelled only while `open`. It counts as still open from the approval until a
+    read finds it cancelled, failed or filled, and one found filled, or cancelled or failed with
+    a quantity filled, stops the run as a round trip unfinished, as the crypto API limit buy's
+    does. A v2 order is routed to partner exchanges and pays the account's fee-tier fee only if
+    it fills; the most it can cost leaves that fee out.
+  - Session: none.
+  - Expected answer: `crypto API raw v2 limit buy: rested, cancel confirmed, reply <shape>; time
+    in force answered: gtc`. A refusal, any 4xx but a 408 or 409, prints its reason line and
+    leaves the step's question open, so the passing tag stays where it is. A 408 or 409, a 5xx,
+    a timeout, a broken connection, or an answer that isn't JSON prints the `rejected` line and
+    the reason line, when Robinhood answered, then stops the run with `stopped at crypto API raw
+    v2 limit buy: may have been placed, <exception type>, status <n>`; an answer with no order
+    id stops it with `may have been placed, answer holds no order id`; an order answered in a
+    state other than `open` stops it with `<state> when placed`. Each leaves `still open: crypto
+    API raw v2 limit buy` or, once it bought, `round trip unfinished: crypto API raw v2 limit
+    buy`.
 - crypto API cookies — the cookies the client's jar gained during the section, whose every
   request went to `trading.robinhood.com`.
   - Purpose: whether `trading.robinhood.com` sets a cookie that the app session's requests to

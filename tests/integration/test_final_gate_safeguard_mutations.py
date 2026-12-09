@@ -375,7 +375,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "crypto_trading_api:CryptoTradingApiSection._far",
         "refusal = far_enough(side, price, quote)",
         "refusal = None",
-        (f"{NEAR}[limit 1]", f"{NEAR}[stop gtc]"),
+        (f"{NEAR}[limit 1]", f"{NEAR}[stop gtc]", f"{NEAR}[raw v2 limit]"),
     ),
     Mutation(
         "settled cash covers a buy",
@@ -392,7 +392,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "crypto_trading_api:CryptoTradingApiSection._check_buying_power",
         "covers(most, account.buying_power)",
         f"covers(most{CENT_LESS}, account.buying_power)",
-        (f"{COST}[limit 1]", f"{COST}[stop gtc]"),
+        (f"{COST}[limit 1]", f"{COST}[stop gtc]", f"{COST}[raw v2 limit]"),
     ),
     Mutation(
         "a withdrawal's settled cash",
@@ -1356,6 +1356,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "if False:",
         (
             "test_final_gate_money_paths.py::test_a_resting_order_priced_near_the_market_is_skipped_before_its_screen[limit 1]",
+            "test_final_gate_money_paths.py::test_a_resting_order_priced_near_the_market_is_skipped_before_its_screen[raw v2 limit]",
         ),
     ),
     Mutation(
@@ -2457,6 +2458,83 @@ MUTATIONS: tuple[Mutation, ...] = (
             "test_final_gate_deposit.py::test_a_default_account_deposit_recorded_against_another_account_stops_the_run",
         ),
     ),
+    Mutation(
+        "the raw v2 limit buy's cost",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "most = most_limit(price, smallest)",
+        f"most = most_limit(price, smallest){CENT_LESS}",
+        (f"{COST}[raw v2 limit]",),
+    ),
+    Mutation(
+        "a refusal of the raw v2 limit buy leaves its question open",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "refusal_answers=False,",
+        "refusal_answers=True,",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_leaves_nothing_open_and_keeps_the_tag",
+            cell("crypto API raw v2 limit buy raw v2 limit", "400"),
+        ),
+    ),
+    Mutation(
+        "the raw v2 limit buy is sent only with the account's number",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "if not number:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_limit_buy_whose_account_read_holds_no_number_skips_unsent",
+        ),
+    ),
+    Mutation(
+        "a raw v2 answer with no order id stops with the order listed",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "if order_id is None:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open[no id]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open[string]",
+        ),
+    ),
+    Mutation(
+        "a raw v2 order answered in a state other than open stops the run",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "if state != _OPEN:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[pending]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[canceled]",
+        ),
+    ),
+    Mutation(
+        "the raw v2 limit buy's screen and reason lines mask the official API account's number",
+        "crypto_trading_api:CryptoTradingApiSection._place",
+        "if masked is not None:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_the_raw_v2_limit_buy_rests_far_below_the_market_and_is_cancelled_through_the_raw_post",
+            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_leaves_nothing_open_and_keeps_the_tag",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open[500]",
+        ),
+    ),
+    Mutation(
+        "a failed request's reason line takes the account its screen was masked with",
+        "orders:OrderDesk.write_rejection",
+        "account or self.gate_account",
+        "self.gate_account",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_leaves_nothing_open_and_keeps_the_tag",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open[500]",
+        ),
+    ),
+    Mutation(
+        "a refusal's reason line takes the account its screen was masked with",
+        "run:_Run._run_step",
+        "refused.exc, refused.account)",
+        "refused.exc)",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_leaves_nothing_open_and_keeps_the_tag",
+        ),
+    ),
 )
 
 INVENTORY: Final[tuple[str, ...]] = (
@@ -2483,6 +2561,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto_trading_api:CryptoTradingApiSection._load_keys",
     "crypto_trading_api:CryptoTradingApiSection._order_states",
     "crypto_trading_api:CryptoTradingApiSection._place",
+    "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
     "crypto_trading_api:CryptoTradingApiSection._stop_loss",
     "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
     "crypto_trading_api:restamp_signed",
@@ -2530,6 +2609,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "orders:OrderDesk.round_trip",
     "orders:OrderDesk.send",
     "orders:OrderDesk.send_cancel",
+    "orders:OrderDesk.write_rejection",
     "orders:refusal_ending",
     "output:closing_lines",
     "output:stop_lines",
@@ -2544,6 +2624,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "run:_Run._confirm",
     "run:_Run._gate_account",
     "run:_Run._read_account",
+    "run:_Run._run_step",
     "run:_Run._xsp_instrument",
     "safeguards:covers",
     "safeguards:day_trade_count",
@@ -2721,7 +2802,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "orders:OrderDesk.surprise",
         "orders:OrderDesk.wait_for",
         "orders:OrderDesk.write",
-        "orders:OrderDesk.write_rejection",
         "refresh_check:RefreshSection._refresh_after_401",
         "deposit:check_deposit",
         "refresh_check:check_refresh",
@@ -2900,7 +2980,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
     ): (
         "run:_Run._closing_lines",
         "run:_Run._run_rows",
-        "run:_Run._run_step",
         "run:_Run._run_steps",
         "run:_Run._stop_report",
         "run:_Run.run",
@@ -2913,6 +2992,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "bank_link:transfer_link",
         "crypto:CryptoSection._market",
         "crypto_trading_api:CryptoTradingApiSection._market",
+        "crypto_trading_api:_raw_order",
         "option_section:OptionSection._xsp_contract",
         "run:_Run._read",
     ),

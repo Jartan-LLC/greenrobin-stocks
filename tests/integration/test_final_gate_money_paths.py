@@ -103,6 +103,7 @@ from tests.integration.final_gate_offline import (
     with_gate,
 )
 from tests.integration.test_final_gate_crypto_trading_api import (
+    ORDERS_URL,
     PLACEMENT_URL,
     OfficialApi,
     write_key_file,
@@ -116,9 +117,11 @@ pytestmark = pytest.mark.unit
 API = "https://api.robinhood.com"
 ORDER_URLS = frozenset({f"{API}/orders/", f"{API}/options/orders/", FINAL_GATE_CRYPTO_ORDERS})
 MONEY_URLS = frozenset(
-    {*ORDER_URLS, PLACEMENT_URL, FINAL_GATE_TRANSFERS, PRE_CREATE_URL, CREATE_URL}
+    {*ORDER_URLS, PLACEMENT_URL, ORDERS_URL, FINAL_GATE_TRANSFERS, PRE_CREATE_URL, CREATE_URL}
 )
-"""Every URL a POST to which places an order or moves money; a cancel's URL is none of them."""
+"""Every URL a POST to which places an order or moves money; a cancel's URL is none of them.
+
+``ORDERS_URL`` is v2's: a POST to it places an order, as the raw v2 limit buy's does."""
 PLANTED = "planted-fault-detail-q4w"
 STILL_OPEN = "still open: "
 UNFINISHED = "round trip unfinished: "
@@ -379,6 +382,7 @@ TARGETS: tuple[Target, ...] = (
         )
         for tif in ("gtc", "gfd", "gfw", "gfm")
     ),
+    api("crypto API raw v2 limit buy", "raw v2 limit", ("rested, cancel confirmed",)),
 )
 
 
@@ -980,6 +984,7 @@ COSTS: tuple[Cost, ...] = (
         )
         for tif in ("gtc", "gfd", "gfw", "gfm")
     ),
+    Cost(by_request("raw v2 limit"), Decimal(1), read=api_limit, funds=Funds.BUYING_POWER),
 )
 COST_EXEMPT: Mapping[str, str] = {
     **dict.fromkeys(
@@ -1215,7 +1220,7 @@ UNCAPPED: Mapping[str, str] = {
         "a $1 or one-share round trip: the run sheet sets no cap, cash bounds it",
     ),
     **dict.fromkeys(
-        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm"),
+        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm", "raw v2 limit"),
         "the pair's smallest order: the run sheet sets no cap, buying power bounds it",
     ),
 }
@@ -1358,7 +1363,8 @@ NEAR_MARKET: Mapping[str, Callable[[pytest.MonkeyPatch, str], None]] = {
     ),
     "crypto limit buy": crypto_priced_near,
     **dict.fromkeys(
-        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm"), crypto_api_priced_near
+        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm", "raw v2 limit"),
+        crypto_api_priced_near,
     ),
 }
 """Each request that rests at a price the tool chooses, by the price function its step calls,
