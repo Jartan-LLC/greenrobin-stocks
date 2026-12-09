@@ -662,6 +662,36 @@ def test_a_spread_requoted_above_its_cost_cap_at_the_send_is_skipped_and_nothing
         assert ran.outcome(later) == CONTROL_NOT_RESTED
 
 
+def test_the_schedule_spread_whose_leg_multiplier_rises_at_the_send_is_skipped_over_its_cap(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the $3.05 legs picked at a multiplier of 100, then read at its send at 101: $3.10
+    # held times 101 is over the $310 cap
+    scenario = final_gate_scenario()
+    handle = http.handle
+    records = {f"/options/instruments/{option_id}/" for option_id in FINAL_GATE_SPX_DEEP_IDS}
+
+    def raised(request: httpx2.Request) -> httpx2.Response:
+        answer = handle(request)
+        if request.method != "GET" or request.url.path not in records:
+            return answer
+        return httpx2.Response(200, json={**answer.json(), "trade_value_multiplier": "101.0000"})
+
+    monkeypatch.setattr(http, "handle", raised)
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    arguments = dataclasses.replace(scenario.arguments, selection=OPTION_ORDERS_ONLY)
+
+    ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    ran = Ran(setup, ended.code, ended, scenario)
+    assert ran.outcome(SCHEDULE) == "skipped, costs more than $310.00"
+    assert not ran.screened(SCHEDULE)
+    assert placed(http, SCHEDULE) == []
+
+
 def test_the_spx_steps_need_no_xsp_pick(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
