@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
+from typing import TypeVar
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request.attempt import attempt
@@ -11,6 +12,8 @@ from greenrobin_stocks._request.judge import document_result, json_result
 from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.signing import Signer
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
+
+_T = TypeVar("_T")
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,38 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     return Answer(response.status_code, value)
 
 
+def noting_outcome(routine: Routine[_T], url: str, outcome: str) -> Routine[_T]:
+    """Run a POST's routine; a failure Robinhood may have acted on carries ``outcome`` as a note.
+
+    The note goes on a ``RequestFailedError`` about ``url`` once the POST was sent, except a 4xx
+    refusal, 429 included. A failure before the connection was made, or of another request, such
+    as a session renewal the hook sends, gets none: the POST wasn't sent yet or was answered 401.
+    The note is ``outcome`` capitalised, with a full stop; the error is raised again unchanged
+    otherwise.
+
+    Args:
+        routine: The POST's routine, not yet started, so its input checks run inside this step.
+        url: The URL the routine was given, which the failure names redacted.
+        outcome: What Robinhood may have done, a lowercase clause with no full stop.
+
+    Returns:
+        What ``routine`` returns.
+
+    Raises:
+        RequestFailedError: ``routine``'s, unchanged but for the note.
+    """
+    try:
+        return (yield from routine)
+    except RequestFailedError as error:
+        refused = (
+            error.status is not None
+            and HTTPStatus.BAD_REQUEST <= error.status < HTTPStatus.INTERNAL_SERVER_ERROR
+        )
+        if error.url == redacted_url(url) and not unsent(error) and not refused:
+            error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")
+        raise
+
+
 def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, plus the outcome
     state: ClientState,
     url: str,
@@ -83,10 +118,7 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
 ) -> Routine[Answer]:
     """Send one hooked POST; a failure Robinhood may have acted on carries ``outcome`` as a note.
 
-    The note goes on any failure of this POST once sent, except a 4xx refusal. A failure
-    before the connection was made, or of a request the session hook sends, such as a
-    session renewal, gets none: the POST wasn't sent yet or was answered 401. The note is
-    ``outcome`` capitalised, with a full stop.
+    It runs through ``noting_outcome``, whose docstring says which failures get the note.
 
     Args:
         state: The client's state.
@@ -103,20 +135,13 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
         RequestFailedError: The request path's, unchanged but for the note.
         ValueError: Both ``json`` and ``data`` are given; nothing is sent.
     """
-    try:
-        return (
-            yield from exchange(
-                state, "POST", url, params=params, json=json, data=data, hooked=True
-            )
+    return (
+        yield from noting_outcome(
+            exchange(state, "POST", url, params=params, json=json, data=data, hooked=True),
+            url,
+            outcome,
         )
-    except RequestFailedError as error:
-        refused = (
-            error.status is not None
-            and HTTPStatus.BAD_REQUEST <= error.status < HTTPStatus.INTERNAL_SERVER_ERROR
-        )
-        if error.url == redacted_url(url) and not unsent(error) and not refused:
-            error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")
-        raise
+    )
 
 
 def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may pass
