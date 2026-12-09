@@ -972,8 +972,11 @@ class _Run:
         self.check_terminal(step)
         window: Armed | None = None
         try:
-            # From the typed approval on, the order may go out whatever happens next.
-            with self._gate.armed(screen, on_approve=lambda: self.mark_open(step)) as window:
+            # From the typed approval on, the order may go out whatever happens next. One
+            # approval lets one request out: a 401's resend would be a second.
+            with self._gate.armed(
+                screen, resend=False, on_approve=lambda: self.mark_open(step)
+            ) as window:
                 answer = place()
         except Declined:
             raise _StepDeclined from None

@@ -1,0 +1,487 @@
+"""Every request of the final gate that places an order or moves money, against every failure.
+
+Each cell runs one money request (``TARGETS``) through one failure (``FAULTS``): at its approval
+prompt, at its own request, at its read-back or at its cancel. A cell's expected result comes
+from those two tables alone, which restate the run sheet's rules, never from the code under
+test:
+
+1. No order or money request leaves without its own typed approval, and the request is sent at
+   most once.
+2. A request Robinhood may have taken is listed until it is settled: an order under
+   ``still open:`` or ``round trip unfinished:``, a transfer under ``money may have moved:``.
+3. A failure counts as run only when the run sheet makes it the step's answer, so the passing
+   tag can't move on it.
+4. A transfer whose money may have moved tells the owner to read the history: its line says
+   ``check the app's history``, or the closing lines name it.
+
+``FaultInjector`` sits between the approval gate and the scenario's answers, so it sees only
+requests the gate let out and answers the cell's one request with the failure. The approval
+prompt is answered by screen: the target's screen gets the cell's decline or Ctrl-C, every
+other screen the approval word.
+"""
+
+import dataclasses
+import enum
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import FullLoginRequiredError
+from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
+from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
+from tests.conftest import HttpMock
+from tests.integration.final_gate.confirmation import CONFIRMATION_OPEN
+from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.output import SCREEN_OPEN
+from tests.integration.final_gate.run import Ended, run_ended
+from tests.integration.final_gate.selection import selecting
+from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS
+from tests.integration.final_gate_offline import (
+    FINAL_GATE_BANK_LINK,
+    FINAL_GATE_CRYPTO_ORDERS,
+    FINAL_GATE_CRYPTO_QUOTE,
+    FINAL_GATE_GATE_NUMBER,
+    FINAL_GATE_SESSION_DIR,
+    FINAL_GATE_TRANSFER_ACCOUNTS,
+    FINAL_GATE_TRANSFERS,
+    FinalGateFactory,
+    FinalGateScenarioFactory,
+)
+from tests.integration.test_final_gate_crypto_trading_api import (
+    PLACEMENT_URL,
+    OfficialApi,
+    write_key_file,
+)
+
+pytestmark = pytest.mark.unit
+
+API = "https://api.robinhood.com"
+ORDER_URLS = frozenset({f"{API}/orders/", f"{API}/options/orders/", FINAL_GATE_CRYPTO_ORDERS})
+MONEY_URLS = frozenset(
+    {*ORDER_URLS, PLACEMENT_URL, FINAL_GATE_TRANSFERS, PRE_CREATE_URL, CREATE_URL}
+)
+"""Every URL a POST to which places an order or moves money; a cancel's URL is none of them."""
+PLANTED = "planted-fault-detail-q4w"
+STILL_OPEN = "still open: "
+UNFINISHED = "round trip unfinished: "
+MOVED = "money may have moved: "
+
+
+class Point(enum.Enum):
+    """Where a failure strikes the target's request."""
+
+    NONE = "none"
+    PROMPT = "at its approval prompt"
+    POST = "at its request"
+    READ = "at its first read-back"
+    CANCEL = "at its cancel"
+
+
+class Kind(enum.Enum):
+    """What the target's request does."""
+
+    ORDER = "order"
+    TRANSFER = "transfer"
+
+
+class Listing(enum.Enum):
+    """Whether a cell's request must be listed as possibly taken (rule 2), by the run sheet."""
+
+    MUST = "must"
+    MUST_NOT = "must not"
+    EITHER = "either"
+
+
+@dataclass(frozen=True)
+class Fault:
+    """One way a money request can fail, and what the run sheet says it leaves.
+
+    Attributes:
+        name: The cell's id.
+        point: Where it strikes.
+        answer: What the target's request gets in place of Robinhood's answer: a status, a raw
+            text body with its status, or an error the transport raises; ``None`` for a prompt.
+        order: Whether an order the failure strikes stays listed (``still open:``): the run
+            sheet lists an order from its approval until a 4xx, a connection never made or a
+            read takes it off, and 408 and 409 may answer a request Robinhood took.
+        transfer: Whether the transfer may have moved money, so it must be flagged (rule 4).
+        refusal: Whether Robinhood refused the request, which some steps take as their answer.
+    """
+
+    name: str
+    point: Point
+    answer: int | tuple[int, str] | type[BaseException] | None = None
+    order: Listing = Listing.MUST
+    transfer: Listing = Listing.MUST
+    refusal: bool = False
+
+
+FAULTS: tuple[Fault, ...] = (
+    Fault("none", Point.NONE, order=Listing.MUST_NOT, transfer=Listing.MUST_NOT),
+    Fault("declined", Point.PROMPT, order=Listing.MUST_NOT, transfer=Listing.MUST_NOT),
+    Fault(
+        "ctrl-c-at-prompt",
+        Point.PROMPT,
+        KeyboardInterrupt,
+        order=Listing.MUST_NOT,
+        transfer=Listing.EITHER,
+    ),
+    Fault("400", Point.POST, 400, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
+    Fault("401", Point.POST, 401, Listing.MUST, Listing.MUST_NOT),
+    Fault("408", Point.POST, 408),
+    Fault("409", Point.POST, 409),
+    Fault("429", Point.POST, 429, Listing.MUST_NOT, Listing.MUST_NOT, refusal=True),
+    Fault("500", Point.POST, 500),
+    Fault("timeout", Point.POST, httpx2.ReadTimeout),
+    Fault("never-connected", Point.POST, httpx2.ConnectError, Listing.MUST_NOT, Listing.MUST_NOT),
+    Fault("unreadable", Point.POST, (201, "<html>planted, not json</html>")),
+    Fault("lost-session", Point.POST, FullLoginRequiredError, Listing.MUST, Listing.MUST_NOT),
+    Fault("ctrl-c-at-post", Point.POST, KeyboardInterrupt),
+    Fault("read-500", Point.READ, 500),
+    Fault("read-lost-session", Point.READ, FullLoginRequiredError),
+    Fault("read-ctrl-c", Point.READ, KeyboardInterrupt),
+    Fault("cancel-500", Point.CANCEL, 500),
+    Fault("cancel-ctrl-c", Point.CANCEL, KeyboardInterrupt),
+)
+
+
+class Family(enum.Enum):
+    """The scenario a target runs in."""
+
+    ORDERS = "stock and option orders, margin at option_level_3"
+    CRYPTO = "crypto orders with a crypto account"
+    TRANSFERS = "$1 transfers, the gate account named"
+    CRYPTO_API = "official Crypto Trading API orders on made-up keys"
+
+
+@dataclass(frozen=True)
+class Target:
+    """One request that places an order or moves money.
+
+    Attributes:
+        step: Its step's name, as the step line and the approval screen show it.
+        request: Which of the step's requests: the scenario's order key, or the transfer's.
+        family: The scenario it runs in.
+        kind: Whether it is an order or a transfer.
+        answers: How the step line starts when it answers the step (rule 3), by the run sheet.
+        screen: Which of the step's approval screens asks about it, from 1.
+        points: Where it can fail: a read-back or a cancel only where it has one.
+        refusal_answers: Whether Robinhood's refusal is the step's answer, by the run sheet.
+    """
+
+    step: str
+    request: str
+    family: Family
+    kind: Kind
+    answers: tuple[str, ...]
+    screen: int = 1
+    points: frozenset[Point] = frozenset({Point.READ, Point.CANCEL})
+    refusal_answers: bool = False
+
+
+RESTED = ("rested, cancel confirmed",)
+XSP_RESTED = ("rested (state confirmed), cancel confirmed",)
+NO_CANCEL = frozenset({Point.READ})
+NEITHER = frozenset[Point]()
+
+
+def resting(name: str, answers: tuple[str, ...] = RESTED, **fields: Any) -> Target:
+    return Target(name, name, Family.ORDERS, Kind.ORDER, answers, **fields)
+
+
+def trip(step: str, family: Family = Family.ORDERS) -> tuple[Target, Target]:
+    return (
+        Target(step, f"{step} buy", family, Kind.ORDER, ("filled",), points=NO_CANCEL),
+        Target(step, f"{step} sell", family, Kind.ORDER, ("filled",), 2, points=NO_CANCEL),
+    )
+
+
+def api(name: str, request: str, answers: tuple[str, ...], **fields: Any) -> Target:
+    return Target(name, request, Family.CRYPTO_API, Kind.ORDER, answers, **fields)
+
+
+TARGETS: tuple[Target, ...] = (
+    resting("limit buy"),
+    resting("limit buy with trailing zeros", refusal_answers=True),
+    resting("limit sell"),
+    resting("stop-loss sell"),
+    resting("stop-limit buy"),
+    resting("trailing-stop sell"),
+    resting("extended-hours limit buy"),
+    resting("tax-lot limit sell"),
+    resting("equity option limit buy"),
+    *trip("penny round trip"),
+    *trip("fractional round trip"),
+    resting("XSP buy limit", ("rested (state ",), refusal_answers=True),
+    resting("XSP buy limit by contract", ("rested (state ",)),
+    resting("XSP buy limit with quantity 1.0", ("rested (state ",), refusal_answers=True),
+    resting("XSP stop-limit buy", ("rested (state ",)),
+    resting("XSP debit spread", (f"{XSP_RESTED[0]}, price kept: ",)),
+    resting("SPX debit spread on the tick", (f"{XSP_RESTED[0]}, price kept: yes",)),
+    resting(
+        "SPX debit spread off the tick",
+        (
+            f"{XSP_RESTED[0]}, price kept: yes",
+            f"{XSP_RESTED[0]}, price kept: no",
+            "placed, then rejected",
+        ),
+    ),
+    resting(
+        "SPX debit spread at $3.05",
+        (f"{XSP_RESTED[0]}, price kept: yes", f"{XSP_RESTED[0]}, price kept: no"),
+    ),
+    Target("crypto limit buy", "crypto limit buy", Family.CRYPTO, Kind.ORDER, RESTED),
+    *trip("crypto round trip", Family.CRYPTO),
+    Target(
+        "$1 deposit",
+        "deposit",
+        Family.TRANSFERS,
+        Kind.TRANSFER,
+        ("sent, account matches",),
+        points=NEITHER,
+    ),
+    Target(
+        "$1 withdrawal",
+        "withdraw",
+        Family.TRANSFERS,
+        Kind.TRANSFER,
+        ("sent, account matches",),
+        points=NO_CANCEL,
+    ),
+    Target(
+        "$1 internal transfer",
+        "pre_create",
+        Family.TRANSFERS,
+        Kind.TRANSFER,
+        ("sent, read back, state completed",),
+        points=NEITHER,
+    ),
+    Target(
+        "$1 internal transfer",
+        "create",
+        Family.TRANSFERS,
+        Kind.TRANSFER,
+        ("sent, read back, state completed",),
+        2,
+        points=NO_CANCEL,
+    ),
+    api("crypto API limit buy", "limit 1", ("resting, time in force answered: ",)),
+    api(
+        "crypto API duplicate client order id",
+        "limit 2",
+        ("rejected, ",),
+        points=NEITHER,
+        refusal_answers=True,
+    ),
+    *(
+        api(
+            f"crypto API stop-loss buy {tif}",
+            f"stop {tif}",
+            ("rested, cancel confirmed",),
+            refusal_answers=True,
+        )
+        for tif in ("gtc", "gfd", "gfw", "gfm")
+    ),
+)
+
+
+@dataclass
+class FaultInjector:
+    """Answers the target's request, or its read-back or cancel, with the cell's failure.
+
+    A money request belongs to the screen approved last: the gate asks just before it lets the
+    request out, so a resend, which no screen asks about, counts against that screen too.
+    """
+
+    target: Target
+    fault: Fault
+    handle: Callable[[httpx2.Request], httpx2.Response]
+    prompts: "Prompts | None" = None
+    money_sent: int = 0
+    target_sent: int = 0
+    order_id: str | None = None
+    struck: bool = False
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        request.read()
+        url = str(request.url).split("?", 1)[0]
+        if request.method == "POST" and url in MONEY_URLS:
+            self.money_sent += 1
+            assert self.prompts is not None
+            if self.prompts.current == (self.target.step, self.target.screen):
+                self.target_sent += 1
+                if self.fault.point is Point.POST:
+                    return self._strike(request)
+                answered = self.handle(request)
+                self.order_id = _id_of(answered)
+                return answered
+        elif self.target_sent and not self.struck and self._strikes_after(request, url):
+            return self._strike(request)
+        return self.handle(request)
+
+    def _strikes_after(self, request: httpx2.Request, url: str) -> bool:
+        if self.fault.point is Point.READ and request.method == "GET":
+            if self.target.request == "withdraw":
+                return url.startswith(FINAL_GATE_TRANSFERS)
+            if self.target.request == "create":
+                return url.startswith(UNIFIED_TRANSFERS_URL)
+            return self.order_id is not None and self.order_id in url
+        return (
+            self.fault.point is Point.CANCEL
+            and request.method == "POST"
+            and self.order_id is not None
+            and self.order_id in url
+            and url.endswith("/cancel/")
+        )
+
+    def _strike(self, request: httpx2.Request) -> httpx2.Response:
+        self.struck = True
+        answer = self.fault.answer
+        if isinstance(answer, int):
+            return httpx2.Response(answer, json={"detail": PLANTED}, request=request)
+        if isinstance(answer, tuple):
+            return httpx2.Response(answer[0], text=answer[1], request=request)
+        assert answer is not None
+        if issubclass(answer, httpx2.TransportError):
+            raise answer("planted", request=request)
+        raise answer()
+
+
+def _id_of(response: httpx2.Response) -> str | None:
+    try:
+        found = response.json()
+    except ValueError:
+        return None
+    return found.get("id") if isinstance(found, dict) else None  # pyright: ignore[reportUnknownMemberType,reportUnknownVariableType]
+
+
+@dataclass
+class Prompts:
+    """Answers each approval prompt: the target's screen by the cell, every other one approved."""
+
+    target: Target
+    fault: Fault
+    out: Callable[[], str]
+    approvals: int = 0
+    shown: dict[str, int] = field(default_factory=dict[str, int])
+    current: tuple[str, int] | None = None
+    """The step and the ordinal of the screen asked last."""
+
+    def readline(self, _size: int = -1) -> str:
+        lines = self.out().splitlines()
+        opened = [i for i, line in enumerate(lines) if line in {SCREEN_OPEN, CONFIRMATION_OPEN}]
+        if not opened or lines[opened[-1]] == CONFIRMATION_OPEN:
+            return f"{APPROVAL_WORD}\n"
+        step = next(line for line in lines[opened[-1] :] if line.startswith("step: "))
+        name = step.removeprefix("step: ")
+        self.shown[name] = self.shown.get(name, 0) + 1
+        self.current = (name, self.shown[name])
+        here = self.current == (self.target.step, self.target.screen)
+        if here and self.fault.point is Point.PROMPT:
+            if self.fault.answer is KeyboardInterrupt:
+                raise KeyboardInterrupt
+            return "no\n"
+        self.approvals += 1
+        return f"{APPROVAL_WORD}\n"
+
+
+@dataclass(frozen=True)
+class Cell:
+    """One cell's run: what it printed and sent, and how it ended."""
+
+    lines: list[str]
+    ended: Ended | None
+    injector: FaultInjector
+    prompts: Prompts
+
+    def listed(self, prefix: str) -> list[str]:
+        return [
+            name
+            for line in self.lines
+            if line.startswith(prefix)
+            for name in line.removeprefix(prefix).split(", ")
+        ]
+
+    def outcome(self, step: str) -> str | None:
+        found = [line for line in self.lines if line.startswith(f"{step}: ")]
+        return found[-1].removeprefix(f"{step}: ") if found else None
+
+
+def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
+    target: Target,
+    fault: Fault,
+    *,
+    setup_factory: FinalGateFactory,
+    scenario_factory: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> Cell:
+    step = next(step for step in STEPS if step.name == target.step)
+    if target.family is Family.CRYPTO:
+        scenario = scenario_factory(crypto_account=True, crypto_quote=FINAL_GATE_CRYPTO_QUOTE)
+    elif target.family is Family.TRANSFERS:
+        scenario = scenario_factory(
+            accounts=FINAL_GATE_TRANSFER_ACCOUNTS,
+            named_account=FINAL_GATE_GATE_NUMBER,
+            bank_links=[FINAL_GATE_BANK_LINK],
+        )
+    else:
+        scenario = scenario_factory()
+    if target.family is Family.CRYPTO_API:
+        write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+        OfficialApi(http).install(monkeypatch)
+    injector = FaultInjector(target, fault, http.handle)
+    monkeypatch.setattr(http, "handle", injector)
+    setup = setup_factory()
+    prompts = Prompts(target, fault, setup.stdout.getvalue)
+    injector.prompts = prompts
+    monkeypatch.setattr(setup.stdin, "readline", prompts.readline)
+    selection = selecting({GATE_SECTIONS[step.section]}, "--only")
+    arguments = dataclasses.replace(scenario.arguments, selection=selection)
+    try:
+        ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+    except KeyboardInterrupt:
+        ended = None
+    return Cell(setup.stdout.getvalue().splitlines(), ended, injector, prompts)
+
+
+CELLS = [
+    pytest.param(target, fault, id=f"{target.step} {target.request} | {fault.name}")
+    for target in TARGETS
+    for fault in FAULTS
+    if fault.point in {Point.NONE, Point.PROMPT, Point.POST} or fault.point in target.points
+]
+
+
+def check_approval(cell: Cell, target: Target, fault: Fault) -> None:
+    """Rule 1: the target's request leaves on its own approval, at most once."""
+    assert cell.injector.target_sent == (0 if fault.point is Point.PROMPT else 1)
+    assert cell.injector.money_sent <= cell.prompts.approvals
+
+
+@pytest.mark.parametrize(("target", "fault"), CELLS)
+def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0917 -- fixtures and the cell
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    target: Target,
+    fault: Fault,
+) -> None:
+    cell = run_cell(
+        target,
+        fault,
+        setup_factory=final_gate_setup,
+        scenario_factory=final_gate_scenario,
+        http=http,
+        monkeypatch=monkeypatch,
+        tmp_path=tmp_path,
+    )
+
+    check_approval(cell, target, fault)
