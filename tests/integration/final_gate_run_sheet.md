@@ -396,8 +396,10 @@ only when no order of the run is still open and every round trip is sold back.
     account the second part reads `skipped, fewer than two accounts`.
 - equity option limit buy — one contract of `--option-id`, a buy limit far below the market.
   - Purpose: the one resting option limit order.
-  - Safeguard: the limit is at most half the bid, on the contract's tick; settled cash covers
-    the limit times the multiplier (100 when Robinhood reports none); cancelled at once.
+  - Safeguard: the limit is at most half the bid, on the contract's tick; the limit times the
+    multiplier (100 when Robinhood reports none), from quotes read again just before the order,
+    is at most $100 (`COST_CAP`), else `skipped, costs more than $100`, and settled cash covers
+    it; cancelled at once. Each XSP order checks its cost the same way.
   - Session: regular hours.
   - Expected answer: `equity option limit buy: rested, cancel confirmed`; without a bid,
     `skipped, no quote`, and with half the bid under the smallest tick,
@@ -793,8 +795,8 @@ only when no order of the run is still open and every round trip is sold back.
   - Purpose: an option stop-limit order, both prices on the option's tick. The buy side needs
     no held option.
   - Safeguard: the stop is at least one and a half times the ask and at least 5 ticks above
-    it, ceiled to the contract's tick, so it can't trigger; settled cash covers the limit
-    times the multiplier; cancelled at once.
+    it, ceiled to the contract's tick, so it can't trigger; the limit times the multiplier is
+    at most $100 (`COST_CAP`), and settled cash covers it; cancelled at once.
   - Session: regular hours.
   - Expected answer: `XSP stop-limit buy: rested (state <word>), cancel confirmed`. A rejection
     stops the run.

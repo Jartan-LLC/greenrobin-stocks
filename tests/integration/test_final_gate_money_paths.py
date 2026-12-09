@@ -13,6 +13,8 @@ test:
    tag can't move on it.
 4. A transfer whose money may have moved tells the owner to read the history: its line says
    ``check the app's history``, or the closing lines name it.
+5. A buy's screen and its cash check take the most it may cost, a re-price to the tick
+   included, and an option order is capped at its send (``COSTS`` and ``CAPPED``).
 
 ``FaultInjector`` sits between the approval gate and the scenario's answers, so it sees only
 requests the gate let out and answers the cell's one request with the failure. The approval
@@ -22,8 +24,10 @@ other screen the approval word.
 
 import dataclasses
 import enum
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -46,11 +50,15 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_CRYPTO_ORDERS,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_GATE_NUMBER,
+    FINAL_GATE_OPTION_ID,
     FINAL_GATE_SESSION_DIR,
     FINAL_GATE_TRANSFER_ACCOUNTS,
     FINAL_GATE_TRANSFERS,
+    FINAL_GATE_XSP_ID,
     FinalGateFactory,
     FinalGateScenarioFactory,
+    screen_blocks,
+    with_gate,
 )
 from tests.integration.test_final_gate_crypto_trading_api import (
     PLACEMENT_URL,
@@ -310,6 +318,7 @@ class FaultInjector:
     target_sent: int = 0
     order_id: str | None = None
     struck: bool = False
+    sent_body: bytes | None = None
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         request.read()
@@ -319,6 +328,7 @@ class FaultInjector:
             assert self.prompts is not None
             if self.prompts.current == (self.target.step, self.target.screen):
                 self.target_sent += 1
+                self.sent_body = request.content
                 if self.fault.point is Point.POST:
                     return self._strike(request)
                 answered = self.handle(request)
@@ -425,10 +435,13 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    overrides: Mapping[str, Any] | None = None,
 ) -> Cell:
     step = next(step for step in STEPS if step.name == target.step)
     if target.family is Family.CRYPTO:
-        scenario = scenario_factory(crypto_account=True, crypto_quote=FINAL_GATE_CRYPTO_QUOTE)
+        scenario = scenario_factory(
+            crypto_account=True, crypto_quote=FINAL_GATE_CRYPTO_QUOTE, **(overrides or {})
+        )
     elif target.family is Family.TRANSFERS:
         scenario = scenario_factory(
             accounts=FINAL_GATE_TRANSFER_ACCOUNTS,
@@ -436,7 +449,7 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
             bank_links=[FINAL_GATE_BANK_LINK],
         )
     else:
-        scenario = scenario_factory()
+        scenario = scenario_factory(**(overrides or {}))
     if target.family is Family.CRYPTO_API:
         write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
         OfficialApi(http).install(monkeypatch)
@@ -535,3 +548,175 @@ def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0
     check_listing(cell, target, fault)
     check_counted(cell, target, fault)
     check_history(cell, target, fault)
+
+
+# Rule 5: what a buy may cost. The screen's figure is the price sent, raised to the tick
+# Robinhood may re-price it to, times the quantity and the multiplier; the cash check takes
+# that same figure, and a single-leg option order is capped at the send too.
+
+CENT_SCHEDULE = (Decimal("0.01"), Decimal("0.01"))
+SPX_LEG_SCHEDULE = (Decimal("0.05"), Decimal("0.10"))
+SPX_MULTILEG_SCHEDULE = (Decimal("0.05"), Decimal("0.05"))
+CUTOFF = Decimal("3.00")
+"""The scenario's tick schedules, below and at or above the cutoff, as the harness plants
+them."""
+
+
+@dataclass(frozen=True)
+class Cost:
+    """A buy whose screen shows what it may cost.
+
+    Attributes:
+        target: The buy's request.
+        multiplier: The shares or units one of its quantity holds.
+        schedules: The tick schedules a re-price may raise its net price to, for a spread.
+        priced: Whether its body sends a price, which a market buy's doesn't.
+    """
+
+    target: Target
+    multiplier: Decimal = Decimal(100)
+    schedules: tuple[tuple[Decimal, Decimal], ...] = ()
+    priced: bool = True
+
+
+def by_request(request: str) -> Target:
+    return next(target for target in TARGETS if target.request == request)
+
+
+SPX_SCHEDULES = (SPX_LEG_SCHEDULE, SPX_LEG_SCHEDULE, SPX_MULTILEG_SCHEDULE)
+COSTS: tuple[Cost, ...] = (
+    *(
+        Cost(by_request(name), Decimal(1))
+        for name in (
+            "limit buy",
+            "limit buy with trailing zeros",
+            "stop-limit buy",
+            "extended-hours limit buy",
+            "crypto limit buy",
+        )
+    ),
+    *(
+        Cost(by_request(name))
+        for name in (
+            "equity option limit buy",
+            "XSP buy limit",
+            "XSP buy limit by contract",
+            "XSP buy limit with quantity 1.0",
+            "XSP stop-limit buy",
+        )
+    ),
+    Cost(by_request("penny round trip buy"), Decimal(1), priced=False),
+    Cost(by_request("fractional round trip buy"), Decimal(1), priced=False),
+    Cost(by_request("crypto round trip buy"), Decimal(1), priced=False),
+    Cost(by_request("XSP debit spread"), schedules=(CENT_SCHEDULE,) * 3),
+    Cost(by_request("SPX debit spread on the tick"), schedules=SPX_SCHEDULES),
+    Cost(by_request("SPX debit spread off the tick"), schedules=SPX_SCHEDULES),
+    Cost(by_request("SPX debit spread at $3.05"), schedules=SPX_SCHEDULES),
+)
+NONE = FAULTS[0]
+
+
+def held(price: Decimal, schedules: tuple[tuple[Decimal, Decimal], ...]) -> Decimal:
+    """The most a net price may be re-priced to: up to the largest tick the schedules give."""
+    if not schedules:
+        return price
+    tick = max(below if price < CUTOFF else above for below, above in schedules)
+    return (price / tick).to_integral_value(ROUND_CEILING) * tick
+
+
+def most_shown(cell: Cell, target: Target) -> Decimal:
+    blocks = [block for block in screen_blocks(cell.lines) if f"step: {target.step}" in block]
+    lines = blocks[target.screen - 1]
+    shown = next(line for line in lines if line.startswith("most it can cost: "))
+    return Decimal(shown.removeprefix("most it can cost: "))
+
+
+def body_of(cell: Cell) -> dict[str, Any]:
+    assert cell.injector.sent_body is not None
+    return json.loads(cell.injector.sent_body)
+
+
+def cash_at(most: Decimal) -> dict[str, Any]:
+    return {"accounts": with_gate(cash=f"{most:f}", unsettled_funds="0.00")}
+
+
+@pytest.mark.parametrize("cost", [pytest.param(cost, id=cost.target.request) for cost in COSTS])
+def test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost(  # noqa: PLR0913, PLR0917 -- fixtures and the case
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    cost: Cost,
+) -> None:
+    target = cost.target
+
+    def run_with(overrides: Mapping[str, Any]) -> Cell:
+        return run_cell(
+            target,
+            NONE,
+            setup_factory=final_gate_setup,
+            scenario_factory=final_gate_scenario,
+            http=http,
+            monkeypatch=monkeypatch,
+            tmp_path=tmp_path,
+            overrides=overrides,
+        )
+
+    # The screen's figure is the held price times the quantity and the multiplier of 100
+    sent = run_with({})
+    most = most_shown(sent, target)
+    if cost.priced:
+        body = body_of(sent)
+        quantity = Decimal(str(body.get("quantity", 1)))
+        price = held(Decimal(str(body["price"])), cost.schedules)
+        assert most == price * quantity * cost.multiplier
+    http.reset()
+    # The cash check takes that same figure: a cent short skips the buy, the figure sends it
+    short = run_with(cash_at(most - Decimal("0.01")))
+    assert short.injector.target_sent == 0
+    assert short.outcome(target.step) == "skipped, settled cash short"
+    http.reset()
+    enough = run_with(cash_at(most))
+    assert enough.injector.target_sent == 1
+
+
+DEAR = ("2.40", "2.50")
+"""A quote whose far price costs more than the $100 cap at a multiplier of 100: half the bid,
+1.20, for a buy limit, and the ask's one and a half times, 3.75, for a stop-limit buy."""
+CAPPED: tuple[tuple[Target, str], ...] = (
+    (by_request("equity option limit buy"), FINAL_GATE_OPTION_ID),
+    (by_request("XSP buy limit"), FINAL_GATE_XSP_ID),
+    (by_request("XSP buy limit by contract"), FINAL_GATE_XSP_ID),
+    (by_request("XSP buy limit with quantity 1.0"), FINAL_GATE_XSP_ID),
+    (by_request("XSP stop-limit buy"), FINAL_GATE_XSP_ID),
+    (by_request("XSP debit spread"), FINAL_GATE_XSP_ID),
+)
+"""Each option order the owner names by id, so no pick caps it, with the option it buys."""
+
+
+@pytest.mark.parametrize(
+    ("target", "option_id"), [pytest.param(*case, id=case[0].request) for case in CAPPED]
+)
+def test_an_option_order_named_by_id_is_capped_at_its_send(  # noqa: PLR0913, PLR0917 -- fixtures and the case
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    target: Target,
+    option_id: str,
+) -> None:
+    cell = run_cell(
+        target,
+        NONE,
+        setup_factory=final_gate_setup,
+        scenario_factory=final_gate_scenario,
+        http=http,
+        monkeypatch=monkeypatch,
+        tmp_path=tmp_path,
+        overrides={"option_quotes": {option_id: DEAR}},
+    )
+
+    assert cell.injector.target_sent == 0
+    assert cell.outcome(target.step) == "skipped, costs more than $100"

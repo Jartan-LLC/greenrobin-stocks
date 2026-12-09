@@ -93,9 +93,11 @@ from tests.integration.final_gate.output import (
     stop_lines,
 )
 from tests.integration.final_gate.picks import (
+    COST_CAP,
     DEFAULT_CRYPTO_PAIR,
     DEFAULT_STOCK,
     NOT_PICKED,
+    OVER_CAP,
     PAIR_WHY,
     STOCK_WHY,
     XSP_SYMBOL,
@@ -1419,6 +1421,9 @@ class _Run:
             raise _Skip(price)
         self.check_far(side, price, quote)
         most = most_option(price, _ONE, instrument.trade_value_multiplier)
+        # An option named by id was never picked, and a picked one's quote may have moved.
+        if most > COST_CAP:
+            raise _Skip(OVER_CAP.format(cap=COST_CAP))
         self.check_cash(most)
         return price, most
 
