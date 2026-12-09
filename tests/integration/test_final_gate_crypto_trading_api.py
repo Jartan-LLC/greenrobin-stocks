@@ -122,6 +122,7 @@ class OfficialApi:
         default_factory=dict[str, FinalGateRefusal]
     )
     cookie: str | None = None
+    buying_power: str = "100.00"
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
     orders: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
@@ -162,7 +163,7 @@ class OfficialApi:
         elif method == "GET" and url == BID_ASK_URL:
             self._reply(request, json={"results": [bid_ask()]})
         elif method == "GET" and url == ACCOUNT_URL:
-            self._reply(request, json=account())
+            self._reply(request, json=account(self.buying_power))
         elif method == "GET" and request.url.params.get("account_number") != ACCOUNT_NUMBER:
             self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
         elif method == "GET" and url == ORDERS_URL:
@@ -262,11 +263,11 @@ def bid_ask() -> dict[str, Any]:
     }
 
 
-def account() -> dict[str, Any]:
+def account(buying_power: str = "100.00") -> dict[str, Any]:
     return {
         "account_number": ACCOUNT_NUMBER,
         "status": "active",
-        "buying_power": "100.00",
+        "buying_power": buying_power,
         "buying_power_currency": "USD",
     }
 

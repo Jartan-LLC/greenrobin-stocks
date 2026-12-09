@@ -15,8 +15,10 @@ test:
    tag can't move on it.
 4. A transfer whose money may have moved tells the owner to read the history: its line says
    ``check the app's history``, or the closing lines name it.
-5. A buy's screen and its cash check take the most it may cost, a re-price to the tick
-   included, and an option order is capped at its send (``COSTS`` and ``CAPPED``).
+5. A buy's screen, when it shows one, and its settled-cash or buying-power check take the most
+   it may cost, a re-price to the tick included (``COSTS``, which every money request joins or
+   is reviewed out of on ``COST_EXEMPT``), and an option order named by id is capped at its
+   send (``CAPPED``). The spreads' send-time caps are pinned in ``test_final_gate_spreads.py``.
 
 Every step of the table is a target or on ``NO_MONEY``, the reviewed list of steps that move no
 money. Each target step's control cell shows exactly as many screens as it has targets, and
@@ -49,7 +51,7 @@ from dataclasses import KW_ONLY, dataclass, field
 from decimal import ROUND_CEILING, Decimal
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx2
 import pytest
@@ -518,6 +520,22 @@ class Cell:
         return found[-1].removeprefix(f"{step}: ") if found else None
 
 
+def scenario_handle(http: HttpMock) -> Callable[[httpx2.Request], httpx2.Response]:
+    """The scenario's own answers, under any injector or stand-in an earlier cell put on top."""
+    handle = http.handle
+    while True:
+        if isinstance(handle, FaultInjector):
+            handle = handle.handle
+            continue
+        owner = getattr(handle, "__self__", None)
+        if isinstance(owner, OfficialApi):
+            handle = cast("Callable[[httpx2.Request], httpx2.Response]", owner._handle)
+        elif isinstance(owner, WatchlistServer):
+            handle = cast("Callable[[httpx2.Request], httpx2.Response]", owner.handle)
+        else:
+            return handle
+
+
 def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     target: Target,
     fault: Fault,
@@ -530,6 +548,8 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     overrides: Mapping[str, Any] | None = None,
 ) -> Cell:
     step = next(step for step in STEPS if step.name == target.step)
+    overrides = dict(overrides or {})
+    buying_power = overrides.pop(BUYING_POWER, None)
     if target.family is Family.CRYPTO:
         scenario = scenario_factory(
             crypto_account=True, crypto_quote=FINAL_GATE_CRYPTO_QUOTE, **(overrides or {})
@@ -542,17 +562,20 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
         )
     else:
         scenario = scenario_factory(**(overrides or {}))
+    # A cell run after another in the same test answers on the scenario's own answers, not on
+    # the last cell's injector and stand-ins
+    monkeypatch.setattr(http, "handle", scenario_handle(http))
     if target.family is Family.CRYPTO_API:
         write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
-        OfficialApi(http).install(monkeypatch)
+        api = (
+            OfficialApi(http)
+            if buying_power is None
+            else OfficialApi(http, buying_power=buying_power)
+        )
+        api.install(monkeypatch)
     if target.family is Family.WATCHLISTS:
         WatchlistServer(http).install(monkeypatch)
-    # A cell run after another in the same test wraps the scenario's answers, not the last cell's
-    # injector
-    handle = http.handle
-    while isinstance(handle, FaultInjector):
-        handle = handle.handle
-    injector = FaultInjector(target, fault, handle)
+    injector = FaultInjector(target, fault, http.handle)
     monkeypatch.setattr(http, "handle", injector)
     setup = setup_factory()
     prompts = Prompts(target, fault, setup.stdout.getvalue)
@@ -695,9 +718,10 @@ def test_a_money_request_keeps_every_rule_whatever_fails(  # noqa: PLR0913, PLR0
     check_interrupted(cell, target, fault)
 
 
-# Rule 5: what a buy may cost. The screen's figure is the price sent, raised to the tick
-# Robinhood may re-price it to, times the quantity and the multiplier; the cash check takes
-# that same figure, and a single-leg option order is capped at the send too.
+# Rule 5: what a buy may cost. The figure is the price sent, raised to the tick Robinhood may
+# re-price it to, times the quantity and the multiplier; the screen shows it, when it shows a
+# cost, and the settled-cash or buying-power check takes that same figure. A single-leg option
+# order named by id is capped at the send too.
 
 CENT_SCHEDULE = (Decimal("0.01"), Decimal("0.01"))
 SPX_LEG_SCHEDULE = (Decimal("0.05"), Decimal("0.10"))
@@ -707,21 +731,53 @@ CUTOFF = Decimal("3.00")
 them."""
 
 
+class Funds(enum.Enum):
+    """What a buy's cost is checked against, and the words its skip gives when it falls short."""
+
+    SETTLED_CASH = "settled cash short"
+    BUYING_POWER = "crypto buying power short"
+    """The official API account's buying power, which its buys spend."""
+
+
+def price_and_quantity(body: Mapping[str, Any]) -> tuple[Decimal, Decimal]:
+    """The price and quantity a private API order's body sends."""
+    return Decimal(str(body["price"])), Decimal(str(body.get("quantity", 1)))
+
+
+def api_limit(body: Mapping[str, Any]) -> tuple[Decimal, Decimal]:
+    """The limit price and quantity an official API limit buy sends."""
+    config = body["limit_order_config"]
+    return Decimal(config["limit_price"]), Decimal(config["asset_quantity"])
+
+
+def api_stop(body: Mapping[str, Any]) -> tuple[Decimal, Decimal]:
+    """The stop price and quantity an official API stop-loss buy sends: once triggered it is a
+    market buy no price caps, so the sheet checks its buying power at the stop."""
+    config = body["stop_loss_order_config"]
+    return Decimal(config["stop_price"]), Decimal(config["asset_quantity"])
+
+
 @dataclass(frozen=True)
 class Cost:
-    """A buy whose screen shows what it may cost.
+    """A buy, and what it may cost.
 
     Attributes:
         target: The buy's request.
         multiplier: The shares or units one of its quantity holds.
         schedules: The tick schedules a re-price may raise its net price to, for a spread.
         priced: Whether its body sends a price, which a market buy's doesn't.
+        shown: Whether its screen shows what it may cost; a stop-loss buy's doesn't.
+        read: The price and quantity its body sends.
+        funds: What its cost is checked against.
     """
 
     target: Target
     multiplier: Decimal = Decimal(100)
     schedules: tuple[tuple[Decimal, Decimal], ...] = ()
     priced: bool = True
+    shown: bool = True
+    read: Callable[[Mapping[str, Any]], tuple[Decimal, Decimal]] = price_and_quantity
+    funds: Funds = Funds.SETTLED_CASH
 
 
 def by_request(request: str) -> Target:
@@ -757,7 +813,46 @@ COSTS: tuple[Cost, ...] = (
     Cost(by_request("SPX debit spread on the tick"), schedules=SPX_SCHEDULES),
     Cost(by_request("SPX debit spread off the tick"), schedules=SPX_SCHEDULES),
     Cost(by_request("SPX debit spread at $3.05"), schedules=SPX_SCHEDULES),
+    Cost(by_request("limit 1"), Decimal(1), read=api_limit, funds=Funds.BUYING_POWER),
+    *(
+        Cost(
+            by_request(f"stop {tif}"),
+            Decimal(1),
+            shown=False,
+            read=api_stop,
+            funds=Funds.BUYING_POWER,
+        )
+        for tif in ("gtc", "gfd", "gfw", "gfm")
+    ),
 )
+COST_EXEMPT: Mapping[str, str] = {
+    **dict.fromkeys(
+        (
+            "limit sell",
+            "stop-loss sell",
+            "trailing-stop sell",
+            "tax-lot limit sell",
+            "penny round trip sell",
+            "fractional round trip sell",
+            "crypto round trip sell",
+        ),
+        "a sell spends nothing",
+    ),
+    "limit 2": (
+        "sends the resting limit buy's order again, its client order id reused, to see it refused;"
+        " the limit buy's buying-power check, just before, is for that order"
+    ),
+    "deposit": "brings $1 in from the bank: nothing of the account's is spent",
+    "withdraw": (
+        "its $1 against cash available for withdrawal and settled cash is pinned in "
+        "test_final_gate_withdrawal.py"
+    ),
+    "pre_create": "sends no money: the transfer's create does",
+    "create": "its $1 against settled cash is pinned in test_final_gate_internal_transfer.py",
+}
+"""Each money request with no cost row, with why: reviewed, so a new buy needs its row."""
+BUYING_POWER = "buying_power"
+"""The scenario override that sets the official API account's buying power."""
 NONE = FAULTS[0]
 
 
@@ -781,8 +876,18 @@ def body_of(cell: Cell) -> dict[str, Any]:
     return json.loads(cell.injector.sent_body)
 
 
-def cash_at(most: Decimal) -> dict[str, Any]:
+def funds_at(funds: Funds, most: Decimal) -> dict[str, Any]:
+    """The scenario overrides that leave exactly ``most`` of ``funds``."""
+    if funds is Funds.BUYING_POWER:
+        return {BUYING_POWER: f"{most:f}"}
     return {"accounts": with_gate(cash=f"{most:f}", unsettled_funds="0.00")}
+
+
+def test_every_buy_has_a_cost_row_or_a_reviewed_reason() -> None:
+    rows = {cost.target.request for cost in COSTS}
+
+    assert {target.request for target in TARGETS} - rows == set(COST_EXEMPT)
+    assert rows.isdisjoint(COST_EXEMPT)
 
 
 @pytest.mark.parametrize("cost", [pytest.param(cost, id=cost.target.request) for cost in COSTS])
@@ -808,21 +913,23 @@ def test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost(  # no
             overrides=overrides,
         )
 
-    # The screen's figure is the held price times the quantity and the multiplier of 100
+    # The most it may cost is the held price times the quantity and the multiplier, which its
+    # screen shows when it shows one
     sent = run_with({})
-    most = most_shown(sent, target)
     if cost.priced:
-        body = body_of(sent)
-        quantity = Decimal(str(body.get("quantity", 1)))
-        price = held(Decimal(str(body["price"])), cost.schedules)
-        assert most == price * quantity * cost.multiplier
+        price, quantity = cost.read(body_of(sent))
+        most = held(price, cost.schedules) * quantity * cost.multiplier
+        if cost.shown:
+            assert most_shown(sent, target) == most
+    else:
+        most = most_shown(sent, target)
     http.reset()
-    # The cash check takes that same figure: a cent short skips the buy, the figure sends it
-    short = run_with(cash_at(most - Decimal("0.01")))
+    # Its funds check takes that same figure: a cent short skips the buy, the figure sends it
+    short = run_with(funds_at(cost.funds, most - Decimal("0.01")))
     assert short.injector.target_sent == 0
-    assert short.outcome(target.step) == "skipped, settled cash short"
+    assert short.outcome(target.step) == f"skipped, {cost.funds.value}"
     http.reset()
-    enough = run_with(cash_at(most))
+    enough = run_with(funds_at(cost.funds, most))
     assert enough.injector.target_sent == 1
 
 
