@@ -468,10 +468,11 @@ only when no order of the run is still open and every round trip is sold back.
   - Safeguard: the limit is at most half the bid (the bid with the sell spread), on the pair's
     `quote_increment`; the crypto account's buying power covers the most it can cost; its
     approval screen shows the POST and its body, and says the order rests until the `crypto
-    API cancel` step cancels it. The order counts as still open from the approval until the
-    cancel reads it back cancelled. One answered or read back filled stops the run as a round
-    trip unfinished, to sell back; partly filled, it is listed both ways; and one its cancel
-    reads back cancelled with a quantity filled stops the run as a round trip unfinished.
+    API cancel` step cancels it. The order counts as still open from the approval until a read
+    finds it cancelled, failed or filled. One answered or read back filled stops the run as a
+    round trip unfinished, to sell back; partly filled, it is listed both ways; and one read
+    back cancelled or failed with a quantity filled, its own cancel's read included, stops the
+    run as a round trip unfinished.
   - Session: none.
   - Expected answer: `crypto API limit buy: resting, time in force answered: <word>` (`none`
     when the answer gives none). A refusal prints its reason line and leaves the step's

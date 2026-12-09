@@ -105,6 +105,8 @@ _CANCELLED: Final = "canceled"
 _FILLED: Final = "filled"
 _BOUGHT: Final = frozenset({_FILLED, "partially_filled"})
 """The states in which the order bought crypto, a round trip to sell back."""
+_ENDED: Final = frozenset({_CANCELLED, _FILLED, "failed"})
+"""The states in which the order is no longer open, as the library lists them."""
 
 _T = TypeVar("_T")
 _CookieKey = tuple[str, str, str]
@@ -511,14 +513,19 @@ class CryptoTradingApiSection:
     def _check_open(self, step: Step, order: CryptoApiOrder) -> None:
         state = order.state or "no state"
         if state != _OPEN:
-            self._stop_on_state(step, step, state, f"{state} when placed")
+            self._stop_on_state(step, step, order, f"{state} when placed")
 
-    def _stop_on_state(self, step: Step, opened: Step, state: str, cause: str) -> NoReturn:
-        """Stop the run at ``step``; an order ``opened`` placed that bought is a round trip
-        unfinished, and one wholly filled is no longer open."""
-        if state in _BOUGHT:
+    def _stop_on_state(
+        self, step: Step, opened: Step, order: CryptoApiOrder, cause: str
+    ) -> NoReturn:
+        """Stop the run at ``step``; ``order``, the one ``opened`` placed, is a round trip
+        unfinished once it bought any, and off the still-open list once it ended."""
+        state = order.state
+        # An order cancelled or failed may have filled in part first: what filled was bought.
+        filled = order.filled_asset_quantity
+        if state in _BOUGHT or (filled is not None and filled > 0):
             self._run.ledger.unfinished.add(opened.name)
-        if state == _FILLED:
+        if state in _ENDED:
             self._run.ledger.still_open.remove(opened.name)
         self._run.stop(step, cause)
 
@@ -536,9 +543,10 @@ class CryptoTradingApiSection:
         A failure stops the run at ``step``, ``opened`` still listed open, or as a round trip
         unfinished once it bought.
         """
-        state = self._state_of(step, order_id)
+        before = self._read(step, order_id)
+        state = before.state or "no state"
         if state != _OPEN:
-            self._stop_on_state(step, opened, state, f"{state} before its cancel")
+            self._stop_on_state(step, opened, before, f"{state} before its cancel")
         replies: list[httpx2.Response] = []
 
         def cancel() -> None:
@@ -556,16 +564,12 @@ class CryptoTradingApiSection:
             order = self._read(step, order_id)
         state = order.state or "no state"
         if state != _CANCELLED:
-            self._stop_on_state(step, opened, state, f"{state} after its cancel")
-        # A cancel ends an order that may have filled in part first: what filled was bought.
+            self._stop_on_state(step, opened, order, f"{state} after its cancel")
         filled = order.filled_asset_quantity
         if filled is not None and filled > 0:
-            self._stop_on_state(step, opened, _FILLED, f"{_CANCELLED} after a partial fill")
+            self._stop_on_state(step, opened, order, f"{_CANCELLED} after a partial fill")
         self._run.ledger.still_open.remove(opened.name)
         return shape
-
-    def _state_of(self, step: Step, order_id: str) -> str:
-        return self._read(step, order_id).state or "no state"
 
     def _read(self, step: Step, order_id: str) -> CryptoApiOrder:
         return attempt(

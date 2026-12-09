@@ -1147,13 +1147,28 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "a filled official API order is a round trip unfinished",
         "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
-        "if state in _BOUGHT:",
+        "if state in _BOUGHT or (filled is not None and filled > 0):",
         "if False:",
         (
             "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
             "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[partially-filled]",
             "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_after_its_cancel_stops_at_the_cancel",
             "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished",
+            "test_final_gate_crypto_trading_api.py::test_a_cancelled_order_that_part_filled_stops_as_a_round_trip_unfinished",
+            "test_final_gate_crypto_trading_api.py::test_an_order_robinhood_cancelled_after_a_part_fill_stops_as_a_round_trip_unfinished",
+        ),
+    ),
+    Mutation(
+        "an official API order Robinhood ended is off the still-open list",
+        "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
+        "if state in _ENDED:",
+        "if state == _FILLED:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[canceled]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[failed]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_robinhood_ended_before_its_cancel_stops_with_nothing_left_open[canceled]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_robinhood_ended_before_its_cancel_stops_with_nothing_left_open[failed]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_robinhood_cancelled_after_a_part_fill_stops_as_a_round_trip_unfinished",
         ),
     ),
     Mutation(
@@ -1453,6 +1468,7 @@ MUTATIONS: tuple[Mutation, ...] = (
             "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
             "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_after_its_cancel_stops_at_the_cancel",
             "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished",
+            "test_final_gate_crypto_trading_api.py::test_an_order_robinhood_cancelled_after_a_part_fill_stops_as_a_round_trip_unfinished",
         ),
     ),
     Mutation(
@@ -1462,8 +1478,12 @@ MUTATIONS: tuple[Mutation, ...] = (
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[canceled]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[failed]",
             "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_after_its_cancel_stops_at_the_cancel",
             "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished",
+            "test_final_gate_crypto_trading_api.py::test_an_order_robinhood_ended_before_its_cancel_stops_with_nothing_left_open[canceled]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_robinhood_ended_before_its_cancel_stops_with_nothing_left_open[failed]",
         ),
     ),
     Mutation(
@@ -2627,7 +2647,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "bank_link:sent",
         "crypto:_terms",
         "crypto_trading_api:CryptoTradingApiSection._lists",
-        "crypto_trading_api:CryptoTradingApiSection._state_of",
         "crypto_trading_api:_cookies",
         "crypto_trading_api:_count_states",
         "crypto_trading_api:_reaches_app",

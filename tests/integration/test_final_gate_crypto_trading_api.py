@@ -1157,6 +1157,9 @@ def by_id(request: httpx2.Request) -> bool:
             [f"still open: {LIMIT}", f"round trip unfinished: {LIMIT}"],
             id="partially-filled",
         ),
+        # Robinhood ended it: nothing is left open
+        pytest.param("canceled", [], id="canceled"),
+        pytest.param("failed", [], id="failed"),
     ],
 )
 def test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves(
@@ -1299,6 +1302,53 @@ def test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinishe
         f"round trip unfinished: {LIMIT}",
     ]
     assert ran.cancelled() == []
+
+
+def ended_when_read(api: OfficialApi, state: str, filled: str) -> Callable[[httpx2.Request], None]:
+    """A plant for :func:`answer_first`: each read by id finds the orders ``state``, ``filled``."""
+
+    def plant(request: httpx2.Request) -> None:
+        if by_id(request):
+            for order in api.placed:
+                order["state"] = state
+                order["filled_asset_quantity"] = filled
+
+    return plant
+
+
+@pytest.mark.parametrize("state", ["canceled", "failed"])
+def test_an_order_robinhood_ended_before_its_cancel_stops_with_nothing_left_open(
+    run_section: RunSection,
+    api: OfficialApi,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    state: str,
+) -> None:
+    # GIVEN the resting limit buy reading ended, nothing filled, once the cancel step reads it
+    answer_first(http, api, monkeypatch, ended_when_read(api, state, "0"))
+
+    ran = run_section()
+
+    assert ran.outside[-1] == f"stopped at {CANCEL}: {state} before its cancel"
+    assert ran.cancelled() == []
+    assert ran.code == FAILED_EXIT
+
+
+def test_an_order_robinhood_cancelled_after_a_part_fill_stops_as_a_round_trip_unfinished(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the resting limit buy reading cancelled with a quantity filled once the cancel step
+    # reads it: what filled was bought, to sell back
+    answer_first(http, api, monkeypatch, ended_when_read(api, "canceled", "0.00000001"))
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: canceled before its cancel",
+        f"round trip unfinished: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.usefixtures("api")
