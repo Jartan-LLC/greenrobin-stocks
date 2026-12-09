@@ -21,20 +21,18 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._crypto_trading_api.signed import (
-    OFFICIAL_HOST,
-    signed_exchange,
-    signed_pages,
-)
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from greenrobin_stocks._request import JSONValue, install_session_hook
 from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
-    FAKE_PRIVATE_KEY,
     FAKE_VERIFY_KEY,
     assert_signed,
+    keyed,
+    pages,
+    send,
 )
 from tests.harness import HarnessRun
 from tests.request.support import RecordingHook
@@ -54,19 +52,6 @@ REFUSED_TEXT = "An API credential matching the passed in api key was not found."
 REFUSED_JSON: dict[str, JSONValue] = {"type": "client_error", "errors": [{"detail": "refused"}]}
 PHRASE = "Robinhood refused the API key or the signature"
 DETAIL = "check the keys and the machine's clock: the signature carries a timestamp"
-
-
-def keyed(client: Client) -> Client:
-    client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
-    return client
-
-
-def send(client: Client, method: Method, path: str, **parts: object) -> JSONValue | None:
-    return client._run(signed_exchange(client._state, method, path, **parts)).value  # pyright: ignore[reportArgumentType]
-
-
-def pages(client: Client, path: str, **parts: object) -> list[JSONValue]:
-    return client._run(signed_pages(client._state, path, **parts))  # pyright: ignore[reportArgumentType]
 
 
 # The host and the exact signed headers

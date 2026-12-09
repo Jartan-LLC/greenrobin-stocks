@@ -13,6 +13,9 @@ Package-private: in no ``__all__``.
 import base64
 from collections.abc import Mapping
 from typing import TypeVar
+from urllib.parse import unquote
+
+import httpx2
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto_trading_api.errors import (
@@ -38,17 +41,55 @@ OFFICIAL_HOST = f"https://{SIGNED_PAGE_HOST}"
 # Without its leading slash a path would join onto the host name, sending the keys elsewhere.
 _PATH_PREFIX = "/api/"
 _UNAUTHORIZED = 401
+# Refused before the query, matched in lower case: a server may read any of them as a separator
+# or a path parameter.
+_REFUSED_BEFORE_QUERY = ("\\", ";", "%2f", "%5c")
 
 
-def _check_path(path: str) -> None:
-    """Refuse ``path`` unless it starts with ``/api/``.
+def _check_path(path: object) -> str:
+    r"""Return ``path`` once it is an official API path that stays under ``/api/`` when sent.
+
+    The rules, in order: a ``str``; starting ``/api/``; visible ASCII with no ``#``; no ``\``,
+    ``;``, ``%2f`` or ``%5c``, in any letter case, before ``?``; no ``.`` or ``..`` segment before
+    ``?`` once percent-decoded; and still starting ``/api/`` once httpx2 builds it on
+    ``OFFICIAL_HOST``. No message holds the path: its query may hold an account number. The
+    rules run on a plain ``str`` copy of ``path``, which is what is returned, so callers send that
+    copy and a subclass's own methods take no part.
 
     Raises:
-        ValueError: ``path`` doesn't start with ``/api/``.
+        TypeError: ``path`` isn't a ``str``.
+        ValueError: ``path`` breaks another rule.
     """
+    if not isinstance(path, str):
+        msg = f"path must be a str, not {type(path).__name__}"
+        raise TypeError(msg)
+    # A plain copy: a subclass's own methods could show the checks other text than is sent.
+    path = str.__str__(path)
     if not path.startswith(_PATH_PREFIX):
         msg = "path must be the official API's path, starting /api/"
         raise ValueError(msg)
+    if not all("!" <= char <= "~" and char != "#" for char in path):
+        msg = "path must be visible ASCII with no '#'"
+        raise ValueError(msg)
+    route = path.partition("?")[0]
+    if any(refused in route.lower() for refused in _REFUSED_BEFORE_QUERY):
+        msg = "path must have no backslash, ';', %2f or %5c before its query"
+        raise ValueError(msg)
+    if any(segment in {".", ".."} for segment in unquote(route).split("/")):
+        msg = "path must have no '.' or '..' segment, percent-encoded or not"
+        raise ValueError(msg)
+    # The rules above are what httpx2 normalizes today; this catches one a later httpx2 adds.
+    try:
+        built = httpx2.URL(OFFICIAL_HOST + path).raw_path
+    except httpx2.InvalidURL:
+        built = None
+    if built is None:
+        msg = "path can't be built into a URL"
+        raise ValueError(msg)
+    if not built.startswith(_PATH_PREFIX.encode("ascii")):
+        msg = "path must still start /api/ once normalized"
+        raise ValueError(msg)
+    return path
 
 
 def _signer(state: ClientState) -> Signer:
@@ -124,7 +165,8 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         when ``plain_text_ok``.
 
     Raises:
-        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        TypeError: ``path`` isn't a ``str``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299.
@@ -133,7 +175,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
-    _check_path(path)
+    path = _check_path(path)
     signer = _signer(state)
     sent = exchange(
         state,
@@ -155,7 +197,8 @@ def signed_request(
     """Send one signed request with no body as ``signed_exchange`` does; return its answer.
 
     Raises:
-        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        TypeError: ``path`` isn't a ``str``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299.
@@ -185,7 +228,8 @@ def signed_pages(
         Every page's ``results`` items, in page order.
 
     Raises:
-        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        TypeError: ``path`` isn't a ``str``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered a page 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299, for any page.
@@ -193,7 +237,7 @@ def signed_pages(
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """
-    _check_path(path)
+    path = _check_path(path)
     signer = _signer(state)
     pages = paginate(state, OFFICIAL_HOST + path, params=params, hooked=False, signer=signer)
     return (yield from _keys_checked(pages))

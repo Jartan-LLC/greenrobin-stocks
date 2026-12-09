@@ -8,7 +8,9 @@ padding): both are letters, digits and ``-`` only. A sent signature's base64 may
 and ``/``, so plant its ``signature_segments``.
 
 ``build_keyed_client`` builds a harness client holding the fake keys, and ``assert_signed``
-checks one request the mock received against the official API's signing rule.
+checks one request the mock received against the official API's signing rule. ``send`` and
+``pages`` run the signed routines on a client, and ``REFUSED_PATHS`` and ``ACCEPTED_PATHS``
+are the path guard's cases.
 """
 
 import asyncio
@@ -34,6 +36,9 @@ from greenrobin_stocks._crypto_trading_api.keys import (
     CryptoTradingApiState,
     set_keys,
 )
+from greenrobin_stocks._crypto_trading_api.signed import signed_exchange, signed_pages
+from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request.values import Method
 from tests.harness import FakeClock, Handler, build_client
 
 _T = TypeVar("_T")
@@ -125,6 +130,61 @@ def build_keyed_client(
     client = build_client(cls, handler=handler, logged_in=logged_in, clock=clock)
     set_keys(client._state, FAKE_API_KEY, FAKE_PRIVATE_KEY)
     return client
+
+
+def keyed(client: Client) -> Client:
+    """``client``, now holding the fake keys."""
+    client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+    return client
+
+
+def send(client: Client, method: Method, path: object, **parts: object) -> JSONValue | None:
+    """Run ``signed_exchange`` on ``client`` and return the decoded answer."""
+    return client._run(signed_exchange(client._state, method, path, **parts)).value  # pyright: ignore[reportArgumentType]
+
+
+def pages(client: Client, path: object, **parts: object) -> list[JSONValue]:
+    """Run ``signed_pages`` on ``client`` and return every page's items."""
+    return client._run(signed_pages(client._state, path, **parts))  # pyright: ignore[reportArgumentType]
+
+
+# The path guard's cases: each refused path with the exception it raises, and paths it must
+# let through. A planted account number in a refused path's query must never reach a message.
+PLANTED_NUMBER = "PLANTED-7Q3"
+REFUSED_PATHS = [
+    pytest.param(None, TypeError, id="none"),
+    pytest.param(b"/api/v1/", TypeError, id="bytes"),
+    pytest.param("/api/v1/x y/", ValueError, id="space"),
+    pytest.param("/api/v1/\u00e9/", ValueError, id="non-ascii"),
+    pytest.param("/api/v1/x/#frag", ValueError, id="fragment"),
+    pytest.param("/api/../admin/", ValueError, id="dot-dot"),
+    pytest.param("/api/./v1/", ValueError, id="dot"),
+    pytest.param("/api/v1/..", ValueError, id="trailing-dot-dot"),
+    pytest.param("/api//../x", ValueError, id="empty-then-dot-dot"),
+    pytest.param("/api/%2e%2e/x", ValueError, id="encoded-dot-dot"),
+    pytest.param("/api/%2E./x", ValueError, id="mixed-encoded-dot-dot"),
+    pytest.param("/api/..%2fadmin/", ValueError, id="encoded-slash"),
+    pytest.param("/api/%2e%2e%2fadmin/", ValueError, id="encoded-dot-dot-slash"),
+    pytest.param("/api/..\\admin/", ValueError, id="backslash"),
+    pytest.param("/api/v1%2Fx/", ValueError, id="upper-encoded-slash"),
+    pytest.param("/api/v1%5Cx/", ValueError, id="encoded-backslash"),
+    pytest.param("/api/..;/admin/", ValueError, id="dot-dot-path-parameter"),
+    pytest.param("/api/v1;x=1/trading/", ValueError, id="path-parameter"),
+    pytest.param("/api/" + "a" * 70_000, ValueError, id="over-long"),
+    pytest.param(f"/api/../x/?account_number={PLANTED_NUMBER}", ValueError, id="planted-dot-dot"),
+    pytest.param(
+        f"/api/..;/x/?account_number={PLANTED_NUMBER}", ValueError, id="planted-semicolon"
+    ),
+]
+ACCEPTED_PATHS = [
+    "/api/.../x/",
+    "/api/..x/",
+    "/api/v1/x/?a=../b",
+    "/api/v1/x/?a=%2f",
+    "/api/v1/x/?a=1;b=2",
+    "/api/%252e%252e/x",
+    "/api/v1/crypto/trading/orders/?account_number=X1&limit=2",
+]
 
 
 def signature_segments(value: str) -> tuple[str, ...]:
