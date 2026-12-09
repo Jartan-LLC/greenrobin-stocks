@@ -106,23 +106,18 @@ class Stop(Exception):  # noqa: N818 -- the end of the order section, caught in 
         self.cause = cause
 
 
-class SectionEnd(Exception):  # noqa: N818 -- the XSP buy limit's rejection, the expected result
-    """The XSP buy limit's refusal, which ends the order section; ``ran`` is its count."""
-
-    def __init__(self, ran: Ran) -> None:
-        """End the section, the step counted as ``ran``."""
-        super().__init__(ran.value)
-        self.ran = ran
-
-
 class RefusedStep(Exception):  # noqa: N818 -- Robinhood's refusal, the answer a step asks for
-    """Robinhood's refusal of a step's request, which ends the step; ``ran`` is its count."""
+    """Robinhood's refusal of a step's request, which ends the step; ``ran`` is its count.
 
-    def __init__(self, exc: BaseException, ran: Ran) -> None:
-        """End the step on ``exc``, counted as ``ran``."""
+    ``ends_section`` ends the order section too, as the XSP buy limit's refusal does.
+    """
+
+    def __init__(self, exc: BaseException, ran: Ran, *, ends_section: bool = False) -> None:
+        """End the step on ``exc``, counted as ``ran``, and the section when ``ends_section``."""
         super().__init__(type(exc).__name__)
         self.exc = exc
         self.ran = ran
+        self.ends_section = ends_section
 
 
 class OnRefusal(enum.Enum):
@@ -369,10 +364,7 @@ class OrderDesk:
         refusal = refusal_ending(step, exc, on_refusal)
         if refusal is not None:
             self.mark_closed(step)
-            if refusal.ends_section:
-                self.write_rejection(step, exc)
-                raise SectionEnd(refusal.ran)
-            raise RefusedStep(exc, refusal.ran)
+            raise RefusedStep(exc, refusal.ran, ends_section=refusal.ends_section)
         raise self.record_failure(step, exc, possibly_open=sent.may_have_been_taken)
 
     def note_interrupted(self, step: Step, window: Armed | None) -> None:

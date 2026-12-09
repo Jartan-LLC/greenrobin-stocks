@@ -77,7 +77,6 @@ from tests.integration.final_gate.orders import (
     OrderDesk,
     OrderKind,
     RefusedStep,
-    SectionEnd,
     Skip,
     StepDeclined,
     Stop,
@@ -207,7 +206,6 @@ NO_PRODUCT_STEP: Final = "no product step"
 NOT_ENABLED: Final = "product not enabled"
 NO_CONTRACT: Final = "no contract named"
 XSP_INCOMPLETE: Final = "XSP option's contract incomplete"
-REJECTED: Final = "rejected"
 NO_XSP_OPTION: Final = "no XSP option"
 NOT_READ: Final = "not read"
 NO_INTERNAL_LEFT: Final = "no internal transfer left today"
@@ -559,13 +557,10 @@ class _Run:
             found = skipped(skip.reason)
         except StepDeclined:
             found = DECLINED
-        except SectionEnd as end:
-            self._desk.outcomes.append((step, Outcome(REJECTED, end.ran)))
-            return False
         except RefusedStep as refused:
             self._desk.outcomes.append((step, Outcome(rejected(refused.exc), refused.ran)))
             self._desk.write_rejection(step, refused.exc)
-            return True
+            return not refused.ends_section
         self._desk.outcomes.append((step, found))
         self._desk.write([step_line(step.name, found)])
         return True
