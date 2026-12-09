@@ -114,13 +114,18 @@ def test_a_default_that_doesnt_qualify_sends_to_no_other_account(
     assert second_account(listed, GATE) == TransferSkip(reason)
 
 
-@pytest.mark.parametrize("kind", ["ira_roth", "joint"])
-def test_a_gate_account_that_isnt_individual_sends_to_no_account(kind: str) -> None:
+@pytest.mark.parametrize(
+    "gate",
+    [
+        pytest.param(account(GATE, brokerage_account_type="ira_roth"), id="ira_roth"),
+        pytest.param(account(GATE, brokerage_account_type="joint"), id="joint"),
+        # The run never gets here without the gate account listed; unshown counts as not
+        pytest.param(None, id="not-listed"),
+    ],
+)
+def test_a_gate_account_not_shown_individual_sends_to_no_account(gate: Account | None) -> None:
     # The library refuses a sender that isn't individual; the confirmation names it first
-    listed = [
-        account("5QR00001", is_default=True),
-        account(GATE, brokerage_account_type=kind),
-    ]
+    listed = [account("5QR00001", is_default=True), *([gate] if gate else [])]
 
     assert second_account(listed, GATE) == TransferSkip(GATE_NOT_INDIVIDUAL)
 

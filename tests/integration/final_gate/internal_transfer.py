@@ -58,7 +58,7 @@ INDIVIDUAL: Final = "individual"
 DEFAULT_WHY: Final = "the listing's default"
 """Why the second account is the one it is, which a screen gives after its label."""
 GATE_NOT_INDIVIDUAL: Final = "the gate account isn't individual"
-"""Why no account receives the transfer when the gate account, its sender, isn't
+"""Why no account receives the transfer when the gate account, its sender, isn't listed as
 ``individual``: the library refuses such a sender before any request."""
 NO_SINGLE_DEFAULT: Final = "no single default account"
 """Why no account receives the transfer when the listing has no single default with a number.
@@ -119,13 +119,14 @@ def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccou
         gate_number: The gate account's number.
 
     Returns:
-        The listing's one default account when the gate account is ``individual`` and the
-        default isn't the gate account, is ``individual`` and isn't deactivated; else why not,
-        as a skip: :data:`GATE_NOT_INDIVIDUAL`, :data:`NO_SINGLE_DEFAULT`,
-        :data:`DEFAULT_IS_GATE`, :data:`DEFAULT_NOT_INDIVIDUAL` or :data:`DEFAULT_DEACTIVATED`.
+        The listing's one default account when the gate account is listed as ``individual`` and
+        the default isn't the gate account, is ``individual`` and isn't deactivated; else why
+        not, as a skip: :data:`GATE_NOT_INDIVIDUAL` (an unlisted gate account too),
+        :data:`NO_SINGLE_DEFAULT`, :data:`DEFAULT_IS_GATE`, :data:`DEFAULT_NOT_INDIVIDUAL` or
+        :data:`DEFAULT_DEACTIVATED`.
     """
     gate = next((account for account in accounts if account.account_number == gate_number), None)
-    if gate is not None and gate.brokerage_account_type != INDIVIDUAL:
+    if gate is None or gate.brokerage_account_type != INDIVIDUAL:
         return TransferSkip(GATE_NOT_INDIVIDUAL)
     defaults = [account for account in accounts if account.is_default is True]
     default = defaults[0] if len(defaults) == 1 else None
