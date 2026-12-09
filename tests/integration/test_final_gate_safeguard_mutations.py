@@ -1,11 +1,12 @@
 """Each final-gate safeguard, weakened, fails the tests named to hold it.
 
 The money-path matrix and the final gate's other tests hold the tool's safeguards. This
-module checks that they can fail. Each row of :data:`MUTATIONS` weakens one safeguard by
-changing one piece of text in one function of the tool, and runs in-process the tests named to
-kill it: each of them must fail. The same tests, run unweakened, must pass, so a row can't pass
-on a test that fails anyway. A row whose text no longer appears exactly once in its function
-fails, so a safeguard rewritten since can't leave its row silently stale.
+module checks that they can fail. Each row of :data:`MUTATIONS` weakens one guard by changing
+one piece of text in one function of the tool, and runs in-process the tests named to kill it:
+each must fail on an assertion, a ``pytest.fail`` or a ``pytest.raises`` that saw no error, not
+on an error the weakened text raised. The same tests, run unweakened, must pass, so a row can't
+pass on a test that fails anyway. A row whose text no longer appears exactly once in its
+function fails, so a guard rewritten since can't leave its row silently stale.
 
 A weakened function replaces the original wherever a loaded module of the tests holds it: its
 class or module, and every tool or test module that imported it by name. A row fails when a
@@ -15,141 +16,18 @@ it is.
 
 Safeguard inventory
 -------------------
-The functions of the money modules (:data:`MONEY_MODULES`) that guard real money, or tell the
-owner what may have been taken or moved, by ``module:qualname`` under ``final_gate``, with
-what their rows weaken. Each has a row, and each row weakens one of them. Every other function
-of those modules is on :data:`EXEMPT` with the reason it guards nothing a row could weaken, and
-every other module of the tool is on :data:`OTHER_MODULES` with its reason. Tests walk the
-tool's source to hold every function to one list or the other.
+:data:`INVENTORY` lists the functions of the money modules (:data:`MONEY_MODULES`) that hold a
+guard of their own: a branch that skips, stops or refuses, a call to a check, a mark on the
+run's lists, or a figure a check takes. Each has at least one row, and a test holds the list
+equal to the functions the rows weaken. Every other function of those modules is on
+:data:`EXEMPT` with a reason that holds for it, and every other module of the tool is on
+:data:`OTHER_MODULES` with its reason. Tests walk the tool's source to hold every function to
+one list or the other.
 
-- ``bank_link:transfer_error``: a bank transfer possibly made sends the owner to the history.
-- ``bank_link:usable_link``: a bank link is verified; a bank transfer needs a single usable
-  link.
-- ``bank_link:routing_unproven``: a bank link to the gate account proves no routing.
-- ``bank_link:account_number_in``: an account number is read only from an accounts URL.
-- ``crypto:CryptoSection._limit_buy``: the crypto limit buy's cost.
-- ``crypto:CryptoSection._round_trip``: the crypto round trip buy's cost.
-- ``crypto:CryptoSection._far_price``: a crypto order checks its distance from the market.
-- ``crypto:CryptoSection._no_crypto_account_check``: the no crypto account check sends nothing.
-- ``crypto_trading_api:CryptoTradingApiSection._limit_buy``: the official API limit buy's cost.
-- ``crypto_trading_api:CryptoTradingApiSection._stop_loss``: the official API stop-loss buy's
-  cost at its stop.
-- ``crypto_trading_api:CryptoTradingApiSection._far``: an official API order is far from the
-  market.
-- ``crypto_trading_api:CryptoTradingApiSection._check_buying_power``: the official API's buying
-  power covers a buy.
-- ``crypto_trading_api:CryptoTradingApiSection._check_keys``: the official API orders need their
-  keys.
-- ``crypto_trading_api:CryptoTradingApiSection._check_open``: an official API order is open when
-  placed.
-- ``crypto_trading_api:CryptoTradingApiSection._stop_on_state``: a filled official API order is
-  a round trip unfinished.
-- ``crypto_trading_api:CryptoTradingApiSection._duplicate``: the duplicate checks its price's
-  distance from the market again; the duplicate checks the buying power again.
-- ``deposit:deposit_outcome``: a deposit's record must name the gate account.
-- ``gate:Gate._discard_typed_ahead``: input typed before a screen doesn't answer it.
-- ``gate:Gate.ask``: the typed approval word.
-- ``gate:Gate._check_armed``: a window's limit on approvals; the restamp guard.
-- ``gate:window_approved``: a window counts as approved only once approved.
-- ``gate:Gate.check``: a token request other than the refresh is refused.
-- ``gate:_is_refresh``: only the refresh grant passes the gate unasked; only the token URL takes
-  a refresh grant unasked.
-- ``gate:_is_cancel_of``: a cancel passes only for the order this run placed.
-- ``gate:Gate.cancelling``: a cancel window needs an order id.
-- ``gate:Gate._open``: a gate window opens only when none is open.
-- ``gate:Gate.guard``: every request of a guarded handler passes the gate.
-- ``gate:GatedTransport.handle_request``: every request of the gated client passes the gate.
-- ``gate:_is_token_request``: a token request is known by its URL.
-- ``internal_transfer:_failed``: an internal transfer possibly made sends the owner to the
-  history.
-- ``internal_transfer:run_internal_transfer``: the internal transfer's settled dollar.
-- ``internal_transfer:second_account``: the internal transfer leaves only an individual gate
-  account; the internal transfer goes only to a single default; the internal transfer never goes
-  to the gate account; the internal transfer goes only to an individual default; the internal
-  transfer never goes to a deactivated default.
-- ``internal_transfer:_mismatch``: the internal transfer's record names its two accounts; the
-  internal transfer's record shows its dollar.
-- ``internal_transfer:failed_transfer``: an internal transfer's pre_create stop reads as create
-  not sent only with no note; an internal transfer's pre_create stop is read by its URL.
-- ``option_section:OptionSection._far_option_order``: an option buy's cost; an option order
-  checks its distance from the market; an option buy's cap at its send.
-- ``orders:OrderDesk.send``: an order is listed still open from its approval.
-- ``orders:OrderDesk.check_far``: a resting order is far from the market.
-- ``orders:OrderDesk.check_terminal``: the run's input is a terminal.
-- ``orders:OrderDesk.round_trip``: a filled round trip buy is listed unfinished.
-- ``orders:OrderDesk.check_session``: an order waits for its market session.
-- ``orders:OrderDesk.check_cash``: a buy skips when settled cash is short.
-- ``orders:OrderDesk.cash_short``: settled cash is read before a buy.
-- ``orders:OrderDesk.check_none_open``: the XSP orders wait for no round trip unfinished.
-- ``orders:refusal_ending``: a refusal answers a spread only by its reason.
-- ``orders:OrderDesk.place``: an order answered without an id stops the run.
-- ``orders:OrderDesk.record_failure``: a failure after an approval keeps the order listed.
-- ``orders:OrderDesk.record_surprise``: a fill found in a read is a round trip unfinished.
-- ``orders:OrderDesk.cancel_read``: an order is read again before its cancel.
-- ``orders:OrderDesk.send_cancel``: a failed cancel keeps the order listed.
-- ``output:stop_lines``: a stop is followed by what it leaves.
-- ``output:closing_lines``: the closing lines list what may be open; the closing lines list what
-  money may have moved; the closing lines list each round trip unfinished.
-- ``picks:far_call``: the far call's cap at its pick.
-- ``picks:off_tick_pair``: the off-tick spread's cap at its pick.
-- ``picks:schedule_price``: the $3.05 spread's cap at its pick.
-- ``product_section:ProductSection._order``: a product order checks its distance from the
-  market; a product order's cap at its send.
-- ``refusals:is_refusal``: a 408 may have been taken; a 409 may have been taken; a 3xx answer
-  may have been taken.
-- ``refusals:refuses_the_request``: a 401 never answers a step; a 429 never answers a step.
-- ``refusals:sent_nothing``: only a send that never connected sent nothing.
-- ``run:_Run._gate_account``: the gate account is the one named, or the single default.
-- ``run:_Run._confirm``: nothing is sent before the confirmation is approved.
-- ``run:_Run._check_internal_left``: the internal transfers left today are counted; an unread
-  transfer history stops a run with a second account.
-- ``safeguards:most_option``: an option's multiplier.
-- ``safeguards:covers``: settled cash covers a buy.
-- ``safeguards:far_enough``: a price is far enough from the market.
-- ``safeguards:settled_cash``: settled cash leaves out unsettled funds.
-- ``safeguards:day_trade_count``: the day trades count both kinds.
-- ``safeguards:stock_round_trips_allowed``: a margin account's round trips leave its day trades
-  room.
-- ``safeguards:session_open``: a session is open only between its hours; a market closed today
-  opens no session.
-- ``safeguards:fitting_positions``: a sell takes no halted position; a sell takes a whole
-  available share.
-- ``safeguards:tradable_stock``: a sell takes only a tradable stock.
-- ``safeguards:fitting_lot``: a tax lot fits the shares available; a tax lot is selectable.
-- ``safeguards:order_state``: a partial fill reads as filled.
-- ``safeguards:required_id``: an order id the run checked is present.
-- ``safeguards:most_limit``: a limit buy's cost is its price times its quantity.
-- ``safeguards:most_market_buy``: a market buy's cost is at its collar.
-- ``safeguards:most_by_dollar``: a by-dollar buy's cost adds a quantity step at the ask.
-- ``sending:send_once``: no resend after a 401.
-- ``sending:NotSent.may_have_been_taken``: an order may have been taken after an approval.
-- ``spread_prices:most_spread``: a spread's re-price.
-- ``spread_section:SpreadSection._order``: a spread checks its distance from the market; a
-  spread's cap at its send.
-- ``spread_section:spreads_allowed``: spreads need a margin account; spreads need options level
-  3.
-- ``spreads:refusal_answers``: a spread's refusal answers only when it names the tick.
-- ``stock_section:StockSection._far_limit_buy``: a stock limit buy's cost.
-- ``stock_section:StockSection._stop_limit_buy``: a stop-limit buy's cost.
-- ``stock_section:StockSection._penny_round_trip``: the penny round trip buy's cost.
-- ``stock_section:StockSection._fractional_round_trip``: the fractional round trip buy's cost.
-- ``stock_section:StockSection._far_price``: a stock order checks its distance from the market.
-- ``transfer_day:in_window``: a transfer with an unreadable date counts toward today; a transfer
-  counts toward today only within today.
-- ``transfer_day:internal_in``: only internal transfers count toward the daily stop.
-- ``transfer_day:internal_today``: today's internal transfers are counted.
-- ``transfer_result:failed_send``: a transfer may have moved money after an approval.
-- ``transfer_section:TransferSection._mark_moved``: a transfer possibly made is listed moved.
-- ``transfer_section:TransferSection._end``: a transfer stays listed moved after a lost session.
-- ``transfer_section:TransferSection._transfer``: a transfer refused at its own request isn't
-  listed moved.
-- ``watchlists:WatchlistSection._rename``: a watchlist rename writes once.
-- ``watchlists:WatchlistSection._check_made``: a watchlist step needs the list made.
-- ``watchlists:WatchlistSection._check_alone``: a watchlist step needs the list alone by its
-  name.
-- ``withdrawal:withdrawable``: a withdrawal's settled cash.
-- ``withdrawal:_with_id``: a withdrawal reads back only its own record.
-- ``withdrawal:readback_outcome``: a withdrawal's record must name only the gate account.
+Not every guard of an inventory function has a row. A branch that only keeps a value a read or
+a call left out from reaching code that needs it has none: weakened, that code raises, and the
+run's handler stops with its lists written. A probe of every branch and check call of the money
+modules found each other guard killed by a row, or one of these left unpinned on purpose.
 
 Left unpinned on purpose
 ------------------------
@@ -160,19 +38,22 @@ Weakening each of these leaves the tests passing and nothing unsafe:
 - its exact compare of the state word: ``COMPLETED`` without case is still completed;
 - the internal transfer window's limit of two approvals: with three, a third distinct request
   would still need its own typed approval;
-- the transfer step's own terminal check: the confirmation runs the run's one terminal check
-  first;
+- each step's own terminal check: the confirmation runs the run's one terminal check first, so
+  a later call can't refuse;
 - the XSP orders' wait for no order open (``orders:OrderDesk.check_none_open``, whose wait for
   no round trip unfinished has its row): every failure that leaves an order open stops the run
   before them, and the one thing listed still open that a run goes on past, a watchlist left by
-  an accepted duplicate, moves no money.
+  an accepted duplicate, moves no money;
+- the official API send's branch for a request the window never let out: without it the step
+  reaches the same "order not sent" skip;
+- the desk's still-open mark on a failure that may have been taken: the approval already
+  listed the order.
 """
 
 import ast
 import dataclasses
 import importlib
 import inspect
-import re
 import sys
 import textwrap
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -567,7 +448,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         "a product order's cap at its send",
         "product_section:ProductSection._order",
         "if most > COST_CAP:",
-        f"if most > COST_CAP{CENT_MORE}:",
+        # A cent, from the cap's own Decimal: the module imports no Decimal of its own
+        "if most > COST_CAP + COST_CAP / 10000:",
         (
             "test_final_gate_products.py::test_a_product_order_is_capped_at_100_dollars_at_its_send[a-cent-over]",
         ),
@@ -1015,8 +897,8 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "an unread transfer history stops a run with a second account",
         "run:_Run._check_internal_left",
-        "if isinstance(history, _HistoryNotRead):",
-        "if False:",
+        "raise Stop(ACCOUNT_READS.name, error_kind(history.error))",
+        "return",
         (f"{INTERNAL}::test_a_failed_transfer_history_read_stops_the_run_at_the_account_reads",),
     ),
     Mutation(
@@ -1222,7 +1104,6 @@ MUTATIONS: tuple[Mutation, ...] = (
         "None",
         (
             "test_final_gate_gate.py::test_the_gated_transport_asks_the_gate_before_its_inner_transport",
-            "test_final_gate_gate.py::test_the_gated_http_client_follows_redirects_sets_no_timeout_and_gates_every_request",
         ),
     ),
     Mutation(
@@ -1317,8 +1198,1254 @@ MUTATIONS: tuple[Mutation, ...] = (
         "True",
         ("test_final_gate_withdrawal.py::test_another_withdrawals_record_isnt_read_as_this_ones",),
     ),
+    Mutation(
+        "CryptoSection._account_exists keeps `if self._unread is not None:`",
+        "crypto:CryptoSection._account_exists",
+        "if self._unread is not None:",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind",
+        ),
+    ),
+    Mutation(
+        "CryptoSection._limit_buy keeps `if not self._account_exists():`",
+        "crypto:CryptoSection._limit_buy",
+        "if not self._account_exists():",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_an_approved_90_check_raises_before_sending_and_parks_the_crypto_orders",
+            "test_final_gate_crypto.py::test_a_declined_90_check_sends_nothing_and_parks_the_crypto_orders[refused]",
+            "test_final_gate_crypto.py::test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_orders[too-near]",
+        ),
+    ),
+    Mutation(
+        "CryptoSection._limit_buy keeps `self._run.check_cash(most)`",
+        "crypto:CryptoSection._limit_buy",
+        "self._run.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[crypto limit buy]",
+        ),
+    ),
+    Mutation(
+        "CryptoSection._no_crypto_account_check keeps `if account is not None:`",
+        "crypto:CryptoSection._no_crypto_account_check",
+        "if account is not None:",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_the_crypto_steps_the_account_doesnt_take_leave_a_pass_free_to_move_the_tag[account]",
+            "test_final_gate_crypto.py::test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip",
+            "test_final_gate_crypto.py::test_a_crypto_order_answer_without_a_body_or_an_id_stops_with_the_order_listed_open[no-body]",
+        ),
+    ),
+    Mutation(
+        "CryptoSection._no_crypto_account_check keeps `self._run.check_cash(most)`",
+        "crypto:CryptoSection._no_crypto_account_check",
+        "self._run.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_orders[cash-short]",
+        ),
+    ),
+    Mutation(
+        "CryptoSection._no_crypto_account_check keeps `if not self._gate.ask(call_screen(call, screen)):`",
+        "crypto:CryptoSection._no_crypto_account_check",
+        "if not self._gate.ask(call_screen(call, screen)):",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_a_declined_90_check_sends_nothing_and_parks_the_crypto_orders[refused]",
+            "test_final_gate_crypto.py::test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step",
+            "test_final_gate_money_paths.py::test_a_step_reviewed_as_moving_no_money_sends_no_money_request[no crypto account check]",
+        ),
+    ),
+    Mutation(
+        "CryptoSection._round_trip keeps `if not self._account_exists():`",
+        "crypto:CryptoSection._round_trip",
+        "if not self._account_exists():",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_an_approved_90_check_raises_before_sending_and_parks_the_crypto_orders",
+            "test_final_gate_crypto.py::test_a_declined_90_check_sends_nothing_and_parks_the_crypto_orders[refused]",
+            "test_final_gate_crypto.py::test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_orders[too-near]",
+        ),
+    ),
+    Mutation(
+        "CryptoSection._round_trip keeps `self._run.check_cash(most)`",
+        "crypto:CryptoSection._round_trip",
+        "self._run.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[crypto round trip buy]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._cancel keeps `if state != _OPEN:`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "if state != _OPEN:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_an_order_found_pending_before_its_cancel_stops_with_the_limit_buy_still_open",
+            "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._cancel keeps `if state != _CANCELLED:`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "if state != _CANCELLED:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_after_its_cancel_stops_at_the_cancel",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._cancel keeps `self._run.ledger.still_open.remove(opened.name)`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "self._run.ledger.still_open.remove(opened.name)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_the_section_places_reads_cancels_and_counts_on_the_owners_keys",
+            "test_final_gate_crypto_trading_api.py::test_an_accepted_duplicate_is_a_second_order_cancelled_at_once",
+            "test_final_gate_crypto_trading_api.py::test_a_duplicate_answered_with_the_first_order_places_nothing_more",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._cookie_check keeps `self._check_keys()`",
+        "crypto_trading_api:CryptoTradingApiSection._cookie_check",
+        "self._check_keys()",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_without_a_key_file_every_step_skips_and_the_section_fails_the_run",
+            "test_final_gate_crypto_trading_api.py::test_a_key_file_the_library_cant_load_skips_by_its_error_kind_alone",
+            "test_final_gate_crypto_trading_api.py::test_a_run_without_a_key_file_fails_and_keeps_the_tag",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._duplicate keeps `if refusal is not None:`",
+        "crypto_trading_api:CryptoTradingApiSection._duplicate",
+        "if refusal is not None:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_duplicate_whose_price_is_now_near_the_market_is_skipped_unsent",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._duplicate keeps `self._run.ledger.still_open.remove(step.name)`",
+        "crypto_trading_api:CryptoTradingApiSection._duplicate",
+        "self._run.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_duplicate_answered_with_the_first_order_places_nothing_more",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._far keeps `if refusal is not None:`",
+        "crypto_trading_api:CryptoTradingApiSection._far",
+        "if refusal is not None:",
+        "if False:",
+        (
+            "test_final_gate_money_paths.py::test_a_resting_order_priced_near_the_market_is_skipped_before_its_screen[limit 1]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._first keeps `self._check_keys()`",
+        "crypto_trading_api:CryptoTradingApiSection._first",
+        "self._check_keys()",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_without_a_key_file_every_step_skips_and_the_section_fails_the_run",
+            "test_final_gate_crypto_trading_api.py::test_a_key_file_the_library_cant_load_skips_by_its_error_kind_alone",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._limit_buy keeps `self._check_buying_power(most)`",
+        "crypto_trading_api:CryptoTradingApiSection._limit_buy",
+        "self._check_buying_power(most)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_read_an_order_needs_that_fails_skips_its_order_as_not_read[account]",
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[limit 1]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._limit_buy keeps `self._check_open(step, placed)`",
+        "crypto_trading_api:CryptoTradingApiSection._limit_buy",
+        "self._check_open(step, placed)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[pending]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._load_keys keeps `self._check_keys()`",
+        "crypto_trading_api:CryptoTradingApiSection._load_keys",
+        "self._check_keys()",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_without_a_key_file_every_step_skips_and_the_section_fails_the_run",
+            "test_final_gate_crypto_trading_api.py::test_a_key_file_the_library_cant_load_skips_by_its_error_kind_alone",
+            "test_final_gate_crypto_trading_api.py::test_a_run_without_a_key_file_fails_and_keeps_the_tag",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._order_states keeps `self._check_keys()`",
+        "crypto_trading_api:CryptoTradingApiSection._order_states",
+        "self._check_keys()",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_without_a_key_file_every_step_skips_and_the_section_fails_the_run",
+            "test_final_gate_crypto_trading_api.py::test_a_key_file_the_library_cant_load_skips_by_its_error_kind_alone",
+            "test_final_gate_crypto_trading_api.py::test_a_run_without_a_key_file_fails_and_keeps_the_tag",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._place keeps `if sent.may_have_been_taken:`",
+        "crypto_trading_api:CryptoTradingApiSection._place",
+        "if sent.may_have_been_taken:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open",
+            "test_final_gate_money_paths.py::test_a_money_request_keeps_every_rule_whatever_fails[crypto API limit buy limit 1 | 408]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._place keeps `self._run.ledger.still_open.remove(step.name)`",
+        "crypto_trading_api:CryptoTradingApiSection._place",
+        "self._run.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_the_section_places_reads_cancels_and_counts_on_the_owners_keys",
+            "test_final_gate_crypto_trading_api.py::test_a_refused_time_in_force_is_its_answer_and_the_other_stops_still_run",
+            "test_final_gate_crypto_trading_api.py::test_a_pass_with_an_order_that_sent_nothing_keeps_the_tag[approved-send-never-connected]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._place keeps `if is_refusal(exc):`",
+        "crypto_trading_api:CryptoTradingApiSection._place",
+        "if is_refusal(exc):",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_the_section_places_reads_cancels_and_counts_on_the_owners_keys",
+            "test_final_gate_crypto_trading_api.py::test_a_refused_time_in_force_is_its_answer_and_the_other_stops_still_run",
+            "test_final_gate_crypto_trading_api.py::test_a_pass_moves_the_tag_only_when_every_step_of_the_section_ran[every-step]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._stop_loss keeps `self._check_keys()`",
+        "crypto_trading_api:CryptoTradingApiSection._stop_loss",
+        "self._check_keys()",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_without_a_key_file_every_step_skips_and_the_section_fails_the_run",
+            "test_final_gate_crypto_trading_api.py::test_a_key_file_the_library_cant_load_skips_by_its_error_kind_alone",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._stop_on_state keeps `self._run.ledger.unfinished.add(opened.name)`",
+        "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
+        "self._run.ledger.unfinished.add(opened.name)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_after_its_cancel_stops_at_the_cancel",
+            "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._stop_on_state keeps `self._run.ledger.still_open.remove(opened.name)`",
+        "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
+        "self._run.ledger.still_open.remove(opened.name)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
+            "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_after_its_cancel_stops_at_the_cancel",
+            "test_final_gate_crypto_trading_api.py::test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished",
+        ),
+    ),
+    Mutation(
+        "restamp_signed keeps `if keys is None:`",
+        "crypto_trading_api:restamp_signed",
+        "if keys is None:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_restamp_that_fails_sends_nothing_and_lists_nothing_open",
+        ),
+    ),
+    Mutation(
+        "run_deposit keeps `if isinstance(link, TransferSkip):`",
+        "deposit:run_deposit",
+        "if isinstance(link, TransferSkip):",
+        "if False:",
+        (
+            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[none]",
+            "test_final_gate_deposit.py::test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_nothing_sent",
+        ),
+    ),
+    Mutation(
+        "Gate._check_armed keeps `if _sent(request) in window.given:`",
+        "gate:Gate._check_armed",
+        "if _sent(request) in window.given:",
+        "if False:",
+        ("test_final_gate_gate.py::test_a_window_of_two_approvals_refuses_an_identical_resend",),
+    ),
+    Mutation(
+        "Gate._check_armed keeps `if not self.ask(request_screen(request, window.screen)):`",
+        "gate:Gate._check_armed",
+        "if not self.ask(request_screen(request, window.screen)):",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step",
+            "test_final_gate_crypto_trading_api.py::test_the_section_places_reads_cancels_and_counts_on_the_owners_keys",
+            "test_final_gate_crypto_trading_api.py::test_a_declined_stop_sends_nothing_and_the_others_still_run",
+        ),
+    ),
+    Mutation(
+        "Gate._check_armed keeps `if window.restamp is not None:`",
+        "gate:Gate._check_armed",
+        "if window.restamp is not None:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_byte_for_byte",
+            "test_final_gate_crypto_trading_api.py::test_each_order_carries_the_time_it_was_approved_and_a_signature_that_verifies",
+            "test_final_gate_crypto_trading_api.py::test_a_restamp_that_fails_sends_nothing_and_lists_nothing_open",
+        ),
+    ),
+    Mutation(
+        "Gate._check_armed keeps `if not window.resend:`",
+        "gate:Gate._check_armed",
+        "if not window.resend:",
+        "if False:",
+        (
+            "test_final_gate_deposit.py::test_armed_without_resend_passes_the_approved_request_once_and_refuses_its_resend",
+            "test_final_gate_deposit.py::test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on[401-resend]",
+            "test_final_gate_gate.py::test_a_window_of_two_approvals_refuses_an_identical_resend",
+        ),
+    ),
+    Mutation(
+        "Gate.armed keeps `if restamp is not None and resend:`",
+        "gate:Gate.armed",
+        "if restamp is not None and resend:",
+        "if False:",
+        (
+            "test_final_gate_gate.py::test_a_restamped_window_that_would_let_a_resend_pass_is_refused",
+        ),
+    ),
+    Mutation(
+        "_read_back keeps `if record.state == COMPLETED:`",
+        "internal_transfer:_read_back",
+        "if record.state == COMPLETED:",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step",
+            "test_final_gate_crypto.py::test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_line",
+            "test_final_gate_internal_transfer.py::test_an_approved_transfer_sends_both_posts_once_and_reads_its_record_back_completed",
+        ),
+    ),
+    Mutation(
+        "run_internal_transfer keeps `if short is not None:`",
+        "internal_transfer:run_internal_transfer",
+        "if short is not None:",
+        "if False:",
+        (
+            "test_final_gate_internal_transfer.py::test_the_settled_dollar_check_holds_at_its_boundary[a-cent-short]",
+            "test_final_gate_internal_transfer.py::test_without_a_second_account_or_a_settled_dollar_nothing_is_sent[cash-short]",
+        ),
+    ),
+    Mutation(
+        "OptionSection._far_option_order keeps `self._desk.check_session(step)`",
+        "option_section:OptionSection._far_option_order",
+        "self._desk.check_session(step)",
+        "None",
+        (
+            "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[closed-today]",
+            "test_final_gate_run.py::test_a_failed_market_hours_read_skips_each_session_step_as_not_read",
+            "test_final_gate_run.py::test_the_extended_session_alone_lets_the_extended_hours_limit_rest",
+        ),
+    ),
+    Mutation(
+        "OptionSection._far_option_order keeps `self._desk.check_cash(most)`",
+        "option_section:OptionSection._far_option_order",
+        "self._desk.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[equity option limit buy]",
+            "test_final_gate_outcomes.py::test_a_chosen_section_whose_every_order_step_skipped_fails_the_run_with_its_reasons",
+            "test_final_gate_run.py::test_an_option_buy_at_035_needs_35_dollars_of_settled_cash[a-cent-short]",
+        ),
+    ),
+    Mutation(
+        "OptionSection._usable keeps `if pick.value is None:`",
+        "option_section:OptionSection._usable",
+        "if pick.value is None:",
+        "if False:",
+        (
+            "test_final_gate_picks.py::test_with_no_call_meeting_the_rule_the_xsp_steps_skip_with_the_reason",
+            "test_final_gate_spreads.py::test_the_spx_steps_need_no_xsp_pick",
+        ),
+    ),
+    Mutation(
+        "OptionSection._xsp_ready keeps `self._desk.check_none_open()`",
+        "option_section:OptionSection._xsp_ready",
+        "self._desk.check_none_open()",
+        "None",
+        (
+            "test_final_gate_option_checks.py::test_the_later_xsp_orders_are_held_back_with_an_order_open",
+            "test_final_gate_run.py::test_a_declined_round_trip_sell_goes_on_without_the_xsp_buy_and_ends_listing_it",
+            "test_final_gate_run.py::test_the_xsp_buy_isnt_placed_with_a_bought_quantity_unsold",
+        ),
+    ),
+    Mutation(
+        "OptionSection._xsp_rest keeps `if state is not OrderState.OPEN:`",
+        "option_section:OptionSection._xsp_rest",
+        "if state is not OrderState.OPEN:",
+        "if False:",
+        ("test_final_gate_run.py::test_an_xsp_order_filled_when_its_wait_ends_stops_the_run",),
+    ),
+    Mutation(
+        "OrderDesk.await_state keeps `if not waiting:`",
+        "orders:OrderDesk.await_state",
+        "if not waiting:",
+        "if False:",
+        (
+            "test_final_gate_run.py::test_a_resting_order_that_fills_stops_listing_its_step[filled-on-its-reread]",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.cancel_option keeps `self.ledger.still_open.remove(step.name)`",
+        "orders:OrderDesk.cancel_option",
+        "self.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_money_request_keeps_every_rule_whatever_fails[XSP debit spread XSP debit spread | none]",
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[SPX debit spread on the tick]",
+            "test_final_gate_money_paths.py::test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over[SPX debit spread on the tick at]",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.cancel_read keeps `self.ledger.still_open.remove(step.name)`",
+        "orders:OrderDesk.cancel_read",
+        "self.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent[sends-its-post]",
+            "test_final_gate_crypto.py::test_a_gateway_error_on_a_crypto_order_stops_with_the_order_listed_still_open[crypto round trip buy-502]",
+            "test_final_gate_crypto.py::test_only_crypto_runs_the_reads_and_the_crypto_section_and_needs_no_instrument[crypto-account]",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.fail keeps `self.ledger.failures.add(step.name)`",
+        "orders:OrderDesk.fail",
+        "self.ledger.failures.add(step.name)",
+        "None",
+        (
+            "test_final_gate_internal_transfer.py::test_a_transfer_not_read_back_fails_the_step_and_the_run[no-record]",
+            "test_final_gate_internal_transfer.py::test_a_record_of_another_transfer_between_the_same_accounts_isnt_read_as_this_one",
+            "test_final_gate_refresh.py::test_a_read_answered_without_a_401_fails_the_step_and_puts_the_token_back",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.filled keeps `self.ledger.still_open.remove(step.name)`",
+        "orders:OrderDesk.filled",
+        "self.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent[sends-its-post]",
+            "test_final_gate_crypto.py::test_only_crypto_runs_the_reads_and_the_crypto_section_and_needs_no_instrument[crypto-account]",
+            "test_final_gate_crypto.py::test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.record_failure keeps `self.ledger.still_open.remove(step.name)`",
+        "orders:OrderDesk.record_failure",
+        "self.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_money_request_keeps_every_rule_whatever_fails[limit buy limit buy | 400]",
+            "test_final_gate_option_checks.py::test_a_rejected_later_xsp_order_stops_the_run_and_places_no_later_one",
+            "test_final_gate_run.py::test_a_rejection_prints_its_step_line_then_its_reason_line_and_sends_nothing_more",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.record_surprise keeps `self.ledger.unfinished.add(step.name)`",
+        "orders:OrderDesk.record_surprise",
+        "self.ledger.unfinished.add(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_a_crypto_limit_buy_that_fills_stops_and_lists_it",
+            "test_final_gate_outcomes.py::test_a_resting_order_is_reread_before_its_cancel_and_a_fill_is_an_unfinished_round_trip[filled]",
+            "test_final_gate_products.py::test_a_product_fill_stops_the_run[filled in its first read]",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.record_surprise keeps `self.ledger.still_open.remove(step.name)`",
+        "orders:OrderDesk.record_surprise",
+        "self.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_a_crypto_limit_buy_that_fills_stops_and_lists_it",
+            "test_final_gate_outcomes.py::test_a_resting_order_is_reread_before_its_cancel_and_a_fill_is_an_unfinished_round_trip[filled]",
+            "test_final_gate_run.py::test_a_resting_order_that_fills_stops_listing_its_step[filled-in-its-answer]",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.rest_order keeps `if state is not OrderState.OPEN:`",
+        "orders:OrderDesk.rest_order",
+        "if state is not OrderState.OPEN:",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_a_crypto_limit_buy_that_fills_stops_and_lists_it",
+            "test_final_gate_run.py::test_a_resting_order_that_fills_stops_listing_its_step[filled-in-its-answer]",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.round_trip keeps `if quantity is None or quantity <= 0:`",
+        "orders:OrderDesk.round_trip",
+        "if quantity is None or quantity <= 0:",
+        "if False:",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_filled_with_no_quantity_stops_with_its_round_trip_unfinished[penny round trip]",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.round_trip keeps `self.ledger.unfinished.remove(step.name)`",
+        "orders:OrderDesk.round_trip",
+        "self.ledger.unfinished.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent[sends-its-post]",
+            "test_final_gate_crypto.py::test_the_crypto_steps_the_account_doesnt_take_leave_a_pass_free_to_move_the_tag[account]",
+            "test_final_gate_crypto.py::test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.round_trip keeps `self.check_session(step)`",
+        "orders:OrderDesk.round_trip",
+        "self.check_session(step)",
+        "None",
+        (
+            "test_final_gate_run.py::test_a_round_trip_sell_reached_after_its_session_closes_stops_with_it_unfinished",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.send keeps `if refusal is not None:`",
+        "orders:OrderDesk.send",
+        "if refusal is not None:",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_line",
+            "test_final_gate_money_paths.py::test_a_money_request_keeps_every_rule_whatever_fails[limit buy with trailing zeros limit buy with trailing zeros | 400]",
+            "test_final_gate_order_answers.py::test_a_refused_padded_limit_buy_is_its_answer_and_the_run_goes_on",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.send keeps `self.ledger.still_open.remove(step.name)`",
+        "orders:OrderDesk.send",
+        "self.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_line",
+            "test_final_gate_money_paths.py::test_a_money_request_keeps_every_rule_whatever_fails[limit buy with trailing zeros limit buy with trailing zeros | 400]",
+            "test_final_gate_order_answers.py::test_a_refused_padded_limit_buy_is_its_answer_and_the_run_goes_on",
+        ),
+    ),
+    Mutation(
+        'ProductSection._order keeps `if self._desk.skip_unless_read(lambda: product.account(client), "product account") is None:`',
+        "product_section:ProductSection._order",
+        'if self._desk.skip_unless_read(lambda: product.account(client), "product account") is None:',
+        "if False:",
+        (
+            "test_final_gate_products.py::test_a_product_the_account_doesnt_show_enabled_is_skipped[account read gives None]",
+            "test_final_gate_products.py::test_a_stray_order_request_from_a_product_read_is_refused_with_nothing_sent",
+        ),
+    ),
+    Mutation(
+        "ProductSection._order keeps `if contract is None:`",
+        "product_section:ProductSection._order",
+        "if contract is None:",
+        "if False:",
+        ("test_final_gate_products.py::test_a_product_with_no_contract_named_is_skipped",),
+    ),
+    Mutation(
+        "ProductSection._order keeps `self._desk.check_cash(most)`",
+        "product_section:ProductSection._order",
+        "self._desk.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_products.py::test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent[settled cash short]",
+        ),
+    ),
+    Mutation(
+        "_Run._confirm keeps `self._desk.check_terminal(CONFIRMATION)`",
+        "run:_Run._confirm",
+        "self._desk.check_terminal(CONFIRMATION)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_input_that_isnt_a_terminal_stops_before_90s_screen",
+            "test_final_gate_deposit.py::test_input_that_isnt_a_terminal_stops_before_the_deposits_screen",
+            "test_final_gate_run.py::test_input_that_isnt_a_terminal_stops_at_the_first_order_with_nothing_sent",
+        ),
+    ),
+    Mutation(
+        '_Run._read_account keeps `if account.type not in {"cash", "margin"}:`',
+        "run:_Run._read_account",
+        'if account.type not in {"cash", "margin"}:',
+        "if False:",
+        (
+            "test_final_gate_run.py::test_a_failed_or_unknown_account_read_stops_with_nothing_sent[unknown-type]",
+        ),
+    ),
+    Mutation(
+        "_Run._xsp_instrument keeps `if instrument.chain_symbol != XSP_SYMBOL:`",
+        "run:_Run._xsp_instrument",
+        "if instrument.chain_symbol != XSP_SYMBOL:",
+        "if False:",
+        (
+            "test_final_gate_option_checks.py::test_an_xsp_spread_option_not_on_xsp_stops_before_any_order",
+            "test_final_gate_run.py::test_an_xsp_option_id_not_on_xsp_stops_before_any_order_naming_its_role",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._leg_ids keeps `if not spreads_allowed(account_type, level):`",
+        "spread_section:SpreadSection._leg_ids",
+        "if not spreads_allowed(account_type, level):",
+        "if False:",
+        (
+            "test_final_gate_crypto.py::test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step",
+            "test_final_gate_spreads.py::test_below_margin_level_3_no_spread_is_sent_and_each_keeps_the_tag[cash-level-2]",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._leg_ids keeps `self._run.check_none_open()`",
+        "spread_section:SpreadSection._leg_ids",
+        "self._run.check_none_open()",
+        "None",
+        (
+            "test_final_gate_option_checks.py::test_the_later_xsp_orders_are_held_back_with_an_order_open",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._order keeps `self._run.check_session(step)`",
+        "spread_section:SpreadSection._order",
+        "self._run.check_session(step)",
+        "None",
+        (
+            "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[closed-today]",
+            "test_final_gate_run.py::test_a_failed_market_hours_read_skips_each_session_step_as_not_read",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._order keeps `self._run.check_cash(most)`",
+        "spread_section:SpreadSection._order",
+        "self._run.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[XSP debit spread]",
+            "test_final_gate_outcomes.py::test_a_chosen_section_whose_every_order_step_skipped_fails_the_run_with_its_reasons",
+            "test_final_gate_run.py::test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it[short]",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._rest keeps `if isinstance(watched, SpreadRead):`",
+        "spread_section:SpreadSection._rest",
+        "if isinstance(watched, SpreadRead):",
+        "if False:",
+        (
+            "test_final_gate_spreads.py::test_robinhood_ending_a_spread_at_any_read_is_a_line_and_takes_it_off_the_open_list[in-the-hold]",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._rest keeps `self._run.ledger.still_open.remove(step.name)`",
+        "spread_section:SpreadSection._rest",
+        "self._run.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_spreads.py::test_a_placement_answer_robinhood_ended_is_a_line_with_no_price_word_and_no_stop[rejected-XSP debit spread]",
+            "test_final_gate_spreads.py::test_robinhood_ending_a_spread_at_any_read_is_a_line_and_takes_it_off_the_open_list[in-the-hold]",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._run_spread keeps `if waits and not (self._control is not None and self._control.answered):`",
+        "spread_section:SpreadSection._run_spread",
+        "if waits and not (self._control is not None and self._control.answered):",
+        "if False:",
+        (
+            "test_final_gate_run.py::test_declining_every_order_sends_nothing_and_exits_zero",
+            "test_final_gate_spreads.py::test_a_placement_answer_robinhood_ended_is_a_line_with_no_price_word_and_no_stop[rejected-SPX debit spread on the tick]",
+            "test_final_gate_spreads.py::test_a_control_whose_price_isnt_shown_kept_leaves_the_off_tick_spread_unsent[no]",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._usable keeps `if pick.value is None:`",
+        "spread_section:SpreadSection._usable",
+        "if pick.value is None:",
+        "if False:",
+        (
+            "test_final_gate_picks.py::test_with_no_call_meeting_the_rule_the_xsp_steps_skip_with_the_reason",
+            "test_final_gate_spreads.py::test_with_no_tradable_index_call_the_spx_steps_skip_naming_why",
+            "test_final_gate_spreads.py::test_deep_legs_over_the_schedule_cost_cap_pick_no_schedule_pair",
+        ),
+    ),
+    Mutation(
+        "StockSection._extended_hours_buy keeps `self._desk.check_session(step)`",
+        "stock_section:StockSection._extended_hours_buy",
+        "self._desk.check_session(step)",
+        "None",
+        (
+            "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[closed-today]",
+            "test_final_gate_run.py::test_a_failed_market_hours_read_skips_each_session_step_as_not_read",
+            "test_final_gate_selection.py::test_a_pass_whose_chosen_section_left_a_step_unrun_keeps_the_tag[after-hours]",
+        ),
+    ),
+    Mutation(
+        "StockSection._extended_hours_buy keeps `self._desk.check_cash(most)`",
+        "stock_section:StockSection._extended_hours_buy",
+        "self._desk.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[extended-hours limit buy]",
+            "test_final_gate_outcomes.py::test_a_held_round_trip_counts_as_skipped",
+            "test_final_gate_run.py::test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it[short]",
+        ),
+    ),
+    Mutation(
+        "StockSection._far_limit_buy keeps `self._desk.check_cash(most)`",
+        "stock_section:StockSection._far_limit_buy",
+        "self._desk.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[limit buy]",
+            "test_final_gate_order_answers.py::test_the_padded_limit_buy_short_of_cash_is_skipped_with_no_screen",
+            "test_final_gate_outcomes.py::test_a_held_round_trip_counts_as_skipped",
+        ),
+    ),
+    Mutation(
+        "StockSection._fractional_round_trip keeps `if self._held_back(step):`",
+        "stock_section:StockSection._fractional_round_trip",
+        "if self._held_back(step):",
+        "if False:",
+        (
+            "test_final_gate_run.py::test_the_day_trade_plan_holds_the_later_round_trip_first_on_margin_only[margin-2]",
+            "test_final_gate_selection.py::test_a_pass_whose_chosen_section_left_a_step_unrun_keeps_the_tag[held]",
+        ),
+    ),
+    Mutation(
+        "StockSection._fractional_round_trip keeps `self._desk.check_session(step)`",
+        "stock_section:StockSection._fractional_round_trip",
+        "self._desk.check_session(step)",
+        "None",
+        (
+            "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[closed-today]",
+            "test_final_gate_run.py::test_a_failed_market_hours_read_skips_each_session_step_as_not_read",
+            "test_final_gate_selection.py::test_a_pass_whose_chosen_section_left_a_step_unrun_keeps_the_tag[after-hours]",
+        ),
+    ),
+    Mutation(
+        "StockSection._fractional_round_trip keeps `self._desk.check_cash(most)`",
+        "stock_section:StockSection._fractional_round_trip",
+        "self._desk.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[fractional round trip buy]",
+            "test_final_gate_run.py::test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it[short]",
+        ),
+    ),
+    Mutation(
+        "StockSection._held_quote keeps `if not isinstance(exc, UnknownSymbolError):`",
+        "stock_section:StockSection._held_quote",
+        "if not isinstance(exc, UnknownSymbolError):",
+        "if False:",
+        (
+            "test_final_gate_run.py::test_a_failed_read_skips_its_orders_as_not_read_and_the_run_goes_on[held-stock]",
+        ),
+    ),
+    Mutation(
+        "StockSection._penny_round_trip keeps `if self._held_back(step):`",
+        "stock_section:StockSection._penny_round_trip",
+        "if self._held_back(step):",
+        "if False:",
+        (
+            "test_final_gate_outcomes.py::test_a_held_round_trip_counts_as_skipped",
+            "test_final_gate_run.py::test_the_day_trade_plan_holds_the_later_round_trip_first_on_margin_only[margin-3]",
+            "test_final_gate_selection.py::test_a_pass_whose_chosen_section_left_a_step_unrun_keeps_the_tag[held]",
+        ),
+    ),
+    Mutation(
+        "StockSection._penny_round_trip keeps `self._desk.check_session(step)`",
+        "stock_section:StockSection._penny_round_trip",
+        "self._desk.check_session(step)",
+        "None",
+        (
+            "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[closed-today]",
+            "test_final_gate_run.py::test_a_failed_market_hours_read_skips_each_session_step_as_not_read",
+            "test_final_gate_selection.py::test_a_pass_whose_chosen_section_left_a_step_unrun_keeps_the_tag[after-hours]",
+        ),
+    ),
+    Mutation(
+        "StockSection._penny_round_trip keeps `self._desk.check_cash(most)`",
+        "stock_section:StockSection._penny_round_trip",
+        "self._desk.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[penny round trip buy]",
+            "test_final_gate_run.py::test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it[short]",
+        ),
+    ),
+    Mutation(
+        "StockSection._stock_quote keeps `if quote.bid_price is None or quote.ask_price is None:`",
+        "stock_section:StockSection._stock_quote",
+        "if quote.bid_price is None or quote.ask_price is None:",
+        "if False:",
+        (
+            "test_final_gate_run.py::test_an_order_without_the_quote_its_check_needs_is_skipped_and_the_run_goes_on[buy-limit-no-bid]",
+        ),
+    ),
+    Mutation(
+        "StockSection._stop_limit_buy keeps `self._desk.check_cash(most)`",
+        "stock_section:StockSection._stop_limit_buy",
+        "self._desk.check_cash(most)",
+        "None",
+        (
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[stop-limit buy]",
+            "test_final_gate_outcomes.py::test_a_held_round_trip_counts_as_skipped",
+            "test_final_gate_run.py::test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it[short]",
+        ),
+    ),
+    Mutation(
+        "TransferSection._end keeps `if isinstance(transferred.then, Stops):`",
+        "transfer_section:TransferSection._end",
+        "if isinstance(transferred.then, Stops):",
+        "if False:",
+        (
+            "test_final_gate_internal_transfer.py::test_a_record_not_naming_the_gate_then_the_second_account_stops_the_run[another-receiver]",
+            "test_final_gate_internal_transfer.py::test_a_record_whose_amount_isnt_the_dollar_sent_stops_the_run[more]",
+            "test_final_gate_internal_transfer.py::test_a_history_the_library_cant_read_after_the_transfer_stops_the_run",
+        ),
+    ),
+    Mutation(
+        "TransferSection._end keeps `if isinstance(transferred.then, NeedsFullLogin):`",
+        "transfer_section:TransferSection._end",
+        "if isinstance(transferred.then, NeedsFullLogin):",
+        "if False:",
+        (
+            "test_final_gate_internal_transfer.py::test_a_full_login_needed_stops_the_run_with_the_setup_message[at-the-read-back]",
+            "test_final_gate_withdrawal.py::test_a_full_login_needed_at_the_withdrawals_read_back_says_the_dollar_may_have_moved",
+        ),
+    ),
+    Mutation(
+        "TransferSection._unmark_moved keeps `self._run.ledger.moved.remove(step.name)`",
+        "transfer_section:TransferSection._unmark_moved",
+        "self._run.ledger.moved.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_crypto.py::test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step",
+            "test_final_gate_crypto.py::test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_line",
+            "test_final_gate_deposit.py::test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._check_alone keeps `self._check_made()`",
+        "watchlists:WatchlistSection._check_alone",
+        "self._check_made()",
+        "None",
+        (
+            "test_final_gate_watchlists.py::test_a_declined_create_sends_nothing_and_skips_the_rest",
+            "test_final_gate_watchlists.py::test_a_refused_create_is_its_answer_and_leaves_nothing_open",
+            "test_final_gate_watchlists.py::test_a_create_that_never_connected_made_nothing",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._create keeps `self._run.ledger.still_open.add(step.name)`",
+        "watchlists:WatchlistSection._create",
+        "self._run.ledger.still_open.add(step.name)",
+        "None",
+        (
+            "test_final_gate_watchlists.py::test_an_accepted_duplicate_leaves_both_lists_for_the_owner_and_skips_the_rest",
+            "test_final_gate_watchlists.py::test_a_declined_delete_lists_the_list_still_open",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._create keeps `self._run.ledger.still_open.remove(step.name)`",
+        "watchlists:WatchlistSection._create",
+        "self._run.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_watchlists.py::test_a_refused_create_is_its_answer_and_leaves_nothing_open",
+            "test_final_gate_watchlists.py::test_a_create_that_never_connected_made_nothing",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._delete keeps `self._check_alone()`",
+        "watchlists:WatchlistSection._delete",
+        "self._check_alone()",
+        "None",
+        (
+            "test_final_gate_watchlists.py::test_an_accepted_duplicate_leaves_both_lists_for_the_owner_and_skips_the_rest",
+            "test_final_gate_watchlists.py::test_a_declined_create_sends_nothing_and_skips_the_rest",
+            "test_final_gate_watchlists.py::test_a_refused_create_is_its_answer_and_leaves_nothing_open",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._duplicate keeps `self._check_made()`",
+        "watchlists:WatchlistSection._duplicate",
+        "self._check_made()",
+        "None",
+        ("test_final_gate_watchlists.py::test_a_declined_create_sends_nothing_and_skips_the_rest",),
+    ),
+    Mutation(
+        "WatchlistSection._duplicate keeps `self._run.ledger.still_open.add(step.name)`",
+        "watchlists:WatchlistSection._duplicate",
+        "self._run.ledger.still_open.add(step.name)",
+        "None",
+        (
+            "test_final_gate_watchlists.py::test_an_accepted_duplicate_leaves_both_lists_for_the_owner_and_skips_the_rest",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._duplicate keeps `self._run.ledger.still_open.remove(step.name)`",
+        "watchlists:WatchlistSection._duplicate",
+        "self._run.ledger.still_open.remove(step.name)",
+        "None",
+        (
+            "test_final_gate_outcomes.py::test_the_approve_all_run_takes_every_step_past_its_approval",
+            "test_final_gate_run.py::test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run",
+            "test_final_gate_watchlists.py::test_the_list_is_created_its_duplicate_refused_then_renamed_and_deleted",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._failure keeps `if is_refusal(error):`",
+        "watchlists:WatchlistSection._failure",
+        "if is_refusal(error):",
+        "if False:",
+        (
+            "test_final_gate_money_paths.py::test_a_step_reviewed_as_moving_no_money_sends_no_money_request[watchlist duplicate create]",
+            "test_final_gate_outcomes.py::test_the_approve_all_run_takes_every_step_past_its_approval",
+            "test_final_gate_run.py::test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._made_none keeps `self._run.ledger.still_open.remove(WATCHLIST_CREATE.name)`",
+        "watchlists:WatchlistSection._made_none",
+        "self._run.ledger.still_open.remove(WATCHLIST_CREATE.name)",
+        "None",
+        (
+            "test_final_gate_outcomes.py::test_the_approve_all_run_takes_every_step_past_its_approval",
+            "test_final_gate_run.py::test_no_listed_account_number_is_printed_unmasked_anywhere_in_a_full_run",
+            "test_final_gate_watchlists.py::test_the_list_is_created_its_duplicate_refused_then_renamed_and_deleted",
+        ),
+    ),
+    Mutation(
+        "WatchlistSection._rename keeps `self._check_alone()`",
+        "watchlists:WatchlistSection._rename",
+        "self._check_alone()",
+        "None",
+        (
+            "test_final_gate_watchlists.py::test_an_accepted_duplicate_leaves_both_lists_for_the_owner_and_skips_the_rest",
+            "test_final_gate_watchlists.py::test_a_declined_create_sends_nothing_and_skips_the_rest",
+        ),
+    ),
+    Mutation(
+        "_read_back keeps `if words == ACCOUNT_DIFFERS:`",
+        "withdrawal:_read_back",
+        "if words == ACCOUNT_DIFFERS:",
+        "if False:",
+        (
+            "test_final_gate_withdrawal.py::test_a_withdrawal_read_back_from_another_account_stops_the_run[account-id]",
+        ),
+    ),
+    Mutation(
+        "_read_back keeps `if words == ACCOUNT_NOT_SHOWN:`",
+        "withdrawal:_read_back",
+        "if words == ACCOUNT_NOT_SHOWN:",
+        "if False:",
+        (
+            "test_final_gate_withdrawal.py::test_a_withdrawal_whose_account_isnt_shown_fails_the_step_and_the_run[no-account]",
+        ),
+    ),
+    Mutation(
+        "run_withdrawal keeps `if isinstance(ready, TransferSkip):`",
+        "withdrawal:run_withdrawal",
+        "if isinstance(ready, TransferSkip):",
+        "if False:",
+        (
+            "test_final_gate_withdrawal.py::test_a_withdrawal_its_checks_refuse_is_skipped_with_nothing_sent_and_no_screen[no-link]",
+        ),
+    ),
+    Mutation(
+        "_read_back keeps `clock.now() >= deadline`",
+        "internal_transfer:_read_back",
+        "clock.now() >= deadline",
+        "clock.now() >= deadline + 3600",
+        (
+            "test_final_gate_internal_transfer.py::test_the_record_read_back_answers_only_when_completed[pending-too-long]",
+        ),
+    ),
+    Mutation(
+        "OrderDesk.await_state keeps `if self._clock.now() >= deadline:`",
+        "orders:OrderDesk.await_state",
+        "if self._clock.now() >= deadline:",
+        "if self._clock.now() >= deadline + 3600:",
+        (
+            "test_final_gate_run.py::test_an_order_not_cancelled_when_the_wait_ends_stops_listing_it_still_open",
+            "test_final_gate_run.py::test_a_round_trip_order_unfilled_when_its_wait_ends_stops_listing_it_open",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._cancel keeps `if self._clock.now() >= deadline:`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "if self._clock.now() >= deadline:",
+        "if self._clock.now() >= deadline + 60:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_cancel_the_order_never_shows_stops_when_its_wait_ends_with_the_order_open",
+        ),
+    ),
+    Mutation(
+        "_with_id keeps `if record.id == transfer_id`",
+        "internal_transfer:_with_id",
+        "if record.id == transfer_id",
+        "if True",
+        (
+            "test_final_gate_internal_transfer.py::test_a_record_of_another_transfer_between_the_same_accounts_isnt_read_as_this_one",
+        ),
+    ),
+    Mutation(
+        "_link_or_reason keeps `return link if withdrawable(account) else TransferSkip(CASH_SHORT)`",
+        "withdrawal:_link_or_reason",
+        "return link if withdrawable(account) else TransferSkip(CASH_SHORT)",
+        "return link",
+        (
+            "test_final_gate_withdrawal.py::test_a_withdrawal_its_checks_refuse_is_skipped_with_nothing_sent_and_no_screen[under-a-dollar]",
+            "test_final_gate_withdrawal.py::test_a_withdrawal_its_checks_refuse_is_skipped_with_nothing_sent_and_no_screen[not-reported]",
+        ),
+    ),
+    Mutation(
+        "restamp_signed keeps `or request.url.host != SIGNED_PAGE_HOST`",
+        "crypto_trading_api:restamp_signed",
+        " or request.url.host != SIGNED_PAGE_HOST",
+        "",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_restamp_leaves_a_request_it_didnt_sign_unchanged[another-host]",
+        ),
+    ),
+    Mutation(
+        'restamp_signed keeps `"x-signature" not in request.headers or`',
+        "crypto_trading_api:restamp_signed",
+        '"x-signature" not in request.headers or ',
+        "",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_restamp_leaves_a_request_it_didnt_sign_unchanged[unsigned]",
+        ),
+    ),
+    Mutation(
+        "transfer_link keeps `return link.url if unproven is None else TransferSkip(unproven)`",
+        "bank_link:transfer_link",
+        "return link.url if unproven is None else TransferSkip(unproven)",
+        "return link.url",
+        (
+            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[linked-to-the-gate-account]",
+            "test_final_gate_deposit.py::test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent[no-linked-account]",
+        ),
+    ),
+    Mutation(
+        "Gate.armed keeps `passes = restamp is None if resend is None else resend`",
+        "gate:Gate.armed",
+        "passes = restamp is None if resend is None else resend",
+        "passes = True if resend is None else resend",
+        (
+            "test_final_gate_gate.py::test_a_restamp_alone_makes_the_window_refuse_an_identical_resend",
+        ),
+    ),
+    Mutation(
+        "StockSection._held_back keeps `>= self._trips_allowed`",
+        "stock_section:StockSection._held_back",
+        ">= self._trips_allowed",
+        "> self._trips_allowed",
+        (
+            "test_final_gate_outcomes.py::test_a_held_round_trip_counts_as_skipped",
+            "test_final_gate_run.py::test_the_day_trade_plan_holds_the_later_round_trip_first_on_margin_only[margin-2]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._duplicate keeps `self._check_open(step, placed)`",
+        "crypto_trading_api:CryptoTradingApiSection._duplicate",
+        "self._check_open(step, placed)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_each_order_answered_in_a_state_other_than_open_stops_with_it_still_open[the-duplicates-second-order]",
+        ),
+    ),
+    Mutation(
+        "CryptoTradingApiSection._stop_loss keeps `self._check_open(step, placed)`",
+        "crypto_trading_api:CryptoTradingApiSection._stop_loss",
+        "self._check_open(step, placed)",
+        "None",
+        (
+            "test_final_gate_crypto_trading_api.py::test_each_order_answered_in_a_state_other_than_open_stops_with_it_still_open[a-stop-loss-buy]",
+        ),
+    ),
+    Mutation(
+        "ProductSection._order keeps `if not order_id:`",
+        "product_section:ProductSection._order",
+        "if not order_id:",
+        "if False:",
+        (
+            "test_final_gate_products.py::test_a_product_order_answered_without_an_id_stops_with_it_still_open",
+        ),
+    ),
+    Mutation(
+        "SpreadSection._rest keeps `if state in FILLED_STATES:`",
+        "spread_section:SpreadSection._rest",
+        "if state in FILLED_STATES:",
+        "if False:",
+        (
+            "test_final_gate_spreads.py::test_a_filled_quantity_outranks_the_state_word_and_stops_the_run[cancelled-filled]",
+            "test_final_gate_spreads.py::test_a_filled_quantity_outranks_the_state_word_and_stops_the_run[rejected-filled]",
+            "test_final_gate_spreads.py::test_a_filled_quantity_outranks_the_state_word_and_stops_the_run[filled]",
+        ),
+    ),
 )
 
+INVENTORY: Final[tuple[str, ...]] = (
+    "bank_link:account_number_in",
+    "bank_link:routing_unproven",
+    "bank_link:transfer_error",
+    "bank_link:transfer_link",
+    "bank_link:usable_link",
+    "crypto:CryptoSection._account_exists",
+    "crypto:CryptoSection._far_price",
+    "crypto:CryptoSection._limit_buy",
+    "crypto:CryptoSection._no_crypto_account_check",
+    "crypto:CryptoSection._round_trip",
+    "crypto_trading_api:CryptoTradingApiSection._cancel",
+    "crypto_trading_api:CryptoTradingApiSection._check_buying_power",
+    "crypto_trading_api:CryptoTradingApiSection._check_keys",
+    "crypto_trading_api:CryptoTradingApiSection._check_open",
+    "crypto_trading_api:CryptoTradingApiSection._cookie_check",
+    "crypto_trading_api:CryptoTradingApiSection._duplicate",
+    "crypto_trading_api:CryptoTradingApiSection._far",
+    "crypto_trading_api:CryptoTradingApiSection._first",
+    "crypto_trading_api:CryptoTradingApiSection._limit_buy",
+    "crypto_trading_api:CryptoTradingApiSection._load_keys",
+    "crypto_trading_api:CryptoTradingApiSection._order_states",
+    "crypto_trading_api:CryptoTradingApiSection._place",
+    "crypto_trading_api:CryptoTradingApiSection._stop_loss",
+    "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
+    "crypto_trading_api:restamp_signed",
+    "deposit:deposit_outcome",
+    "deposit:run_deposit",
+    "gate:Gate._check_armed",
+    "gate:Gate._discard_typed_ahead",
+    "gate:Gate._open",
+    "gate:Gate.armed",
+    "gate:Gate.ask",
+    "gate:Gate.cancelling",
+    "gate:Gate.check",
+    "gate:Gate.guard",
+    "gate:GatedTransport.handle_request",
+    "gate:_is_cancel_of",
+    "gate:_is_refresh",
+    "gate:_is_token_request",
+    "gate:window_approved",
+    "internal_transfer:_failed",
+    "internal_transfer:_mismatch",
+    "internal_transfer:_read_back",
+    "internal_transfer:_with_id",
+    "internal_transfer:failed_transfer",
+    "internal_transfer:run_internal_transfer",
+    "internal_transfer:second_account",
+    "option_section:OptionSection._far_option_order",
+    "option_section:OptionSection._usable",
+    "option_section:OptionSection._xsp_ready",
+    "option_section:OptionSection._xsp_rest",
+    "orders:OrderDesk.await_state",
+    "orders:OrderDesk.cancel_option",
+    "orders:OrderDesk.cancel_read",
+    "orders:OrderDesk.cash_short",
+    "orders:OrderDesk.check_cash",
+    "orders:OrderDesk.check_far",
+    "orders:OrderDesk.check_none_open",
+    "orders:OrderDesk.check_session",
+    "orders:OrderDesk.check_terminal",
+    "orders:OrderDesk.fail",
+    "orders:OrderDesk.filled",
+    "orders:OrderDesk.place",
+    "orders:OrderDesk.record_failure",
+    "orders:OrderDesk.record_surprise",
+    "orders:OrderDesk.rest_order",
+    "orders:OrderDesk.round_trip",
+    "orders:OrderDesk.send",
+    "orders:OrderDesk.send_cancel",
+    "orders:refusal_ending",
+    "output:closing_lines",
+    "output:stop_lines",
+    "picks:far_call",
+    "picks:off_tick_pair",
+    "picks:schedule_price",
+    "product_section:ProductSection._order",
+    "refusals:is_refusal",
+    "refusals:refuses_the_request",
+    "refusals:sent_nothing",
+    "run:_Run._check_internal_left",
+    "run:_Run._confirm",
+    "run:_Run._gate_account",
+    "run:_Run._read_account",
+    "run:_Run._xsp_instrument",
+    "safeguards:covers",
+    "safeguards:day_trade_count",
+    "safeguards:far_enough",
+    "safeguards:fitting_lot",
+    "safeguards:fitting_positions",
+    "safeguards:most_by_dollar",
+    "safeguards:most_limit",
+    "safeguards:most_market_buy",
+    "safeguards:most_option",
+    "safeguards:order_state",
+    "safeguards:required_id",
+    "safeguards:session_open",
+    "safeguards:settled_cash",
+    "safeguards:stock_round_trips_allowed",
+    "safeguards:tradable_stock",
+    "sending:NotSent.may_have_been_taken",
+    "sending:send_once",
+    "spread_prices:most_spread",
+    "spread_section:SpreadSection._leg_ids",
+    "spread_section:SpreadSection._order",
+    "spread_section:SpreadSection._rest",
+    "spread_section:SpreadSection._run_spread",
+    "spread_section:SpreadSection._usable",
+    "spread_section:spreads_allowed",
+    "spreads:refusal_answers",
+    "stock_section:StockSection._extended_hours_buy",
+    "stock_section:StockSection._far_limit_buy",
+    "stock_section:StockSection._far_price",
+    "stock_section:StockSection._fractional_round_trip",
+    "stock_section:StockSection._held_back",
+    "stock_section:StockSection._held_quote",
+    "stock_section:StockSection._penny_round_trip",
+    "stock_section:StockSection._stock_quote",
+    "stock_section:StockSection._stop_limit_buy",
+    "transfer_day:in_window",
+    "transfer_day:internal_in",
+    "transfer_day:internal_today",
+    "transfer_result:failed_send",
+    "transfer_section:TransferSection._end",
+    "transfer_section:TransferSection._mark_moved",
+    "transfer_section:TransferSection._transfer",
+    "transfer_section:TransferSection._unmark_moved",
+    "watchlists:WatchlistSection._check_alone",
+    "watchlists:WatchlistSection._check_made",
+    "watchlists:WatchlistSection._create",
+    "watchlists:WatchlistSection._delete",
+    "watchlists:WatchlistSection._duplicate",
+    "watchlists:WatchlistSection._failure",
+    "watchlists:WatchlistSection._made_none",
+    "watchlists:WatchlistSection._rename",
+    "withdrawal:_link_or_reason",
+    "withdrawal:_read_back",
+    "withdrawal:_with_id",
+    "withdrawal:readback_outcome",
+    "withdrawal:run_withdrawal",
+    "withdrawal:withdrawable",
+)
+"""Each function of the money modules that holds a guard of its own, by ``module:qualname``."""
 MONEY_MODULES: Final = (
     "bank_link",
     "crypto",
@@ -1398,7 +2525,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "refresh_check:RefreshSection.__init__",
         "refresh_check:RefreshSection.runners",
         "run:_Run.__init__",
-        "run:_Run._read",
         "run:run",
         "run:run_ended",
         "spread_section:SpreadSection.__init__",
@@ -1415,28 +2541,18 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "passes its work to a checked path, the gate's window or the desk's send, read, wait, "
         "cancel or stop, and adds no check of its own"
     ): (
-        "crypto_trading_api:CryptoTradingApiSection._cancel",
         "crypto_trading_api:CryptoTradingApiSection._cancel_resting",
         "crypto_trading_api:CryptoTradingApiSection._cancelled",
-        "crypto_trading_api:CryptoTradingApiSection._place",
         "crypto_trading_api:CryptoTradingApiSection._restamp",
-        "crypto_trading_api:restamp_signed",
-        "deposit:run_deposit",
-        "gate:Gate.armed",
         "gate:Gate.refusing",
         "gate:_sent",
-        "orders:OrderDesk.await_state",
-        "orders:OrderDesk.cancel_option",
         "orders:OrderDesk.cancel_order",
         "orders:OrderDesk.end_step",
-        "orders:OrderDesk.fail",
-        "orders:OrderDesk.filled",
         "orders:OrderDesk.note_interrupted",
         "orders:OrderDesk.option_quote",
         "orders:OrderDesk.place_spread",
         "orders:OrderDesk.refused",
         "orders:OrderDesk.rest",
-        "orders:OrderDesk.rest_order",
         "orders:OrderDesk.screen",
         "orders:OrderDesk.skip",
         "orders:OrderDesk.skip_unless_read",
@@ -1449,17 +2565,12 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "orders:OrderDesk.write_rejection",
         "refresh_check:RefreshSection._refresh_after_401",
         "refresh_check:check_refresh",
-        "transfer_result:send_transfer",
-        "transfer_section:TransferSection._unmark_moved",
         "transfer_section:TransferSection.run_step",
-        "withdrawal:run_withdrawal",
     ),
     (
         "runs a step: it prices, checks and sends through the desk, whose checks have rows; "
         "the matrix's cells for each request hold the step's own calls"
     ): (
-        "crypto_trading_api:CryptoTradingApiSection._cookie_check",
-        "crypto_trading_api:CryptoTradingApiSection._order_states",
         "crypto_trading_api:CryptoTradingApiSection._state_filter",
         "option_section:OptionSection._equity_option_buy",
         "option_section:OptionSection._option_buy",
@@ -1467,13 +2578,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "option_section:OptionSection._xsp_buy_by_contract",
         "option_section:OptionSection._xsp_contract_buy",
         "option_section:OptionSection._xsp_quantity_buy",
-        "option_section:OptionSection._xsp_ready",
-        "option_section:OptionSection._xsp_rest",
         "option_section:OptionSection._xsp_stop_limit_buy",
-        "spread_section:SpreadSection._rest",
-        "spread_section:SpreadSection._run_spread",
-        "stock_section:StockSection._extended_hours_buy",
-        "stock_section:StockSection._held_back",
         "stock_section:StockSection._limit_buy",
         "stock_section:StockSection._limit_buy_trailing_zeros",
         "stock_section:StockSection._limit_sell",
@@ -1486,52 +2591,33 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "stops the run, and no read moves money"
     ): (
         "bank_link:linked_account_number",
-        "bank_link:not_sent",
         "bank_link:sent",
-        "bank_link:transfer_link",
-        "crypto:CryptoSection._account_exists",
-        "crypto:CryptoSection._market",
         "crypto:_terms",
-        "crypto_trading_api:CryptoTradingApiSection._first",
         "crypto_trading_api:CryptoTradingApiSection._lists",
-        "crypto_trading_api:CryptoTradingApiSection._load_keys",
-        "crypto_trading_api:CryptoTradingApiSection._market",
         "crypto_trading_api:CryptoTradingApiSection._state_of",
         "crypto_trading_api:_cookies",
         "crypto_trading_api:_count_states",
         "crypto_trading_api:_reaches_app",
         "internal_transfer:_history_not_read",
         "internal_transfer:_not_read_back",
-        "internal_transfer:_read_back",
         "internal_transfer:_unproven",
-        "internal_transfer:_with_id",
-        "option_section:OptionSection._usable",
-        "option_section:OptionSection._xsp_contract",
         "orders:filled_quantity",
         "orders:same_state",
         "orders:state_of_order",
         "run:_Run._internal_to",
-        "run:_Run._read_account",
         "run:_Run._read_history",
         "run:_Run._read_transfers",
         "run:_Run._todays_transfers",
         "run:_Run._utc_today",
-        "run:_Run._xsp_instrument",
-        "spread_section:SpreadSection._leg_ids",
-        "spread_section:SpreadSection._usable",
         "spread_section:_state",
         "stock_section:StockSection._far_stock_price",
-        "stock_section:StockSection._held_quote",
         "stock_section:StockSection._held_stock",
         "stock_section:StockSection._lots",
         "stock_section:StockSection._open_lot",
         "stock_section:StockSection._positions",
         "stock_section:StockSection._sellable",
-        "stock_section:StockSection._stock_quote",
         "stock_section:StockSection._tradable",
         "transfer_day:day_window",
-        "withdrawal:_link_or_reason",
-        "withdrawal:_read_back",
     ),
     (
         "words a line or a screen; what is listed, and why a run stopped, come from rows of "
@@ -1637,15 +2723,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
     (
         "a watchlist step's write moves no money; its screens and writes are held to their "
         "review in the matrix's NO_MONEY rows"
-    ): (
-        "watchlists:WatchlistSection._create",
-        "watchlists:WatchlistSection._delete",
-        "watchlists:WatchlistSection._duplicate",
-        "watchlists:WatchlistSection._failure",
-        "watchlists:WatchlistSection._made_none",
-        "watchlists:WatchlistSection._owner_matches",
-        "watchlists:WatchlistSection._write",
-    ),
+    ): ("watchlists:WatchlistSection._owner_matches",),
     ("a read-only option check: it places nothing, and a failed read is its line"): (
         "option_section:OptionSection._finder_by_strike",
         "option_section:OptionSection._index_chain",
@@ -1663,6 +2741,23 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "run:_Run._run_steps",
         "run:_Run._stop_report",
         "run:_Run.run",
+    ),
+    (
+        "its only guards stop a value a read or a call left out from reaching code that needs it; "
+        "weakened, that code raises, and the run's handler stops with its lists written"
+    ): (
+        "bank_link:not_sent",
+        "crypto:CryptoSection._market",
+        "crypto_trading_api:CryptoTradingApiSection._market",
+        "option_section:OptionSection._xsp_contract",
+        "run:_Run._read",
+    ),
+    (
+        "its only check is the run's terminal check, which the confirmation screen already ran: "
+        "the run checks its input once, so this call can't refuse"
+    ): (
+        "transfer_result:send_transfer",
+        "watchlists:WatchlistSection._write",
     ),
 }
 """Every other function of the money modules, by why it guards nothing a row could weaken."""
@@ -1758,27 +2853,37 @@ def _filled(cell: CellType) -> bool:
     return True
 
 
-def run_tests(pytester: pytest.Pytester, killers: tuple[str, ...]) -> tuple[set[str], set[str]]:
-    """Run ``killers`` in-process; give the IDs that passed and the IDs that failed."""
+def run_tests(
+    pytester: pytest.Pytester, killers: tuple[str, ...]
+) -> tuple[set[str], set[str], set[str]]:
+    """Run ``killers`` in-process; give the IDs that passed, failed an assertion, or crashed.
+
+    A weakened safeguard counts as caught only by an assertion, a ``pytest.fail`` or a
+    ``pytest.raises`` that didn't see its error: a test that crashes on a weakened function's
+    own error proves nothing about the guard.
+    """
     recorder = pytester.inline_run(  # pyright: ignore[reportUnknownMemberType] -- pytest leaves inline_run's plugins parameter unannotated
         *(str(HERE / killer) for killer in killers), "-p", "no:cacheprovider"
     )
     passed, _, failed = recorder.listoutcomes()
-    return _ids(passed), _ids(failed)
+    asserted = [report for report in failed if _asserted(report)]
+    crashed = [report for report in failed if not _asserted(report)]
+    return _ids(passed), _ids(asserted), _ids(crashed)
+
+
+def _asserted(report: Any) -> bool:
+    crash = getattr(report.longrepr, "reprcrash", None)
+    message = "" if crash is None else str(crash.message)
+    return message.startswith(("assert", "AssertionError", "Failed:"))
 
 
 def _ids(reports: Any) -> set[str]:
     return {report.nodeid.split("integration/", 1)[-1] for report in reports}
 
 
-def inventory() -> set[str]:
-    """The safeguard inventory, as this module's docstring lists it."""
-    listed = (__doc__ or "").split("Safeguard inventory", 1)[1].split("Left unpinned", 1)[0]
-    return set(re.findall(r"^- ``(\w+:[\w.]+)``", listed, re.MULTILINE))
-
-
 def test_every_safeguard_on_the_inventory_has_a_row_and_every_row_weakens_one() -> None:
-    assert inventory() == {mutation.function for mutation in MUTATIONS}
+    assert len(set(INVENTORY)) == len(INVENTORY)
+    assert set(INVENTORY) == {mutation.function for mutation in MUTATIONS}
 
 
 def test_a_function_kept_in_a_default_or_a_container_is_found_out_of_reach() -> None:
@@ -1797,20 +2902,44 @@ def test_a_function_kept_in_a_default_or_a_container_is_found_out_of_reach() -> 
 
 
 def functions_of(module: str) -> set[str]:
-    """Each function and method ``module`` writes, by ``module:qualname``, its protocols left out."""
+    """Each function and method ``module`` writes, by ``module:qualname``, its protocols left out.
+
+    A function nested in another is part of it: a row on the enclosing function weakens its
+    text. Any other form, an ``async def``, a ``def`` under ``if`` or ``try``, or a class inside
+    another, fails the walk rather than go unseen.
+    """
     tree = ast.parse((HERE / "final_gate" / f"{module}.py").read_text())
     found: set[str] = set()
+    seen: set[ast.AST] = set()
     for node in tree.body:
         if isinstance(node, ast.FunctionDef):
             found.add(node.name)
-        elif isinstance(node, ast.ClassDef) and not any(
-            isinstance(base, ast.Name) and base.id == "Protocol" for base in node.bases
-        ):
-            found |= {
-                f"{node.name}.{inner.name}"
-                for inner in node.body
-                if isinstance(inner, ast.FunctionDef)
-            }
+            seen.add(node)
+        elif isinstance(node, ast.ClassDef):
+            seen.add(node)
+            protocol = any(
+                isinstance(base, ast.Name) and base.id == "Protocol" for base in node.bases
+            )
+            for inner in node.body:
+                if isinstance(inner, ast.FunctionDef):
+                    seen.add(inner)
+                    if not protocol:
+                        found.add(f"{node.name}.{inner.name}")
+    inside = {
+        nested
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef)
+        for child in function.body
+        for nested in ast.walk(child)
+    }
+    unseen = [
+        f"{module}:{node.name}"
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+        and node not in seen
+        and node not in inside
+    ]
+    assert not unseen, f"written in a form the walk doesn't read: {unseen}"
     return {f"{module}:{name}" for name in found}
 
 
@@ -1826,8 +2955,8 @@ def test_every_function_of_the_money_modules_is_on_the_inventory_or_exempt() -> 
     written = {name for module in MONEY_MODULES for name in functions_of(module)}
 
     assert len(exempt) == len(set(exempt))
-    assert inventory().isdisjoint(exempt)
-    assert written == inventory() | set(exempt)
+    assert set(INVENTORY).isdisjoint(exempt)
+    assert written == set(INVENTORY) | set(exempt)
 
 
 def test_every_mutation_names_its_killing_tests() -> None:
@@ -1839,9 +2968,9 @@ def test_every_mutation_names_its_killing_tests() -> None:
 def test_the_killing_tests_pass_unweakened(pytester: pytest.Pytester) -> None:
     killers = tuple(sorted({killer for mutation in MUTATIONS for killer in mutation.killers}))
 
-    passed, failed = run_tests(pytester, killers)
+    passed, asserted, crashed = run_tests(pytester, killers)
 
-    assert failed == set()
+    assert (asserted, crashed) == (set(), set())
     assert passed == set(killers)
 
 
@@ -1851,7 +2980,7 @@ def test_a_weakened_safeguard_fails_each_test_named_for_it(
 ) -> None:
     weaken(mutation, monkeypatch)
 
-    passed, failed = run_tests(pytester, mutation.killers)
+    passed, asserted, crashed = run_tests(pytester, mutation.killers)
 
-    assert passed == set()
-    assert failed == set(mutation.killers)
+    assert (passed, crashed) == (set(), set())
+    assert asserted == set(mutation.killers)
