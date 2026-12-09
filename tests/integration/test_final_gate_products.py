@@ -509,6 +509,33 @@ def test_a_product_order_priced_near_the_market_is_skipped_before_its_screen(
     assert product_orders(http) == []
 
 
+def placed_without_an_id(client: Client, order: ProductOrder) -> str:
+    """Place the order, and give back an answer with no id."""
+    place(client, order)
+    return ""
+
+
+def test_a_product_order_answered_without_an_id_stops_with_it_still_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # An order with no id can be neither read back nor cancelled
+    product_replies(http)
+
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        steps=(replace(TEST_STEP, place_buy_limit=placed_without_an_id),),
+    )
+
+    assert ran.outside[-2:] == [
+        f"stopped at {LINE_NAME}: order answer without an id",
+        f"still open: {LINE_NAME}",
+    ]
+    assert len(product_orders(http)) == 1
+
+
 def test_a_declined_product_order_sends_nothing_and_the_run_goes_on(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,

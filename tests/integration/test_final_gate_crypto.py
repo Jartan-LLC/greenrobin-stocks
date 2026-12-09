@@ -577,12 +577,15 @@ def test_a_crypto_order_answer_without_a_body_or_an_id_stops_with_the_order_list
     setup = final_gate_setup(APPROVE)
     monkeypatch.setattr(setup.client, "order_buy_crypto_limit", answer)
 
-    code = run(
-        dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY),
-        client=setup.client,
-        gate=setup.gate,
-        clock=setup.clock,
-    )
+    try:
+        code = run(
+            dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY),
+            client=setup.client,
+            gate=setup.gate,
+            clock=setup.clock,
+        )
+    except RuntimeError as error:
+        pytest.fail(f"the run crashed on the answer instead of stopping on it: {error}")
 
     ran = Ran(setup, code, scenario)
     assert ran.outside[-2:] == [

@@ -504,11 +504,14 @@ def test_a_filled_quantity_outranks_the_state_word_and_stops_the_run(  # noqa: P
     cause: str,
     lists: list[str],
 ) -> None:
-    ran = start(
-        final_gate_setup,
-        final_gate_scenario,
-        order_reads={XSP_SPREAD: [CONFIRMED, state(word, processed_quantity=filled)]},
-    )
+    try:
+        ran = start(
+            final_gate_setup,
+            final_gate_scenario,
+            order_reads={XSP_SPREAD: [CONFIRMED, state(word, processed_quantity=filled)]},
+        )
+    except Exception as error:
+        pytest.fail(f"the run crashed on the fill instead of stopping on it: {error!r}")
 
     tail = ran.outside[-1 - len(lists) :]
     assert tail[0] == f"stopped at {XSP_SPREAD}: {cause}"

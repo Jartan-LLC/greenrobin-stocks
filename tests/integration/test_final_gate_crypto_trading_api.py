@@ -108,8 +108,9 @@ class OfficialApi:
     ``"first"`` (the first order again). ``cancel_reply`` is ``"text"`` (a ``text/plain``
     sentence), ``"empty"``, ``"json"`` (the order), ``"string"`` (a JSON string, as v2
     answers) or ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs
-    of the URLs it holds. ``placed_state`` is the state a placed order is answered in, and
-    ``bid`` the quote's bid.
+    of the URLs it holds. ``placed_state`` is the state a placed order is answered in, unless
+    ``placed_states`` gives the next orders' states in turn; ``cancel_takes`` says whether a
+    cancel leaves the order cancelled; ``bid`` is the quote's bid.
     """
 
     http: HttpMock
@@ -126,6 +127,8 @@ class OfficialApi:
     cookie: str | None = None
     buying_power: str = "100.00"
     placed_state: str = "open"
+    placed_states: list[str] = field(default_factory=list[str])
+    cancel_takes: bool = True
     bid: str = BID
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
@@ -215,7 +218,7 @@ class OfficialApi:
             "client_order_id": body["client_order_id"],
             "side": body["side"],
             "type": kind,
-            "state": self.placed_state,
+            "state": self.placed_states.pop(0) if self.placed_states else self.placed_state,
             f"{kind}_order_config": config,
         }
         self.orders[order_id] = placed
@@ -226,7 +229,8 @@ class OfficialApi:
             self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
             return
         cancelled = self.orders[order_id]
-        cancelled["state"] = "canceled"
+        if self.cancel_takes:
+            cancelled["state"] = "canceled"
         if self.cancel_reply == "text":
             sentence = f"Cancel request has been submitted for order {order_id}"
             self._reply(request, "text/plain", body=sentence)
@@ -1159,6 +1163,46 @@ def test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leav
     ran = run_section()
 
     assert ran.outside[-1 - len(left) :] == [f"stopped at {LIMIT}: {state} when placed", *left]
+    assert ran.code == FAILED_EXIT
+
+
+@pytest.mark.parametrize(
+    ("duplicate", "step", "left"),
+    [
+        pytest.param("new", DUPLICATE, f"{LIMIT}, {DUPLICATE}", id="the-duplicates-second-order"),
+        pytest.param("refuse", STOPS[0], STOPS[0], id="a-stop-loss-buy"),
+    ],
+)
+def test_each_order_answered_in_a_state_other_than_open_stops_with_it_still_open(
+    run_section: RunSection, api: OfficialApi, duplicate: str, step: str, left: str
+) -> None:
+    # GIVEN the limit buy answered open and the next order placed answered pending
+    api.placed_states = ["open", "pending"]
+    api.duplicate = duplicate
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [f"stopped at {step}: pending when placed", f"still open: {left}"]
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_cancel_the_order_never_shows_stops_when_its_wait_ends_with_the_order_open(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    api.cancel_takes = False
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: open when its wait ended",
+        f"still open: {LIMIT}",
+    ]
+    # A read every two seconds through its 60-second wait, then the stop
+    official = ran.official()
+    cancel = next(
+        at for at, request in enumerate(official) if request.url.path.endswith("/cancel/")
+    )
+    assert sum(by_id(request) for request in official[cancel:]) == 60 // 2 + 1
     assert ran.code == FAILED_EXIT
 
 
