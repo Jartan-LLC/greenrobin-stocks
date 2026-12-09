@@ -145,7 +145,7 @@ def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -
             return Transferred(outcome, reason_line(exc, account))
         case FailedSend.NOT_SENT:
             return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
-        case FailedSend.NOT_SENT_AFTER_PRE_CREATE | FailedSend.POSSIBLY_SENT:
+        case FailedSend.NOT_SENT_AFTER_EARLIER | FailedSend.POSSIBLY_SENT:
             # A bank transfer sends one request, so nothing went out before the failed one.
             words = f"unconfirmed, {error_kind(exc)}; {CHECK_HISTORY}"
             return Transferred(Outcome(words, Ran.UNCONFIRMED), reason_line(exc, account))

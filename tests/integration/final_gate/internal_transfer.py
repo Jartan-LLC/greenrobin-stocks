@@ -24,6 +24,7 @@ from greenrobin_stocks import (
     Account,
     Client,
     FullLoginRequiredError,
+    UnexpectedResponseError,
     UnifiedTransfer,
     UnreadableFieldError,
 )
@@ -88,6 +89,8 @@ PENDING: Final = "pending"
 READ_BACK_SECONDS: Final = 60
 """How long a ``pending`` record is read again before the step words what it found."""
 DECLINED_AFTER_PRE_CREATE: Final = Outcome("declined after pre_create", Ran.DECLINED)
+PRE_CREATE_PATH: Final = "transfer/pre_create/"
+"""How the URL of the transfer's first POST ends, as the library's error guide names it."""
 NOT_SENT_AFTER_PRE_CREATE: Final = "not sent after pre_create"
 """The line's words when create never reached Robinhood after pre_create went out."""
 
@@ -193,16 +196,41 @@ def run_internal_transfer(
         return Transferred(_unproven(_not_read_back(exc)), then=NeedsFullLogin(exc))
 
 
+def failed_transfer(exc: Exception, window: Armed | None) -> FailedSend:
+    """Classify the transfer call's failure: ``failed_send``'s rule, and pre_create's answer.
+
+    Args:
+        exc: What the transfer call raised.
+        window: The approval window it ran in, or ``None`` when the step raised before it.
+
+    Returns:
+        ``failed_send``'s class, except :attr:`FailedSend.NOT_SENT_AFTER_EARLIER` where that
+        says possibly sent but the library stopped on pre_create's answer: its error guide says
+        an ``UnexpectedResponseError`` whose ``url`` ends :data:`PRE_CREATE_PATH` and that
+        carries no note was raised before create was sent. A note says the transfer may have
+        been made.
+    """
+    kind = failed_send(exc, window)
+    stopped = (
+        isinstance(exc, UnexpectedResponseError)
+        and exc.url.endswith(PRE_CREATE_PATH)
+        and not getattr(exc, "__notes__", None)
+    )
+    return (
+        FailedSend.NOT_SENT_AFTER_EARLIER if kind is FailedSend.POSSIBLY_SENT and stopped else kind
+    )
+
+
 def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
     """How the step ended when the transfer call raised ``exc`` in or after ``window``."""
     named = error_with_body_keys(exc)
-    match failed_send(exc, window):
+    match failed_transfer(exc, window):
         case FailedSend.REFUSED:
             outcome = Outcome(f"rejected, {named}", Ran.UNANSWERED)
             return Transferred(outcome, reason_line(exc, account))
         case FailedSend.NOT_SENT:
             return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {named}"))
-        case FailedSend.NOT_SENT_AFTER_PRE_CREATE:
+        case FailedSend.NOT_SENT_AFTER_EARLIER:
             # pre_create went out and leaves no record; the request that moves the money didn't.
             return Transferred(Outcome(f"{NOT_SENT_AFTER_PRE_CREATE}, {named}", Ran.SKIPPED))
         case FailedSend.POSSIBLY_SENT:

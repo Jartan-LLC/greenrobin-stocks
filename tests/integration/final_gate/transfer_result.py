@@ -16,7 +16,6 @@ from greenrobin_stocks import (
     Client,
     FullLoginRequiredError,
     RequestFailedError,
-    UnexpectedResponseError,
 )
 from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._request.errors import unsent
@@ -28,8 +27,6 @@ CHECK_HISTORY: Final = "check the app's history"
 """Ends a transfer step's line when the money may have moved and its record isn't shown."""
 TRANSFER_NOT_SENT: Final = "not sent"
 """Starts a transfer step's line when nothing of its request reached Robinhood."""
-PRE_CREATE_PATH: Final = "transfer/pre_create/"
-"""How the URL of the internal transfer's first POST ends, as the library's error guide names it."""
 
 
 @dataclass(frozen=True)
@@ -50,9 +47,8 @@ class FailedSend(enum.Enum):
     """Robinhood refused it: nothing was made."""
     NOT_SENT = "not sent"
     """Nothing reached Robinhood."""
-    NOT_SENT_AFTER_PRE_CREATE = "not sent after pre_create"
-    """The internal transfer's pre_create went out, and its create, the request that moves the
-    money, never reached Robinhood: the one call that sends a request before the transfer's."""
+    NOT_SENT_AFTER_EARLIER = "not sent after earlier"
+    """An earlier request of the call went out, and the failed one never reached Robinhood."""
     POSSIBLY_SENT = "possibly sent"
     """The transfer may have been made."""
 
@@ -68,9 +64,9 @@ def failed_send(exc: Exception, window: Armed | None) -> FailedSend:
         :attr:`FailedSend.REFUSED` for a refusal (``safeguards.is_refusal``);
         :attr:`FailedSend.NOT_SENT` when the window let nothing out, or let out only the request
         the library's error shows never reached Robinhood;
-        :attr:`FailedSend.NOT_SENT_AFTER_PRE_CREATE` when that request came after pre_create,
-        or when the library stopped on pre_create's answer (:func:`_stopped_before_create`); else
-        :attr:`FailedSend.POSSIBLY_SENT`, which errs toward money that may have moved.
+        :attr:`FailedSend.NOT_SENT_AFTER_EARLIER` when that request came after an earlier one of
+        the call; else :attr:`FailedSend.POSSIBLY_SENT`, which errs toward money that may have
+        moved.
     """
     if is_refusal(exc):
         return FailedSend.REFUSED
@@ -78,26 +74,8 @@ def failed_send(exc: Exception, window: Armed | None) -> FailedSend:
         return FailedSend.NOT_SENT
     if isinstance(exc, RequestFailedError) and unsent(exc):
         # Each approved request is a distinct one, and the failed one is the last approved.
-        return (
-            FailedSend.NOT_SENT if len(window.given) == 1 else FailedSend.NOT_SENT_AFTER_PRE_CREATE
-        )
-    if _stopped_before_create(exc):
-        return FailedSend.NOT_SENT_AFTER_PRE_CREATE
+        return FailedSend.NOT_SENT if len(window.given) == 1 else FailedSend.NOT_SENT_AFTER_EARLIER
     return FailedSend.POSSIBLY_SENT
-
-
-def _stopped_before_create(exc: Exception) -> bool:
-    """Whether the library stopped on pre_create's answer, before it sent create.
-
-    Its error guide says an ``UnexpectedResponseError`` whose ``url`` ends
-    :data:`PRE_CREATE_PATH` and that carries no note was raised before create was sent. A
-    note says the transfer may have been made.
-    """
-    return (
-        isinstance(exc, UnexpectedResponseError)
-        and exc.url.endswith(PRE_CREATE_PATH)
-        and not getattr(exc, "__notes__", None)
-    )
 
 
 @dataclass(frozen=True)

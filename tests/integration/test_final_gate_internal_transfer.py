@@ -39,6 +39,7 @@ from tests.integration.final_gate.internal_transfer import (
     NOT_GATE_TO_SECOND,
     NOT_ONE_DOLLAR,
     READ_BACK_SECONDS,
+    failed_transfer,
     second_account,
 )
 from tests.integration.final_gate.output import GateAccount, listing_labels
@@ -1031,7 +1032,7 @@ def armed_window(given: int, approvals: int) -> Armed:
         pytest.param(
             connection_failed(unsent=True),
             armed_window(2, 2),
-            FailedSend.NOT_SENT_AFTER_PRE_CREATE,
+            FailedSend.NOT_SENT_AFTER_EARLIER,
             id="second-of-two",
         ),
         pytest.param(
@@ -1043,7 +1044,7 @@ def armed_window(given: int, approvals: int) -> Armed:
         pytest.param(
             stopped_at_pre_create(noted=False),
             armed_window(1, 2),
-            FailedSend.NOT_SENT_AFTER_PRE_CREATE,
+            FailedSend.NOT_SENT_AFTER_EARLIER,
             id="stopped-on-pre-creates-answer",
         ),
         # The note is the library's word that the transfer may have been made
@@ -1055,7 +1056,14 @@ def armed_window(given: int, approvals: int) -> Armed:
         ),
     ],
 )
-def test_a_failed_transfer_send_is_classified_by_one_rule(
+def test_a_failed_internal_transfer_send_is_classified_by_the_shared_rule_and_pre_create(
     exc: Exception, window: Armed | None, kind: FailedSend
 ) -> None:
-    assert failed_send(exc, window) is kind
+    assert failed_transfer(exc, window) is kind
+
+
+def test_the_shared_rule_knows_nothing_of_pre_create() -> None:
+    # The bank transfers share it: only the internal transfer reads pre_create's answer
+    window = armed_window(1, 2)
+
+    assert failed_send(stopped_at_pre_create(noted=False), window) is FailedSend.POSSIBLY_SENT
