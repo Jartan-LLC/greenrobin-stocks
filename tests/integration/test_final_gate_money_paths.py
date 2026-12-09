@@ -840,3 +840,36 @@ def test_a_round_trips_sell_screen_shows_no_cost_and_no_cancel(  # noqa: PLR0913
     assert any(line.startswith("most it can cost: ") for line in buy)
     assert not any(line.startswith("most it can cost: ") for line in sell)
     assert not any("cancelled" in line or "held for" in line for line in sell)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        pytest.param(target, id=target.step)
+        for target in TARGETS
+        if target.screen == 1 and target.request.endswith(" buy") and target.points == NO_CANCEL
+    ],
+)
+def test_a_buy_filled_with_no_quantity_stops_with_its_round_trip_unfinished(  # noqa: PLR0913, PLR0917 -- fixtures and the case
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    target: Target,
+) -> None:
+    # GIVEN the buy read back filled, its filled quantity left out: shares were bought
+    filled = {"state": "filled", "cumulative_quantity": None, "quantity": None}
+    cell = run_cell(
+        target,
+        NONE,
+        setup_factory=final_gate_setup,
+        scenario_factory=final_gate_scenario,
+        http=http,
+        monkeypatch=monkeypatch,
+        tmp_path=tmp_path,
+        overrides={"rereads": {target.request: [filled]}},
+    )
+
+    assert f"stopped at {target.step}: filled with no quantity" in cell.lines
+    assert target.step in cell.listed(UNFINISHED)

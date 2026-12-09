@@ -530,10 +530,11 @@ class OrderDesk:
     ) -> Outcome:
         screen = self.screen(step, most, Ending.NO_CANCEL)
         bought = self.filled(step, self.place(step, screen, buy), reread)
+        # Filled means shares were bought, even when the read gives no quantity to sell back.
+        self.mark_unfinished(step)
         quantity = filled_quantity(bought)
         if quantity is None or quantity <= 0:
             raise Stop(step.name, "filled with no quantity")
-        self.mark_unfinished(step)
         try:
             self.check_session(step)
         except Skip as skip:

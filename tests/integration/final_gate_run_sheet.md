@@ -937,7 +937,8 @@ safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
 1. Unwind by hand in the app, from the `still open:` and `round trip unfinished:` lists:
    - Cancel each order still open. A `crypto API` step's order is a crypto order like the
      others: cancel it in the app.
-   - Sell the bought quantity of each unfinished round trip.
+   - Sell the bought quantity of each unfinished round trip. After `stopped at <round trip>:
+     filled with no quantity`, the read gave no quantity: read the position in the app first.
    - Close at once any position a product order's fill left.
    - `still open: watchlist create` (and `watchlist duplicate create`) names a temporary list,
      not an order: delete each list named `final gate check <time>`, or that name followed by
