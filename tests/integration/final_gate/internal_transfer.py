@@ -56,10 +56,14 @@ from tests.integration.final_gate.transfer_result import (
 
 INDIVIDUAL: Final = "individual"
 DEFAULT_WHY: Final = "the listing's default"
+"""Why the second account is the one it is, which a screen gives after its label."""
 GATE_NOT_INDIVIDUAL: Final = "the gate account isn't individual"
 """Why no account receives the transfer when the gate account, its sender, isn't
 ``individual``: the library refuses such a sender before any request."""
 NO_SINGLE_DEFAULT: Final = "no single default account"
+"""Why no account receives the transfer when the listing has no single default with a number.
+
+``run.NO_GATE_DEFAULT`` is the same words for the gate account, a stop rather than a skip."""
 DEFAULT_IS_GATE: Final = "the default account is the gate account"
 DEFAULT_NOT_INDIVIDUAL: Final = "the default account isn't individual"
 DEFAULT_DEACTIVATED: Final = "the default account is deactivated"
@@ -93,17 +97,15 @@ class SecondAccount:
     Attributes:
         number: Its account number, sent but never shown.
         label: Its listing label, ``A<n>``.
-        why: Why it was chosen: :data:`DEFAULT_WHY`.
     """
 
     number: str
     label: str
-    why: str
 
     @property
     def described(self) -> str:
-        """The account as a screen names it: ``<label> (<why>)``."""
-        return f"{self.label} ({self.why})"
+        """The account as a screen names it: ``<label> (<DEFAULT_WHY>)``."""
+        return f"{self.label} ({DEFAULT_WHY})"
 
 
 def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccount | TransferSkip:
@@ -136,7 +138,7 @@ def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccou
         return TransferSkip(DEFAULT_NOT_INDIVIDUAL)
     if default.deactivated is True:
         return TransferSkip(DEFAULT_DEACTIVATED)
-    return SecondAccount(number, listing_labels(accounts)[number], DEFAULT_WHY)
+    return SecondAccount(number, listing_labels(accounts)[number])
 
 
 def run_internal_transfer(

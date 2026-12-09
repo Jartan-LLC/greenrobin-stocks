@@ -237,6 +237,9 @@ REJECTED: Final = "rejected"
 NO_XSP_OPTION: Final = "no XSP option"
 NOT_READ: Final = "not read"
 NO_INTERNAL_LEFT: Final = "no internal transfer left today"
+NO_GATE_DEFAULT: Final = "no single default account"
+"""The stop's cause when no ``--account`` names the gate account and the listing has no single
+default account with a number to take as it."""
 
 STOCK_ROLE: Final = "resting and penny stock"
 FRACTIONAL_ROLE: Final = "fractional stock"
@@ -646,7 +649,7 @@ class _Run:
             raise _Stop(name, "unknown account type")
         number = account.account_number
         if number is None:
-            raise _Stop(name, "no single default account")
+            raise _Stop(name, NO_GATE_DEFAULT)
         # Set before the checks below, so any line they print can mask the listing's numbers.
         listed = (other.account_number for other in accounts)
         self._numbers = (number, *(found for found in listed if found and found != number))
@@ -699,7 +702,7 @@ class _Run:
             cause = "named account not listed"
         else:
             found = [account for account in accounts if account.is_default is True]
-            cause = "no single default account"
+            cause = NO_GATE_DEFAULT
         if len(found) != 1:
             raise _Stop(ACCOUNT_READS.name, cause)
         return found[0]

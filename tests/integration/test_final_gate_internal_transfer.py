@@ -91,7 +91,7 @@ def test_the_listings_default_receives_the_transfer_when_it_passes_the_check() -
     found = second_account(listed, GATE)
 
     assert not isinstance(found, TransferSkip)
-    assert (found.number, found.label, found.why) == ("5QR71113", "A2", DEFAULT_WHY)
+    assert (found.number, found.label, found.described) == ("5QR71113", "A2", f"A2 ({DEFAULT_WHY})")
 
 
 @pytest.mark.parametrize(
