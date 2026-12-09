@@ -17,9 +17,7 @@ from typing import Final, NamedTuple
 
 from greenrobin_stocks import (
     CryptoOrder,
-    OptionInstrument,
     OptionOrder,
-    OptionTickSchedule,
     RequestRefusedError,
     StockOrder,
 )
@@ -30,7 +28,6 @@ from tests.integration.final_gate.picks import (
     SCHEDULE_COST_CAP,
     SPX_SYMBOL,
     XSP_SYMBOL,
-    schedule_price,
 )
 from tests.integration.final_gate.safeguards import (
     RESTING_WORD,
@@ -38,10 +35,12 @@ from tests.integration.final_gate.safeguards import (
     OrderState,
     PriceKept,
     Quote,
+    SpreadTicks,
     off_tick_spread_price,
     on_tick_spread_price,
     order_state,
     price_kept,
+    schedule_spread_price,
     ticked_spread_price,
 )
 from tests.integration.final_gate.steps import (
@@ -88,38 +87,9 @@ class SpreadOrder(enum.Enum):
     """It runs only once the control answered."""
 
 
-NetPrice = Callable[
-    [Quote, OptionInstrument, OptionInstrument, OptionTickSchedule | None], Decimal | str
-]
-"""A spread step's net price from the spread's quote, its two legs' records and the chain's
-multi-leg tick, or the reason none holds."""
-
-
-def _xsp_price(
-    quote: Quote,
-    bought: OptionInstrument,
-    sold: OptionInstrument,
-    multileg: OptionTickSchedule | None,
-) -> Decimal | str:
-    return ticked_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
-
-
-def _on_tick_price(
-    quote: Quote,
-    bought: OptionInstrument,
-    sold: OptionInstrument,
-    multileg: OptionTickSchedule | None,
-) -> Decimal | str:
-    return on_tick_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
-
-
-def _off_tick_price(
-    quote: Quote,
-    bought: OptionInstrument,
-    sold: OptionInstrument,
-    multileg: OptionTickSchedule | None,
-) -> Decimal | str:
-    return off_tick_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
+NetPrice = Callable[[Quote, SpreadTicks], Decimal | str]
+"""A spread step's net price from the spread's quote and its tick schedules, or the reason
+none holds."""
 
 
 _PRICED_REST: Final = frozenset({PriceKept.YES, PriceKept.NO})
@@ -153,12 +123,12 @@ class SpreadRule:
 
 SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
     XSP_DEBIT_SPREAD: SpreadRule(
-        XSP_SYMBOL, SpreadLegs.XSP, _xsp_price, COST_CAP, rest_answers=frozenset(PriceKept)
+        XSP_SYMBOL, SpreadLegs.XSP, ticked_spread_price, COST_CAP, rest_answers=frozenset(PriceKept)
     ),
     SPX_CONTROL_SPREAD: SpreadRule(
         SPX_SYMBOL,
         SpreadLegs.SPX,
-        _on_tick_price,
+        on_tick_spread_price,
         COST_CAP,
         rest_answers=frozenset({PriceKept.YES}),
         order=SpreadOrder.CONTROL,
@@ -166,7 +136,7 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
     SPX_OFF_TICK_SPREAD: SpreadRule(
         SPX_SYMBOL,
         SpreadLegs.SPX,
-        _off_tick_price,
+        off_tick_spread_price,
         COST_CAP,
         rest_answers=_PRICED_REST,
         rejection_answers=True,
@@ -176,7 +146,7 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
     SPX_SCHEDULE_SPREAD: SpreadRule(
         SPX_SYMBOL,
         SpreadLegs.SCHEDULE,
-        schedule_price,
+        schedule_spread_price,
         SCHEDULE_COST_CAP,
         rest_answers=_PRICED_REST,
         refusal_by_reason=True,

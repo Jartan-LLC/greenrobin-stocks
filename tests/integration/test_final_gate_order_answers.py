@@ -32,6 +32,7 @@ from tests.integration.final_gate.safeguards import (
     SCHEDULE_PRICE,
     TOO_NEAR,
     Quote,
+    SpreadTicks,
     off_tick_spread_price,
     on_tick_spread_price,
     schedule_spread_price,
@@ -160,7 +161,12 @@ def test_the_off_tick_net_price_is_off_and_above_the_legs_and_the_multi_leg_tick
 ) -> None:
     quote = Quote(None if bid is None else Decimal(bid), Decimal("7.00"))
 
-    assert off_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == expected
+    assert (
+        off_tick_spread_price(
+            quote, SpreadTicks(bought=SPX_LEGS, sold=SPX_LEGS, multileg=SPX_MULTILEG)
+        )
+        == expected
+    )
 
 
 @pytest.mark.parametrize(
@@ -173,15 +179,27 @@ def test_the_off_tick_net_price_is_off_and_above_the_legs_and_the_multi_leg_tick
 def test_no_net_price_is_off_a_cent_tick(ticks: OptionTickSchedule) -> None:
     quote = Quote(Decimal("0.18"), Decimal("0.25"))
 
-    assert off_tick_spread_price(quote, ticks, ticks, ticks) == OFF_TICK_NONE
+    assert (
+        off_tick_spread_price(quote, SpreadTicks(bought=ticks, sold=ticks, multileg=ticks))
+        == OFF_TICK_NONE
+    )
 
 
 def test_the_off_tick_net_price_needs_every_tick() -> None:
     quote = Quote(Decimal("0.18"), Decimal("0.25"))
 
-    assert off_tick_spread_price(quote, SPX_LEGS, None, SPX_MULTILEG) == NO_QUOTE
-    assert off_tick_spread_price(quote, None, SPX_LEGS, SPX_MULTILEG) == NO_QUOTE
-    assert off_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, None) == NO_QUOTE
+    assert (
+        off_tick_spread_price(quote, SpreadTicks(bought=SPX_LEGS, sold=None, multileg=SPX_MULTILEG))
+        == NO_QUOTE
+    )
+    assert (
+        off_tick_spread_price(quote, SpreadTicks(bought=None, sold=SPX_LEGS, multileg=SPX_MULTILEG))
+        == NO_QUOTE
+    )
+    assert (
+        off_tick_spread_price(quote, SpreadTicks(bought=SPX_LEGS, sold=SPX_LEGS, multileg=None))
+        == NO_QUOTE
+    )
 
 
 @pytest.mark.parametrize(
@@ -198,9 +216,13 @@ def test_the_controls_price_is_the_off_tick_price_floored_onto_every_tick(
 ) -> None:
     quote = Quote(Decimal(bid), Decimal("9.00"))
 
-    price = on_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG)
+    price = on_tick_spread_price(
+        quote, SpreadTicks(bought=SPX_LEGS, sold=SPX_LEGS, multileg=SPX_MULTILEG)
+    )
 
-    assert off_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == Decimal(off_tick)
+    assert off_tick_spread_price(
+        quote, SpreadTicks(bought=SPX_LEGS, sold=SPX_LEGS, multileg=SPX_MULTILEG)
+    ) == Decimal(off_tick)
     assert price == Decimal(control)
     assert Decimal(0) < Decimal(control) < Decimal(off_tick)
 
@@ -208,7 +230,12 @@ def test_the_controls_price_is_the_off_tick_price_floored_onto_every_tick(
 def test_the_controls_price_gives_the_off_tick_prices_refusal() -> None:
     quote = Quote(Decimal("0.10"), Decimal("9.00"))
 
-    assert on_tick_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == OFF_TICK_NONE
+    assert (
+        on_tick_spread_price(
+            quote, SpreadTicks(bought=SPX_LEGS, sold=SPX_LEGS, multileg=SPX_MULTILEG)
+        )
+        == OFF_TICK_NONE
+    )
 
 
 def test_the_controls_price_needs_a_tick_where_it_lands() -> None:
@@ -217,8 +244,13 @@ def test_the_controls_price_needs_a_tick_where_it_lands() -> None:
     legs = schedule_at(None, "0.10", "3.03")
     quote = Quote(Decimal("6.08"), Decimal("9.00"))
 
-    assert off_tick_spread_price(quote, legs, legs, SPX_MULTILEG) == Decimal("3.04")
-    assert on_tick_spread_price(quote, legs, legs, SPX_MULTILEG) == NO_QUOTE
+    assert off_tick_spread_price(
+        quote, SpreadTicks(bought=legs, sold=legs, multileg=SPX_MULTILEG)
+    ) == Decimal("3.04")
+    assert (
+        on_tick_spread_price(quote, SpreadTicks(bought=legs, sold=legs, multileg=SPX_MULTILEG))
+        == NO_QUOTE
+    )
 
 
 @pytest.mark.parametrize(
@@ -236,7 +268,12 @@ def test_the_schedule_price_is_three_oh_five_at_most_half_the_spreads_bid(
 ) -> None:
     quote = Quote(None if bid is None else Decimal(bid), Decimal("11.00"))
 
-    assert schedule_spread_price(quote, SPX_LEGS, SPX_LEGS, SPX_MULTILEG) == expected
+    assert (
+        schedule_spread_price(
+            quote, SpreadTicks(bought=SPX_LEGS, sold=SPX_LEGS, multileg=SPX_MULTILEG)
+        )
+        == expected
+    )
 
 
 @pytest.mark.parametrize(
@@ -253,15 +290,27 @@ def test_the_schedule_price_needs_the_multi_leg_tick_on_it_and_each_legs_off_it(
 ) -> None:
     quote = Quote(Decimal("9.80"), Decimal("11.00"))
 
-    assert schedule_spread_price(quote, bought, sold, multileg) == SCHEDULE_NONE
+    assert (
+        schedule_spread_price(quote, SpreadTicks(bought=bought, sold=sold, multileg=multileg))
+        == SCHEDULE_NONE
+    )
 
 
 def test_the_schedule_price_needs_every_tick() -> None:
     quote = Quote(Decimal("9.80"), Decimal("11.00"))
 
-    assert schedule_spread_price(quote, SPX_LEGS, None, SPX_MULTILEG) == NO_QUOTE
-    assert schedule_spread_price(quote, None, SPX_LEGS, SPX_MULTILEG) == NO_QUOTE
-    assert schedule_spread_price(quote, SPX_LEGS, SPX_LEGS, None) == NO_QUOTE
+    assert (
+        schedule_spread_price(quote, SpreadTicks(bought=SPX_LEGS, sold=None, multileg=SPX_MULTILEG))
+        == NO_QUOTE
+    )
+    assert (
+        schedule_spread_price(quote, SpreadTicks(bought=None, sold=SPX_LEGS, multileg=SPX_MULTILEG))
+        == NO_QUOTE
+    )
+    assert (
+        schedule_spread_price(quote, SpreadTicks(bought=SPX_LEGS, sold=SPX_LEGS, multileg=None))
+        == NO_QUOTE
+    )
 
 
 def test_the_schedule_price_and_its_refusal_are_the_plans() -> None:

@@ -320,12 +320,75 @@ def spread_price(quote: Quote) -> Decimal | str:
     return step_price(PriceSide.BELOW, quote, SPREAD_TICK)
 
 
-def ticked_spread_price(
-    quote: Quote,
-    bought: OptionTickSchedule | None,
-    sold: OptionTickSchedule | None,
-    multileg: OptionTickSchedule | None,
-) -> Decimal | str:
+@dataclass(frozen=True)
+class TicksAt:
+    """The tick each of a spread's schedules gives at one net price.
+
+    Attributes:
+        bought: The tick of the leg the spread buys.
+        sold: The tick of the leg it sells.
+        multileg: The chain's multi-leg tick.
+    """
+
+    bought: Decimal
+    sold: Decimal
+    multileg: Decimal
+
+    @property
+    def legs(self) -> tuple[Decimal, Decimal]:
+        """The two legs' ticks."""
+        return (self.bought, self.sold)
+
+    @property
+    def every(self) -> tuple[Decimal, Decimal, Decimal]:
+        """The legs' ticks and the multi-leg one."""
+        return (self.bought, self.sold, self.multileg)
+
+    @property
+    def largest(self) -> Decimal:
+        """The largest of the three."""
+        return max(self.every)
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpreadTicks:
+    """The tick schedules a spread's net price may be held to: each leg's and the chain's.
+
+    Its fields are keyword-only: all three share a type, so swapped positional values would
+    type-check and change which tick a price must sit on.
+
+    Attributes:
+        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
+        sold: The ``min_ticks`` of the leg it sells, or ``None``.
+        multileg: The chain's ``min_ticks_multileg``, or ``None``.
+    """
+
+    bought: OptionTickSchedule | None
+    sold: OptionTickSchedule | None
+    multileg: OptionTickSchedule | None
+
+    @classmethod
+    def of(
+        cls,
+        *,
+        bought: OptionInstrument,
+        sold: OptionInstrument,
+        multileg: OptionTickSchedule | None,
+    ) -> "SpreadTicks":
+        """The schedules of a spread on ``bought`` and ``sold`` under ``multileg``."""
+        return cls(bought=bought.min_ticks, sold=sold.min_ticks, multileg=multileg)
+
+    def at(self, price: Decimal) -> TicksAt | None:
+        """The tick each schedule gives at ``price``; ``None`` when one gives none."""
+        bought = band_tick(price, self.bought)
+        sold = band_tick(price, self.sold)
+        multileg = band_tick(price, self.multileg)
+        if bought is None or sold is None or multileg is None:
+            return None
+        return TicksAt(bought=bought[0], sold=sold[0], multileg=multileg[0])
+
+
+def ticked_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
     """Choose a debit spread's far net price when every schedule gives a tick at it.
 
     Robinhood may re-price a net price to a tick, and :func:`most_spread` counts that only at a
@@ -333,9 +396,7 @@ def ticked_spread_price(
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.
-        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
-        sold: The ``min_ticks`` of the leg it sells, or ``None``.
-        multileg: The chain's ``min_ticks_multileg``, or ``None``.
+        ticks: The spread's tick schedules.
 
     Returns:
         :func:`spread_price`'s price or refusal; :data:`NO_QUOTE` when a schedule gives no tick
@@ -344,15 +405,10 @@ def ticked_spread_price(
     price = spread_price(quote)
     if isinstance(price, str):
         return price
-    return price if _ticks_at(price, (bought, sold, multileg)) is not None else NO_QUOTE
+    return price if ticks.at(price) is not None else NO_QUOTE
 
 
-def off_tick_spread_price(
-    quote: Quote,
-    bought: OptionTickSchedule | None,
-    sold: OptionTickSchedule | None,
-    multileg: OptionTickSchedule | None,
-) -> Decimal | str:
+def off_tick_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
     """Choose a debit spread's far net price in whole cents, off and above every tick.
 
     The library holds a spread's net price to whole cents only; this price asks whether
@@ -362,9 +418,7 @@ def off_tick_spread_price(
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.
-        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
-        sold: The ``min_ticks`` of the leg it sells, or ``None``.
-        multileg: The chain's ``min_ticks_multileg``, or ``None``.
+        ticks: The spread's tick schedules.
 
     Returns:
         :func:`spread_price`'s price when it meets that rule, else that price less a cent
@@ -377,27 +431,20 @@ def off_tick_spread_price(
     with localcontext(_exact()):
         candidates = (highest, highest - SPREAD_TICK)
     for price in candidates:
-        ticks = _ticks_at(price, (bought, sold, multileg))
-        if ticks is None:
+        found = ticks.at(price)
+        if found is None:
             return NO_QUOTE
-        if all(_off_step(price, tick) for tick in ticks) and price > max(ticks):
+        if all(_off_step(price, tick) for tick in found.every) and price > found.largest:
             return price
     return OFF_TICK_NONE
 
 
-def on_tick_spread_price(
-    quote: Quote,
-    bought: OptionTickSchedule | None,
-    sold: OptionTickSchedule | None,
-    multileg: OptionTickSchedule | None,
-) -> Decimal | str:
+def on_tick_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
     """Choose the on-tick control's net price: the off-tick price floored to every tick.
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.
-        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
-        sold: The ``min_ticks`` of the leg it sells, or ``None``.
-        multileg: The chain's ``min_ticks_multileg``, or ``None``.
+        ticks: The spread's tick schedules.
 
     Returns:
         :func:`off_tick_spread_price`'s price floored to the largest of the three ticks at
@@ -405,26 +452,21 @@ def on_tick_spread_price(
         :data:`NO_QUOTE` when a schedule gives no tick at the floored price;
         :data:`ON_TICK_NONE` when the floored price isn't above zero or is off a tick there.
     """
-    off_tick = off_tick_spread_price(quote, bought, sold, multileg)
+    off_tick = off_tick_spread_price(quote, ticks)
     if isinstance(off_tick, str):
         return off_tick
-    ticks = _ticks_at(off_tick, (bought, sold, multileg))
-    if ticks is None:
+    found = ticks.at(off_tick)
+    if found is None:
         return NO_QUOTE
-    price = _on_step(off_tick, max(ticks), up=False)
-    landed = _ticks_at(price, (bought, sold, multileg))
+    price = _on_step(off_tick, found.largest, up=False)
+    landed = ticks.at(price)
     if landed is None:
         return NO_QUOTE
-    on_every_tick = price > 0 and not any(_off_step(price, tick) for tick in landed)
+    on_every_tick = price > 0 and not any(_off_step(price, tick) for tick in landed.every)
     return price if on_every_tick else ON_TICK_NONE
 
 
-def schedule_spread_price(
-    quote: Quote,
-    bought: OptionTickSchedule | None,
-    sold: OptionTickSchedule | None,
-    multileg: OptionTickSchedule | None,
-) -> Decimal | str:
+def schedule_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
     """Give :data:`SCHEDULE_PRICE` as a debit spread's net price when it asks its question.
 
     Whether Robinhood takes the price, re-prices it or refuses it tells whether it holds a
@@ -433,9 +475,7 @@ def schedule_spread_price(
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.
-        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
-        sold: The ``min_ticks`` of the leg it sells, or ``None``.
-        multileg: The chain's ``min_ticks_multileg``, or ``None``.
+        ticks: The spread's tick schedules.
 
     Returns:
         :data:`SCHEDULE_PRICE` when the multi-leg tick at that price divides it, neither leg's
@@ -443,11 +483,11 @@ def schedule_spread_price(
         schedule gives no tick there; :data:`SCHEDULE_NONE` when the ticks don't meet that
         rule; :func:`spread_price`'s refusal; :data:`TOO_NEAR` when its price is lower.
     """
-    ticks = _ticks_at(SCHEDULE_PRICE, (bought, sold, multileg))
-    if ticks is None:
+    found = ticks.at(SCHEDULE_PRICE)
+    if found is None:
         return NO_QUOTE
-    *legs, multi = ticks
-    if _off_step(SCHEDULE_PRICE, multi) or not all(_off_step(SCHEDULE_PRICE, t) for t in legs):
+    on_multileg = not _off_step(SCHEDULE_PRICE, found.multileg)
+    if not on_multileg or not all(_off_step(SCHEDULE_PRICE, tick) for tick in found.legs):
         return SCHEDULE_NONE
     highest = spread_price(quote)
     if isinstance(highest, str):
@@ -531,12 +571,12 @@ def most_option(price: Decimal, quantity: Decimal, multiplier: Decimal | None) -
     return _product(_product(price, quantity), shares)
 
 
-def held_price(price: Decimal, schedules: tuple[OptionTickSchedule | None, ...]) -> Decimal:
+def held_price(price: Decimal, ticks: SpreadTicks) -> Decimal:
     """Give the most a spread sent at ``price`` may rest at if Robinhood re-prices it to a tick.
 
     Args:
         price: The net price sent.
-        schedules: The legs' and the chain's tick schedules.
+        ticks: The spread's tick schedules.
 
     Returns:
         ``price`` raised to the next multiple of the largest tick the schedules give at it;
@@ -544,8 +584,8 @@ def held_price(price: Decimal, schedules: tuple[OptionTickSchedule | None, ...])
         price refuses it with :data:`NO_QUOTE`, the XSP spread's by
         :func:`ticked_spread_price`.
     """
-    ticks = _ticks_at(price, schedules)
-    return price if ticks is None else _on_step(price, max(ticks), up=True)
+    found = ticks.at(price)
+    return price if found is None else _on_step(price, found.largest, up=True)
 
 
 def most_spread(
@@ -566,7 +606,7 @@ def most_spread(
         :func:`held_price` times the larger of the two legs' multipliers (100 when neither
         gives one), for one spread.
     """
-    held = held_price(price, (bought.min_ticks, sold.min_ticks, multileg))
+    held = held_price(price, SpreadTicks.of(bought=bought, sold=sold, multileg=multileg))
     multipliers = [
         leg.trade_value_multiplier for leg in (bought, sold) if leg.trade_value_multiplier
     ]
@@ -855,19 +895,6 @@ def _on_step(value: Decimal, step: Decimal, *, up: bool) -> Decimal:
         if up and remainder:
             quotient += 1
         return quotient * step
-
-
-def _ticks_at(
-    price: Decimal, schedules: tuple[OptionTickSchedule | None, ...]
-) -> list[Decimal] | None:
-    """The tick each schedule gives at ``price``, or ``None`` when one gives none."""
-    ticks: list[Decimal] = []
-    for schedule in schedules:
-        found = band_tick(price, schedule)
-        if found is None:
-            return None
-        ticks.append(found[0])
-    return ticks
 
 
 def _off_step(value: Decimal, step: Decimal) -> bool:

@@ -23,6 +23,7 @@ from tests.integration.final_gate.safeguards import (
     OrderState,
     PriceSide,
     Quote,
+    SpreadTicks,
     most_spread,
     order_state,
     price_kept,
@@ -190,7 +191,7 @@ class SpreadSection:
         sold, sold_quote = self._run.option_quote(sold_id)
         quote = spread_quote(bought_quote, sold_quote)
         multileg = self._multilegs.get(rule.legs)
-        price = rule.price(quote, bought, sold, multileg)
+        price = rule.price(quote, SpreadTicks.of(bought=bought, sold=sold, multileg=multileg))
         if isinstance(price, str):
             self._run.skip(price)
         self._run.check_far(PriceSide.BELOW, price, quote)

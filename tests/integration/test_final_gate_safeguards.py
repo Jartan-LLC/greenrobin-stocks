@@ -33,6 +33,7 @@ from tests.integration.final_gate.safeguards import (
     PriceSide,
     Quote,
     Session,
+    SpreadTicks,
     adverse_spread_quote,
     covers,
     day_trade_count,
@@ -688,4 +689,7 @@ def test_a_ticked_spread_price_is_spread_price_only_where_every_schedule_gives_a
 ) -> None:
     quote = Quote(None if bid is None else D(bid), D("0.60"))
 
-    assert str(ticked_spread_price(quote, bought, sold, multileg)) == expected
+    assert (
+        str(ticked_spread_price(quote, SpreadTicks(bought=bought, sold=sold, multileg=multileg)))
+        == expected
+    )

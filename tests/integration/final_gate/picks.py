@@ -36,6 +36,7 @@ from tests.integration.final_gate.safeguards import (
     SCHEDULE_HELD_PRICE,
     TRADABLE,
     Quote,
+    SpreadTicks,
     adverse_spread_quote,
     most_option,
     most_spread,
@@ -256,9 +257,11 @@ def off_tick_pair(
     """
 
     def net_price(bought: _Leg, sold: _Leg) -> Decimal | None:
-        ticks = (bought.result.option.min_ticks, sold.result.option.min_ticks, multileg)
-        price = off_tick_spread_price(spread_quote(bought.quote, sold.quote), *ticks)
-        moved = off_tick_spread_price(adverse_spread_quote(bought.quote, sold.quote), *ticks)
+        ticks = SpreadTicks.of(
+            bought=bought.result.option, sold=sold.result.option, multileg=multileg
+        )
+        price = off_tick_spread_price(spread_quote(bought.quote, sold.quote), ticks)
+        moved = off_tick_spread_price(adverse_spread_quote(bought.quote, sold.quote), ticks)
         has_headroom = isinstance(moved, Decimal)
         if not isinstance(price, Decimal) or not has_headroom:
             return None
@@ -274,7 +277,7 @@ def schedule_price(
     sold: OptionInstrument,
     multileg: OptionTickSchedule | None,
 ) -> Decimal | str:
-    """Give the SPX spread at $3.05 its net price, as its pick and its step both check it.
+    """Give the SPX spread at $3.05 its net price under its cap, as its pick checks it.
 
     Args:
         quote: The spread's own market, from ``spread_quote``.
@@ -287,7 +290,9 @@ def schedule_price(
         :data:`OVER_SCHEDULE_CAP` when that price times the bought leg's multiplier is more
         than :data:`SCHEDULE_COST_CAP`.
     """
-    price = schedule_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
+    price = schedule_spread_price(
+        quote, SpreadTicks.of(bought=bought, sold=sold, multileg=multileg)
+    )
     if isinstance(price, str):
         return price
     most = most_spread(price, bought, sold, multileg)
