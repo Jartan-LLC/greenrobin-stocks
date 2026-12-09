@@ -53,11 +53,11 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
      a `margin` account at options level `option_level_3`; on any other account they are
      skipped, and a passing run then leaves `final-gate-passed` where it is. The XSP and SPX
      orders need index options enabled on the account. The option orders other than the SPX
-     debit spread at $3.05 need about $200 of settled cash. That spread needs $310 settled when
-     it is reached, since Robinhood may re-price it to $3.10. Each order is cancelled before the
-     next, so start a full run with about $315 settled: the round trips and the $1 transfers
-     before the spread spend a few dollars. With less, the spread is skipped as `settled cash
-     short`.
+     debit spread at $3.05 each cost at most $100 (`COST_CAP`). That spread needs $310 settled
+     when it is reached, since Robinhood may re-price it to $3.10. Each order is cancelled
+     before the next, so start a full run with about $315 settled: the round trips and the $1
+     transfers before the spread spend a few dollars. With less, the spread is skipped as
+     `settled cash short`.
 5. Start in regular hours. The extended session spans the regular one, so every session a run
    needs is then open. A step reached outside its session is skipped, apart from a round-trip
    sell, which stops the run.
@@ -487,7 +487,10 @@ only when no order of the run is still open and every round trip is sold back.
   - Expected answer: `crypto API duplicate client order id: rejected, <exception type>, status
     <n>` and its reason line: the refusal is the answer. `accepted as a second order;
     cancelled, reply <shape>; read back canceled` means v1 placed a second order;
-    `accepted, answered with the first order` means it answered with the resting one.
+    `accepted, answered with the first order` means it answered with the resting one. A 409,
+    which may answer a request Robinhood took, isn't taken as the refusal: it stops the run
+    with the order listed still open, though a reused client order id could well be answered
+    so. Cancel it in the app if one rests, and report the line.
 - crypto API state filter reads — the order list read with `state` set to `open`, then to
   `partially_filled`, and once unfiltered.
   - Purpose: whether v2's `state` filter returns the resting order, and how many listed orders

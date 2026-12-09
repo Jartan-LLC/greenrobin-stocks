@@ -150,6 +150,16 @@ def test_the_run_sheet_gives_each_pick_threshold_as_its_constant_holds_it(thresh
     assert threshold in " ".join(read_run_sheet().split())
 
 
+def test_the_run_sheet_gives_the_other_option_orders_cash_as_the_cost_cap() -> None:
+    text = " ".join(read_run_sheet().split())
+
+    (figure,) = re.findall(
+        r"option orders other than the SPX debit spread at \$3\.05 each cost at most \$(\d+)", text
+    )
+
+    assert int(figure) == COST_CAP
+
+
 def test_the_run_sheet_asks_for_a_few_dollars_more_settled_than_the_schedule_cap() -> None:
     figures = re.findall(r"about \$(\d+) settled", " ".join(read_run_sheet().split()))
 
