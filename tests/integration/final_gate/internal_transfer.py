@@ -202,7 +202,7 @@ def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Trans
             return Transferred(outcome, reason_line(exc, account))
         case FailedSend.NOT_SENT:
             return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {named}"))
-        case FailedSend.NOT_SENT_AFTER_EARLIER:
+        case FailedSend.NOT_SENT_AFTER_PRE_CREATE:
             # pre_create went out and leaves no record; the request that moves the money didn't.
             return Transferred(Outcome(f"{NOT_SENT_AFTER_PRE_CREATE}, {named}", Ran.SKIPPED))
         case FailedSend.POSSIBLY_SENT:

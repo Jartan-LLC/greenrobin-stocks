@@ -50,9 +50,9 @@ class FailedSend(enum.Enum):
     """Robinhood refused it: nothing was made."""
     NOT_SENT = "not sent"
     """Nothing reached Robinhood."""
-    NOT_SENT_AFTER_EARLIER = "not sent after earlier"
-    """An earlier request of the call went out, and the one that makes the transfer never
-    reached Robinhood."""
+    NOT_SENT_AFTER_PRE_CREATE = "not sent after pre_create"
+    """The internal transfer's pre_create went out, and its create, the request that moves the
+    money, never reached Robinhood: the one call that sends a request before the transfer's."""
     POSSIBLY_SENT = "possibly sent"
     """The transfer may have been made."""
 
@@ -67,9 +67,9 @@ def failed_send(exc: Exception, window: Armed | None) -> FailedSend:
     Returns:
         :attr:`FailedSend.REFUSED` for a refusal (``safeguards.is_refusal``);
         :attr:`FailedSend.NOT_SENT` when the window let nothing out, or let out only the request
-        the library's error shows never reached Robinhood; :attr:`FailedSend.NOT_SENT_AFTER_EARLIER`
-        when that request came after an earlier one of the call, or when the library stopped on
-        pre_create's answer (:func:`_stopped_before_create`); else
+        the library's error shows never reached Robinhood;
+        :attr:`FailedSend.NOT_SENT_AFTER_PRE_CREATE` when that request came after pre_create,
+        or when the library stopped on pre_create's answer (:func:`_stopped_before_create`); else
         :attr:`FailedSend.POSSIBLY_SENT`, which errs toward money that may have moved.
     """
     if is_refusal(exc):
@@ -78,9 +78,11 @@ def failed_send(exc: Exception, window: Armed | None) -> FailedSend:
         return FailedSend.NOT_SENT
     if isinstance(exc, RequestFailedError) and unsent(exc):
         # Each approved request is a distinct one, and the failed one is the last approved.
-        return FailedSend.NOT_SENT if len(window.given) == 1 else FailedSend.NOT_SENT_AFTER_EARLIER
+        return (
+            FailedSend.NOT_SENT if len(window.given) == 1 else FailedSend.NOT_SENT_AFTER_PRE_CREATE
+        )
     if _stopped_before_create(exc):
-        return FailedSend.NOT_SENT_AFTER_EARLIER
+        return FailedSend.NOT_SENT_AFTER_PRE_CREATE
     return FailedSend.POSSIBLY_SENT
 
 

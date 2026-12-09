@@ -1031,7 +1031,7 @@ def armed_window(given: int, approvals: int) -> Armed:
         pytest.param(
             connection_failed(unsent=True),
             armed_window(2, 2),
-            FailedSend.NOT_SENT_AFTER_EARLIER,
+            FailedSend.NOT_SENT_AFTER_PRE_CREATE,
             id="second-of-two",
         ),
         pytest.param(
@@ -1043,7 +1043,7 @@ def armed_window(given: int, approvals: int) -> Armed:
         pytest.param(
             stopped_at_pre_create(noted=False),
             armed_window(1, 2),
-            FailedSend.NOT_SENT_AFTER_EARLIER,
+            FailedSend.NOT_SENT_AFTER_PRE_CREATE,
             id="stopped-on-pre-creates-answer",
         ),
         # The note is the library's word that the transfer may have been made
