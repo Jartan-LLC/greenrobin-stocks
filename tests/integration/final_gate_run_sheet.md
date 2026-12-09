@@ -889,11 +889,11 @@ only when no order of the run is still open and every round trip is sold back.
   - Safeguard: as the off-tick spread's, and sent only after the control's line reads `rested
     (state confirmed)` with `price kept: yes`; otherwise `skipped, the on-tick control didn't
     rest with its price kept`. The off-tick spread's own line doesn't hold it back. From quotes
-    read again just before the order, $3.05 must be at most half the spread's bid, so the
-    spread bids at least $6.10, and the legs' `min_ticks` and the chain's multi-leg tick at
-    $3.05 must still be 0.10 and 0.05. The screen shows `most it can cost: 310.000000`, the
-    price Robinhood may re-price it to, $3.10, times the multiplier: the one order allowed above
-    $100, capped at $310 (`SCHEDULE_COST_CAP`); settled cash covers it.
+    read again just before the order, $3.10, the price Robinhood may re-price it to, must be at
+    most half the spread's bid, so the spread bids at least $6.20, and the legs' `min_ticks` and
+    the chain's multi-leg tick at $3.05 must still be 0.10 and 0.05. The screen shows `most it
+    can cost: 310.000000`, $3.10 times the multiplier: the one order allowed above $100, capped
+    at $310 (`SCHEDULE_COST_CAP`); settled cash covers it.
   - Session: regular hours.
   - Expected answer: `SPX debit spread at $3.05: rested (state confirmed), cancel confirmed,
     price kept: yes` (Robinhood holds the net price to the multi-leg tick), the same with
@@ -1104,9 +1104,9 @@ The tool picks each instrument a flag doesn't name, with GETs only:
   chain's multi-leg tick: a read of both chains on 2026-12-01 gave SPXW the same one, 0.05 at
   every price.
 - The two legs of the SPX debit spread at $3.05, from the same calls: of the pairs whose sold
-  leg is at a higher strike and whose spread still bids at least $6.10, twice $3.05, under the
-  moved-quote check, and costs at most $310 (`SCHEDULE_COST_CAP`) at $3.10, the narrowest strike
-  gap, then the highest bid once moved. Such pairs are wide or deep in the money; the off-tick
+  leg is at a higher strike and whose spread still bids at least $6.20, twice $3.10, the price
+  $3.05 may be re-priced to, under the moved-quote check, and costs at most $310
+  (`SCHEDULE_COST_CAP`) at $3.10, the narrowest strike gap, then the highest bid once moved. Such pairs are wide or deep in the money; the off-tick
   legs, whose spread costs at most $100, bid too little.
 - A buy stop on an option sits at least 5 ticks above the ask (`STOP_TICKS`), and at least one
   and a half times it.

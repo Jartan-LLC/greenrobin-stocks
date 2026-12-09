@@ -212,9 +212,10 @@ def test_the_spx_legs_and_the_why_are_on_the_confirmation_screen(
         in ran.confirmation
     )
     at_schedule = (
-        "the narrowest strike gap whose spread's bid is at least twice $3.05, a net price on "
-        "the multi-leg tick and off each leg's tick, at a cost of at most $310.00, also with "
-        "each leg's quote moved against it by its bid-ask width, at least a cent"
+        "the narrowest strike gap at which $3.05, a net price on the multi-leg tick and off each "
+        "leg's tick, and $3.10, the price it may be re-priced to, are at most half the spread's "
+        "bid, at a cost of at most $310.00, also with each leg's quote moved against it by its "
+        "bid-ask width, at least a cent"
     )
     assert (
         "SPX $3.05 spread bought leg: SPX 2026-01-16 call 5700, bid 110.00, ask 110.20 "

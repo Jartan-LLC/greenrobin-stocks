@@ -127,9 +127,9 @@ NO_SCHEDULE_PAIR: Final = (
     f"leg's tick at most ${SCHEDULE_COST_CAP}, also with {HEADROOM}"
 )
 SCHEDULE_WHY: Final = (
-    "the narrowest strike gap whose spread's bid is at least twice $3.05, a net price on the "
-    f"multi-leg tick and off each leg's tick, at a cost of at most ${SCHEDULE_COST_CAP}, also "
-    f"with {HEADROOM}"
+    "the narrowest strike gap at which $3.05, a net price on the multi-leg tick and off each "
+    "leg's tick, and $3.10, the price it may be re-priced to, are at most half the spread's bid, "
+    f"at a cost of at most ${SCHEDULE_COST_CAP}, also with {HEADROOM}"
 )
 
 

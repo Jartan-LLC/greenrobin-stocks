@@ -403,7 +403,7 @@ def test_the_off_tick_pair_skips_unquoted_legs() -> None:
 
 
 def test_the_schedule_pair_is_the_narrowest_gap_whose_moved_spread_bids_twice_the_price() -> None:
-    # 5700/5710 bids 9.80 and 9.40 once moved, at least 6.10; 5800/5805 bids 0.18; 5710/5800
+    # 5700/5710 bids 9.80 and 9.40 once moved, at least 6.20; 5800/5805 bids 0.18; 5710/5800
     # bids more but at a wider gap
     found = [
         spx("5700", "110.00", "110.20"),

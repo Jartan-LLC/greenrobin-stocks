@@ -18,7 +18,7 @@ from tests.integration.final_gate.safeguards import (
     STOP_TICKS,
 )
 from tests.integration.final_gate.spread_prices import (
-    SCHEDULE_PRICE,
+    SCHEDULE_HELD_PRICE,
 )
 from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
 from tests.integration.final_gate.steps import (
@@ -148,7 +148,7 @@ def test_each_step_has_its_purpose_safeguard_session_and_expected_answer(step: S
         f"at most ${COST_CAP} (`COST_CAP`)",
         f"at least {STOP_TICKS} ticks above the ask (`STOP_TICKS`)",
         f"at most ${SCHEDULE_COST_CAP.normalize():f} (`SCHEDULE_COST_CAP`)",
-        f"at least ${2 * SCHEDULE_PRICE}, twice ${SCHEDULE_PRICE}",
+        f"at least ${2 * SCHEDULE_HELD_PRICE}, twice ${SCHEDULE_HELD_PRICE}",
     ],
 )
 def test_the_run_sheet_gives_each_pick_threshold_as_its_constant_holds_it(threshold: str) -> None:

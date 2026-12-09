@@ -258,14 +258,16 @@ def test_the_controls_price_needs_a_tick_where_it_lands() -> None:
 @pytest.mark.parametrize(
     ("bid", "expected"),
     [
-        pytest.param("6.10", Decimal("3.05"), id="half-the-bid-is-the-price"),
+        # Robinhood may re-price 3.05 to 3.10, which must be at most half the bid too
+        pytest.param("6.20", Decimal("3.05"), id="half-the-bid-is-the-re-priced-price"),
         pytest.param("9.80", Decimal("3.05"), id="far-below-half-the-bid"),
-        pytest.param("6.09", TOO_NEAR, id="half-the-bid-a-cent-under"),
+        pytest.param("6.19", TOO_NEAR, id="half-the-bid-under-the-re-priced-price"),
+        pytest.param("6.10", TOO_NEAR, id="half-the-bid-is-the-price-sent"),
         pytest.param("0.00", TOO_NEAR, id="no-debit"),
         pytest.param(None, NO_QUOTE, id="no-bid"),
     ],
 )
-def test_the_schedule_price_is_three_oh_five_at_most_half_the_spreads_bid(
+def test_the_schedule_price_is_three_oh_five_re_priced_at_most_half_the_spreads_bid(
     bid: str | None, expected: Decimal | str
 ) -> None:
     quote = Quote(None if bid is None else Decimal(bid), Decimal("11.00"))

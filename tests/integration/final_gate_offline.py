@@ -337,8 +337,9 @@ FINAL_GATE_SPXW_DEEP_IDS = (
 """SPXW's two calls at the same strikes, picked only when no SPX call is tradable."""
 FINAL_GATE_SPX_DEEP_QUOTES = (("110.00", "110.20"), ("100.00", "100.20"))
 """The deep calls' bids and asks: the spread bids 9.80, and 9.40 with each leg's quote moved
-against it by its width, so $3.05 is under half of either. Its off-tick price is over $1, so
-the off-tick spread keeps the calls at 5800 and 5805."""
+against it by its width, so $3.10, the price $3.05 may be re-priced to, is under half of
+either. Its off-tick price is over $1, so the off-tick spread keeps the calls at 5800 and
+5805."""
 
 FINAL_GATE_ACCOUNTS: tuple[FinalGateAccount, ...] = (
     FinalGateAccount("5QR71113", "margin", False, "6702.19", "3.33", (2, 1), "OTHAX", "7.000000"),

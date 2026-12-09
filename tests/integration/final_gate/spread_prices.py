@@ -284,7 +284,8 @@ def schedule_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
 
     Whether Robinhood takes the price, re-prices it or refuses it tells whether it holds a
     spread's net price to the chain's multi-leg tick or to its legs' ticks, so the price must be
-    on the one and off the others, and far below the spread's market.
+    on the one and off the others, and far below the spread's market at the price it may be
+    re-priced to, :data:`SCHEDULE_HELD_PRICE`.
 
     Args:
         quote: The spread's own market, from :func:`spread_quote`.
@@ -292,9 +293,10 @@ def schedule_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
 
     Returns:
         :data:`SCHEDULE_PRICE` when the multi-leg tick at that price divides it, neither leg's
-        tick does, and it is at most :func:`spread_price`'s price; :data:`NO_QUOTE` when a
-        schedule gives no tick there; :data:`SCHEDULE_NONE` when the ticks don't meet that
-        rule; :func:`spread_price`'s refusal; :data:`TOO_NEAR` when its price is lower.
+        tick does, and :data:`SCHEDULE_HELD_PRICE` is at most :func:`spread_price`'s price;
+        :data:`NO_QUOTE` when a schedule gives no tick there; :data:`SCHEDULE_NONE` when the
+        ticks don't meet that rule; :func:`spread_price`'s refusal; :data:`TOO_NEAR` when its
+        price is lower.
     """
     found = ticks.at(SCHEDULE_PRICE)
     if found is None:
@@ -305,7 +307,7 @@ def schedule_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
     highest = spread_price(quote)
     if isinstance(highest, str):
         return highest
-    return SCHEDULE_PRICE if highest >= SCHEDULE_PRICE else TOO_NEAR
+    return SCHEDULE_PRICE if highest >= SCHEDULE_HELD_PRICE else TOO_NEAR
 
 
 def price_kept(sent: Decimal, placed: Decimal | None, reread: Decimal | None) -> PriceKept:
