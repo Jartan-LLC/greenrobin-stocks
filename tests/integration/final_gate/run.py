@@ -105,6 +105,7 @@ from tests.integration.final_gate.picks import (
     STOCK_WHY,
     XSP_SYMBOL,
     Pick,
+    chain_multileg,
     default,
     given,
     pick_call,
@@ -749,6 +750,9 @@ class _Run:
         else:
             spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
         self._spreads.set_legs(SpreadLegs.XSP, self._xsp_pick, spread)
+        if spread.value is not None:
+            multileg = chain_multileg(self._client, XSP_SYMBOL)
+            self._spreads.set_multileg(SpreadLegs.XSP, multileg)
         return spread
 
     def _pick_spx(self, today: datetime.date) -> list[Pick]:

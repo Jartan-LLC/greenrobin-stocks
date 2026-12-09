@@ -797,9 +797,12 @@ only when no order of the run is still open and every round trip is sold back.
     otherwise with `skipped, gate account not margin at option_level_3 (<type>, <options
     level>)`; the spread's bid is the bought leg's bid less the sold leg's ask; the net price is
     at most half of it, in whole cents, and a spread bid of zero or less skips the step as too
-    near the market; the net price times the multiplier, from quotes read again just before the
-    order, is at most $100 (`COST_CAP`), else `skipped, costs more than $100`; settled cash
-    covers it; cancelled after its hold.
+    near the market; the net price, raised to the largest of the legs' and the XSP chain's
+    multi-leg tick at it, since Robinhood may re-price it to a tick, times the multiplier, from
+    quotes read again just before the order, is at most $100 (`COST_CAP`), else `skipped,
+    costs more than $100`; settled cash covers it; cancelled after its hold. When a leg or the
+    chain gives no tick at that price, or the chain can't be read, the step is skipped with
+    `skipped, no quote`.
   - Session: regular hours.
   - Expected answer: `XSP debit spread: rested (state confirmed), cancel confirmed, price kept:
     <yes, no or unknown>`, which answers the step whatever the price word.

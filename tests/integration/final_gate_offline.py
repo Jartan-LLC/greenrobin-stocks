@@ -428,6 +428,8 @@ _FINAL_GATE_QUOTES: dict[str, FinalGateQuote] = {
 }
 _FINAL_GATE_TICKS = {"above_tick": "0.01", "below_tick": "0.01", "cutoff_price": "3.00"}
 """XSP's tick schedule, a cent at every price, as read live."""
+FINAL_GATE_XSP_MULTILEG = _FINAL_GATE_TICKS
+"""The XSP chain's multi-leg tick schedule: its legs' cent at every price. Not read live."""
 FINAL_GATE_SPX_TICKS = {"above_tick": "0.10", "below_tick": "0.05", "cutoff_price": "3.00"}
 """SPX's leg tick schedule, as read live."""
 FINAL_GATE_SPX_MULTILEG = {"above_tick": "0.05", "below_tick": "0.05", "cutoff_price": "3.00"}
@@ -531,6 +533,7 @@ class FinalGateScenarioFactory(Protocol):
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
         option_deltas: Mapping[str, str] | None = None,
+        xsp_multileg: Mapping[str, str] | None = FINAL_GATE_XSP_MULTILEG,
         regular: tuple[int, int] = _FINAL_GATE_OPEN,
         extended: tuple[int, int] = _FINAL_GATE_EXTENDED,
         market_open: bool = True,
@@ -571,6 +574,8 @@ class FinalGateScenarioFactory(Protocol):
             instruments: Fields over a symbol's instrument record (``tradable`` and
                 ``active`` by default), or ``None``: its lookup finds no instrument.
             option_deltas: The delta of an option's market-data entry; null without one.
+            xsp_multileg: The XSP chain's ``min_ticks_multileg``, or ``None``: the record has
+                none.
             answers: An order step's answer, by its key.
             rereads: An order's re-reads, by its key. A resting order's come after its first
                 re-read, which answers it open unless ``before_cancel`` says otherwise.
@@ -950,6 +955,7 @@ def _final_gate_options(
     options: Mapping[str, Mapping[str, object]],
     option_quotes: Mapping[str, tuple[str | None, str | None]],
     option_deltas: Mapping[str, str],
+    xsp_multileg: Mapping[str, str] | None,
 ) -> _FinalGateOptions:
     others = FINAL_GATE_XSP_OTHER_IDS
     quotes = {
@@ -1004,6 +1010,7 @@ def _final_gate_options(
         "id": FINAL_GATE_XSP_CHAIN_ID,
         "symbol": "XSP",
         "expiration_dates": [FINAL_GATE_XSP_EXPIRATION, "2026-02-20"],
+        "min_ticks_multileg": xsp_multileg,
     }
     index_record = {"symbol": "XSP", "tradable_chain_ids": [FINAL_GATE_XSP_CHAIN_ID]}
     http.get(
@@ -1500,6 +1507,7 @@ def final_gate_scenario(
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
         option_deltas: Mapping[str, str] | None = None,
+        xsp_multileg: Mapping[str, str] | None = FINAL_GATE_XSP_MULTILEG,
         regular: tuple[int, int] = _FINAL_GATE_OPEN,
         extended: tuple[int, int] = _FINAL_GATE_EXTENDED,
         market_open: bool = True,
@@ -1529,7 +1537,9 @@ def final_gate_scenario(
         listed = tuple(accounts)
         posted.clear()
         known.append(
-            _final_gate_options(http, options or {}, option_quotes or {}, option_deltas or {})
+            _final_gate_options(
+                http, options or {}, option_quotes or {}, option_deltas or {}, xsp_multileg
+            )
         )
         symbol_quotes = {**_FINAL_GATE_QUOTES, **(quotes or {})}
         instrument_ids = {

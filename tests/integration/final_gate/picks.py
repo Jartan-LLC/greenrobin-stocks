@@ -571,6 +571,20 @@ def pick_leg(client: Client, role: str, bought: OptionInstrument) -> Pick:
     return _reading(pick, lambda reason: unusable(role, reason))
 
 
+def chain_multileg(client: Client, symbol: str) -> OptionTickSchedule | None:
+    """Read ``symbol``'s chain through ``get_chains`` for the tick a spread on it is priced on.
+
+    Returns:
+        The chain's ``min_ticks_multileg``; ``None`` when it has none or the read fails, so
+        a spread step priced on it is skipped with ``no quote``.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed; the run stops on it.
+    """
+    chain = attempt(lambda: client.get_chains(symbol), lambda _exc: None)
+    return None if chain is None else chain.min_ticks_multileg
+
+
 def _reading(pick: Callable[[], _T], unread: Callable[[str], _T]) -> _T:
     return attempt(pick, lambda exc: unread(f"read failed, {error_kind(exc)}"))
 

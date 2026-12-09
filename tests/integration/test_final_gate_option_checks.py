@@ -39,6 +39,8 @@ from tests.integration.final_gate.steps import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_READ_OUTCOMES,
+    FINAL_GATE_SPX_MULTILEG,
+    FINAL_GATE_XSP_CHAIN_ID,
     FINAL_GATE_XSP_EXPIRATION,
     FINAL_GATE_XSP_ID,
     FINAL_GATE_XSP_KEYS,
@@ -231,8 +233,10 @@ def test_a_read_only_check_that_fails_prints_its_failure_and_the_run_goes_on(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN the first XSP index read refused, which the market-data check sends; the
-    # scenario's answer follows it
+    # GIVEN the second XSP index read refused, which the market-data check sends after the
+    # spread pick's chain read; the scenario's answer follows it
+    index = {"symbol": "XSP", "tradable_chain_ids": [FINAL_GATE_XSP_CHAIN_ID]}
+    http.get(f"{API}/indexes/", query={"symbol": "XSP"}, json={"results": [index], "next": None})
     http.get(f"{API}/indexes/", query={"symbol": "XSP"}, json={"detail": "x"}, status=400)
 
     ran = start(final_gate_setup, final_gate_scenario)
@@ -364,6 +368,32 @@ def test_the_debit_spread_buys_one_leg_sells_the_other_at_half_the_spreads_bid(
     assert legs == [("buy", "open", XSP_URL), ("sell", "open", SPREAD_URL)]
     # The spread's bid is 0.12 less 0.05; half of 0.07 floored to the cent
     assert (body["direction"], body["price"]) == ("debit", "0.03")
+
+
+def test_the_debit_spreads_most_cost_counts_a_re_price_to_its_chains_multi_leg_tick(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, xsp_multileg=FINAL_GATE_SPX_MULTILEG)
+
+    (body,) = option_orders(http)[SPREAD]
+    assert body["price"] == "0.03"
+    # Robinhood may re-price 0.03 up to the multi-leg tick of 0.05
+    assert "most it can cost: 5.000000" in ran.screen(SPREAD)
+
+
+def test_a_debit_spread_whose_chain_gives_no_multi_leg_tick_is_skipped_with_no_screen(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, xsp_multileg=None)
+
+    assert ran.outcome(SPREAD) == "skipped, no quote"
+    assert not ran.screened(SPREAD)
+    assert SPREAD not in option_orders(http)
+    assert ran.code == 0
 
 
 @pytest.mark.parametrize(

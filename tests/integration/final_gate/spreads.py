@@ -42,7 +42,7 @@ from tests.integration.final_gate.safeguards import (
     on_tick_spread_price,
     order_state,
     price_kept,
-    spread_price,
+    ticked_spread_price,
 )
 from tests.integration.final_gate.steps import (
     POLL_SECONDS,
@@ -96,9 +96,12 @@ multi-leg tick, or the reason none holds."""
 
 
 def _xsp_price(
-    quote: Quote, _bought: OptionInstrument, _sold: OptionInstrument, _multileg: object
+    quote: Quote,
+    bought: OptionInstrument,
+    sold: OptionInstrument,
+    multileg: OptionTickSchedule | None,
 ) -> Decimal | str:
-    return spread_price(quote)
+    return ticked_spread_price(quote, bought.min_ticks, sold.min_ticks, multileg)
 
 
 def _on_tick_price(

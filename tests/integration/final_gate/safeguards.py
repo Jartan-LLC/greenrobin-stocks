@@ -320,6 +320,33 @@ def spread_price(quote: Quote) -> Decimal | str:
     return step_price(PriceSide.BELOW, quote, SPREAD_TICK)
 
 
+def ticked_spread_price(
+    quote: Quote,
+    bought: OptionTickSchedule | None,
+    sold: OptionTickSchedule | None,
+    multileg: OptionTickSchedule | None,
+) -> Decimal | str:
+    """Choose a debit spread's far net price when every schedule gives a tick at it.
+
+    Robinhood may re-price a net price to a tick, and :func:`most_spread` counts that only at a
+    price each schedule gives a tick at, so a price no tick covers is refused rather than sent.
+
+    Args:
+        quote: The spread's own market, from :func:`spread_quote`.
+        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
+        sold: The ``min_ticks`` of the leg it sells, or ``None``.
+        multileg: The chain's ``min_ticks_multileg``, or ``None``.
+
+    Returns:
+        :func:`spread_price`'s price or refusal; :data:`NO_QUOTE` when a schedule gives no tick
+        at that price.
+    """
+    price = spread_price(quote)
+    if isinstance(price, str):
+        return price
+    return price if _ticks_at(price, (bought, sold, multileg)) is not None else NO_QUOTE
+
+
 def off_tick_spread_price(
     quote: Quote,
     bought: OptionTickSchedule | None,
@@ -513,7 +540,9 @@ def held_price(price: Decimal, schedules: tuple[OptionTickSchedule | None, ...])
 
     Returns:
         ``price`` raised to the next multiple of the largest tick the schedules give at it;
-        ``price`` itself when one gives none, since then no step sends it.
+        ``price`` itself when one gives none. No spread step sends such a price: each one's
+        price refuses it with :data:`NO_QUOTE`, the XSP spread's by
+        :func:`ticked_spread_price`.
     """
     ticks = _ticks_at(price, schedules)
     return price if ticks is None else _on_step(price, max(ticks), up=True)
