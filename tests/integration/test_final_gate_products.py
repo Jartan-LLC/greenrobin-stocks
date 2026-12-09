@@ -25,7 +25,7 @@ import pytest
 from greenrobin_stocks import Client
 from tests.conftest import HttpMock
 from tests.integration import gate_products
-from tests.integration.final_gate import run as run_steps
+from tests.integration.final_gate import product_section
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE, SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.picks import COST_CAP
@@ -500,7 +500,7 @@ def test_a_product_order_priced_near_the_market_is_skipped_before_its_screen(
 ) -> None:
     # GIVEN the step's price function gives the bid, a price the market may fill at once
     product_replies(http)
-    monkeypatch.setattr(run_steps, "step_price", near_price)
+    monkeypatch.setattr(product_section, "step_price", near_price)
 
     ran = start(final_gate_setup, final_gate_scenario)
 

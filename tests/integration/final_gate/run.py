@@ -6,7 +6,10 @@ drive it on the harness client through the real gate. It reads the gate account 
 trades first, then picks the instrument of each role the owner didn't name (``picks.py``) and
 shows one confirmation screen (``confirmation.py``): any answer but the approval word stops the
 run with nothing sent. Then it runs each step of the table in order, the read-only checks and
-the steps of the sections its selection chose (``selection.py``). Before each order it takes every
+the steps of the sections its selection chose (``selection.py``), each by its section's runner:
+``refresh_check.RefreshSection``, ``stock_section.StockSection``,
+``option_section.OptionSection``, ``product_section.ProductSection``, and the spread, crypto,
+official API, watchlist and transfer sections. Before each order the step takes every
 safeguard on the values it will send; a refusal or a decline skips that step and the run goes
 on, while Robinhood's surprises and the tool's own safety stops end the order section at once.
 The order machinery the run and every section share, the gate's window, the read-back, the
@@ -37,24 +40,17 @@ reply by its shape (``output.reply_shape``), and the closing lists, by step name
 import datetime
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
-from typing import Final, NamedTuple, NoReturn
+from typing import Final, NoReturn
 
 from greenrobin_stocks import (
     Account,
     Client,
     FullLoginRequiredError,
     OptionInstrument,
-    OptionOrder,
     OptionTickSchedule,
-    StockInstrument,
-    StockPosition,
-    TaxLot,
     UnifiedTransfer,
-    UnknownSymbolError,
 )
 from greenrobin_stocks._core.clock import Clock
-from tests.integration.final_gate import option_reads
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.confirmation import (
     CONFIRMATION_DECLINED,
@@ -70,29 +66,20 @@ from tests.integration.final_gate.internal_transfer import (
     SecondAccount,
     second_account,
 )
-from tests.integration.final_gate.option_reads import Contract, contract_of
+from tests.integration.final_gate.option_section import OptionSection
 from tests.integration.final_gate.orders import (
-    CANCEL_WAIT_SECONDS,
-    OnRefusal,
     OrderDesk,
-    OrderKind,
     RefusedStep,
     Skip,
     StepDeclined,
     Stop,
-    same_state,
-    state_of_order,
 )
 from tests.integration.final_gate.output import (
     DECLINED,
-    HELD,
-    RESTED,
-    Ending,
     Outcome,
     Ran,
     closing_lines,
     error_kind,
-    failed,
     listing_labels,
     rejected,
     skipped,
@@ -100,11 +87,9 @@ from tests.integration.final_gate.output import (
     stop_lines,
 )
 from tests.integration.final_gate.picks import (
-    COST_CAP,
     DEFAULT_CRYPTO_PAIR,
     DEFAULT_STOCK,
     NOT_PICKED,
-    OVER_CAP,
     PAIR_WHY,
     STOCK_WHY,
     XSP_SYMBOL,
@@ -117,69 +102,29 @@ from tests.integration.final_gate.picks import (
     pick_spx_legs,
     unusable,
 )
-from tests.integration.final_gate.products import ProductOrder, ProductStep
-from tests.integration.final_gate.refresh_check import check_refresh, refused_outcome
+from tests.integration.final_gate.product_section import NO_PRODUCT_STEP, ProductSection
+from tests.integration.final_gate.products import ProductStep
+from tests.integration.final_gate.refresh_check import RefreshSection
 from tests.integration.final_gate.safeguards import (
-    NO_QUOTE,
-    STOCK_QUANTITY_STEP,
-    TRAIL_PERCENT,
-    WAITING_WORDS,
-    FittingPosition,
-    OrderState,
-    PriceSide,
-    Quote,
     day_trade_count,
-    fitting_lot,
-    fitting_positions,
-    most_by_dollar,
-    most_limit,
-    most_market_buy,
-    most_option,
-    option_price,
-    required_id,
-    step_price,
-    stock_price,
     stock_round_trips_allowed,
-    tradable_stock,
-    with_trailing_zeros,
 )
 from tests.integration.final_gate.selection import EVERY_SECTION, Selection, in_order
 from tests.integration.final_gate.spread_section import SpreadSection, spreads_allowed
 from tests.integration.final_gate.spreads import (
-    STATE_WAIT_SECONDS,
     SpreadLegs,
-    read_while,
-    state_word,
 )
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
     CONFIRMATION,
-    EQUITY_OPTION_BUY,
-    EXTENDED_HOURS_LIMIT_BUY,
-    FRACTIONAL_ROUND_TRIP,
     GATE_SECTIONS,
-    INDEX_CHAIN,
-    LIMIT_BUY,
-    LIMIT_BUY_TRAILING_ZEROS,
-    LIMIT_SELL,
-    OPTION_FINDER,
-    OPTION_MARKET_DATA,
-    OPTION_ORDER_FILTER,
-    PENNY_ROUND_TRIP,
-    REFRESH_AFTER_401,
     STEPS,
-    STOP_LIMIT_BUY,
-    STOP_LOSS_SELL,
-    TAX_LOT_SELL,
-    TRAILING_STOP_SELL,
     XSP_BUY,
-    XSP_CONTRACT_BUY,
-    XSP_QUANTITY_BUY,
-    XSP_STOP_LIMIT_BUY,
     GateSection,
     Section,
     Step,
 )
+from tests.integration.final_gate.stock_section import StockSection
 from tests.integration.final_gate.transfer_day import (
     INTERNAL_TRANSFERS_A_DAY,
     day_window,
@@ -200,12 +145,6 @@ EVERY_STEP_SKIPPED: Final = "every order step skipped in "
 """The start of the closing line naming a chosen section that placed nothing, with each
 step's reason; it fails the run."""
 
-NO_POSITION: Final = "no held position fits"
-NO_LOT: Final = "no open lot (the chosen-lot sell of #73 stays proven offline)"
-NO_PRODUCT_STEP: Final = "no product step"
-NOT_ENABLED: Final = "product not enabled"
-NO_CONTRACT: Final = "no contract named"
-XSP_INCOMPLETE: Final = "XSP option's contract incomplete"
 NO_XSP_OPTION: Final = "no XSP option"
 NOT_READ: Final = "not read"
 NO_INTERNAL_LEFT: Final = "no internal transfer left today"
@@ -222,7 +161,6 @@ SPX_ROLES: Final = ("SPX spread bought leg", "SPX spread sold leg")
 SCHEDULE_ROLES: Final = ("SPX $3.05 spread bought leg", "SPX $3.05 spread sold leg")
 PAIR_ROLE: Final = "crypto pair"
 
-_ONE: Final = Decimal(1)
 _SENT_NOTHING: Final = frozenset({Ran.SKIPPED, Ran.RULED_OUT})
 """The steps that count toward a chosen section that sent nothing; a decline is the owner's
 answer and doesn't."""
@@ -230,7 +168,6 @@ _UNPROVEN: Final = frozenset({Ran.SKIPPED, Ran.DECLINED, Ran.UNCONFIRMED, Ran.UN
 """The steps that keep the passing tag in place; the crypto steps the account's kind rules
 out don't, since with a crypto account the crypto orders run and without one the
 no-crypto-account check does."""
-_ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
 
 
 @dataclass(frozen=True)
@@ -353,14 +290,6 @@ class _HistoryNotRead:
     error: Exception
 
 
-class HeldStock(NamedTuple):
-    """A held stock a sell step sells: its symbol, its quote and its price tick."""
-
-    symbol: str
-    quote: Quote
-    tick: Decimal | None
-
-
 @dataclass(frozen=True, kw_only=True)
 class AccountRead:
     """What the account reads gave, read once before any step and never changed after.
@@ -412,35 +341,10 @@ class _Run:
         self._option = unusable(OPTION_ROLE, NOT_PICKED)
         self._xsp_pick = unusable(XSP_ROLE, NOT_PICKED)
         self._xsp: OptionInstrument | None = None
-        self._passed_over: set[str] = set()
         self._sections = arguments.selection.sections
         self._at = ACCOUNT_READS.name
         self._reached = 0
         self._stopped = False
-        self._stock_orders = OrderKind(client.cancel_stock_order, client.get_stock_order_info)
-        self._option_orders = OrderKind(client.cancel_option_order, client.get_option_order_info)
-        self._runners: dict[Step, Callable[[Step], Outcome]] = {
-            REFRESH_AFTER_401: self._refresh_after_401,
-            LIMIT_BUY: self._limit_buy,
-            LIMIT_BUY_TRAILING_ZEROS: self._limit_buy_trailing_zeros,
-            LIMIT_SELL: self._limit_sell,
-            STOP_LOSS_SELL: self._stop_loss_sell,
-            STOP_LIMIT_BUY: self._stop_limit_buy,
-            TRAILING_STOP_SELL: self._trailing_stop_sell,
-            EXTENDED_HOURS_LIMIT_BUY: self._extended_hours_buy,
-            TAX_LOT_SELL: self._tax_lot_sell,
-            EQUITY_OPTION_BUY: self._equity_option_buy,
-            PENNY_ROUND_TRIP: self._penny_round_trip,
-            FRACTIONAL_ROUND_TRIP: self._fractional_round_trip,
-            OPTION_MARKET_DATA: self._market_data_batches,
-            OPTION_FINDER: self._finder_by_strike,
-            INDEX_CHAIN: self._index_chain,
-            OPTION_ORDER_FILTER: self._order_account_filter,
-            XSP_BUY: self._xsp_buy,
-            XSP_CONTRACT_BUY: self._xsp_contract_buy,
-            XSP_QUANTITY_BUY: self._xsp_quantity_buy,
-            XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
-        }
         self._account: AccountRead | None = None
         self._spread_legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
         self._multilegs: dict[SpreadLegs, OptionTickSchedule | None] = {}
@@ -526,7 +430,27 @@ class _Run:
         # reason line after the step line and may stop or fail the run, which an outcome a
         # runner returns can't carry.
         desk, client, gate, clock = self._desk, self._client, self._gate, self._clock
+        read = self._read
         sections = (
+            RefreshSection(desk, client=client, gate=gate),
+            StockSection(
+                desk,
+                client=client,
+                number=read.number,
+                stock=self._stock,
+                fractional=self._fractional,
+                trips_allowed=read.trips_allowed,
+            ),
+            OptionSection(
+                desk,
+                client=client,
+                clock=clock,
+                number=read.number,
+                numbers=read.numbers,
+                option=self._option,
+                xsp_pick=self._xsp_pick,
+                xsp=self._xsp,
+            ),
             SpreadSection(
                 desk, client=client, clock=clock, legs=self._spread_legs, multilegs=self._multilegs
             ),
@@ -534,11 +458,16 @@ class _Run:
             CryptoTradingApiSection(desk, client=client, gate=gate, clock=clock, pair=self._pair),
             WatchlistSection(desk, client=client, gate=gate, now=clock.now()),
         )
-        runners = dict(self._runners)
+        runners: dict[Step, Callable[[Step], Outcome]] = {}
         for section in sections:
             runners.update(section.runners())
-        transfers = TransferSection(
-            desk, client=client, gate=gate, clock=clock, to=self._read.second
+        transfers = TransferSection(desk, client=client, gate=gate, clock=clock, to=read.second)
+        products = ProductSection(
+            desk,
+            client=client,
+            number=read.number,
+            steps=self._product_steps,
+            contracts=self._arguments.product_contracts,
         )
         for index, step in enumerate(STEPS):
             self._reached = index + 1
@@ -546,11 +475,18 @@ class _Run:
                 continue
             self._at = step.name
             if step.section is Section.PRODUCT:
-                self._run_products(step)
+                self._run_rows(step, products.rows(step))
             elif transfers.runs(step):
                 transfers.run_step(step)
             elif not self._run_step(step, runners[step]):
                 return
+
+    def _run_rows(self, step: Step, rows: Sequence[tuple[Step, Callable[[Step], Outcome]]]) -> None:
+        """Run each row of ``step``, or write its line when it has none."""
+        if not rows:
+            self._desk.write([step_line(step.name, skipped(NO_PRODUCT_STEP))])
+        for row, runner in rows:
+            self._run_step(row, runner)
 
     def _run_step(self, step: Step, runner: Callable[[Step], Outcome]) -> bool:
         """Run one step and write its line; ``False`` when the order section ended."""
@@ -761,495 +697,3 @@ class _Run:
         if instrument.chain_symbol != XSP_SYMBOL:
             raise Stop(XSP_BUY.name, f"{role} is not an option on XSP")
         return instrument
-
-    def _stock_quote(self, symbol: str) -> tuple[Quote, Decimal | None]:
-        found = self._desk.skip_unless_read(
-            lambda: self._client.get_instruments_by_symbols(symbol), "stock instrument"
-        )
-        instrument = found[0] if found else None
-        if not isinstance(instrument, StockInstrument):
-            raise Skip(NO_QUOTE)
-        quote = self._desk.skip_unless_read(
-            lambda: self._client.get_stock_quote_by_symbol(symbol), "stock quote"
-        )
-        # A stock order's body carries both, so the library raises before sending without one.
-        if quote.bid_price is None or quote.ask_price is None:
-            raise Skip(NO_QUOTE)
-        return Quote(quote.bid_price, quote.ask_price), instrument.min_tick_size
-
-    def _far_stock_price(self, side: PriceSide, symbol: str) -> Decimal:
-        quote, tick = self._stock_quote(symbol)
-        return self._far_price(side, quote, tick)
-
-    def _far_price(self, side: PriceSide, quote: Quote, tick: Decimal | None) -> Decimal:
-        price = stock_price(side, quote, tick)
-        if isinstance(price, str):
-            raise Skip(price)
-        self._desk.check_far(side, price, quote)
-        return price
-
-    def _positions(self) -> list[StockPosition]:
-        return self._desk.skip_unless_read(
-            lambda: self._client.get_open_stock_positions(account_number=self._read.number),
-            "positions",
-        )
-
-    def _held_stock(self) -> HeldStock:
-        """The first held position a sell keeps: its symbol, its quote read now, its tick."""
-        fitting = list(fitting_positions(self._positions()))
-        for held in fitting:
-            sellable = self._sellable(held)
-            if sellable is not None:
-                return sellable
-        raise Skip(
-            f"{NO_POSITION} ({len(fitting)} with a whole share available for sells, none kept)"
-        )
-
-    def _sellable(self, held: FittingPosition) -> HeldStock | None:
-        """The position's symbol, quote and tick when a sell keeps it; ``None`` to pass it over.
-
-        A position is passed over for what its reads show of it; a read that fails for any
-        other reason skips the step.
-        """
-        symbol = held.symbol
-        found = self._tradable(symbol)
-        if found is None:
-            return None
-        quote = self._held_quote(symbol)
-        if quote is None or quote.bid is None or quote.ask is None:
-            return None
-        return HeldStock(symbol, quote, found.min_tick_size)
-
-    def _tradable(self, symbol: str) -> StockInstrument | None:
-        """The symbol's instrument when it is ``tradable``; ``None`` to pass the position over.
-
-        A failed read skips the step.
-        """
-        # Only a symbol passed over by its instrument is remembered, so a delisted position
-        # isn't looked up again at every sell; a tradable one is looked up in each step, as its
-        # quote is read.
-        if symbol in self._passed_over:
-            return None
-        found = self._desk.skip_unless_read(
-            lambda: self._client.get_instruments_by_symbols(symbol), "stock instrument"
-        )
-        instrument = tradable_stock(found[0] if found else None)
-        if instrument is None:
-            self._passed_over.add(symbol)
-        return instrument
-
-    def _held_quote(self, symbol: str) -> Quote | None:
-        """The symbol's quote; ``None`` to pass the position over when its symbol is unknown.
-
-        Any other failed read skips the step.
-        """
-
-        def unread(exc: Exception) -> None:
-            if not isinstance(exc, UnknownSymbolError):
-                raise Skip(f"stock quote not read, {error_kind(exc)}") from None
-
-        quote = attempt(lambda: self._client.get_stock_quote_by_symbol(symbol), unread)
-        return None if quote is None else Quote(quote.bid_price, quote.ask_price)
-
-    def _limit_buy(self, step: Step) -> Outcome:
-        return self._far_limit_buy(step, lambda price: price)
-
-    def _limit_buy_trailing_zeros(self, step: Step) -> Outcome:
-        return self._far_limit_buy(step, with_trailing_zeros, on_refusal=OnRefusal.IS_ANSWER)
-
-    def _far_limit_buy(
-        self,
-        step: Step,
-        written: Callable[[Decimal], Decimal | str],
-        *,
-        on_refusal: OnRefusal = OnRefusal.STOPS,
-    ) -> Outcome:
-        symbol = self._stock
-        price = self._far_stock_price(PriceSide.BELOW, symbol)
-        most = most_limit(price, _ONE)
-        self._desk.check_cash(most)
-        sent = written(price)
-        return self._desk.rest_order(
-            step,
-            most,
-            lambda: self._client.order_buy_limit(symbol, 1, sent, account_number=self._read.number),
-            self._stock_orders,
-            on_refusal=on_refusal,
-        )
-
-    def _limit_sell(self, step: Step) -> Outcome:
-        symbol, quote, tick = self._held_stock()
-        price = self._far_price(PriceSide.ABOVE, quote, tick)
-        return self._desk.rest_order(
-            step,
-            None,
-            lambda: self._client.order_sell_limit(
-                symbol, 1, price, account_number=self._read.number
-            ),
-            self._stock_orders,
-        )
-
-    def _stop_loss_sell(self, step: Step) -> Outcome:
-        symbol, quote, tick = self._held_stock()
-        price = self._far_price(PriceSide.BELOW, quote, tick)
-        return self._desk.rest_order(
-            step,
-            None,
-            lambda: self._client.order_sell_stop_loss(
-                symbol, 1, price, account_number=self._read.number
-            ),
-            self._stock_orders,
-        )
-
-    def _stop_limit_buy(self, step: Step) -> Outcome:
-        symbol = self._stock
-        price = self._far_stock_price(PriceSide.ABOVE, symbol)
-        most = most_limit(price, _ONE)
-        self._desk.check_cash(most)
-        return self._desk.rest_order(
-            step,
-            most,
-            lambda: self._client.order_buy_stop_limit(
-                symbol, 1, price, price, account_number=self._read.number
-            ),
-            self._stock_orders,
-        )
-
-    def _trailing_stop_sell(self, step: Step) -> Outcome:
-        symbol = self._held_stock().symbol
-        return self._desk.rest_order(
-            step,
-            None,
-            lambda: self._client.order_sell_trailing_stop(
-                symbol, 1, TRAIL_PERCENT, trail_type="percentage", account_number=self._read.number
-            ),
-            self._stock_orders,
-        )
-
-    def _extended_hours_buy(self, step: Step) -> Outcome:
-        symbol = self._stock
-        self._desk.check_session(step)
-        price = self._far_stock_price(PriceSide.BELOW, symbol)
-        most = most_limit(price, _ONE)
-        self._desk.check_cash(most)
-        return self._desk.rest_order(
-            step,
-            most,
-            lambda: self._client.order_buy_limit(
-                symbol, 1, price, account_number=self._read.number, market_hours="extended_hours"
-            ),
-            self._stock_orders,
-        )
-
-    def _tax_lot_sell(self, step: Step) -> Outcome:
-        symbol, lot, quote, tick = self._open_lot()
-        chosen = [{"open_lot_id": lot.open_lot_id, "quantity": lot.quantity_available}]
-        price = self._far_price(PriceSide.ABOVE, quote, tick)
-        return self._desk.rest_order(
-            step,
-            None,
-            lambda: self._client.order_sell_tax_lot(
-                symbol, chosen, limit_price=price, account_number=self._read.number
-            ),
-            self._stock_orders,
-        )
-
-    def _open_lot(self) -> tuple[str, TaxLot, Quote, Decimal | None]:
-        for held in fitting_positions(self._positions()):
-            sellable = self._sellable(held)
-            if sellable is None:
-                continue
-            symbol, quote, tick = sellable
-            lot = fitting_lot(self._lots(symbol), held.available)
-            if lot is not None:
-                return symbol, lot, quote, tick
-        raise Skip(NO_LOT)
-
-    def _lots(self, symbol: str) -> list[TaxLot]:
-        return self._desk.skip_unless_read(
-            lambda: self._client.get_tax_lots(symbol, account_number=self._read.number), "tax lots"
-        )
-
-    def _equity_option_buy(self, step: Step) -> Outcome:
-        return self._option_buy(step, self._usable(self._option))
-
-    def _xsp_buy(self, step: Step) -> Outcome:
-        option_id = self._xsp_ready()
-        price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
-        return self._xsp_rest(
-            step,
-            most,
-            lambda: self._client.order_buy_option_limit_by_id(
-                option_id, 1, "open", "debit", price, account_number=self._read.number
-            ),
-            on_refusal=OnRefusal.ENDS_SECTION,
-        )
-
-    def _option_buy(self, step: Step, option_id: str) -> Outcome:
-        price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
-        return self._desk.rest_order(
-            step,
-            most,
-            lambda: self._client.order_buy_option_limit_by_id(
-                option_id, 1, "open", "debit", price, account_number=self._read.number
-            ),
-            self._option_orders,
-        )
-
-    def _xsp_rest(
-        self,
-        step: Step,
-        most: Decimal,
-        place: Callable[[], OptionOrder | None],
-        *,
-        on_refusal: OnRefusal = OnRefusal.STOPS,
-    ) -> Outcome:
-        """Rest an XSP order as :meth:`_rest` does, after waiting out its waiting states.
-
-        Any open state rests; the line names the word the re-read before the cancel found.
-        """
-        screen = self._desk.screen(step, most, Ending.AT_ONCE)
-        order = self._desk.place(step, screen, place, on_refusal=on_refusal)
-        order_id = required_id(order.id)
-        order = read_while(
-            self._clock,
-            order,
-            lambda: self._desk.stopping(
-                step.name, lambda: self._client.get_option_order_info(order_id)
-            ),
-            WAITING_WORDS,
-            STATE_WAIT_SECONDS,
-        )
-        state = state_of_order(order)
-        if state is not OrderState.OPEN:
-            raise self._desk.record_surprise(step, state)
-        found = self._desk.cancel_order(step, order_id, self._option_orders)
-        return Outcome(f"rested (state {state_word(found)}), cancel confirmed")
-
-    # The XSP orders after the first. Once the first is taken, index options are enabled, so a
-    # later single-leg order's 4xx refusal stops the run, except for the "1.0" quantity buy: it
-    # asks whether Robinhood takes a form, and the refusal is the answer.
-
-    def _xsp_contract_buy(self, step: Step) -> Outcome:
-        return self._xsp_buy_by_contract(step, 1)
-
-    def _xsp_quantity_buy(self, step: Step) -> Outcome:
-        # A whole quantity written with a decimal point, which the library sends as written.
-        return self._xsp_buy_by_contract(step, "1.0", on_refusal=OnRefusal.IS_ANSWER)
-
-    def _xsp_buy_by_contract(
-        self, step: Step, quantity: int | str, *, on_refusal: OnRefusal = OnRefusal.STOPS
-    ) -> Outcome:
-        option_id = self._xsp_ready()
-        contract = self._xsp_contract()
-        price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
-        return self._xsp_rest(
-            step,
-            most,
-            lambda: self._client.order_buy_option_limit(
-                contract.symbol,
-                quantity,
-                "open",
-                "debit",
-                price,
-                expiration_date=contract.expiration_date,
-                strike=contract.strike,
-                option_type=contract.option_type,
-                account_number=self._read.number,
-            ),
-            on_refusal=on_refusal,
-        )
-
-    def _xsp_stop_limit_buy(self, step: Step) -> Outcome:
-        option_id = self._xsp_ready()
-        contract = self._xsp_contract()
-        # As the stock stop-limit buy: the limit equals the stop, far above the ask.
-        stop, most = self._far_option_order(step, option_id, PriceSide.ABOVE)
-        return self._xsp_rest(
-            step,
-            most,
-            lambda: self._client.order_buy_option_stop_limit(
-                contract.symbol,
-                1,
-                "open",
-                "debit",
-                stop,
-                stop,
-                expiration_date=contract.expiration_date,
-                strike=contract.strike,
-                option_type=contract.option_type,
-                account_number=self._read.number,
-            ),
-        )
-
-    def _xsp_ready(self) -> str:
-        self._desk.check_none_open()
-        return self._usable(self._xsp_pick)
-
-    def _xsp_contract(self) -> Contract:
-        if self._xsp is None:
-            raise Skip(self._xsp_pick.why)
-        contract = contract_of(self._xsp)
-        if contract is None:
-            raise Skip(XSP_INCOMPLETE)
-        return contract
-
-    @staticmethod
-    def _usable(pick: Pick) -> str:
-        if pick.value is None:
-            raise Skip(pick.why)
-        return pick.value
-
-    def _far_option_order(
-        self, step: Step, option_id: str, side: PriceSide
-    ) -> tuple[Decimal, Decimal]:
-        self._desk.check_session(step)
-        instrument, quote = self._desk.option_quote(option_id)
-        price = option_price(side, quote, instrument.min_ticks)
-        if isinstance(price, str):
-            raise Skip(price)
-        self._desk.check_far(side, price, quote)
-        most = most_option(price, _ONE, instrument.trade_value_multiplier)
-        # An option named by id was never picked, and a picked one's quote may have moved.
-        if most > COST_CAP:
-            raise Skip(OVER_CAP.format(cap=COST_CAP))
-        self._desk.check_cash(most)
-        return price, most
-
-    # The read-only option checks: each places nothing, so a failed read doesn't stop the run.
-
-    def _market_data_batches(self, step: Step) -> Outcome:
-        contract = self._xsp_contract()
-        return self._option_read(lambda: option_reads.market_data_batches(self._client, contract))
-
-    def _finder_by_strike(self, step: Step) -> Outcome:
-        contract = self._xsp_contract()
-        return self._option_read(lambda: option_reads.finder_by_strike(self._client, contract))
-
-    def _index_chain(self, step: Step) -> Outcome:
-        contract = self._xsp_contract()
-        return self._option_read(lambda: option_reads.index_chain(self._client, contract))
-
-    def _order_account_filter(self, step: Step) -> Outcome:
-        return self._option_read(
-            lambda: option_reads.order_account_filter(self._client, self._read.numbers)
-        )
-
-    @staticmethod
-    def _option_read(read: Callable[[], str]) -> Outcome:
-        return Outcome(attempt(read, failed))
-
-    def _run_products(self, step: Step) -> None:
-        if not self._product_steps:
-            self._desk.write([step_line(step.name, skipped(NO_PRODUCT_STEP))])
-            return
-        for product in self._product_steps:
-            row = Step(f"{step.name} ({product.product})", step.section, step.session)
-            self._run_step(row, lambda row, product=product: self._product_order(row, product))
-
-    def _product_order(self, step: Step, product: ProductStep) -> Outcome:
-        client = self._client
-        if self._desk.skip_unless_read(lambda: product.account(client), "product account") is None:
-            raise Skip(NOT_ENABLED)
-        contract = self._arguments.product_contracts.get(product.product)
-        if contract is None:
-            raise Skip(NO_CONTRACT)
-        found = self._desk.skip_unless_read(
-            lambda: product.quote(client, contract), "product quote"
-        )
-        if found.tick is None or found.tick <= 0:
-            raise Skip(NO_QUOTE)
-        quote = Quote(found.bid, found.ask)
-        price = step_price(PriceSide.BELOW, quote, found.tick)
-        if isinstance(price, str):
-            raise Skip(price)
-        self._desk.check_far(PriceSide.BELOW, price, quote)
-        quantity = self._desk.skip_unless_read(
-            lambda: product.smallest_quantity(client, contract), "smallest quantity"
-        )
-        order = ProductOrder(contract, quantity, price, self._read.number)
-        most = product.most_cost(order)
-        # A product's writer gives its cost, so the tool's own cap bounds it, as an option's.
-        if most > COST_CAP:
-            raise Skip(OVER_CAP.format(cap=COST_CAP))
-        self._desk.check_cash(most)
-        screen = self._desk.screen(step, most, Ending.AT_ONCE)
-        order_id = self._desk.send(step, screen, lambda: product.place_buy_limit(client, order))
-        if not order_id:
-            raise Stop(step.name, "order answer without an id")
-
-        def reread() -> OrderState:
-            return product.order_state(client, order_id)
-
-        self._desk.cancel_read(
-            step,
-            order_id,
-            reread,
-            same_state,
-            cancel=lambda: product.cancel(client, order_id),
-            confirm=lambda: self._desk.await_state(
-                step, reread, same_state, OrderState.CANCELLED, CANCEL_WAIT_SECONDS
-            ),
-        )
-        return Outcome(RESTED)
-
-    def _refresh_after_401(self, step: Step) -> Outcome:
-        try:
-            checked = check_refresh(
-                step,
-                client=self._client,
-                gate=self._gate,
-                account=self._desk.gate_account,
-                check_terminal=lambda: self._desk.check_terminal(step),
-            )
-        except FullLoginRequiredError as error:
-            self._desk.write([step_line(step.name, refused_outcome(error))])
-            raise
-        if checked.failed:
-            self._desk.fail(step)
-        return checked.outcome
-
-    def _held_back(self, step: Step) -> bool:
-        return _ROUND_TRIPS.index(step) >= self._read.trips_allowed
-
-    def _penny_round_trip(self, step: Step) -> Outcome:
-        if self._held_back(step):
-            return HELD
-        symbol = self._stock
-        self._desk.check_session(step)
-        quote, tick = self._stock_quote(symbol)
-        if quote.ask is None:
-            raise Skip(NO_QUOTE)
-        most = most_market_buy(quote.ask, _ONE, tick)
-        self._desk.check_cash(most)
-        return self._desk.round_trip(
-            step,
-            most,
-            lambda: self._client.order_buy_market(symbol, 1, account_number=self._read.number),
-            lambda quantity: self._client.order_sell_market(
-                symbol, quantity, account_number=self._read.number
-            ),
-            self._client.get_stock_order_info,
-        )
-
-    def _fractional_round_trip(self, step: Step) -> Outcome:
-        if self._held_back(step):
-            return HELD
-        symbol = self._fractional
-        self._desk.check_session(step)
-        quote, _ = self._stock_quote(symbol)
-        if quote.ask is None:
-            raise Skip(NO_QUOTE)
-        most = most_by_dollar(_ONE, STOCK_QUANTITY_STEP, quote.ask)
-        self._desk.check_cash(most)
-        return self._desk.round_trip(
-            step,
-            most,
-            lambda: self._client.order_buy_fractional_by_price(
-                symbol, 1, account_number=self._read.number
-            ),
-            lambda quantity: self._client.order_sell_fractional_by_quantity(
-                symbol, quantity, account_number=self._read.number
-            ),
-            self._client.get_stock_order_info,
-        )

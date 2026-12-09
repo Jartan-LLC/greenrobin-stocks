@@ -73,7 +73,7 @@ from tests.conftest import HttpMock
 from tests.integration import gate_products
 from tests.integration.final_gate import crypto as crypto_steps
 from tests.integration.final_gate import crypto_trading_api as crypto_api_steps
-from tests.integration.final_gate import run as run_steps
+from tests.integration.final_gate import option_section, stock_section
 from tests.integration.final_gate.confirmation import CONFIRMATION_OPEN
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import SCREEN_OPEN
@@ -1243,11 +1243,11 @@ def near_spread_price(quote: Quote, *_: object) -> Decimal:
 
 
 def stock_priced_near(monkeypatch: pytest.MonkeyPatch, _step: str) -> None:
-    monkeypatch.setattr(run_steps, "stock_price", near_price)
+    monkeypatch.setattr(stock_section, "stock_price", near_price)
 
 
 def option_priced_near(monkeypatch: pytest.MonkeyPatch, _step: str) -> None:
-    monkeypatch.setattr(run_steps, "option_price", near_price)
+    monkeypatch.setattr(option_section, "option_price", near_price)
 
 
 def spread_priced_near(monkeypatch: pytest.MonkeyPatch, step_name: str) -> None:

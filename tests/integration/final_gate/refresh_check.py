@@ -23,6 +23,7 @@ from greenrobin_stocks import Client, FullLoginRequiredError, RequestRefusedErro
 from greenrobin_stocks._sessions.state import SessionState, make_current, replace_current
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Gate
+from tests.integration.final_gate.orders import OrderDesk
 from tests.integration.final_gate.output import (
     DECLINED,
     GateAccount,
@@ -32,8 +33,9 @@ from tests.integration.final_gate.output import (
     failed,
     note_screen,
     skipped,
+    step_line,
 )
-from tests.integration.final_gate.steps import Step
+from tests.integration.final_gate.steps import REFRESH_AFTER_401, Step
 
 BROKEN_ACCESS_TOKEN: Final = "final-gate-made-up-access-token"  # noqa: S105 -- made up, so Robinhood refuses it
 NO_SESSION: Final = "no stored session to renew"
@@ -143,3 +145,39 @@ def check_refresh(
         return RefreshChecked(Outcome(NOT_RENEWED), failed=True)
     rotated = after.record.refresh_token != current.record.refresh_token
     return RefreshChecked(Outcome(RENEWED_ROTATED if rotated else RENEWED_KEPT))
+
+
+class RefreshSection:
+    """The session section's one step, the refresh after a real 401."""
+
+    def __init__(self, desk: OrderDesk, *, client: Client, gate: Gate) -> None:
+        """Run the step on ``client`` through ``gate``, writing its line on ``desk``.
+
+        Args:
+            desk: The run's order desk, which writes the step's line and records a failure.
+            client: The run's client, every non-GET request through ``gate``.
+            gate: The approval gate.
+        """
+        self._desk = desk
+        self._client = client
+        self._gate = gate
+
+    def runners(self) -> dict[Step, Callable[[Step], Outcome]]:
+        """The step's runner."""
+        return {REFRESH_AFTER_401: self._refresh_after_401}
+
+    def _refresh_after_401(self, step: Step) -> Outcome:
+        try:
+            checked = check_refresh(
+                step,
+                client=self._client,
+                gate=self._gate,
+                account=self._desk.gate_account,
+                check_terminal=lambda: self._desk.check_terminal(step),
+            )
+        except FullLoginRequiredError as error:
+            self._desk.write([step_line(step.name, refused_outcome(error))])
+            raise
+        if checked.failed:
+            self._desk.fail(step)
+        return checked.outcome

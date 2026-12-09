@@ -196,21 +196,21 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a stock limit buy's cost",
-        "run:_Run._far_limit_buy",
+        "stock_section:StockSection._far_limit_buy",
         "most_limit(price, _ONE)",
         f"most_limit(price, _ONE){CENT_LESS}",
         (f"{COST}[limit buy]", f"{COST}[limit buy with trailing zeros]"),
     ),
     Mutation(
         "a stop-limit buy's cost",
-        "run:_Run._stop_limit_buy",
+        "stock_section:StockSection._stop_limit_buy",
         "most_limit(price, _ONE)",
         f"most_limit(price, _ONE){CENT_LESS}",
         (f"{COST}[stop-limit buy]",),
     ),
     Mutation(
         "an option buy's cost",
-        "run:_Run._far_option_order",
+        "option_section:OptionSection._far_option_order",
         "most_option(price, _ONE, instrument.trade_value_multiplier)",
         f"most_option(price, _ONE, instrument.trade_value_multiplier){CENT_LESS}",
         (f"{COST}[equity option limit buy]", f"{COST}[XSP buy limit]"),
@@ -224,14 +224,14 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "the penny round trip buy's cost",
-        "run:_Run._penny_round_trip",
+        "stock_section:StockSection._penny_round_trip",
         "most_market_buy(quote.ask, _ONE, tick)",
         f"most_market_buy(quote.ask, _ONE, tick){CENT_LESS}",
         (f"{COST}[penny round trip buy]",),
     ),
     Mutation(
         "the fractional round trip buy's cost",
-        "run:_Run._fractional_round_trip",
+        "stock_section:StockSection._fractional_round_trip",
         "most_by_dollar(_ONE, STOCK_QUANTITY_STEP, quote.ask)",
         "_ONE",
         (f"{COST}[fractional round trip buy]",),
@@ -286,14 +286,14 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a stock order checks its distance from the market",
-        "run:_Run._far_price",
+        "stock_section:StockSection._far_price",
         "self._desk.check_far(side, price, quote)",
         "None",
         (f"{NEAR}[limit buy]", f"{NEAR}[limit sell]"),
     ),
     Mutation(
         "an option order checks its distance from the market",
-        "run:_Run._far_option_order",
+        "option_section:OptionSection._far_option_order",
         "self._desk.check_far(side, price, quote)",
         "None",
         (f"{NEAR}[equity option limit buy]", f"{NEAR}[XSP buy limit]"),
@@ -314,7 +314,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a product order checks its distance from the market",
-        "run:_Run._product_order",
+        "product_section:ProductSection._order",
         "self._desk.check_far(PriceSide.BELOW, price, quote)",
         "None",
         (PRODUCT_NEAR,),
@@ -384,7 +384,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "an option buy's cap at its send",
-        "run:_Run._far_option_order",
+        "option_section:OptionSection._far_option_order",
         "if most > COST_CAP:",
         f"if most > COST_CAP{CENT_MORE}:",
         (f"{SEND_CAP}[equity option limit buy over]", f"{SEND_CAP}[XSP buy limit over]"),
@@ -403,7 +403,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a product order's cap at its send",
-        "run:_Run._product_order",
+        "product_section:ProductSection._order",
         "if most > COST_CAP:",
         f"if most > COST_CAP{CENT_MORE}:",
         (
