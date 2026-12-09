@@ -3,7 +3,8 @@ unreadable reply and a 401 on its POST.
 
 On both clients, each case answers the reads and fails the one POST; the method raises the
 request path's exception, sends that POST once and waits for no retry. A failure of the POST
-after it was sent, except a 4xx refusal, carries the note that the order may have been placed.
+after it was sent, except a 4xx refusal other than 408 or 409, carries the note that the order
+may have been placed.
 Each runs inside the leak check with the listing's account numbers and URLs planted, so neither
 the exception nor any record carries one. A 401 is the one exception: once the session is
 renewed, the POST is sent once more with the same body, and a second 401 is refused.
@@ -96,6 +97,8 @@ PLACED_NOTE = (
 )
 # Failures of the POST after it was sent, each with the kind it raises.
 SENT_FAILURES = [
+    pytest.param({"status": 408, "json": {"detail": "synthetic"}}, RequestRefusedError, id="408"),
+    pytest.param({"status": 409, "json": {"detail": "synthetic"}}, RequestRefusedError, id="409"),
     pytest.param({"status": 502, "body": "synthetic gateway page"}, RequestRefusedError, id="502"),
     pytest.param(
         {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, id="read-timeout"
@@ -106,12 +109,17 @@ SENT_FAILURES = [
         id="dropped-connection",
     ),
 ]
-# A 4xx refusal, and a POST whose connection was never made.
+# A 4xx refusal other than 408 or 409, and a POST whose connection was never made.
 NOT_PLACED = [
     pytest.param(
         {"status": 400, "json": rejection("non-field", "synthetic: order not accepted")},
         RequestRefusedError,
         id="400",
+    ),
+    pytest.param(
+        {"status": 429, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
+        RetryLaterError,
+        id="429",
     ),
     pytest.param({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="unsent"),
 ]
@@ -214,8 +222,8 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
     assert harness_run.clock.waits == []
 
 
-# A failure of the POST after it was sent says in a note that the order may have been placed;
-# a 4xx refusal and a POST never sent say nothing of the kind
+# A failure of the POST after it was sent, a 408 or 409 included, says in a note that the order
+# may have been placed; any other 4xx refusal and a POST never sent say nothing of the kind
 
 
 @pytest.mark.parametrize(("reply", "kind"), SENT_FAILURES)
@@ -298,5 +306,6 @@ def test_a_post_answered_401_twice_is_refused_after_two_posts(
         place(client, call)
 
     assert raised.value.status == 401
+    assert notes(raised.value) == []
     first, second = posts(http)
     assert second.content == first.content

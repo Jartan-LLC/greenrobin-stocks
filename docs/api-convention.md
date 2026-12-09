@@ -484,15 +484,16 @@ Robinhood has acted.
     an empty or 2xx `text/plain` reply.
   - The POST is sent once, and sent again only after a 401 that renews the session (the official
     API's POSTs, `post_crypto_api_raw` included, are never resent).
-  - When the POST that places an order fails after it may have reached Robinhood, such as on a
-    5xx, a read or write timeout or a connection dropped after sending, the exception carries
-    the note "The order may have been placed, so read the open orders and the recent order
-    history before placing it again." A bank transfer's POST carries "The transfer may have
-    been made: read the bank transfers before trying again." A transfer between accounts carries
-    "The transfer may have been made: read get_unified_transfers() before trying again." A POST
-    sent with `post_crypto_api_raw` carries "Robinhood may have acted on this POST, such as by
-    placing or cancelling an order: read get_all_crypto_api_orders() before sending it again." A
-    4xx refusal and a POST never sent carry no note.
+  - When the POST that places an order fails after it may have reached Robinhood, such as on a 5xx,
+    a read or write timeout or a connection dropped after sending, the exception carries the note
+    "The order may have been placed, so read the open orders and the recent order history before
+    placing it again." A bank transfer's POST carries "The transfer may have been made: read the
+    bank transfers before trying again." A transfer between accounts carries "The transfer may have
+    been made: read get_unified_transfers() before trying again." A POST sent with
+    `post_crypto_api_raw` carries "Robinhood may have acted on this POST, such as by placing or
+    cancelling an order: read get_all_crypto_api_orders() before sending it again." A 408 or 409
+    carries the note too, since it may answer a request Robinhood took; any other 4xx refusal and a
+    POST never sent carry no note.
   - `transfer_funds_between_accounts`' docstring and the error guide say which of its
     `UnexpectedResponseError`s were raised before the transfer's create request was sent.
   - After a timeout or one of these failures, a caller reads the open orders and the recent

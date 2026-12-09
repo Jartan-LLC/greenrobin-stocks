@@ -353,8 +353,9 @@ Unchecked until a live run, for orders:
 - that v1 refuses a second order with a `client_order_id` already used: the 2026-12-08 live run
   sent one and v1 refused it with status 400, `type: validation_error`, but the reason doesn't
   name the id, so that refusal doesn't confirm the reused id was its cause;
-- that a 401 or 4xx answer to an order's POST always means Robinhood refused the order and didn't
-  place it, as [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it;
+- that a 401 or a 4xx answer other than a 408 or 409 to an order's POST always means Robinhood
+  refused the order and didn't place it, as
+  [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it;
 - that a stop-limit order's answer and an order by dollar amount's answer read through the model:
   their configs are typed from the request the library sends;
 - that an order placed in the Robinhood app as a stop-loss, a stop-limit or by dollar amount
@@ -365,7 +366,8 @@ Unchecked until a live run, for orders:
   assumes the computer's clock isn't ahead of Robinhood's;
 - that v2 places a limit order sent through `post_crypto_api_raw` with its amounts as strings,
   and cancels it through the same method;
-- that a 4xx answer to `post_crypto_api_raw` means Robinhood didn't act on the POST.
+- that a 4xx answer to `post_crypto_api_raw` other than a 408 or 409 means Robinhood didn't act on
+  the POST.
 
 For cancels and the order list:
 

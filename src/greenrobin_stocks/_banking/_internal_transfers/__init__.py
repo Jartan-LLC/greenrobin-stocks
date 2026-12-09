@@ -79,12 +79,12 @@ class SyncMethods(SyncCore):
                 when both numbers name the same listed account; only the listing was read. Also
                 when Robinhood doesn't offer an account for transfers between accounts; no
                 money has moved.
-            RequestFailedError: A request failed. Once a POST was sent, every failure of it
-                except a 4xx refusal carries a note saying the transfer may have been made;
-                such failures include a 5xx, a read or write timeout, a dropped connection and
+            RequestFailedError: A request failed. Once a POST was sent, every failure of it except a
+                4xx refusal other than a 408 or 409 carries a note saying the transfer may have been
+                made; such failures include a 5xx, a read or write timeout, a dropped connection and
                 a success answer whose body is neither empty nor JSON. After one, read
-                ``get_unified_transfers()`` before calling again. An empty or JSON success
-                answer the call can't use carries no note: it raises ``UnexpectedResponseError``.
+                ``get_unified_transfers()`` before calling again. An empty or JSON success answer
+                the call can't use carries no note: it raises ``UnexpectedResponseError``.
             UnexpectedResponseError: A page of the account listing or of the accounts offered
                 for transfers isn't a page of results, or links off Robinhood's hosts, or an
                 offered account can't be read; no money has moved. Robinhood's validation not
@@ -166,12 +166,12 @@ class AsyncMethods(AsyncCore):
                 when both numbers name the same listed account; only the listing was read. Also
                 when Robinhood doesn't offer an account for transfers between accounts; no
                 money has moved.
-            RequestFailedError: A request failed. Once a POST was sent, every failure of it
-                except a 4xx refusal carries a note saying the transfer may have been made;
-                such failures include a 5xx, a read or write timeout, a dropped connection and
+            RequestFailedError: A request failed. Once a POST was sent, every failure of it except a
+                4xx refusal other than a 408 or 409 carries a note saying the transfer may have been
+                made; such failures include a 5xx, a read or write timeout, a dropped connection and
                 a success answer whose body is neither empty nor JSON. After one, read
-                ``get_unified_transfers()`` before calling again. An empty or JSON success
-                answer the call can't use carries no note: it raises ``UnexpectedResponseError``.
+                ``get_unified_transfers()`` before calling again. An empty or JSON success answer
+                the call can't use carries no note: it raises ``UnexpectedResponseError``.
             UnexpectedResponseError: A page of the account listing or of the accounts offered
                 for transfers isn't a page of results, or links off Robinhood's hosts, or an
                 offered account can't be read; no money has moved. Robinhood's validation not

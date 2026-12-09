@@ -99,15 +99,15 @@ class SyncMethods(SyncCore):
           account's fee tier when it fills.
 
         A failure once the POST may have reached Robinhood carries a note in ``__notes__`` saying
-        Robinhood may have acted on it: a 5xx (503 included), a timeout, a connection dropped after
-        sending, or a 2xx answer that can't be read. A 4xx answer (401 and 429 included), a send
-        that never connected and an input refused before sending carry none; the library takes a 4xx
-        as Robinhood not acting. The failure is a request failure kind, not a
-        ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A call
-        interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no note and
-        may have sent the POST. After any failure, a 4xx included, look for your ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before sending it again: a failure with no note doesn't
-        prove nothing was placed.
+        Robinhood may have acted on it: a 5xx (503 included), a 408 or 409, a timeout, a connection
+        dropped after sending, or a 2xx answer that can't be read. Any other 4xx answer (401 and 429
+        included), a send that never connected and an input refused before sending carry none; the
+        library takes such a 4xx as Robinhood not acting. The failure is a request failure kind, not
+        a ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A
+        call interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no
+        note and may have sent the POST. After any failure, a 4xx included, look for your
+        ``client_order_id`` in ``get_all_crypto_api_orders()`` before sending it again: a failure
+        with no note doesn't prove nothing was placed.
 
         Args:
             path: The official API's path with its query, such as
@@ -132,8 +132,8 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
             RetryLaterError: Robinhood answered 429, with no note, or 503, with the note.
-            RequestRefusedError: Robinhood answered another status outside 200 to 299; a 5xx carries
-                the note. ``status`` and ``body`` hold the answer.
+            RequestRefusedError: Robinhood answered another status outside 200 to 299; a 5xx, a 408
+                or a 409 carries the note. ``status`` and ``body`` hold the answer.
             UnexpectedResponseError: A 2xx answer that isn't JSON and is neither empty nor
                 ``text/plain``, with the note.
             RequestTimeoutError: No answer came in time; with the note unless the connection was
@@ -256,15 +256,15 @@ class AsyncMethods(AsyncCore):
           account's fee tier when it fills.
 
         A failure once the POST may have reached Robinhood carries a note in ``__notes__`` saying
-        Robinhood may have acted on it: a 5xx (503 included), a timeout, a connection dropped after
-        sending, or a 2xx answer that can't be read. A 4xx answer (401 and 429 included), a send
-        that never connected and an input refused before sending carry none; the library takes a 4xx
-        as Robinhood not acting. The failure is a request failure kind, not a
-        ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A call
-        interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no note and
-        may have sent the POST. After any failure, a 4xx included, look for your ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before sending it again: a failure with no note doesn't
-        prove nothing was placed.
+        Robinhood may have acted on it: a 5xx (503 included), a 408 or 409, a timeout, a connection
+        dropped after sending, or a 2xx answer that can't be read. Any other 4xx answer (401 and 429
+        included), a send that never connected and an input refused before sending carry none; the
+        library takes such a 4xx as Robinhood not acting. The failure is a request failure kind, not
+        a ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A
+        call interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no
+        note and may have sent the POST. After any failure, a 4xx included, look for your
+        ``client_order_id`` in ``get_all_crypto_api_orders()`` before sending it again: a failure
+        with no note doesn't prove nothing was placed.
 
         Args:
             path: The official API's path with its query, such as
@@ -289,8 +289,8 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
             RetryLaterError: Robinhood answered 429, with no note, or 503, with the note.
-            RequestRefusedError: Robinhood answered another status outside 200 to 299; a 5xx carries
-                the note. ``status`` and ``body`` hold the answer.
+            RequestRefusedError: Robinhood answered another status outside 200 to 299; a 5xx, a 408
+                or a 409 carries the note. ``status`` and ``body`` hold the answer.
             UnexpectedResponseError: A 2xx answer that isn't JSON and is neither empty nor
                 ``text/plain``, with the note.
             RequestTimeoutError: No answer came in time; with the note unless the connection was

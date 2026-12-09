@@ -38,7 +38,8 @@ a 401 sends it again, once, with the same body (an order's `ref_id` included) an
 current tokens. A failure never sends it again. A call may have acted after:
 
 - [`RequestTimeoutError`](#requesttimeouterror) or [`ConnectionFailedError`](#connectionfailederror);
-- [`RequestRefusedError`](#requestrefusederror) with a 5xx status, such as 500, 502 or 504;
+- [`RequestRefusedError`](#requestrefusederror) with a 5xx status, such as 500, 502 or 504, or with
+  status 408 or 409 for a POST;
 - [`RetryLaterError`](#retrylatererror) with status 503 for a POST, PATCH or DELETE;
 - [`UnexpectedResponseError`](#unexpectedresponseerror) for an order's or a transfer's POST,
   except one from `transfer_funds_between_accounts` whose `url` ends `bff-mm/transfer/validation`,
@@ -47,13 +48,13 @@ current tokens. A failure never sends it again. A call may have acted after:
 
 Look the order up before placing it again, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
-[order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts, reading the stock or option ones with the `account_number` the order was
-placed with: an order that filled in the meantime is no longer open. When an order's or a
-transfer's POST fails after it was sent, other than by a 4xx refusal, the exception says it may
-have acted. When the success reply's body can't be read as the order or the transfer, the
-exception's message says so. Any other such failure, such as a timeout, a 5xx or a body that isn't
-JSON, says so in a note in `__notes__`, printed with the traceback.
+[order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and crypto
+counterparts, reading the stock or option ones with the `account_number` the order was placed with:
+an order that filled in the meantime is no longer open. When an order's or a transfer's POST fails
+after it was sent, except by a 4xx refusal other than a 408 or 409, the exception says it may have
+acted. When the success reply's body can't be read as the order or the transfer, the exception's
+message says so. Any other such failure, such as a timeout, a 5xx or a body that isn't JSON, says so
+in a note in `__notes__`, printed with the traceback.
 
 For a transfer between your accounts made with
 [`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts),
@@ -77,7 +78,7 @@ A refusal of either POST whose `body` names a verification workflow asks for an 
 Robinhood app. If you approve it there, find the transfer as above before calling again, since what
 an approval does to the transfer that asked for it is unknown.
 
-An order refused with a 4xx status, a 429 included, was not placed;
+An order refused with a 4xx status other than 408 or 409, a 429 included, was not placed;
 [`RequestRefusedError`](#requestrefusederror) says what to do.
 
 For an official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
@@ -85,11 +86,12 @@ instead.
 
 A POST sent with [`post_crypto_api_raw`](project:#greenrobin_stocks.Client.post_crypto_api_raw)
 fails with the kinds above, never a `CryptoApiOrderSentError`, so `except CryptoApiOrderSentError`
-doesn't catch it, and it carries no `client_order_id`. Look for the `client_order_id` you put in
-its body in [`get_all_crypto_api_orders`](project:#greenrobin_stocks.Client.get_all_crypto_api_orders)
-before sending it again. A failure after it may have reached Robinhood carries the note
-"Robinhood may have acted on this POST, such as by placing or cancelling an order: read
-get_all_crypto_api_orders() before sending it again."; a 4xx, 401 and 429 included, carries none.
+doesn't catch it, and it carries no `client_order_id`. Look for the `client_order_id` you put in its
+body in [`get_all_crypto_api_orders`](project:#greenrobin_stocks.Client.get_all_crypto_api_orders)
+before sending it again. A failure after it may have reached Robinhood carries the note "Robinhood
+may have acted on this POST, such as by placing or cancelling an order: read
+get_all_crypto_api_orders() before sending it again.", a 408 or 409 included; any other 4xx, 401 and
+429 included, carries none.
 
 ## The base exception
 
@@ -120,9 +122,9 @@ response body, a header value or a query value, so it is safe to log
 order or a wrong password at login; an unfollowed redirect raises it too. `status` and `body`
 hold Robinhood's answer: for a rejection, its reason.
 
-An order refused with a 4xx status was not placed: read the reason in `body`, fix the request,
-and send it again if you still want it. After a 5xx, the order may have been placed: see
-[When an order may have been placed](#when-an-order-may-have-been-placed).
+An order refused with a 4xx status other than 408 or 409 was not placed: read the reason in `body`,
+fix the request, and send it again if you still want it. After a 5xx, a 408 or a 409, the order may
+have been placed: see [When an order may have been placed](#when-an-order-may-have-been-placed).
 
 ### RetryLaterError
 
@@ -133,8 +135,8 @@ PATCH or DELETE got that answer and is never sent again.
 [`retry_after`](project:#greenrobin_stocks.RetryLaterError.retry_after) holds the seconds
 Robinhood asked to wait, or `None`.
 
-Wait before calling again, at least `retry_after` when it is set. After a 503 to a POST, first
-check that it didn't take effect; a 429 to a POST was refused, like any 4xx.
+Wait before calling again, at least `retry_after` when it is set. After a 503 to a POST, first check
+that it didn't take effect; a 429 to a POST was refused, like any 4xx but a 408 or 409.
 [Robinhood is rate-limiting requests](project:troubleshooting.md#robinhood-is-rate-limiting-requests)
 says which requests are retried.
 
@@ -512,10 +514,11 @@ A POST sent with `post_crypto_api_raw` raises none of these:
 [When an order may have been placed](#when-an-order-may-have-been-placed) says what it raises.
 
 Before placing the order again, look for its `client_order_id` among the orders
-`get_all_crypto_api_orders(symbol=...)` returns for its pair. Do this after a 401 or a 4xx refusal
-too: the library takes those as the order not placed, but no live run has checked this
+`get_all_crypto_api_orders(symbol=...)` returns for its pair. Do this after a 401 or another 4xx
+refusal too: the library takes those as the order not placed, but no live run has checked this
 ([Limitations](project:limitations.md#the-official-crypto-trading-api) lists it), and an
-intermediary's 4xx after the order reached Robinhood isn't ruled out.
+intermediary's 4xx after the order reached Robinhood isn't ruled out. A 408 or 409 isn't taken that
+way: like a 5xx, it may answer an order Robinhood took.
 
 An interrupted placement raises none of these and carries no id: a cancelled task, a timeout
 around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after the POST may have
@@ -531,11 +534,12 @@ gone out. To find the order then:
 ### CryptoApiOrderRefusedError
 
 [`CryptoApiOrderRefusedError`](project:#greenrobin_stocks.CryptoApiOrderRefusedError) derives
-from `RequestRefusedError` and `CryptoApiOrderSentError`. Robinhood answered the order's POST
-with a 4xx other than 401 and 429, a 5xx other than 503, or a redirect, which the library doesn't
-follow. `status` and `body` hold Robinhood's answer: for a rejected order, its reason. A 4xx with
-Robinhood's reason in `body` is taken as the order not placed; after a 5xx or a redirect it may
-have been placed. Either way, look for `client_order_id` before placing the order again.
+from `RequestRefusedError` and `CryptoApiOrderSentError`. Robinhood answered the order's POST with a
+4xx other than 401 and 429, a 5xx other than 503, or a redirect, which the library doesn't follow.
+`status` and `body` hold Robinhood's answer: for a rejected order, its reason. A 4xx other than a
+408 or 409, with Robinhood's reason in `body`, is taken as the order not placed; after a 408, a 409,
+a 5xx or a redirect it may have been placed. Either way, look for `client_order_id` before placing
+the order again.
 
 ### CryptoApiOrderRetryLaterError
 

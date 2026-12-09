@@ -380,10 +380,10 @@ Every failure raises, where 3.4.0 returned `None`, `[None]`, a partial list or R
 rejection body: replace those checks with `try` and `except`. The order methods' `jsonify`
 argument is gone: drop it.
 
-An order whose `RequestRefusedError` has a 4xx `status` or none was refused and not placed.
-After any other `RequestFailedError` from an order method (another `status`, a timeout, a dropped
-connection or an unreadable reply), the order may have been placed: read the orders before placing
-it again, as
+An order whose `RequestRefusedError` has a 4xx `status` other than 408 or 409, or none, was refused
+and not placed. After any other `RequestFailedError` from an order method (another `status`, a
+timeout, a dropped connection or an unreadable reply), the order may have been placed: read the
+orders before placing it again, as
 [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again)
 says.
 
@@ -702,9 +702,9 @@ An order, transfer, cancel or other request that changes something is sent once,
 after a timeout, a dropped connection or an error status; the one resend is after a 401 that
 renewed the session. Replace a retry loop around an order with a look at the orders.
 
-After `RequestTimeoutError`, `ConnectionFailedError`, `UnexpectedResponseError` (an order whose
-POST went through but whose reply can't be read), or a `RequestRefusedError` with a `status`
-other than 4xx, the order or transfer may have been made. Before placing it again, read the bank
+After `RequestTimeoutError`, `ConnectionFailedError`, `UnexpectedResponseError` (an order whose POST
+went through but whose reply can't be read), or a `RequestRefusedError` whose `status` isn't a 4xx
+or is a 408 or 409, the order or transfer may have been made. Before placing it again, read the bank
 transfers, or the open orders and the recent order history (`get_all_stock_orders` or
 `get_all_option_orders`, called with the `account_number` the order was placed with, or
 `get_all_crypto_orders`). An order that filled meanwhile is no longer open, so only the history
@@ -746,11 +746,11 @@ except (
     # Place the order again only if neither list holds it.
 ```
 
-- From a stock, option or crypto order method, `RequestTimeoutError`, `ConnectionFailedError` and
-  a `RequestRefusedError` with a status other than 4xx carry a note saying the order may have been
-  placed, in `__notes__` and printed with the traceback but not in `str(error)`. One raised before
-  the POST was sent, such as for a refused connection, carries none. An `UnexpectedResponseError`
-  from an order says so in its message.
+- From a stock, option or crypto order method, `RequestTimeoutError`, `ConnectionFailedError` and a
+  `RequestRefusedError` whose status isn't a 4xx or is a 408 or 409 carry a note saying the order
+  may have been placed, in `__notes__` and printed with the traceback but not in `str(error)`. One
+  raised before the POST was sent, such as for a refused connection, carries none. An
+  `UnexpectedResponseError` from an order says so in its message.
 - A crypto order-placement method returns `None` when Robinhood accepted the order with an empty
   reply: the order is placed, so read its id from the open orders, or from the order history once
   filled, and don't place it again.
@@ -1099,12 +1099,12 @@ except NoCryptoAccountError:
 They return a `BankTransfer`, or `None` when Robinhood sends no record. `get_bank_transfers` takes
 `direction` by keyword, and any value but `None` or `"received"` raises `ValueError`.
 
-Once a transfer's request was sent, any failure of it except a 4xx refusal (a timeout, a dropped
-connection, a 5xx or a success reply whose body isn't JSON included) means it may have been made:
-read the bank transfers before trying again. `unlink_bank_account` works the same way: after such
-a failure, read the linked bank accounts before trying again. Such an exception carries a note
-saying so, in `__notes__` and printed with the traceback but not in `str(error)`; for a JSON reply
-the call can't use, the `UnexpectedResponseError`'s message says so instead.
+Once a transfer's request was sent, any failure of it except a 4xx refusal other than a 408 or 409
+(a timeout, a dropped connection, a 5xx or a success reply whose body isn't JSON included) means it
+may have been made: read the bank transfers before trying again. `unlink_bank_account` works the
+same way: after such a failure, read the linked bank accounts before trying again. Such an exception
+carries a note saying so, in `__notes__` and printed with the traceback but not in `str(error)`; for
+a JSON reply the call can't use, the `UnexpectedResponseError`'s message says so instead.
 
 With no `account_number`, a transfer names the default account. Once the listing is read, and
 before the transfer is sent, it raises `ValueError` when that account is an IRA or Robinhood

@@ -1,12 +1,12 @@
 """A refused, failed or unanswered transfer raises after one POST (#68).
 
-Each transfer here names the default account, so the account listing is read first. Every
-failure of the POST raises the request path's exception after exactly one POST, without waiting,
-and the transfer is never sent again. A failure once the POST reached Robinhood, other than a
-4xx refusal, carries a note saying the transfer may have been made, and a reply that can't be
-read as a transfer with an id says so in its message. A 401 gets one resend of the same form
-once the session is renewed. Nothing is logged in place of raising. An ``AsyncClient``
-transfer cancelled once its POST was sent raises ``CancelledError`` with no note.
+Each transfer here names the default account, so the account listing is read first. Every failure of
+the POST raises the request path's exception after exactly one POST, without waiting, and the
+transfer is never sent again. A failure once the POST reached Robinhood, except a 4xx refusal other
+than a 408 or 409, carries a note saying the transfer may have been made, and a reply that can't be
+read as a transfer with an id says so in its message. A 401 gets one resend of the same form once
+the session is renewed. Nothing is logged in place of raising. An ``AsyncClient`` transfer cancelled
+once its POST was sent raises ``CancelledError`` with no note.
 """
 
 import httpx2
@@ -116,8 +116,8 @@ def test_a_server_error_or_rate_limit_raises_after_one_post_without_waiting(  # 
 
 
 # A failure of the POST once it reached Robinhood carries a note: the transfer may have been
-# made. A 4xx refusal, a failure before the connection was made, and a failure of another
-# request carry none.
+# made. A 4xx refusal other than a 408 or 409, a failure before the connection was made, and a
+# failure of another request carry none.
 
 MADE_NOTE = "The transfer may have been made: read the bank transfers before trying again."
 

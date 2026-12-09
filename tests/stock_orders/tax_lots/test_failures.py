@@ -1,14 +1,13 @@
 """A tax-lot sell against a refusal, a server error, a retry-later, a timeout, an unreadable
 reply and a 401.
 
-On both clients and for each branch kind, each case answers the reads and fails the one POST;
-the method raises the request path's exception, sends that POST once and waits for no retry. A
-failure of the POST after it was sent, except a 4xx refusal, carries the note that the order may
-have been placed.
-Each runs inside the leak check with the listing's account numbers, their URLs and the lot ids
-planted, so neither the exception nor any record carries one. A 401 is the one exception: once
-the session is renewed, the POST is sent once more with the same body, and a second 401 is
-refused.
+On both clients and for each branch kind, each case answers the reads and fails the one POST; the
+method raises the request path's exception, sends that POST once and waits for no retry. A failure
+of the POST after it was sent, except a 4xx refusal other than a 408 or 409, carries the note that
+the order may have been placed. Each runs inside the leak check with the listing's account numbers,
+their URLs and the lot ids planted, so neither the exception nor any record carries one. A 401 is
+the one exception: once the session is renewed, the POST is sent once more with the same body, and a
+second 401 is refused.
 """
 
 import json
@@ -72,7 +71,7 @@ SENT_FAILURES = [
         id="dropped-connection",
     ),
 ]
-# A 4xx refusal, and a POST whose connection was never made.
+# A 4xx refusal other than 408 or 409, and a POST whose connection was never made.
 NOT_PLACED = [
     pytest.param(
         {"status": 400, "json": rejection("synthetic: order not accepted")},

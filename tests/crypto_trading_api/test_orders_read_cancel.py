@@ -330,6 +330,8 @@ def test_a_cancel_answer_that_cant_be_decoded_says_so(client: Client, http: Http
     [
         pytest.param({"status": 400, "json": NOT_FOUND}, RequestRefusedError, 400, id="400"),
         pytest.param({"status": 404, "json": NOT_FOUND}, RequestRefusedError, 404, id="404"),
+        pytest.param({"status": 408, "json": NOT_FOUND}, RequestRefusedError, 408, id="408"),
+        pytest.param({"status": 409, "json": NOT_FOUND}, RequestRefusedError, 409, id="409"),
         pytest.param({"status": 500, "json": NOT_FOUND}, RequestRefusedError, 500, id="500"),
         pytest.param(
             {"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError, None, id="timeout"

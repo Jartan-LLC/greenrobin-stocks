@@ -243,14 +243,14 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
   after a timeout, a dropped connection or an error status; the one resend is after a 401 that
   renewed the session (#45). When a stock, option or crypto order method raises a
-  `RequestFailedError` other than a `RequestRefusedError` with a 4xx `status` or none, the order
-  may have been placed: read the open orders and the recent order history
-  (`get_all_stock_orders` or `get_all_option_orders`, called with the `account_number` the order
-  was placed with, or `get_all_crypto_orders`) before placing it again, since an order that filled
-  is no longer open. For a deposit or withdrawal, read the
-  bank transfers. A failure after the request was sent, other than a 4xx refusal, says so in a
-  note (`__notes__`, printed with the traceback) or in its message. The migration guide's rule
-  [look before sending an order or transfer again] gives the check as code.
+  `RequestFailedError` that isn't a `RequestRefusedError`, or a `RequestRefusedError` whose `status`
+  is a 408, a 409 or any other status but a 4xx, the order may have been placed: read the open
+  orders and the recent order history (`get_all_stock_orders` or `get_all_option_orders`, called
+  with the `account_number` the order was placed with, or `get_all_crypto_orders`) before placing it
+  again, since an order that filled is no longer open. For a deposit or withdrawal, read the bank
+  transfers. A failure after the request was sent, a 408 or 409 included, says so in a note
+  (`__notes__`, printed with the traceback) or in its message; any other 4xx refusal doesn't. The
+  migration guide's rule [look before sending an order or transfer again] gives the check as code.
 - Breaking: a call that looks up what you name raises when nothing matches:
   `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
   option, `NoTradableChainError` for a symbol without an option chain,
@@ -440,12 +440,12 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   sent. `load_crypto_profile` returns `None` for a login with no crypto account. Crypto
   symbols match without regard to case or surrounding spaces.
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
-  places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
-  account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
-  `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. After a
-  failure other than a `RequestRefusedError` with a 4xx `status` or none, the transfer may have
-  been made: read the bank transfers before trying again. After such a failure of
-  `unlink_bank_account`, read the linked bank accounts.
+  places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank account's
+  URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises `ValueError`. They
+  return a `BankTransfer`, or `None` when Robinhood sends no record. After a failure that isn't a
+  `RequestRefusedError`, or a `RequestRefusedError` whose `status` is a 408, a 409 or any other
+  status but a 4xx, the transfer may have been made: read the bank transfers before trying again.
+  After such a failure of `unlink_bank_account`, read the linked bank accounts.
 - Breaking: `get_bank_transfers(direction="received")` takes `direction` by keyword, and any
   value but `None` or `"received"` raises `ValueError` instead of reading the other list.
 - Breaking: `get_stock_historicals` returns one `StockHistoricalSeries` per symbol, its bars in

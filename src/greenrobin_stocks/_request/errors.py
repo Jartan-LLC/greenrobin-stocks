@@ -18,11 +18,11 @@ class RequestFailedError(GreenrobinStocksError):
     the status when Robinhood answered, and a short reason. It never holds the response body, a
     header value or a query value, so it is safe to log; read the body from ``body``.
 
-    A request sent with the client's session and answered 401 is sent again once, after the
-    session is renewed. A method whose Raises section gives a note adds it to ``__notes__``
-    when its POST fails after it was sent, other than by a 4xx refusal, since Robinhood may
-    have acted on that POST; a POST never sent gets none. The note is printed with the
-    traceback, not in the message.
+    A request sent with the client's session and answered 401 is sent again once, after the session
+    is renewed. A method whose Raises section gives a note adds it to ``__notes__`` when its POST
+    fails after it was sent, except by a 4xx refusal other than a 408 or 409, since Robinhood may
+    have acted on that POST; a POST never sent gets none. The note is printed with the traceback,
+    not in the message.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.

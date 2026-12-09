@@ -186,9 +186,9 @@ an order, for example for lack of buying power, the call raises
 [`RequestRefusedError`](project:error-handling.md#requestrefusederror): its `status` is the HTTP
 status Robinhood answered with and its `body` Robinhood's answer, which gives the reason.
 
-An order refused with a 4xx status was not placed. After a 5xx answer, such as 500, 502 or 504,
-the order may still have been placed, and the library never sends it again: look it up before
-placing it again, as
+An order refused with a 4xx status other than 408 or 409 was not placed. After a 5xx answer, such as
+500, 502 or 504, or a 408 or 409, the order may still have been placed, and the library never sends
+it again: look it up before placing it again, as
 [When an order may have been placed](project:error-handling.md#when-an-order-may-have-been-placed)
 says.
 

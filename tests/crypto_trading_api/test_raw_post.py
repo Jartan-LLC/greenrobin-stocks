@@ -1,8 +1,8 @@
 """The raw POST on both clients: sent once, signed over its body, its failures noted.
 
 Each case runs on ``Client`` and ``AsyncClient`` through the harness. A failure once the
-POST may have reached Robinhood carries ``RAW_POST_NOTE``; a 4xx answer and a send that never
-connected carry none.
+POST may have reached Robinhood carries ``RAW_POST_NOTE``, a 408 or 409 answer included; any
+other 4xx answer and a send that never connected carry none.
 """
 
 import json
@@ -125,6 +125,8 @@ def test_a_raw_post_returns_a_json_string_answer_as_the_str(client: Client, http
 @pytest.mark.parametrize(
     ("reply", "kind"),
     [
+        ({"status": 408, "json": {"type": "client_error"}}, RequestRefusedError),
+        ({"status": 409, "json": {"type": "client_error"}}, RequestRefusedError),
         ({"status": 500, "json": {"type": "server_error"}}, RequestRefusedError),
         ({"status": 503, "headers": {"Retry-After": "2"}}, RetryLaterError),
         ({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError),
@@ -134,7 +136,7 @@ def test_a_raw_post_returns_a_json_string_answer_as_the_str(client: Client, http
             UnexpectedResponseError,
         ),
     ],
-    ids=["500", "503", "timeout", "dropped", "html"],
+    ids=["408", "409", "500", "503", "timeout", "dropped", "html"],
 )
 def test_a_raw_post_failing_after_it_may_have_reached_robinhood_is_sent_once_with_the_note(
     client: Client,
@@ -159,7 +161,7 @@ def test_a_raw_post_failing_after_it_may_have_reached_robinhood_is_sent_once_wit
     ("status", "kind"),
     [(400, RequestRefusedError), (401, CryptoApiKeysRefusedError), (429, RetryLaterError)],
 )
-def test_a_raw_post_refused_with_a_4xx_is_sent_once_without_the_note(
+def test_a_raw_post_refused_with_another_4xx_is_sent_once_without_the_note(
     client: Client,
     harness_run: HarnessRun,
     http: HttpMock,

@@ -1,12 +1,12 @@
 """Unlinking a bank account by a checked id.
 
-Unlink sends one body-less POST to the relationship's ``unlink/`` path and returns the
-record Robinhood sends back as a ``BankAccount``, or ``None``. A bank id that could change
-the request's path is refused before anything is sent, and every failure raises after the
-one POST. A failure once the POST reached Robinhood, other than a 4xx refusal, carries a note
-saying the account may have been unlinked, and a reply that can't be read as a bank account
-with an id says so in its message. An ``AsyncClient`` unlink cancelled once its POST was
-sent raises ``CancelledError`` with no note.
+Unlink sends one body-less POST to the relationship's ``unlink/`` path and returns the record
+Robinhood sends back as a ``BankAccount``, or ``None``. A bank id that could change the request's
+path is refused before anything is sent, and every failure raises after the one POST. A failure once
+the POST reached Robinhood, except a 4xx refusal other than a 408 or 409, carries a note saying the
+account may have been unlinked, and a reply that can't be read as a bank account with an id says so
+in its message. An ``AsyncClient`` unlink cancelled once its POST was sent raises ``CancelledError``
+with no note.
 """
 
 from datetime import UTC, datetime

@@ -15,6 +15,9 @@ from greenrobin_stocks._request.values import FormData, JSONValue, Method, Query
 
 _T = TypeVar("_T")
 
+# A request timeout or a conflict may answer a POST Robinhood had already taken.
+_MAY_HAVE_ACTED_4XX = (HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT)
+
 
 @dataclass(frozen=True)
 class Answer:
@@ -79,10 +82,11 @@ def noting_outcome(routine: Routine[_T], url: str, outcome: str) -> Routine[_T]:
     """Run a POST's routine; a failure Robinhood may have acted on carries ``outcome`` as a note.
 
     The note goes on a ``RequestFailedError`` about ``url`` once the POST was sent, except a 4xx
-    refusal, 429 included. A failure before the connection was made, or of another request, such
-    as a session renewal the hook sends, gets none: the POST wasn't sent yet or was answered 401.
-    The note is ``outcome`` capitalised, with a full stop; the error is raised again unchanged
-    otherwise.
+    refusal other than 408 or 409, 429 included: a 408 or a 409 may answer a request Robinhood
+    took, so it gets the note. A failure before the connection was made, or of another request,
+    such as a session renewal the hook sends, gets none: the POST wasn't sent yet or was answered
+    401. The note is ``outcome`` capitalised, with a full stop; the error is raised again
+    unchanged otherwise.
 
     Args:
         routine: The POST's routine, not yet started, so its input checks run inside this step.
@@ -101,6 +105,7 @@ def noting_outcome(routine: Routine[_T], url: str, outcome: str) -> Routine[_T]:
         refused = (
             error.status is not None
             and HTTPStatus.BAD_REQUEST <= error.status < HTTPStatus.INTERNAL_SERVER_ERROR
+            and error.status not in _MAY_HAVE_ACTED_4XX
         )
         if error.url == redacted_url(url) and not unsent(error) and not refused:
             error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")

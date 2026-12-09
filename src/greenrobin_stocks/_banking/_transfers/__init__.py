@@ -82,10 +82,10 @@ class SyncMethods(SyncCore):
                 naming an IRA or an account whose type Robinhood didn't send raises
                 ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
-                failure of it except a 4xx refusal carries a note saying the transfer may have
-                been made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again. A success reply that isn't a
-                JSON object, holds a value a field can't read or has no ``id`` raises
+                failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
+                transfer may have been made, a 5xx, a read or write timeout and a dropped connection
+                among them: read the bank transfers before calling again. A success reply that isn't
+                a JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
@@ -168,10 +168,10 @@ class SyncMethods(SyncCore):
                 naming an IRA or an account whose type Robinhood didn't send raises
                 ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
-                failure of it except a 4xx refusal carries a note saying the transfer may have
-                been made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again. A success reply that isn't a
-                JSON object, holds a value a field can't read or has no ``id`` raises
+                failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
+                transfer may have been made, a 5xx, a read or write timeout and a dropped connection
+                among them: read the bank transfers before calling again. A success reply that isn't
+                a JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
@@ -218,10 +218,10 @@ class SyncMethods(SyncCore):
             TypeError: ``bank_id`` isn't a ``str``; nothing is sent.
             ValueError: ``bank_id`` holds anything but ASCII letters, digits and hyphens;
                 nothing is sent.
-            RequestFailedError: A request failed. Once the request was sent, every failure of
-                it except a 4xx refusal carries a note saying the account may have been
-                unlinked, a 5xx, a read or write timeout and a dropped connection among them:
-                read the linked bank accounts before calling again.
+            RequestFailedError: A request failed. Once the request was sent, every failure of it
+                except a 4xx refusal other than a 408 or 409 carries a note saying the account may
+                have been unlinked, a 5xx, a read or write timeout and a dropped connection among
+                them: read the linked bank accounts before calling again.
         """
         return self._run(unlink(self._state, bank_id))
 
@@ -291,10 +291,10 @@ class AsyncMethods(AsyncCore):
                 naming an IRA or an account whose type Robinhood didn't send raises
                 ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
-                failure of it except a 4xx refusal carries a note saying the transfer may have
-                been made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again. A success reply that isn't a
-                JSON object, holds a value a field can't read or has no ``id`` raises
+                failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
+                transfer may have been made, a 5xx, a read or write timeout and a dropped connection
+                among them: read the bank transfers before calling again. A success reply that isn't
+                a JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
@@ -377,10 +377,10 @@ class AsyncMethods(AsyncCore):
                 naming an IRA or an account whose type Robinhood didn't send raises
                 ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
-                failure of it except a 4xx refusal carries a note saying the transfer may have
-                been made, a 5xx, a read or write timeout and a dropped connection among them:
-                read the bank transfers before calling again. A success reply that isn't a
-                JSON object, holds a value a field can't read or has no ``id`` raises
+                failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the
+                transfer may have been made, a 5xx, a read or write timeout and a dropped connection
+                among them: read the bank transfers before calling again. A success reply that isn't
+                a JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says the
                 transfer may have been made.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
@@ -427,9 +427,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``bank_id`` isn't a ``str``; nothing is sent.
             ValueError: ``bank_id`` holds anything but ASCII letters, digits and hyphens;
                 nothing is sent.
-            RequestFailedError: A request failed. Once the request was sent, every failure of
-                it except a 4xx refusal carries a note saying the account may have been
-                unlinked, a 5xx, a read or write timeout and a dropped connection among them:
-                read the linked bank accounts before calling again.
+            RequestFailedError: A request failed. Once the request was sent, every failure of it
+                except a 4xx refusal other than a 408 or 409 carries a note saying the account may
+                have been unlinked, a 5xx, a read or write timeout and a dropped connection among
+                them: read the linked bank accounts before calling again.
         """
         return await self._run(unlink(self._state, bank_id))

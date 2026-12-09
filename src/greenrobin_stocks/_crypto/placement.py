@@ -1,14 +1,14 @@
 """The crypto order placement routine and its parts, shared by every order method.
 
-:func:`place_order` sends, in this order and each only if no refusal stopped it: the
-crypto account read, the currency pairs read, the quote read for the pair (market orders
-only) and one POST of the order. Every part is its own function: the checks in
-``order_checks``, the price and quantity computation, the body and the POST. None logs,
-retries or remembers. The request path resends the POST only after a 401, once the session
-is renewed, with the same body and so the same ``ref_id``. No part swallows a request's
-exception: a failure of the POST after it was sent, except a 4xx refusal, propagates with a note
-that the order may have been placed. :func:`order_of_reply` turns a reply it can't read, or
-one with no order id, into a request failure, because Robinhood may have acted on the POST.
+:func:`place_order` sends, in this order and each only if no refusal stopped it: the crypto account
+read, the currency pairs read, the quote read for the pair (market orders only) and one POST of the
+order. Every part is its own function: the checks in ``order_checks``, the price and quantity
+computation, the body and the POST. None logs, retries or remembers. The request path resends the
+POST only after a 401, once the session is renewed, with the same body and so the same ``ref_id``.
+No part swallows a request's exception: a failure of the POST after it was sent, except a 4xx
+refusal other than a 408 or 409, propagates with a note that the order may have been placed.
+:func:`order_of_reply` turns a reply it can't read, or one with no order id, into a request failure,
+because Robinhood may have acted on the POST.
 """
 
 import uuid
@@ -166,8 +166,8 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
         with a reply that has no body: the order is placed, so it must not be placed again.
 
     Raises:
-        RequestFailedError: The POST failed. A failure after it was sent, except a 4xx refusal,
-            carries ``PLACED_NOTE_OUTCOME`` as a note.
+        RequestFailedError: The POST failed. A failure after it was sent, except a 4xx refusal other
+            than a 408 or 409, carries ``PLACED_NOTE_OUTCOME`` as a note.
         UnexpectedResponseError: The reply can't be read as an order, or has no order id;
             Robinhood may have placed it, and ``body`` holds the reply. It is a
             ``RequestFailedError``, so the order methods' advice for one applies: read the

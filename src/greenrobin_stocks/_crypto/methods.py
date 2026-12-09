@@ -316,11 +316,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -388,11 +388,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -463,11 +463,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -542,11 +542,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -613,11 +613,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -687,11 +687,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -762,11 +762,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -843,11 +843,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -938,11 +938,11 @@ class SyncMethods(SyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -1386,11 +1386,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -1458,11 +1458,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -1533,11 +1533,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -1612,11 +1612,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -1683,11 +1683,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -1757,11 +1757,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -1832,11 +1832,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -1913,11 +1913,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account or pair data can't place the order; no
                 order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the
@@ -2008,11 +2008,11 @@ class AsyncMethods(AsyncCore):
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
             UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
                 no order is sent.
-            RequestFailedError: A request failed. A failure of the POST after it was sent, such as
-                a 5xx, a read or write timeout or a dropped connection, carries the note "The order
+            RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
+                5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
-                placing it again." in ``__notes__``; a 4xx refusal and a POST never sent, such as a
-                refused connection, carry none.
+                placing it again." in ``__notes__``; a 4xx refusal other than a 408 or 409 and a
+                POST never sent, such as a refused connection, carry none.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
                 hosts; no order is sent. After the POST, a reply that can't be read as an order,
                 or holds no order id, raises it too, and the order may have been placed: read the

@@ -1,10 +1,10 @@
 """A POST's failure that Robinhood may have acted on carries the outcome as a note.
 
 ``post_noting_outcome`` notes every failure of its POST once it was sent except a refusal with a
-4xx status: a 5xx, a timeout or a dropped connection after sending, a success status with a
-body that isn't JSON. A 4xx refusal, a failure before the connection was made and a failure
-of a request the session hook sends get no note. Either way the error is the one ``request``
-raises for the same answer: the same kind, message and attributes.
+4xx status other than 408 or 409: a 5xx, a 408 or 409, a timeout or a dropped connection after
+sending, a success status with a body that isn't JSON. Any other 4xx refusal, a failure before
+the connection was made and a failure of a request the session hook sends get no note. Either way
+the error is the one ``request`` raises for the same answer: the same kind, message and attributes.
 """
 
 import json
@@ -44,6 +44,8 @@ HOOK_URL = f"{API}/synthetic-renewal/"
 
 # Each failure: an id, the mock's reply and the exception kind it raises.
 NOTED = [
+    ("408", {"status": 408, "json": REFUSAL}, RequestRefusedError),
+    ("409", {"status": 409, "json": REFUSAL}, RequestRefusedError),
     ("500", {"status": 500, "json": REFUSAL}, RequestRefusedError),
     ("502", {"status": 502, "body": "synthetic gateway page"}, RequestRefusedError),
     ("503", {"status": 503, "json": REFUSAL, "headers": {"Retry-After": "1"}}, RetryLaterError),
@@ -100,7 +102,7 @@ def assert_unchanged(plain: RequestFailedError, noted: RequestFailedError) -> No
     assert notes(plain) == []
 
 
-# A failure once the POST was sent, except a 4xx refusal, carries the note
+# A failure once the POST was sent, except a 4xx refusal other than 408 or 409, carries the note
 
 
 @pytest.mark.parametrize(
@@ -116,7 +118,7 @@ def test_a_failure_once_the_post_was_sent_carries_the_outcome_note(
     assert_unchanged(plain, noted)
 
 
-# A 4xx refusal and a POST that was never sent carry none
+# Any other 4xx refusal and a POST that was never sent carry none
 
 
 @pytest.mark.parametrize(
