@@ -124,6 +124,11 @@ def spx_url(option_id: str) -> str:
             id="cash-level-2",
         ),
         pytest.param(
+            {"type": "cash", "effective_option_level": "option_level_3"},
+            ("cash", "option_level_3"),
+            id="cash-level-3",
+        ),
+        pytest.param(
             {"effective_option_level": None}, ("margin", "no options level"), id="margin-no-level"
         ),
         pytest.param(

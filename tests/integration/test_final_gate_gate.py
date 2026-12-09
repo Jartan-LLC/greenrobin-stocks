@@ -15,6 +15,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client, GreenrobinStocksError
+from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL
 from greenrobin_stocks._core import set_clock
 from greenrobin_stocks._sessions import store
 from greenrobin_stocks._sessions.wire import CHECK_URL, TOKEN_URL
@@ -366,6 +367,15 @@ def test_a_token_request_that_is_not_a_refresh_is_refused_disarmed(
 
     with pytest.raises(Refused):
         gate.check(request_)
+
+
+@pytest.mark.parametrize("url", [ORDERS_URL, CREATE_URL], ids=["an-order", "a-transfer"])
+def test_a_refresh_grant_sent_anywhere_but_the_token_url_is_refused_disarmed(url: str) -> None:
+    # Only the session's refresh passes unasked, and only to the token URL
+    gate = Gate(io.StringIO(), io.StringIO())
+
+    with pytest.raises(Refused):
+        gate.check(httpx2.Request("POST", url, json={"grant_type": "refresh_token"}))
 
 
 @pytest.mark.parametrize("request_", NOT_REFRESH)

@@ -42,7 +42,8 @@ and each row weakens one of them; a test holds the two equal.
 - ``gate:Gate._check_armed``: a window's limit on approvals; the restamp guard.
 - ``gate:window_approved``: a window counts as approved only once approved.
 - ``gate:Gate.check``: a token request other than the refresh is refused.
-- ``gate:_is_refresh``: only the refresh grant passes the gate unasked.
+- ``gate:_is_refresh``: only the refresh grant passes the gate unasked; only the token URL takes
+  a refresh grant unasked.
 - ``gate:_is_cancel_of``: a cancel passes only for the order this run placed.
 - ``gate:Gate.cancelling``: a cancel window needs an order id.
 - ``gate:Gate._open``: a gate window opens only when none is open.
@@ -71,7 +72,8 @@ and each row weakens one of them; a test holds the two equal.
 - ``picks:schedule_price``: the $3.05 spread's cap at its pick.
 - ``product_section:ProductSection._order``: a product order checks its distance from the
   market; a product order's cap at its send.
-- ``refusals:is_refusal``: a 408 may have been taken; a 409 may have been taken.
+- ``refusals:is_refusal``: a 408 may have been taken; a 409 may have been taken; a 3xx answer may
+  have been taken.
 - ``refusals:refuses_the_request``: a 401 never answers a step; a 429 never answers a step.
 - ``refusals:sent_nothing``: only a send that never connected sent nothing.
 - ``run:_Run._gate_account``: the gate account is the one named, or the single default.
@@ -98,7 +100,7 @@ and each row weakens one of them; a test holds the two equal.
 - ``spread_prices:most_spread``: a spread's re-price.
 - ``spread_section:SpreadSection._order``: a spread checks its distance from the market; a
   spread's cap at its send.
-- ``spread_section:spreads_allowed``: spreads need a margin account at level 3.
+- ``spread_section:spreads_allowed``: spreads need a margin account; spreads need options level 3.
 - ``spreads:refusal_answers``: a spread's refusal answers only when it names the tick.
 - ``stock_section:StockSection._far_limit_buy``: a stock limit buy's cost.
 - ``stock_section:StockSection._stop_limit_buy``: a stop-limit buy's cost.
@@ -787,12 +789,42 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "spreads need a margin account at level 3",
+        "spreads need a margin account",
         "spread_section:spreads_allowed",
-        'account_type == "margin" and level == OPTION_LEVEL_3',
-        "True",
+        'account_type == "margin" and ',
+        "",
         (
-            "test_final_gate_spreads.py::test_below_margin_level_3_no_spread_is_sent_and_each_keeps_the_tag[cash-level-2]",
+            "test_final_gate_spreads.py::test_below_margin_level_3_no_spread_is_sent_and_each_keeps_the_tag[cash-level-3]",
+        ),
+    ),
+    Mutation(
+        "spreads need options level 3",
+        "spread_section:spreads_allowed",
+        " and level == OPTION_LEVEL_3",
+        "",
+        (
+            "test_final_gate_spreads.py::test_below_margin_level_3_no_spread_is_sent_and_each_keeps_the_tag[margin-level-2]",
+            "test_final_gate_spreads.py::test_below_margin_level_3_no_spread_is_sent_and_each_keeps_the_tag[margin-no-level]",
+            "test_final_gate_spreads.py::test_below_margin_level_3_no_spread_is_sent_and_each_keeps_the_tag[margin-misspelled]",
+        ),
+    ),
+    Mutation(
+        "only the token URL takes a refresh grant unasked",
+        "gate:_is_refresh",
+        'if request.method != "POST" or str(request.url) != TOKEN_URL:',
+        'if request.method != "POST":',
+        (
+            "test_final_gate_gate.py::test_a_refresh_grant_sent_anywhere_but_the_token_url_is_refused_disarmed[an-order]",
+            "test_final_gate_gate.py::test_a_refresh_grant_sent_anywhere_but_the_token_url_is_refused_disarmed[a-transfer]",
+        ),
+    ),
+    Mutation(
+        "a 3xx answer may have been taken",
+        "refusals:is_refusal",
+        "HTTPStatus.BAD_REQUEST <= status",
+        "0 <= status",
+        (
+            "test_final_gate_safeguards.py::test_only_a_4xx_but_408_and_409_shows_a_write_changed_nothing[a-redirect-left-unfollowed]",
         ),
     ),
     Mutation(

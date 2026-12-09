@@ -16,12 +16,14 @@ from greenrobin_stocks import (
     MarketHours,
     OptionInstrument,
     OptionTickSchedule,
+    RequestRefusedError,
     StockInstrument,
     StockPosition,
     TaxLot,
     UnknownSymbol,
 )
 from greenrobin_stocks._models.base import build
+from tests.integration.final_gate.refusals import is_refusal, sent_nothing
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     STOCK_QUANTITY_STEP,
@@ -603,6 +605,30 @@ def test_fitting_lot_none_fits() -> None:
 )
 def test_order_state_kinds(state: str | None, filled: str | None, expected: OrderState) -> None:
     assert order_state(state, None if filled is None else D(filled)) is expected
+
+
+@pytest.mark.parametrize(
+    ("status", "refused"),
+    [
+        pytest.param(302, False, id="a-redirect-left-unfollowed"),
+        pytest.param(400, True, id="400"),
+        pytest.param(404, True, id="404"),
+        pytest.param(408, False, id="408"),
+        pytest.param(409, False, id="409"),
+        pytest.param(499, True, id="499"),
+        pytest.param(500, False, id="500"),
+    ],
+)
+def test_only_a_4xx_but_408_and_409_shows_a_write_changed_nothing(
+    status: int, refused: bool
+) -> None:
+    # The library raises RequestRefusedError for any status outside 2xx, a 3xx included
+    exc = RequestRefusedError(
+        method="POST", url="https://api.robinhood.com/orders/", status=status, body=""
+    )
+
+    assert is_refusal(exc) is refused
+    assert sent_nothing(exc) is refused
 
 
 @pytest.mark.parametrize("missing", [None, ""])
