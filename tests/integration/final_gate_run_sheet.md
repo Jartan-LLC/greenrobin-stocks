@@ -34,10 +34,10 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
    linked to: pass that other account with `--account`. Only then does a transfer prove that
    `account_id` routes the money; with the link's own account, it proves only that Robinhood
    accepts the form, so the tool skips it. The withdrawal also needs $1 of the gate account's
-   cash both available for withdrawal and settled. The $1 internal transfer needs the gate
-   account itself of type `individual`, named with `--account`, the login's default account of
-   type `individual`, not deactivated and other than the gate account, and $1 of settled cash on
-   the gate account; it needs no bank link.
+   cash both available for withdrawal and settled. The $1 internal transfer needs no bank
+   link. Its gate account, named with `--account`, must be of type `individual` with $1 of
+   settled cash. It sends to the login's default account, which must be of type `individual`,
+   not deactivated and other than the gate account.
 4. Check the account can cover the steps:
    - Each buy needs settled cash that covers the most it can cost, read just before it;
      otherwise it is skipped.
@@ -52,11 +52,12 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
    - The spread steps (the XSP debit spread and the SPX debit spreads) run only on
      a `margin` account at options level `option_level_3`; on any other account they are
      skipped, and a passing run then leaves `final-gate-passed` where it is. The XSP and SPX
-     orders need index options enabled on the account, and the option orders about $200 of
-     settled cash. The SPX debit spread at $3.05 needs $310 settled when it is reached, since
-     Robinhood may re-price it to $3.10, so start a full run with about $315 settled: the round
-     trips and the $1 transfers before it spend a few dollars. With less, it is skipped as
-     `settled cash short`.
+     orders need index options enabled on the account. The option orders other than the SPX
+     debit spread at $3.05 need about $200 of settled cash. That spread needs $310 settled when
+     it is reached, since Robinhood may re-price it to $3.10. Each order is cancelled before the
+     next, so start a full run with about $315 settled: the round trips and the $1 transfers
+     before the spread spend a few dollars. With less, the spread is skipped as `settled cash
+     short`.
 5. Start in regular hours. The extended session spans the regular one, so every session a run
    needs is then open. A step reached outside its session is skipped, apart from a round-trip
    sell, which stops the run.
