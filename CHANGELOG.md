@@ -171,8 +171,18 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     `cancel_all_crypto_api_orders` tries to cancel those too. Cancel-all goes on after a failed
     cancel and raises `CancelAllError` when any open order was not cancelled; [Error handling]
     gives the cases that stop it.
-  - Placement, the account, the trading pairs and the prices go through the API's v1 endpoints. Not
-    included: v2's fee-tier orders and its exchange prices ([limitations]).
+  - Placement, the account, the trading pairs and the prices go through the API's v1 endpoints.
+    v2's fee-tier orders and its exchange prices have no method of their own: reach them with the
+    raw requests below ([limitations]).
+  - Raw requests: `get_crypto_api_raw(path)` and `post_crypto_api_raw(path, *, json=None)` send a
+    signed GET or POST to any official API path and return the decoded JSON, for the endpoints the
+    library doesn't wrap. The path must start `/api/` and hold only ASCII letters, digits, `-`,
+    `.`, `_`, `~` and `/` before its `?`, with no `.` or `..` segment, so a path with a
+    percent-encoded character there is refused. A raw POST can place or cancel a real order; it
+    is sent once, and a failure after it may have reached Robinhood carries a note saying so
+    ([limitations] lists what of the raw POST is unchecked live).
+    `sign_crypto_api_request(method, path, *, body=b"")` returns the signature headers for a
+    request you send yourself.
   - Numbers in these models are `Decimal`, but one Robinhood sends as a JSON number, rather
     than a string, is read through a float, so a value with more than about 15 significant
     digits is rounded.
@@ -237,14 +247,14 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
   after a timeout, a dropped connection or an error status; the one resend is after a 401 that
   renewed the session (#45). When a stock, option or crypto order method raises a
-  `RequestFailedError` other than a `RequestRefusedError` with a 4xx `status` or none, the order
-  may have been placed: read the open orders and the recent order history
-  (`get_all_stock_orders` or `get_all_option_orders`, called with the `account_number` the order
-  was placed with, or `get_all_crypto_orders`) before placing it again, since an order that filled
-  is no longer open. For a deposit or withdrawal, read the
-  bank transfers. A failure after the request was sent, other than a 4xx refusal, says so in a
-  note (`__notes__`, printed with the traceback) or in its message. The migration guide's rule
-  [look before sending an order or transfer again] gives the check as code.
+  `RequestFailedError` that isn't a `RequestRefusedError`, or a `RequestRefusedError` whose `status`
+  is a 408, a 409 or a status that isn't a 4xx, the order may have been placed: read the open
+  orders and the recent order history (`get_all_stock_orders` or `get_all_option_orders`, called
+  with the `account_number` the order was placed with, or `get_all_crypto_orders`) before placing it
+  again, since an order that filled is no longer open. For a deposit or withdrawal, read the bank
+  transfers. A failure after the request was sent, a 408 or 409 included, says so in a note
+  (`__notes__`, printed with the traceback) or in its message; any other 4xx refusal doesn't. The
+  migration guide's rule [look before sending an order or transfer again] gives the check as code.
 - Breaking: a call that looks up what you name raises when nothing matches:
   `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
   option, `NoTradableChainError` for a symbol without an option chain,
@@ -434,12 +444,12 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   sent. `load_crypto_profile` returns `None` for a login with no crypto account. Crypto
   symbols match without regard to case or surrounding spaces.
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
-  places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
-  account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
-  `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. After a
-  failure other than a `RequestRefusedError` with a 4xx `status` or none, the transfer may have
-  been made: read the bank transfers before trying again. After such a failure of
-  `unlink_bank_account`, read the linked bank accounts.
+  places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank account's
+  URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises `ValueError`. They
+  return a `BankTransfer`, or `None` when Robinhood sends no record. After a failure that isn't a
+  `RequestRefusedError`, or a `RequestRefusedError` whose `status` is a 408, a 409 or a status
+  that isn't a 4xx, the transfer may have been made: read the bank transfers before trying again.
+  After such a failure of `unlink_bank_account`, read the linked bank accounts.
 - Breaking: `get_bank_transfers(direction="received")` takes `direction` by keyword, and any
   value but `None` or `"received"` raises `ValueError` instead of reading the other list.
 - Breaking: `get_stock_historicals` returns one `StockHistoricalSeries` per symbol, its bars in

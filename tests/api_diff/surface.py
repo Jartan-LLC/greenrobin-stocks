@@ -44,7 +44,7 @@ _KINDS: dict[inspect._ParameterKind, ParameterKind] = {
     inspect.Parameter.KEYWORD_ONLY: "keyword-only",
     inspect.Parameter.VAR_KEYWORD: "var-keyword",
 }
-_SCALARS: tuple[type, ...] = (types.NoneType, bool, int, float, str, decimal.Decimal)
+_SCALARS: tuple[type, ...] = (types.NoneType, bool, int, float, str, bytes, decimal.Decimal)
 
 
 @dataclass(frozen=True)

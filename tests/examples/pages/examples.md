@@ -186,9 +186,9 @@ an order, for example for lack of buying power, the call raises
 [`RequestRefusedError`](project:error-handling.md#requestrefusederror): its `status` is the HTTP
 status Robinhood answered with and its `body` Robinhood's answer, which gives the reason.
 
-An order refused with a 4xx status was not placed. After a 5xx answer, such as 500, 502 or 504,
-the order may still have been placed, and the library never sends it again: look it up before
-placing it again, as
+An order refused with a 4xx status other than 408 or 409 was not placed. After a 5xx answer, such as
+500, 502 or 504, or a 408 or 409, the order may still have been placed, and the library never sends
+it again: look it up before placing it again, as
 [When an order may have been placed](project:error-handling.md#when-an-order-may-have-been-placed)
 says.
 
@@ -200,7 +200,7 @@ with Client() as rh:
     try:
         rh.order_buy_limit("AAPL", 1, "150.00")
     except RequestRefusedError as error:
-        print("Refused:", error.status, error.body)
+        print("Refused or may have been placed:", error.status, error.body)
 ```
 
 ```python
@@ -215,7 +215,115 @@ async def main() -> None:
         try:
             await rh.order_buy_limit("AAPL", 1, "150.00")
         except RequestRefusedError as error:
-            print("Refused:", error.status, error.body)
+            print("Refused or may have been placed:", error.status, error.body)
+
+
+asyncio.run(main())
+```
+
+(raw-crypto-api-requests)=
+
+## Read an official Crypto Trading API endpoint the library doesn't wrap
+
+`get_crypto_api_raw` sends a signed GET to any path of Robinhood's official Crypto Trading API and
+returns the decoded JSON. It needs no login, only your API keys
+([Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)).
+A paged answer comes back one page at a time: pass the path and query of its `next` link to read
+the next page. The method's return type covers any JSON, so the code below casts each page to the
+object this endpoint answers.
+
+```python
+from collections.abc import Mapping
+from typing import Any, cast
+from urllib.parse import urlsplit
+
+from greenrobin_stocks import Client
+
+with Client() as rh:
+    rh.load_crypto_api_keys()
+    path = "/api/v2/crypto/trading/trading_pairs/"
+    while path:
+        page = cast("Mapping[str, Any]", rh.get_crypto_api_raw(path))
+        for pair in page["results"]:
+            print(pair["symbol"], pair["status"])
+        next_url: str | None = page["next"]
+        link = urlsplit(next_url) if next_url else None
+        path = f"{link.path}?{link.query}" if link else ""
+```
+
+```python
+import asyncio
+from collections.abc import Mapping
+from typing import Any, cast
+from urllib.parse import urlsplit
+
+from greenrobin_stocks import AsyncClient
+
+
+async def main() -> None:
+    async with AsyncClient() as rh:
+        await rh.load_crypto_api_keys()
+        path = "/api/v2/crypto/trading/trading_pairs/"
+        while path:
+            page = cast("Mapping[str, Any]", await rh.get_crypto_api_raw(path))
+            for pair in page["results"]:
+                print(pair["symbol"], pair["status"])
+            next_url: str | None = page["next"]
+            link = urlsplit(next_url) if next_url else None
+            path = f"{link.path}?{link.query}" if link else ""
+
+
+asyncio.run(main())
+```
+
+## Sign a request you send yourself
+
+`sign_crypto_api_request` returns the `x-api-key`, `x-timestamp` and `x-signature` headers for a
+request your own HTTP client sends. Build the request first, then sign the method, raw path and body
+it will send: an HTTP client may re-encode a path, and the signature covers it byte for byte. Send
+it within 30 seconds, and don't log the headers, which hold your API key. A POST you sign and send
+can place or cancel a real order, and the library sees none of its failure: send it once, and after
+any failure look for what it did before sending it again, as
+[`post_crypto_api_raw`](project:#greenrobin_stocks.Client.post_crypto_api_raw) says.
+
+```python
+import httpx2
+
+from greenrobin_stocks import Client
+
+URL = "https://trading.robinhood.com/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD"
+
+with Client() as rh, httpx2.Client() as http:
+    rh.load_crypto_api_keys()
+    request = http.build_request("GET", URL)
+    request.headers.update(
+        rh.sign_crypto_api_request(
+            request.method, request.url.raw_path.decode("ascii"), body=request.content
+        )
+    )
+    print(http.send(request).json())
+```
+
+```python
+import asyncio
+
+import httpx2
+
+from greenrobin_stocks import AsyncClient
+
+URL = "https://trading.robinhood.com/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD"
+
+
+async def main() -> None:
+    async with AsyncClient() as rh, httpx2.AsyncClient() as http:
+        await rh.load_crypto_api_keys()
+        request = http.build_request("GET", URL)
+        request.headers.update(
+            await rh.sign_crypto_api_request(
+                request.method, request.url.raw_path.decode("ascii"), body=request.content
+            )
+        )
+        print((await http.send(request)).json())
 
 
 asyncio.run(main())

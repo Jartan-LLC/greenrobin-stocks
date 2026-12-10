@@ -12,8 +12,9 @@ docstring, so a test checks that list against the keys of the ``Unpack[...]`` Ty
 method types them with. Each removed ``info`` argument's entry is checked against the model it
 names: an entry that lists keys as only in ``.raw`` lists exactly the keys the model's docstring
 keeps there, an entry that lists none is for a model whose docstring keeps none, or points to the
-docstring, and every entry for one model reads the same. The sdist ships no
-``docs/migrating.md``, so the module is skipped there.
+docstring, and every entry for one model reads the same. The condition the blocks use to tell a
+refused order from one that may have been placed is run against each status that decides it. The
+sdist ships no ``docs/migrating.md``, so the module is skipped there.
 """
 
 import ast
@@ -25,7 +26,15 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client, EarningsCall, OptionOrderExecution, OptionQuote
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    EarningsCall,
+    OptionOrderExecution,
+    OptionQuote,
+    RequestRefusedError,
+    RequestTimeoutError,
+)
 from greenrobin_stocks._models.base import declared_fields
 from tests.docs_build import WITHOUT_DOCS
 from tests.migration.record import RECORD, rule_map
@@ -377,3 +386,60 @@ def test_the_info_entries_for_one_model_read_the_same():
         forms.setdefault(match["model"], set()).add(form.replace(" its ", " their "))
 
     assert {model: tails for model, tails in forms.items() if len(tails) > 1} == {}
+
+
+def refusal_conditions() -> list[ast.expr]:
+    """Each block's condition that takes a ``RequestRefusedError`` as "not placed"."""
+    return [
+        node.test
+        for block in PYTHON_BLOCK.findall(guide())
+        for node in ast.walk(ast.parse(block))
+        if isinstance(node, ast.If) and "RequestRefusedError" in ast.unparse(node.test)
+    ]
+
+
+def taken_as_refused(error: Exception) -> set[object]:
+    """What each such condition gives for ``error``."""
+    names = {"error": error, "isinstance": isinstance, "RequestRefusedError": RequestRefusedError}
+    return {
+        eval(compile(ast.Expression(test), "migrating.md", "eval"), names)  # noqa: S307 -- the guide's own condition
+        for test in refusal_conditions()
+    }
+
+
+def test_the_blocks_that_sort_a_failure_share_one_condition():
+    conditions = {ast.unparse(test) for test in refusal_conditions()}
+
+    assert len(conditions) == 1, conditions
+
+
+# A 408 or 409 may answer a POST Robinhood took, so the guide must not take it as refused.
+@pytest.mark.parametrize(
+    ("status", "refused"),
+    [
+        (None, True),
+        (400, True),
+        (401, True),
+        (429, True),
+        (499, True),
+        (408, False),
+        (409, False),
+        (302, False),
+        (500, False),
+        (503, False),
+    ],
+)
+def test_the_guide_takes_as_refused_only_a_4xx_other_than_408_or_409(
+    status: int | None, refused: bool
+):
+    error = RequestRefusedError(
+        method="POST", url="https://api.robinhood.com/orders/", status=status
+    )
+
+    assert taken_as_refused(error) == {refused}
+
+
+def test_the_guide_takes_a_timeout_as_maybe_placed():
+    error = RequestTimeoutError(method="POST", url="https://api.robinhood.com/orders/")
+
+    assert taken_as_refused(error) == {False}

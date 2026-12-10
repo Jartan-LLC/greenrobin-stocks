@@ -43,8 +43,8 @@ from greenrobin_stocks._crypto_trading_api.reads import (
     read_account_number,
     trading_pairs_for_normalized_symbols,
 )
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import (
-    OFFICIAL_HOST,
     signed_exchange,
     signed_pages,
     signed_request,
@@ -1115,9 +1115,9 @@ class SyncMethods(SyncCore):
     def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
         """Cancel one crypto order on the API's account by its id.
 
-        The account's number and the order are read first; a failure there sends no cancel.
-        Then one POST is sent, once and never again. Unless Robinhood rejects it with a 4xx
-        status, 401 included, read the order with ``get_crypto_api_order_info`` before
+        The account's number and the order are read first; a failure there sends no cancel. Then one
+        POST is sent, once and never again. Unless Robinhood rejects it with a 4xx status other than
+        a 408 or 409, 401 included, read the order with ``get_crypto_api_order_info`` before
         cancelling again: the cancel may have reached Robinhood.
 
         Args:
@@ -1140,11 +1140,12 @@ class SyncMethods(SyncCore):
                 which it refused.
             IncompleteResponseError: The account answer has no ``account_number``, or an
                 empty one or one that isn't text; no cancel is sent.
-            RequestRefusedError: Robinhood refused the account read or the order read with
-                another status, such as 404 for an order id it doesn't know, read before the
-                cancel, and no cancel is sent; or it answered the cancel with another status: a
-                4xx refuses it, such as for an order already cancelled, and after a 5xx the
-                cancel may have been accepted. Its ``status`` and ``body`` hold the answer.
+            RequestRefusedError: Robinhood refused the account read or the order read with another
+                status, such as 404 for an order id it doesn't know, read before the cancel, and no
+                cancel is sent; or it answered the cancel with another status: a 4xx other than a
+                408 or 409 refuses it, such as for an order already cancelled, and after a 408, a
+                409 or a 5xx the cancel may have been accepted. Its ``status`` and ``body`` hold the
+                answer.
             UnexpectedResponseError: The account or order answer isn't JSON, or the account
                 answer isn't an object, and no cancel is sent; or Robinhood answered the
                 cancel 2xx with a body that is neither JSON nor ``text/plain``, such as a
@@ -1654,9 +1655,9 @@ class AsyncMethods(AsyncCore):
     async def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
         """Cancel one crypto order on the API's account by its id.
 
-        The account's number and the order are read first; a failure there sends no cancel.
-        Then one POST is sent, once and never again. Unless Robinhood rejects it with a 4xx
-        status, 401 included, read the order with ``get_crypto_api_order_info`` before
+        The account's number and the order are read first; a failure there sends no cancel. Then one
+        POST is sent, once and never again. Unless Robinhood rejects it with a 4xx status other than
+        a 408 or 409, 401 included, read the order with ``get_crypto_api_order_info`` before
         cancelling again: the cancel may have reached Robinhood.
 
         Args:
@@ -1679,11 +1680,12 @@ class AsyncMethods(AsyncCore):
                 which it refused.
             IncompleteResponseError: The account answer has no ``account_number``, or an
                 empty one or one that isn't text; no cancel is sent.
-            RequestRefusedError: Robinhood refused the account read or the order read with
-                another status, such as 404 for an order id it doesn't know, read before the
-                cancel, and no cancel is sent; or it answered the cancel with another status: a
-                4xx refuses it, such as for an order already cancelled, and after a 5xx the
-                cancel may have been accepted. Its ``status`` and ``body`` hold the answer.
+            RequestRefusedError: Robinhood refused the account read or the order read with another
+                status, such as 404 for an order id it doesn't know, read before the cancel, and no
+                cancel is sent; or it answered the cancel with another status: a 4xx other than a
+                408 or 409 refuses it, such as for an order already cancelled, and after a 408, a
+                409 or a 5xx the cancel may have been accepted. Its ``status`` and ``body`` hold the
+                answer.
             UnexpectedResponseError: The account or order answer isn't JSON, or the account
                 answer isn't an object, and no cancel is sent; or Robinhood answered the
                 cancel 2xx with a body that is neither JSON nor ``text/plain``, such as a

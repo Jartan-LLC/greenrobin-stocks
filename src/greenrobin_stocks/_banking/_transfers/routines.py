@@ -2,13 +2,12 @@
 
 Every check of an argument runs before the routine's first effect, so a refused argument
 sends nothing. Neither routine logs or remembers anything. Each sends its POST through
-``post``, whose docstring says which failures get a note, and reads the success reply with
-``record_of_reply``, whose docstring gives the reply rule. ``check_transfer_account`` reads
+``post_noting_outcome``, whose docstring says which failures get a note, and reads the success
+reply with ``record_of_reply``, whose docstring gives the reply rule. ``check_transfer_account`` reads
 the account listing before every transfer.
 """
 
 from collections.abc import Sequence
-from http import HTTPStatus
 from typing import Literal, TypeVar
 from uuid import uuid4
 
@@ -33,13 +32,11 @@ from greenrobin_stocks._banking._bank_records import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import JSONValue, RequestFailedError, UnexpectedResponseError
-from greenrobin_stocks._request.entries import Answer, exchange
-from greenrobin_stocks._request.errors import unsent
-from greenrobin_stocks._request.redaction import redacted_url
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request.entries import Answer, post_noting_outcome
 
-# Each outcome is a lowercase clause with no full stop: ``post`` capitalises it and adds
-# one for its note, and ``_unreadable_reply`` puts it after a semicolon.
+# Each outcome is a lowercase clause with no full stop: ``post_noting_outcome`` capitalises it
+# and adds one for its note, and ``_unreadable_reply`` puts it after a semicolon.
 TRANSFER_OUTCOME = "the transfer may have been made: read the bank transfers before trying again"
 UNLINK_OUTCOME = (
     "the account may have been unlinked: read the linked bank accounts before trying again"
@@ -191,8 +188,8 @@ def transfer(
         DefaultAccountError: As ``check_transfer_account`` raises it.
         UnreadableFieldError: As ``check_transfer_account`` raises it.
         RequestFailedError: The POST failed; one Robinhood may have acted on carries the
-            note ``post`` adds. A failed listing read raises the request path's own, with
-            no note.
+            note ``post_noting_outcome`` adds. A failed listing read raises the request
+            path's own, with no note.
         UnexpectedResponseError: A page of the account listing isn't a page of results, or
             links off Robinhood's hosts; or the success reply isn't a JSON object, holds a
             value a field can't read, or has no id, and its detail says the transfer may have
@@ -208,43 +205,10 @@ def transfer(
         "ref_id": str(uuid4()),
     }
     form["account_id"] = yield from check_transfer_account(state, number)
-    answer = yield from post(state, TRANSFERS_URL, form, outcome=TRANSFER_OUTCOME)
+    answer = yield from post_noting_outcome(
+        state, TRANSFERS_URL, data=form, outcome=TRANSFER_OUTCOME
+    )
     return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
-
-
-def post(
-    state: ClientState, url: str, form: dict[str, str] | None, *, outcome: str
-) -> Routine[Answer]:
-    """Send one hooked POST and return its judged answer.
-
-    A failure of this POST that Robinhood may have acted on gets ``outcome`` as a note and
-    propagates unchanged otherwise: its kind, status and body stay the request path's. That
-    is every failure once the POST reached Robinhood but a refusal with a 4xx status. A
-    failure before the connection was made gets no note, and nor does a failure of a request
-    the session hook sends, such as a session renewal: the POST either wasn't sent yet or was
-    answered 401.
-
-    Args:
-        state: The client's state.
-        url: The URL to POST to.
-        form: The form to send, or ``None`` to send no body.
-        outcome: What Robinhood may have done and what to read before trying again.
-
-    Raises:
-        RequestFailedError: The request path's, unchanged but for the note.
-    """
-    try:
-        return (
-            yield from exchange(state, "POST", url, params=None, json=None, data=form, hooked=True)
-        )
-    except RequestFailedError as error:
-        refused = (
-            error.status is not None
-            and HTTPStatus.BAD_REQUEST <= error.status < HTTPStatus.INTERNAL_SERVER_ERROR
-        )
-        if error.url == redacted_url(url) and not unsent(error) and not refused:
-            error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")
-        raise
 
 
 def unlink_url(bank_id: str) -> str:
@@ -264,13 +228,13 @@ def unlink(state: ClientState, bank_id: object) -> Routine[BankAccount | None]:
 
     Raises:
         RequestFailedError: The POST failed; one Robinhood may have acted on carries the
-            note ``post`` adds.
+            note ``post_noting_outcome`` adds.
         UnexpectedResponseError: The success reply isn't a JSON object, holds a value a
             field can't read, or has no id; its detail says the account may have been
             unlinked.
     """
     url = unlink_url(check_bank_id(bank_id))
-    answer = yield from post(state, url, None, outcome=UNLINK_OUTCOME)
+    answer = yield from post_noting_outcome(state, url, outcome=UNLINK_OUTCOME)
     return record_of_reply(BankAccount, answer, url=url, outcome=UNLINK_OUTCOME)
 
 

@@ -5,7 +5,13 @@ signed mode, which ``_request/signing.py`` states. The signer here adds the head
 official API requires: ``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's
 ``now``) and ``x-signature`` (the standard base64 of the Ed25519 signature over the API key,
 the timestamp, the path with its query, the method and the body bytes, joined with no
-separator). It reads no clock and keeps nothing between sends.
+separator). The signer reads no clock and keeps nothing between sends. ``sign_caller_request``
+signs a request a caller sends, at the client's clock, sending nothing;
+``signed_post_noting_outcome`` sends a POST that notes a failure Robinhood may have acted on.
+
+Each entry point takes ``path`` as ``object``: the raw methods pass a caller's value through as
+given, so ``checked_path``'s runtime ``TypeError`` is the guard pyright can't be, and the type
+says so. ``routes`` holds the host and the path rules.
 
 Package-private: in no ``__all__``.
 """
@@ -20,6 +26,7 @@ from greenrobin_stocks._crypto_trading_api.errors import (
     CryptoApiKeysRefusedError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoApiKeys, CryptoTradingApiState
+from greenrobin_stocks._crypto_trading_api.routes import CheckedUrl, checked_path, checked_url
 from greenrobin_stocks._request import (
     JSONValue,
     RequestRefusedError,
@@ -27,28 +34,14 @@ from greenrobin_stocks._request import (
     SigningInput,
     paginate,
 )
-from greenrobin_stocks._request.entries import Answer, exchange
-from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
+from greenrobin_stocks._request.entries import Answer, exchange, noting_outcome
 from greenrobin_stocks._request.values import Method, QueryParams
 
 _T = TypeVar("_T")
 
-OFFICIAL_HOST = f"https://{SIGNED_PAGE_HOST}"
-
-# Without its leading slash a path would join onto the host name, sending the keys elsewhere.
-_PATH_PREFIX = "/api/"
 _UNAUTHORIZED = 401
-
-
-def _check_path(path: str) -> None:
-    """Refuse ``path`` unless it starts with ``/api/``.
-
-    Raises:
-        ValueError: ``path`` doesn't start with ``/api/``.
-    """
-    if not path.startswith(_PATH_PREFIX):
-        msg = "path must be the official API's path, starting /api/"
-        raise ValueError(msg)
+# The only verbs Robinhood's spec uses.
+_SIGNED_METHODS: tuple[Method, ...] = ("GET", "POST")
 
 
 def _signer(state: ClientState) -> Signer:
@@ -61,6 +54,46 @@ def _signer(state: ClientState) -> Signer:
     if keys is None:
         raise CryptoApiKeysMissingError
     return lambda signing: _signed_headers(keys, signing)
+
+
+def sign_caller_request(
+    state: ClientState, method: object, path: object, body: object
+) -> dict[str, str]:
+    """Sign one request a caller sends, at the client's clock; nothing is sent.
+
+    ``method``, ``path`` exactly as given and ``body`` are signed with the client's keys, read
+    once, at ``state.clock.now()``: the request path's own signer, over the input it would build.
+    The path is checked first, so no message ever holds it, even when the arguments are swapped.
+
+    Returns:
+        ``x-api-key``, ``x-timestamp`` and ``x-signature``.
+
+    Raises:
+        TypeError: ``path`` or ``method`` isn't a ``str``, or ``body`` is neither ``bytes`` nor
+            ``str``.
+        ValueError: ``path`` breaks a rule of ``checked_path``, or ``method`` is neither ``"GET"``
+            nor ``"POST"``.
+        CryptoApiKeysMissingError: The client holds no keys.
+    """
+    checked = checked_path(path)
+    if not isinstance(method, str):
+        msg = f"method must be a str, not {type(method).__name__}"
+        raise TypeError(msg)
+    # A plain copy, as checked_path takes of the path: a subclass's own equality can't pass it.
+    verb = str.__str__(method)
+    if verb not in _SIGNED_METHODS:
+        msg = "method must be 'GET' or 'POST', in capitals"
+        raise ValueError(msg)
+    if isinstance(body, str):
+        # str's own encode, as for the path: a subclass's could sign other bytes than its text.
+        content = str.encode(body, "utf-8")
+    elif isinstance(body, bytes):
+        content = body
+    else:
+        msg = f"body must be bytes or str, not {type(body).__name__}"
+        raise TypeError(msg)
+    signer = _signer(state)
+    return dict(signer(SigningInput(verb, checked, content, state.clock.now())))
 
 
 def _signed_headers(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, str]:
@@ -98,7 +131,7 @@ def _keys_checked(routine: Routine[_T]) -> Routine[_T]:
 def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a caller may pass
     state: ClientState,
     method: Method,
-    path: str,
+    path: object,
     *,
     params: QueryParams | None = None,
     json: JSONValue | None = None,
@@ -124,7 +157,8 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         when ``plain_text_ok``.
 
     Raises:
-        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        TypeError: ``path`` isn't a ``str``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299.
@@ -133,12 +167,43 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
-    _check_path(path)
+    url = checked_url(path)
+    return (
+        yield from _signed_send(
+            state, method, url, params=params, json=json, plain_text_ok=plain_text_ok
+        )
+    )
+
+
+def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it built
+    state: ClientState,
+    method: Method,
+    url: CheckedUrl,
+    *,
+    params: QueryParams | None,
+    json: JSONValue | None,
+    plain_text_ok: bool,
+) -> Routine[Answer]:
+    """Send ``signed_exchange``'s request to ``url``.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method.
+        url: The URL ``checked_url`` built.
+        params: As ``signed_exchange`` takes it.
+        json: As ``signed_exchange`` takes it.
+        plain_text_ok: As ``signed_exchange`` takes it.
+
+    Raises:
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
+        RequestFailedError: As ``signed_exchange`` raises it.
+    """
     signer = _signer(state)
     sent = exchange(
         state,
         method,
-        OFFICIAL_HOST + path,
+        url,
         params=params,
         json=json,
         data=None,
@@ -150,12 +215,13 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
 
 
 def signed_request(
-    state: ClientState, method: Method, path: str, *, params: QueryParams | None = None
+    state: ClientState, method: Method, path: object, *, params: QueryParams | None = None
 ) -> Routine[JSONValue | None]:
     """Send one signed request with no body as ``signed_exchange`` does; return its answer.
 
     Raises:
-        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        TypeError: ``path`` isn't a ``str``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299.
@@ -168,7 +234,7 @@ def signed_request(
 
 
 def signed_pages(
-    state: ClientState, path: str, *, params: QueryParams | None = None
+    state: ClientState, path: object, *, params: QueryParams | None = None
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``OFFICIAL_HOST + path`` on, signed, following ``next`` links.
 
@@ -185,7 +251,8 @@ def signed_pages(
         Every page's ``results`` items, in page order.
 
     Raises:
-        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        TypeError: ``path`` isn't a ``str``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered a page 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299, for any page.
@@ -193,7 +260,28 @@ def signed_pages(
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """
-    _check_path(path)
+    url = checked_url(path)
     signer = _signer(state)
-    pages = paginate(state, OFFICIAL_HOST + path, params=params, hooked=False, signer=signer)
+    pages = paginate(state, url, params=params, hooked=False, signer=signer)
     return (yield from _keys_checked(pages))
+
+
+def signed_post_noting_outcome(
+    state: ClientState, path: object, *, json: JSONValue | None, outcome: str
+) -> Routine[Answer]:
+    """Send a signed POST as ``signed_exchange`` does; note a failure Robinhood may have acted on.
+
+    A 2xx ``text/plain`` answer that isn't JSON is taken as ``None`` (``plain_text_ok``). The note
+    is ``outcome``, added as ``noting_outcome`` adds it.
+
+    Raises:
+        TypeError: ``path`` isn't a ``str``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
+        RequestFailedError: As ``signed_exchange`` raises it, with the note on a failure that
+            ``noting_outcome`` notes.
+    """
+    # One URL for the send and the note's match: were they built apart, a difference between them
+    # would drop the note silently.
+    url = checked_url(path)
+    sent = _signed_send(state, "POST", url, params=None, json=json, plain_text_ok=True)
+    return (yield from noting_outcome(sent, url, outcome))

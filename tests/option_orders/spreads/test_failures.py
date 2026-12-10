@@ -1,9 +1,9 @@
 """The order POST's failures, the answer's reading, and what a
 spread logs and says (no account number leaks, no record of the sub-package's own).
 
-Each failure case runs on ``order_option_spread`` and on a wrapper, on both clients, and
-counts the POSTs: the order is never sent twice. A failure of the POST after it was sent,
-except a 4xx refusal, carries the note that the order may have been placed.
+Each failure case runs on ``order_option_spread`` and on a wrapper, on both clients, and counts the
+POSTs: the order is never sent twice. A failure of the POST after it was sent, except a 4xx refusal
+other than a 408 or 409, carries the note that the order may have been placed.
 """
 
 import json
@@ -63,7 +63,7 @@ SENT_FAILURES = [
         id="dropped-connection",
     ),
 ]
-# A 4xx refusal, and a POST whose connection was never made.
+# Spread placement's NOT_PLACED, whose home is tests/stock_orders/placement/test_failures.py.
 NOT_PLACED = [
     pytest.param(
         {"status": 400, "json": {"detail": "synthetic: order not accepted"}},

@@ -122,8 +122,8 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context_with_an_
 
 
 # A failed POST raises after exactly one POST, after the listing. A failure once the POST
-# reached Robinhood carries the transfer note, a 4xx refusal or a failure before connecting
-# none; a success reply that can't be read as a transfer says it in its message
+# reached Robinhood carries the transfer note, a 4xx refusal other than a 408 or 409 or a
+# failure before connecting none; a success reply that can't be read as a transfer says it in its message
 
 POST_FAILURES = [
     *SENT_FAILURES,

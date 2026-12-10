@@ -1,11 +1,11 @@
 """Failures of a transfer between accounts: what each raises, its note, and whether create was sent.
 
-A failed read raises the request path's exception with no POST sent. A validation answer that
-isn't ``isSuccess`` true, and a pre-create answer that asks for an action or can't be used, raise
-``UnexpectedResponseError`` before create is sent, with that request's URL. A failure of either
-POST once sent, other than a 4xx refusal, carries the note that the transfer may have been made;
-a create reply without a usable transfer id says so in its message. An ``AsyncClient`` call
-cancelled once a POST was sent raises ``CancelledError`` with no note. Every failure answer
+A failed read raises the request path's exception with no POST sent. A validation answer that isn't
+``isSuccess`` true, and a pre-create answer that asks for an action or can't be used, raise
+``UnexpectedResponseError`` before create is sent, with that request's URL. A failure of either POST
+once sent, except a 4xx refusal other than a 408 or 409, carries the note that the transfer may have
+been made; a create reply without a usable transfer id says so in its message. An ``AsyncClient``
+call cancelled once a POST was sent raises ``CancelledError`` with no note. Every failure answer
 here is synthetic: none has been recorded.
 """
 
@@ -182,8 +182,8 @@ def test_a_pre_create_answered_with_no_body_raises_and_create_isnt_sent(
     assert requests_sent(http) == UP_TO_PRE_CREATE
 
 
-# A failure of either POST once sent carries the note; a 4xx refusal and a failure before
-# connecting carry none
+# A failure of either POST once sent carries the note; a 4xx refusal other than a 408 or 409 and
+# a failure before connecting carry none
 
 
 @pytest.mark.parametrize(

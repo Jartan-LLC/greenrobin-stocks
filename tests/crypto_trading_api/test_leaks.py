@@ -27,7 +27,8 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_request
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.signed import signed_request
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     HOLDINGS,
@@ -230,3 +231,77 @@ def test_the_calls_sending_the_account_number_leak_none(client: Client, http: Ht
 
     assert all(PLANTED_ACCOUNT_NUMBER in str(c.request.url) for c in http.calls[1::2])
     assert len(http.calls) == 17
+
+
+# The raw methods: their sends, failures and signatures
+
+RAW_GET_PATH = f"/api/v2/crypto/trading/holdings/?account_number={PLANTED_ACCOUNT_NUMBER}"
+RAW_POST_PATH = f"/api/v2/crypto/trading/orders/?account_number={PLANTED_ACCOUNT_NUMBER}"
+RAW_BODY = {"symbol": "BTC-USD", "side": "buy", "type": "market"}
+
+
+def raw_inspected(check: LeakCheck, error: BaseException) -> None:
+    check.inspect(error)
+    for note in getattr(error, "__notes__", []):
+        check.inspect(note)
+
+
+def test_a_raw_get_and_post_and_their_failures_leak_nothing(client: Client, http: HttpMock):
+    holdings, orders = OFFICIAL_HOST + HOLDINGS, ORDERS_URL
+    http.get(holdings, json={"results": []})
+    http.get(holdings, status=401, body="An API credential was not found.")
+    http.post(orders, status=201, json={"id": ORDER_ID})
+    http.post(orders, status=500, json={"type": "server_error"})
+    http.post(orders, body=httpx2.ReadTimeout("synthetic"))
+    http.post(orders, status=201, body="<html></html>", headers={"Content-Type": "text/html"})
+    keyed(client)
+    body = httpx2.Request("POST", OFFICIAL_HOST + RAW_POST_PATH, json=RAW_BODY).content
+    signatures = [
+        client.sign_crypto_api_request("GET", RAW_GET_PATH)["x-signature"],
+        client.sign_crypto_api_request("POST", RAW_POST_PATH, body=body)["x-signature"],
+    ]
+    planted = [segment for value in signatures for segment in signature_segments(value)]
+
+    with leak_check(*KEYS, PLANTED_ACCOUNT_NUMBER, *planted) as check:
+        client.get_crypto_api_raw(RAW_GET_PATH)
+        with pytest.raises(CryptoApiKeysRefusedError) as refused:
+            client.get_crypto_api_raw(RAW_GET_PATH)
+        raw_inspected(check, refused.value)
+        client.post_crypto_api_raw(RAW_POST_PATH, json=RAW_BODY)
+        for kind in (RequestRefusedError, RequestTimeoutError, UnexpectedResponseError):
+            with pytest.raises(kind) as failure:
+                client.post_crypto_api_raw(RAW_POST_PATH, json=RAW_BODY)
+            raw_inspected(check, failure.value)
+
+    assert {call.request.headers["x-signature"] for call in http.calls} == set(signatures)
+    assert all(PLANTED_ACCOUNT_NUMBER in str(call.request.url) for call in http.calls)
+    assert len(http.calls) == 6
+
+
+def test_a_signature_leaves_only_in_signs_return_value(client: Client, http: HttpMock):
+    keyed(client)
+    refused_calls = [
+        lambda: client.sign_crypto_api_request("PATCH", RAW_POST_PATH),
+        lambda: client.sign_crypto_api_request(
+            "GET", f"/api/../x/?account_number={PLANTED_ACCOUNT_NUMBER}"
+        ),
+        lambda: client.sign_crypto_api_request(
+            "GET", f"/api/..;/x/?account_number={PLANTED_ACCOUNT_NUMBER}"
+        ),
+        lambda: client.sign_crypto_api_request(RAW_POST_PATH, "POST"),
+    ]
+
+    with leak_check(PLANTED_PRIVATE_KEY) as check:
+        headers = client.sign_crypto_api_request("POST", RAW_POST_PATH, body=b"{}")
+        check.inspect(client)
+
+    planted = [FAKE_API_KEY, *signature_segments(headers["x-signature"])]
+    assert headers["x-api-key"] == FAKE_API_KEY
+    with leak_check(*KEYS, *planted, PLANTED_ACCOUNT_NUMBER) as check:
+        for call in refused_calls:
+            with pytest.raises(ValueError) as refused:  # noqa: PT011 -- the leak check is the test
+                call()
+            check.inspect(refused.value)
+        check.inspect(client)
+        check.inspect(client._state.get(CryptoTradingApiState))
+    assert http.calls == []

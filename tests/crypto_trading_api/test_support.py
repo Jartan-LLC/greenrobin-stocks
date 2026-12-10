@@ -8,7 +8,8 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._crypto_trading_api.keys import build_keys
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_exchange
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.signed import signed_exchange
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,

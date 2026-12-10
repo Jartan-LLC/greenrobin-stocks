@@ -1,13 +1,12 @@
 """Every method against a refused, failed or timed-out order POST, or an unreadable reply.
 
-Each case serves the lookup and the listing, the default listed last, and fails the one POST:
-the method raises the request path's exception after exactly that POST and waits for no retry.
-A failure of the POST after it was sent, except a 4xx refusal, carries the note that the order may
-have been placed.
-A refused POST and an off-tick refusal run inside the leak check with the listing's synthetic
-numbers and URLs planted, and with a given account number; no record from placement's own
-loggers is emitted. Every request is served by the suite mock, which fails the run on an
-unmatched one.
+Each case serves the lookup and the listing, the default listed last, and fails the one POST: the
+method raises the request path's exception after exactly that POST and waits for no retry. A failure
+of the POST after it was sent, except a 4xx refusal other than a 408 or 409, carries the note that
+the order may have been placed. A refused POST and an off-tick refusal run inside the leak check
+with the listing's synthetic numbers and URLs planted, and with a given account number; no record
+from placement's own loggers is emitted. Every request is served by the suite mock, which fails the
+run on an unmatched one.
 """
 
 import json
@@ -73,7 +72,7 @@ SENT_FAILURES = [
         id="dropped-connection",
     ),
 ]
-# A 4xx refusal, and a POST whose connection was never made.
+# Option placement's NOT_PLACED, whose home is tests/stock_orders/placement/test_failures.py.
 NOT_PLACED = [
     pytest.param(
         {"status": 400, "json": {"detail": "synthetic: order not accepted"}},
@@ -164,8 +163,8 @@ def test_a_post_that_times_out_or_cant_connect_raises_after_one_post(  # noqa: P
 
 
 # A failure of the POST after it was sent says in a note that the order may have been placed,
-# with the account given in the query too; a 4xx refusal and a POST never sent say nothing of
-# the kind
+# with the account given in the query too; a 4xx refusal other than a 408 or 409 and a POST
+# never sent say nothing of the kind
 
 
 @pytest.mark.parametrize("name", METHODS)

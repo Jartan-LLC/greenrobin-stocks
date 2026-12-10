@@ -96,6 +96,14 @@ FAILURES = [
         id="422",
     ),
     pytest.param(
+        ({"status": 408, "json": REFUSAL}, CryptoApiOrderRefusedError, RequestRefusedError, 408),
+        id="408",
+    ),
+    pytest.param(
+        ({"status": 409, "json": REFUSAL}, CryptoApiOrderRefusedError, RequestRefusedError, 409),
+        id="409",
+    ),
+    pytest.param(
         ({"status": 500, "json": REFUSAL}, CryptoApiOrderRefusedError, RequestRefusedError, 500),
         id="500",
     ),
@@ -237,6 +245,28 @@ def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind
     assert error.__cause__ is None
     assert error.__context__ is None
     assert posts_sent(http) == 1
+
+
+@pytest.mark.parametrize("status", [408, 409])
+def test_a_408_or_409_to_the_post_is_raised_as_a_5xx_is(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch, status: int
+):
+    fix_client_order_id(monkeypatch)
+    keyed(client)
+    raised: dict[int, CryptoApiOrderSentError] = {}
+    for answered in (500, status):
+        serve_pair(http)
+        http.post(PLACEMENT_URL, status=answered, json=REFUSAL)
+        with pytest.raises(CryptoApiOrderSentError) as caught:
+            place(client)
+        raised[answered] = caught.value
+
+    server, timed_out = raised[500], raised[status]
+    assert type(timed_out) is type(server)
+    assert str(timed_out) == str(server).replace("status 500", f"status {status}")
+    assert timed_out.client_order_id == server.client_order_id == CLIENT_ORDER_ID
+    assert getattr(timed_out, "__notes__", []) == getattr(server, "__notes__", [])
+    assert posts_sent(http) == 2
 
 
 @pytest.mark.parametrize("failure", UNREADABLE)

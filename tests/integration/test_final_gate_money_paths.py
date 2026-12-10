@@ -103,6 +103,7 @@ from tests.integration.final_gate_offline import (
     with_gate,
 )
 from tests.integration.test_final_gate_crypto_trading_api import (
+    ORDERS_URL,
     PLACEMENT_URL,
     OfficialApi,
     write_key_file,
@@ -116,9 +117,11 @@ pytestmark = pytest.mark.unit
 API = "https://api.robinhood.com"
 ORDER_URLS = frozenset({f"{API}/orders/", f"{API}/options/orders/", FINAL_GATE_CRYPTO_ORDERS})
 MONEY_URLS = frozenset(
-    {*ORDER_URLS, PLACEMENT_URL, FINAL_GATE_TRANSFERS, PRE_CREATE_URL, CREATE_URL}
+    {*ORDER_URLS, PLACEMENT_URL, ORDERS_URL, FINAL_GATE_TRANSFERS, PRE_CREATE_URL, CREATE_URL}
 )
-"""Every URL a POST to which places an order or moves money; a cancel's URL is none of them."""
+"""Every URL a POST to which places an order or moves money; a cancel's URL is none of them.
+
+``ORDERS_URL`` is v2's: a POST to it places an order, as the raw v2 limit buy's does."""
 PLANTED = "planted-fault-detail-q4w"
 STILL_OPEN = "still open: "
 UNFINISHED = "round trip unfinished: "
@@ -161,8 +164,9 @@ class Fault:
         answer: What the target's request gets in place of Robinhood's answer: a status, a raw
             text body with its status, or an error the transport raises; ``None`` for a prompt.
         order: Whether an order the failure strikes stays listed (``still open:``): the run
-            sheet lists an order from its approval until a 4xx, a connection never made or a
-            read takes it off, and 408 and 409 may answer a request Robinhood took.
+            sheet lists an order from its approval until a 4xx (but to a target with
+            ``refusal_lists``), a connection never made or a read takes it off, and 408 and 409
+            may answer a request Robinhood took.
         transfer: Whether the transfer may have moved money, so it must be flagged (rule 4).
         refusal: Whether Robinhood refused the request itself, which some steps take as their
             answer; a 401 or 429 refuses the caller, not the request.
@@ -264,6 +268,10 @@ class Target:
         screen: Which of the step's approval screens asks about it, from 1.
         points: Where it can fail: a read-back or a cancel only where it has one.
         refusal_answers: Whether Robinhood's refusal is the step's answer, by the run sheet.
+        cancels_unread: Whether a read that fails before its cancel still sends the cancel, by
+            the run sheet, so the cancel's read-back settles the order.
+        refusal_lists: Whether a 4xx answer to it leaves it listed, by the run sheet: the raw v2
+            POST's, whose 4xx meaning is unchecked live.
     """
 
     step: str
@@ -274,6 +282,8 @@ class Target:
     screen: int = 1
     points: frozenset[Point] = frozenset({Point.READ, Point.CANCEL})
     refusal_answers: bool = False
+    cancels_unread: bool = False
+    refusal_lists: bool = False
 
 
 RESTED = ("rested, cancel confirmed",)
@@ -378,6 +388,13 @@ TARGETS: tuple[Target, ...] = (
             refusal_answers=True,
         )
         for tif in ("gtc", "gfd", "gfw", "gfm")
+    ),
+    api(
+        "crypto API raw v2 limit buy",
+        "raw v2 limit",
+        ("rested, cancel confirmed", "not read before its cancel, "),
+        cancels_unread=True,
+        refusal_lists=True,
     ),
 )
 
@@ -713,8 +730,19 @@ def listing_of(target: Target, fault: Fault) -> Listing:
     if target.kind is Kind.TRANSFER:
         later = fault.later_transfer if target.screen > 1 else None
         return later or fault.transfer
+    if target.cancels_unread and fault.point is Point.READ and isinstance(fault.answer, int):
+        return Listing.MUST_NOT
+    if target.refusal_lists and fault.point is Point.POST and _is_4xx(fault.answer):
+        return Listing.MUST
     official = fault.official_order if target.family is Family.CRYPTO_API else None
     return official or fault.order
+
+
+def _is_4xx(answer: object) -> bool:
+    return (
+        isinstance(answer, int)
+        and HTTPStatus.BAD_REQUEST <= answer < HTTPStatus.INTERNAL_SERVER_ERROR
+    )
 
 
 def check_listing(cell: Cell, target: Target, fault: Fault) -> None:
@@ -980,6 +1008,7 @@ COSTS: tuple[Cost, ...] = (
         )
         for tif in ("gtc", "gfd", "gfw", "gfm")
     ),
+    Cost(by_request("raw v2 limit"), Decimal(1), read=api_limit, funds=Funds.BUYING_POWER),
 )
 COST_EXEMPT: Mapping[str, str] = {
     **dict.fromkeys(
@@ -1215,7 +1244,7 @@ UNCAPPED: Mapping[str, str] = {
         "a $1 or one-share round trip: the run sheet sets no cap, cash bounds it",
     ),
     **dict.fromkeys(
-        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm"),
+        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm", "raw v2 limit"),
         "the pair's smallest order: the run sheet sets no cap, buying power bounds it",
     ),
 }
@@ -1358,7 +1387,8 @@ NEAR_MARKET: Mapping[str, Callable[[pytest.MonkeyPatch, str], None]] = {
     ),
     "crypto limit buy": crypto_priced_near,
     **dict.fromkeys(
-        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm"), crypto_api_priced_near
+        ("limit 1", "stop gtc", "stop gfd", "stop gfw", "stop gfm", "raw v2 limit"),
+        crypto_api_priced_near,
     ),
 }
 """Each request that rests at a price the tool chooses, by the price function its step calls,

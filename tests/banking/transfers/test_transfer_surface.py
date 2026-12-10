@@ -61,7 +61,8 @@ TRANSFER_PHRASES = [
     "a 5xx",
     "an unreadable reply",
     "a ``None`` result",
-    "every failure of it except a 4xx refusal carries a note saying the transfer may have been made",
+    "every failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the "
+    "transfer may have been made",
     "a 5xx, a read or write timeout and a dropped connection among them",
     "A success reply that isn't a JSON object, holds a value a field can't read or has no "
     "``id`` raises ``UnexpectedResponseError`` with the reply as ``body``; its message says "
@@ -94,7 +95,8 @@ LISTING_PAGE_CASE = (
 UNLINK_PHRASES = [
     "even though the account was unlinked",
     "may have been unlinked",
-    "every failure of it except a 4xx refusal carries a note saying the account may have been unlinked",
+    "every failure of it except a 4xx refusal other than a 408 or 409 carries a note saying the "
+    "account may have been unlinked",
     "a 5xx, a read or write timeout and a dropped connection among them",
     "an ``AsyncClient`` call cancelled once its request was sent",
     "the ``CancelledError`` carries no note",

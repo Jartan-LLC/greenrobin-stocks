@@ -25,7 +25,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
 )
 from greenrobin_stocks._crypto_trading_api import reads
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import ACCOUNT, HOLDINGS

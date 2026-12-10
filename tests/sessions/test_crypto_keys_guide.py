@@ -21,7 +21,7 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks._crypto_trading_api.reads import ACCOUNT_PATH
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.sessions.guide_support import SKIP_WITHOUT_PAGE, page_text, python_blocks
 
 pytestmark = [pytest.mark.unit, SKIP_WITHOUT_PAGE]

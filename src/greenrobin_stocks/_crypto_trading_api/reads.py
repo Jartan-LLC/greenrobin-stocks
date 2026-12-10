@@ -40,11 +40,8 @@ from greenrobin_stocks._crypto_trading_api.read_models import (
     CryptoApiHolding,
     CryptoApiTradingPair,
 )
-from greenrobin_stocks._crypto_trading_api.signed import (
-    OFFICIAL_HOST,
-    signed_pages,
-    signed_request,
-)
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.signed import signed_pages, signed_request
 from greenrobin_stocks._market_data import (
     Symbols,
     UnknownSymbol,

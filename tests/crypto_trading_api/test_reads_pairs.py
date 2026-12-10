@@ -18,7 +18,7 @@ from greenrobin_stocks import (
     UnknownSymbol,
 )
 from greenrobin_stocks._crypto_trading_api.reads import TRADING_PAIRS_PATH
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,

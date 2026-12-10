@@ -33,7 +33,7 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 - Account, market, crypto, futures and event-contract data; stock, option and crypto orders;
   cancelling futures orders; live quote streams.
 - Crypto data and orders through Robinhood's official Crypto Trading API, with your own API keys
-  and no login
+  and no login, and signed raw requests for the endpoints the library doesn't wrap
   ([setting up the keys](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#keys-for-the-official-crypto-trading-api)).
 - Results are typed models: prices and other amounts are exact `Decimal` values, and counts, such
   as volumes, are `int`.

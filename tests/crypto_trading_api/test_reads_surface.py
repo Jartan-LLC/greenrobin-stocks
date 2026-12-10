@@ -35,7 +35,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._crypto_trading_api import reads
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._models.base import Model
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention

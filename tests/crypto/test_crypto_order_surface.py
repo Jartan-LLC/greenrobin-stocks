@@ -150,7 +150,8 @@ MAY_HAVE_BEEN_PLACED = {
     "RequestFailedError": (
         "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or "
         f'a dropped connection, carries the note "{PLACED_NOTE}" in ``__notes__``; a 4xx '
-        "refusal and a POST never sent, such as a refused connection, carry none."
+        "refusal other than a 408 or 409 and a POST never sent, such as a refused connection, "
+        "carry none."
     ),
 }
 

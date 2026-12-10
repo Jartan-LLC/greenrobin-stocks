@@ -32,6 +32,11 @@ ASYNC_DIFFERENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("Iterating the stream", "Stop the stream"),
         ("Awaiting the call", "Stop the stream"),
     ),
+    # The httpx2 example awaits the signing call on the async client.
+    "sign_crypto_api_request": (
+        ("    request = http.build_request",),
+        ("    request = http.build_request",),
+    ),
 }
 
 

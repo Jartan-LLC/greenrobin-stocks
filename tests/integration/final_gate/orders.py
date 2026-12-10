@@ -278,6 +278,10 @@ class OrderDesk:
         """Take the gate account's number, type and options level, and the other numbers' labels."""
         self._number, self._type, self._level, self._others = number, type_, level, others
 
+    def mask_also(self, number: str, label: str) -> None:
+        """Show ``number`` as ``{label}`` on every later screen and reason line, as ``others`` are."""
+        self._others = {**self._others, number: label}
+
     def stopping(self, step: str, read: Callable[[], T]) -> T:
 
         def unread(exc: Exception) -> NoReturn:

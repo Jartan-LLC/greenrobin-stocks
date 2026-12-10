@@ -11,33 +11,31 @@ are built, so the client's handler goes through it.
 import base64
 import dataclasses
 import json
-from collections.abc import Callable, Mapping, Sequence
+import uuid
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
+from urllib.parse import quote_plus
 
 import httpx2
 import pytest
 from nacl.signing import SigningKey
 
+from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
-from greenrobin_stocks._crypto_trading_api.keys import (
-    CryptoApiKeys,
-    CryptoTradingApiState,
-    build_keys,
-)
+from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH, PLACEMENT_PATH
 from greenrobin_stocks._crypto_trading_api.reads import (
     ACCOUNT_PATH,
     BEST_BID_ASK_PATH,
     TRADING_PAIRS_PATH,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, _signed_headers
-from greenrobin_stocks._request import SigningInput
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
-from tests.integration.final_gate import crypto_trading_api as section
+from tests.harness import FakeClock, build_client
 from tests.integration.final_gate.command import launch
 from tests.integration.final_gate.crypto_trading_api import restamp_signed
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -56,6 +54,7 @@ from tests.integration.final_gate_offline import (
     FinalGateSetup,
     non_gets,
 )
+from tests.integration.live_login import SETUP_MESSAGE
 from tests.integration.test_final_gate_selection import ScriptedGit
 
 pytestmark = pytest.mark.unit
@@ -65,10 +64,11 @@ DUPLICATE = "crypto API duplicate client order id"
 STATE_FILTER = "crypto API state filter reads"
 CANCEL = "crypto API cancel"
 STOPS = tuple(f"crypto API stop-loss buy {tif}" for tif in ("gtc", "gfd", "gfw", "gfm"))
+RAW = "crypto API raw v2 limit buy"
 COOKIES = "crypto API cookies"
 ORDER_STATES = "crypto API order states"
-STEPS = (LIMIT, DUPLICATE, STATE_FILTER, CANCEL, *STOPS, COOKIES, ORDER_STATES)
-WRITES = (LIMIT, DUPLICATE, *STOPS)
+STEPS = (LIMIT, DUPLICATE, STATE_FILTER, CANCEL, *STOPS, RAW, COOKIES, ORDER_STATES)
+WRITES = (LIMIT, DUPLICATE, *STOPS, RAW)
 """The steps with an approval screen, in order."""
 
 APPROVE_ALL = f"{APPROVAL_WORD}\n" * len(WRITES)
@@ -86,6 +86,10 @@ SMALLEST = "0.00001"
 TEXT_REPLY = "cancelled, reply text/plain, status 200; read back canceled"
 RESTED = "rested, cancel confirmed, reply text/plain, status 200; time in force answered: {}"
 REFUSED = "rejected, CryptoApiOrderRefusedError, status 400"
+RAW_RESTED = (
+    "rested, cancel confirmed, reply application/json, status 200; time in force answered: gtc"
+)
+RAW_REFUSED = "rejected, RequestRefusedError, status 400"
 COOKIE_VALUE = "planted-cookie-value-x9k"
 
 PAIRS_URL = OFFICIAL_HOST + TRADING_PAIRS_PATH
@@ -94,6 +98,8 @@ ACCOUNT_URL = OFFICIAL_HOST + ACCOUNT_PATH
 ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
 PLACEMENT_URL = OFFICIAL_HOST + PLACEMENT_PATH
 
+OTHER_CLIENT_ORDER_ID = "c0ffee00-0000-4000-8000-0000000000ff"
+"""A client order id the run never sent, for an answer naming another order."""
 Answer = str | FinalGateRefusal | Exception
 """How the stand-in answers an order: ``"ok"``, a refusal, or an error its transport raises."""
 
@@ -111,7 +117,14 @@ class OfficialApi:
     of the URLs it holds. ``placed_state`` is the state a placed order is answered in, unless
     ``placed_states`` gives the next orders' states in turn; ``cancel_takes`` says whether a
     cancel leaves the order cancelled, and ``cancel_fill`` the quantity it shows filled; ``bid``
-    is the quote's bid.
+    is the quote's bid. A v2 placement on ``ORDERS_URL`` is refused unless its query names the
+    account; else ``raw`` answers it as ``limit`` answers v1's, an order placed in ``raw_state``
+    and answered as ``raw_reply`` says: ``"order"``, ``"empty"``, ``"string"``, ``"list"`` (the
+    order in a list), ``"no id"`` (the order without its id), ``"slash id"`` and ``"word id"``
+    (the order with an id that isn't a UUID), ``"other client id"`` and ``"no client id"`` (the
+    order naming another client order id, or none) or ``"html"`` (a 201 in HTML).
+    ``account_number`` is the official API account's number, which v2's reads and placement
+    must name.
     """
 
     http: HttpMock
@@ -132,6 +145,12 @@ class OfficialApi:
     cancel_takes: bool = True
     cancel_fill: str | None = None
     bid: str = BID
+    raw: Answer = "ok"
+    raw_reply: str = "order"
+    raw_state: str = "open"
+    raw_ids: list[str] = field(default_factory=list[str])
+    """The ids of the orders placed on v2, in order."""
+    account_number: str = ACCOUNT_NUMBER
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
     orders: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
@@ -172,8 +191,8 @@ class OfficialApi:
         elif method == "GET" and url == BID_ASK_URL:
             self._reply(request, json={"results": [bid_ask(self.bid)]})
         elif method == "GET" and url == ACCOUNT_URL:
-            self._reply(request, json=account(self.buying_power))
-        elif method == "GET" and request.url.params.get("account_number") != ACCOUNT_NUMBER:
+            self._reply(request, json=account(self.buying_power, self.account_number))
+        elif method == "GET" and request.url.params.get("account_number") != self.account_number:
             self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
         elif method == "GET" and url == ORDERS_URL:
             self._reply(request, json=page(self._listing(dict(request.url.params))))
@@ -181,6 +200,8 @@ class OfficialApi:
             self._reply(request, json=self.orders[url.removeprefix(ORDERS_URL).strip("/")])
         elif url == PLACEMENT_URL:
             self._place(request, json.loads(request.content))
+        elif url == ORDERS_URL:
+            self._place_v2(request, json.loads(request.content))
         else:
             self._cancel(request, url.removeprefix(ORDERS_URL).split("/")[0])
 
@@ -215,7 +236,7 @@ class OfficialApi:
         order_id = f"c0ffee00-0000-4000-8000-{len(self.orders) + 1:012x}"
         placed = {
             "id": order_id,
-            "account_number": ACCOUNT_NUMBER,
+            "account_number": self.account_number,
             "symbol": body["symbol"],
             "client_order_id": body["client_order_id"],
             "side": body["side"],
@@ -225,6 +246,49 @@ class OfficialApi:
         }
         self.orders[order_id] = placed
         self._reply(request, json=placed, status=201)
+
+    def _place_v2(self, request: httpx2.Request, body: dict[str, Any]) -> None:
+        if request.url.params.get("account_number") != self.account_number:
+            self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
+            return
+        if isinstance(self.raw, FinalGateRefusal):
+            self._reply(request, json=self.raw.body, status=self.raw.status)
+            return
+        if isinstance(self.raw, Exception):
+            self._reply(request, body=self.raw)
+            return
+        order_id = f"c0ffee00-0000-4000-8000-{len(self.orders) + 1:012x}"
+        placed = {
+            "id": order_id,
+            "account_number": self.account_number,
+            "symbol": body["symbol"],
+            "client_order_id": body["client_order_id"],
+            "side": body["side"],
+            "type": body["type"],
+            "state": self.raw_state,
+            "limit_order_config": dict(body["limit_order_config"]),
+        }
+        self.orders[order_id] = placed
+        self.raw_ids.append(order_id)
+        if self.raw_reply == "html":
+            self._reply(request, "text/html", body=b"<html>planted</html>", status=201)
+            return
+        replies: dict[str, Any] = {
+            "order": placed,
+            "string": "synthetic placement reply",
+            "list": [placed],
+            "no id": {key: value for key, value in placed.items() if key != "id"},
+            "slash id": {**placed, "id": f"{order_id}/x"},
+            "word id": {**placed, "id": "synthetic-order"},
+            "other client id": {**placed, "client_order_id": OTHER_CLIENT_ORDER_ID},
+            "no client id": {
+                key: value for key, value in placed.items() if key != "client_order_id"
+            },
+        }
+        if self.raw_reply == "empty":
+            self._reply(request, body=b"", status=201)
+        else:
+            self._reply(request, json=replies[self.raw_reply], status=201)
 
     def _cancel(self, request: httpx2.Request, order_id: str) -> None:
         if self.cancel_reply == "refuse":
@@ -275,9 +339,9 @@ def bid_ask(bid: str = BID) -> dict[str, Any]:
     }
 
 
-def account(buying_power: str = "100.00") -> dict[str, Any]:
+def account(buying_power: str = "100.00", number: str = ACCOUNT_NUMBER) -> dict[str, Any]:
     return {
-        "account_number": ACCOUNT_NUMBER,
+        "account_number": number,
         "status": "active",
         "buying_power": buying_power,
         "buying_power_currency": "USD",
@@ -331,6 +395,14 @@ class Ran(FinalGateRun):
             json.loads(request.content)
             for request in non_gets(self.http)
             if str(request.url) == PLACEMENT_URL
+        ]
+
+    def raw_posted(self) -> list[httpx2.Request]:
+        """Each v2 placement the run sent, through the raw POST."""
+        return [
+            request
+            for request in non_gets(self.http)
+            if str(request.url).split("?", 1)[0] == ORDERS_URL
         ]
 
     def cancelled(self) -> list[str]:
@@ -388,7 +460,8 @@ def assert_nothing_secret_printed(ran: Ran, api: OfficialApi) -> None:
     planted = [
         FAKE_API_KEY,
         PLANTED_PRIVATE_KEY,
-        ACCOUNT_NUMBER,
+        api.account_number,
+        quote_plus(api.account_number),
         COOKIE_VALUE,
         *api.orders,
         *(item["id"] for item in api.listed),
@@ -412,7 +485,8 @@ def test_the_section_places_reads_cancels_and_counts_on_the_owners_keys(
     for step in STOPS:
         assert ran.outcome(step) == RESTED.format(step.rsplit(" ", 1)[1]), step
     assert ran.outcome(COOKIES) == "none set"
-    assert ran.outcome(ORDER_STATES) == "canceled 5; outside the five known: none"
+    assert ran.outcome(RAW) == RESTED.format("gtc")
+    assert ran.outcome(ORDER_STATES) == "canceled 6; outside the five known: none"
     assert [block[0] for block in ran.screens] == [f"step: {step}" for step in WRITES]
     assert not any(line.startswith(("still open", "failed", "stopped")) for line in ran.outside)
     assert ran.code == 0
@@ -441,7 +515,8 @@ def test_each_write_is_shown_on_its_screen_far_from_the_market_and_cancelled_onc
     assert all(stop["side"] == "buy" for stop in stops)
     # The resting limit buy, then each stop, cancelled once each
     assert ran.cancelled() == list(api.orders)
-    for block, body in zip(ran.screens, ran.posted(), strict=True):
+    v1_screens = [block for block in ran.screens if block[0] != f"step: {RAW}"]
+    for block, body in zip(v1_screens, ran.posted(), strict=True):
         assert f"request: POST {PLACEMENT_URL}" in block
         assert json.loads(block[block.index(f"request: POST {PLACEMENT_URL}") + 1][6:]) == body
     assert "most it can cost: 0.3000001" in ran.screens[0]
@@ -568,7 +643,8 @@ def test_a_duplicate_answered_with_the_first_order_places_nothing_more(
 
     assert ran.outcome(DUPLICATE) == "accepted, answered with the first order"
     assert ran.outcome(CANCEL) == TEXT_REPLY
-    assert len(api.orders) == 1 + len(STOPS)
+    # One order per write but the duplicate
+    assert len(api.orders) == len(WRITES) - 1
     assert not any(line.startswith("still open") for line in ran.outside)
 
 
@@ -650,7 +726,7 @@ def test_a_declined_stop_sends_nothing_and_the_others_still_run(
     run_section: RunSection,
     api: OfficialApi,
 ) -> None:
-    typed = f"{APPROVAL_WORD}\n" * 2 + "no\n" + f"{APPROVAL_WORD}\n" * 3
+    typed = f"{APPROVAL_WORD}\n" * 2 + "no\n" + f"{APPROVAL_WORD}\n" * 4
 
     ran = run_section(typed)
 
@@ -661,7 +737,7 @@ def test_a_declined_stop_sends_nothing_and_the_others_still_run(
 
 
 API_CHANGE = "src/greenrobin_stocks/_crypto_trading_api/orders.py"
-DECLINE_FIRST_STOP = f"{APPROVAL_WORD}\n" * 2 + "no\n" + f"{APPROVAL_WORD}\n" * 3
+DECLINE_FIRST_STOP = f"{APPROVAL_WORD}\n" * 2 + "no\n" + f"{APPROVAL_WORD}\n" * 4
 
 
 def launch_on_an_api_change(setup: FinalGateSetup, http: HttpMock, git: ScriptedGit) -> Ran:
@@ -795,9 +871,10 @@ def test_a_read_an_order_needs_that_fails_skips_its_order_as_not_read(
 
     ran = run_section()
 
-    for step in (LIMIT, *STOPS):
+    for step in (LIMIT, *STOPS, RAW):
         assert ran.outcome(step) == f"skipped, {read} not read, RequestRefusedError, status 500"
     assert ran.posted() == []
+    assert ran.raw_posted() == []
     assert ran.screens == []
 
 
@@ -805,7 +882,7 @@ def test_a_declined_limit_buy_skips_the_steps_on_its_order_and_still_runs_the_re
     run_section: RunSection,
     api: OfficialApi,
 ) -> None:
-    typed = "no\n" + f"{APPROVAL_WORD}\n" * len(STOPS)
+    typed = "no\n" + f"{APPROVAL_WORD}\n" * (len(STOPS) + 1)
 
     ran = run_section(typed)
 
@@ -814,7 +891,7 @@ def test_a_declined_limit_buy_skips_the_steps_on_its_order_and_still_runs_the_re
         assert ran.outcome(step) == "skipped, no order resting", step
     for step in STOPS:
         assert ran.outcome(step) == RESTED.format(step.rsplit(" ", 1)[1]), step
-    assert ran.outcome(ORDER_STATES) == "canceled 4; outside the five known: none"
+    assert ran.outcome(ORDER_STATES) == "canceled 5; outside the five known: none"
     assert [body["type"] for body in ran.posted()] == ["stop_loss"] * len(STOPS)
 
 
@@ -887,7 +964,7 @@ def test_the_order_count_names_each_state_word_and_those_outside_the_five(
     ran = run_section()
 
     assert ran.outcome(ORDER_STATES) == (
-        "canceled 5, filled 2, rejected 1; outside the five known: rejected"
+        "canceled 6, filled 2, rejected 1; outside the five known: rejected"
     )
     assert_nothing_secret_printed(ran, api)
 
@@ -946,16 +1023,31 @@ def verifies(request: httpx2.Request) -> bool:
     return True
 
 
-KEYS = build_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+KeyedClient = Callable[[FakeClock], Client]
+"""Builds a client holding the made-up keys, on the clock given."""
 
 
-def signed_request(now: float) -> tuple[httpx2.Request, dict[str, str]]:
-    """An order POST signed by the library's own signer at ``now``, and the headers it gave."""
+@pytest.fixture
+def keyed_client(http: HttpMock) -> Iterator[KeyedClient]:
+    built: list[Client] = []
+
+    def make(clock: FakeClock) -> Client:
+        client = build_client(Client, handler=http.handle, clock=clock)
+        client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+        built.append(client)
+        return client
+
+    yield make
+    for client in built:
+        cast("httpx2.Client", client._state.http).close()
+
+
+def signed_request(client: Client) -> tuple[httpx2.Request, dict[str, str]]:
+    """An order POST signed through the client's public signing method, and the headers it gave."""
     request = httpx2.Request("POST", ORDERS_URL, json={"symbol": SYMBOL, "side": "buy"})
-    signing = SigningInput(
-        method="POST", path=request.url.raw_path.decode("ascii"), body=request.content, now=now
+    headers = client.sign_crypto_api_request(
+        request.method, request.url.raw_path.decode("ascii"), body=request.content
     )
-    headers = dict(_signed_headers(KEYS, signing))
     request.headers.update(headers)
     return request, headers
 
@@ -964,11 +1056,10 @@ SIGNED = ("x-api-key", "x-timestamp", "x-signature")
 """The headers the library's signer sets."""
 
 
-# A canary for the library's signer, not the gate: the restamp rebuilds its private signing
-# input (``SigningInput`` for ``_signed_headers``), so a change to what the library signs
-# fails here.
+# The restamp signs through the library's public signing method, so a change to what that
+# method signs, or to what the library builds, fails here.
 @pytest.mark.usefixtures("api")
-def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_byte_for_byte(
+def test_with_the_clock_unmoved_a_restamp_signs_through_the_public_method_what_the_library_built(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
@@ -992,14 +1083,15 @@ def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_by
         check(request)
 
     monkeypatch.setattr(setup.gate, "check", recording)
-    # AND every signing input the restamp hands the library's signer
-    inputs: list[SigningInput] = []
+    # AND every method, path and body the restamp hands the client's public signing method
+    inputs: list[tuple[str, str, bytes | str]] = []
+    sign = setup.client.sign_crypto_api_request
 
-    def spying(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, str]:
-        inputs.append(signing)
-        return _signed_headers(keys, signing)
+    def spying(method: str, path: str, *, body: bytes | str = b"") -> dict[str, str]:
+        inputs.append((method, path, body))
+        return sign(method, path, body=body)
 
-    monkeypatch.setattr(section, "_signed_headers", spying)
+    monkeypatch.setattr(setup.client, "sign_crypto_api_request", spying)
     arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
 
     code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
@@ -1008,7 +1100,7 @@ def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_by
     sent = order_posts(http)
     assert len(built) == len(inputs) == len(sent) > 0
     for (method, path, body, headers), signing, request in zip(built, inputs, sent, strict=True):
-        assert (signing.method, signing.path, signing.body) == (method, path, body)
+        assert signing == (method, path, body)
         assert (request.method, request.url.raw_path.decode("ascii"), request.content) == (
             method,
             path,
@@ -1018,10 +1110,15 @@ def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_by
     assert code == 0
 
 
-def test_a_restamp_later_carries_the_later_time_and_a_signature_that_verifies() -> None:
-    request, signed = signed_request(1_700_000_000.0)
+def test_a_restamp_later_carries_the_later_time_and_a_signature_that_verifies(
+    keyed_client: KeyedClient,
+) -> None:
+    clock = FakeClock(1_700_000_000.0)
+    client = keyed_client(clock)
+    request, signed = signed_request(client)
+    clock.sleep(60)
 
-    restamp_signed(request, KEYS, 1_700_000_060.0)
+    restamp_signed(request, client)
 
     assert request.headers["x-timestamp"] == "1700000060"
     assert request.headers["x-api-key"] == signed["x-api-key"]
@@ -1033,18 +1130,21 @@ def test_a_restamp_later_carries_the_later_time_and_a_signature_that_verifies() 
     "request_",
     [
         pytest.param(httpx2.Request("POST", ORDERS_URL, json={}), id="unsigned"),
+        # A path the signing method takes, so only the host keeps it unsigned
         pytest.param(
             httpx2.Request(
-                "POST", "https://api.robinhood.com/orders/", headers={"x-signature": "a"}
+                "POST", f"https://api.robinhood.com{PLACEMENT_PATH}", headers={"x-signature": "a"}
             ),
             id="another-host",
         ),
     ],
 )
-def test_a_restamp_leaves_a_request_it_didnt_sign_unchanged(request_: httpx2.Request) -> None:
+def test_a_restamp_leaves_a_request_it_didnt_sign_unchanged(
+    keyed_client: KeyedClient, request_: httpx2.Request
+) -> None:
     before = dict(request_.headers)
 
-    restamp_signed(request_, KEYS, 1_700_000_060.0)
+    restamp_signed(request_, keyed_client(FakeClock()))
 
     assert dict(request_.headers) == before
 
@@ -1082,6 +1182,7 @@ def test_each_order_carries_the_time_it_was_approved_and_a_signature_that_verifi
         str(int(moment)) for moment in approved_at[1:]
     ]
     assert all(verifies(request) for request in sent)
+    assert any(str(request.url).split("?", 1)[0] == ORDERS_URL for request in sent)
     assert code == 0
 
 
@@ -1402,3 +1503,477 @@ def test_a_failed_account_read_in_the_cancel_itself_stops_at_the_cancel_with_the
     ]
     assert ran.cancelled() == []
     assert ran.code == FAILED_EXIT
+
+
+# The raw v2 limit buy: placed and cancelled through post_crypto_api_raw
+
+
+def raw_id(api: OfficialApi) -> str:
+    """The id of the one order the raw v2 limit buy placed."""
+    (order_id,) = api.raw_ids
+    return order_id
+
+
+def raw_cancels(ran: Ran, api: OfficialApi) -> list[httpx2.Request]:
+    """Each cancel sent for the raw v2 limit buy's order."""
+    return [
+        request
+        for request in non_gets(ran.http)
+        if any(request.url.path.endswith(f"/{order_id}/cancel/") for order_id in api.raw_ids)
+    ]
+
+
+def named(ran: Ran) -> str:
+    """How each stop line of the raw v2 limit buy ends: with the client order id it sent."""
+    (placement,) = ran.raw_posted()
+    return f", client order id {json.loads(placement.content)['client_order_id']}"
+
+
+def test_the_raw_v2_limit_buy_rests_far_below_the_market_and_is_cancelled_through_the_raw_post(
+    run_section: RunSection, api: OfficialApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the cancel answered with a JSON string, as v2 answers, and every raw POST recorded
+    api.cancel_reply = "string"
+    raw_paths: list[str] = []
+    post_raw = Client.post_crypto_api_raw
+
+    def recording(client: Client, path: str, **kwargs: Any) -> object:
+        raw_paths.append(path)
+        return post_raw(client, path, **kwargs)
+
+    monkeypatch.setattr(Client, "post_crypto_api_raw", recording)
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == RAW_RESTED
+    (placement,) = ran.raw_posted()
+    assert placement.url.params["account_number"] == ACCOUNT_NUMBER
+    body = json.loads(placement.content)
+    assert {key: body[key] for key in ("symbol", "side", "type")} == {
+        "symbol": SYMBOL,
+        "side": "buy",
+        "type": "limit",
+    }
+    assert body["limit_order_config"] == {
+        "asset_quantity": SMALLEST,
+        "limit_price": LIMIT_PRICE,
+        "time_in_force": "gtc",
+    }
+    assert str(uuid.UUID(body["client_order_id"])) == body["client_order_id"]
+    order_id = raw_id(api)
+    assert [str(request.url) for request in raw_cancels(ran, api)] == [
+        f"{ORDERS_URL}{order_id}/cancel/"
+    ]
+    assert raw_paths == [
+        f"/api/v2/crypto/trading/orders/?account_number={ACCOUNT_NUMBER}",
+        f"/api/v2/crypto/trading/orders/{order_id}/cancel/",
+    ]
+    assert api.orders[order_id]["state"] == "canceled"
+    (screen,) = [block for block in ran.screens if block[0] == f"step: {RAW}"]
+    assert f"request: POST {ORDERS_URL}?account_number={{API}}" in screen
+    assert "most it can cost: 0.3000001" in screen
+    assert CANCEL_NOTE in screen
+    assert_nothing_secret_printed(ran, api)
+
+
+def test_a_declined_raw_v2_limit_buy_sends_nothing_and_keeps_the_tag(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    api: OfficialApi,
+    tmp_path: Path,
+) -> None:
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    final_gate_scenario()
+    git = ScriptedGit(API_CHANGE)
+    typed = f"{APPROVAL_WORD}\n" * (len(WRITES) - 1) + "no\n"
+
+    ran = launch_on_an_api_change(final_gate_setup(typed, confirm=APPROVAL_WORD), http, git)
+
+    assert ran.outcome(RAW) == "declined"
+    assert ran.raw_posted() == []
+    assert not any(line.startswith("still open") for line in ran.outside)
+    assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {RAW}"
+    assert ran.code == 0
+
+
+def test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_and_stops_with_the_order_listed(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    # GIVEN a refusal whose reason names the official API account's number
+    api.raw = FinalGateRefusal(400, {"account_number": [f"{ACCOUNT_NUMBER} isn't yours"]})
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == RAW_REFUSED
+    assert ran.after(RAW) == "reason: account_number: {API} isn't yours"
+    assert_nothing_secret_printed(ran, api)
+    # What a v2 4xx means is unchecked live, so the refused order may still have been placed
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: may have been placed, RequestRefusedError, status 400; "
+        f"check the app{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    assert ran.code == FAILED_EXIT
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        pytest.param("synthetic api/7q3+x", id="space slash plus"),
+        # Its encoded form, "...%252", holds the number itself.
+        pytest.param("synthetic-api-7q3%2", id="encoded holds it"),
+    ],
+)
+def test_the_raw_v2_limit_buy_masks_an_account_number_its_query_encodes_on_screen_and_reason(
+    run_section: RunSection, api: OfficialApi, number: str
+) -> None:
+    # GIVEN an account number the query writes percent-encoded, and a 500 naming it both ways
+    api.account_number = number
+    encoded = quote_plus(api.account_number)
+    assert encoded != api.account_number
+    api.raw = FinalGateRefusal(500, {"detail": [f"{api.account_number} {encoded}"]})
+
+    ran = run_section()
+
+    (placement,) = ran.raw_posted()
+    assert placement.url.params["account_number"] == api.account_number
+    (screen,) = [block for block in ran.screens if block[0] == f"step: {RAW}"]
+    assert f"request: POST {ORDERS_URL}?account_number={{API}}" in screen
+    assert "reason: detail: {API} {API}" in ran.outside
+    assert_nothing_secret_printed(ran, api)
+
+
+def test_a_raw_v2_limit_buy_that_never_connected_skips_as_not_sent(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    api.raw = httpx2.ConnectError("planted")
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == "skipped, order not sent, ConnectionFailedError, no status"
+    assert not any(line.startswith("still open") for line in ran.outside)
+    assert ran.code == 0
+
+
+PLANTED_NUMBER = {"detail": [f"planted for {ACCOUNT_NUMBER}"]}
+"""A body that names the official API account's number, which its reason line masks."""
+
+
+@pytest.mark.parametrize(
+    ("raw", "reply", "kind"),
+    [
+        *(
+            pytest.param(
+                FinalGateRefusal(status, PLANTED_NUMBER),
+                "order",
+                f"{kind}, status {status}",
+                id=str(status),
+            )
+            for status, kind in (
+                (401, "CryptoApiKeysRefusedError"),
+                (403, "RequestRefusedError"),
+                (404, "RequestRefusedError"),
+                (429, "RetryLaterError"),
+            )
+        ),
+        pytest.param(
+            FinalGateRefusal(408, PLANTED_NUMBER),
+            "order",
+            "RequestRefusedError, status 408",
+            id="408",
+        ),
+        pytest.param(
+            FinalGateRefusal(409, PLANTED_NUMBER),
+            "order",
+            "RequestRefusedError, status 409",
+            id="409",
+        ),
+        pytest.param(
+            FinalGateRefusal(500, PLANTED_NUMBER),
+            "order",
+            "RequestRefusedError, status 500",
+            id="500",
+        ),
+        pytest.param(
+            httpx2.ReadTimeout("planted"), "order", "RequestTimeoutError, no status", id="timeout"
+        ),
+        pytest.param(
+            "ok",
+            "html",
+            "UnexpectedResponseError, status 201, body is not JSON",
+            id="not-json",
+        ),
+    ],
+)
+def test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open(
+    run_section: RunSection, api: OfficialApi, raw: Answer, reply: str, kind: str
+) -> None:
+    api.raw = raw
+    api.raw_reply = reply
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: may have been placed, {kind}; check the app{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    if isinstance(raw, FinalGateRefusal):
+        assert "reason: detail: planted for {API}" in ran.outside
+    assert_nothing_secret_printed(ran, api)
+    assert ran.code == FAILED_EXIT
+
+
+@pytest.mark.parametrize("reply", ["empty", "string", "list", "no id", "slash id", "word id"])
+def test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open(
+    run_section: RunSection, api: OfficialApi, reply: str
+) -> None:
+    api.raw_reply = reply
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: may have been placed, answer holds no usable order id{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    assert raw_cancels(ran, api) == []
+    assert ran.code == FAILED_EXIT
+
+
+@pytest.mark.parametrize("reply", ["other client id", "no client id"])
+def test_a_raw_v2_answer_not_naming_the_client_order_id_sent_stops_and_stays_listed_open(
+    run_section: RunSection, api: OfficialApi, reply: str
+) -> None:
+    api.raw_reply = reply
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: may have been placed, answer doesn't name the client order id sent"
+        f"{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    assert raw_cancels(ran, api) == []
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_lost_session_at_the_raw_v2_post_stops_with_the_setup_message_and_lists_it_open(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    api.raw = FullLoginRequiredError()
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [SETUP_MESSAGE, f"still open: {RAW}"]
+    assert len(ran.raw_posted()) == 1
+    assert ran.code == FAILED_EXIT
+
+
+def raw_order_read(api: OfficialApi, request: httpx2.Request) -> bool:
+    """Whether ``request`` reads the raw v2 limit buy's order by its id."""
+    return by_id(request) and any(order_id in str(request.url) for order_id in api.raw_ids)
+
+
+RAW_TEXT_REPLY = "cancel confirmed, reply text/plain, status 200; time in force answered: gtc"
+"""How the raw v2 limit buy's line ends after a cancel answered with a sentence."""
+
+
+@pytest.mark.parametrize("state", ["pending", "queued"])
+def test_a_raw_v2_order_answered_in_a_state_neither_open_nor_ended_is_cancelled_anyway(
+    run_section: RunSection, api: OfficialApi, state: str
+) -> None:
+    # GIVEN v2 answering the order in a state other than `open`, which its read then shows too
+    api.raw_state = state
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == f"{state} when placed; {state} before its cancel, {RAW_TEXT_REPLY}"
+    assert len(raw_cancels(ran, api)) == 1
+    assert api.orders[raw_id(api)]["state"] == "canceled"
+    assert not any(line.startswith(("still open", "round trip")) for line in ran.outside)
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize(
+    ("state", "left"),
+    [
+        pytest.param("filled", [f"round trip unfinished: {RAW}"], id="filled"),
+        pytest.param("canceled", [], id="canceled"),
+        pytest.param("failed", [], id="failed"),
+    ],
+)
+def test_a_raw_v2_order_answered_and_read_ended_or_filled_stops_uncancelled_listing_what_it_leaves(
+    run_section: RunSection, api: OfficialApi, state: str, left: list[str]
+) -> None:
+    api.raw_state = state
+
+    ran = run_section()
+
+    assert ran.outside[-1 - len(left) :] == [
+        f"stopped at {RAW}: {state} when placed; {state} before its cancel{named(ran)}",
+        *left,
+    ]
+    assert raw_cancels(ran, api) == []
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_raw_v2_order_found_pending_before_its_cancel_is_cancelled_anyway(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the order answered `open`, then reading `pending` until its cancel takes
+    def pending(request: httpx2.Request) -> None:
+        if raw_order_read(api, request) and api.orders[raw_id(api)]["state"] == "open":
+            api.orders[raw_id(api)]["state"] = "pending"
+
+    answer_first(http, api, monkeypatch, pending)
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == f"pending before its cancel, {RAW_TEXT_REPLY}"
+    assert len(raw_cancels(ran, api)) == 1
+    assert not any(line.startswith(("still open", "round trip")) for line in ran.outside)
+    assert ran.code == 0
+
+
+def test_a_raw_v2_order_found_part_filled_before_its_cancel_is_cancelled_then_left_to_sell_back(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the order reading part filled at the read before its cancel; the cancel ends it
+    def part_filled(request: httpx2.Request) -> None:
+        order = api.orders[raw_id(api)] if api.raw_ids else None
+        if raw_order_read(api, request) and order is not None and order["state"] == "open":
+            order["state"] = "partially_filled"
+            order["filled_asset_quantity"] = "0.000001"
+
+    answer_first(http, api, monkeypatch, part_filled)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: canceled after a partial fill{named(ran)}",
+        f"round trip unfinished: {RAW}",
+    ]
+    assert len(raw_cancels(ran, api)) == 1
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_raw_v2_order_not_read_before_its_cancel_is_cancelled_anyway(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the first read of the order by its id answered 404, the read-back answered
+    reads: list[httpx2.Request] = []
+
+    def first_read_missing(request: httpx2.Request) -> FinalGateRefusal | None:
+        if not raw_order_read(api, request):
+            return None
+        reads.append(request)
+        return FinalGateRefusal(404, {"detail": "Not found."}) if len(reads) == 1 else None
+
+    answer_first(http, api, monkeypatch, first_read_missing)
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == (
+        f"not read before its cancel, RequestRefusedError, status 404, {RAW_TEXT_REPLY}"
+    )
+    assert len(raw_cancels(ran, api)) == 1
+    assert api.orders[raw_id(api)]["state"] == "canceled"
+    assert not any(line.startswith(("still open", "round trip")) for line in ran.outside)
+    assert ran.code == 0
+
+
+def test_a_raw_v2_order_no_read_finds_is_cancelled_then_stops_named_and_still_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN every read of the order by its id answered 404, as a v1 read of a v2 order might be
+    answer_first(
+        http,
+        api,
+        monkeypatch,
+        lambda request: (
+            FinalGateRefusal(404, {"detail": "Not found."})
+            if raw_order_read(api, request)
+            else None
+        ),
+    )
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: RequestRefusedError, status 404{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    assert len(raw_cancels(ran, api)) == 1
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_raw_v2_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the raw v2 limit buy's order reading `filled` once the step reads it by id
+    def filled(request: httpx2.Request) -> None:
+        if raw_order_read(api, request):
+            api.orders[raw_id(api)]["state"] = "filled"
+
+    answer_first(http, api, monkeypatch, filled)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: filled before its cancel{named(ran)}",
+        f"round trip unfinished: {RAW}",
+    ]
+    assert raw_cancels(ran, api) == []
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_raw_v2_cancel_that_fails_stops_with_the_order_still_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse_its_cancel(request: httpx2.Request) -> FinalGateRefusal | None:
+        if request.method == "POST" and any(
+            request.url.path.endswith(f"/{order_id}/cancel/") for order_id in api.raw_ids
+        ):
+            return FinalGateRefusal(400, {"detail": FINAL_GATE_REASON})
+        return None
+
+    answer_first(http, api, monkeypatch, refuse_its_cancel)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: cancel RequestRefusedError, status 400{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    assert api.orders[raw_id(api)]["state"] == "open"
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_raw_v2_limit_buy_whose_account_read_holds_no_number_skips_unsent(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the account read answered without its number from the raw step's pair read on: the
+    # first pair read after the section's other orders are placed and cancelled
+    raw_step: list[bool] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        request.read()
+        url = str(request.url).split("?", 1)[0]
+        settled = len(api.orders) == 1 + len(STOPS) and all(
+            order["state"] == "canceled" for order in api.placed
+        )
+        if settled and url == PAIRS_URL:
+            raw_step.append(True)
+        if not (raw_step and request.method == "GET" and url == ACCOUNT_URL):
+            return api.dispatch(request)
+        unnumbered = {key: value for key, value in account().items() if key != "account_number"}
+        http.add("GET", str(request.url), json=unnumbered)
+        return api._handle(request)
+
+    monkeypatch.setattr(http, "handle", handle)
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == "skipped, crypto API account number not read"
+    assert ran.raw_posted() == []
+    assert not any(block[0] == f"step: {RAW}" for block in ran.screens)

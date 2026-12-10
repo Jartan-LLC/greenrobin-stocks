@@ -1,14 +1,13 @@
 """Stages 2 to 6 of stock placement: the reads, the tick check, the body and the one POST.
 
-A placement sends, in this order and nothing else: the account listing's pages, one
-instrument GET, one quotes GET, and one POST to ``ORDERS_URL``.
-The tick check runs after the instrument read and before the quote read. Nothing is caught:
-each provider's and the request path's exceptions reach the caller as raised, and a POST
-Robinhood refuses or that fails raises after that one POST. A failure of the POST after it
-was sent, except a 4xx refusal, carries a note that the order may have been placed
-(``post_noting_outcome``). A success reply to the POST is read with ``order_of_reply``: one
-that holds no order with an id raises ``UnexpectedResponseError``, since the order may have
-been placed.
+A placement sends, in this order and nothing else: the account listing's pages, one instrument GET,
+one quotes GET, and one POST to ``ORDERS_URL``. The tick check runs after the instrument read and
+before the quote read. Nothing is caught: each provider's and the request path's exceptions reach
+the caller as raised, and a POST Robinhood refuses or that fails raises after that one POST. The
+POST goes through ``post_noting_outcome``, so a failure of it that ``noting_outcome`` notes carries
+a note that the order may have been placed. A success reply to the POST is read with
+``order_of_reply``: one that holds no order with an id raises ``UnexpectedResponseError``, since the
+order may have been placed.
 
 The tax-lot sell calls :func:`prepare_order` for the matching sell's body, extends
 it, and sends it with :func:`send_order`.
@@ -110,8 +109,8 @@ def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockO
         The order Robinhood answered with.
 
     Raises:
-        RequestFailedError: Robinhood refused the order or the POST failed. A failure after the
-            POST was sent, other than a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
+        RequestFailedError: Robinhood refused the order or the POST failed. A failure that
+            ``noting_outcome`` notes carries ``_PLACED_OUTCOME`` as its note.
         UnexpectedResponseError: The success reply can't be read as an order with an id.
             Robinhood may have placed the order, and ``body`` holds the reply.
     """

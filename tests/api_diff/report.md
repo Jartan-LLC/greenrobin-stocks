@@ -396,6 +396,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiEstimatedPrice`
 - `Client.get_crypto_api_holdings() -> list[CryptoApiHolding]`
 - `Client.get_crypto_api_order_info(order_id: str) -> CryptoApiOrder`
+- `Client.get_crypto_api_raw(path: str) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
 - `Client.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `Client.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
 - `Client.get_crypto_currency_pairs() -> list[CurrencyPair]`
@@ -528,11 +529,13 @@ Each public method of `Client`, its constructor included.
 - `Client.order_sell_tax_lot(symbol: str, lots: collections.abc.Sequence[collections.abc.Mapping[str, object]], *, limit_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_sell_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, side: str, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
+- `Client.post_crypto_api_raw(path: str, *, json: collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None = None) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
 - `Client.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `Client.refresh_token() -> None`
 - `Client.rename_watchlist(name: str, new_name: str) -> Watchlist | None`
 - `Client.save_crypto_api_keys(*, path: str | os.PathLike[str] | None = None) -> None`
 - `Client.set_crypto_api_keys(api_key: str, private_key: str) -> None`
+- `Client.sign_crypto_api_request(method: str, path: str, *, body: bytes | str = b'') -> dict[str, str]`
 - `Client.stream_quotes(input_symbols: str | collections.abc.Iterable[str]) -> QuoteStream`
 - `Client.transfer_funds_between_accounts(amount: decimal.Decimal | str | int, *, from_account_number: str, to_account_number: str) -> InternalTransfer`
 - `Client.unlink_bank_account(bank_id: str) -> BankAccount | None`
@@ -600,6 +603,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiEstimatedPrice`
 - `async AsyncClient.get_crypto_api_holdings() -> list[CryptoApiHolding]`
 - `async AsyncClient.get_crypto_api_order_info(order_id: str) -> CryptoApiOrder`
+- `async AsyncClient.get_crypto_api_raw(path: str) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
 - `async AsyncClient.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `async AsyncClient.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
 - `async AsyncClient.get_crypto_currency_pairs() -> list[CurrencyPair]`
@@ -732,11 +736,13 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.order_sell_tax_lot(symbol: str, lots: collections.abc.Sequence[collections.abc.Mapping[str, object]], *, limit_price: decimal.Decimal | str | int | None = None, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_sell_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, side: str, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
+- `async AsyncClient.post_crypto_api_raw(path: str, *, json: collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None = None) -> collections.abc.Mapping[str, object] | collections.abc.Sequence[object] | str | int | float | bool | None`
 - `async AsyncClient.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `async AsyncClient.refresh_token() -> None`
 - `async AsyncClient.rename_watchlist(name: str, new_name: str) -> Watchlist | None`
 - `async AsyncClient.save_crypto_api_keys(*, path: str | os.PathLike[str] | None = None) -> None`
 - `async AsyncClient.set_crypto_api_keys(api_key: str, private_key: str) -> None`
+- `async AsyncClient.sign_crypto_api_request(method: str, path: str, *, body: bytes | str = b'') -> dict[str, str]`
 - `async AsyncClient.stream_quotes(input_symbols: str | collections.abc.Iterable[str]) -> AsyncQuoteStream`
 - `async AsyncClient.transfer_funds_between_accounts(amount: decimal.Decimal | str | int, *, from_account_number: str, to_account_number: str) -> InternalTransfer`
 - `async AsyncClient.unlink_bank_account(bank_id: str) -> BankAccount | None`

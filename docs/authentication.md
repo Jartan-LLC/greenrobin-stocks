@@ -449,6 +449,12 @@ orders. Its methods are the ones whose names hold `crypto_api`, such as
 They need no login: each request is signed with an API key and an Ed25519 private key that you
 create. The other crypto methods, such as `order_crypto`, use the login session instead.
 
+For an endpoint the library doesn't wrap, such as v2's orders and prices, `get_crypto_api_raw`
+and `post_crypto_api_raw` send a signed request to any official API path and return the decoded
+JSON, and `sign_crypto_api_request` signs a request you send yourself. `post_crypto_api_raw` can
+place or cancel a real order; there is no sandbox. [Examples](project:#raw-crypto-api-requests)
+shows the GET and the signing method.
+
 Place small orders first; [Limitations](project:limitations.md#the-official-crypto-trading-api)
 says which of these calls are not yet proven.
 

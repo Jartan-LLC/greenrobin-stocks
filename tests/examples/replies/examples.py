@@ -3,13 +3,21 @@
 Task *k* is blocks ``2k - 1`` and ``2k``, which send the same requests. Each registration
 answers the password login's token POST, then its task's requests in order. Every value is
 made up or comes from a scrubbed fixture: the suite's synthetic token answer, the holdings and
-stock order tests' fixtures, a made-up order id and a made-up refusal reason.
+stock order tests' fixtures, a made-up order id and a made-up refusal reason. The official Crypto
+Trading API's tasks log in to nothing: each writes the fake keys from
+``tests/crypto_trading_api/support.py`` where ``load_crypto_api_keys()`` reads by default, under
+the test's home, then answers its signed GETs.
 """
 
+import json
 from collections.abc import Callable, Mapping
+from pathlib import Path
 
+from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.accounts.holdings import support as holdings
 from tests.conftest import HttpMock
+from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
 from tests.sessions.support import TOKEN_URL, token_answer
 from tests.stock_orders.cancels.support import ORDERS_URL, cancel_answer, cancel_url
 from tests.stock_orders.placement.support import (
@@ -24,6 +32,8 @@ from tests.stock_orders.placement.support import (
 SYMBOL = "AAPL"
 ORDER_ID = "00000000-0000-4000-8000-000000000001"
 REFUSAL = {"detail": "Made-up reason: not enough buying power."}
+PAIRS_URL = OFFICIAL_HOST + "/api/v2/crypto/trading/trading_pairs/"
+BID_ASK_URL = OFFICIAL_HOST + "/api/v2/crypto/marketdata/best_bid_ask/"
 
 
 def answer_login(http: HttpMock) -> None:
@@ -80,6 +90,35 @@ def answer_refusal(http: HttpMock) -> None:
     answer_post(http, status=400, json=REFUSAL)
 
 
+def write_fake_keys() -> None:
+    """Write the fake keys where ``load_crypto_api_keys()`` reads by default."""
+    path = Path.home() / ".tokens" / "robinhood.crypto-api-keys.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    keys = {
+        "format": KEY_FILE_FORMAT,
+        "version": KEY_FILE_VERSION,
+        "api_key": FAKE_API_KEY,
+        "private_key": FAKE_PRIVATE_KEY,
+    }
+    path.write_text(json.dumps(keys), encoding="utf-8")
+
+
+def answer_raw_pages(http: HttpMock) -> None:
+    """Answer ``get_crypto_api_raw`` on v2's trading pairs: two pages, the first linking on."""
+    write_fake_keys()
+    later = f"{PAIRS_URL}?cursor=c2"
+    first = {"results": [{"symbol": "BTC-USD", "status": "tradable"}], "next": later}
+    http.get(PAIRS_URL, query={}, json=first)
+    http.get(later, json={"results": [{"symbol": "ETH-USD", "status": "tradable"}], "next": None})
+
+
+def answer_signed_send(http: HttpMock) -> None:
+    """Answer the signed GET of v2's best bid and ask that the caller's own client sends."""
+    write_fake_keys()
+    answer = {"results": [{"symbol": "BTC-USD", "bid_inclusive_of_sell_spread": "60000.00"}]}
+    http.get(BID_ASK_URL, query={"symbol": "BTC-USD"}, json=answer)
+
+
 TASKS: tuple[Callable[[HttpMock], None], ...] = (
     answer_holdings,
     answer_quotes,
@@ -87,6 +126,8 @@ TASKS: tuple[Callable[[HttpMock], None], ...] = (
     answer_lookup,
     answer_cancel,
     answer_refusal,
+    answer_raw_pages,
+    answer_signed_send,
 )
 
 REPLIES: Mapping[int, Callable[[HttpMock], None]] = {

@@ -21,20 +21,21 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._crypto_trading_api.signed import (
-    OFFICIAL_HOST,
-    signed_exchange,
-    signed_pages,
-)
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._request import JSONValue, install_session_hook
 from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
-    FAKE_PRIVATE_KEY,
     FAKE_VERIFY_KEY,
+    KNOWN_BODY,
+    KNOWN_MESSAGE,
+    KNOWN_SIGNATURE,
     assert_signed,
+    keyed,
+    pages,
+    send,
 )
 from tests.harness import HarnessRun
 from tests.request.support import RecordingHook
@@ -54,19 +55,6 @@ REFUSED_TEXT = "An API credential matching the passed in api key was not found."
 REFUSED_JSON: dict[str, JSONValue] = {"type": "client_error", "errors": [{"detail": "refused"}]}
 PHRASE = "Robinhood refused the API key or the signature"
 DETAIL = "check the keys and the machine's clock: the signature carries a timestamp"
-
-
-def keyed(client: Client) -> Client:
-    client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
-    return client
-
-
-def send(client: Client, method: Method, path: str, **parts: object) -> JSONValue | None:
-    return client._run(signed_exchange(client._state, method, path, **parts)).value  # pyright: ignore[reportArgumentType]
-
-
-def pages(client: Client, path: str, **parts: object) -> list[JSONValue]:
-    return client._run(signed_pages(client._state, path, **parts))  # pyright: ignore[reportArgumentType]
 
 
 # The host and the exact signed headers
@@ -115,21 +103,6 @@ def test_a_json_body_is_signed_as_the_bytes_sent(
 
 # One signature against a recorded answer, so a formula changed in the signer and in
 # ``assert_signed`` alike still fails
-
-# The message as the official API's docs define it: the API key, the timestamp, the path with
-# its query, the method and the body, joined with no separator.
-KNOWN_BODY = b'{"symbol":"BTC-USD","side":"buy","quantity":"0.0001"}'
-KNOWN_MESSAGE = (
-    b"rh-api-00000000-0000-0000-0000-000000000000"
-    b"1700000000"
-    b"/api/v1/crypto/trading/orders/?limit=2"
-    b"POST" + KNOWN_BODY
-)
-# Signed once over KNOWN_MESSAGE with the fake seed, apart from the library; Ed25519 signing
-# is deterministic, so the same key and message always give this signature.
-KNOWN_SIGNATURE = (
-    "/skayIK6JT0bLnTdwc/mhPYNxr+qgqbbGCs+NElBBSAf64XPxHvHtKQfYwAXeZ9WuKVK3dvKx+78W22KL7pSBA=="
-)
 
 
 def test_a_signature_matches_the_one_recorded_for_a_fixed_request(

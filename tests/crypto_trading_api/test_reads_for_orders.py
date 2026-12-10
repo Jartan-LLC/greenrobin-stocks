@@ -28,7 +28,7 @@ from greenrobin_stocks._crypto_trading_api.reads import (
     _account,
     trading_pairs_for_normalized_symbols,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
 
