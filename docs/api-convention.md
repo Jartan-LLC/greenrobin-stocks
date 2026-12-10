@@ -491,9 +491,10 @@ Robinhood has acted.
     bank transfers before trying again." A transfer between accounts carries "The transfer may have
     been made: read get_unified_transfers() before trying again." A POST sent with
     `post_crypto_api_raw` carries "Robinhood may have acted on this request: before sending it
-    again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders();
-    whether that listing shows an order placed through v2 is unchecked live, as the Limitations
-    page says, so look in the Robinhood app too." Each of these POSTs, and the one that unlinks a
+    again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders(),
+    or a cancelled order's state through get_crypto_api_order_info(); whether those reads see an
+    order placed through v2 is unchecked live, as the Limitations page says, so look in the
+    Robinhood app too." Each of these POSTs, and the one that unlinks a
     bank account, carries its note on a 408 or 409 too, since such an answer may come to a request
     Robinhood took; any other 4xx refusal and a POST never sent carry no note.
   - `transfer_funds_between_accounts`' docstring and the error guide say which of its

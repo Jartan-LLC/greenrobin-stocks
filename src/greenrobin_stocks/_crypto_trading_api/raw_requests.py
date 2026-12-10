@@ -18,9 +18,9 @@ from greenrobin_stocks._request import JSONValue
 
 _RAW_POST_OUTCOME = (
     "Robinhood may have acted on this request: before sending it again, look for what it did, such "
-    "as an order's client_order_id in get_all_crypto_api_orders(); whether that listing shows an "
-    "order placed through v2 is unchecked live, as the Limitations page says, so look in the "
-    "Robinhood app too"
+    "as an order's client_order_id in get_all_crypto_api_orders(), or a cancelled order's state "
+    "through get_crypto_api_order_info(); whether those reads see an order placed through v2 is "
+    "unchecked live, as the Limitations page says, so look in the Robinhood app too"
 )
 
 

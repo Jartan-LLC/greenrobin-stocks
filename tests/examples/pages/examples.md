@@ -282,7 +282,10 @@ asyncio.run(main())
 `sign_crypto_api_request` returns the `x-api-key`, `x-timestamp` and `x-signature` headers for a
 request your own HTTP client sends. Build the request first, then sign the method, raw path and body
 it will send: an HTTP client may re-encode a path, and the signature covers it byte for byte. Send
-it within 30 seconds, and don't log the headers, which hold your API key.
+it within 30 seconds, and don't log the headers, which hold your API key. A POST you sign and send
+can place or cancel a real order, and the library sees none of its failure: send it once, and after
+any failure look for what it did before sending it again, as
+[`post_crypto_api_raw`](project:#greenrobin_stocks.Client.post_crypto_api_raw) says.
 
 ```python
 import httpx2

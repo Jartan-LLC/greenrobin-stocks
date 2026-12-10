@@ -86,13 +86,15 @@ instead.
 
 A POST sent with [`post_crypto_api_raw`](project:#greenrobin_stocks.Client.post_crypto_api_raw)
 fails with the kinds above, never a `CryptoApiOrderSentError`, so `except CryptoApiOrderSentError`
-doesn't catch it, and it carries no `client_order_id`. After any failure, a 4xx included, look for
-what the POST did before sending it again, as the method's reference says for an order and for a
-cancel. A failure after it may have reached Robinhood carries the note "Robinhood may have acted on
-this request: before sending it again, look for what it did, such as an order's client_order_id in
-get_all_crypto_api_orders(); whether that listing shows an order placed through v2 is unchecked
-live, as the Limitations page says, so look in the Robinhood app too.", a 408 or 409 included; any
-other 4xx, 401 and 429 included, carries none.
+doesn't catch it, and it carries no `client_order_id`. Unlike the refused order above, a 4xx
+answer to it doesn't show that nothing was done: what such a 4xx means is unchecked live, as the
+Limitations page says. So after any failure, a 4xx included, look for what the POST did before
+sending it again, as the method's reference says for an order and for a cancel. A failure after it may have
+reached Robinhood carries the note "Robinhood may have acted on this request: before sending it
+again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders(), or
+a cancelled order's state through get_crypto_api_order_info(); whether those reads see an order
+placed through v2 is unchecked live, as the Limitations page says, so look in the Robinhood app
+too.", a 408 or 409 included; any other 4xx, 401 and 429 included, carries none.
 
 ## The base exception
 
