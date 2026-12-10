@@ -15,6 +15,7 @@ from greenrobin_stocks import BankTransfer, UnifiedTransfer
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import (
+    BANK_DEFAULT_PREFIX,
     CONFIRMATION_DECLINED,
     CONFIRMATION_PROMPT,
     TRANSFERS_PREFIX,
@@ -103,6 +104,43 @@ def test_a_gate_account_named_by_flag_is_shown_so(
     ran = start(final_gate_setup, final_gate_scenario, account_number=GATE.number)
 
     assert ran.confirmation[0] == "gate account: margin, option_level_3, {id}, named by --account"
+
+
+def test_a_gate_account_other_than_the_default_names_the_default_the_bank_transfers_also_use(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    other = FINAL_GATE_ACCOUNTS[0]
+
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        account_number=other.number,
+        selection=WITH_TRANSFERS,
+    )
+
+    assert (
+        f"{BANK_DEFAULT_PREFIX}A1 (the listing's default); which account the money moves "
+        "through isn't verified"
+    ) in ran.confirmation
+
+
+def test_a_default_gate_account_says_the_bank_transfers_use_it_and_their_routing_is_unverified(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, selection=WITH_TRANSFERS)
+
+    assert (
+        f"{BANK_DEFAULT_PREFIX}the gate account (the listing's default); which account the money "
+        "moves through isn't verified"
+    ) in ran.confirmation
+
+
+def test_the_screen_has_no_bank_transfers_line_when_the_transfers_dont_run(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, account_number=FINAL_GATE_ACCOUNTS[0].number)
+
+    assert not any(line.startswith(BANK_DEFAULT_PREFIX) for line in ran.confirmation)
 
 
 @pytest.mark.parametrize("answer", ["no", "", " approved"])

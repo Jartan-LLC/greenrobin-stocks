@@ -252,9 +252,11 @@ answers; a method that names one record by its id or URL, such as
 listed account, and `get_all_accounts` the listing itself; a method that moves money between two of
 the login's accounts takes both account numbers, each required and with no default
 (`transfer_funds_between_accounts` takes `from_account_number` and `to_account_number`), so a
-forgotten argument can't move money to or from an account the caller didn't name; the methods of
-product accounts (crypto, the Crypto Trading API, futures, event contracts) take no
-`account_number`.
+forgotten argument can't move money to or from an account the caller didn't name; the bank deposit
+and withdrawal (`deposit_funds_to_robinhood_account`, `withdraw_funds_to_bank_account`) take
+`account_number` but accept only the default account's number, and raise `ValueError` for any
+other before the transfer is sent; the methods of product accounts (crypto, the Crypto Trading API,
+futures, event contracts) take no `account_number`.
 
 A crypto, futures or event-contract method, other than a Crypto Trading API method, acts on the
 login's one account of that product and raises `MultipleProductAccountsError` when Robinhood lists

@@ -32,6 +32,7 @@ NO_OPTIONS_LEVEL: Final = "no options level"
 """What the account line shows for a gate account whose record gives no options level."""
 TRANSFERS_PREFIX: Final = "today's $1 transfers: "
 INTERNAL_TO_PREFIX: Final = "$1 internal transfer to: "
+BANK_DEFAULT_PREFIX: Final = "$1 bank transfers in: "
 
 _DOLLAR: Final = Decimal(1)
 _UNKNOWN: Final = "unknown"
@@ -56,6 +57,8 @@ class Confirmation:
         transfers: The transfers line's text after its prefix, or ``None`` for no line.
         internal_to: The internal transfer line's text after its prefix, or ``None`` for no
             line.
+        bank_default: The line's text, after its prefix, naming the default account the $1
+            bank transfers move money in, or ``None`` for no line.
     """
 
     account: GateAccount
@@ -66,6 +69,7 @@ class Confirmation:
     picks: Sequence[Pick]
     transfers: str | None
     internal_to: str | None = None
+    bank_default: str | None = None
 
 
 def confirmation_screen(confirmation: Confirmation) -> list[str]:
@@ -94,6 +98,8 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
         lines.append(f"left out by --only: {left_out}")
     if confirmation.internal_to is not None:
         lines.append(INTERNAL_TO_PREFIX + confirmation.internal_to)
+    if confirmation.bank_default is not None:
+        lines.append(BANK_DEFAULT_PREFIX + confirmation.bank_default)
     if confirmation.transfers is not None:
         lines.append(TRANSFERS_PREFIX + confirmation.transfers)
     masked = [mask_account(line, confirmation.account) for line in lines]

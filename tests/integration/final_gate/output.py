@@ -78,6 +78,8 @@ HELD: Final = Outcome("held", Ran.SKIPPED)
 PARKED: Final = Outcome("parked", Ran.RULED_OUT)
 DECLINED: Final = Outcome("declined", Ran.DECLINED)
 NOT_SENT: Final = "not sent, interrupted before its approval"
+RAISED_BEFORE_SENDING: Final = "raised before sending"
+"""A check's answer when the library refused the call before building any request."""
 
 APPROVAL_PROMPT: Final = "type approve to send it; anything else declines it"
 CANCEL_NOTE: Final = "it is cancelled at once after it rests"

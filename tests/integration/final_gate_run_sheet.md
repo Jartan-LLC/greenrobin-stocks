@@ -6,8 +6,10 @@ answer, and what to do after a stop. The last three sections cover two live-test
 
 The tool places real orders on the owner's Robinhood account and moves real money: run it only
 with the owner present. Each order, each watchlist write, the deposit and the withdrawal show
-their exact request on an approval screen first, the $1 internal transfer shows each of its two
-requests on a screen of its own, and the refresh after a real 401 shows the call it makes.
+their exact request on an approval screen first (a deposit or withdrawal the library is
+expected to refuse shows its call instead, as the no crypto account check does), the $1
+internal transfer shows each of its two requests on a screen of its own, and the refresh after
+a real 401 shows the call it makes.
 Nothing is sent until the owner types `approve`; any other answer declines that step.
 `make check`, `make test` and `make test-integration` never run the tool.
 
@@ -30,14 +32,29 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
    and the live tests' official Crypto Trading API cases check only that Robinhood refuses
    made-up keys.
 3. Choose the gate account. The deposit and the withdrawal need exactly one linked, verified
-   bank account, and the gate account must be an account other than the one that bank link is
-   linked to: pass that other account with `--account`. Only then does a transfer prove that
-   `account_id` routes the money; with the link's own account, it proves only that Robinhood
-   accepts the form, so the tool skips it. The withdrawal also needs $1 of the gate account's
-   cash both available for withdrawal and settled. The $1 internal transfer needs no bank
-   link. Its gate account, named with `--account`, must be of type `individual` with $1 of
-   settled cash. It sends to the login's default account, which must be of type `individual`,
-   not deactivated and other than the gate account.
+   bank account. The library accepts only the login's default account for a bank deposit or
+   withdrawal and refuses any other before sending, so a run that reaches these steps moves $1
+   into and out of the default account. With another gate account, each step first checks that
+   the library refuses the call naming the gate account, with nothing sent, then sends the
+   money on the default account on a screen of its own; declining a step's refusal check skips
+   that step's screen too, so that step makes no bank transfer. The withdrawal needs $1 of the
+   default account's cash both available for withdrawal and settled. The $1 internal transfer
+   needs no bank link. Its gate account, named with `--account`, must be of type `individual`
+   with $1 of settled cash. It sends to the login's default account, which must be of type
+   `individual`, not deactivated and other than the gate account.
+
+   Before a run that includes the transfers, check where bank transfers land. It isn't verified
+   whether Robinhood moves a bank transfer's money through the default account or through the
+   account the bank link belongs to. The app doesn't show which brokerage account a linked bank
+   account (or the debit card) belongs to, and the link's record that the API sends names none
+   of the listed accounts, so neither confirms it. With a link that belongs to another account,
+   an IRA included, the money may move into or out of that account. In the app's transfer
+   history, confirm that the last bank deposit and withdrawal of a dollar appear under the
+   default (individual) account. If they don't, or any such transfer shows under another
+   account, leave the transfers out with `--only` and tell the operator. If there is no earlier
+   such transfer to check, treat where the money lands as unconfirmed: leave the transfers out
+   with `--only`, unless the owner decides otherwise. Each bank transfer's screen repeats the
+   warning in a fixed line.
 4. Check the account can cover the steps:
    - Each buy needs settled cash that covers the most it can cost, read just before it;
      otherwise it is skipped.
@@ -77,7 +94,9 @@ Nothing is sent until the owner types `approve`; any other answer declines that 
    `SpanNotListedError` when the chart's span list doesn't list `week`, and `PointOrderError`
    when the timestamps don't strictly increase.
 7. On a re-run after a transfer was sent, decline its screen, or leave the transfers out with
-   `--only`. The confirmation screen lists the $1 bank and internal transfers made today.
+   `--only`. With a gate account other than the default, declining a bank transfer's refusal
+   check also skips its `(default account)` row, so that step makes no bank transfer. The
+   confirmation screen lists the $1 bank and internal transfers made today.
    As of December 2026,
    [Robinhood's help article on transfers between accounts](https://robinhood.com/us/en/support/articles/internal-assets-transfer/)
    allows 10 internal transfers a day (`INTERNAL_TRANSFERS_A_DAY`); with none left and a second account to send to, the run stops
@@ -119,6 +138,7 @@ section reads: always
 <role>: <instrument> (<why it is traded>)
 left out by --only: <sections>
 $1 internal transfer to: A<n> (<why that account>)
+$1 bank transfers in: A<n> (the listing's default); which account the money moves through isn't verified
 today's $1 transfers: <direction> <state>, internal <state>, A<n> to A<n>, ...
 type approve to go on; anything else stops the run with nothing sent
 ----- end of confirmation screen -----
@@ -138,6 +158,14 @@ marks `is_default`, when that account isn't the gate account, is of type
 `--account`. Otherwise the line reads `none (<reason>)`: `the gate account isn't individual`
 (the library refuses such a sender), `no single default account`, `the default account is the
 gate account`, `the default account isn't individual` or `the default account is deactivated`.
+
+When the transfers section runs, `$1 bank transfers in:` names the default account, which the
+deposit and the withdrawal move money in: `the gate account (the listing's default)` when the
+gate account is the default, else the default's listing label. It reads
+`none (no single default account)` when Robinhood marks no single default, or
+`none (default account has no number)`. Whatever it names, it ends by saying which account the
+money moves through isn't verified.
+
 The transfers line lists the day's $1 bank transfers by direction and state, then its $1
 internal transfers by state and the two accounts' labels (`unlisted` for an account the listing
 doesn't hold). The day is the New York day the run falls in, counted generously: from 04:00 UTC
@@ -197,8 +225,9 @@ type approve to send it; anything else declines it
   paste of two approvals answers only the screen shown, and the next screen waits for its own.
   A Windows terminal can't drop it, so there the run stops before its first screen; run the
   tool on Linux or macOS.
-- Two steps show a call in place of a request: the refresh after a real 401 names the call it
-  makes, and the no crypto account check shows the order call and
+- Some steps show a call in place of a request: the refresh after a real 401 names the call it
+  makes, and the no crypto account check, and the deposit and the withdrawal with a gate
+  account other than the default, show the call and
   `the library is expected to raise before sending: it builds no request`.
 - Each step's `Safeguard` below says what its screen should show, such as a limit at most half
   the bid. Decline a screen that doesn't match.
@@ -634,82 +663,127 @@ only when no order of the run is still open and every round trip is sold back.
   - Expected answer: `product order: skipped, no product step` when no product module
     exists; per product, `product order (<product>): rested, cancel confirmed`, or
     `skipped, product not enabled` or `skipped, no contract named`.
-- $1 deposit — one $1 deposit into the gate account, through
-  `deposit_funds_to_robinhood_account` with `account_number`.
-  - Purpose: confirms that Robinhood routes the money to the account number sent as
-    `account_id`. It proves that only with the gate account
-    [Before you start](#before-you-start) requires.
+- $1 deposit — one $1 deposit into the default account, through
+  `deposit_funds_to_robinhood_account` with `account_number`. With a gate account other than the
+  default, the step first checks that the library refuses a deposit naming the gate account,
+  then makes the $1 deposit on a row of its own, `$1 deposit (default account)`.
+  - Purpose: confirms that a deposit naming the default account is recorded against it, and,
+    with a gate account other than the default, that the library refuses a deposit naming that
+    account before anything is sent.
   - Safeguard:
-    - The screen shows the POST as it will be sent, with the account number as `{id}`.
-    - It is sent only on the typed approval, and once. The tool never resends it, after a 401
-      either: the gate refuses the resend the library would make, and the step then reads
+    - Before the run: the transfer-history check in [Before you start](#before-you-start) item
+      3. Without it, leave the transfers out with `--only`.
+    - It needs exactly one linked, verified bank account; otherwise the step is skipped, and so
+      is the default account's row.
+    - The refusal check: the call runs with the gate refusing every request but a read; the
+      screen shows the call, with the gate account's number as `{id}`, not a request. Declining
+      it skips the default account's row: no deposit is made.
+    - The deposit: the screen shows the POST as it will be sent, with the number of the account
+      it goes into as `{id}`; on the default account's row that is the default, and the gate
+      account shows as its label, such as `{A1}`. It is sent only on the typed approval, and
+      once. The tool never resends it, after a 401 either: the gate refuses the resend the
+      library would make, and the step then reads
       `unconfirmed, Refused, no status; check the app's history`, as any send that may have
       been taken does. The withdrawal reads the same after a 401, and the internal transfer
-      `unconfirmed, Refused; check the app's history`.
-    - The money goes into the gate account. The library refuses an IRA.
-    - It needs exactly one linked, verified bank account, linked to an account other than the
-      gate account; otherwise it is skipped.
+      `unconfirmed, Refused; check the app's history`. The library refuses an IRA. The screen
+      ends with a fixed line saying which account a bank transfer moves money through isn't
+      verified, and to check the app's transfer history first, as
+      [Before you start](#before-you-start) says.
   - Session: any.
-  - Expected answer: `$1 deposit: sent, account matches`. Otherwise, each `sent` or
-    `unconfirmed` line below ends with `; check the app's history`:
-    - `sent, account differs` or `sent, account not shown`: that form isn't confirmed.
+  - What `sent, account matches` proves: Robinhood's record of the transfer names the default
+    account. It doesn't show which account the money moved through: whether Robinhood uses the
+    default account or the account the bank link belongs to isn't verified, and with a link that
+    belongs to another account, an IRA included, the money may move into or out of that account.
+    Check in the app which account it moved in ([After a stop](#after-a-stop)).
+  - Expected answer: with the default gate account, `$1 deposit: sent, account matches`; with
+    another, `$1 deposit: raised before sending`, then
+    `$1 deposit (default account): sent, account matches`. Otherwise, on the deposit's line,
+    each `sent` or `unconfirmed` line below ends with `; check the app's history`:
+    - `sent, account differs`: Robinhood recorded the deposit against another account. The run
+      stops at once with `stopped at <step>: deposited into another account`, so no further
+      money step is offered. Tell the owner.
+    - `sent, account not shown`: that form isn't confirmed.
     - `sent, no record`, or any `rejected` or `unconfirmed` line: the transfer may have been
       made. Read the bank transfers in the app before any new transfer
       ([After a stop](#after-a-stop)).
     - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx
-      refusal, any but a 408 or 409. A refusal doesn't show which account Robinhood routes
-      the money to, so a `rejected` deposit doesn't count as run.
+      refusal, any but a 408 or 409. A refusal doesn't show which account Robinhood records
+      the money against, so a `rejected` deposit doesn't count as run.
     - `unconfirmed, <exception type>, status <n>` (`no status` when Robinhood didn't answer),
       and the reason line when Robinhood sent one: any other failure, such as a 5xx answer, a
       408 or 409 (either may answer a request Robinhood took), a timeout, a broken connection
       or an answer the tool can't read. An `unconfirmed` deposit doesn't count as run either.
     - The run goes on after a `rejected` or `unconfirmed` deposit, but a pass leaves the
       passing tag in place.
-    - `skipped, not sent, <exception type>, no status`: the call failed before its approval, or
-      the library's error shows the send never reached Robinhood, so nothing was sent.
+    - `skipped, not sent, <exception type>, no status`: the call failed before its approval,
+      such as the library's refusal of a default account that is an IRA or whose type
+      Robinhood didn't send (`ValueError`), or the library's error shows the send never reached
+      Robinhood, so nothing was sent.
     - No line, and the setup command: the session couldn't be renewed at the deposit's own
       request. Robinhood refused it with a 401 or never got it, so nothing moved, and the stop
       doesn't list it under `money may have moved`.
     - `skipped, no single linked bank account` or `skipped, linked bank accounts not read`:
       no usable link.
-    - `skipped, bank link is linked to the gate account`: the run's account is the link's
-      own, which [Before you start](#before-you-start) rules out.
-    - `skipped, bank link's account not shown`: Robinhood didn't say which account the link is
-      linked to.
-- $1 withdrawal — one $1 withdrawal from the gate account to the linked bank account, through
-  `withdraw_funds_to_bank_account` with `account_number`, after the deposit.
-  - Purpose: confirms that Robinhood takes the money from the account number sent as
-    `account_id`. It proves that only with the gate account
-    [Before you start](#before-you-start) requires.
+
+    On the refusal check's line:
+    - `rejected, <exception type>, ...` and `stopped at $1 deposit: <exception type>, ...` mean
+      the check failed before any transfer could be sent, for example a failed listing read, or
+      a gate account that is an IRA. Nothing was sent.
+    - `answered instead of raising`, then
+      `stopped at $1 deposit: library answered a transfer naming another account`: the library
+      returned where it should have raised. Nothing was sent, because the gate refused every
+      request but reads. Report it as a library bug.
+    - `$1 deposit: skipped, no single default account`: Robinhood marks no single default, so
+      the library refuses every bank transfer; the check doesn't exercise the rule, and no
+      default-account row follows.
+- $1 withdrawal — one $1 withdrawal from the default account to the linked bank account, through
+  `withdraw_funds_to_bank_account` with `account_number`, after the deposit. With a gate account
+  other than the default, the step first checks that the library refuses a withdrawal naming
+  the gate account, then makes the $1 withdrawal on a row of its own,
+  `$1 withdrawal (default account)`.
+  - Purpose: confirms that a withdrawal naming the default account is recorded against it,
+    and, with a gate account other than the default, that the library refuses a withdrawal
+    naming that account before anything is sent.
   - Safeguard:
-    - The deposit's bank-link checks: exactly one linked, verified bank account, linked to an
-      account other than the gate account; otherwise it is skipped.
-    - The gate account's cash available for withdrawal and its settled cash (cash less funds
-      not yet settled) must each cover $1; otherwise it is skipped.
-    - The screen shows the POST as it will be sent, with the account number as `{id}`. It is
+    - Before the run: the transfer-history check in [Before you start](#before-you-start) item
+      3, as for the deposit.
+    - The deposit's bank-link check: exactly one linked, verified bank account; otherwise the
+      step and the default account's row are skipped.
+    - The refusal check: as the deposit's, and it reads no cash.
+    - The withdrawal: the default account's cash available for withdrawal and its settled cash
+      (cash less funds not yet settled) must each cover $1; otherwise it is skipped. The screen
+      shows the POST as it will be sent, as the deposit's does, with the same fixed line. It is
       sent only on the typed approval, and once. The tool never resends it, after a 401 either.
-    - Afterwards the tool reads the bank transfers and finds the withdrawal's record by its id.
+      Afterwards the tool reads the bank transfers and finds the withdrawal's record by its id.
   - Session: any.
-  - Expected answer: `$1 withdrawal: sent, account matches`, the record naming the gate
-    account. Otherwise, each `sent` or `unconfirmed` line below ends with `; check the app's
+  - What `sent, account matches` proves: as for the deposit, only that the record names the
+    default account, not which account the money moved through.
+  - Expected answer: with the default gate account, `$1 withdrawal: sent, account matches`, the
+    record naming the default account; with another, `$1 withdrawal: raised before sending`,
+    then `$1 withdrawal (default account): sent, account matches`. Otherwise, on the
+    withdrawal's line, each `sent` or `unconfirmed` line below ends with `; check the app's
     history`:
-    - `sent, account differs`: the money left another account. The run stops at once with
-      `stopped at $1 withdrawal: withdrawn from another account`.
+    - `sent, account differs`: Robinhood recorded the withdrawal against another account. The run
+      stops at once with `stopped at <step>: withdrawn from another account`.
     - `sent, account not shown`, `sent, not found when read back` or `sent, not read back,
       <exception type>, status <n>`: the step and the run fail, since which account the money
       left isn't shown.
     - `sent, not read back, FullLoginRequiredError, no status; check the app's history`: the
       stored session couldn't be renewed after the withdrawal was sent. The run stops at once
-      with the setup command to run and `money may have moved: $1 withdrawal`; read the bank
+      with the setup command to run and `money may have moved: <step>`; read the bank
       transfers in the app before a re-run.
     - `sent, no record`, or any `rejected` or `unconfirmed` line, worded as the deposit's are:
       the transfer may have been made ([After a stop](#after-a-stop)). A `rejected` or
-      `unconfirmed` withdrawal doesn't count as run either.
+      `unconfirmed` withdrawal doesn't count as run either. `skipped, not sent, <exception
+      type>, no status` means what it does for the deposit: nothing was sent.
     - Skipped as the deposit is without a usable link, and with
       `skipped, cash available for withdrawal short of $1` or
       `skipped, withdrawable cash not read`.
     - No line, and the setup command, as the deposit's: the session couldn't be renewed at the
       withdrawal's own request, so nothing moved.
+
+    On the refusal check's line, the lines the deposit's check gives, with `$1 withdrawal` in
+    place of `$1 deposit`, mean what they do for the deposit.
 - $1 internal transfer — one $1 transfer from the gate account to a second account of the
   login through `transfer_funds_between_accounts`, after the withdrawal.
   - Purpose: confirms that Robinhood moves cash between two of the login's accounts, from
@@ -961,14 +1035,24 @@ safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
    - `still open: watchlist create` (and `watchlist duplicate create`) names a temporary list,
      not an order: delete each list named `final gate check <time>`, or that name followed by
      `renamed`.
-2. After any deposit or withdrawal line other than `sent, account matches`, `declined` or a
-   skip, read the bank transfers in the app before any new transfer: the transfer may have
-   been made. After any internal transfer line other than `sent, read back, state completed`,
-   `declined` or a skip, `declined after pre_create` included, read the app's transfer history
-   the same way. A stop line followed by `money may have moved: <steps>` names transfers you
-   approved whose step line never came, such as after a Ctrl-C: read their histories too.
+2. Before any new transfer, read the app's transfer history after every transfer line except
+   these:
+   - A deposit or withdrawal line `raised before sending`, `declined` or a skip: nothing was
+     sent.
+   - A `rejected` or an `answered instead of raising` line on a refusal check's row, and the stop
+     after it: nothing was sent. That row is the one without `(default account)` in its name, on
+     a gate account other than the default.
+   - An internal transfer line `sent, read back, state completed`, `declined` or a skip.
+     `declined after pre_create` is not one of these.
+
+   After any other transfer line the transfer may have been made. After `sent, account matches`,
+   also check in the app which account the money moved in: the line shows only that Robinhood's
+   record names the account, not which account the money moved through. A stop line followed by
+   `money may have moved: <steps>` names transfers you approved whose step line never came, such
+   as after a Ctrl-C: read their histories too.
 3. Re-run only once everything is unwound. On a re-run after a transfer was sent, decline its
-   screen or leave the transfers out with `--only`.
+   screen or leave the transfers out with `--only`. For a bank transfer on a gate account other
+   than the default, declining its refusal check skips its `(default account)` row too.
 
 ### What the tool prints
 
@@ -1043,8 +1127,9 @@ by its flag.
 - `--crypto-pair`: the crypto pair's asset code.
 - `--account`: the gate account's number. Without it the gate account is the one the account
   listing marks as default. Every read and order that takes an account number names the gate
-  account, and the deposit goes into it. The internal transfer also names its second account,
-  shown as its label, `{A<n>}`.
+  account. The bank deposit and withdrawal move money only in the default account; with another
+  gate account each first checks that the library refuses it. The internal transfer also names
+  its second account, shown as its label, `{A<n>}`.
 - `--only SECTION`: run only this section's steps, whatever changed; repeat it per section.
   The sections are `stock-orders`, `option-orders`, `crypto`, `crypto-trading-api`,
   `transfers`, `products`, `session`, `watchlists` and `reads`; the read-only checks run either

@@ -7,11 +7,13 @@ sends nothing. Neither routine logs or remembers anything. Each sends its POST t
 the account listing before every transfer.
 """
 
+from collections.abc import Sequence
 from http import HTTPStatus
 from typing import Literal, TypeVar
 from uuid import uuid4
 
 from greenrobin_stocks._accounts import (
+    DefaultAccountError,
     check_account_number,
     default_entry,
     entry_number,
@@ -31,7 +33,7 @@ from greenrobin_stocks._banking._bank_records import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import RequestFailedError, UnexpectedResponseError
+from greenrobin_stocks._request import JSONValue, RequestFailedError, UnexpectedResponseError
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.redaction import redacted_url
@@ -53,22 +55,30 @@ UNTYPED_MESSAGE = (
     "so it can't be shown not to be an IRA"
 )
 DEFAULT_IRA_MESSAGE = (
-    "the default account is an IRA: transfers into or out of an IRA aren't supported; "
-    "pass account_number to name another"
+    "the default account is an IRA: transfers into or out of an IRA aren't supported, and a "
+    "bank deposit or withdrawal can only use the default account"
 )
 DEFAULT_UNTYPED_MESSAGE = (
     "Robinhood didn't send the default account's type, so it can't be shown not to be an "
-    "IRA; pass account_number to name another"
+    "IRA; a bank deposit or withdrawal can only use the default account"
+)
+NOT_DEFAULT_MESSAGE = (
+    "account_number names an account other than the default, and a bank deposit or "
+    "withdrawal can only use the default account"
+)
+DEFAULT_NOTE = (
+    "A bank deposit or withdrawal can only use the default account, so none can be made "
+    "until the listing has a single default account, whatever account_number is passed."
 )
 
 
 def check_transfer_account(state: ClientState, account_number: str | None) -> Routine[str]:
-    """Return the number to send, once a fresh read of the listing shows the account isn't an IRA.
+    """Return the default's number, once a fresh read of the listing shows it isn't an IRA.
 
     Without ``account_number`` the account is the default; with it, every listed entry
-    holding the number, matched as ``listed_entries`` matches. Each of those entries must
-    have a type that isn't an IRA; an untyped account can't be shown not to be one. Only
-    those entries are built.
+    holding the number, matched as ``listed_entries`` matches, and the number must name the
+    default. Each of those entries must have a type that isn't an IRA; an untyped account
+    can't be shown not to be one. Only those entries are built.
 
     Args:
         state: The client's state.
@@ -79,25 +89,75 @@ def check_transfer_account(state: ClientState, account_number: str | None) -> Ro
         The account's number in the listing's spelling.
 
     Raises:
-        DefaultAccountError: Without ``account_number``, the listing gives no single default.
+        DefaultAccountError: The listing gives no single default; it carries
+            ``DEFAULT_NOTE``. Given ``account_number``, only once the number has passed the
+            ``ValueError`` checks for an unlisted number, a letter-case match, an IRA and an
+            untyped account, which run first.
         ValueError: The number isn't listed, or matches two listed spellings only when letter
-            case is ignored, or the account is an IRA or of no type.
-        UnreadableFieldError: A listed entry isn't an object, or, without ``account_number``,
-            has an ``is_default`` that can't be read, or, given it, has an ``account_number``
-            that isn't a string; or the default has no number or one that isn't ASCII letters
-            and digits; or a chosen entry holds a value its model can't read.
+            case is ignored, or the account is an IRA or of no type, or the number names an
+            account other than the default.
+        UnreadableFieldError: A listed entry isn't an object, or, with several listed, has an
+            ``is_default`` that can't be read, or, given ``account_number``, has an
+            ``account_number`` that isn't a string; or the default has no number or one that
+            isn't ASCII letters and digits; or a chosen entry holds a value its model can't
+            read.
         UnexpectedResponseError: A page of the listing isn't a page of results, or links off
             Robinhood's hosts.
     """
     entries = yield from list_account_entries(state)
     if account_number is None:
-        chosen = (default_entry(entries),)
-        ira_message, untyped_message = DEFAULT_IRA_MESSAGE, DEFAULT_UNTYPED_MESSAGE
-    else:
-        chosen = listed_entries(entries, account_number)
-        ira_message, untyped_message = IRA_MESSAGE, UNTYPED_MESSAGE
-    refuse_ira(chosen, ira_message=ira_message, untyped_message=untyped_message)
+        default = transfer_default(entries)
+        refuse_ira(
+            (default,), ira_message=DEFAULT_IRA_MESSAGE, untyped_message=DEFAULT_UNTYPED_MESSAGE
+        )
+        return entry_number(default)
+    chosen = listed_entries(entries, account_number)
+    refuse_ira(chosen, ira_message=IRA_MESSAGE, untyped_message=UNTYPED_MESSAGE)
+    refuse_other_than_default(entries, chosen)
     return entry_number(chosen[0])
+
+
+def transfer_default(entries: Sequence[JSONValue]) -> JSONValue:
+    """Return the default's entry as ``default_entry`` does, for a bank transfer.
+
+    Args:
+        entries: Every entry of the listing, as received.
+
+    Returns:
+        The default's entry, unchanged and unbuilt.
+
+    Raises:
+        DefaultAccountError: The listing gives no single default; it carries
+            ``DEFAULT_NOTE``, since passing ``account_number`` doesn't help here.
+        UnreadableFieldError: As ``default_entry`` raises it.
+    """
+    try:
+        return default_entry(entries)
+    except DefaultAccountError as error:
+        error.add_note(DEFAULT_NOTE)
+        raise
+
+
+def refuse_other_than_default(entries: Sequence[JSONValue], chosen: Sequence[JSONValue]) -> None:
+    """Refuse a given number unless its entries hold the default's, as ``default_entry`` gives it.
+
+    Robinhood recorded every live bank transfer checked up to 2026-12-08 against the default
+    account, whichever account it named (the limitations page gives the evidence), so only the
+    default can be named.
+
+    Args:
+        entries: Every entry of the listing, as received.
+        chosen: The entries holding the given number, as ``listed_entries`` returns them.
+
+    Raises:
+        DefaultAccountError: As ``transfer_default`` raises it.
+        ValueError: ``chosen`` doesn't hold the default's entry.
+        UnreadableFieldError: With several listed, an entry isn't a JSON object, or its
+            ``is_default`` isn't a boolean, null or ``""``.
+    """
+    default = transfer_default(entries)
+    if not any(entry is default for entry in chosen):
+        raise ValueError(NOT_DEFAULT_MESSAGE)
 
 
 def transfer(
@@ -115,9 +175,9 @@ def transfer(
         ach_relationship: A linked bank account's URL.
         amount: The amount, a ``Decimal``, ``str`` or ``int``.
         direction: ``deposit`` or ``withdraw``.
-        account_number: The brokerage account's number, or ``None`` for the default account;
-            the account's number is sent as ``account_id`` once the listing shows it isn't
-            an IRA.
+        account_number: The brokerage account's number, which must name the default
+            account, or ``None`` for the default account; the default's number is sent as
+            ``account_id`` once the listing shows it isn't an IRA.
 
     Returns:
         The transfer, or ``None`` when Robinhood sends no record.
@@ -147,8 +207,6 @@ def transfer(
         "ach_relationship": relationship,
         "ref_id": str(uuid4()),
     }
-    # It isn't confirmed that Robinhood reads account_id; the deposit and withdrawal
-    # docstrings say what happens if it doesn't.
     form["account_id"] = yield from check_transfer_account(state, number)
     answer = yield from post(state, TRANSFERS_URL, form, outcome=TRANSFER_OUTCOME)
     return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)

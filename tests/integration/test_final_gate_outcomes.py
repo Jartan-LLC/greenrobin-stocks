@@ -26,6 +26,7 @@ from tests.integration.final_gate.steps import (
     STEPS,
     GateSection,
 )
+from tests.integration.final_gate.transfer_section import DEFAULT_ROW
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_QUOTE,
@@ -64,7 +65,7 @@ from tests.sessions.renewal_support import refresh_answer
 pytestmark = pytest.mark.unit
 
 API = "https://api.robinhood.com"
-APPROVE_ALL = f"{APPROVAL_WORD}\n" * 40
+APPROVE_ALL = f"{APPROVAL_WORD}\n" * 42
 RESTED = "rested, cancel confirmed"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 XSP_ORDERS = (
@@ -270,8 +271,10 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         NO_CRYPTO_ACCOUNT_CHECK.name: "not applicable, crypto account exists",
         "product order": None,
         PRODUCT_LINE: RESTED,
-        "$1 deposit": "sent, account matches",
-        "$1 withdrawal": "sent, account matches",
+        # The gate account isn't the default: each bank transfer's refusal check, then its $1
+        # on the default account
+        "$1 deposit": "raised before sending",
+        "$1 withdrawal": "raised before sending",
         "$1 internal transfer": "sent, read back, state completed",
         "refresh after a real 401": "renewed after the 401, pair rotated, read answered",
         "watchlist create": (
@@ -302,6 +305,9 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
             continue
         assert ran.outcome(step.name) == expected.get(step.name, RESTED), step.name
     assert ran.outcome(PRODUCT_LINE) == RESTED
+    for name in ("$1 deposit", "$1 withdrawal"):
+        assert ran.outcome(f"{name} ({DEFAULT_ROW})") == "sent, account matches"
+        assert ran.screened(f"{name} ({DEFAULT_ROW})")
     screened = [step.name for step in STEPS if ran.screened(step.name)]
     no_screen = {
         ACCOUNT_READS.name,

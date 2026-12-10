@@ -20,17 +20,23 @@ from greenrobin_stocks import (
 from tests.banking.support import watch_logs
 from tests.banking.transfers.listing import (
     DEFAULT_IRA_MESSAGE,
+    DEFAULT_NOTE,
     DEFAULT_UNTYPED_MESSAGE,
     INDIVIDUAL_NUMBER,
+    IRA_MESSAGE,
     LISTING_GET,
+    NOT_DEFAULT_MESSAGE,
+    OTHER_INDIVIDUAL_NUMBER,
     ROTH_NUMBER,
     default_listing,
     entry_of,
     listing_page,
+    marking,
     page,
     register_listing,
     requests_sent,
     transfer_with_account,
+    with_other_individual,
 )
 from tests.banking.transfers.support import (
     RELATIONSHIP_URL,
@@ -39,6 +45,7 @@ from tests.banking.transfers.support import (
     TRANSFERS_URL,
     assert_no_banking_record,
     form,
+    notes,
     transfer,
     transfer_reply,
 )
@@ -47,8 +54,6 @@ from tests.conftest import HttpMock
 pytestmark = pytest.mark.unit
 
 POST = ("POST", TRANSFERS_URL)
-# Synthetic, of the listed numbers' form, and in no captured account.
-OTHER_INDIVIDUAL_NUMBER = "920000004"
 
 
 def without_account(client: Client, name: str, given: bool) -> object:
@@ -105,13 +110,29 @@ def test_the_marked_account_is_sent_not_the_first_listed(client: Client, http: H
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_the_only_listed_account_is_sent_though_it_is_not_marked(
+def test_the_marked_default_is_sent_when_given_though_not_listed_first(
     client: Client, http: HttpMock, name: str
+):
+    marked = {**entry_of("individual"), "account_number": OTHER_INDIVIDUAL_NUMBER}
+    unmarked = {**entry_of("individual"), "is_default": False}
+    register_listing(http, page(unmarked, entry_of("ira_roth"), marked))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    transfer_with_account(client, name, RELATIONSHIP_URL, "100", OTHER_INDIVIDUAL_NUMBER)
+
+    assert requests_sent(http) == [LISTING_GET, POST]
+    assert form(http.calls[1])["account_id"] == OTHER_INDIVIDUAL_NUMBER
+
+
+@pytest.mark.parametrize("number", [None, INDIVIDUAL_NUMBER], ids=["default", "given"])
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_the_only_listed_account_is_sent_though_it_is_not_marked(
+    client: Client, http: HttpMock, name: str, number: str | None
 ):
     register_listing(http, page({**entry_of("individual"), "is_default": False}))
     http.post(TRANSFERS_URL, json=transfer_reply())
 
-    transfer(client, name, RELATIONSHIP_URL, "100")
+    transfer_with_account(client, name, RELATIONSHIP_URL, "100", number)
 
     assert requests_sent(http) == [LISTING_GET, POST]
     assert form(http.calls[1])["account_id"] == INDIVIDUAL_NUMBER
@@ -162,31 +183,36 @@ def test_a_default_with_no_type_is_refused_naming_the_default_and_nothing_is_pos
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_an_ira_default_does_not_stop_a_transfer_naming_another_account(
-    client: Client, http: HttpMock, name: str
+def test_a_transfer_naming_another_account_than_an_ira_default_is_refused(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
 ):
-    listing = default_listing("ira_roth")
-    listing["results"].append(
-        {**entry_of("individual"), "account_number": OTHER_INDIVIDUAL_NUMBER, "is_default": False}
-    )
-    register_listing(http, listing)
+    watch_logs(caplog)
+    register_listing(http, with_other_individual(default_listing("ira_roth")))
     http.post(TRANSFERS_URL, json=transfer_reply())
 
-    transfer_with_account(client, name, RELATIONSHIP_URL, "100", OTHER_INDIVIDUAL_NUMBER)
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
+        transfer_with_account(client, name, RELATIONSHIP_URL, "100", OTHER_INDIVIDUAL_NUMBER)
 
-    assert requests_sent(http) == [LISTING_GET, POST]
-    assert form(http.calls[1])["account_id"] == OTHER_INDIVIDUAL_NUMBER
+    assert raised.value.args == (NOT_DEFAULT_MESSAGE,)
+    assert_raised_after_the_listing(raised.value, http, caplog)
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_an_ira_default_given_by_number_is_refused_as_an_ira(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
+):
+    watch_logs(caplog)
+    register_listing(http, default_listing("ira_roth"))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
+        transfer_with_account(client, name, RELATIONSHIP_URL, "100", INDIVIDUAL_NUMBER)
+
+    assert raised.value.args == (IRA_MESSAGE,)
+    assert_raised_after_the_listing(raised.value, http, caplog)
 
 
 # No single default
-
-
-def marking(*marks: bool) -> dict[str, Any]:
-    """The listing's three accounts, the first ``len(marks)`` marked as given, the rest not."""
-    listing = listing_page()
-    for entry, mark in zip(listing["results"], [*marks, False, False, False], strict=False):
-        entry["is_default"] = mark
-    return listing
 
 
 @pytest.mark.parametrize(
@@ -212,6 +238,7 @@ def test_a_listing_with_no_single_default_raises_and_nothing_is_posted(  # noqa:
         transfer(client, name, RELATIONSHIP_URL, "100")
 
     assert (raised.value.listed, raised.value.marked) == (listed, marked)
+    assert notes(raised.value) == [DEFAULT_NOTE]
     assert_raised_after_the_listing(raised.value, http, caplog)
 
 
@@ -279,7 +306,7 @@ def test_a_default_whose_entry_cannot_be_used_raises_and_nothing_is_posted(  # n
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_another_entrys_unreadable_marker_raises_without_a_number_and_not_with_one(
+def test_another_entrys_unreadable_marker_raises_with_or_without_a_number(
     client: Client, http: HttpMock, name: str
 ):
     listing = listing_page()
@@ -288,12 +315,14 @@ def test_another_entrys_unreadable_marker_raises_without_a_number_and_not_with_o
     register_listing(http, listing)
     http.post(TRANSFERS_URL, json=transfer_reply())
 
-    with pytest.raises(UnreadableFieldError) as raised:
+    with pytest.raises(UnreadableFieldError) as without:
         transfer(client, name, RELATIONSHIP_URL, "100")
-    transfer_with_account(client, name, RELATIONSHIP_URL, "100", INDIVIDUAL_NUMBER)
+    with pytest.raises(UnreadableFieldError) as given:
+        transfer_with_account(client, name, RELATIONSHIP_URL, "100", INDIVIDUAL_NUMBER)
 
-    assert raised.value.args == ("Account.is_default: expected true or false",)
-    assert requests_sent(http) == [LISTING_GET, LISTING_GET, POST]
+    message = ("Account.is_default: expected true or false",)
+    assert (without.value.args, given.value.args) == (message, message)
+    assert requests_sent(http) == [LISTING_GET, LISTING_GET]
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

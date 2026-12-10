@@ -30,6 +30,7 @@ from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
     PARKED,
+    RAISED_BEFORE_SENDING,
     Ending,
     GateAccount,
     OrderCall,
@@ -54,7 +55,6 @@ from tests.integration.final_gate.steps import (
     Step,
 )
 
-RAISED_BEFORE_SENDING: Final = "raised before sending"
 NOT_APPLICABLE: Final = Outcome("not applicable, crypto account exists", Ran.RULED_OUT)
 ACCOUNT_NOT_READ: Final = "crypto account not read"
 NO_CRYPTO_ACCOUNT_ANSWERED: Final = "order answer without a crypto account"

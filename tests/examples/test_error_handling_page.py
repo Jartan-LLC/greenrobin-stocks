@@ -4,7 +4,8 @@ The page's canonical text ships in the sdist under ``tests/examples/pages/``, so
 reads it there. It checks that each exported exception has a heading, so an exception a
 later change exports fails it until that change adds the exception's entry, and that the
 base class each entry names is one of the class's direct bases, so re-parenting a class
-fails it until the page follows.
+fails it until the page follows. It also holds the ``DefaultAccountError`` entry to the bank
+transfers' sentence on which error a given number raises first.
 """
 
 import inspect
@@ -12,6 +13,7 @@ import re
 from pathlib import Path
 
 import greenrobin_stocks
+from tests.banking.transfers.test_transfer_surface import CHECKED_FIRST
 from tests.examples.test_examples import closes, opening_fence
 
 PAGE = Path(__file__).parent / "pages" / "error-handling.md"
@@ -72,3 +74,10 @@ def test_every_entry_names_a_direct_base_of_its_class() -> None:
 
     assert not unstated, f"no 'derives from' on {PAGE.name} for: {', '.join(sorted(unstated))}"
     assert not wrong, f"{PAGE.name} names a base that isn't a direct base: {wrong}"
+
+
+def test_the_default_account_error_entry_says_a_transfers_number_is_checked_first() -> None:
+    entry = PAGE.read_text(encoding="utf-8").split("\n### DefaultAccountError\n", 1)[1]
+    entry = entry.split("\n### ", 1)[0]
+
+    assert CHECKED_FIRST.replace("``", "`") in " ".join(entry.split())

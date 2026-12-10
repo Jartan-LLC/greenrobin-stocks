@@ -1,23 +1,30 @@
 """An account number refused before the transfer is sent.
 
 A number that isn't ASCII letters and digits is refused before any request. A number the
-listing types as an IRA, leaves untyped or doesn't hold, or one that matches two listed
-spellings only when letter case is ignored, is refused after the listing's read, before the
-POST. Every refusal names ``account_number`` and its rule, never the value, logs
-nothing of the slot's own and chains nothing.
+listing types as an IRA, leaves untyped or doesn't hold, one that matches two listed
+spellings only when letter case is ignored, or one that names a listed account other than
+the default, is refused after the listing's read, before the POST. On a listing with no single
+default, each of those but the last still raises ``ValueError``, before ``DefaultAccountError``.
+Every refusal names ``account_number`` and its rule, never the value, logs nothing of the slot's
+own and chains nothing.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, LoginRequiredError
+from greenrobin_stocks import Client, DefaultAccountError, LoginRequiredError
 from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.banking.transfers.listing import (
     CASE_MESSAGE,
+    DEFAULT_NOTE,
     INDIVIDUAL_NUMBER,
     IRA_MESSAGE,
     LISTING_GET,
+    MIXED_NUMBER,
+    NOT_DEFAULT_MESSAGE,
+    OTHER_INDIVIDUAL_NUMBER,
     ROTH_NUMBER,
     TRADITIONAL_NUMBER,
     UNLISTED_MESSAGE,
@@ -25,11 +32,13 @@ from tests.banking.transfers.listing import (
     UNTYPED_MESSAGE,
     entry_of,
     listing_page,
+    marking,
     page,
     register_listing,
     requests_sent,
     transfer_with_account,
     untyped_listing,
+    with_other_individual,
 )
 from tests.banking.transfers.support import (
     PLACES_MESSAGE,
@@ -40,6 +49,7 @@ from tests.banking.transfers.support import (
     TRANSFERS_URL,
     ZERO_MESSAGE,
     assert_no_banking_record,
+    notes,
     transfer_reply,
 )
 from tests.conftest import HttpMock
@@ -241,6 +251,114 @@ def test_a_number_listed_twice_is_refused_when_either_listing_is_not_individual(
     error = refused(client, name, INDIVIDUAL_NUMBER)
 
     assert error.args == (message,)
+    assert_refused_after_the_listing(error, http, caplog)
+
+
+# Only the default account can be named
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_listed_account_other_than_the_default_is_refused_after_the_listing(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
+):
+    watch_logs(caplog)
+    register_listing(http, with_other_individual(listing_page()))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    error = refused(client, name, OTHER_INDIVIDUAL_NUMBER)
+
+    assert error.args == (NOT_DEFAULT_MESSAGE,)
+    assert OTHER_INDIVIDUAL_NUMBER not in str(error)
+    assert_refused_after_the_listing(error, http, caplog)
+
+
+@pytest.mark.parametrize(
+    ("listing", "marked"),
+    [(marking(), 0), (marking(True, True), 2)],
+    ids=["none-marked", "two-marked"],
+)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_given_number_raises_default_account_error_when_the_listing_marks_no_single_default(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    listing: dict[str, Any],
+    marked: int,
+):
+    watch_logs(caplog)
+    register_listing(http, listing)
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    with pytest.raises(DefaultAccountError) as raised:
+        transfer_with_account(client, name, RELATIONSHIP_URL, "100", INDIVIDUAL_NUMBER)
+
+    assert (raised.value.listed, raised.value.marked) == (3, marked)
+    assert notes(raised.value) == [DEFAULT_NOTE]
+    assert_refused_after_the_listing(raised.value, http, caplog)
+
+
+def untype_the_individual(listing: dict[str, Any]) -> None:
+    """Leave the individual entry with no type."""
+    (entry,) = (e for e in listing["results"] if e["account_number"] == INDIVIDUAL_NUMBER)
+    entry["brokerage_account_type"] = None
+
+
+def add_two_spellings(listing: dict[str, Any]) -> None:
+    """Add two unmarked individual entries whose numbers differ only in letter case."""
+    listing["results"] += [
+        {**entry_of("individual"), "account_number": "5RX00001", "is_default": False},
+        {**entry_of("individual"), "account_number": "5rx00001", "is_default": False},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("number", "change", "message"),
+    [
+        (UNLISTED_NUMBER, None, UNLISTED_MESSAGE),
+        (ROTH_NUMBER, None, IRA_MESSAGE),
+        (INDIVIDUAL_NUMBER, untype_the_individual, UNTYPED_MESSAGE),
+        ("5Rx00001", add_two_spellings, CASE_MESSAGE),
+    ],
+    ids=["unlisted", "ira", "untyped", "letter-case"],
+)
+@pytest.mark.parametrize("marks", [(), (True, True)], ids=["none-marked", "two-marked"])
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_number_refused_against_the_listing_raises_value_error_before_no_single_default(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    marks: tuple[bool, ...],
+    number: str,
+    change: Callable[[dict[str, Any]], None] | None,
+    message: str,
+):
+    watch_logs(caplog)
+    listing = marking(*marks)
+    if change is not None:
+        change(listing)
+    register_listing(http, listing)
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    error = refused(client, name, number)
+
+    assert error.args == (message,)
+    assert_refused_after_the_listing(error, http, caplog)
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_another_account_named_in_another_letter_case_is_refused(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
+):
+    watch_logs(caplog)
+    other = {**entry_of("individual"), "account_number": MIXED_NUMBER, "is_default": False}
+    register_listing(http, page(entry_of("individual"), other))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    error = refused(client, name, MIXED_NUMBER.lower())
+
+    assert error.args == (NOT_DEFAULT_MESSAGE,)
     assert_refused_after_the_listing(error, http, caplog)
 
 

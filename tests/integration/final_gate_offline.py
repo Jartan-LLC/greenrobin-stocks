@@ -447,7 +447,8 @@ FINAL_GATE_BANK_LINK: Mapping[str, object] = {
     "unlinked_at": None,
     "verified": True,
 }
-"""One usable bank link, linked to an account other than the gate account."""
+"""One usable bank link. Its ``account`` names a listed account, but nothing reads it: the link
+record Robinhood sends names none, so the steps don't rely on it."""
 FINAL_GATE_TRANSFER_ID = "0c000001-0000-4000-8000-0000000000c1"
 FINAL_GATE_TRANSFER_STATE = "pending-qx3"
 FINAL_GATE_WITHDRAWAL_ID = "0c000002-0000-4000-8000-0000000000c2"
@@ -587,7 +588,7 @@ class FinalGateScenarioFactory(Protocol):
                 answer and reads carry the price its POST sent, unless they set ``price``.
             bank_links: The linked-bank listing; empty by default, so the deposit skips.
             deposit_reply: Replaces the deposit's answer, by default a record whose
-                ``account_id`` is the gate account's number.
+                ``account_id`` is the listing's default account's number.
             withdrawal_reply: Replaces the withdrawal's answer, likewise.
             crypto_account: Whether the login has a crypto account, or a refusal of its read.
             crypto_quote: The crypto pair's bid and ask, or a refusal.
@@ -1174,14 +1175,18 @@ def _final_gate_hours(
 
 def _final_gate_transfers(  # noqa: PLR0913 -- the transfer answers a scenario varies
     http: HttpMock,
-    gate_number: str,
+    default_number: str,
     *,
     bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal,
     deposit_reply: FinalGateDepositReply | None,
     withdrawal_reply: FinalGateDepositReply | None,
     transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | None,
 ) -> tuple[dict[str, FinalGateDepositReply], list[str]]:
-    """Register the bank reads; give each transfer direction's answer and the planted values."""
+    """Register the bank reads; give each transfer direction's answer and the planted values.
+
+    The transfers' records name the default account, ``default_number``, as Robinhood recorded
+    every live bank transfer, whichever account it named.
+    """
     if isinstance(bank_links, FinalGateRefusal):
         _final_gate_reply(http, "GET", _FINAL_GATE_RELATIONSHIPS, bank_links)
         links: Sequence[Mapping[str, object]] = ()
@@ -1194,8 +1199,8 @@ def _final_gate_transfers(  # noqa: PLR0913 -- the transfer answers a scenario v
         "amount": "1.00",
         "direction": "deposit",
         "ach_relationship": FINAL_GATE_BANK_LINK["url"],
-        "account": f"{API}/accounts/{gate_number}/",
-        "account_id": gate_number,
+        "account": f"{API}/accounts/{default_number}/",
+        "account_id": default_number,
     }
     withdrawn = {
         **record,
@@ -1578,10 +1583,9 @@ def final_gate_scenario(
             before_cancel=before_cancel or {},
             order_reads=order_reads or {},
         )
-        gate_number = named_account or _final_gate_default(listed)
         answers_by_direction, transfer_planted = _final_gate_transfers(
             http,
-            gate_number,
+            _final_gate_default(listed),
             bank_links=bank_links,
             deposit_reply=deposit_reply,
             withdrawal_reply=withdrawal_reply,

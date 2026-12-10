@@ -1,8 +1,9 @@
-"""A transfer sends to the account it names, after reading the listing.
+"""A transfer sends to the default account it names, after reading the listing.
 
-With a listed individual account's number it reads the listing first, then sends one POST
+With the default individual account's number it reads the listing first, then sends one POST
 holding the four fields and ``account_id``, the number in the listing's spelling. Without one
-it sends the default's number, as ``test_account_choice_default`` shows. Nothing is
+it sends the default's number, as ``test_account_choice_default`` shows, and a number naming
+another account is refused, as ``test_account_choice_refusals`` shows. Nothing is
 remembered between calls. Every request is answered by the suite mock, which fails any
 unmocked one.
 """
@@ -17,12 +18,16 @@ from tests.banking.transfers.listing import (
     LISTING_GET,
     LISTING_PAGE_2,
     LISTING_PAGE_2_GET,
+    MIXED_NUMBER,
+    NOT_DEFAULT_MESSAGE,
+    OTHER_INDIVIDUAL_NUMBER,
     entry_of,
     listing_page,
     page,
     register_listing,
     requests_sent,
     transfer_with_account,
+    with_other_individual,
 )
 from tests.banking.transfers.support import (
     RELATIONSHIP_URL,
@@ -39,9 +44,6 @@ pytestmark = pytest.mark.unit
 
 POST = ("POST", TRANSFERS_URL)
 FOUR_KEYS = ["ach_relationship", "amount", "direction", "ref_id"]
-# Synthetic: one of the listed numbers' form, in no captured account, and one holding letters.
-OTHER_NUMBER = "920000004"
-MIXED_NUMBER = "5RX00001"
 
 
 @pytest.mark.parametrize(("name", "direction"), TRANSFERS)
@@ -90,7 +92,8 @@ def test_an_individual_account_on_the_listings_second_page_is_found(
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_an_individual_account_listed_twice_is_sent_once(client: Client, http: HttpMock, name: str):
     listing = listing_page()
-    listing["results"].append(entry_of("individual"))
+    # Unmarked, so the listing still marks a single default.
+    listing["results"].append({**entry_of("individual"), "is_default": False})
     register_listing(http, listing)
     http.post(TRANSFERS_URL, json=transfer_reply())
 
@@ -118,21 +121,19 @@ def test_each_transfer_with_an_account_reads_the_listing_again(
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_a_transfer_without_an_account_after_one_with_reads_the_listing_again(
+def test_a_refused_other_account_then_a_transfer_without_one_reads_the_listing_again(
     client: Client, http: HttpMock, name: str
 ):
-    listing = listing_page()
-    listing["results"].append(
-        {**entry_of("individual"), "account_number": OTHER_NUMBER, "is_default": False}
-    )
-    register_listing(http, listing)
+    register_listing(http, with_other_individual(listing_page()))
     http.post(TRANSFERS_URL, json=transfer_reply())
 
-    transfer_with_account(client, name, RELATIONSHIP_URL, "100", OTHER_NUMBER)
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked whole
+        transfer_with_account(client, name, RELATIONSHIP_URL, "100", OTHER_INDIVIDUAL_NUMBER)
     transfer(client, name, RELATIONSHIP_URL, "100")
 
-    assert requests_sent(http) == [LISTING_GET, POST, LISTING_GET, POST]
-    assert [form(http.calls[i])["account_id"] for i in (1, 3)] == [OTHER_NUMBER, INDIVIDUAL_NUMBER]
+    assert raised.value.args == (NOT_DEFAULT_MESSAGE,)
+    assert requests_sent(http) == [LISTING_GET, LISTING_GET, POST]
+    assert form(http.calls[2])["account_id"] == INDIVIDUAL_NUMBER
 
 
 # A number in another letter case

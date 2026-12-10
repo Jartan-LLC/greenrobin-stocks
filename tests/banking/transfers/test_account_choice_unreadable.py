@@ -1,9 +1,11 @@
 """A listing entry the account model can't read, met by a transfer's account check.
 
 Only the account ``account_number`` names is read into a model, so another listed account
-holding a value its model can't read doesn't stop the transfer. The named account holding one
-raises before the POST, and so does any listed entry that isn't an object or whose
-``account_number`` isn't a string, wherever it is listed: no entry is skipped unread.
+holding a value its model can't read doesn't stop the transfer; only its ``is_default`` is
+read, by the check that the named account is the default, as
+``test_account_choice_default`` shows. The named account holding one raises before the POST,
+and so does any listed entry that isn't an object or whose ``account_number`` isn't a
+string, wherever it is listed: no entry is skipped unread.
 """
 
 from typing import Any
@@ -44,6 +46,9 @@ UNREADABLE = [
     ("brokerage_account_type", 5, "Account.brokerage_account_type: expected a string"),
 ]
 UNREADABLE_IDS = [field for field, _, _ in UNREADABLE]
+# Another account's unreadable ``is_default`` stops the default check, so it is left out here.
+OTHER_UNREADABLE = [(f, v) for f, v, _ in UNREADABLE if f != "is_default"]
+OTHER_UNREADABLE_IDS = [field for field, _ in OTHER_UNREADABLE]
 NUMBER_MESSAGE = "Account.account_number: expected a string"
 OBJECT_MESSAGE = "Account: expected a JSON object"
 
@@ -82,7 +87,7 @@ def unreadable(client: Client, name: str) -> UnreadableFieldError:
     return raised.value
 
 
-@pytest.mark.parametrize(("field", "value"), [(f, v) for f, v, _ in UNREADABLE], ids=UNREADABLE_IDS)
+@pytest.mark.parametrize(("field", "value"), OTHER_UNREADABLE, ids=OTHER_UNREADABLE_IDS)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_another_account_the_model_cannot_read_does_not_stop_the_transfer(
     client: Client, http: HttpMock, name: str, field: str, value: object

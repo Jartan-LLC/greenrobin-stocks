@@ -1,19 +1,25 @@
-"""The final gate's $1 withdrawal from the gate account, sent once and never again.
+"""The final gate's $1 withdrawal from the default account, sent once and never again.
 
-It is made with ``account_number`` to the one usable bank link, through the deposit's link
-checks (``transfer_link``): it is skipped unless the link is linked to an account other than
-the gate account, so the transfer's record can show that ``account_id`` routed it. It is also
-skipped unless the gate account's ``cash_available_for_withdrawal`` and its settled cash,
-``cash`` less ``unsettled_funds``, each cover $1. Both are read because neither field is known
-to leave out cash an instant deposit made available but not yet settled.
+As for the deposit, with a gate account other than the default the step checks that the
+library refuses a withdrawal naming it (:func:`check_withdrawal`), reading no cash since nothing
+can move, and the transfer section then sends the $1 on the default account, on a row of its
+own, through :func:`run_withdrawal`.
+
+It is made with ``account_number`` to the one usable bank link (``bank_link.transfer_link``),
+and skipped without one. It is also skipped unless the account's
+``cash_available_for_withdrawal`` and its settled cash, ``cash`` less ``unsettled_funds``, each
+cover $1. Both are read because neither field is known to leave out cash an instant deposit made
+available but not yet settled.
 
 The gate is armed with its resend refused, as for the deposit, so the request is never sent
 twice, and a failure other than Robinhood's refusal, a 4xx other than a 408 or 409, is
 ``unconfirmed``, as the deposit's is. Afterwards the bank transfers are read and the
-withdrawal's record found by its id: an ``account_id`` or ``account`` naming the gate account
-passes; one naming another account stops the run, since money left an account the run didn't
-name. The step fails when the
-transfers can't be read back, or the record isn't found or names no account in either form.
+withdrawal's record found by its id: an ``account_id`` or ``account`` naming the account it was
+made on passes; one naming another account stops the run, as the deposit's does, since Robinhood
+recorded the withdrawal against an account the run didn't name. The record doesn't show which
+account the money moved through. The step fails when the transfers can't be read back, or the
+record isn't found or names no account in either form.
+
 As for the deposit, no value of a record reaches a step line.
 """
 
@@ -28,8 +34,11 @@ from tests.integration.final_gate.bank_link import (
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
+    ROUTING_NOTE,
+    TransferCall,
     account_number_in,
     not_sent,
+    refusal_check,
     sent,
     transfer_link,
 )
@@ -60,14 +69,14 @@ CASH_SHORT: Final = "cash available for withdrawal short of $1"
 NOT_READ_BACK: Final = "sent, not read back"
 NOT_FOUND: Final = "sent, not found when read back"
 OTHER_ACCOUNT: Final = "withdrawn from another account"
-"""The stop's cause when the record read back names an account other than the gate's."""
+"""The stop's cause when the record read back names an account other than the one it was made on."""
 
 
 def withdrawable(account: Account) -> bool:
-    """Tell whether the gate account can give $1 to its bank.
+    """Tell whether the account the withdrawal is made on can give $1 to its bank.
 
     Args:
-        account: The gate account, read just before the withdrawal.
+        account: That account, read just before the withdrawal.
 
     Returns:
         ``True`` when both its ``cash_available_for_withdrawal`` and its settled cash are
@@ -87,11 +96,11 @@ def readback_outcome(record: BankTransfer, account_number: str) -> str:
 
     Args:
         record: The withdrawal's record, as the bank transfers read gives it.
-        account_number: The gate account's number.
+        account_number: The number of the account the withdrawal was made on.
 
     Returns:
         :data:`ACCOUNT_DIFFERS` when its ``account_id`` or the number in its ``account`` URL
-        is another account's; :data:`ACCOUNT_MATCHES` when one names the gate account and
+        is another account's; :data:`ACCOUNT_MATCHES` when one names ``account_number`` and
         none another; :data:`ACCOUNT_NOT_SHOWN` when neither names an account.
     """
     account_id: object = record.raw.get("account_id")
@@ -109,11 +118,12 @@ def readback_outcome(record: BankTransfer, account_number: str) -> str:
 
 
 def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
-    """Run the withdrawal step: read the links and the cash, withdraw once, read it back.
+    """Withdraw $1 from the default account once, then read it back.
 
     Args:
-        step: The withdrawal's row of the step table.
-        context: The run's collaborators; its gate account is the account the money leaves.
+        step: The withdrawal's row of the step table, or the default account's own row.
+        context: The run's collaborators; its account is the default, the account the money
+            leaves.
 
     Returns:
         How the step ended. The withdrawal method is called at most once, whatever happens
@@ -130,7 +140,7 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
         return Transferred(skipped(ready.reason))
     record = send_transfer(
         context,
-        account.screen(step.name),
+        account.screen(step.name, notes=(ROUTING_NOTE,)),
         lambda: client.withdraw_funds_to_bank_account(
             ready, WITHDRAWAL_AMOUNT, account_number=account.number
         ),
@@ -171,7 +181,7 @@ def _with_id(transfers: Sequence[BankTransfer], transfer_id: str | None) -> Bank
 
 
 def _link_or_reason(client: Client, account_number: str) -> str | TransferSkip:
-    link = transfer_link(client, account_number)
+    link = transfer_link(client)
     if isinstance(link, TransferSkip):
         return link
     account = attempt(
@@ -180,3 +190,23 @@ def _link_or_reason(client: Client, account_number: str) -> str | TransferSkip:
     if account is None:
         return TransferSkip(CASH_NOT_READ)
     return link if withdrawable(account) else TransferSkip(CASH_SHORT)
+
+
+def check_withdrawal(step: Step, context: TransferContext) -> Transferred:
+    """Check that the library refuses a withdrawal from a gate account other than the default.
+
+    It reads no cash, since nothing can move.
+
+    Args:
+        step: The withdrawal's row of the step table.
+        context: The run's collaborators; its gate account isn't the default.
+
+    Returns:
+        ``bank_link.refusal_check``'s result.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed; the run stops on it.
+    """
+    client = context.client
+    call = TransferCall(client.withdraw_funds_to_bank_account, WITHDRAWAL_AMOUNT)
+    return refusal_check(step, context, call)

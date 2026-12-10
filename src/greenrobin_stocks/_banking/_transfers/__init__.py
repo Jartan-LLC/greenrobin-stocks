@@ -46,12 +46,15 @@ class SyncMethods(SyncCore):
             amount: The amount in dollars, greater than zero, with at most two decimal places
                 as written. It is never rounded: ``"10.500"`` is refused.
             account_number: The brokerage account to move the money into
-                (``Account.account_number``). ``None`` names the default account. The call
-                first reads the account listing and refuses an IRA, an account whose type
-                Robinhood didn't send and an unlisted number, then sends the account's number,
-                in the listing's spelling, as ``account_id``. It isn't confirmed that Robinhood
-                reads ``account_id`` on a deposit; if it doesn't, the money moves into the
-                account Robinhood chooses, which the IRA check didn't cover.
+                (``Account.account_number``). Only the default account can be named: Robinhood
+                recorded every live bank transfer checked up to 2026-12-08 against the login's
+                default account, whichever account it named (see the limitations page). ``None``
+                names the default account. The call first reads the account listing and refuses an
+                unlisted number, an IRA, an account whose type Robinhood didn't send and any account
+                but the default, then sends the default's number, in the listing's spelling, as
+                ``account_id``. It isn't verified whether Robinhood uses the default account or the
+                account the bank link belongs to: with a link that belongs to another account, an
+                IRA included, the money may move into that account, which these checks don't cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -65,13 +68,19 @@ class SyncMethods(SyncCore):
             ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
                 ``amount`` isn't a finite number greater than zero with at most two decimal
                 places, or ``account_number`` isn't ASCII letters and digits; nothing is sent.
-                Also when ``account_number`` names an IRA or an account whose type Robinhood
-                didn't send, isn't one of the listed accounts, or matches two of them only
-                when letter case is ignored, or when, without ``account_number``, the default
-                account is an IRA or Robinhood didn't send its type; only the listing was read.
-            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
-                lists several and marks none or several as the default; only the listing was
-                read.
+                After the listing is read, and before anything is sent, it also raises when
+                ``account_number`` names an IRA or an account whose type Robinhood didn't
+                send, isn't one of the listed accounts, matches two of them only when letter
+                case is ignored, or names an account other than the default; or, without
+                ``account_number``, when the default account is an IRA or Robinhood didn't
+                send its type; only the listing was read.
+            DefaultAccountError: Robinhood lists no account, or lists several and marks none
+                or several as the default: no transfer can be made until the listing has a
+                single default account; only the listing was read. Given ``account_number``,
+                the number is checked against the listing first: one the listing doesn't hold,
+                one matching two listed numbers only when letter case is ignored, or one
+                naming an IRA or an account whose type Robinhood didn't send raises
+                ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
@@ -83,8 +92,8 @@ class SyncMethods(SyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, or has no id, raises it too, and the
                 transfer may have been made: see ``RequestFailedError``.
-            UnreadableFieldError: A listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
+            UnreadableFieldError: A listed entry isn't a JSON object, or, with several
+                accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; or the account's entry holds a value its model can't read;
@@ -122,12 +131,16 @@ class SyncMethods(SyncCore):
             amount: The amount in dollars, greater than zero, with at most two decimal places
                 as written. It is never rounded: ``"10.500"`` is refused.
             account_number: The brokerage account to move the money from
-                (``Account.account_number``). ``None`` names the default account. The call
-                first reads the account listing and refuses an IRA, an account whose type
-                Robinhood didn't send and an unlisted number, then sends the account's number,
-                in the listing's spelling, as ``account_id``. It isn't confirmed that Robinhood
-                reads ``account_id`` on a withdrawal; if it doesn't, the money moves out of
-                the account Robinhood chooses, which the IRA check didn't cover.
+                (``Account.account_number``). Only the default account can be named: Robinhood
+                recorded every live bank transfer checked up to 2026-12-08 against the login's
+                default account, whichever account it named (see the limitations page). ``None``
+                names the default account. The call first reads the account listing and refuses an
+                unlisted number, an IRA, an account whose type Robinhood didn't send and any account
+                but the default, then sends the default's number, in the listing's spelling, as
+                ``account_id``. It isn't verified whether Robinhood uses the default account or the
+                account the bank link belongs to: with a link that belongs to another account, an
+                IRA included, the money may move out of that account, which these checks don't
+                cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -141,13 +154,19 @@ class SyncMethods(SyncCore):
             ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
                 ``amount`` isn't a finite number greater than zero with at most two decimal
                 places, or ``account_number`` isn't ASCII letters and digits; nothing is sent.
-                Also when ``account_number`` names an IRA or an account whose type Robinhood
-                didn't send, isn't one of the listed accounts, or matches two of them only
-                when letter case is ignored, or when, without ``account_number``, the default
-                account is an IRA or Robinhood didn't send its type; only the listing was read.
-            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
-                lists several and marks none or several as the default; only the listing was
-                read.
+                After the listing is read, and before anything is sent, it also raises when
+                ``account_number`` names an IRA or an account whose type Robinhood didn't
+                send, isn't one of the listed accounts, matches two of them only when letter
+                case is ignored, or names an account other than the default; or, without
+                ``account_number``, when the default account is an IRA or Robinhood didn't
+                send its type; only the listing was read.
+            DefaultAccountError: Robinhood lists no account, or lists several and marks none
+                or several as the default: no transfer can be made until the listing has a
+                single default account; only the listing was read. Given ``account_number``,
+                the number is checked against the listing first: one the listing doesn't hold,
+                one matching two listed numbers only when letter case is ignored, or one
+                naming an IRA or an account whose type Robinhood didn't send raises
+                ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
@@ -159,8 +178,8 @@ class SyncMethods(SyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, or has no id, raises it too, and the
                 transfer may have been made: see ``RequestFailedError``.
-            UnreadableFieldError: A listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
+            UnreadableFieldError: A listed entry isn't a JSON object, or, with several
+                accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; or the account's entry holds a value its model can't read;
@@ -236,12 +255,15 @@ class AsyncMethods(AsyncCore):
             amount: The amount in dollars, greater than zero, with at most two decimal places
                 as written. It is never rounded: ``"10.500"`` is refused.
             account_number: The brokerage account to move the money into
-                (``Account.account_number``). ``None`` names the default account. The call
-                first reads the account listing and refuses an IRA, an account whose type
-                Robinhood didn't send and an unlisted number, then sends the account's number,
-                in the listing's spelling, as ``account_id``. It isn't confirmed that Robinhood
-                reads ``account_id`` on a deposit; if it doesn't, the money moves into the
-                account Robinhood chooses, which the IRA check didn't cover.
+                (``Account.account_number``). Only the default account can be named: Robinhood
+                recorded every live bank transfer checked up to 2026-12-08 against the login's
+                default account, whichever account it named (see the limitations page). ``None``
+                names the default account. The call first reads the account listing and refuses an
+                unlisted number, an IRA, an account whose type Robinhood didn't send and any account
+                but the default, then sends the default's number, in the listing's spelling, as
+                ``account_id``. It isn't verified whether Robinhood uses the default account or the
+                account the bank link belongs to: with a link that belongs to another account, an
+                IRA included, the money may move into that account, which these checks don't cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -255,13 +277,19 @@ class AsyncMethods(AsyncCore):
             ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
                 ``amount`` isn't a finite number greater than zero with at most two decimal
                 places, or ``account_number`` isn't ASCII letters and digits; nothing is sent.
-                Also when ``account_number`` names an IRA or an account whose type Robinhood
-                didn't send, isn't one of the listed accounts, or matches two of them only
-                when letter case is ignored, or when, without ``account_number``, the default
-                account is an IRA or Robinhood didn't send its type; only the listing was read.
-            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
-                lists several and marks none or several as the default; only the listing was
-                read.
+                After the listing is read, and before anything is sent, it also raises when
+                ``account_number`` names an IRA or an account whose type Robinhood didn't
+                send, isn't one of the listed accounts, matches two of them only when letter
+                case is ignored, or names an account other than the default; or, without
+                ``account_number``, when the default account is an IRA or Robinhood didn't
+                send its type; only the listing was read.
+            DefaultAccountError: Robinhood lists no account, or lists several and marks none
+                or several as the default: no transfer can be made until the listing has a
+                single default account; only the listing was read. Given ``account_number``,
+                the number is checked against the listing first: one the listing doesn't hold,
+                one matching two listed numbers only when letter case is ignored, or one
+                naming an IRA or an account whose type Robinhood didn't send raises
+                ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
@@ -273,8 +301,8 @@ class AsyncMethods(AsyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, or has no id, raises it too, and the
                 transfer may have been made: see ``RequestFailedError``.
-            UnreadableFieldError: A listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
+            UnreadableFieldError: A listed entry isn't a JSON object, or, with several
+                accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; or the account's entry holds a value its model can't read;
@@ -312,12 +340,16 @@ class AsyncMethods(AsyncCore):
             amount: The amount in dollars, greater than zero, with at most two decimal places
                 as written. It is never rounded: ``"10.500"`` is refused.
             account_number: The brokerage account to move the money from
-                (``Account.account_number``). ``None`` names the default account. The call
-                first reads the account listing and refuses an IRA, an account whose type
-                Robinhood didn't send and an unlisted number, then sends the account's number,
-                in the listing's spelling, as ``account_id``. It isn't confirmed that Robinhood
-                reads ``account_id`` on a withdrawal; if it doesn't, the money moves out of
-                the account Robinhood chooses, which the IRA check didn't cover.
+                (``Account.account_number``). Only the default account can be named: Robinhood
+                recorded every live bank transfer checked up to 2026-12-08 against the login's
+                default account, whichever account it named (see the limitations page). ``None``
+                names the default account. The call first reads the account listing and refuses an
+                unlisted number, an IRA, an account whose type Robinhood didn't send and any account
+                but the default, then sends the default's number, in the listing's spelling, as
+                ``account_id``. It isn't verified whether Robinhood uses the default account or the
+                account the bank link belongs to: with a link that belongs to another account, an
+                IRA included, the money may move out of that account, which these checks don't
+                cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -331,13 +363,19 @@ class AsyncMethods(AsyncCore):
             ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
                 ``amount`` isn't a finite number greater than zero with at most two decimal
                 places, or ``account_number`` isn't ASCII letters and digits; nothing is sent.
-                Also when ``account_number`` names an IRA or an account whose type Robinhood
-                didn't send, isn't one of the listed accounts, or matches two of them only
-                when letter case is ignored, or when, without ``account_number``, the default
-                account is an IRA or Robinhood didn't send its type; only the listing was read.
-            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
-                lists several and marks none or several as the default; only the listing was
-                read.
+                After the listing is read, and before anything is sent, it also raises when
+                ``account_number`` names an IRA or an account whose type Robinhood didn't
+                send, isn't one of the listed accounts, matches two of them only when letter
+                case is ignored, or names an account other than the default; or, without
+                ``account_number``, when the default account is an IRA or Robinhood didn't
+                send its type; only the listing was read.
+            DefaultAccountError: Robinhood lists no account, or lists several and marks none
+                or several as the default: no transfer can be made until the listing has a
+                single default account; only the listing was read. Given ``account_number``,
+                the number is checked against the listing first: one the listing doesn't hold,
+                one matching two listed numbers only when letter case is ignored, or one
+                naming an IRA or an account whose type Robinhood didn't send raises
+                ``ValueError`` instead, as every number does when no account is listed.
             RequestFailedError: A request failed. Once the transfer's request was sent, every
                 failure of it except a 4xx refusal carries a note saying the transfer may have
                 been made, a 5xx, a read or write timeout and a dropped connection among them:
@@ -349,8 +387,8 @@ class AsyncMethods(AsyncCore):
                 or links off Robinhood's hosts; no money has moved. After the request is
                 sent, a success reply that can't be read, or has no id, raises it too, and the
                 transfer may have been made: see ``RequestFailedError``.
-            UnreadableFieldError: A listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
+            UnreadableFieldError: A listed entry isn't a JSON object, or, with several
+                accounts listed, has an ``is_default`` that can't be read, or, given
                 ``account_number``, has an ``account_number`` that isn't a string; or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; or the account's entry holds a value its model can't read;

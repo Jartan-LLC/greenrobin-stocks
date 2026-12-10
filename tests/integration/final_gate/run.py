@@ -52,8 +52,10 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.attempt import attempt
+from tests.integration.final_gate.bank_link import ROUTING_UNVERIFIED, BankDefault, bank_default
 from tests.integration.final_gate.confirmation import (
     CONFIRMATION_DECLINED,
+    DEFAULT_ACCOUNT,
     NO_OPTIONS_LEVEL,
     Confirmation,
     confirmation_screen,
@@ -303,6 +305,8 @@ class AccountRead:
         others: Each other number's listing label, ``A<n>``.
         accounts: The listing.
         second: The account the internal transfer sends to, or why none.
+        bank: The default account the bank transfers move money in, or why none; ``None``
+            when it is the gate account.
         trips_allowed: How many stock round trips the day-trade count allows.
     """
 
@@ -314,6 +318,7 @@ class AccountRead:
     others: Mapping[str, str]
     accounts: Sequence[Account]
     second: SecondAccount | TransferSkip
+    bank: BankDefault | TransferSkip | None
     trips_allowed: int
 
 
@@ -344,6 +349,9 @@ class _Run:
         self._sections = arguments.selection.sections
         self._at = ACCOUNT_READS.name
         self._reached = 0
+        # The row the run is at: the step reached, or a row a section runs of it on its own,
+        # such as a bank transfer's on the default account, so a stop there is a stop at that row.
+        self._row: Step | None = None
         self._stopped = False
         self._account: AccountRead | None = None
         self._spread_legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
@@ -418,8 +426,8 @@ class _Run:
         recorded = {step for step, _ in self._desk.ledger.outcomes}
         # A step the run stopped at, with no line of its own or one written without an
         # outcome, didn't run to an answer.
-        if self._stopped and self._reached and STEPS[self._reached - 1] not in recorded:
-            unrun.append(STEPS[self._reached - 1])
+        if self._stopped and self._row is not None and self._row not in recorded:
+            unrun.append(self._row)
         unrun += STEPS[self._reached :]
         chosen = self._arguments.selection.chosen
         return tuple(step.name for step in unrun if GATE_SECTIONS[step.section] in chosen)
@@ -461,7 +469,15 @@ class _Run:
         runners: dict[Step, Callable[[Step], Outcome]] = {}
         for section in sections:
             runners.update(section.runners())
-        transfers = TransferSection(desk, client=client, gate=gate, clock=clock, to=read.second)
+        transfers = TransferSection(
+            desk,
+            client=client,
+            gate=gate,
+            clock=clock,
+            to=read.second,
+            bank=read.bank,
+            on_row=self._reach_row,
+        )
         products = ProductSection(
             desk,
             client=client,
@@ -471,6 +487,7 @@ class _Run:
         )
         for index, step in enumerate(STEPS):
             self._reached = index + 1
+            self._row = step
             if step is ACCOUNT_READS or GATE_SECTIONS[step.section] not in self._sections:
                 continue
             self._at = step.name
@@ -481,6 +498,11 @@ class _Run:
                 transfers.run_step(step)
             elif not self._run_step(step, runners[step]):
                 return
+
+    def _reach_row(self, row: Step) -> None:
+        """Note that the run is at ``row``, a row a section runs of the step reached."""
+        self._row = row
+        self._at = row.name
 
     def _run_rows(self, step: Step, rows: Sequence[tuple[Step, Callable[[Step], Outcome]]]) -> bool:
         """Run each row of ``step`` until one ends the order section; write its line if it has none.
@@ -540,6 +562,7 @@ class _Run:
             others={other: labels[other] for other in numbers[1:]},
             accounts=accounts,
             second=second_account(accounts, number),
+            bank=bank_default(accounts, number),
             trips_allowed=stock_round_trips_allowed(account.type, count),
         )
         read = self._account
@@ -654,7 +677,9 @@ class _Run:
     def _confirm(self, picks: Sequence[Pick]) -> None:
         history = self._history
         transfers = None if history is None else self._todays_transfers(history)
-        internal_to = self._internal_to() if GateSection.TRANSFERS in self._sections else None
+        transfers_run = GateSection.TRANSFERS in self._sections
+        internal_to = self._internal_to() if transfers_run else None
+        bank_line = self._bank_default_shown() if transfers_run else None
         screen = confirmation_screen(
             Confirmation(
                 account=self._desk.gate_account,
@@ -665,6 +690,7 @@ class _Run:
                 picks=picks,
                 transfers=transfers,
                 internal_to=internal_to,
+                bank_default=bank_line,
             )
         )
         self._desk.check_terminal(CONFIRMATION)
@@ -694,6 +720,14 @@ class _Run:
     def _internal_to(self) -> str:
         found = self._read.second
         return f"none ({found.reason})" if isinstance(found, TransferSkip) else found.described
+
+    def _bank_default_shown(self) -> str:
+        found = self._read.bank
+        if found is None:
+            return f"the gate account ({DEFAULT_ACCOUNT}); {ROUTING_UNVERIFIED}"
+        if isinstance(found, TransferSkip):
+            return f"none ({found.reason}); {ROUTING_UNVERIFIED}"
+        return f"{found.label} ({DEFAULT_ACCOUNT}); {ROUTING_UNVERIFIED}"
 
     def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:
 

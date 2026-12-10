@@ -1,6 +1,6 @@
 """The exceptions raised when the account listing gives a call no single account to use.
 
-``DefaultAccountError``: a call given no account number finds no default account.
+``DefaultAccountError``: a call finds no single default account to use.
 ``MultipleProductAccountsError``: Robinhood lists several accounts of a product whose methods
 act on the login's one account of it.
 """
@@ -31,6 +31,14 @@ class DefaultAccountError(GreenrobinStocksError):
     there is none to choose. With several accounts listed, the message gives how many were
     listed and how many were marked, never which; with none, it says the login lists no
     account.
+
+    A bank deposit or withdrawal is the exception: it can only use the default account, so it
+    raises this given ``account_number`` too, and adds a note that no transfer can be made until
+    the listing has a single default account. Passing ``account_number`` doesn't help. Given
+    ``account_number``, the number is checked against the listing first: one the listing doesn't
+    hold, one matching two listed numbers only when letter case is ignored, or one naming an IRA
+    or an account whose type Robinhood didn't send raises ``ValueError`` instead, as every number
+    does when no account is listed.
 
     Example:
         >>> from greenrobin_stocks import DefaultAccountError
