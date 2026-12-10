@@ -505,7 +505,8 @@ An interrupted placement raises none of these and carries no id: a cancelled tas
 around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after the POST may have
 gone out. To find the order then:
 
-- give the placement your own `client_order_id`, keep it, and look for it the same way;
+- give the placement your own `client_order_id`, a UUID as `str(uuid.uuid4())` writes it, keep
+  it, and look for it the same way;
 - without one, note an aware `datetime` before the placement, read
   `get_all_crypto_api_orders(symbol=..., created_at_start=...)` from it, and look for an order
   with the same symbol, side and amount; that list includes the orders placed in the Robinhood

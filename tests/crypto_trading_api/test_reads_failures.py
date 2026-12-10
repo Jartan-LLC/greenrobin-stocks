@@ -1,7 +1,9 @@
 """Failures of every read on both clients.
 
 Each case runs over every read: no keys, a 401, the request path's other failures, a
-field the model can't read, and a logged-in client whose session the reads never use.
+field the model can't read, and a logged-in client whose session the reads never use. The
+holdings read sends the account read first; here that read is answered, and each failure comes
+from the holdings request. ``test_orders_account.py`` covers a failing account read.
 """
 
 from collections.abc import Callable
@@ -25,6 +27,7 @@ from greenrobin_stocks._crypto_trading_api import reads
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
+from tests.crypto_trading_api.orders_support import HOLDINGS, serve_account
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.support import RecordingHook
@@ -37,13 +40,19 @@ SERVER_ERROR = {"type": "server_error", "errors": [{"attr": None, "detail": "syn
 
 @dataclass(frozen=True)
 class Read:
-    """One public read: how to call it, its URL, an answer it reads, and one it can't."""
+    """One public read: how to call it, its URL, an answer it reads, and one it can't.
+
+    ``before`` serves the requests the read sends before the failing one, ``sent_before`` of
+    them.
+    """
 
     call: Callable[[Client], object]
     url: str
     answer: dict[str, Any]
     unreadable: dict[str, Any]
     field: str
+    before: Callable[[HttpMock], None] | None = None
+    sent_before: int = 0
 
 
 def results(*items: dict[str, Any]) -> dict[str, Any]:
@@ -74,10 +83,12 @@ READS = {
     ),
     "holdings": Read(
         lambda c: c.get_crypto_api_holdings(),
-        OFFICIAL_HOST + reads.HOLDINGS_PATH,
+        OFFICIAL_HOST + HOLDINGS,
         results(),
         results({"asset_code": "BTC", "total_quantity": "synthetic"}),
         "CryptoApiHolding.total_quantity",
+        before=serve_account,
+        sent_before=1,
     ),
     "best_bid_ask": Read(
         lambda c: c.get_crypto_api_best_bid_ask("BTC-USD"),
@@ -102,6 +113,12 @@ def keyed(client: Client) -> Client:
     return client
 
 
+def serve(http: HttpMock, read: Read, **reply: Any) -> None:
+    if read.before is not None:
+        read.before(http)
+    http.get(read.url, **reply)
+
+
 @pytest.mark.parametrize("read", READ_PARAMS)
 def test_no_keys_raise_and_send_nothing(client: Client, http: HttpMock, read: Read):
     with pytest.raises(CryptoApiKeysMissingError):
@@ -116,16 +133,16 @@ def test_a_401_raises_the_keys_refused_error_with_status_and_body(
     client: Client, http: HttpMock, read: Read, body: str
 ):
     if body == "text":
-        http.get(read.url, status=401, body=REFUSED_TEXT)
+        serve(http, read, status=401, body=REFUSED_TEXT)
     else:
-        http.get(read.url, status=401, json={"type": "client_error", "errors": []})
+        serve(http, read, status=401, json={"type": "client_error", "errors": []})
 
     with pytest.raises(CryptoApiKeysRefusedError) as raised:
         read.call(keyed(client))
 
     assert raised.value.status == 401
     assert raised.value.body is not None
-    assert len(http.calls) == 1
+    assert len(http.calls) == 1 + read.sent_before
 
 
 @pytest.mark.parametrize(
@@ -143,7 +160,7 @@ def test_a_401_raises_the_keys_refused_error_with_status_and_body(
 def test_other_failures_raise_as_the_request_path_raises_them(
     client: Client, http: HttpMock, read: Read, reply: dict[str, Any], raised: type[Exception]
 ):
-    http.get(read.url, **reply)
+    serve(http, read, **reply)
 
     with pytest.raises(raised) as excinfo:
         read.call(keyed(client))
@@ -158,7 +175,7 @@ def test_other_failures_raise_as_the_request_path_raises_them(
 def test_an_unreadable_field_names_the_model_and_field_and_holds_no_value(
     client: Client, http: HttpMock, read: Read
 ):
-    http.get(read.url, json=read.unreadable)
+    serve(http, read, json=read.unreadable)
 
     with pytest.raises(UnreadableFieldError) as raised:
         read.call(keyed(client))
@@ -176,17 +193,18 @@ def test_a_logged_in_client_sends_no_session_authorization_login_or_refresh(
     install_session_hook(harness_run.client._state, hook)
     assert harness_run.client._state.logged_in
     if status == 200:
-        http.get(read.url, json=read.answer)
+        serve(http, read, json=read.answer)
     else:
-        http.get(read.url, status=401, body=REFUSED_TEXT)
+        serve(http, read, status=401, body=REFUSED_TEXT)
 
     try:
         read.call(keyed(client))
     except CryptoApiKeysRefusedError:
         assert status == 401
 
-    (call,) = http.calls
-    assert call.request.url.host == "trading.robinhood.com"
-    assert "Authorization" not in call.request.headers
-    assert SYNTHETIC_AUTHORIZATION not in str(call.request.headers)
+    assert len(http.calls) == 1 + read.sent_before
+    for call in http.calls:
+        assert call.request.url.host == "trading.robinhood.com"
+        assert "Authorization" not in call.request.headers
+        assert SYNTHETIC_AUTHORIZATION not in str(call.request.headers)
     assert hook.records == []

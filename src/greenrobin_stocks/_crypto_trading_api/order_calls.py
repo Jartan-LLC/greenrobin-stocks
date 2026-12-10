@@ -6,8 +6,8 @@ placement seen working live; v2's placement takes an ``account_number``. The lis
 read and the cancels use v2 (``ORDERS_PATH``), since v1's reads don't see the orders v1 places.
 v2's list and by-id read take the account's number, so each call that uses them first reads the
 account the keys belong to, every time, and takes only its ``account_number``
-(``_account_number``); v2's cancel takes none, and the single cancel reads the order by id
-first (``_cancel``).
+(``read_account_number``, in ``reads``); v2's cancel takes none, and the single cancel reads
+the order by id first (``_cancel``).
 
 A placement checks its input in two stages before its POST: first everything that needs no
 data, before any request; then, after the pair's read, each quantity and price against the
@@ -40,7 +40,7 @@ from greenrobin_stocks._crypto_trading_api.order_errors import (
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api.read_models import CryptoApiTradingPair
 from greenrobin_stocks._crypto_trading_api.reads import (
-    ACCOUNT_PATH,
+    read_account_number,
     trading_pairs_for_normalized_symbols,
 )
 from greenrobin_stocks._crypto_trading_api.signed import (
@@ -55,7 +55,6 @@ from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._models.time_input import check_instant
 from greenrobin_stocks._request import (
     CancelAllError,
-    IncompleteResponseError,
     JSONValue,
     RequestFailedError,
     RequestRefusedError,
@@ -123,12 +122,25 @@ def _checked_time_in_force(value: object) -> str:
     return checked
 
 
+def _is_canonical_uuid(value: str) -> bool:
+    """Say whether ``value`` is a UUID written as ``str(uuid.uuid4())`` writes one."""
+    try:
+        return str(uuid.UUID(value)) == value
+    except ValueError:
+        return False
+
+
 def _checked_client_order_id(value: object) -> str:
     """Return the caller's client order id unchanged, or a fresh one when none is given.
 
+    Robinhood's schema types the id as a UUID, and it may refuse another id only after the POST;
+    only the form ``str(uuid.uuid4())`` writes is taken, so the id the caller looks for is the one
+    sent.
+
     Raises:
         TypeError: ``value`` is neither ``None`` nor a ``str``.
-        ValueError: ``value`` is empty after trimming.
+        ValueError: ``value`` is empty after trimming, or isn't a UUID in lower case with
+            hyphens.
     """
     if value is None:
         return new_client_order_id()
@@ -137,6 +149,12 @@ def _checked_client_order_id(value: object) -> str:
         raise TypeError(msg)
     if not value.strip():
         msg = "client_order_id is empty after trimming"
+        raise ValueError(msg)
+    if not _is_canonical_uuid(value):
+        msg = (
+            "client_order_id must be a UUID in lower case with hyphens, as str(uuid.uuid4()) "
+            f"writes it, not {value!r}"
+        )
         raise ValueError(msg)
     return value
 
@@ -438,36 +456,11 @@ def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
     return query
 
 
-def _account_number(state: ClientState) -> Routine[str]:
-    """Read the number of the account the client's keys belong to; only that field is read.
-
-    Not ``CryptoApiAccount``: building it would let an account value the call doesn't use stop
-    an order read or cancel.
-
-    Raises:
-        UnexpectedResponseError: The account answer isn't a JSON object.
-        IncompleteResponseError: It has no ``account_number``, or an empty one or one that
-            isn't text.
-    """
-    answer = yield from signed_request(state, "GET", ACCOUNT_PATH)
-    if not isinstance(answer, dict):
-        raise UnexpectedResponseError(
-            method="GET",
-            url=OFFICIAL_HOST + ACCOUNT_PATH,
-            body=answer,
-            detail="the account answer isn't an object",
-        )
-    number = answer.get("account_number")
-    if not isinstance(number, str) or not number.strip():
-        raise IncompleteResponseError("account_number")
-    return number
-
-
 def _filtered_orders(
     state: ClientState, filters: Sequence[tuple[str, object]]
 ) -> Routine[list[CryptoApiOrder]]:
     query = _query(filters)
-    number = yield from _account_number(state)
+    number = yield from read_account_number(state)
     items = yield from signed_pages(state, ORDERS_PATH, params={"account_number": number, **query})
     return [build(CryptoApiOrder, item) for item in items]
 
@@ -491,7 +484,7 @@ def _open_items(state: ClientState) -> Routine[list[JSONValue]]:
     # The list is the account's whole crypto order history, the app's orders included, and each
     # page costs one GET against Robinhood's rate limit (100 requests a minute). A long enough
     # history fails on that limit first, and a larger page through v2's ``limit`` is the lever.
-    number = yield from _account_number(state)
+    number = yield from read_account_number(state)
     items = yield from signed_pages(state, ORDERS_PATH, params={"account_number": number})
     return [item for item in items if _is_open(item)]
 
@@ -503,7 +496,7 @@ def _open_orders(state: ClientState) -> Routine[list[CryptoApiOrder]]:
 
 def _read_order_answer(state: ClientState, checked: str) -> Routine[JSONValue | None]:
     """Read the order ``checked``, an id already checked, on the keys' account; unbuilt."""
-    number = yield from _account_number(state)
+    number = yield from read_account_number(state)
     return (
         yield from signed_request(
             state, "GET", f"{ORDERS_PATH}{checked}/", params={"account_number": number}
@@ -716,8 +709,9 @@ class SyncMethods(SyncCore):
             quantity: The quantity of the asset, greater than zero, as a ``Decimal``, a
                 ``str`` or an ``int``.
             side: ``"buy"`` or ``"sell"``.
-            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
-                ``None``, the default, sends a fresh UUID4.
+            client_order_id: The order's client order id, a UUID in lower case with hyphens,
+                as ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default,
+                sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
@@ -727,10 +721,10 @@ class SyncMethods(SyncCore):
                 ``float`` or another type, or ``client_order_id`` is neither a ``str`` nor
                 ``None``; nothing is sent.
             ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``quantity`` isn't a finite decimal number greater than zero, or ``side`` is
-                neither ``"buy"`` nor ``"sell"``, and nothing is sent; or
-                ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
-                only the pair was read.
+                ``client_order_id`` isn't a UUID in lower case with hyphens, ``quantity``
+                isn't a finite decimal number greater than zero, or ``side`` is neither
+                ``"buy"`` nor ``"sell"``, and nothing is sent; or ``quantity`` isn't a whole
+                multiple of the pair's ``asset_increment``, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -781,18 +775,20 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, greater than zero, as a ``Decimal``, a ``str`` or
                 an ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
-                ``None``, the default, sends a fresh UUID4.
+            client_order_id: The order's client order id, a UUID in lower case with hyphens,
+                as ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default,
+                sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
-                number isn't a finite decimal number greater than zero, or ``side`` or
-                ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
-                a whole multiple of the pair's increment for it, and only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
+                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero, or ``side`` or ``amount_in`` isn't
+                one of its values, and nothing is sent; or a number isn't a whole multiple of
+                the pair's increment for it, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -854,19 +850,21 @@ class SyncMethods(SyncCore):
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
-                ``None``, the default, sends a fresh UUID4.
+            client_order_id: The order's client order id, a UUID in lower case with hyphens,
+                as ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default,
+                sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
-                number isn't a finite decimal number greater than zero, or ``side``,
-                ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
-                sent; or a number isn't a whole multiple of the pair's increment for it, and
-                only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
+                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero, or ``side``, ``amount_in`` or
+                ``time_in_force`` isn't one of its values, and nothing is sent; or a number
+                isn't a whole multiple of the pair's increment for it, and only the pair was
+                read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -933,19 +931,21 @@ class SyncMethods(SyncCore):
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
-                ``None``, the default, sends a fresh UUID4.
+            client_order_id: The order's client order id, a UUID in lower case with hyphens,
+                as ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default,
+                sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
-                number isn't a finite decimal number greater than zero, or ``side``,
-                ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
-                sent; or a number isn't a whole multiple of the pair's increment for it, and
-                only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
+                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero, or ``side``, ``amount_in`` or
+                ``time_in_force`` isn't one of its values, and nothing is sent; or a number
+                isn't a whole multiple of the pair's increment for it, and only the pair was
+                read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -1248,8 +1248,9 @@ class AsyncMethods(AsyncCore):
             quantity: The quantity of the asset, greater than zero, as a ``Decimal``, a
                 ``str`` or an ``int``.
             side: ``"buy"`` or ``"sell"``.
-            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
-                ``None``, the default, sends a fresh UUID4.
+            client_order_id: The order's client order id, a UUID in lower case with hyphens,
+                as ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default,
+                sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
@@ -1259,10 +1260,10 @@ class AsyncMethods(AsyncCore):
                 ``float`` or another type, or ``client_order_id`` is neither a ``str`` nor
                 ``None``; nothing is sent.
             ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
-                ``quantity`` isn't a finite decimal number greater than zero, or ``side`` is
-                neither ``"buy"`` nor ``"sell"``, and nothing is sent; or
-                ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
-                only the pair was read.
+                ``client_order_id`` isn't a UUID in lower case with hyphens, ``quantity``
+                isn't a finite decimal number greater than zero, or ``side`` is neither
+                ``"buy"`` nor ``"sell"``, and nothing is sent; or ``quantity`` isn't a whole
+                multiple of the pair's ``asset_increment``, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -1313,18 +1314,20 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, greater than zero, as a ``Decimal``, a ``str`` or
                 an ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
-                ``None``, the default, sends a fresh UUID4.
+            client_order_id: The order's client order id, a UUID in lower case with hyphens,
+                as ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default,
+                sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
-                number isn't a finite decimal number greater than zero, or ``side`` or
-                ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
-                a whole multiple of the pair's increment for it, and only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
+                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero, or ``side`` or ``amount_in`` isn't
+                one of its values, and nothing is sent; or a number isn't a whole multiple of
+                the pair's increment for it, and only the pair was read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -1386,19 +1389,21 @@ class AsyncMethods(AsyncCore):
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
-                ``None``, the default, sends a fresh UUID4.
+            client_order_id: The order's client order id, a UUID in lower case with hyphens,
+                as ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default,
+                sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
-                number isn't a finite decimal number greater than zero, or ``side``,
-                ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
-                sent; or a number isn't a whole multiple of the pair's increment for it, and
-                only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
+                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero, or ``side``, ``amount_in`` or
+                ``time_in_force`` isn't one of its values, and nothing is sent; or a number
+                isn't a whole multiple of the pair's increment for it, and only the pair was
+                read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
@@ -1465,19 +1470,21 @@ class AsyncMethods(AsyncCore):
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
-                ``None``, the default, sends a fresh UUID4.
+            client_order_id: The order's client order id, a UUID in lower case with hyphens,
+                as ``str(uuid.uuid4())`` writes it, sent as given; ``None``, the default,
+                sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
-                number isn't a finite decimal number greater than zero, or ``side``,
-                ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
-                sent; or a number isn't a whole multiple of the pair's increment for it, and
-                only the pair was read.
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
+                ``client_order_id`` isn't a UUID in lower case with hyphens, a number isn't
+                a finite decimal number greater than zero, or ``side``, ``amount_in`` or
+                ``time_in_force`` isn't one of its values, and nothing is sent; or a number
+                isn't a whole multiple of the pair's increment for it, and only the pair was
+                read.
             UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.

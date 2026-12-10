@@ -1,21 +1,29 @@
 """Crypto data through the official Crypto Trading API: the account, pairs, holdings and prices.
 
-Every read sends only signed GETs to the v1 endpoints, through ``signed_request`` and
-``signed_pages``; none falls back to the app's private crypto endpoints or the session's
-request path. A paginated read follows every ``next`` link and returns every page's results, or
-raises. Several symbols go in the path's query, the ``symbol`` key repeated once per symbol, and
-come back matched by their ``symbol`` field, in the order asked, one the answer leaves out
-marked ``UnknownSymbol`` in its place. Robinhood refuses the whole request for a symbol it
-doesn't list, and best bid/ask also for one it doesn't quote, rather than leave it out; the mark
-is there in case an answer leaves a symbol out anyway. A list read raises
-``UnexpectedResponseError`` for a page or answer with no ``results`` list, a ``next`` link off
-the official host or back to a page already read, or results it can't match to what it asked for.
-Every other answer or result is built into its model, which raises ``UnreadableFieldError`` for
-one that isn't an object or holds a value it can't read, and reads a missing field as ``None``.
-Only the estimated price checks its fields, raising ``IncompleteResponseError`` for an estimate
-with no ``symbol``, ``side`` or ``quantity``.
+Every read sends only signed GETs, through ``signed_request`` and ``signed_pages``; none falls
+back to the app's private crypto endpoints or the session's request path.
 
-``trading_pairs_for_normalized_symbols``, the read the orders build on, is in no ``__all__``.
+The reads go to the v1 endpoints, except the holdings read, which goes to v2. v2's holdings take
+the account's number, so the holdings read first reads the account the keys belong to, for that
+number alone (``read_account_number``).
+
+A paginated read follows every ``next`` link and returns every page's results, or raises. Several
+symbols go in the path's query, the ``symbol`` key repeated once per symbol, and come back matched
+by their ``symbol`` field, in the order asked, one the answer leaves out marked ``UnknownSymbol``
+in its place. Robinhood refuses the whole request for a symbol it doesn't list, and best bid/ask
+also for one it doesn't quote, rather than leave it out; the mark is there in case an answer
+leaves a symbol out anyway.
+
+A list read raises ``UnexpectedResponseError`` for a page or answer with no ``results`` list, a
+``next`` link off the official host or back to a page already read, or results it can't match to
+what it asked for. Every other answer or result is built into its model. A model raises
+``UnreadableFieldError`` for an answer that isn't an object or holds a value it can't read, and
+reads a missing field as ``None``. ``_estimated_price`` also raises ``IncompleteResponseError``
+for an estimate with no ``symbol``, ``side`` or ``quantity``. ``read_account_number`` reads the
+account answer itself, without a model, and checks its number, as its docstring says.
+
+``read_account_number`` and ``trading_pairs_for_normalized_symbols``, which other modules
+import, are in no ``__all__``.
 """
 
 from collections.abc import Iterable, Sequence
@@ -51,7 +59,7 @@ _M = TypeVar("_M", bound=Model)
 
 ACCOUNT_PATH = "/api/v1/crypto/trading/accounts/"
 TRADING_PAIRS_PATH = "/api/v1/crypto/trading/trading_pairs/"
-HOLDINGS_PATH = "/api/v1/crypto/trading/holdings/"
+HOLDINGS_PATH = "/api/v2/crypto/trading/holdings/"
 # Robinhood refuses more than 100 symbols in one best bid/ask request, and every symbol asked
 # goes in one request. Once the pairs read lists more than 100 tradable pairs, asking for all
 # of them is refused whole: split the request into requests of at most 100 then.
@@ -143,6 +151,26 @@ def _account(state: ClientState) -> Routine[CryptoApiAccount]:
     return build(CryptoApiAccount, answer)
 
 
+def read_account_number(state: ClientState) -> Routine[str]:
+    """Read the number of the account the client's keys belong to; only that field is read.
+
+    Not ``CryptoApiAccount``: building it would let an account value the call doesn't use stop
+    a call that needs only the number.
+
+    Raises:
+        UnexpectedResponseError: The account answer isn't a JSON object.
+        IncompleteResponseError: It has no ``account_number``, or an empty one or one that
+            isn't text.
+    """
+    answer = yield from signed_request(state, "GET", ACCOUNT_PATH)
+    if not isinstance(answer, dict):
+        raise _unexpected(ACCOUNT_PATH, answer, "the account answer isn't an object")
+    number = answer.get("account_number")
+    if not isinstance(number, str) or not number.strip():
+        raise IncompleteResponseError("account_number")
+    return number
+
+
 def _trading_pairs(state: ClientState) -> Routine[list[CryptoApiTradingPair]]:
     items = yield from signed_pages(state, TRADING_PAIRS_PATH)
     return [build(CryptoApiTradingPair, item) for item in items]
@@ -156,7 +184,8 @@ def _trading_pairs_by_symbols(
 
 
 def _holdings(state: ClientState) -> Routine[list[CryptoApiHolding]]:
-    items = yield from signed_pages(state, HOLDINGS_PATH)
+    number = yield from read_account_number(state)
+    items = yield from signed_pages(state, HOLDINGS_PATH, params={"account_number": number})
     return [build(CryptoApiHolding, item) for item in items]
 
 
@@ -296,7 +325,9 @@ class SyncMethods(SyncCore):
     def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
         """Read every crypto asset the account holds, through the official API.
 
-        Every page is read.
+        The account's number is read first, from the account the API keys belong to; the
+        holdings are read on that account. Every page is read, and a failure on any page
+        raises: no partial list is returned.
 
         Returns:
             The holdings, quantities as ``Decimal`` (``CryptoApiHolding`` says how exact);
@@ -305,12 +336,16 @@ class SyncMethods(SyncCore):
         Raises:
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a page with another status.
+            RequestRefusedError: Robinhood refused the account read or a page with another
+                status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host or repeats a page.
+                ``next`` link leaves the official host or repeats a page, or the account
+                answer isn't JSON or isn't an object.
+            IncompleteResponseError: The account answer has no ``account_number``, or an
+                empty one or one that isn't text.
             UnreadableFieldError: A holding holds a value its model can't read.
-            RequestTimeoutError: A page got no answer in time.
-            ConnectionFailedError: A page couldn't reach Robinhood.
+            RequestTimeoutError: The account read or a page got no answer in time.
+            ConnectionFailedError: The account read or a page couldn't reach Robinhood.
         """
         return self._run(_holdings(self._state))
 
@@ -464,7 +499,9 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_api_holdings(self) -> list[CryptoApiHolding]:
         """Read every crypto asset the account holds, through the official API.
 
-        Every page is read.
+        The account's number is read first, from the account the API keys belong to; the
+        holdings are read on that account. Every page is read, and a failure on any page
+        raises: no partial list is returned.
 
         Returns:
             The holdings, quantities as ``Decimal`` (``CryptoApiHolding`` says how exact);
@@ -473,12 +510,16 @@ class AsyncMethods(AsyncCore):
         Raises:
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a page with another status.
+            RequestRefusedError: Robinhood refused the account read or a page with another
+                status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host or repeats a page.
+                ``next`` link leaves the official host or repeats a page, or the account
+                answer isn't JSON or isn't an object.
+            IncompleteResponseError: The account answer has no ``account_number``, or an
+                empty one or one that isn't text.
             UnreadableFieldError: A holding holds a value its model can't read.
-            RequestTimeoutError: A page got no answer in time.
-            ConnectionFailedError: A page couldn't reach Robinhood.
+            RequestTimeoutError: The account read or a page got no answer in time.
+            ConnectionFailedError: The account read or a page couldn't reach Robinhood.
         """
         return await self._run(_holdings(self._state))
 

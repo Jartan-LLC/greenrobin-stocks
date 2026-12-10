@@ -1,12 +1,14 @@
-"""Shared fixtures of the official-API order tests: synthetic order shapes and request checks.
+"""Shared fixtures of the official-API order tests and the holdings read's tests: synthetic
+shapes and request checks.
 
 Holds no test. The pair is ``DOGE-USD``, whose ``quote_increment`` of ``0.000001`` allows a
 sub-$1 price and whose ``asset_increment`` is ``1``. Every id is a made-up UUID and no
 account number is real. Numbers Robinhood gives as JSON numbers keep at most 15
 significant digits, since a JSON number decodes as a float.
 
-The paths are literals, not the library's constants: an order is placed on v1, and read,
-listed and cancelled on v2, on the account number the account read gives.
+The account, order and holdings paths are literals, not the library's constants: the account is
+read on v1; an order is placed on v1, and read, listed and cancelled on v2; the holdings are read
+on v2. Each v2 read sends the account number the account read gives.
 """
 
 import json
@@ -17,7 +19,7 @@ import pytest
 
 from greenrobin_stocks import Client
 from greenrobin_stocks._crypto_trading_api import order_calls
-from greenrobin_stocks._crypto_trading_api.reads import ACCOUNT_PATH, TRADING_PAIRS_PATH
+from greenrobin_stocks._crypto_trading_api.reads import TRADING_PAIRS_PATH
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
@@ -35,13 +37,15 @@ PLACEMENT_PATH = "/api/v1/crypto/trading/orders/"
 PLACEMENT_URL = OFFICIAL_HOST + PLACEMENT_PATH
 ORDERS = "/api/v2/crypto/trading/orders/"
 ORDERS_URL = OFFICIAL_HOST + ORDERS
-ACCOUNT_URL = OFFICIAL_HOST + ACCOUNT_PATH
+HOLDINGS = "/api/v2/crypto/trading/holdings/"
+ACCOUNT = "/api/v1/crypto/trading/accounts/"
+ACCOUNT_URL = OFFICIAL_HOST + ACCOUNT
 CLIENT_ORDER_ID = "aaaaaaaa-0000-4000-8000-000000000001"
 ORDER_ID = "bbbbbbbb-0000-4000-8000-000000000001"
 ACCOUNT_NUMBER = "synthetic-account-0001"
-# The query every v2 order read carries, and the account read each order call sends first.
+# The query each v2 read carries, and the account read each such call sends first.
 ON_ACCOUNT = {"account_number": ACCOUNT_NUMBER}
-ACCOUNT_READ = ("GET", ACCOUNT_PATH)
+ACCOUNT_READ = ("GET", ACCOUNT)
 # 2xx cancel answers that are neither JSON nor text/plain, as a gateway or proxy might send
 # them: (Content-Type, body).
 NOT_TEXT = [
@@ -78,7 +82,7 @@ def serve_account(http: HttpMock, **reply: Any) -> None:
 
 
 def on_account(path: str) -> str:
-    """``path`` with the account number's query, as a v2 order read sends it."""
+    """``path`` with the account number's query, as a v2 read sends it."""
     return f"{path}?account_number={ACCOUNT_NUMBER}"
 
 

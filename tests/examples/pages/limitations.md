@@ -282,14 +282,25 @@ against a scripted WebSocket. These are unknown:
 
 ### The official Crypto Trading API
 
-The `crypto_api` methods, their keys, reads and orders, were checked live on 2026-12-01 for the
-account, the trading pairs, the prices and the library's v1 placement, a filled market round
-trip included. Robinhood's v2 order list, by-id read and cancel of an order placed through v1
-were checked too, but called directly, not through this library. The rest has been tested only
-against Robinhood's published request and answer shapes, with mocked answers.
+The `crypto_api` methods, their keys, reads and orders, were checked live on 2026-12-04 for the
+holdings, and on 2026-12-01 for the account, the trading pairs, the prices and the library's v1
+placement, a filled market round trip included. Robinhood's v2 order list, by-id read and cancel of
+an order placed through v1 were checked too, but called directly, not through this library. The rest
+has been tested only against Robinhood's published request and answer shapes, with mocked answers.
 [Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
 says how to start. After any failure of an order, look for its `client_order_id` before placing it
 again, as [`CryptoApiOrderSentError`](project:error-handling.md#cryptoapiordersenterror) says.
+
+The library places orders, and reads the account, the trading pairs and the prices, through the
+API's v1 endpoints. It reads and cancels the orders, and reads the holdings, through v2, because
+v1's order and holdings reads listed none on the account checked live. Robinhood offers v1 and v2
+side by side, with no end date announced for v1 as of 2026-12-03 in its
+[Crypto Trading API article](https://robinhood.com/us/en/support/articles/crypto-api/). They are
+two ways to trade, not two versions of one API, as Robinhood's
+[crypto order routing article](https://robinhood.com/us/en/support/articles/crypto-order-routing/)
+describes: a v1 order is routed to market makers, priced with a spread and no fee; a v2 order is
+routed to partner exchanges and pays a fee set by the account's fee tier. The library doesn't place
+v2 orders or read v2's prices.
 
 Robinhood refuses a best bid/ask request for more than 100 distinct symbols. The fee and
 tax-withholding values aren't attributes; read them from `.raw` when the answer holds them.
@@ -299,17 +310,12 @@ and [`cancel_all_crypto_api_orders`](project:#greenrobin_stocks.Client.cancel_al
 read the account's whole crypto order history, a request a page, so a long history costs many
 requests against Robinhood's rate limit.
 
-Unchecked until a live run, for the reads: that a holding reads through `CryptoApiHolding`,
-since the live reads found no holdings.
-
-For orders:
+Unchecked until a live run, for orders:
 
 - that stop orders take each of `gtc` (the library's default), `gfd`, `gfw` and `gfm`, the times
   in force v1's schema lists for them;
 - what quantity Robinhood buys or sells for an order by dollar amount, which the library sends as
   given, because v1's docs give `quote_amount` no step;
-- that v1 takes a `client_order_id` that isn't a UUID; if it doesn't, such an id is refused only
-  once the order is sent;
 - that v1 refuses a second order with a `client_order_id` already used: the 2026-12-08 live run
   sent one and v1 refused it with status 400, `type: validation_error`, but the reason doesn't
   name the id, so that refusal doesn't confirm the reused id was its cause;

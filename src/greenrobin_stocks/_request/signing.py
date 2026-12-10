@@ -37,7 +37,8 @@ class SigningInput:
         method: The upper-case HTTP method, such as ``"GET"``.
         path: The path with its query string as the request's URL carries it on the wire,
             percent-encoding included: a leading slash, no scheme or host, ``?`` and the
-            query when there is one, such as ``"/api/v1/crypto/trading/holdings/?limit=2"``.
+            query when there is one, such as
+            ``"/api/v1/crypto/trading/trading_pairs/?symbol=BTC-USD"``.
         body: The body bytes this send carries, ``b""`` when there is none. A JSON body is
             serialized once, when the request is built, and these are the bytes that go out.
         now: The client's clock (``ClientState.clock.now()``), in seconds since the epoch,

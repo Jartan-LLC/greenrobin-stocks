@@ -1,9 +1,11 @@
-"""The account read each order read and cancel-all sends first, on both clients.
+"""The account read each call sends first, on both clients: the order reads, both cancels and
+the holdings read.
 
-The v2 order endpoints take the account's number, so every call that lists, reads or cancels
-orders reads the account the keys belong to first and takes only its ``account_number``; the
-single cancel then reads the order by id on it. An answer with no usable number, or that isn't
-an object, raises before any order request; an account value the call doesn't use stops nothing.
+The v2 order and holdings endpoints take the account's number, so every call that lists, reads
+or cancels orders, or reads the holdings, reads the account the keys belong to first and takes
+only its ``account_number``; the single cancel then reads the order by id on it. An answer with
+no usable number, or that isn't an object, raises, and nothing more is sent; an account value
+the call doesn't use stops nothing.
 """
 
 from collections.abc import Callable
@@ -22,9 +24,11 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     ACCOUNT_READ,
+    HOLDINGS,
     ON_ACCOUNT,
     ORDER_ID,
     ORDERS,
@@ -45,8 +49,8 @@ CANCEL_URL = f"{ORDERS_URL}{ORDER_ID}/cancel/"
 
 
 @dataclass(frozen=True)
-class OrderCall:
-    """One order call that reads the account first, and the order requests it sends after it."""
+class AccountCall:
+    """One call that reads the account first, and the requests it sends after it."""
 
     call: Callable[[Client], object]
     serve: Callable[[HttpMock], None]
@@ -75,32 +79,39 @@ def serve_cancel_all(http: HttpMock) -> None:
     http.post(CANCEL_URL, json="synthetic")
 
 
+def serve_holdings(http: HttpMock) -> None:
+    http.get(OFFICIAL_HOST + HOLDINGS, query=ON_ACCOUNT, json=page([]))
+
+
 PATHS = {
-    "list": OrderCall(
+    "list": AccountCall(
         lambda c: c.get_all_crypto_api_orders(), serve_list, [("GET", on_account(ORDERS))]
     ),
-    "list-filtered": OrderCall(
+    "list-filtered": AccountCall(
         lambda c: c.get_all_crypto_api_orders(state="open"),
         serve_filtered,
         [("GET", f"{on_account(ORDERS)}&state=open")],
     ),
-    "open": OrderCall(
+    "open": AccountCall(
         lambda c: c.get_all_open_crypto_api_orders(), serve_list, [("GET", on_account(ORDERS))]
     ),
-    "one": OrderCall(
+    "one": AccountCall(
         lambda c: c.get_crypto_api_order_info(ORDER_ID),
         serve_one,
         [("GET", on_account(f"{ORDERS}{ORDER_ID}/"))],
     ),
-    "cancel": OrderCall(
+    "cancel": AccountCall(
         lambda c: c.cancel_crypto_api_order(ORDER_ID),
         serve_cancel,
         [("GET", on_account(f"{ORDERS}{ORDER_ID}/")), ("POST", f"{ORDERS}{ORDER_ID}/cancel/")],
     ),
-    "cancel-all": OrderCall(
+    "cancel-all": AccountCall(
         lambda c: c.cancel_all_crypto_api_orders(),
         serve_cancel_all,
         [("GET", on_account(ORDERS)), ("POST", f"{ORDERS}{ORDER_ID}/cancel/")],
+    ),
+    "holdings": AccountCall(
+        lambda c: c.get_crypto_api_holdings(), serve_holdings, [("GET", on_account(HOLDINGS))]
     ),
 }
 PATH_PARAMS = [pytest.param(path, id=name) for name, path in PATHS.items()]
@@ -108,7 +119,7 @@ PATH_PARAMS = [pytest.param(path, id=name) for name, path in PATHS.items()]
 
 @pytest.mark.parametrize("path", PATH_PARAMS)
 def test_each_call_reads_the_account_then_sends_its_number(
-    client: Client, http: HttpMock, path: OrderCall
+    client: Client, http: HttpMock, path: AccountCall
 ):
     serve_account(http)
     path.serve(http)
@@ -120,7 +131,7 @@ def test_each_call_reads_the_account_then_sends_its_number(
 
 @pytest.mark.parametrize("path", PATH_PARAMS)
 def test_an_unreadable_account_field_the_call_doesnt_use_stops_nothing(
-    client: Client, http: HttpMock, path: OrderCall
+    client: Client, http: HttpMock, path: AccountCall
 ):
     serve_account(http, json=account(buying_power="synthetic", status=5))
     path.serve(http)
@@ -142,8 +153,8 @@ def test_an_unreadable_account_field_the_call_doesnt_use_stops_nothing(
         pytest.param(["synthetic"], id="a-list"),
     ],
 )
-def test_an_account_with_no_usable_number_raises_and_sends_no_order_request(
-    client: Client, http: HttpMock, path: OrderCall, number: object
+def test_an_account_with_no_usable_number_raises_and_sends_nothing_after_it(
+    client: Client, http: HttpMock, path: AccountCall, number: object
 ):
     answer = account() if number == "absent" else account(account_number=number)
     if number == "absent":
@@ -159,8 +170,8 @@ def test_an_account_with_no_usable_number_raises_and_sends_no_order_request(
 
 @pytest.mark.parametrize("path", PATH_PARAMS)
 @pytest.mark.parametrize("answer", [["synthetic"], "synthetic", 5, True])
-def test_an_account_answer_that_isnt_an_object_raises_and_sends_no_order_request(
-    client: Client, http: HttpMock, path: OrderCall, answer: object
+def test_an_account_answer_that_isnt_an_object_raises_and_sends_nothing_after_it(
+    client: Client, http: HttpMock, path: AccountCall, answer: object
 ):
     serve_account(http, json=answer)
 
@@ -186,8 +197,8 @@ def test_an_account_answer_that_isnt_an_object_raises_and_sends_no_order_request
         ),
     ],
 )
-def test_a_failed_account_read_raises_and_sends_no_order_request(
-    client: Client, http: HttpMock, path: OrderCall, reply: dict[str, Any], kind: type[Exception]
+def test_a_failed_account_read_raises_and_sends_nothing_after_it(
+    client: Client, http: HttpMock, path: AccountCall, reply: dict[str, Any], kind: type[Exception]
 ):
     serve_account(http, **reply)
 
@@ -212,4 +223,23 @@ def test_the_account_is_read_on_every_call_never_kept(client: Client, http: Http
         ("GET", f"{ORDERS}?account_number=synthetic-account-0001"),
         ACCOUNT_READ,
         ("GET", f"{ORDERS}?account_number=synthetic-account-0002"),
+    ]
+
+
+def test_the_holdings_read_reads_the_account_on_every_call_never_kept(
+    client: Client, http: HttpMock
+):
+    serve_account(http, json=account(account_number="synthetic-account-0001"))
+    serve_account(http, json=account(account_number="synthetic-account-0002"))
+    http.get(OFFICIAL_HOST + HOLDINGS, json=page([]))
+    keyed(client)
+
+    client.get_crypto_api_holdings()
+    client.get_crypto_api_holdings()
+
+    assert methods_sent(http) == [
+        ACCOUNT_READ,
+        ("GET", f"{HOLDINGS}?account_number=synthetic-account-0001"),
+        ACCOUNT_READ,
+        ("GET", f"{HOLDINGS}?account_number=synthetic-account-0002"),
     ]

@@ -1,4 +1,5 @@
-"""The reads' public surface: their signatures and exports.
+"""The reads' public surface: their signatures, exports and, for the holdings read, its Raises
+names.
 
 Every assertion is about the read methods and models, or a subset check. The whole-surface
 test (``tests/client/test_surface.py``) also checks the methods against the convention and
@@ -16,12 +17,20 @@ import greenrobin_stocks
 from greenrobin_stocks import (
     AsyncClient,
     Client,
+    ConnectionFailedError,
     CryptoApiAccount,
     CryptoApiBidAsk,
     CryptoApiEstimatedPrice,
     CryptoApiHolding,
+    CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
     CryptoApiTradingPair,
+    IncompleteResponseError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
     UnknownSymbol,
+    UnreadableFieldError,
     _crypto_trading_api,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
@@ -31,6 +40,7 @@ from greenrobin_stocks._models.base import Model
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
+from tests.docstring_raises import raised
 
 pytestmark = pytest.mark.unit
 
@@ -96,6 +106,24 @@ def test_each_async_read_is_a_coroutine_with_the_same_parameters(name: str):
 @pytest.mark.parametrize("name", METHODS)
 def test_each_read_follows_the_convention(cls: type[Client] | type[AsyncClient], name: str):
     assert_follows_convention(getattr(cls, name))
+
+
+# The exceptions the holdings read names in its Raises, exactly: the account read's among them.
+HOLDINGS_RAISED = {
+    CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
+    RequestRefusedError,
+    UnexpectedResponseError,
+    IncompleteResponseError,
+    UnreadableFieldError,
+    RequestTimeoutError,
+    ConnectionFailedError,
+}
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_holdings_read_names_exactly_its_exceptions(cls: type[Client] | type[AsyncClient]):
+    assert raised(cls.get_crypto_api_holdings) == HOLDINGS_RAISED
 
 
 def test_a_client_never_logged_in_reads_with_keys(logged_out_client: Client, http: HttpMock):

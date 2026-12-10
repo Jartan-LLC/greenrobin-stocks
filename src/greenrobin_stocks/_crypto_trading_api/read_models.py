@@ -1,10 +1,10 @@
-"""The official Crypto Trading API's read models: the v1 answers, field for field.
+"""The official Crypto Trading API's read models: the answers, field for field.
 
-Each model keeps the field names Robinhood's v1 answer uses. Numbers read as ``Decimal``:
-exactly when Robinhood sends a string, and through a float when it sends a JSON number, so
-rounded past about 15 significant digits. A status or a side reads as the text Robinhood
-sent, since the API may add values. Every field is ``None`` when Robinhood leaves it out,
-sends ``null`` or sends ``""``, and ``.raw`` holds the answer as received.
+Each model keeps the field names of Robinhood's answer. Numbers read as ``Decimal``: exactly when
+Robinhood sends a string, and through a float when it sends a JSON number, so rounded past about 15
+significant digits. A status or a side reads as the text Robinhood sent, since the API may add
+values. Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``, and
+``.raw`` holds the answer as received.
 """
 
 from datetime import datetime
