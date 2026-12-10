@@ -2498,7 +2498,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "a raw v2 answer not naming the client order id sent stops with the order listed",
         "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
-        "if echoed != client_order_id:",
+        "if order.client_order_id != client_order_id:",
         "if False:",
         (
             "test_final_gate_crypto_trading_api.py::test_a_raw_v2_answer_not_naming_the_client_order_id_sent_stops_and_stays_listed_open[other client id]",
@@ -2517,7 +2517,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a raw v2 order answered in a state other than open is cancelled anyway",
-        "crypto_trading_api:CryptoTradingApiSection._read_before_cancel",
+        "crypto_trading_api:CryptoTradingApiSection._read_or_stop_before_cancel",
         """seen.append(f"{state or 'no state'} when placed")""",
         """self._stop(step, f"{state} when placed")""",
         (
@@ -2527,7 +2527,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a raw v2 order not read before its cancel is cancelled anyway",
-        "crypto_trading_api:CryptoTradingApiSection._read_before_cancel",
+        "crypto_trading_api:CryptoTradingApiSection._read_or_stop_before_cancel",
         "seen.append(before)",
         "self._stop(step, before)",
         (
@@ -2538,7 +2538,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a raw v2 order read in a state neither open nor ended before its cancel is cancelled anyway",
-        "crypto_trading_api:CryptoTradingApiSection._read_before_cancel",
+        "crypto_trading_api:CryptoTradingApiSection._read_or_stop_before_cancel",
         """seen.append(f"{found} before its cancel")""",
         """self._stop(step, f"{found} before its cancel")""",
         (
@@ -2549,7 +2549,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a raw v2 order read ended or filled before its cancel stops uncancelled, listing what it leaves",
-        "crypto_trading_api:CryptoTradingApiSection._read_before_cancel",
+        "crypto_trading_api:CryptoTradingApiSection._read_or_stop_before_cancel",
         "if found in _ENDED:",
         "if False:",
         (
@@ -2610,7 +2610,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto_trading_api:CryptoTradingApiSection._place",
     "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
     "crypto_trading_api:CryptoTradingApiSection._read_account_covering",
-    "crypto_trading_api:CryptoTradingApiSection._read_before_cancel",
+    "crypto_trading_api:CryptoTradingApiSection._read_or_stop_before_cancel",
     "crypto_trading_api:CryptoTradingApiSection._stop",
     "crypto_trading_api:CryptoTradingApiSection._stop_loss",
     "crypto_trading_api:CryptoTradingApiSection._stop_on_state",

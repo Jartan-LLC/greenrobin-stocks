@@ -2,16 +2,18 @@
 
 Each case runs on ``Client`` and ``AsyncClient`` through the harness. A failure once the
 POST may have reached Robinhood carries ``RAW_POST_NOTE``, a 408 or 409 answer included; any
-other 4xx answer and a send that never connected carry none.
+other 4xx answer, a send that never connected and a call interrupted after sending carry none.
 """
 
 import json
+from collections import deque
 from decimal import Decimal
 
 import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    AsyncClient,
     Client,
     ConnectionFailedError,
     CryptoApiKeysRefusedError,
@@ -23,9 +25,11 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from greenrobin_stocks._request import install_session_hook
+from tests.banking.transfers.support import cancel_once_sent
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
+    FAKE_PRIVATE_KEY,
     FAKE_VERIFY_KEY,
     assert_signed,
     keyed,
@@ -53,6 +57,13 @@ RAW_POST_NOTE = (
 )
 
 
+def assert_signed_now(request: httpx2.Request, harness_run: HarnessRun) -> None:
+    """Check ``request`` carries the fake keys' signature at the harness clock's time."""
+    assert_signed(
+        request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
+    )
+
+
 def test_a_raw_post_signs_its_json_body_as_the_bytes_sent(
     client: Client, harness_run: HarnessRun, http: HttpMock
 ):
@@ -64,9 +75,7 @@ def test_a_raw_post_signs_its_json_body_as_the_bytes_sent(
     assert call.request.method == "POST"
     assert call.request.url.raw_path.decode("ascii") == ORDERS_PATH
     assert json.loads(call.request.content) == BODY
-    assert_signed(
-        call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
-    )
+    assert_signed_now(call.request, harness_run)
 
 
 @pytest.mark.parametrize(
@@ -83,9 +92,7 @@ def test_a_falsy_json_body_is_sent_and_signed(
     assert call.request.content != b""
     assert json.loads(call.request.content) == value
     assert type(json.loads(call.request.content)) is type(value)
-    assert_signed(
-        call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
-    )
+    assert_signed_now(call.request, harness_run)
 
 
 def test_a_raw_post_without_json_sends_no_body(
@@ -98,9 +105,7 @@ def test_a_raw_post_without_json_sends_no_body(
     (call,) = http.calls
     assert call.request.content == b""
     assert "Content-Type" not in call.request.headers
-    assert_signed(
-        call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
-    )
+    assert_signed_now(call.request, harness_run)
 
 
 @pytest.mark.parametrize(
@@ -205,6 +210,52 @@ def test_a_json_body_json_cant_encode_raises_before_sending(
     assert http.calls == []
 
 
+@pytest.mark.parametrize(
+    ("value", "sent"),
+    [((1, "a"), [1, "a"]), ({"legs": (1, "a")}, {"legs": [1, "a"]}), ([(1, "a")], [[1, "a"]])],
+    ids=["tuple", "tuple-in-dict", "tuple-in-list"],
+)
+def test_a_tuple_in_a_json_body_is_sent_as_an_array(
+    client: Client, http: HttpMock, value: object, sent: object
+):
+    http.post(ORDERS, status=201, json=PLACED)
+
+    keyed(client).post_crypto_api_raw(ORDERS_PATH, json=value)  # pyright: ignore[reportArgumentType]
+
+    (call,) = http.calls
+    assert json.loads(call.request.content) == sent
+
+
+@pytest.mark.parametrize(
+    ("value", "kind"),
+    [
+        (deque([1]), "deque"),
+        (b"1", "bytes"),
+        ({1}, "set"),
+        ({"legs": deque([1])}, "deque"),
+        ({"legs": b"1"}, "bytes"),
+        ([deque([1])], "deque"),
+        ([b"1"], "bytes"),
+    ],
+    ids=[
+        "deque",
+        "bytes",
+        "set",
+        "deque-in-dict",
+        "bytes-in-dict",
+        "deque-in-list",
+        "bytes-in-list",
+    ],
+)
+def test_a_json_body_holding_another_kind_of_container_raises_type_error_before_sending(
+    client: Client, http: HttpMock, value: object, kind: str
+):
+    with pytest.raises(TypeError, match=f"Object of type {kind} is not JSON serializable"):
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=value)  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
 def test_a_json_body_that_holds_itself_raises_value_error_before_sending(
     client: Client, http: HttpMock
 ):
@@ -215,6 +266,30 @@ def test_a_json_body_that_holds_itself_raises_value_error_before_sending(
         keyed(client).post_crypto_api_raw(ORDERS_PATH, json=body)
 
     assert http.calls == []
+
+
+def test_a_raw_post_interrupted_after_sending_propagates_unchanged_with_no_note(
+    client: Client, http: HttpMock
+):
+    http.post(ORDERS, body=KeyboardInterrupt())
+
+    with pytest.raises(KeyboardInterrupt) as raised:
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=BODY)
+
+    assert type(raised.value) is KeyboardInterrupt
+    assert not hasattr(raised.value, "__notes__")
+    assert len(http.calls) == 1
+
+
+def test_an_async_raw_post_cancelled_once_sent_raises_with_no_note():
+    async def place(client: AsyncClient) -> object:
+        await client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+        return await client.post_crypto_api_raw(ORDERS_PATH, json=BODY)
+
+    error, received = cancel_once_sent(place)
+
+    assert not hasattr(error, "__notes__")
+    assert [(r.method, str(r.url)) for r in received] == [("POST", OFFICIAL_HOST + ORDERS_PATH)]
 
 
 @pytest.mark.parametrize("status", [201, 401])

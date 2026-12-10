@@ -9,6 +9,10 @@ separator). It reads no clock and keeps nothing between sends. ``sign_caller_req
 request a caller sends, at the client's clock, sending nothing; ``signed_post_noting_outcome``
 sends a POST that notes a failure Robinhood may have acted on.
 
+Each entry point takes ``path`` as ``object``: the raw methods pass a caller's value through as
+given, so ``_checked_path``'s runtime ``TypeError`` is the guard pyright can't be, and the type
+says so.
+
 Package-private: in no ``__all__``.
 """
 
@@ -50,7 +54,7 @@ _SIGNED_METHODS = ("GET", "POST")
 _ROUTE_CHARACTERS = frozenset(string.ascii_letters + string.digits + "-._~/")
 
 
-def _check_path(path: object) -> str:
+def _checked_path(path: object) -> str:
     r"""Return ``path`` once it is an official API path that stays under ``/api/`` when sent.
 
     The rules, in order: a ``str``; starting ``/api/``; visible ASCII with no ``#``; holding
@@ -86,10 +90,8 @@ def _check_path(path: object) -> str:
     try:
         built = httpx2.URL(OFFICIAL_HOST + path).raw_path
     except httpx2.InvalidURL:
-        built = None
-    if built is None:
         msg = "path can't be built into a URL"
-        raise ValueError(msg)
+        raise ValueError(msg) from None
     if not built.startswith(_PATH_PREFIX.encode("ascii")):
         msg = "path must still start /api/ once normalized"
         raise ValueError(msg)
@@ -123,15 +125,15 @@ def sign_caller_request(
     Raises:
         TypeError: ``path`` or ``method`` isn't a ``str``, or ``body`` is neither ``bytes`` nor
             ``str``.
-        ValueError: ``path`` breaks a rule of ``_check_path``, or ``method`` is neither ``"GET"``
+        ValueError: ``path`` breaks a rule of ``_checked_path``, or ``method`` is neither ``"GET"``
             nor ``"POST"``.
         CryptoApiKeysMissingError: The client holds no keys.
     """
-    checked = _check_path(path)
+    checked = _checked_path(path)
     if not isinstance(method, str):
         msg = f"method must be a str, not {type(method).__name__}"
         raise TypeError(msg)
-    # A plain copy, as _check_path takes of the path: a subclass's own equality can't pass it.
+    # A plain copy, as _checked_path takes of the path: a subclass's own equality can't pass it.
     verb = str.__str__(method)
     if verb not in _SIGNED_METHODS:
         msg = "method must be 'GET' or 'POST', in capitals"
@@ -209,7 +211,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
-        ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``_checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299.
@@ -218,7 +220,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
-    url = OFFICIAL_HOST + _check_path(path)
+    url = OFFICIAL_HOST + _checked_path(path)
     return (
         yield from _signed_send(
             state, method, url, params=params, json=json, plain_text_ok=plain_text_ok
@@ -240,7 +242,7 @@ def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it b
     Args:
         state: The client's state.
         method: The HTTP method.
-        url: ``OFFICIAL_HOST`` plus a path ``_check_path`` returned. Nothing here checks it, and
+        url: ``OFFICIAL_HOST`` plus a path ``_checked_path`` returned. Nothing here checks it, and
             that check is what keeps the keys on the official host.
         params: As ``signed_exchange`` takes it.
         json: As ``signed_exchange`` takes it.
@@ -273,7 +275,7 @@ def signed_request(
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
-        ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``_checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299.
@@ -304,7 +306,7 @@ def signed_pages(
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
-        ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``_checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered a page 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299, for any page.
@@ -312,7 +314,7 @@ def signed_pages(
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """
-    url = OFFICIAL_HOST + _check_path(path)
+    url = OFFICIAL_HOST + _checked_path(path)
     signer = _signer(state)
     pages = paginate(state, url, params=params, hooked=False, signer=signer)
     return (yield from _keys_checked(pages))
@@ -328,12 +330,12 @@ def signed_post_noting_outcome(
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
-        ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``_checked_path``; nothing is sent.
         RequestFailedError: As ``signed_exchange`` raises it, with the note on a failure that
             ``noting_outcome`` notes.
     """
     # One URL for the send and the note's match: were they built apart, a difference between them
     # would drop the note silently.
-    url = OFFICIAL_HOST + _check_path(path)
+    url = OFFICIAL_HOST + _checked_path(path)
     sent = _signed_send(state, "POST", url, params=None, json=json, plain_text_ok=True)
     return (yield from noting_outcome(sent, url, outcome))

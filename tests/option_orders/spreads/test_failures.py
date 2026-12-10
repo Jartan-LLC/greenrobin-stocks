@@ -63,7 +63,7 @@ SENT_FAILURES = [
         id="dropped-connection",
     ),
 ]
-# The POST's failures with no note, as NOT_PLACED in tests/stock_orders/placement/test_failures.py.
+# Spread placement's NOT_PLACED, whose home is tests/stock_orders/placement/test_failures.py.
 NOT_PLACED = [
     pytest.param(
         {"status": 400, "json": {"detail": "synthetic: order not accepted"}},

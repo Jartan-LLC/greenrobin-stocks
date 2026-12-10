@@ -380,8 +380,8 @@ Every failure raises, where 3.4.0 returned `None`, `[None]`, a partial list or R
 rejection body: replace those checks with `try` and `except`. The order methods' `jsonify`
 argument is gone: drop it.
 
-An order whose `RequestRefusedError` has a 4xx `status` other than 408 or 409, or none, was refused
-and not placed. After any other `RequestFailedError` from an order method (another `status`, a
+An order whose `RequestRefusedError` has no `status`, or a 4xx `status` other than 408 or 409, was
+refused and not placed. After any other `RequestFailedError` from an order method (another `status`, a
 timeout, a dropped connection or an unreadable reply), the order may have been placed: read the
 orders before placing it again, as
 [Look before sending an order or transfer again](#look-before-sending-an-order-or-transfer-again)

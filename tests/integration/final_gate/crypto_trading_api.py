@@ -36,6 +36,7 @@ import functools
 import uuid
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, NoReturn, Protocol, TypeVar, cast
 from urllib.parse import urlencode
@@ -232,7 +233,15 @@ def reply_shape(response: httpx2.Response | None) -> str:
     return f"{shape}, status {response.status_code}"
 
 
-def _raw_order(answer: object) -> tuple[str | None, str | None, str | None, str | None]:
+@dataclass(frozen=True)
+class _RawOrder:
+    order_id: str | None
+    client_order_id: str | None
+    state: str | None
+    time_in_force: str | None
+
+
+def _raw_order(answer: object) -> _RawOrder:
     """Read a v2 order answer's id, client order id, state and time in force, ``None`` if lacking.
 
     Only a JSON object's string values count, and an id only when it is a UUID as
@@ -240,7 +249,7 @@ def _raw_order(answer: object) -> tuple[str | None, str | None, str | None, str 
     unchecked, and the id goes into the read's and the cancel's paths.
     """
     if not isinstance(answer, Mapping):
-        return None, None, None, None
+        return _RawOrder(None, None, None, None)
     order = cast("Mapping[str, object]", answer)
     config = order.get("limit_order_config")
     time_in_force = (
@@ -256,7 +265,7 @@ def _raw_order(answer: object) -> tuple[str | None, str | None, str | None, str 
         shaped = order_id is not None and str(uuid.UUID(order_id)) == order_id
     except ValueError:
         shaped = False
-    return (order_id if shaped else None), client_order_id, state, answered
+    return _RawOrder((order_id if shaped else None), client_order_id, state, answered)
 
 
 def _cookies(client: Client) -> dict[_CookieKey, tuple[str | None, int | None]]:
@@ -459,13 +468,14 @@ class CryptoTradingApiSection:
         )
         if isinstance(answer, Outcome):
             return answer
-        order_id, echoed, state, answered = _raw_order(answer)
+        order = _raw_order(answer)
+        order_id = order.order_id
         if order_id is None:
             self._stop(step, f"{MAY_HAVE_BEEN_PLACED}, {NO_ORDER_ID}")
         # An id answered for another order would cancel that one instead.
-        if echoed != client_order_id:
+        if order.client_order_id != client_order_id:
             self._stop(step, f"{MAY_HAVE_BEEN_PLACED}, {OTHER_CLIENT_ORDER_ID}")
-        seen = self._read_before_cancel(step, order_id, state)
+        seen = self._read_or_stop_before_cancel(step, order_id, order.state)
         shape = self._cancel_and_read_back(
             step,
             step,
@@ -475,10 +485,12 @@ class CryptoTradingApiSection:
         placed = "; ".join(seen) or "rested"
         return Outcome(
             f"{placed}, cancel confirmed, reply {shape}; "
-            f"time in force answered: {answered or 'none'}"
+            f"time in force answered: {order.time_in_force or 'none'}"
         )
 
-    def _read_before_cancel(self, step: Step, order_id: str, state: str | None) -> list[str]:
+    def _read_or_stop_before_cancel(
+        self, step: Step, order_id: str, state: str | None
+    ) -> list[str]:
         """Read the raw order ``step`` placed before its cancel; return each state seen not open.
 
         ``state`` is the one v2 answered. Unlike a v1 step's order, this one is cancelled unless

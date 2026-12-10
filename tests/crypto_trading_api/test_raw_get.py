@@ -68,10 +68,10 @@ def test_a_raw_get_sends_its_query_as_httpx2_encodes_it_and_signs_what_it_sends(
 ):
     http.get(BID_ASK, json=DATA)
 
-    keyed(client).get_crypto_api_raw("/api/v2/crypto/marketdata/best_bid_ask/?a=b%20c")
+    keyed(client).get_crypto_api_raw("/api/v2/crypto/marketdata/best_bid_ask/?a=b%20c&t=1:2")
 
     (call,) = http.calls
-    assert call.request.url.raw_path == b"/api/v2/crypto/marketdata/best_bid_ask/?a=b+c"
+    assert call.request.url.raw_path == b"/api/v2/crypto/marketdata/best_bid_ask/?a=b+c&t=1%3A2"
     assert_signed(
         call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
     )

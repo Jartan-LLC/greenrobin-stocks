@@ -12,7 +12,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._crypto_trading_api import order_calls, reads
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, _check_path
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, _checked_path
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
     ACCEPTED_PATHS,
@@ -89,7 +89,7 @@ def test_every_internal_path_passes_the_guard():
     ]
 
     for path in internal:
-        _check_path(path)
+        _checked_path(path)
 
 
 class _CleanRoute(str):
@@ -121,20 +121,20 @@ VISIBLE = [chr(code) for code in range(ord("!"), ord("~") + 1) if chr(code) != "
 def test_a_route_character_on_the_stated_list_passes(char: str):
     path = f"/api/v1/a{char}b/"
 
-    assert _check_path(path) == path
+    assert _checked_path(path) == path
 
 
 @pytest.mark.parametrize("char", [char for char in VISIBLE if char not in ROUTE_CHARACTERS])
 def test_a_route_character_off_the_stated_list_is_refused(char: str):
     with pytest.raises(ValueError):  # noqa: PT011 -- the path is what is checked, not the message
-        _check_path(f"/api/v1/a{char}b/")
+        _checked_path(f"/api/v1/a{char}b/")
 
 
 def test_the_docs_state_the_route_characters_the_guard_takes():
     stated = {
         "Client.get_crypto_api_raw": Client.get_crypto_api_raw.__doc__ or "",
         "AsyncClient.get_crypto_api_raw": AsyncClient.get_crypto_api_raw.__doc__ or "",
-        "_check_path": _check_path.__doc__ or "",
+        "_checked_path": _checked_path.__doc__ or "",
         "CHANGELOG.md": CHANGELOG.read_text(encoding="utf-8").replace("`", "``"),
     }
 
