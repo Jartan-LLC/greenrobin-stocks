@@ -22,7 +22,6 @@ from typing import Final, cast
 
 from greenrobin_stocks import (
     Client,
-    FullLoginRequiredError,
     OptionInstrument,
     QuotedOption,
     RequestRefusedError,
@@ -31,6 +30,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._option_orders._history.vocabulary import OPTION_ORDERS_URL
 from greenrobin_stocks._options._quotes.batch import MARKET_DATA_BATCH
 from greenrobin_stocks._request import request
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.output import error_kind
 from tests.integration.report import counted
 
@@ -200,12 +200,7 @@ def _orders_page(client: Client, numbers: str, named: Sequence[str]) -> str:
 
 
 def _part(read: Callable[[], str]) -> str:
-    try:
-        return read()
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return error_kind(exc)
+    return attempt(read, error_kind)
 
 
 def _quoted(found: Sequence[QuotedOption | UnknownSymbol]) -> list[QuotedOption] | None:

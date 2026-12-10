@@ -21,6 +21,13 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client
+from greenrobin_stocks._banking._bank_reads.reads import UNIFIED_TRANSFERS_URL
+from greenrobin_stocks._banking._internal_transfers.routine import (
+    CREATE_URL,
+    PRE_CREATE_URL,
+    TRANSFER_ACCOUNTS_URL,
+    VALIDATION_URL,
+)
 from tests.conftest import API, HttpMock
 from tests.harness import FakeClock, build_client
 from tests.integration.final_gate.confirmation import CONFIRMATION_CLOSE, CONFIRMATION_OPEN
@@ -28,7 +35,8 @@ from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import REASON_PREFIX, SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.run import RunArguments
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import GateSection
+from tests.integration.final_gate.spreads import HOLD_SECONDS
+from tests.integration.final_gate.steps import POLL_SECONDS, GateSection
 from tests.sessions import support as session_support
 
 
@@ -243,6 +251,8 @@ class FinalGateAccount:
         brokerage_account_type: Its brokerage account type, which a transfer's IRA check
             reads.
         withdrawable: Its cash available for withdrawal, as sent.
+        effective_option_level: Its options level in effect, as sent.
+        deactivated: Its deactivated marker, as sent.
     """
 
     number: str
@@ -256,6 +266,8 @@ class FinalGateAccount:
     lot_quantity: str = "2.000000"
     brokerage_account_type: str | None = "individual"
     withdrawable: str | None = "25.00"
+    effective_option_level: str | None = None
+    deactivated: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -272,6 +284,15 @@ FinalGateAnswer = Mapping[str, object] | FinalGateRefusal | Exception
 FinalGateDepositReply = FinalGateAnswer | str
 """The deposit's answer: as ``FinalGateAnswer``, or text, a 201 whose raw body it is."""
 
+FinalGateRecordRead = Mapping[str, object] | Sequence[Mapping[str, object]] | None
+"""One read of the transfer history after the internal transfer's create: fields over the
+transfer's record, several such for as many records with its id, in order, or ``None`` for no
+record of it (``FinalGateScenarioFactory.__call__``'s ``internal_readback``)."""
+
+FinalGateQuote = tuple[str | None, str | None] | FinalGateRefusal | None
+"""A symbol's quote: its bid and ask, a refusal of its reads, or ``None`` for no quote
+(``FinalGateScenarioFactory.__call__``'s ``quotes``)."""
+
 FINAL_GATE_STOCK = "PENYX"
 FINAL_GATE_FRACTIONAL = "FRACX"
 FINAL_GATE_OPTION_ID = "0e000001-0000-4000-8000-0000000000e1"
@@ -285,13 +306,57 @@ FINAL_GATE_XSP_OTHER_IDS = tuple(
 )
 """The XSP options of the contract's expiration and type beside the two named, enough that
 the market-data check's options cross one batch."""
+FINAL_GATE_SPX_CHAIN_ID = "0e000005-0000-4000-8000-0000000000e5"
+FINAL_GATE_SPXW_CHAIN_ID = "0e000006-0000-4000-8000-0000000000e6"
+FINAL_GATE_SPX_EXPIRATION = "2026-01-16"
+FINAL_GATE_SPX_IDS = (
+    "5e000001-0000-4000-8000-0000000005e1",
+    "5e000002-0000-4000-8000-0000000005e2",
+)
+"""SPX's two calls, at 5800 and 5805: the on-tick control and the off-tick spread buy the first
+and sell the second."""
+FINAL_GATE_SPXW_IDS = (
+    "6e000001-0000-4000-8000-0000000006e1",
+    "6e000002-0000-4000-8000-0000000006e2",
+)
+"""SPXW's two calls, at the same strikes, picked only when no SPX call is tradable."""
+FINAL_GATE_SPX_QUOTES = (("0.30", "0.32"), ("0.10", "0.12"))
+"""The SPX calls' bids and asks: the spread bids 0.18, so the off-tick price is 0.09, on no
+five-cent tick and above it, and the control's 0.05. With each leg's quote moved against the
+spread by its width, as the pick checks, it bids 0.14 and still prices off the tick, at 0.07."""
+FINAL_GATE_SPX_DEEP_IDS = (
+    "5e000003-0000-4000-8000-0000000005e3",
+    "5e000004-0000-4000-8000-0000000005e4",
+)
+"""SPX's two calls deep in the money, at 5700 and 5710: the spread at $3.05 buys the first and
+sells the second."""
+FINAL_GATE_SPXW_DEEP_IDS = (
+    "6e000003-0000-4000-8000-0000000006e3",
+    "6e000004-0000-4000-8000-0000000006e4",
+)
+"""SPXW's two calls at the same strikes, picked only when no SPX call is tradable."""
+FINAL_GATE_SPX_DEEP_QUOTES = (("110.00", "110.20"), ("100.00", "100.20"))
+"""The deep calls' bids and asks: the spread bids 9.80, and 9.40 with each leg's quote moved
+against it by its width, so $3.10, the price $3.05 may be re-priced to, is under half of
+either. Its off-tick price is over $1, so the off-tick spread keeps the calls at 5800 and
+5805."""
 
 FINAL_GATE_ACCOUNTS: tuple[FinalGateAccount, ...] = (
     FinalGateAccount("5QR71113", "margin", False, "6702.19", "3.33", (2, 1), "OTHAX", "7.000000"),
-    FinalGateAccount("5QR42257", "margin", True, "4821.37", "12.04", (1, 0), "HELDX"),
+    FinalGateAccount(
+        "5QR42257",
+        "margin",
+        True,
+        "4821.37",
+        "12.04",
+        (1, 0),
+        "HELDX",
+        effective_option_level="option_level_3",
+    ),
     FinalGateAccount("5QR90364", "cash", None, "9154.62", "0.81", (0, 3), "OTHBX", "9.000000"),
 )
-"""The default listing: the default second, each account with its own records."""
+"""The default listing: the default second, a margin account at options Level 3, each account
+with its own records."""
 
 FINAL_GATE_RESTING_KEYS = (
     "limit buy",
@@ -310,10 +375,23 @@ FINAL_GATE_XSP_KEYS = (
     "XSP buy limit with quantity 1.0",
     "XSP stop-limit buy",
     "XSP debit spread",
-    "XSP debit spread off the tick",
+    "SPX debit spread on the tick",
+    "SPX debit spread off the tick",
+    "SPX debit spread at $3.05",
 )
-"""The XSP orders after the buy limit by option id, each resting and cancelled once placed;
-the spread off the tick skips on the default legs, which price below the cutoff."""
+"""The XSP part's orders after the buy limit by option id, each resting and cancelled once
+placed: the later XSP orders, then the SPX spreads on the default SPX legs."""
+FINAL_GATE_SPREAD_KEYS = frozenset(
+    {
+        "XSP debit spread",
+        "SPX debit spread on the tick",
+        "SPX debit spread off the tick",
+        "SPX debit spread at $3.05",
+    }
+)
+"""The spread orders, each read through its hold before its cancel."""
+FINAL_GATE_HOLD_READS = HOLD_SECONDS // POLL_SECONDS
+"""The re-reads of a resting spread's hold, before its cancel's own re-read."""
 FINAL_GATE_TRIP_KEYS = (
     "penny round trip buy",
     "penny round trip sell",
@@ -322,6 +400,7 @@ FINAL_GATE_TRIP_KEYS = (
 )
 FINAL_GATE_CRYPTO_KEYS = ("crypto limit buy", "crypto round trip buy", "crypto round trip sell")
 _FINAL_GATE_OPTION_KEYS = {"equity option limit buy", "XSP buy limit", *FINAL_GATE_XSP_KEYS}
+_FINAL_GATE_XSP_ORDER_KEYS = {"XSP buy limit", *FINAL_GATE_XSP_KEYS}
 _FINAL_GATE_REPEATED_KEYS = {"XSP buy limit": "XSP buy limit by contract"}
 """The order whose body a later order repeats exactly, and the later order's key: a second
 order request with that body is the later order's."""
@@ -341,14 +420,21 @@ _FINAL_GATE_FILLED = {
     "crypto round trip": "12.02",
 }
 
-_FINAL_GATE_QUOTES: dict[str, tuple[str | None, str | None]] = {
+_FINAL_GATE_QUOTES: dict[str, FinalGateQuote] = {
     FINAL_GATE_STOCK: ("0.4268", "0.4392"),
     FINAL_GATE_FRACTIONAL: ("212.11", "212.37"),
     "HELDX": ("38.46", "38.62"),
     "OTHAX": ("71.84", "71.96"),
     "OTHBX": ("17.26", "17.38"),
 }
-_FINAL_GATE_TICKS = {"above_tick": "0.05", "below_tick": "0.01", "cutoff_price": "3.00"}
+_FINAL_GATE_TICKS = {"above_tick": "0.01", "below_tick": "0.01", "cutoff_price": "3.00"}
+"""XSP's tick schedule, a cent at every price, as read live."""
+FINAL_GATE_XSP_MULTILEG = _FINAL_GATE_TICKS
+"""The XSP chain's multi-leg tick schedule: its legs' cent at every price. Not read live."""
+FINAL_GATE_SPX_TICKS = {"above_tick": "0.10", "below_tick": "0.05", "cutoff_price": "3.00"}
+"""SPX's leg tick schedule, as read live."""
+FINAL_GATE_SPX_MULTILEG = {"above_tick": "0.05", "below_tick": "0.05", "cutoff_price": "3.00"}
+"""SPX's multi-leg tick schedule, five cents at every price, as read live."""
 
 FINAL_GATE_TRANSFERS = f"{API}/ach/transfers/"
 _FINAL_GATE_RELATIONSHIPS = f"{API}/ach/relationships/"
@@ -437,15 +523,18 @@ class FinalGateScenarioFactory(Protocol):
         self,
         *,
         accounts: Sequence[FinalGateAccount] = FINAL_GATE_ACCOUNTS,
+        named_account: str | None = None,
         listing: FinalGateRefusal | None = None,
         day_trades: FinalGateRefusal | None = None,
         positions: Sequence[Mapping[str, object]] | None = None,
         lots: Sequence[Mapping[str, object]] | None = None,
-        quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal] | None = None,
+        quotes: Mapping[str, FinalGateQuote] | None = None,
+        instruments: Mapping[str, Mapping[str, object] | None] | None = None,
         ticks: Mapping[str, str | None] | None = None,
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
         option_deltas: Mapping[str, str] | None = None,
+        xsp_multileg: Mapping[str, str] | None = FINAL_GATE_XSP_MULTILEG,
         regular: tuple[int, int] = _FINAL_GATE_OPEN,
         extended: tuple[int, int] = _FINAL_GATE_EXTENDED,
         market_open: bool = True,
@@ -454,6 +543,7 @@ class FinalGateScenarioFactory(Protocol):
         rereads: Mapping[str, Sequence[Mapping[str, object]]] | None = None,
         cancels: Mapping[str, FinalGateAnswer] | None = None,
         before_cancel: Mapping[str, Mapping[str, object]] | None = None,
+        order_reads: Mapping[str, Sequence[Mapping[str, object]]] | None = None,
         bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
         deposit_reply: FinalGateDepositReply | None = None,
         withdrawal_reply: FinalGateDepositReply | None = None,
@@ -461,6 +551,15 @@ class FinalGateScenarioFactory(Protocol):
         crypto_quote: tuple[str | None, str | None] | FinalGateRefusal = (None, None),
         crypto_pair: Mapping[str, object] | None = None,
         transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
+        unified_transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | Exception = (),
+        transfer_accounts: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
+        transfer_validation: FinalGateAnswer | None = None,
+        pre_create_reply: FinalGateAnswer | None = None,
+        create_reply: FinalGateAnswer | None = None,
+        internal_readback: Sequence[FinalGateRecordRead]
+        | FinalGateRefusal
+        | Exception
+        | None = None,
     ) -> FinalGateScenario:
         """Register the scenario.
 
@@ -468,13 +567,24 @@ class FinalGateScenarioFactory(Protocol):
         The keywords Args leaves out each set what they name.
 
         Args:
-            quotes: A symbol's bid and ask, or a refusal for its quote reads.
+            named_account: The gate account's number, which the run is told with ``--account``,
+                so the listing's default can be another account; the default when ``None``.
+            quotes: A symbol's bid and ask, a refusal for its quote reads, or ``None``: its
+                instrument is found once, then no more, so the run's lookup finds it and the
+                quote read's own lookup raises ``UnknownSymbolError``.
+            instruments: Fields over a symbol's instrument record (``tradable`` and
+                ``active`` by default), or ``None``: its lookup finds no instrument.
             option_deltas: The delta of an option's market-data entry; null without one.
+            xsp_multileg: The XSP chain's ``min_ticks_multileg``, or ``None``: the record has
+                none.
             answers: An order step's answer, by its key.
             rereads: An order's re-reads, by its key. A resting order's come after its first
                 re-read, which answers it open unless ``before_cancel`` says otherwise.
             before_cancel: The fields of a resting order's first re-read, the one before its
-                cancel, by its key.
+                cancel, by its key; a spread's reads through its hold too.
+            order_reads: Every read of an order, by its key, in order, the last repeating; it
+                replaces the reads ``rereads`` and ``before_cancel`` give. An option order's
+                answer and reads carry the price its POST sent, unless they set ``price``.
             bank_links: The linked-bank listing; empty by default, so the deposit skips.
             deposit_reply: Replaces the deposit's answer, by default a record whose
                 ``account_id`` is the gate account's number.
@@ -485,6 +595,21 @@ class FinalGateScenarioFactory(Protocol):
             transfers: The bank transfer listing, which the confirmation screen and the
                 withdrawal's read-back read; by default the withdrawal's record, made before
                 the fake clock's day.
+            unified_transfers: The login's transfer history records (``get_unified_transfers``),
+                or a refusal or a raised error at the read; empty by default.
+            transfer_accounts: Replaces the accounts offered for transfers between accounts,
+                by default each listed account as a brokerage account whose ``account_id`` is
+                its number; or a refusal of the read.
+            transfer_validation: Replaces the internal transfer's validation answer, by
+                default ``isSuccess`` true.
+            pre_create_reply: Replaces the internal transfer's pre-create answer, by default
+                an empty action list.
+            create_reply: Fields over the internal transfer's create answer, which by default
+                gives the sent ``id`` as its ``transfer_id``; or a refusal or a raised error.
+            internal_readback: The history's reads after create, in order, the last
+                repeating, each a ``FinalGateRecordRead``; or a refusal or a raised error at
+                every read. By default one record of the sent transfer, ``completed``, after
+                ``unified_transfers``' records.
         """
         ...
 
@@ -558,6 +683,22 @@ def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
     return (first, dataclasses.replace(gate, **changes), last)
 
 
+FINAL_GATE_TRANSFER_ACCOUNTS: tuple[FinalGateAccount, ...] = (
+    dataclasses.replace(FINAL_GATE_ACCOUNTS[0], is_default=True),
+    dataclasses.replace(FINAL_GATE_ACCOUNTS[1], is_default=False),
+    FINAL_GATE_ACCOUNTS[2],
+)
+"""The listing a run that sends the internal transfer uses: A0 is the default, which receives
+it, and the gate account, A1, is named with ``--account``."""
+FINAL_GATE_GATE_NUMBER = FINAL_GATE_ACCOUNTS[1].number
+
+
+def with_transfer_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
+    """The transfer listing with the gate account, its second, changed."""
+    first, gate, last = FINAL_GATE_TRANSFER_ACCOUNTS
+    return (first, dataclasses.replace(gate, **changes), last)
+
+
 def refusal(field: str, status: int = 400) -> FinalGateRefusal:
     """A refusal whose body holds, under ``field``, the planted reason and the gate's number."""
     return FinalGateRefusal(
@@ -584,10 +725,20 @@ def _final_gate_crypto_key(body: Mapping[str, Any]) -> str:
 def _final_gate_option_key(body: Mapping[str, Any]) -> str:
     legs = cast("list[Mapping[str, Any]]", body.get("legs") or [{}])
     if len(legs) > 1:
+        options = " ".join(str(leg.get("option", "")) for leg in legs)
+        if any(
+            option_id in options
+            for option_id in (*FINAL_GATE_SPX_DEEP_IDS, *FINAL_GATE_SPXW_DEEP_IDS)
+        ):
+            return "SPX debit spread at $3.05"
+        if not any(
+            option_id in options for option_id in (*FINAL_GATE_SPX_IDS, *FINAL_GATE_SPXW_IDS)
+        ):
+            return "XSP debit spread"
         price = Decimal(str(body.get("price")))
-        cutoff, tick = (Decimal(_FINAL_GATE_TICKS[key]) for key in ("cutoff_price", "above_tick"))
-        off_tick = price >= cutoff and price % tick != 0
-        return "XSP debit spread off the tick" if off_tick else "XSP debit spread"
+        multileg = Decimal(FINAL_GATE_SPX_MULTILEG["below_tick"])
+        on_tick = price % multileg == 0
+        return "SPX debit spread on the tick" if on_tick else "SPX debit spread off the tick"
     option = str(legs[0].get("option", ""))
     if FINAL_GATE_XSP_ID not in option:
         return "equity option limit buy"
@@ -634,11 +785,17 @@ def _final_gate_iso(clock_now: float, offset: int) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _final_gate_default(listed: Sequence[FinalGateAccount]) -> str:
+    """The number of the account the listing marks as default, or ``""``."""
+    return next((account.number for account in listed if account.is_default is True), "")
+
+
 def _final_gate_accounts(  # noqa: PLR0913 -- the account answers a scenario varies
     http: HttpMock,
     listed: Sequence[FinalGateAccount],
     instrument_ids: Mapping[str, str],
     *,
+    named_account: str | None,
     listing: FinalGateRefusal | None,
     day_trades: FinalGateRefusal | None,
     positions: Sequence[Mapping[str, object]] | None,
@@ -655,12 +812,14 @@ def _final_gate_accounts(  # noqa: PLR0913 -- the account answers a scenario var
             "cash": account.cash,
             "unsettled_funds": account.unsettled_funds,
             "cash_available_for_withdrawal": account.withdrawable,
+            "effective_option_level": account.effective_option_level,
+            "deactivated": account.deactivated,
         }
         for account in listed
     ]
     listing_answer = listing or {"results": entries, "next": None}
     _final_gate_reply(http, "GET", f"{API}/accounts/", listing_answer)
-    gate_number = next((account.number for account in listed if account.is_default is True), "")
+    gate_number = named_account or _final_gate_default(listed)
     for account, entry in zip(listed, entries, strict=True):
         is_gate = account.number == gate_number
         planted += _final_gate_account(
@@ -736,25 +895,33 @@ def _final_gate_account(  # noqa: PLR0913 -- one account's answers
 
 def _final_gate_symbols(
     http: HttpMock,
-    quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal],
+    quotes: Mapping[str, FinalGateQuote],
     instrument_ids: Mapping[str, str],
     ticks: Mapping[str, str | None],
+    instruments: Mapping[str, Mapping[str, object] | None],
 ) -> list[str]:
     planted: list[str] = []
     for symbol, answer in quotes.items():
         instrument_id = instrument_ids[symbol]
         instrument_url = f"{API}/instruments/{instrument_id}/"
+        fields = instruments.get(symbol, {})
         instrument = {
             "id": instrument_id,
             "url": instrument_url,
             "symbol": symbol,
             "min_tick_size": ticks.get(symbol),
+            "tradability": "tradable",
+            "state": "active",
+            **(fields or {}),
         }
         http.get(
             f"{API}/instruments/",
             query={"symbol": symbol},
-            json={"results": [instrument]},
+            json={"results": [] if fields is None else [instrument]},
         )
+        if answer is None:
+            http.get(f"{API}/instruments/", query={"symbol": symbol}, json={"results": []})
+            continue
         if isinstance(answer, FinalGateRefusal):
             _final_gate_reply(http, "GET", f"{API}/quotes/?symbols={symbol}", answer)
             _final_gate_reply(http, "GET", f"{API}/marketdata/quotes/{instrument_id}/", answer)
@@ -776,10 +943,10 @@ def _final_gate_symbols(
 
 @dataclass(frozen=True)
 class _FinalGateOptions:
-    """A scenario's options: each one's quote by id, the XSP records a search answers from."""
+    """A scenario's options: each one's quote by id, the index records a search answers from."""
 
     quotes: Mapping[str, tuple[str | None, str | None]]
-    xsp: Sequence[Mapping[str, object]]
+    searchable: Sequence[Mapping[str, object]]
     planted: list[str]
     deltas: Mapping[str, str]
 
@@ -789,6 +956,7 @@ def _final_gate_options(
     options: Mapping[str, Mapping[str, object]],
     option_quotes: Mapping[str, tuple[str | None, str | None]],
     option_deltas: Mapping[str, str],
+    xsp_multileg: Mapping[str, str] | None,
 ) -> _FinalGateOptions:
     others = FINAL_GATE_XSP_OTHER_IDS
     quotes = {
@@ -796,6 +964,10 @@ def _final_gate_options(
         FINAL_GATE_XSP_ID: ("0.12", "0.19"),
         FINAL_GATE_XSP_SPREAD_ID: ("0.03", "0.05"),
         **dict.fromkeys(others, ("0.01", "0.02")),
+        **dict(zip(FINAL_GATE_SPX_IDS, FINAL_GATE_SPX_QUOTES, strict=True)),
+        **dict(zip(FINAL_GATE_SPXW_IDS, FINAL_GATE_SPX_QUOTES, strict=True)),
+        **dict(zip(FINAL_GATE_SPX_DEEP_IDS, FINAL_GATE_SPX_DEEP_QUOTES, strict=True)),
+        **dict(zip(FINAL_GATE_SPXW_DEEP_IDS, FINAL_GATE_SPX_DEEP_QUOTES, strict=True)),
         **option_quotes,
     }
     named = (
@@ -808,7 +980,7 @@ def _final_gate_options(
         *((option_id, "XSP", str(610 + index)) for index, option_id in enumerate(others)),
     ]
     planted: list[str] = [FINAL_GATE_XSP_CHAIN_ID, *others]
-    xsp: list[Mapping[str, object]] = []
+    searchable: list[Mapping[str, object]] = []
     for option_id, chain, strike in listed:
         option_url = f"{API}/options/instruments/{option_id}/"
         instrument: dict[str, object] = {
@@ -829,7 +1001,7 @@ def _final_gate_options(
             }
         instrument |= options.get(option_id, {})
         if chain == "XSP":
-            xsp.append(instrument)
+            searchable.append(instrument)
         http.get(option_url, json=instrument)
         if option_id in others:
             continue
@@ -839,6 +1011,7 @@ def _final_gate_options(
         "id": FINAL_GATE_XSP_CHAIN_ID,
         "symbol": "XSP",
         "expiration_dates": [FINAL_GATE_XSP_EXPIRATION, "2026-02-20"],
+        "min_ticks_multileg": xsp_multileg,
     }
     index_record = {"symbol": "XSP", "tradable_chain_ids": [FINAL_GATE_XSP_CHAIN_ID]}
     http.get(
@@ -849,7 +1022,62 @@ def _final_gate_options(
         query={"ids": FINAL_GATE_XSP_CHAIN_ID},
         json={"results": [chain_record], "next": None},
     )
-    return _FinalGateOptions(quotes, xsp, planted, option_deltas)
+    planted += _final_gate_spx(http, options, quotes, searchable)
+    return _FinalGateOptions(quotes, searchable, planted, option_deltas)
+
+
+def _final_gate_spx(
+    http: HttpMock,
+    options: Mapping[str, Mapping[str, object]],
+    quotes: Mapping[str, tuple[str | None, str | None]],
+    searchable: list[Mapping[str, object]],
+) -> list[str]:
+    """Plant SPX's index record, its SPX and SPXW chains and their calls; the planted values."""
+    planted: list[str] = [FINAL_GATE_SPX_CHAIN_ID, FINAL_GATE_SPXW_CHAIN_ID]
+    chains = ((FINAL_GATE_SPX_CHAIN_ID, "SPX"), (FINAL_GATE_SPXW_CHAIN_ID, "SPXW"))
+    series_ids = (
+        (*FINAL_GATE_SPX_IDS, *FINAL_GATE_SPX_DEEP_IDS),
+        (*FINAL_GATE_SPXW_IDS, *FINAL_GATE_SPXW_DEEP_IDS),
+    )
+    for (chain_id, series), ids in zip(chains, series_ids, strict=True):
+        chain_record = {
+            "id": chain_id,
+            "symbol": series,
+            "expiration_dates": [FINAL_GATE_SPX_EXPIRATION],
+            "min_ticks_multileg": FINAL_GATE_SPX_MULTILEG,
+        }
+        http.get(
+            f"{API}/options/chains/",
+            query={"ids": chain_id},
+            json={"results": [chain_record], "next": None},
+        )
+        for option_id, strike in zip(ids, ("5800", "5805", "5700", "5710"), strict=True):
+            option_url = f"{API}/options/instruments/{option_id}/"
+            instrument: dict[str, object] = {
+                "id": option_id,
+                "url": option_url,
+                "chain_id": chain_id,
+                "chain_symbol": series,
+                "type": "call",
+                "state": "active",
+                "tradability": "tradable",
+                "rhs_tradability": "tradable",
+                "expiration_date": FINAL_GATE_SPX_EXPIRATION,
+                "strike_price": f"{strike}.0000",
+                "trade_value_multiplier": "100.0000",
+                "min_ticks": FINAL_GATE_SPX_TICKS,
+            } | dict(options.get(option_id, {}))
+            searchable.append(instrument)
+            http.get(option_url, json=instrument)
+            planted += [option_id, *(value for value in quotes[option_id] if value)]
+    index_record = {
+        "symbol": "SPX",
+        "tradable_chain_ids": [FINAL_GATE_SPX_CHAIN_ID, FINAL_GATE_SPXW_CHAIN_ID],
+    }
+    http.get(
+        f"{API}/indexes/", query={"symbol": "SPX"}, json={"results": [index_record], "next": None}
+    )
+    return planted
 
 
 def _final_gate_market_data(
@@ -877,7 +1105,7 @@ def _final_gate_market_data(
 def _final_gate_search(
     query: Mapping[str, str], records: Sequence[Mapping[str, object]]
 ) -> dict[str, object]:
-    """Answer an option search on the XSP chain: the records fitting every filter sent."""
+    """Answer an option search on an index chain: the records fitting every filter sent."""
 
     def fits(record: Mapping[str, object]) -> bool:
         strike = query.get("strike_price")
@@ -1004,6 +1232,113 @@ def _final_gate_transfer_reply(http: HttpMock, answer: FinalGateDepositReply) ->
         _final_gate_reply(http, "POST", FINAL_GATE_TRANSFERS, answer)
 
 
+@dataclass(frozen=True)
+class _FinalGateInternal:
+    """The internal transfer's answers from create on: create's, then the history's."""
+
+    history: Sequence[Mapping[str, object]]
+    create_reply: FinalGateAnswer | None
+    readback: Sequence[FinalGateRecordRead] | FinalGateRefusal | Exception | None
+
+
+def _final_gate_internal(  # noqa: PLR0913 -- one answer per request of the transfer
+    http: HttpMock,
+    listed: Sequence[FinalGateAccount],
+    *,
+    unified_transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | Exception,
+    transfer_accounts: Sequence[Mapping[str, object]] | FinalGateRefusal | None,
+    validation: FinalGateAnswer | None,
+    pre_create: FinalGateAnswer | None,
+    create_reply: FinalGateAnswer | None,
+    readback: Sequence[FinalGateRecordRead] | FinalGateRefusal | Exception | None,
+) -> _FinalGateInternal:
+    """Plant the transfer history's first read and the internal transfer's answers up to
+    pre-create; give what create and the reads after it answer."""
+    history = (
+        unified_transfers
+        if isinstance(unified_transfers, FinalGateRefusal | Exception)
+        else {"results": list(unified_transfers), "next": None}
+    )
+    _final_gate_reply(http, "GET", UNIFIED_TRANSFERS_URL, history)
+    offered = (
+        transfer_accounts
+        if isinstance(transfer_accounts, FinalGateRefusal)
+        else {
+            "results": list(
+                transfer_accounts
+                if transfer_accounts is not None
+                else [
+                    {"account_number": account.number, "account_id": account.number, "type": "rhs"}
+                    for account in listed
+                ]
+            ),
+            "next": None,
+        }
+    )
+    _final_gate_reply(http, "GET", TRANSFER_ACCOUNTS_URL, offered)
+    _final_gate_reply(
+        http, "GET", VALIDATION_URL, {"isSuccess": True} if validation is None else validation
+    )
+    _final_gate_reply(
+        http,
+        "POST",
+        PRE_CREATE_URL,
+        {"pre_transfer_actions": []} if pre_create is None else pre_create,
+    )
+    earlier = (
+        () if isinstance(unified_transfers, FinalGateRefusal | Exception) else unified_transfers
+    )
+    return _FinalGateInternal(earlier, create_reply, readback)
+
+
+def _final_gate_transfer_post(
+    http: HttpMock,
+    request: httpx2.Request,
+    by_direction: Mapping[str, FinalGateDepositReply],
+    internal: Sequence[_FinalGateInternal],
+) -> None:
+    """Answer a bank transfer's POST by its direction, and the internal transfer's create."""
+    url = str(request.url).split("?", 1)[0]
+    if request.method == "POST" and url == FINAL_GATE_TRANSFERS:
+        direction = dict(parse_qsl(request.content.decode())).get("direction", "")
+        _final_gate_transfer_reply(http, by_direction[direction])
+    elif request.method == "POST" and url == CREATE_URL:
+        _final_gate_created(http, request, internal[-1])
+
+
+def _final_gate_created(
+    http: HttpMock, request: httpx2.Request, internal: _FinalGateInternal
+) -> None:
+    """Answer create, and register the history's reads after it, holding the sent transfer."""
+    sent = json.loads(request.content)
+    answer = internal.create_reply
+    reply = {"transfer_id": sent["id"], "post_transfer_action": None}
+    if answer is None or isinstance(answer, Mapping):
+        _final_gate_reply(http, "POST", CREATE_URL, {**reply, **(answer or {})})
+    else:
+        _final_gate_reply(http, "POST", CREATE_URL, answer)
+    made = {
+        "id": sent["id"],
+        "transfer_type": "internal",
+        "direction": "push",
+        "state": "completed",
+        "amount": "1.00",
+        "originating_account_id": sent["source"]["id"],
+        "receiving_account_id": sent["sink"]["id"],
+        "created_at": _final_gate_iso(FakeClock().now(), 0),
+    }
+    readback: Sequence[FinalGateRecordRead] | FinalGateRefusal | Exception = (
+        [{}] if internal.readback is None else internal.readback
+    )
+    if isinstance(readback, FinalGateRefusal | Exception):
+        _final_gate_reply(http, "GET", UNIFIED_TRANSFERS_URL, readback)
+        return
+    for read in readback:
+        found = [] if read is None else [read] if isinstance(read, Mapping) else list(read)
+        records = [*internal.history, *({**made, **fields} for fields in found)]
+        http.get(UNIFIED_TRANSFERS_URL, json={"results": records, "next": None})
+
+
 def _final_gate_crypto(
     http: HttpMock,
     *,
@@ -1042,14 +1377,18 @@ def _final_gate_crypto(
 def _final_gate_orders(  # noqa: PLR0913 -- the order answers a scenario varies
     http: HttpMock,
     answers_by_key: dict[str, object],
+    option_reads: dict[str, list[Mapping[str, object]]],
     *,
     answers: Mapping[str, FinalGateAnswer],
     rereads: Mapping[str, Sequence[Mapping[str, object]]],
     cancels: Mapping[str, FinalGateAnswer],
     before_cancel: Mapping[str, Mapping[str, object]],
+    order_reads: Mapping[str, Sequence[Mapping[str, object]]],
 ) -> dict[str, str]:
+    """Plant each order's answer, reads and cancel; an option order's reads wait for its POST."""
     order_ids: dict[str, str] = {}
     answers_by_key.clear()
+    option_reads.clear()
     for key, order_id in FINAL_GATE_ORDER_IDS.items():
         order_ids[key] = order_id
         is_option = key in _FINAL_GATE_OPTION_KEYS
@@ -1058,9 +1397,11 @@ def _final_gate_orders(  # noqa: PLR0913 -- the order answers a scenario varies
             orders_url = FINAL_GATE_CRYPTO_ORDERS
         else:
             orders_url = _FINAL_GATE_OPTION_ORDERS if is_option else _FINAL_GATE_ORDERS
+        # An XSP or spread order rests in the resting word; every other order reads queued.
+        open_state = "confirmed" if key in _FINAL_GATE_XSP_ORDER_KEYS else "queued"
         answer = answers.get(key, {})
         answers_by_key[key] = (
-            {"id": order_id, "state": "queued", filled_field: "0", **answer}
+            {"id": order_id, "state": open_state, filled_field: "0", **answer}
             if isinstance(answer, Mapping)
             else answer
         )
@@ -1074,15 +1415,41 @@ def _final_gate_orders(  # noqa: PLR0913 -- the order answers a scenario varies
         else:
             filled = _FINAL_GATE_FILLED[key.rsplit(" ", 1)[0]]
             default_reread = {"state": "filled", filled_field: filled}
-        # A resting order is read once before its cancel, open unless ``before_cancel`` says.
-        opened = {"state": "queued", filled_field: "0", **before_cancel.get(key, {})}
-        first = [opened] if resting else []
-        for reread in (*first, *rereads.get(key, [default_reread])):
-            http.get(f"{orders_url}{order_id}/", json={"id": order_id, **reread})
+        # A resting order is read once before its cancel, open unless ``before_cancel`` says;
+        # a spread through its hold first.
+        opened = {"state": open_state, filled_field: "0", **before_cancel.get(key, {})}
+        before = FINAL_GATE_HOLD_READS + 1 if key in FINAL_GATE_SPREAD_KEYS else 1
+        first = [opened] * before if resting else []
+        reads = order_reads.get(key, [*first, *rereads.get(key, [default_reread])])
+        if is_option:
+            option_reads[key] = [{"id": order_id, **read} for read in reads]
+        else:
+            for read in reads:
+                http.get(f"{orders_url}{order_id}/", json={"id": order_id, **read})
         if resting:
             cancel = cancels.get(key, {})
             _final_gate_reply(http, "POST", f"{orders_url}{order_id}/cancel/", cancel)
     return order_ids
+
+
+def _final_gate_option_answer(
+    http: HttpMock,
+    request: httpx2.Request,
+    answer: object,
+    reads: Sequence[Mapping[str, object]],
+) -> None:
+    """Answer an option order's POST and plant its reads, each carrying the price sent.
+
+    A field the answer or a read sets, ``price`` included, replaces the price sent.
+    """
+    sent = cast("Mapping[str, object]", json.loads(request.content)).get("price")
+    url = str(request.url).split("?", 1)[0]
+    priced: object = answer
+    if isinstance(answer, Mapping):
+        priced = {"price": sent, **cast("Mapping[str, object]", answer)}
+    _final_gate_reply(http, "POST", url, priced)
+    for read in reads:
+        http.get(f"{url}{read['id']}/", json={"price": sent, **read})
 
 
 @pytest.fixture
@@ -1100,7 +1467,9 @@ def final_gate_scenario(
     ``FinalGateScenarioFactory.__call__`` lists the keywords that override single answers.
     """
     answers_by_key: dict[str, object] = {}
+    option_reads: dict[str, list[Mapping[str, object]]] = {}
     transfer_answers: dict[str, FinalGateDepositReply] = {}
+    internal: list[_FinalGateInternal] = []
     posted: list[httpx2.Request] = []
     known: list[_FinalGateOptions] = []
     handle = http.handle
@@ -1112,14 +1481,15 @@ def final_gate_scenario(
         if request.method == "GET" and url == _FINAL_GATE_MARKET_DATA:
             http.get(url, query=query, json=_final_gate_market_data(query, known[-1]))
         elif request.method == "GET" and url == _FINAL_GATE_OPTION_SEARCH:
-            http.get(url, query=query, json=_final_gate_search(query, known[-1].xsp))
-        if request.method == "POST" and url == FINAL_GATE_TRANSFERS:
-            direction = dict(parse_qsl(request.content.decode())).get("direction", "")
-            _final_gate_transfer_reply(http, transfer_answers[direction])
+            http.get(url, query=query, json=_final_gate_search(query, known[-1].searchable))
+        _final_gate_transfer_post(http, request, transfer_answers, internal)
         if request.method == "POST" and url in _FINAL_GATE_ORDER_URLS:
             posted.append(request)
             key = final_gate_order_keys(posted)[-1]
-            _final_gate_reply(http, "POST", url, answers_by_key[key])
+            if key in option_reads:
+                _final_gate_option_answer(http, request, answers_by_key[key], option_reads[key])
+            else:
+                _final_gate_reply(http, "POST", url, answers_by_key[key])
         return handle(request)
 
     monkeypatch.setattr(http, "handle", dispatch)
@@ -1127,15 +1497,18 @@ def final_gate_scenario(
     def make(  # noqa: PLR0913 -- the factory's keywords
         *,
         accounts: Sequence[FinalGateAccount] = FINAL_GATE_ACCOUNTS,
+        named_account: str | None = None,
         listing: FinalGateRefusal | None = None,
         day_trades: FinalGateRefusal | None = None,
         positions: Sequence[Mapping[str, object]] | None = None,
         lots: Sequence[Mapping[str, object]] | None = None,
-        quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal] | None = None,
+        quotes: Mapping[str, FinalGateQuote] | None = None,
+        instruments: Mapping[str, Mapping[str, object] | None] | None = None,
         ticks: Mapping[str, str | None] | None = None,
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
         option_deltas: Mapping[str, str] | None = None,
+        xsp_multileg: Mapping[str, str] | None = FINAL_GATE_XSP_MULTILEG,
         regular: tuple[int, int] = _FINAL_GATE_OPEN,
         extended: tuple[int, int] = _FINAL_GATE_EXTENDED,
         market_open: bool = True,
@@ -1144,6 +1517,7 @@ def final_gate_scenario(
         rereads: Mapping[str, Sequence[Mapping[str, object]]] | None = None,
         cancels: Mapping[str, FinalGateAnswer] | None = None,
         before_cancel: Mapping[str, Mapping[str, object]] | None = None,
+        order_reads: Mapping[str, Sequence[Mapping[str, object]]] | None = None,
         bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
         deposit_reply: FinalGateDepositReply | None = None,
         withdrawal_reply: FinalGateDepositReply | None = None,
@@ -1151,11 +1525,22 @@ def final_gate_scenario(
         crypto_quote: tuple[str | None, str | None] | FinalGateRefusal = (None, None),
         crypto_pair: Mapping[str, object] | None = None,
         transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
+        unified_transfers: Sequence[Mapping[str, object]] | FinalGateRefusal | Exception = (),
+        transfer_accounts: Sequence[Mapping[str, object]] | FinalGateRefusal | None = None,
+        transfer_validation: FinalGateAnswer | None = None,
+        pre_create_reply: FinalGateAnswer | None = None,
+        create_reply: FinalGateAnswer | None = None,
+        internal_readback: Sequence[FinalGateRecordRead]
+        | FinalGateRefusal
+        | Exception
+        | None = None,
     ) -> FinalGateScenario:
         listed = tuple(accounts)
         posted.clear()
         known.append(
-            _final_gate_options(http, options or {}, option_quotes or {}, option_deltas or {})
+            _final_gate_options(
+                http, options or {}, option_quotes or {}, option_deltas or {}, xsp_multileg
+            )
         )
         symbol_quotes = {**_FINAL_GATE_QUOTES, **(quotes or {})}
         instrument_ids = {
@@ -1167,12 +1552,15 @@ def final_gate_scenario(
                 http,
                 listed,
                 instrument_ids,
+                named_account=named_account,
                 listing=listing,
                 day_trades=day_trades,
                 positions=positions,
                 lots=lots,
             ),
-            *_final_gate_symbols(http, symbol_quotes, instrument_ids, ticks or {}),
+            *_final_gate_symbols(
+                http, symbol_quotes, instrument_ids, ticks or {}, instruments or {}
+            ),
             *known[-1].planted,
             *_final_gate_option_orders(http, listed),
             *_FINAL_GATE_FILLED.values(),
@@ -1183,12 +1571,14 @@ def final_gate_scenario(
         order_ids = _final_gate_orders(
             http,
             answers_by_key,
+            option_reads,
             answers=answers or {},
             rereads=rereads or {},
             cancels=cancels or {},
             before_cancel=before_cancel or {},
+            order_reads=order_reads or {},
         )
-        gate_number = next((account.number for account in listed if account.is_default is True), "")
+        gate_number = named_account or _final_gate_default(listed)
         answers_by_direction, transfer_planted = _final_gate_transfers(
             http,
             gate_number,
@@ -1196,6 +1586,18 @@ def final_gate_scenario(
             deposit_reply=deposit_reply,
             withdrawal_reply=withdrawal_reply,
             transfers=transfers,
+        )
+        internal.append(
+            _final_gate_internal(
+                http,
+                listed,
+                unified_transfers=unified_transfers,
+                transfer_accounts=transfer_accounts,
+                validation=transfer_validation,
+                pre_create=pre_create_reply,
+                create_reply=create_reply,
+                readback=internal_readback,
+            )
         )
         transfer_answers.clear()
         transfer_answers.update(answers_by_direction)
@@ -1218,6 +1620,7 @@ def final_gate_scenario(
             xsp_option_id=FINAL_GATE_XSP_ID,
             xsp_spread_option_id=FINAL_GATE_XSP_SPREAD_ID,
             crypto_pair=FINAL_GATE_CRYPTO_PAIR,
+            account_number=named_account,
             selection=selecting(sections, SCENARIO_SECTIONS),
         )
         planted += order_ids.values()

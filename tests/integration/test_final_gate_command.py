@@ -24,7 +24,7 @@ from tests.integration.final_gate import command
 from tests.integration.final_gate.command import launch, parse_arguments
 from tests.integration.final_gate.gate import Gate, GatedTransport
 from tests.integration.final_gate.products import ProductStep
-from tests.integration.final_gate.run import STOP_EXIT, Ended, RunArguments
+from tests.integration.final_gate.run import FAILED_EXIT, Ended, RunArguments
 from tests.integration.final_gate.selection import read_selection
 from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
@@ -205,7 +205,7 @@ def test_with_no_session_file_launch_stops_with_the_setup_message_and_sends_noth
     )
 
     assert stdout.getvalue().splitlines() == [SETUP_MESSAGE]
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
     assert http.calls == []
 
 
@@ -228,7 +228,7 @@ def test_a_full_login_required_stops_with_the_setup_message_and_sends_nothing(
     )
 
     assert setup.stdout.getvalue().splitlines() == [SETUP_MESSAGE]
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
     assert http.calls == []
 
 
@@ -264,7 +264,7 @@ def test_a_logged_in_launch_reaches_run_with_the_collected_product_steps(
     assert seen[0][1] is collected
     lines = setup.stdout.getvalue().splitlines()
     assert lines == ["stopped at account reads: no single default account"]
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
     assert non_gets(http) == []
 
 
@@ -293,7 +293,7 @@ def test_a_run_reached_under_pytests_capture_stops_at_its_confirmation_screen(
 
     assert "stopped at confirmation: input is not a terminal" in stdout.getvalue().splitlines()
     assert non_gets(http) == []
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
 
 
 def test_importing_the_entry_starts_nothing(

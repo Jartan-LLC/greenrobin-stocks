@@ -449,59 +449,73 @@ orders. Its methods are the ones whose names hold `crypto_api`, such as
 They need no login: each request is signed with an API key and an Ed25519 private key that you
 create. The other crypto methods, such as `order_crypto`, use the login session instead.
 
-These calls and the website steps below are not yet proven against Robinhood, so place small
-orders first; [Limitations](project:limitations.md#the-official-crypto-trading-api) says what
-is unchecked.
+Place small orders first; [Limitations](project:limitations.md#the-official-crypto-trading-api)
+says which of these calls are not yet proven.
 
 ### Creating the keys
 
-Create a key pair. The private key must be the base64 of a 32-byte Ed25519 seed; a 64-byte
-private key, which some libraries export as the seed and the public key together, is refused.
-PyNaCl, which this library installs, makes one with the snippet below.
+The API credential is made in your crypto account's settings, so a crypto account comes first.
+If you have none, the app may ask you to sign its Crypto Customer Agreement when you start your
+first crypto buy.
 
-**Warning:** the private key this prints is a secret: anyone who has it can trade crypto on your
-account. Don't paste it anywhere others can read it, such as a shared log, a chat or a
-repository.
+The snippet below saves a file holding the private key. Before running it, add two entries to
+your `.gitignore`: `*.crypto-api-keys.json`, and `.*.crypto-api-keys.json.*.tmp`, the temporary
+file a save writes first, which a crash can leave holding the key.
+
+The snippet makes the key pair with PyNaCl, which this library installs, and prints only the
+public key. When it asks for the API key, open your
+[crypto account settings](https://robinhood.com/account/crypto) on Robinhood's website, create
+an API credential with that public key, and paste the API key Robinhood shows. The snippet then
+saves both keys and makes a first read. Running it again with the default path replaces the
+saved file and loses the earlier pair's private key: copy the earlier file somewhere safe
+first, or pass `path=` to `save_crypto_api_keys` for a second pair.
 
 ```python
 import base64
 
 import nacl.signing
 
+import greenrobin_stocks
+
 private_key = nacl.signing.SigningKey.generate()
-print("Private key:", base64.b64encode(private_key.encode()).decode())
 print("Public key:", base64.b64encode(private_key.verify_key.encode()).decode())
+api_key = input("API key: ").strip()
+
+with greenrobin_stocks.Client() as rh:
+    rh.set_crypto_api_keys(api_key, base64.b64encode(private_key.encode()).decode())
+    rh.save_crypto_api_keys()
+    print("Keys saved.")
+    rh.get_crypto_api_account()
+    print("Keys accepted.")
 ```
 
-Then, in your [crypto account settings](https://robinhood.com/account/crypto) on Robinhood's
-website, create an API credential with the public key. Robinhood shows the credential's API key.
+If the snippet stops before it prints that the keys were saved, the private key is gone while
+the public key may be registered: delete that credential in the crypto account settings and
+run the snippet again.
+
+If the first read raises `CryptoApiKeysRefusedError`:
+
+1. Check the machine's clock ([Errors](#errors)).
+2. If the clock is right, make the read once more, from the saved keys: on a new `Client`,
+   call `load_crypto_api_keys()`, then `get_crypto_api_account()`. Don't run the snippet again
+   for this: it would replace the saved file.
+3. If it is refused again, delete the credential and the [keys file](#the-keys-file), and run
+   the snippet again.
 
 ### Giving the keys to a client
 
-The save below writes a file holding the private key. Before running it, add two entries to
-your `.gitignore`: `*.crypto-api-keys.json`, and `.*.crypto-api-keys.json.*.tmp`, the temporary
-file a save writes first, which a crash can leave holding the key.
-
-This example asks for both keys when it runs, so neither is written into the script, then
-saves them and makes a first read:
-
-```python
-import getpass
-
-import greenrobin_stocks
-
-rh = greenrobin_stocks.Client()
-rh.set_crypto_api_keys(input("API key: "), getpass.getpass("Private key: "))
-rh.save_crypto_api_keys()
-print(rh.get_crypto_api_account())
-```
-
-A later run loads the saved keys instead:
+A later run loads the saved keys, passing `load_crypto_api_keys` the same `path=` for a pair
+saved to another file:
 
 ```python
 rh = greenrobin_stocks.Client()
 rh.load_crypto_api_keys()
 ```
+
+For a key pair made elsewhere, give both keys to `set_crypto_api_keys`, reading the private
+key with `getpass.getpass` so it isn't written into the script or shown, then save them with
+`save_crypto_api_keys`. The private key must be the base64 of a 32-byte Ed25519 seed; a 64-byte
+private key, which some libraries export as the seed and the public key together, is refused.
 
 A client holds its keys alone; no other client sees them.
 

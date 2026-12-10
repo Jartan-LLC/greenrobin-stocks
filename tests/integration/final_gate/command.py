@@ -5,7 +5,8 @@ optional, and the run picks the instrument of a role no option names. ``launch``
 them, logs the client in through the live support, and stops with the setup message when
 the stored session can't be renewed, before any read; otherwise it reads the run's sections
 from the checkout's changes, runs the steps with the collected product steps, and moves the
-passing tag after a run that exits 0 with every step of its chosen sections run.
+passing tag after a run that exits 0 with every step of its chosen sections run and
+answered.
 """
 
 import argparse
@@ -17,7 +18,7 @@ from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.products import collect_product_steps
-from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run_ended
+from tests.integration.final_gate.run import FAILED_EXIT, RunArguments, run_ended
 from tests.integration.final_gate.selection import Git, read_selection, record_pass, run_git
 from tests.integration.final_gate.steps import GateSection
 from tests.integration.live_login import SETUP_MESSAGE, SessionStop, log_in
@@ -143,7 +144,7 @@ def launch(  # noqa: PLR0913 -- the run's collaborators, each replaced offline
         git: Runs ``git`` in the checkout, to read the changes and move the passing tag.
 
     Returns:
-        The run's exit code, or :data:`STOP_EXIT` when the stored session can't be renewed.
+        The run's exit code, or :data:`FAILED_EXIT` when the stored session can't be renewed.
         After a run that exits 0, a line says whether the passing tag moved, and why not.
     """
     arguments = parse_arguments(argv)
@@ -152,7 +153,7 @@ def launch(  # noqa: PLR0913 -- the run's collaborators, each replaced offline
     except (SessionStop, FullLoginRequiredError):
         gate.stdout.write(f"{SETUP_MESSAGE}\n")
         gate.stdout.flush()
-        return STOP_EXIT
+        return FAILED_EXIT
     selection = read_selection(arguments.only, git)
     ended = run_ended(
         dataclasses.replace(arguments, selection=selection),

@@ -7,13 +7,19 @@ only as ``{id}``.
 """
 
 import io
+import os
+import sys
+from collections.abc import Callable, Iterator
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
+from typing import TextIO
 
 import httpx2
 import pytest
 
 from greenrobin_stocks import Client, GreenrobinStocksError
+from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL
 from greenrobin_stocks._core import set_clock
 from greenrobin_stocks._sessions import store
 from greenrobin_stocks._sessions.wire import CHECK_URL, TOKEN_URL
@@ -30,15 +36,23 @@ from tests.conftest import (
     HttpMock,
 )
 from tests.harness import FakeClock
+from tests.integration.final_gate import gate as gate_module
 from tests.integration.final_gate.gate import (
     APPROVAL_WORD,
     Declined,
     Gate,
     GatedTransport,
     Refused,
+    UnclearableTerminal,
     gated_http_client,
 )
-from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, Screen
+from tests.integration.final_gate.output import (
+    SCREEN_CLOSE,
+    SCREEN_OPEN,
+    Ending,
+    GateAccount,
+    Screen,
+)
 from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup, non_gets
 from tests.integration.live_login import log_in
 from tests.integration.offline import planted_record
@@ -94,10 +108,9 @@ def stock_reads(http: HttpMock) -> None:
 def screen() -> Screen:
     return Screen(
         step="limit buy",
-        account_type="margin",
-        account_number=ACCOUNT_NUMBER,
+        account=GateAccount(ACCOUNT_NUMBER, "margin", {}),
         most_cost=MOST_COST,
-        cancel_at_once=True,
+        ending=Ending.AT_ONCE,
     )
 
 
@@ -245,11 +258,11 @@ def order_post(content: bytes) -> httpx2.Request:
     return httpx2.Request("POST", ORDERS_URL, content=content)
 
 
-def test_an_identical_resend_of_the_approved_request_passes_without_a_second_prompt() -> None:
+def test_a_window_letting_resends_pass_lets_an_identical_one_out_without_a_second_prompt() -> None:
     stdout = io.StringIO()
     gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), stdout)
 
-    with gate.armed(screen()):
+    with gate.armed(screen(), resend=True):
         gate.check(order_post(b'{"ref_id":"a"}'))
         gate.check(order_post(b'{"ref_id":"a"}'))
 
@@ -271,7 +284,7 @@ def test_a_resend_that_differs_from_the_approved_request_is_refused(
 ) -> None:
     gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n"), io.StringIO())
 
-    with gate.armed(screen()):
+    with gate.armed(screen(), resend=True):
         gate.check(order_post(b'{"ref_id":"a"}'))
         with pytest.raises(Refused):
             gate.check(resend)
@@ -360,6 +373,15 @@ def test_a_token_request_that_is_not_a_refresh_is_refused_disarmed(
 
     with pytest.raises(Refused):
         gate.check(request_)
+
+
+@pytest.mark.parametrize("url", [ORDERS_URL, CREATE_URL], ids=["an-order", "a-transfer"])
+def test_a_refresh_grant_sent_anywhere_but_the_token_url_is_refused_disarmed(url: str) -> None:
+    # Only the session's refresh passes unasked, and only to the token URL
+    gate = Gate(io.StringIO(), io.StringIO())
+
+    with pytest.raises(Refused):
+        gate.check(httpx2.Request("POST", url, json={"grant_type": "refresh_token"}))
 
 
 @pytest.mark.parametrize("request_", NOT_REFRESH)
@@ -556,6 +578,92 @@ def test_ask_shows_the_lines_and_approves_only_on_the_approval(
     assert stdout.getvalue().splitlines() == [SCREEN_OPEN, "call: x", SCREEN_CLOSE]
 
 
+class TypingOwner(io.StringIO):
+    """The owner's screen; each time a screen is shown, the owner types its answer."""
+
+    def __init__(self, terminal: int, answers: list[str]) -> None:
+        super().__init__()
+        self._terminal = terminal
+        self._answers = answers
+
+    def write(self, text: str, /) -> int:
+        written = super().write(text)
+        if SCREEN_CLOSE in text and self._answers:
+            os.write(self._terminal, self._answers.pop(0).encode())
+        return written
+
+
+posix_terminal = pytest.mark.skipif(sys.platform == "win32", reason="no pseudo-terminal")
+
+
+@pytest.fixture
+def terminal() -> Iterator[tuple[int, TextIO]]:
+    """A pseudo-terminal: the end the owner types into, and the input the gate reads."""
+    typed, read = os.openpty()
+    stdin = os.fdopen(read, "r")
+    try:
+        yield typed, stdin
+    finally:
+        stdin.close()
+        os.close(typed)
+
+
+SCREEN = [SCREEN_OPEN, "call: x", SCREEN_CLOSE]
+
+
+@posix_terminal
+def test_an_approval_typed_before_its_screen_is_shown_doesnt_answer_it(
+    terminal: tuple[int, TextIO],
+) -> None:
+    typed, stdin = terminal
+    os.write(typed, f"{APPROVAL_WORD}\n".encode())
+    gate = Gate(stdin, TypingOwner(typed, ["no\n"]))
+
+    assert gate.ask(SCREEN) is False
+
+
+@posix_terminal
+def test_one_paste_of_two_approvals_answers_only_the_screen_shown(
+    terminal: tuple[int, TextIO],
+) -> None:
+    # GIVEN the owner pasting two approvals at the first screen, and typing no at the second
+    typed, stdin = terminal
+    gate = Gate(stdin, TypingOwner(typed, [f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n", "no\n"]))
+
+    assert gate.ask(SCREEN) is True
+    assert gate.ask(SCREEN) is False
+
+
+class ClaimingATerminal(io.StringIO):
+    """Input that says it is a terminal, with a descriptor."""
+
+    def isatty(self) -> bool:
+        return True
+
+    def fileno(self) -> int:
+        return 0
+
+
+def flush_nothing(*_: object) -> None:
+    """A terminal flush that drops nothing."""
+
+
+def test_on_windows_the_gate_shows_no_screen_it_cant_clear_typed_ahead_input_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
+    # A flush that would do nothing, so only the gate's refusal can keep the screen from showing
+    flush = SimpleNamespace(tcflush=flush_nothing, TCIFLUSH=0)
+    monkeypatch.setattr(gate_module, "termios", flush, raising=False)
+    stdout = io.StringIO()
+    gate = Gate(ClaimingATerminal(f"{APPROVAL_WORD}\n"), stdout)
+
+    with pytest.raises(UnclearableTerminal, match="Linux or macOS"):
+        gate.ask(SCREEN)
+
+    assert stdout.getvalue() == ""
+
+
 def test_the_gated_transport_asks_the_gate_before_its_inner_transport() -> None:
     stdout = io.StringIO()
     gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), stdout)
@@ -596,3 +704,171 @@ def test_the_setup_input_is_a_terminal_unless_told_not(
 ) -> None:
     assert final_gate_setup().stdin.isatty() is True
     assert final_gate_setup(terminal=False).stdin.isatty() is False
+
+
+# The restamp: the approved request signed again just after the approval word
+
+
+def test_a_restamp_runs_after_the_approval_word_before_on_approve_and_the_send() -> None:
+    # GIVEN an armed window with a restamp that changes one header and records the order
+    events: list[str] = []
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+    request = httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}, headers={"x-a": "1"})
+
+    def restamp(held: httpx2.Request) -> None:
+        events.append("restamp")
+        held.headers["x-a"] = "2"
+
+    # WHEN the request goes through the window
+    with gate.armed(
+        screen(), resend=False, on_approve=lambda: events.append("approved"), restamp=restamp
+    ) as window:
+        gate.check(request)
+
+    # THEN the restamp ran once, before on_approve; the approved request is its method, URL and
+    # body, unchanged; and the header the restamp changed is on the request let out
+    assert events == ["restamp", "approved"]
+    assert window.approved == ("POST", ORDERS_URL, request.content)
+    assert request.headers["x-a"] == "2"
+
+
+def test_a_restamp_that_raises_leaves_the_window_unapproved_and_runs_no_on_approve() -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+    approved: list[str] = []
+
+    def restamp(held: httpx2.Request) -> None:
+        raise ValueError("planted")
+
+    with (
+        gate.armed(
+            screen(), resend=False, on_approve=lambda: approved.append("yes"), restamp=restamp
+        ) as window,
+        pytest.raises(ValueError, match="planted"),
+    ):
+        gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
+
+    assert window.approved is None
+    assert approved == []
+
+
+def test_a_window_with_no_restamp_lets_the_request_out_unchanged(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n")
+    stock_reads(http)
+
+    with setup.gate.armed(screen()):
+        limit_buy(setup)
+
+    (sent,) = non_gets(http)
+    assert "x-signature" not in sent.headers
+    assert "x-timestamp" not in sent.headers
+
+
+# A window of two approvals: two distinct requests, each on its own screen
+
+
+PRE_CREATE = "https://bonfire.robinhood.com/transfer/pre_create/"
+CREATE = "https://bonfire.robinhood.com/transfer/create/"
+
+
+def transfer_post(url: str) -> httpx2.Request:
+    return httpx2.Request("POST", url, json={"id": "planted-id", "amount": "1.00"})
+
+
+def test_a_window_of_two_approvals_asks_on_each_distinct_request_and_refuses_a_third() -> None:
+    out = io.StringIO()
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n{APPROVAL_WORD}\n"), out)
+    approvals: list[str] = []
+
+    with gate.armed(
+        screen(), resend=False, approvals=2, on_approve=lambda: approvals.append("approved")
+    ) as window:
+        gate.check(transfer_post(PRE_CREATE))
+        gate.check(transfer_post(CREATE))
+        with pytest.raises(Refused):
+            gate.check(transfer_post(f"{CREATE}?again"))
+
+    assert out.getvalue().count(SCREEN_OPEN) == 2
+    assert window.approved == ("POST", PRE_CREATE, transfer_post(PRE_CREATE).content)
+    assert approvals == ["approved", "approved"]
+
+
+def test_a_window_of_two_approvals_refuses_an_identical_resend() -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n"), io.StringIO())
+
+    with gate.armed(screen(), resend=False, approvals=2):
+        gate.check(transfer_post(PRE_CREATE))
+        with pytest.raises(Refused):
+            gate.check(transfer_post(PRE_CREATE))
+
+
+def test_a_decline_at_the_second_screen_leaves_the_first_approval_recorded() -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\nno\n"), io.StringIO())
+
+    with gate.armed(screen(), resend=False, approvals=2) as window:
+        gate.check(transfer_post(PRE_CREATE))
+        with pytest.raises(Declined):
+            gate.check(transfer_post(CREATE))
+
+    assert window.approved == ("POST", PRE_CREATE, transfer_post(PRE_CREATE).content)
+    assert len(window.given) == 1
+
+
+def test_a_restamped_window_refuses_an_identical_resend() -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+
+    with gate.armed(screen(), restamp=lambda _held: None):
+        gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
+        with pytest.raises(Refused):
+            gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
+
+
+def test_a_restamped_window_that_would_let_a_resend_pass_is_refused() -> None:
+    # A resend is matched without its headers and passes as it comes, not restamped
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+
+    with (
+        pytest.raises(ValueError, match="resend"),
+        gate.armed(screen(), resend=True, restamp=lambda _held: None),
+    ):
+        pass
+
+
+def new_method(held: httpx2.Request) -> None:
+    held.method = "PUT"
+
+
+def new_url(held: httpx2.Request) -> None:
+    held.url = httpx2.URL(f"{ORDERS_URL}x/")
+
+
+def new_body(held: httpx2.Request) -> None:
+    setattr(held, "_content", b'{"price":"9"}')  # noqa: B010 -- the request's own body store
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param(new_method, id="method"),
+        pytest.param(new_url, id="url"),
+        pytest.param(new_body, id="body"),
+    ],
+)
+def test_a_restamp_that_changes_more_than_headers_is_refused_and_lets_nothing_out(
+    change: Callable[[httpx2.Request], None],
+) -> None:
+    # The screen showed the request as approved: a restamp may re-sign it, never change it
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), io.StringIO())
+    approved: list[str] = []
+
+    with (
+        gate.armed(
+            screen(), resend=False, on_approve=lambda: approved.append("yes"), restamp=change
+        ) as window,
+        pytest.raises(ValueError, match="restamp"),
+    ):
+        gate.check(httpx2.Request("POST", ORDERS_URL, json={"price": LIMIT_PRICE}))
+
+    assert window.approved is None
+    assert approved == []

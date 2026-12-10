@@ -9,7 +9,7 @@ with no product step and the $1 deposit approved on one usable bank link.
 
 import dataclasses
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -17,6 +17,8 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, CryptoOrder, RequestRefusedError
+from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
+from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -27,17 +29,25 @@ from tests.integration.final_gate.output import (
     NO_REQUEST_NOTE,
     REASON_PREFIX,
 )
-from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, NO_OFF_TICK_PAIR, PAIR_WHY
+from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
 from tests.integration.final_gate.run import (
     EVERY_STEP_SKIPPED,
-    STOP_EXIT,
+    FAILED_EXIT,
     RunArguments,
     run,
     run_ended,
 )
-from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.safeguards import (
+    Session,
+)
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
-from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection, Section
+from tests.integration.final_gate.steps import (
+    GATE_SECTIONS,
+    INTERNAL_TRANSFER,
+    STEPS,
+    GateSection,
+    Section,
+)
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
@@ -46,9 +56,11 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_CRYPTO_PAIR,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_CRYPTO_SMALLEST,
+    FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_READ_OUTCOMES,
     FINAL_GATE_REASON,
     FINAL_GATE_RESTING_KEYS,
+    FINAL_GATE_SPREAD_KEYS,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_KEYS,
@@ -65,6 +77,7 @@ from tests.integration.final_gate_offline import (
     placed,
     refusal,
     with_gate,
+    with_transfer_gate,
 )
 
 pytestmark = pytest.mark.unit
@@ -86,7 +99,12 @@ NO_ACCOUNT_CHECK = "no crypto account check"
 LIMIT = "crypto limit buy"
 TRIP = "crypto round trip"
 XSP = "XSP buy limit"
-OFF_TICK_SPREAD = "XSP debit spread off the tick"
+XSP_ORDERS = (
+    "XSP buy limit",
+    "XSP buy limit by contract",
+    "XSP buy limit with quantity 1.0",
+    "XSP stop-limit buy",
+)
 DEPOSIT = "$1 deposit"
 WITHDRAWAL = "$1 withdrawal"
 CRYPTO_ROWS = (NO_ACCOUNT_CHECK, LIMIT, TRIP)
@@ -287,7 +305,7 @@ def test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent( 
     )
 
     ran = Ran(setup, code, scenario)
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     if step_line is not None:
         assert step_line in ran.outside
         assert ran.outside[ran.outside.index(step_line) + 1] == stop_line
@@ -330,7 +348,7 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
     assert GATE.number not in ran.setup.stdout.getvalue()
     assert ran.outcome(LIMIT) is None
     assert non_gets(http) == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize(
@@ -378,7 +396,7 @@ def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_o
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind(
@@ -400,7 +418,7 @@ def test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_settled_cash_exactly_covering_90s_buy_lets_it_through(
@@ -424,7 +442,7 @@ def test_input_that_isnt_a_terminal_stops_before_90s_screen(
     assert ran.screens == []
     assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 0
     assert non_gets(http) == []
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize("crypto_account", [True, False], ids=["account", "no-account"])
@@ -502,7 +520,7 @@ def test_a_rejected_crypto_limit_buy_stops_with_its_reason_line(
     assert ran.outside[at + 2] == f"stopped at {LIMIT}: RequestRefusedError, status 400"
     assert len(placed(http, LIMIT)) == 1
     assert ran.outcome(TRIP) is None
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize("status", [502, 504])
@@ -533,31 +551,48 @@ def test_a_gateway_error_on_a_crypto_order_stops_with_the_order_listed_still_ope
     ]
     assert len(placed(http, key)) == 1
     assert str(non_gets(http)[-1].url) == FINAL_GATE_CRYPTO_ORDERS
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
-def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
+def answering_without_an_id(*_args: Any, **_kwargs: Any) -> CryptoOrder | None:
+    return build(CryptoOrder, {"state": "unconfirmed"})
+
+
+@pytest.mark.parametrize(
+    ("answer", "cause"),
+    [
+        pytest.param(answering, "order answer without a body", id="no-body"),
+        pytest.param(answering_without_an_id, "order answer without an id", id="no-id"),
+    ],
+)
+def test_a_crypto_order_answer_without_a_body_or_an_id_stops_with_the_order_listed_open(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     monkeypatch: pytest.MonkeyPatch,
+    answer: Callable[..., CryptoOrder | None],
+    cause: str,
 ) -> None:
+    # An order with no id can't be read back or cancelled, so the run stops with it listed
     scenario = final_gate_scenario(crypto_account=True, crypto_quote=FINAL_GATE_CRYPTO_QUOTE)
     setup = final_gate_setup(APPROVE)
-    monkeypatch.setattr(setup.client, "order_buy_crypto_limit", answering)
+    monkeypatch.setattr(setup.client, "order_buy_crypto_limit", answer)
 
-    code = run(
-        dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY),
-        client=setup.client,
-        gate=setup.gate,
-        clock=setup.clock,
-    )
+    try:
+        code = run(
+            dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY),
+            client=setup.client,
+            gate=setup.gate,
+            clock=setup.clock,
+        )
+    except RuntimeError as error:
+        pytest.fail(f"the run crashed on the answer instead of stopping on it: {error}")
 
     ran = Ran(setup, code, scenario)
     assert ran.outside[-2:] == [
-        f"stopped at {LIMIT}: order answer without a body",
+        f"stopped at {LIMIT}: {cause}",
         f"still open: {LIMIT}",
     ]
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
 
 
 def test_a_crypto_limit_buy_that_fills_stops_and_lists_it(
@@ -571,7 +606,7 @@ def test_a_crypto_limit_buy_that_fills_stops_and_lists_it(
     )
 
     assert ran.outside[-2:] == [f"stopped at {LIMIT}: filled", f"round trip unfinished: {LIMIT}"]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize("has_account", [False, True], ids=["no-crypto-account", "crypto-account"])
@@ -638,13 +673,15 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert f"crypto pair: {DEFAULT_CRYPTO_PAIR} ({PAIR_WHY})" in ran.confirmation
     assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
     assert non_gets(http) == []
-    assert code == STOP_EXIT
+    assert code == FAILED_EXIT
 
 
-FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 1 + 4
+FULL_RUN_APPROVALS = 9 + 4 + 1 + 1 + 1 + 2 + 1 + 3
 """The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
-account check, the deposit, the withdrawal and the XSP orders but the spread off the tick,
-which its legs' prices skip."""
+account check, the deposit, the withdrawal, the internal transfer's two and the single-leg XSP
+orders; the spreads skip on the cash account."""
+NOT_LEVEL_3 = "skipped, gate account not margin at option_level_3 (cash, option_level_2)"
+XSP_RESTED = "rested (state confirmed), cancel confirmed"
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
 
 
@@ -659,7 +696,8 @@ def full_run(
         scenario_factory,
         APPROVE * FULL_RUN_APPROVALS,
         crypto_only=False,
-        accounts=with_gate(type="cash"),
+        accounts=with_transfer_gate(type="cash", effective_option_level="option_level_2"),
+        named_account=FINAL_GATE_GATE_NUMBER,
         bank_links=[FINAL_GATE_BANK_LINK],
         **overrides,
     )
@@ -667,7 +705,7 @@ def full_run(
 
 def expected_full_run() -> list[str]:
     outcomes = {
-        "account reads": f"cash, {sum(GATE.day_trades or ())} day trades",
+        "account reads": f"cash, option_level_2, {sum(GATE.day_trades or ())} day trades",
         "penny round trip": "filled",
         "fractional round trip": "filled",
         NO_ACCOUNT_CHECK: "raised before sending",
@@ -676,7 +714,9 @@ def expected_full_run() -> list[str]:
         "product order": "skipped, no product step",
         DEPOSIT: "sent, account matches",
         WITHDRAWAL: "sent, account matches",
-        OFF_TICK_SPREAD: f"skipped, no usable contract: {NO_OFF_TICK_PAIR}",
+        INTERNAL_TRANSFER.name: "sent, read back, state completed",
+        **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
+        **dict.fromkeys(FINAL_GATE_SPREAD_KEYS, NOT_LEVEL_3),
         **FINAL_GATE_READ_OUTCOMES,
     }
     lines: list[str] = []
@@ -689,7 +729,7 @@ def expected_full_run() -> list[str]:
         }:
             continue
         outcome = outcomes.get(step.name, RESTED)
-        if outcome == RESTED:
+        if "cancel confirmed" in outcome:
             lines.append(f"{CANCEL_REPLY_PREFIX}{step.name}: none")
         lines.append(f"{step.name}: {outcome}")
     return lines
@@ -705,9 +745,9 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     assert ran.outside == expected_full_run()
     assert ran.code == 0
     assert ran.setup.stdin.read() == ""
-    # One order request per order, one cancel per resting order, one deposit and one
-    # withdrawal, nothing else
-    later_xsp = [key for key in FINAL_GATE_XSP_KEYS if key != OFF_TICK_SPREAD]
+    # One order request per order, one cancel per resting order, one deposit, one withdrawal
+    # and the internal transfer's two POSTs, nothing else
+    later_xsp = [key for key in FINAL_GATE_XSP_KEYS if key not in FINAL_GATE_SPREAD_KEYS]
     resting = (*FINAL_GATE_RESTING_KEYS, *later_xsp)
     for key in (*resting, *FINAL_GATE_TRIP_KEYS):
         assert len(placed(http, key)) == 1, key
@@ -715,8 +755,10 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     assert sorted(cancelled_ids(http)) == sorted(resting_ids)
     transfers = [r for r in non_gets(http) if str(r.url) == FINAL_GATE_TRANSFERS]
     assert len(transfers) == 2
+    internal = [r for r in non_gets(http) if str(r.url) in (PRE_CREATE_URL, CREATE_URL)]
+    assert len(internal) == 2
     orders = len(resting) + len(FINAL_GATE_TRIP_KEYS)
-    assert len(non_gets(http)) == orders + len(resting) + len(transfers)
+    assert len(non_gets(http)) == orders + len(resting) + len(transfers) + len(internal)
     assert crypto_orders(http) == []
     # Each round trip's sell is exactly its buy's filled quantity
     for trip, filled in _FILLED_BY_TRIP.items():
@@ -754,9 +796,13 @@ PLANTED_RUNS = [
     pytest.param(
         {"crypto_account": True, "answers": {LIMIT: refusal(REFUSED_FIELD)}}, id="crypto-rejection"
     ),
-    pytest.param({"crypto_only": False, "typed": APPROVE * 20}, id="full-run"),
+    pytest.param({"crypto_only": False, "typed": APPROVE * FULL_RUN_APPROVALS}, id="full-run"),
     pytest.param(
-        {"crypto_only": False, "typed": APPROVE * 20, "answers": {XSP: refusal(REFUSED_FIELD)}},
+        {
+            "crypto_only": False,
+            "typed": APPROVE * FULL_RUN_APPROVALS,
+            "answers": {XSP: refusal(REFUSED_FIELD)},
+        },
         id="full-run-xsp-rejected",
     ),
 ]
@@ -771,7 +817,8 @@ def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
     ran = start(
         final_gate_setup,
         final_gate_scenario,
-        accounts=with_gate(type="cash"),
+        accounts=with_transfer_gate(type="cash", effective_option_level="option_level_2"),
+        named_account=FINAL_GATE_GATE_NUMBER,
         bank_links=[FINAL_GATE_BANK_LINK],
         **overrides,
     )
@@ -793,3 +840,30 @@ def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
         if account.cash and account.unsettled_funds:
             settled = Decimal(account.cash) - Decimal(account.unsettled_funds)
             assert str(settled) not in everything, settled
+
+
+def test_a_crypto_order_reply_with_an_unreadable_field_names_its_path_and_no_value(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN the limit buy's answer holding a price the model can't read (the harness answers 200)
+    planted = "PLANTED-price-qk"
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        crypto_account=True,
+        answers={LIMIT: {"price": [planted]}},
+    )
+
+    kind = (
+        "UnexpectedResponseError, status 200, the order may have been placed, but its reply "
+        "can't be read: CryptoOrder.price: expected a decimal number"
+    )
+    assert ran.outside[-3:] == [
+        f"{LIMIT}: rejected, {kind}",
+        f"stopped at {LIMIT}: {kind}",
+        f"still open: {LIMIT}",
+    ]
+    assert planted not in ran.setup.stdout.getvalue()
+    assert ran.code == FAILED_EXIT

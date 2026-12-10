@@ -12,10 +12,18 @@ from pathlib import Path
 import pytest
 
 from tests.integration.final_gate.command import parse_arguments
-from tests.integration.final_gate.picks import COST_CAP, DAYS_OUT, MIN_BID
-from tests.integration.final_gate.safeguards import STOP_TICKS
+from tests.integration.final_gate.internal_transfer import READ_BACK_SECONDS
+from tests.integration.final_gate.picks import COST_CAP, DAYS_OUT, MIN_BID, SCHEDULE_COST_CAP
+from tests.integration.final_gate.safeguards import (
+    STOP_TICKS,
+)
+from tests.integration.final_gate.spread_prices import (
+    SCHEDULE_HELD_PRICE,
+)
+from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
 from tests.integration.final_gate.steps import (
     DEPOSIT,
+    INTERNAL_TRANSFER,
     PRODUCT_ORDER,
     STEPS,
     WITHDRAWAL,
@@ -23,6 +31,7 @@ from tests.integration.final_gate.steps import (
     Section,
     Step,
 )
+from tests.integration.final_gate.transfer_day import INTERNAL_TRANSFERS_A_DAY
 
 pytestmark = pytest.mark.unit
 
@@ -106,8 +115,11 @@ def test_the_transfers_sit_between_the_product_step_and_the_closing_xsp_orders()
     deposit = names.index(DEPOSIT.name)
     assert names[deposit - 1] == PRODUCT_ORDER.name
     assert names[deposit + 1] == WITHDRAWAL.name
-    assert names[deposit + 2] == XSP_BUY.name
-    assert names[deposit + 2 :] == [step.name for step in STEPS if step.section is Section.XSP]
+    assert names[deposit + 2] == INTERNAL_TRANSFER.name
+    assert names[deposit + 3] == XSP_BUY.name
+    assert names[deposit + 3 :] == [
+        step.name for step in STEPS if step.section is Section.INDEX_OPTIONS
+    ]
 
 
 def test_a_section_appended_after_the_steps_changes_no_step() -> None:
@@ -135,10 +147,51 @@ def test_each_step_has_its_purpose_safeguard_session_and_expected_answer(step: S
         f"at least ${MIN_BID} (`MIN_BID`)",
         f"at most ${COST_CAP} (`COST_CAP`)",
         f"at least {STOP_TICKS} ticks above the ask (`STOP_TICKS`)",
+        f"at most ${SCHEDULE_COST_CAP.normalize():f} (`SCHEDULE_COST_CAP`)",
+        f"at least ${2 * SCHEDULE_HELD_PRICE}, twice ${SCHEDULE_HELD_PRICE}",
     ],
 )
 def test_the_run_sheet_gives_each_pick_threshold_as_its_constant_holds_it(threshold: str) -> None:
     assert threshold in " ".join(read_run_sheet().split())
+
+
+def test_the_run_sheet_gives_the_other_option_orders_cash_as_the_cost_cap() -> None:
+    text = " ".join(read_run_sheet().split())
+
+    (figure,) = re.findall(
+        r"option orders other than the SPX debit spread at \$3\.05 each cost at most \$(\d+)", text
+    )
+
+    assert int(figure) == COST_CAP
+
+
+def test_the_run_sheet_asks_for_a_few_dollars_more_settled_than_the_schedule_cap() -> None:
+    figures = re.findall(r"about \$(\d+) settled", " ".join(read_run_sheet().split()))
+
+    assert figures
+    assert all(SCHEDULE_COST_CAP < int(about) <= SCHEDULE_COST_CAP + 10 for about in figures)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("STATE_WAIT_SECONDS", STATE_WAIT_SECONDS),
+        ("HOLD_SECONDS", HOLD_SECONDS),
+        ("INTERNAL_TRANSFERS_A_DAY", INTERNAL_TRANSFERS_A_DAY),
+        ("READ_BACK_SECONDS", READ_BACK_SECONDS),
+    ],
+)
+def test_the_run_sheet_gives_each_wait_and_limit_it_names_as_its_constant_holds_it(
+    name: str, value: int
+) -> None:
+    named = re.findall(rf"(\d+) [a-z ]+ \(`{name}`\)", " ".join(read_run_sheet().split()))
+
+    assert named
+    assert set(named) == {str(value)}
+
+
+def test_the_spreads_screen_note_gives_the_hold_as_its_constant_holds_it() -> None:
+    assert f"held for {HOLD_SECONDS} seconds after it rests" in read_run_sheet()
 
 
 @pytest.mark.parametrize("term", NAMED_TERMS)

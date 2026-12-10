@@ -299,12 +299,8 @@ and [`cancel_all_crypto_api_orders`](project:#greenrobin_stocks.Client.cancel_al
 read the account's whole crypto order history, a request a page, so a long history costs many
 requests against Robinhood's rate limit.
 
-Unchecked until a live run, for keys and endpoints:
-
-- that creating an API credential on Robinhood's website works as
-  [Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
-  describes;
-- that a holding reads through `CryptoApiHolding`: the live reads found no holdings.
+Unchecked until a live run, for the reads: that a holding reads through `CryptoApiHolding`,
+since the live reads found no holdings.
 
 For orders:
 
@@ -314,7 +310,9 @@ For orders:
   given, because v1's docs give `quote_amount` no step;
 - that v1 takes a `client_order_id` that isn't a UUID; if it doesn't, such an id is refused only
   once the order is sent;
-- that v1 refuses a second order with a `client_order_id` already used;
+- that v1 refuses a second order with a `client_order_id` already used: the 2026-12-08 live run
+  sent one and v1 refused it with status 400, `type: validation_error`, but the reason doesn't
+  name the id, so that refusal doesn't confirm the reused id was its cause;
 - that a 401 or 4xx answer to an order's POST always means Robinhood refused the order and didn't
   place it, as [Error handling](project:error-handling.md#cryptoapiordersenterror) takes it;
 - that a stop-limit order's answer and an order by dollar amount's answer read through the model:

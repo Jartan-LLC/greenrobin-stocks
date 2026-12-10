@@ -16,7 +16,9 @@ from typing import cast
 
 from greenrobin_stocks import Client
 from tests.integration import gate_products
-from tests.integration.final_gate.safeguards import OrderState
+from tests.integration.final_gate.safeguards import (
+    OrderState,
+)
 
 
 @dataclass(frozen=True)

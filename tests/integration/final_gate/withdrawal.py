@@ -8,39 +8,49 @@ skipped unless the gate account's ``cash_available_for_withdrawal`` and its sett
 to leave out cash an instant deposit made available but not yet settled.
 
 The gate is armed with its resend refused, as for the deposit, so the request is never sent
-twice, and a failure other than Robinhood's 4xx refusal is ``unconfirmed``, as the deposit's
-is. Afterwards the bank transfers are read and the withdrawal's record found by its id:
-an ``account_id`` or ``account`` naming the gate account passes; one naming another account
-stops the run, since money left an account the run didn't name. The step fails when the
+twice, and a failure other than Robinhood's refusal, a 4xx other than a 408 or 409, is
+``unconfirmed``, as the deposit's is. Afterwards the bank transfers are read and the
+withdrawal's record found by its id: an ``account_id`` or ``account`` naming the gate account
+passes; one naming another account stops the run, since money left an account the run didn't
+name. The step fails when the
 transfers can't be read back, or the record isn't found or names no account in either form.
 As for the deposit, no value of a record reaches a step line.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Final
 
 from greenrobin_stocks import Account, BankTransfer, Client, FullLoginRequiredError
-from tests.integration.final_gate.deposit import (
+from tests.integration.final_gate.attempt import attempt
+from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
-    Transferred,
-    TransferSkip,
     account_number_in,
-    transfer_error,
+    not_sent,
+    sent,
     transfer_link,
 )
-from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
-    DECLINED,
-    Screen,
     error_kind,
     skipped,
 )
-from tests.integration.final_gate.safeguards import settled_cash
+from tests.integration.final_gate.safeguards import (
+    settled_cash,
+)
+from tests.integration.final_gate.sending import NotSent
 from tests.integration.final_gate.steps import Step
+from tests.integration.final_gate.transfer_result import (
+    GoesOn,
+    NeedsFullLogin,
+    Stops,
+    TransferContext,
+    Transferred,
+    TransferSkip,
+    send_transfer,
+)
 
 WITHDRAWAL_AMOUNT: Final = Decimal(1)
 """The withdrawal's amount in dollars, which the library sends as ``amount=1``."""
@@ -98,67 +108,61 @@ def readback_outcome(record: BankTransfer, account_number: str) -> str:
     return ACCOUNT_MATCHES if all(number == account_number for number in named) else ACCOUNT_DIFFERS
 
 
-def run_withdrawal(  # noqa: PLR0913 -- the run's collaborators the step needs
-    step: Step,
-    *,
-    client: Client,
-    gate: Gate,
-    account_number: str,
-    account_type: str,
-    check_terminal: Callable[[], None],
-) -> Transferred:
+def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
     """Run the withdrawal step: read the links and the cash, withdraw once, read it back.
 
     Args:
         step: The withdrawal's row of the step table.
-        client: The run's client, every non-GET request through ``gate``.
-        gate: The approval gate.
-        account_number: The gate account's number, the account the money leaves.
-        account_type: The gate account's type, which the approval screen shows.
-        check_terminal: The run's first-arm check that its input is a terminal.
+        context: The run's collaborators; its gate account is the account the money leaves.
 
     Returns:
         How the step ended. The withdrawal method is called at most once, whatever happens
         to it.
 
     Raises:
-        FullLoginRequiredError: The session can't be renewed; the run stops on it.
+        FullLoginRequiredError: The session can't be renewed before the withdrawal is
+            answered; the run stops on it. Once it is answered, the step's ``then`` is
+            :class:`NeedsFullLogin` instead, so its line says the $1 was sent.
     """
-    ready = _link_or_reason(client, account_number)
+    client, account = context.client, context.account
+    ready = _link_or_reason(client, account.number)
     if isinstance(ready, TransferSkip):
         return Transferred(skipped(ready.reason))
-    check_terminal()
-    screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
-    try:
-        with gate.armed(screen, resend=False):
-            record = client.withdraw_funds_to_bank_account(
-                ready, WITHDRAWAL_AMOUNT, account_number=account_number
-            )
-    except Declined:
-        return Transferred(DECLINED)
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return transfer_error(exc, account_number)
+    record = send_transfer(
+        context,
+        account.screen(step.name),
+        lambda: client.withdraw_funds_to_bank_account(
+            ready, WITHDRAWAL_AMOUNT, account_number=account.number
+        ),
+    )
+    if isinstance(record, NotSent):
+        return not_sent(record, account)
     if record is None:
-        return Transferred(NO_RECORD)
-    return _read_back(client, record, account_number)
+        return Transferred(sent(NO_RECORD))
+    try:
+        return _read_back(client, record, account.number)
+    except FullLoginRequiredError as exc:
+        # The $1 has left the account: the line says so before the run stops.
+        words = f"{NOT_READ_BACK}, {error_kind(exc)}"
+        return Transferred(sent(words), then=NeedsFullLogin(exc))
 
 
 def _read_back(client: Client, record: BankTransfer, account_number: str) -> Transferred:
-    try:
-        transfers = client.get_bank_transfers()
-    except FullLoginRequiredError:
-        raise
-    except Exception as exc:
-        return Transferred(f"{NOT_READ_BACK}, {error_kind(exc)}", failed=True)
+    transfers = attempt(
+        client.get_bank_transfers,
+        lambda exc: Transferred(sent(f"{NOT_READ_BACK}, {error_kind(exc)}"), then=GoesOn.FAILS_RUN),
+    )
+    if isinstance(transfers, Transferred):
+        return transfers
     found = _with_id(transfers, record.id)
     if found is None:
-        return Transferred(NOT_FOUND, failed=True)
-    outcome = readback_outcome(found, account_number)
-    if outcome == ACCOUNT_DIFFERS:
-        return Transferred(outcome, stop=OTHER_ACCOUNT)
-    return Transferred(outcome, failed=outcome == ACCOUNT_NOT_SHOWN)
+        return Transferred(sent(NOT_FOUND), then=GoesOn.FAILS_RUN)
+    words = readback_outcome(found, account_number)
+    if words == ACCOUNT_DIFFERS:
+        return Transferred(sent(words), then=Stops(OTHER_ACCOUNT))
+    if words == ACCOUNT_NOT_SHOWN:
+        return Transferred(sent(words), then=GoesOn.FAILS_RUN)
+    return Transferred(sent(words))
 
 
 def _with_id(transfers: Sequence[BankTransfer], transfer_id: str | None) -> BankTransfer | None:
@@ -170,10 +174,9 @@ def _link_or_reason(client: Client, account_number: str) -> str | TransferSkip:
     link = transfer_link(client, account_number)
     if isinstance(link, TransferSkip):
         return link
-    try:
-        account = client.load_account_profile(account_number=account_number)
-    except FullLoginRequiredError:
-        raise
-    except Exception:
+    account = attempt(
+        lambda: client.load_account_profile(account_number=account_number), lambda _exc: None
+    )
+    if account is None:
         return TransferSkip(CASH_NOT_READ)
     return link if withdrawable(account) else TransferSkip(CASH_SHORT)

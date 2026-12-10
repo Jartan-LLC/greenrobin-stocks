@@ -14,16 +14,22 @@ from greenrobin_stocks import (
     Account,
     DayTradeHistory,
     MarketHours,
+    OptionInstrument,
     OptionTickSchedule,
+    RequestRefusedError,
+    StockInstrument,
     StockPosition,
     TaxLot,
+    UnknownSymbol,
 )
 from greenrobin_stocks._models.base import build
+from tests.integration.final_gate.refusals import is_refusal, sent_nothing
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     STOCK_QUANTITY_STEP,
     TOO_NEAR,
     TRAIL_PERCENT,
+    FittingPosition,
     OrderState,
     PriceSide,
     Quote,
@@ -32,20 +38,30 @@ from tests.integration.final_gate.safeguards import (
     day_trade_count,
     far_enough,
     fitting_lot,
-    fitting_position,
+    fitting_positions,
     most_by_dollar,
     most_limit,
     most_market_buy,
     most_option,
     option_price,
     order_state,
+    required_id,
     session_open,
     settled_cash,
-    spread_price,
-    spread_quote,
     step_price,
     stock_price,
     stock_round_trips_allowed,
+    tradable_stock,
+)
+from tests.integration.final_gate.spread_prices import (
+    PriceKept,
+    SpreadTicks,
+    adverse_spread_quote,
+    most_spread,
+    price_kept,
+    spread_price,
+    spread_quote,
+    ticked_spread_price,
 )
 
 pytestmark = pytest.mark.unit
@@ -239,6 +255,37 @@ def test_spread_quote_is_the_bought_legs_price_less_the_sold_legs_opposite_one(
     bought: Quote, sold: Quote, expected: Quote
 ) -> None:
     assert spread_quote(bought, sold) == expected
+
+
+@pytest.mark.parametrize(
+    ("bought", "sold", "expected"),
+    [
+        pytest.param(
+            Quote(D("0.30"), D("0.32")), Quote(D("0.10"), D("0.12")), Quote(D("0.14"), D("0.18")),
+            id="each-leg-by-its-width",
+        ),
+        pytest.param(
+            Quote(D("0.20"), D("0.20")), Quote(D("0.17"), D("0.17")), Quote(D("0.01"), D("0.01")),
+            id="a-locked-leg-by-the-floor",
+        ),
+        pytest.param(
+            Quote(D("0.21"), D("0.20")), Quote(D("0.10"), D("0.12")), Quote(D("0.06"), D("0.07")),
+            id="a-crossed-leg-by-the-floor",
+        ),
+        pytest.param(
+            Quote(None, D("0.32")), Quote(D("0.10"), D("0.12")), Quote(None, None),
+            id="no-bought-bid",
+        ),
+        pytest.param(
+            Quote(D("0.30"), D("0.32")), Quote(D("0.10"), None), Quote(None, None),
+            id="no-sold-ask",
+        ),
+    ],
+)  # fmt: skip
+def test_the_adverse_spread_quote_moves_each_leg_against_the_spread_by_its_width(
+    bought: Quote, sold: Quote, expected: Quote
+) -> None:
+    assert adverse_spread_quote(bought, sold) == expected
 
 
 @pytest.mark.parametrize(
@@ -447,33 +494,60 @@ def test_no_session_is_always_open() -> None:
     assert session_open(hours(is_open=False), Session.NONE, CLOSES.timestamp())
 
 
-def position(symbol: str | None, available: str | None) -> StockPosition:
-    return build(StockPosition, {"symbol": symbol, "shares_available_for_sells": available})
+def position(
+    symbol: str | None, available: str | None, *, halted: bool | None = None
+) -> StockPosition:
+    return build(
+        StockPosition,
+        {"symbol": symbol, "shares_available_for_sells": available, "instrument_is_halted": halted},
+    )
 
 
-def test_fitting_position_skips_fractional_and_held_shares() -> None:
-    fits = position("KEEP", "1")
+def instrument(tradability: str | None = "tradable") -> StockInstrument:
+    return build(StockInstrument, {"symbol": "KEEP", "tradability": tradability})
+
+
+def test_the_fitting_positions_pass_over_fractional_held_unnamed_and_halted_ones_in_order() -> None:
+    first, later = position("KEEP", "1"), position("LATER", "9", halted=False)
     positions = [
         position("FRAC", "0.75"),
         position("HELD", "0"),
         position("NONE", None),
         position(None, "5"),
-        fits,
-        position("LATER", "9"),
+        position("HALT", "4", halted=True),
+        first,
+        later,
     ]
 
-    assert fitting_position(positions) is fits
+    assert list(fitting_positions(positions)) == [
+        FittingPosition("KEEP", D("1")),
+        FittingPosition("LATER", D("9")),
+    ]
 
 
-def test_fitting_position_takes_the_first_in_the_reads_order() -> None:
-    first = position("FIRST", "3")
+def test_no_position_fits_an_empty_or_fractional_listing() -> None:
+    assert list(fitting_positions([position("FRAC", "0.999999"), position("HELD", "0")])) == []
+    assert list(fitting_positions([])) == []
 
-    assert fitting_position([first, position("SECOND", "7")]) is first
+
+def test_a_tradable_instrument_takes_a_sell() -> None:
+    found = instrument()
+
+    assert tradable_stock(found) is found
 
 
-def test_fitting_position_none_fits() -> None:
-    assert fitting_position([position("FRAC", "0.999999"), position("HELD", "0")]) is None
-    assert fitting_position([]) is None
+@pytest.mark.parametrize(
+    "found",
+    [
+        pytest.param(UnknownSymbol("KEEP"), id="unknown-symbol"),
+        pytest.param(None, id="no-lookup"),
+        pytest.param(instrument("untradable"), id="untradable"),
+        pytest.param(instrument("position_closing_only"), id="position-closing-only"),
+        pytest.param(instrument(None), id="no-tradability"),
+    ],
+)
+def test_no_other_lookup_takes_a_sell(found: StockInstrument | UnknownSymbol | None) -> None:
+    assert tradable_stock(found) is None
 
 
 def lot(lot_id: str | None, available: str | None, *, selectable: bool | None = True) -> TaxLot:
@@ -521,8 +595,8 @@ def test_fitting_lot_none_fits() -> None:
         ("cancelled", "0", OrderState.CANCELLED),
         ("cancelled", None, OrderState.CANCELLED),
         ("canceled", None, OrderState.CANCELLED),
-        ("rejected", None, OrderState.ENDED),
-        ("failed", "0", OrderState.ENDED),
+        ("rejected", None, OrderState.REJECTED),
+        ("failed", "0", OrderState.FAILED),
         ("queued", "0", OrderState.OPEN),
         ("unconfirmed", None, OrderState.OPEN),
         ("confirmed", None, OrderState.OPEN),
@@ -531,3 +605,127 @@ def test_fitting_lot_none_fits() -> None:
 )
 def test_order_state_kinds(state: str | None, filled: str | None, expected: OrderState) -> None:
     assert order_state(state, None if filled is None else D(filled)) is expected
+
+
+@pytest.mark.parametrize(
+    ("status", "refused"),
+    [
+        pytest.param(302, False, id="a-redirect-left-unfollowed"),
+        pytest.param(400, True, id="400"),
+        pytest.param(404, True, id="404"),
+        pytest.param(408, False, id="408"),
+        pytest.param(409, False, id="409"),
+        pytest.param(499, True, id="499"),
+        pytest.param(500, False, id="500"),
+    ],
+)
+def test_only_a_4xx_but_408_and_409_shows_a_write_changed_nothing(
+    status: int, refused: bool
+) -> None:
+    # The library raises RequestRefusedError for any status outside 2xx, a 3xx included
+    exc = RequestRefusedError(
+        method="POST", url="https://api.robinhood.com/orders/", status=status, body=""
+    )
+
+    assert is_refusal(exc) is refused
+    assert sent_nothing(exc) is refused
+
+
+@pytest.mark.parametrize("missing", [None, ""])
+def test_an_order_id_the_run_checked_must_be_there(missing: str | None) -> None:
+    # A missing id would leave nothing to cancel by: the run stops on the tool's own error
+    with pytest.raises(RuntimeError, match="order id"):
+        required_id(missing)
+
+
+@pytest.mark.parametrize(
+    ("placed", "reread", "expected"),
+    [
+        pytest.param("0.25", "0.25", PriceKept.YES, id="both-show-the-price-sent"),
+        pytest.param("0.250", "0.25", PriceKept.YES, id="compared-as-numbers"),
+        pytest.param("0.25", "0.20", PriceKept.NO, id="the-re-read-differs"),
+        pytest.param("0.20", "0.25", PriceKept.NO, id="the-placement-differs"),
+        pytest.param(None, "0.25", PriceKept.UNKNOWN, id="no-placement-price"),
+        pytest.param("0.25", None, PriceKept.UNKNOWN, id="no-re-read-price"),
+        pytest.param("0.20", None, PriceKept.UNKNOWN, id="a-differing-price-and-none"),
+    ],
+)
+def test_price_kept_needs_both_answers_to_show_the_price_sent(
+    placed: str | None, reread: str | None, expected: PriceKept
+) -> None:
+    def price(text: str | None) -> Decimal | None:
+        return None if text is None else D(text)
+
+    assert price_kept(D("0.25"), price(placed), price(reread)) is expected
+
+
+def leg(below: str, above: str, multiplier: str | None) -> OptionInstrument:
+    return build(
+        OptionInstrument,
+        {
+            "min_ticks": {"below_tick": below, "above_tick": above, "cutoff_price": "3.00"},
+            "trade_value_multiplier": multiplier,
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("price", "bought", "sold", "expected"),
+    [
+        # Off the legs' ten cents above $3.00: Robinhood may re-price it up to $3.10
+        pytest.param(
+            "3.05", leg("0.05", "0.10", "100"), leg("0.05", "0.10", "100"), "310", id="up"
+        ),
+        pytest.param("0.25", leg("0.05", "0.10", "100"), leg("0.05", "0.10", "100"), "25", id="on"),
+        # The larger multiplier of the two legs counts
+        pytest.param(
+            "0.25", leg("0.05", "0.10", "100"), leg("0.05", "0.10", "101"), "25.25", id="sold"
+        ),
+        # A leg with no multiplier counts as 100
+        pytest.param(
+            "3.05", leg("0.05", "0.10", "100"), leg("0.05", "0.10", None), "310", id="default"
+        ),
+    ],
+)
+def test_a_spreads_most_cost_is_at_its_held_price_and_its_legs_larger_multiplier(
+    price: str, bought: OptionInstrument, sold: OptionInstrument, expected: str
+) -> None:
+    multileg = schedule("0.05", "0.05", "3.00")
+
+    assert most_spread(D(price), bought, sold, multileg) == D(expected)
+
+
+def test_a_spreads_most_cost_is_none_where_a_schedule_gives_no_tick() -> None:
+    # A re-price can't be counted there, so the cost isn't known
+    bought = leg("0.05", "0.10", "100")
+
+    assert most_spread(D("3.05"), bought, bought, None) is None
+
+
+CENT = schedule("0.01", "0.01", "3.00")
+
+
+@pytest.mark.parametrize(
+    ("bid", "bought", "sold", "multileg", "expected"),
+    [
+        pytest.param("0.50", CENT, CENT, CENT, "0.25", id="every-schedule-ticks"),
+        pytest.param("0.50", CENT, CENT, None, NO_QUOTE, id="no-multi-leg-schedule"),
+        pytest.param("0.50", None, CENT, CENT, NO_QUOTE, id="no-bought-schedule"),
+        pytest.param("0.50", CENT, schedule(None, None, None), CENT, NO_QUOTE, id="no-tick"),
+        pytest.param(None, CENT, CENT, CENT, NO_QUOTE, id="no-bid"),
+        pytest.param("0.01", CENT, CENT, CENT, TOO_NEAR, id="half-under-a-cent"),
+    ],
+)
+def test_a_ticked_spread_price_is_spread_price_only_where_every_schedule_gives_a_tick(
+    bid: str | None,
+    bought: OptionTickSchedule | None,
+    sold: OptionTickSchedule | None,
+    multileg: OptionTickSchedule | None,
+    expected: str,
+) -> None:
+    quote = Quote(None if bid is None else D(bid), D("0.60"))
+
+    assert (
+        str(ticked_spread_price(quote, SpreadTicks(bought=bought, sold=sold, multileg=multileg)))
+        == expected
+    )

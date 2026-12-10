@@ -11,6 +11,7 @@ import dataclasses
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import httpx2
 import pytest
@@ -18,6 +19,7 @@ import pytest
 from greenrobin_stocks._documents._watchlists.lists import LISTS_URL
 from greenrobin_stocks._documents._watchlists.management import MANAGED_LISTS_URL, list_url
 from greenrobin_stocks._request import user_profile_url
+from greenrobin_stocks._sessions.wire import TOKEN_URL
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.run import RunArguments, run
@@ -34,6 +36,7 @@ from tests.integration.final_gate_offline import (
     non_gets,
     refusal,
 )
+from tests.sessions.renewal_support import refresh_answer
 
 pytestmark = pytest.mark.unit
 
@@ -77,6 +80,8 @@ class WatchlistServer:
     handle: Handle | None = None
     owner: str | None = None
     """The ``owner`` a create's reply names; ``None`` echoes the one sent."""
+    expired: bool = False
+    """Whether the first create is answered 401, as with an expired access token, unrecorded."""
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> "WatchlistServer":
         """Answer the suite mock's requests through the server; call before the setup."""
@@ -93,6 +98,9 @@ class WatchlistServer:
             self.http.get(url, json={"id": OWNER_ID})
         elif request.method == "GET" and url == LISTS_URL:
             self.http.get(url, json={"results": list(self.lists), "next": None})
+        elif request.method == "POST" and url == MANAGED_LISTS_URL and self.expired:
+            self.expired = False
+            self.http.add("POST", url, json={"detail": "planted expiry"}, status=401)
         elif request.method == "POST" and url == MANAGED_LISTS_URL:
             self.creates += 1
             answer = self.create if self.creates == 1 else self.duplicate
@@ -155,16 +163,17 @@ class Ran(FinalGateRun):
         return outside[outside.index(f"{name}: {self.outcome(name)}") + 1]
 
 
-def start(
+def start(  # noqa: PLR0913 -- the fixtures, the input and the run's terms
     setup_factory: FinalGateFactory,
     scenario_factory: FinalGateScenarioFactory,
     http: HttpMock,
     typed: str = APPROVE_ALL,
     *,
     arguments: RunArguments | None = None,
+    session_dir: Path | None = None,
 ) -> Ran:
     scenario = scenario_factory()
-    setup = setup_factory(typed, confirm=APPROVAL_WORD)
+    setup = setup_factory(typed, confirm=APPROVAL_WORD, session_dir=session_dir)
     chosen = arguments or dataclasses.replace(scenario.arguments, selection=WATCHLISTS_ONLY)
     code = run(chosen, client=setup.client, gate=setup.gate, clock=setup.clock)
     return Ran(setup, code, http)
@@ -207,6 +216,30 @@ def test_the_list_is_created_its_duplicate_refused_then_renamed_and_deleted(
     assert [block[0] for block in ran.screens] == [f"step: {step}" for step in STEPS]
     assert not any(line.startswith(("still open", "failed", "stopped")) for line in ran.outside)
     assert ran.code == 0
+
+
+def test_a_write_answered_401_is_sent_again_after_the_refresh_on_its_one_approval(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    server: WatchlistServer,
+    tmp_path: Path,
+) -> None:
+    # GIVEN the create answered 401, as with an expired access token, and the refresh accepted
+    server.expired = True
+    http.post(TOKEN_URL, json=refresh_answer())
+
+    ran = start(final_gate_setup, final_gate_scenario, http, session_dir=tmp_path / "sessions")
+
+    assert ran.outcome(CREATE) == CREATED_OWNER_MATCHES
+    assert ran.writes()[:3] == [
+        ("POST", MANAGED_LISTS_URL),
+        ("POST", TOKEN_URL),
+        ("POST", MANAGED_LISTS_URL),
+    ]
+    assert [block[0] for block in ran.screens] == [f"step: {step}" for step in STEPS]
+    assert ran.outcome(DELETE) == "deleted, reply none"
+    assert server.lists == []
 
 
 def test_a_create_reply_naming_another_owner_is_recorded_as_no_match_naming_no_id(
@@ -253,7 +286,10 @@ def test_an_empty_create_reply_is_recorded_and_the_list_is_still_deleted(
 
     ran = start(final_gate_setup, final_gate_scenario, http)
 
-    assert ran.outcome(CREATE) == "sent, may have been made, UnreadableFieldError, no status"
+    assert ran.outcome(CREATE) == (
+        "sent, may have been made, UnreadableFieldError, no status, "
+        "Watchlist: expected a JSON object"
+    )
     assert ran.outcome(DUPLICATE) == REFUSED
     assert ran.outcome(RENAME) == "renamed, reply Watchlist, fields id, display_name"
     assert ran.outcome(DELETE) == "deleted, reply none"

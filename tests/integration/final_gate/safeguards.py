@@ -2,37 +2,29 @@
 
 Nothing here reads the network. The run reads the quote, account, day trades, market hours,
 positions and lots, and these functions decide from what it read: how far a price must be
-from the market, the far price itself on the instrument's increment, the most a buy can cost
-and whether settled cash covers it, how many stock round trips the day-trade count allows,
-whether a step's session is open, which held position or lot a sell may use, and what kind
-of state an order is in, and whether a failed request is known to have changed nothing.
+from the market, the far price itself on the instrument's increment, the most a single-leg
+buy can cost and whether settled cash covers it, how many stock round trips the day-trade
+count allows, whether a step's session is open, which held positions a sell may use and which
+of them it keeps, which lot the tax-lot sell may use, and what kind of state an order is in.
+A spread's prices and costs are ``spread_prices.py``'s, whether a failed request changed
+nothing is ``refusals.py``'s, and the exact arithmetic is ``exact.py``'s.
 
 A stock price and a stock market buy's collar go through the library's ``shape_price``.
-Option, spread, crypto and product prices are floored or ceiled on their increment by
-``_on_step``, an option's increment being the tick the library's ``band_tick`` picks and a
-spread's net price a whole cent. A function that can refuse returns the price or the
-refusal's words, :data:`NO_QUOTE`, :data:`TOO_NEAR` or :data:`OFF_TICK_NONE`.
-Every product, floor and ceiling is exact: it runs in a decimal context that raises rather
-than round.
+Option, crypto and product prices are floored or ceiled on their increment by
+``exact.on_step``, an option's increment being the tick the library's ``band_tick`` picks. A
+function that can refuse returns the price or the refusal's words, :data:`NO_QUOTE` or
+:data:`TOO_NEAR`. An option order's state word is read against :data:`RESTING_WORD` and
+:data:`WAITING_WORDS`.
 """
 
 import datetime
 import enum
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from decimal import (
-    MAX_EMAX,
-    MIN_EMIN,
-    ROUND_HALF_EVEN,
-    Context,
     Decimal,
-    DivisionByZero,
-    Inexact,
-    InvalidOperation,
-    Overflow,
     localcontext,
 )
-from http import HTTPStatus
 from typing import Final
 
 from greenrobin_stocks import (
@@ -40,33 +32,44 @@ from greenrobin_stocks import (
     DayTradeHistory,
     MarketHours,
     OptionTickSchedule,
-    RequestFailedError,
-    RequestRefusedError,
+    StockInstrument,
     StockPosition,
     TaxLot,
+    UnknownSymbol,
 )
 from greenrobin_stocks._option_orders._placement.ticks import band_tick
-from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._stock_orders._placement.increments import QUANTITY_PLACES, shape_price
+from tests.integration.final_gate.exact import exact_context, on_step, product
 
 NO_QUOTE: Final = "no quote"
 TOO_NEAR: Final = "too near the market"
-OFF_TICK_NONE: Final = "no whole-cent price off the legs' tick"
 TRAIL_PERCENT: Final = Decimal(50)
 """The trailing stop's trail, in percent."""
 
 STOCK_QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
 """The one quantity step a stock by-dollar buy may exceed its amount by."""
 
-SPREAD_TICK: Final = Decimal("0.01")
-"""A spread's net price increment: the library takes any whole number of cents."""
+OPTION_MULTIPLIER: Final = Decimal(100)
+"""The shares per contract a cap is set for, and the multiplier counted when an option's record
+gives none."""
 
 STOP_TICKS: Final = 5
 """The fewest ticks an option buy stop sits above the ask, however small the ask."""
 
+RESTING_WORD: Final = "confirmed"
+"""The option order state word that counts as Robinhood having taken the order: the resting
+state of the one recorded order progression on this login. Never a word of
+:data:`WAITING_WORDS`."""
+
+WAITING_WORDS: Final = frozenset({"unconfirmed", "queued"})
+"""The option order state words an XSP or spread step waits out before it reads the order."""
+
+TRADABLE: Final = "tradable"
+"""The ``tradability`` of an instrument Robinhood takes an order on. A stock sell takes no other:
+Robinhood refuses a sell of any other, which stops the run."""
+
 _HALF: Final = Decimal("0.5")
 _ONE_AND_A_HALF: Final = Decimal("1.5")
-_DEFAULT_MULTIPLIER: Final = Decimal(100)
 _MARGIN_DAY_TRADE_LIMIT: Final = 3
 _STOCK_ROUND_TRIPS: Final = 2
 
@@ -108,7 +111,12 @@ class OrderState(enum.Enum):
     FILLED = "filled"
     PARTLY_FILLED = "partly filled"
     CANCELLED = "cancelled"
-    ENDED = "ended"
+    REJECTED = "rejected"
+    FAILED = "failed"
+
+
+FILLED_STATES: Final = frozenset({OrderState.FILLED, OrderState.PARTLY_FILLED})
+"""The order states a resting order's step stops on: a fill is a position to unwind."""
 
 
 def far_enough(side: PriceSide, price: Decimal, quote: Quote) -> str | None:
@@ -124,7 +132,7 @@ def far_enough(side: PriceSide, price: Decimal, quote: Quote) -> str | None:
         half times the ask (``ABOVE``), the boundary itself passing; :data:`NO_QUOTE`
         when the bid or ask that check needs is absent; :data:`TOO_NEAR` otherwise.
     """
-    with localcontext(_exact()):
+    with localcontext(exact_context()):
         if side is PriceSide.BELOW:
             if quote.bid is None:
                 return NO_QUOTE
@@ -150,11 +158,11 @@ def stock_price(side: PriceSide, quote: Quote, tick: Decimal | None) -> Decimal 
     if side is PriceSide.BELOW:
         if quote.bid is None:
             return NO_QUOTE
-        price = shape_price(_product(quote.bid, _HALF), "down", tick=tick)
+        price = shape_price(product(quote.bid, _HALF), "down", tick=tick)
     else:
         if quote.ask is None:
             return NO_QUOTE
-        price = shape_price(_product(quote.ask, _ONE_AND_A_HALF), "up", tick=tick)
+        price = shape_price(product(quote.ask, _ONE_AND_A_HALF), "up", tick=tick)
     return price or TOO_NEAR
 
 
@@ -177,96 +185,24 @@ def option_price(side: PriceSide, quote: Quote, ticks: OptionTickSchedule | None
     if side is PriceSide.BELOW:
         if quote.bid is None:
             return NO_QUOTE
-        far = _product(quote.bid, _HALF)
+        far = product(quote.bid, _HALF)
     else:
         at_ask = None if quote.ask is None else band_tick(quote.ask, ticks)
         if quote.ask is None or at_ask is None:
             return NO_QUOTE
-        with localcontext(_exact()):
+        with localcontext(exact_context()):
             far = max(quote.ask * _ONE_AND_A_HALF, quote.ask + STOP_TICKS * at_ask[0])
     up = side is PriceSide.ABOVE
     chosen = band_tick(far, ticks)
     if chosen is None:
         return NO_QUOTE
-    price = _on_step(far, chosen[0], up=up)
+    price = on_step(far, chosen[0], up=up)
     if up:
         landed = band_tick(price, ticks)
         if landed is None:
             return NO_QUOTE
-        price = _on_step(price, landed[0], up=True)
+        price = on_step(price, landed[0], up=True)
     return price or TOO_NEAR
-
-
-def spread_quote(bought: Quote, sold: Quote) -> Quote:
-    """Give a debit spread's own market, from the quotes of the leg it buys and the one it sells.
-
-    Args:
-        bought: The quote of the leg the spread buys.
-        sold: The quote of the leg the spread sells.
-
-    Returns:
-        The bid the spread can be sold at, the bought leg's bid less the sold leg's ask, and
-        the ask it can be bought at, the bought leg's ask less the sold leg's bid; each
-        ``None`` when a price it needs is absent.
-    """
-    with localcontext(_exact()):
-        bid = None if bought.bid is None or sold.ask is None else bought.bid - sold.ask
-        ask = None if bought.ask is None or sold.bid is None else bought.ask - sold.bid
-    return Quote(bid, ask)
-
-
-def spread_price(quote: Quote) -> Decimal | str:
-    """Choose a debit spread's far net price: half the spread's bid, floored to the cent.
-
-    Args:
-        quote: The spread's own market, from :func:`spread_quote`.
-
-    Returns:
-        Half the bid floored to a whole cent; :data:`NO_QUOTE` without a bid;
-        :data:`TOO_NEAR` when the bid is not above zero, as when the legs' quotes leave no
-        debit, or when half of it is under a cent.
-    """
-    if quote.bid is None:
-        return NO_QUOTE
-    if quote.bid <= 0:
-        return TOO_NEAR
-    return step_price(PriceSide.BELOW, quote, SPREAD_TICK)
-
-
-def off_tick_spread_price(
-    quote: Quote, bought: OptionTickSchedule | None, sold: OptionTickSchedule | None
-) -> Decimal | str:
-    """Choose a debit spread's far net price in whole cents but off both legs' tick.
-
-    The library holds a spread's net price to whole cents only; this price asks whether
-    Robinhood holds it to the legs' tick too.
-
-    Args:
-        quote: The spread's own market, from :func:`spread_quote`.
-        bought: The ``min_ticks`` of the leg the spread buys, or ``None``.
-        sold: The ``min_ticks`` of the leg it sells, or ``None``.
-
-    Returns:
-        :func:`spread_price`'s price when it is off the tick each leg's schedule gives at
-        that price, else that price less a cent when that one is; :func:`spread_price`'s
-        refusal; :data:`NO_QUOTE` when a leg's schedule gives no tick for the price;
-        :data:`OFF_TICK_NONE` when neither price is off both ticks, as below a cutoff
-        whose tick is a cent.
-    """
-    highest = spread_price(quote)
-    if isinstance(highest, str):
-        return highest
-    with localcontext(_exact()):
-        candidates = (highest, highest - SPREAD_TICK)
-    for price in candidates:
-        if price <= 0:
-            continue
-        ticks = [band_tick(price, schedule) for schedule in (bought, sold)]
-        if None in ticks:
-            return NO_QUOTE
-        if all(_off_step(price, tick[0]) for tick in ticks if tick is not None):
-            return price
-    return OFF_TICK_NONE
 
 
 def with_trailing_zeros(price: Decimal) -> str:
@@ -299,17 +235,17 @@ def step_price(side: PriceSide, quote: Quote, step: Decimal) -> Decimal | str:
     if side is PriceSide.BELOW:
         if quote.bid is None:
             return NO_QUOTE
-        price = _on_step(_product(quote.bid, _HALF), step, up=False)
+        price = on_step(product(quote.bid, _HALF), step, up=False)
     else:
         if quote.ask is None:
             return NO_QUOTE
-        price = _on_step(_product(quote.ask, _ONE_AND_A_HALF), step, up=True)
+        price = on_step(product(quote.ask, _ONE_AND_A_HALF), step, up=True)
     return price or TOO_NEAR
 
 
 def most_limit(price: Decimal, quantity: Decimal) -> Decimal:
     """Give the most a limit buy can cost: ``price`` times ``quantity``."""
-    return _product(price, quantity)
+    return product(price, quantity)
 
 
 def most_option(price: Decimal, quantity: Decimal, multiplier: Decimal | None) -> Decimal:
@@ -324,8 +260,8 @@ def most_option(price: Decimal, quantity: Decimal, multiplier: Decimal | None) -
     Returns:
         ``price`` times ``quantity`` times the multiplier: 35 for 0.35 on one contract.
     """
-    shares = _DEFAULT_MULTIPLIER if multiplier is None else multiplier
-    return _product(_product(price, quantity), shares)
+    shares = OPTION_MULTIPLIER if multiplier is None else multiplier
+    return product(product(price, quantity), shares)
 
 
 def most_market_buy(ask: Decimal, quantity: Decimal, tick: Decimal | None) -> Decimal:
@@ -340,7 +276,7 @@ def most_market_buy(ask: Decimal, quantity: Decimal, tick: Decimal | None) -> De
         The ask shaped up by the library's ``shape_price``, as the library builds the
         collar, times ``quantity``.
     """
-    return _product(shape_price(ask, "up", tick=tick), quantity)
+    return product(shape_price(ask, "up", tick=tick), quantity)
 
 
 def most_by_dollar(amount: Decimal, step: Decimal, ask: Decimal) -> Decimal:
@@ -355,7 +291,7 @@ def most_by_dollar(amount: Decimal, step: Decimal, ask: Decimal) -> Decimal:
     Returns:
         ``amount`` plus ``step`` times ``ask``.
     """
-    with localcontext(_exact()):
+    with localcontext(exact_context()):
         return amount + step * ask
 
 
@@ -370,7 +306,7 @@ def settled_cash(account: Account) -> Decimal | None:
     """
     if account.cash is None or account.unsettled_funds is None:
         return None
-    with localcontext(_exact()):
+    with localcontext(exact_context()):
         return account.cash - account.unsettled_funds
 
 
@@ -448,19 +384,53 @@ def session_open(hours: MarketHours | None, session: Session, now: float) -> boo
     return opens <= datetime.datetime.fromtimestamp(now, datetime.UTC) < closes
 
 
-def fitting_position(positions: Iterable[StockPosition]) -> StockPosition | None:
-    """Choose the held position a resting sell may sell one whole share of.
+@dataclass(frozen=True)
+class FittingPosition:
+    """A held position a sell may sell one whole share of.
+
+    Attributes:
+        symbol: Its symbol.
+        available: Its shares available for sells, at least one.
+    """
+
+    symbol: str
+    available: Decimal
+
+
+def fitting_positions(positions: Iterable[StockPosition]) -> Iterator[FittingPosition]:
+    """Give the held positions a sell may sell one whole share of, in the read's order.
 
     Args:
         positions: The gate account's stock positions, in the read's order.
 
-    Returns:
-        The first with a symbol and at least one share available for sells, or ``None``.
+    Yields:
+        Each with a symbol, at least one share available for sells, and
+        ``instrument_is_halted`` not ``True``.
     """
     for held in positions:
         available = held.shares_available_for_sells
-        if held.symbol and available is not None and available >= 1:
-            return held
+        if (
+            held.symbol
+            and available is not None
+            and available >= 1
+            and held.instrument_is_halted is not True
+        ):
+            yield FittingPosition(held.symbol, available)
+
+
+def tradable_stock(found: StockInstrument | UnknownSymbol | None) -> StockInstrument | None:
+    """Give the instrument of a symbol whose shares Robinhood takes a sell of.
+
+    Args:
+        found: The symbol's instrument lookup: the instrument, ``UnknownSymbol``, or ``None``
+            for no result.
+
+    Returns:
+        ``found`` when it is a ``StockInstrument`` whose ``tradability`` is ``tradable``;
+        ``None`` otherwise.
+    """
+    if isinstance(found, StockInstrument) and found.tradability == TRADABLE:
+        return found
     return None
 
 
@@ -498,8 +468,8 @@ def order_state(state: str | None, filled_quantity: Decimal | None) -> OrderStat
         :attr:`OrderState.FILLED` for ``filled``; :attr:`OrderState.PARTLY_FILLED` for any
         other state with a filled quantity above zero, a cancelled one included;
         :attr:`OrderState.CANCELLED` for ``cancelled`` or ``canceled``;
-        :attr:`OrderState.ENDED` for ``rejected`` or ``failed``; :attr:`OrderState.OPEN`
-        for anything else, ``None`` included.
+        :attr:`OrderState.REJECTED` for ``rejected``; :attr:`OrderState.FAILED` for
+        ``failed``; :attr:`OrderState.OPEN` for anything else, ``None`` included.
     """
     if state == "filled":
         return OrderState.FILLED
@@ -507,69 +477,20 @@ def order_state(state: str | None, filled_quantity: Decimal | None) -> OrderStat
         return OrderState.PARTLY_FILLED
     if state in {"cancelled", "canceled"}:
         return OrderState.CANCELLED
-    if state in {"rejected", "failed"}:
-        return OrderState.ENDED
+    if state == "rejected":
+        return OrderState.REJECTED
+    if state == "failed":
+        return OrderState.FAILED
     return OrderState.OPEN
 
 
-def is_refusal(exc: BaseException) -> bool:
-    """Tell whether a request failed on Robinhood's 4xx refusal.
+def required_id(value: str | None) -> str:
+    """Give an order id the run has already checked is present.
 
-    Args:
-        exc: What the call raised.
-
-    Returns:
-        ``True`` for a ``RequestRefusedError`` whose status is from 400 to 499.
+    Raises:
+        RuntimeError: The id is missing after all, a fault in the tool, not Robinhood's answer.
     """
-    status = exc.status if isinstance(exc, RequestRefusedError) else None
-    return (
-        status is not None and HTTPStatus.BAD_REQUEST <= status < HTTPStatus.INTERNAL_SERVER_ERROR
-    )
-
-
-def sent_nothing(exc: BaseException) -> bool:
-    """Tell whether a failed order or account write is known to have changed nothing.
-
-    Args:
-        exc: What the call raised after its request was approved.
-
-    Returns:
-        ``True`` for a 4xx refusal (:func:`is_refusal`) or a send that never connected.
-    """
-    # A 5xx, 503 included, can come from a gateway after Robinhood took the request, and a
-    # timeout, a broken connection or an unreadable answer may follow one it took.
-    return is_refusal(exc) or (isinstance(exc, RequestFailedError) and unsent(exc))
-
-
-def _product(left: Decimal, right: Decimal) -> Decimal:
-    with localcontext(_exact()):
-        return left * right
-
-
-def _on_step(value: Decimal, step: Decimal, *, up: bool) -> Decimal:
-    with localcontext(_exact()):
-        quotient, remainder = divmod(value, step)
-        if up and remainder:
-            quotient += 1
-        return quotient * step
-
-
-def _off_step(value: Decimal, step: Decimal) -> bool:
-    with localcontext(_exact()):
-        return value % step != 0
-
-
-def _exact() -> Context:
-    # Far more digits than any price or quantity holds; Inexact traps, so a step that
-    # couldn't be exact raises instead of rounding. Every field is set, so the caller's
-    # context isn't read.
-    return Context(
-        prec=100,
-        rounding=ROUND_HALF_EVEN,
-        Emin=MIN_EMIN,
-        Emax=MAX_EMAX,
-        capitals=1,
-        clamp=0,
-        flags=[],
-        traps=[Inexact, InvalidOperation, DivisionByZero, Overflow],
-    )
+    if not value:
+        msg = "an order id the run checked is missing"
+        raise RuntimeError(msg)
+    return value

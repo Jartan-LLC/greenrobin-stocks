@@ -6,9 +6,10 @@ answer, and what to do after a stop. The last three sections cover two live-test
 
 The tool places real orders on the owner's Robinhood account and moves real money: run it only
 with the owner present. Each order, each watchlist write, the deposit and the withdrawal show
-their exact request on an approval screen first, and the refresh after a real 401 shows the
-call it makes. Nothing is sent until the owner types `approve`; any other answer declines that
-step. `make check`, `make test` and `make test-integration` never run the tool.
+their exact request on an approval screen first, the $1 internal transfer shows each of its two
+requests on a screen of its own, and the refresh after a real 401 shows the call it makes.
+Nothing is sent until the owner types `approve`; any other answer declines that step.
+`make check`, `make test` and `make test-integration` never run the tool.
 
 ## Before you start
 
@@ -33,16 +34,30 @@ step. `make check`, `make test` and `make test-integration` never run the tool.
    linked to: pass that other account with `--account`. Only then does a transfer prove that
    `account_id` routes the money; with the link's own account, it proves only that Robinhood
    accepts the form, so the tool skips it. The withdrawal also needs $1 of the gate account's
-   cash both available for withdrawal and settled.
+   cash both available for withdrawal and settled. The $1 internal transfer needs no bank
+   link. Its gate account, named with `--account`, must be of type `individual` with $1 of
+   settled cash. It sends to the login's default account, which must be of type `individual`,
+   not deactivated and other than the gate account.
 4. Check the account can cover the steps:
    - Each buy needs settled cash that covers the most it can cost, read just before it;
      otherwise it is skipped.
    - The resting sells and the tax-lot sell sell a stock the gate account already holds, so
-     the gate buys nothing for them. They need a position with at least one whole share
-     available for sells, and for the tax-lot sell an open lot of it; without one, they are
-     skipped.
+     the gate buys nothing for them. Each takes the first held position with at least one
+     whole share available for sells, not halted, whose stock Robinhood lists as tradable and
+     quotes with a bid and an ask, and the tax-lot sell the first such position with an open
+     lot that fits; without one, they are skipped. A delisted stock doesn't count: hold one
+     whole share of a listed, tradable stock on the gate account.
    - On a margin account, the recent day-trade count decides the stock round trips: with 2
      the fractional round trip is held, with 3 or more both are. A cash account runs both.
+   - The spread steps (the XSP debit spread and the SPX debit spreads) run only on
+     a `margin` account at options level `option_level_3`; on any other account they are
+     skipped, and a passing run then leaves `final-gate-passed` where it is. The XSP and SPX
+     orders need index options enabled on the account. The option orders other than the SPX
+     debit spread at $3.05 each cost at most $100 (`COST_CAP`). That spread needs $310 settled
+     when it is reached, since Robinhood may re-price it to $3.10. Each order is cancelled
+     before the next, so start a full run with about $315 settled: the round trips and the $1
+     transfers before the spread spend a few dollars. With less, the spread is skipped as
+     `settled cash short`.
 5. Start in regular hours. The extended session spans the regular one, so every session a run
    needs is then open. A step reached outside its session is skipped, apart from a round-trip
    sell, which stops the run.
@@ -62,7 +77,12 @@ step. `make check`, `make test` and `make test-integration` never run the tool.
    `SpanNotListedError` when the chart's span list doesn't list `week`, and `PointOrderError`
    when the timestamps don't strictly increase.
 7. On a re-run after a transfer was sent, decline its screen, or leave the transfers out with
-   `--only`. The confirmation screen lists the $1 transfers made today.
+   `--only`. The confirmation screen lists the $1 bank and internal transfers made today.
+   As of December 2026,
+   [Robinhood's help article on transfers between accounts](https://robinhood.com/us/en/support/articles/internal-assets-transfer/)
+   allows 10 internal transfers a day (`INTERNAL_TRANSFERS_A_DAY`); with none left and a second account to send to, the run stops
+   at the account reads before any order. Which day Robinhood counts by is unconfirmed, so the
+   tool counts the New York day generously ([The confirmation screen](#the-confirmation-screen)).
 
 A run places orders only in the sections its changes reach since the last passing run:
 [Which sections a run runs](#which-sections-a-run-runs) says how they are chosen.
@@ -91,22 +111,39 @@ After the account reads, before any order, one screen shows what the run will ac
 
 ```text
 ----- confirmation screen -----
-gate account: <type>, {id}, named by --account
+gate account: <type>, <options level>, {id}, named by --account
 day trades: <n>
 changes since: <base>
 section <section>: <why it was chosen>
 section reads: always
 <role>: <instrument> (<why it is traded>)
 left out by --only: <sections>
-today's $1 transfers: <direction> <state>, ...
+$1 internal transfer to: A<n> (<why that account>)
+today's $1 transfers: <direction> <state>, internal <state>, A<n> to A<n>, ...
 type approve to go on; anything else stops the run with nothing sent
 ----- end of confirmation screen -----
 ```
 
-The gate account line ends `the listing's default` when `--account` didn't name it. A chosen
+The gate account line names the account's options level in effect (`no options level` when
+its record gives none), and ends `the listing's default` when `--account` didn't name it. A chosen
 section shows the paths that chose it, or `--only`. The `left out by --only` line shows only
 when `--only` left out a section the changes chose, and the transfers line only when a $1
 transfer was made today.
+
+When the transfers section runs, `$1 internal transfer to:` names the account the $1 internal
+transfer sends to by its listing label, `A<n>`: the account's place in the login's account
+listing, counting from `A0`. It is always the login's default account, the one the listing
+marks `is_default`, when that account isn't the gate account, is of type
+`individual` and isn't deactivated; so a run that sends it names its gate account with
+`--account`. Otherwise the line reads `none (<reason>)`: `the gate account isn't individual`
+(the library refuses such a sender), `no single default account`, `the default account is the
+gate account`, `the default account isn't individual` or `the default account is deactivated`.
+The transfers line lists the day's $1 bank transfers by direction and state, then its $1
+internal transfers by state and the two accounts' labels (`unlisted` for an account the listing
+doesn't hold). The day is the New York day the run falls in, counted generously: from 04:00 UTC
+on that date for 25 hours. When the bank transfers or the transfer history can't be read, the
+line reads `not read, <exception type>, status <n>`; with a second account to send the internal
+transfer to, a failed history read stops the run at the account reads instead.
 
 Check before typing `approve`:
 
@@ -117,6 +154,12 @@ Check before typing `approve`:
   contract meets shows `none` with the reason, and the steps that need it are skipped.
 - Today's $1 transfers. If an earlier run sent one, decline that transfer's screen this run,
   or leave the transfers out with `--only`.
+- The `$1 internal transfer to: A<n>` line, when the transfers section runs: the $1 goes to the
+  login's default account, the one the listing marks `is_default`. Check that it is the account
+  you mean the $1 to reach.
+- The legs of the SPX debit spread at $3.05, when the option orders run. Its order may hold up
+  to $310 (`SCHEDULE_COST_CAP`) if Robinhood re-prices it to $3.10, the one order above $100,
+  and a full run needs about $315 settled.
 
 Any answer but `approve` stops the run with nothing sent.
 
@@ -130,17 +173,30 @@ step: <step>
 account type: <cash or margin>
 request: <METHOD> <URL>
 body: <body as sent>
+to: A<n> (<why that account>)
 most it can cost: <amount>
 it is cancelled at once after it rests
 type approve to send it; anything else declines it
 ----- end of approval screen -----
 ```
 
-- The gate account's number shows as `{id}`. No header is shown.
-- `most it can cost` shows on a buy, apart from the crypto API stop-loss buys.
+- `to: A<n> (<why that account>)` shows on the internal transfer's screens only.
+- The gate account's number shows as `{id}`, and any other account number of the login as its
+  listing label in braces, such as `{A2}`, on the screens and in a reason line. No header is
+  shown.
+- A crypto API order is signed again the moment `approve` is typed, so a slow answer doesn't
+  age the timestamp Robinhood checks; its method, URL and body are those the screen shows.
+- `most it can cost` shows on a buy, apart from the crypto API stop-loss buys. On a spread it
+  counts the net price raised to the tick Robinhood may re-price it to, and the larger of the
+  two legs' multipliers.
 - `it is cancelled at once after it rests` shows on a resting order, apart from the crypto API
-  limit buy, whose screen reads `it rests until the crypto API cancel step cancels it`.
+  limit buy, whose screen reads `it rests until the crypto API cancel step cancels it`, and the
+  spreads, whose screens read `it is held for 30 seconds after it rests, then cancelled`.
 - A round trip shows two screens: the buy's, then the sell's.
+- Anything typed before a screen appears is dropped, so type `approve` after reading it: a
+  paste of two approvals answers only the screen shown, and the next screen waits for its own.
+  A Windows terminal can't drop it, so there the run stops before its first screen; run the
+  tool on Linux or macOS.
 - Two steps show a call in place of a request: the refresh after a real 401 names the call it
   makes, and the no crypto account check shows the order call and
   `the library is expected to raise before sending: it builds no request`.
@@ -157,7 +213,8 @@ The gates run in this order:
    crypto-section-alone run (`--only crypto`) gives the no crypto account check (#90: a crypto
    order with no crypto account raises before anything is sent) its live proof: the step line
    reads `no crypto account check: raised before sending`.
-2. Then the owner opens the crypto account.
+2. Then the owner opens the crypto account. With none yet, the app may ask for its Crypto
+   Customer Agreement at the start of a first crypto buy.
 3. Then the full final gate runs, once the crypto account exists. Its crypto section finds the
    account and places the crypto orders.
 
@@ -183,8 +240,9 @@ In run order. A step line reads `<step>: <outcome>`. A step the run's sections l
 doesn't run.
 
 Each resting order is placed at least 50% from the market and cancelled at once, except the
-crypto API limit buy, which rests until the `crypto API cancel` step; each cancel is confirmed
-before the run goes on. Before the cancel the tool re-reads the order: one that filled
+crypto API limit buy, which rests until the `crypto API cancel` step, and the spreads, which
+are cancelled after a hold ([Spread lines](#spread-lines)); each cancel is confirmed before the
+run goes on. Before the cancel the tool re-reads the order: one that filled
 meanwhile stops the run as a round trip unfinished, to sell back. What each cancel answered is
 printed before the step's line as `cancel reply of <step>: <shape>`: `none` for no body or
 `{}`, or the model and its field names, such as `StockOrder, fields id, state, ...`, never a
@@ -192,23 +250,33 @@ value.
 
 A read an order step needs that fails, such as the market hours, a quote, the held positions
 or a product's account, skips the step as `skipped, <read> not read, <exception type>, status
-<n>`. The read-only option checks place nothing and show no approval screen. Each XSP order is
-placed only when no order of the run is still open and every round trip is sold back.
+<n>`. Wherever a line names an exception type and its status, an `UnexpectedResponseError`
+adds the library's fixed reason after them, such as `body is not JSON`, and an
+`UnreadableFieldError` the model, the field's path and the kind of value expected, such as
+`CryptoOrder.price: expected a decimal number`; neither shows a value from the answer. The
+read-only option checks place nothing and show no approval screen. Each XSP order is placed
+only when no order of the run is still open and every round trip is sold back.
 
-- account reads — the gate account's type and recent day-trade count, read before any order.
+- account reads — the gate account's type, options level and recent day-trade count, read
+  before any order.
   - Purpose: the account type and the day-trade count (equity and option day trades together)
-    decide the round trips.
+    decide the round trips, and the type and options level the spread steps.
   - Safeguard: the run stops before any order on an account or day-trade read that fails, a
     type that is neither `cash` nor `margin`, an `--account` the listing doesn't hold, or no
-    single default account. In a full run it also stops on an `--xsp-option-id` or
-    `--xsp-spread-option-id` contract that isn't on XSP.
+    single default account. In a full run it also stops on an `--xsp-option-id` contract that
+    isn't on XSP, and, on a `margin` account at `option_level_3`, on an `--xsp-spread-option-id`
+    contract that isn't. When the transfers section runs and the login has a second account
+    to send the internal transfer to, it also stops on a transfer history read that fails and
+    when no internal transfer is left today (`stopped at account reads: no internal transfer
+    left today`).
   - Session: none.
-  - Expected answer: `account reads: <type>, <count> day trades`, for example
-    `account reads: cash, 0 day trades`.
+  - Expected answer: `account reads: <type>, <options level>, <count> day trades`, for
+    example `account reads: margin, option_level_3, 0 day trades`, with `no options level` when
+    the account record gives none.
 - refresh after a real 401 — one `load_user_profile` read sent with the access token replaced,
   in memory only, by a made-up one, so Robinhood answers it 401.
-  - Purpose: the library renews the session after a real 401, its refresh grant carrying the
-    `Authorization` of the token Robinhood just refused.
+  - Purpose: the library renews the session after a real 401: its refresh grant goes out with
+    no `Authorization`, and the read is sent again with the renewed token.
   - Safeguard: its own approval screen names the call. While it runs, the gate refuses every
     request but a GET and the session's refresh. A read that fails otherwise, or is answered
     with the made-up token, puts the session back as it was. It runs first, right after the
@@ -216,9 +284,11 @@ placed only when no order of the run is still open and every round trip is sold 
   - Session: none.
   - Expected answer: `refresh after a real 401: renewed after the 401, pair rotated, read
     answered` (or `refresh token kept`); the renewed pair is now the stored session.
-    - `refresh after a real 401: refresh refused`: the run stops with the setup instruction.
-      Run `python -m tests.integration.setup_session` with the owner present to approve the
-      login, then re-run.
+    - `refresh after a real 401: refresh refused, <exception type>, status <n>, body keys
+      <names>` (the body's key names only when Robinhood answered with a JSON object): the run
+      stops with the setup instruction. Run `python -m tests.integration.setup_session` with
+      the owner present to approve the login, then re-run. `refresh refused, no cause` means
+      Robinhood answered the refresh with success but without both tokens.
     - `read answered with the broken token, no renewal`, or `failed, <exception type>, status
       <n>`: the run fails with `failed: refresh after a real 401`. Record it; it is the
       answer.
@@ -242,18 +312,19 @@ placed only when no order of the run is still open and every round trip is sold 
     line, after which the run goes on. Record which; nothing is retried.
 - limit sell — one whole share of a held position, a sell limit far above the market.
   - Purpose: a resting limit sell, the gate buying nothing for it.
-  - Safeguard: the limit is at least one and a half times the ask; only a position with a whole
-    share available for sells fits; cancelled at once.
+  - Safeguard: the limit is at least one and a half times the ask read in this step; it sells
+    the first held position [Before you start](#before-you-start) item 4 describes; cancelled
+    at once.
   - Session: none.
-  - Expected answer: `limit sell: rested, cancel confirmed`, or
-    `limit sell: skipped, no held position fits`.
+  - Expected answer: `limit sell: rested, cancel confirmed`, or `limit sell: skipped, no held
+    position fits (<n> with a whole share available for sells, none kept)`.
 - stop-loss sell — one whole share of a held position, a stop far below the market.
   - Purpose: a resting stop-loss sell, the gate buying nothing for it.
-  - Safeguard: the stop is at most half the bid; only a position with a whole share available
-    for sells fits; cancelled at once.
+  - Safeguard: the stop is at most half the bid read in this step; it sells the position the
+    limit sell's safeguard describes; cancelled at once.
   - Session: none.
-  - Expected answer: `stop-loss sell: rested, cancel confirmed`, or
-    `stop-loss sell: skipped, no held position fits`.
+  - Expected answer: `stop-loss sell: rested, cancel confirmed`, or `stop-loss sell: skipped,
+    no held position fits (<n> with a whole share available for sells, none kept)`.
 - stop-limit buy — one share of `--stock`, its stop and limit equal, far above the market.
   - Purpose: #47's fix. Under 3.4.16 the stop-limit buy was rejected ("Invalid limit order.")
     because the library added the market-buy collar.
@@ -263,12 +334,11 @@ placed only when no order of the run is still open and every round trip is sold 
   - Expected answer: `stop-limit buy: rested, cancel confirmed`.
 - trailing-stop sell — one whole share of a held position, a 50% trailing stop.
   - Purpose: a resting trailing stop.
-  - Safeguard: the trail is 50%; only a position with a whole share available for sells fits;
+  - Safeguard: the trail is 50%; it sells the position the limit sell's safeguard describes;
     cancelled at once.
   - Session: none.
-  - Expected answer: `trailing-stop sell: rested, cancel confirmed`, or
-    `trailing-stop sell: skipped, no held position fits`, or `skipped, no quote` when the held
-    stock has no quote.
+  - Expected answer: `trailing-stop sell: rested, cancel confirmed`, or `trailing-stop sell:
+    skipped, no held position fits (<n> with a whole share available for sells, none kept)`.
 - extended-hours limit buy — one share of `--stock`, a buy limit far below the market, for
   extended hours.
   - Purpose: #46's fix. Under 3.4.16 the extended-hours limit buy was rejected ("Extended hours
@@ -280,8 +350,10 @@ placed only when no order of the run is still open and every round trip is sold 
 - tax-lot limit sell — one open lot of a held position, through `order_sell_tax_lot`.
   - Purpose: the live proof of #73, selling the open lots chosen. It is not a round trip and
     adds no day trade.
-  - Safeguard: the limit is at least one and a half times the ask; the lot's quantity is no more
-    than the shares available for sells, so the gate buys nothing for it; cancelled at once.
+  - Safeguard: the limit is at least one and a half times the ask read in this step; it sells
+    a lot of the first position the limit sell's safeguard describes that has an open lot whose
+    quantity is no more than the shares available for sells, so the gate buys nothing for it;
+    cancelled at once.
   - Session: none.
   - Expected answer: `tax-lot limit sell: rested, cancel confirmed`, or
     `tax-lot limit sell: skipped, no open lot (the chosen-lot sell of #73 stays proven offline)`.
@@ -314,7 +386,8 @@ placed only when no order of the run is still open and every round trip is sold 
     `failed, <exception type>, status <n>` and the run goes on.
 - option orders account filter — `options/orders/` read twice with a raw GET, its
   `account_numbers` blank and then naming the gate account and one other account of the login
-  joined by a comma, then the whole option order history through `get_all_option_orders`.
+  joined by a comma, then the gate account's option order history through
+  `get_all_option_orders`.
   - Purpose: how Robinhood reads the `account_numbers` filter the option order POST and the
     order list send: whether it filters by account, returns every account's orders or refuses.
     The history read shows whether every id the order model holds to the UUID form is one: one
@@ -324,13 +397,16 @@ placed only when no order of the run is still open and every round trip is sold 
   - Session: none.
   - Expected answer: `option orders account filter: blank: <n> orders of <k> accounts; two
     named: <n> orders of <k> accounts, <m> of other accounts; history: <n> orders`, a raw
-    read's counts from its answer's first page. A refused read shows `refused, status <n>` in
+    read's counts from its answer's first page, and the history counts only the gate account's
+    orders. A refused read shows `refused, status <n>` in
     its place, a part that failed otherwise `<exception type>, <status>`, and with one
     account the second part reads `skipped, fewer than two accounts`.
 - equity option limit buy — one contract of `--option-id`, a buy limit far below the market.
   - Purpose: the one resting option limit order.
-  - Safeguard: the limit is at most half the bid, on the contract's tick; settled cash covers
-    the limit times the multiplier (100 when Robinhood reports none); cancelled at once.
+  - Safeguard: the limit is at most half the bid, on the contract's tick; the limit times the
+    multiplier (100 when Robinhood reports none), from quotes read again just before the order,
+    is at most $100 (`COST_CAP`), else `skipped, costs more than $100`, and settled cash covers
+    it; cancelled at once. Each XSP order checks its cost the same way.
   - Session: regular hours.
   - Expected answer: `equity option limit buy: rested, cancel confirmed`; without a bid,
     `skipped, no quote`, and with half the bid under the smallest tick,
@@ -395,12 +471,16 @@ placed only when no order of the run is still open and every round trip is sold 
   - Safeguard: the limit is at most half the bid (the bid with the sell spread), on the pair's
     `quote_increment`; the crypto account's buying power covers the most it can cost; its
     approval screen shows the POST and its body, and says the order rests until the `crypto
-    API cancel` step cancels it. The order counts as still open from the approval until the
-    cancel reads it back cancelled.
+    API cancel` step cancels it. The order counts as still open from the approval until a read
+    finds it cancelled, failed or filled. One answered or read back filled stops the run as a
+    round trip unfinished, to sell back; partly filled, it is listed both ways; and one read
+    back cancelled or failed with a quantity filled, its own cancel's read included, stops the
+    run as a round trip unfinished.
   - Session: none.
   - Expected answer: `crypto API limit buy: resting, time in force answered: <word>` (`none`
-    when the answer gives none). A refusal prints its reason line, and the steps on the
-    resting order read `skipped, no order resting`. For the whole section:
+    when the answer gives none). A refusal prints its reason line and leaves the step's
+    question open, and the steps on the resting order read `skipped, no order resting`. For
+    the whole section:
     - Without a key file, every step reads `skipped, no key file`, and the run closes with
       `every order step skipped in crypto-trading-api`.
     - A file the library can't load: `skipped, key file not loaded, <exception type>, no
@@ -408,19 +488,30 @@ placed only when no order of the run is still open and every round trip is sold 
     - An order that sent nothing, because the library raised before its approval screen or its
       approved send never connected: `skipped, order not sent, <exception type>, no status`
       (`status <n>` for a refused read). The passing tag stays where it is.
+    - Any other failure after an order's approval: the step's `rejected` line and Robinhood's
+      reason line, when it answered, then `stopped at <step>: may have been placed, <exception
+      type>, status <n>`, the order listed still open.
 - crypto API duplicate client order id — the same limit buy again, with the resting order's
   `client_order_id`.
   - Purpose: whether v1 refuses a second order with a `client_order_id` already used.
-  - Safeguard: its approval screen; skipped without a resting order. A second order v1
-    accepts is cancelled at once and read back.
+  - Safeguard: its approval screen; skipped without a resting order. Before it is sent, the
+    resting order's price is checked against the market read again and the buying power read
+    again: it is skipped, with nothing sent, when the price is too near the market or the
+    buying power no longer covers it. A second order v1 accepts is cancelled at once and read
+    back.
   - Session: none.
   - Expected answer: `crypto API duplicate client order id: rejected, <exception type>, status
-    <n>` and its reason line: the refusal is the answer. `accepted as a second order;
-    cancelled, reply <shape>; read back canceled` means v1 placed a second order;
-    `accepted, answered with the first order` means it answered with the resting one.
+    <n>` and its reason line: the refusal is the answer
+    ([Limitations](../examples/pages/limitations.md#the-official-crypto-trading-api) records a
+    live run's). `accepted as a second order; cancelled, reply <shape>; read back canceled`
+    means v1 placed a second order;
+    `accepted, answered with the first order` means it answered with the resting one. A 409,
+    which may answer a request Robinhood took, isn't taken as the refusal: it stops the run
+    with the order listed still open, though a reused client order id could well be answered
+    so. Cancel it in the app if one rests, and report the line.
 - crypto API state filter reads — the order list read with `state` set to `open`, then to
   `partially_filled`, and once unfiltered.
-  - Purpose: whether v1's `state` filter returns the resting order, and how many listed orders
+  - Purpose: whether v2's `state` filter returns the resting order, and how many listed orders
     carry its `client_order_id`.
   - Safeguard: reads only; skipped without a resting order.
   - Session: none.
@@ -429,15 +520,16 @@ placed only when no order of the run is still open and every round trip is sold 
     answered; a read that failed reads `failed, <exception type>, status <n>`.
 - crypto API cancel — `cancel_crypto_api_order` of the resting limit buy, then reads of it
   until it is cancelled.
-  - Purpose: the shape of v1's cancel reply (Robinhood's docs show a `text/plain` sentence),
-    and the cancelled order read back.
+  - Purpose: the shape of the cancel's reply, and the cancelled order read back.
   - Safeguard: the order is read first and cancelled only while `open`; the cancel's reply is
     named by its content type and, for JSON, its keys, never its text.
   - Session: none.
-  - Expected answer: `crypto API cancel: cancelled, reply text/plain, status 200; read back
-    canceled`. The reply reads `none` with no body and `JSON, keys <names>` for a JSON
-    object. A failed cancel, an order found filled, or one still open after a minute stops
-    the run with `still open: crypto API limit buy`.
+  - Expected answer: `crypto API cancel: cancelled, reply application/json, status 200; read
+    back canceled`: the v2 cancel answers a JSON string, which the line names by its content
+    type. The reply reads `none, status <n>` with no body, `JSON, keys <names>, status <n>` for
+    a JSON object and `text/plain, status <n>` for text. A failed cancel, an order found
+    filled, or one still open after a minute stops the run with
+    `still open: crypto API limit buy`.
 - crypto API stop-loss buy gtc — `order_crypto_api_stop_loss`: a stop-loss buy of the pair's
   `min_order_size` with `time_in_force` `gtc`, cancelled at once.
   - Purpose: that v1 takes `gtc` on a stop order.
@@ -476,8 +568,9 @@ placed only when no order of the run is still open and every round trip is sold 
     api.robinhood.com: yes` (or `no`): `yes` means a cookie scoped to a domain the app's host
     matches, such as `.robinhood.com`.
 - crypto API order states — the owner's whole order list, counted by `state`.
-  - Purpose: the state words the owner's orders hold, against the five the library lists
-    (`open`, `canceled`, `partially_filled`, `filled`, `failed`).
+  - Purpose: the state words the owner's orders hold, those placed in the Robinhood app
+    included, against the five the library lists (`open`, `canceled`, `partially_filled`,
+    `filled`, `failed`).
   - Safeguard: a read only; prints counts and state words, nothing of any order.
   - Session: none.
   - Expected answer: `crypto API order states: canceled <n>, ...; outside the five known:
@@ -494,9 +587,9 @@ placed only when no order of the run is still open and every round trip is sold 
   - Expected answer: `watchlist create: created, reply Watchlist, fields <names>; owner
     matches profile: yes`, the list's `owner` compared with the `user/` profile's id, read
     once after the create (`no` when it differs or is absent; neither id is printed).
-    - `watchlist create: sent, may have been made, UnreadableFieldError, no status`: the reply
-      was empty and the library raised after the list was made. That answers the question;
-      the rename and the delete still run.
+    - `watchlist create: sent, may have been made, UnreadableFieldError, no status, Watchlist:
+      expected a JSON object`: the reply was empty and the library raised after the list was
+      made. That answers the question; the rename and the delete still run.
     - A refusal prints its reason line and skips the rest with `skipped, no list created`.
 - watchlist duplicate create — `create_watchlist` once more with the same name.
   - Purpose: whether Robinhood refuses a second list with a name already used.
@@ -533,9 +626,10 @@ placed only when no order of the run is still open and every round trip is sold 
     contract. While the library places no futures or event-contract order, that directory
     holds no module, so this step always skips: enabling a product on the account changes
     nothing at the gate.
-  - Safeguard: the limit is at most half the bid, on the product's tick; settled cash covers the
-    most it can cost; cancelled at once. If it fills, the tool stops and lists the step: close
-    the position at once.
+  - Safeguard: the limit is at most half the bid, on the product's tick; the most it can cost,
+    as the product's module gives it, is at most $100 (`COST_CAP`), else `skipped, costs more
+    than $100`, and settled cash covers it; cancelled at once. If it fills, the tool stops and
+    lists the step: close the position at once.
   - Session: none.
   - Expected answer: `product order: skipped, no product step` when no product module
     exists; per product, `product order (<product>): rested, cancel confirmed`, or
@@ -548,22 +642,34 @@ placed only when no order of the run is still open and every round trip is sold 
   - Safeguard:
     - The screen shows the POST as it will be sent, with the account number as `{id}`.
     - It is sent only on the typed approval, and once. The tool never resends it, after a 401
-      either.
+      either: the gate refuses the resend the library would make, and the step then reads
+      `unconfirmed, Refused, no status; check the app's history`, as any send that may have
+      been taken does. The withdrawal reads the same after a 401, and the internal transfer
+      `unconfirmed, Refused; check the app's history`.
     - The money goes into the gate account. The library refuses an IRA.
     - It needs exactly one linked, verified bank account, linked to an account other than the
       gate account; otherwise it is skipped.
   - Session: any.
-  - Expected answer: `$1 deposit: sent, account matches`. Otherwise:
+  - Expected answer: `$1 deposit: sent, account matches`. Otherwise, each `sent` or
+    `unconfirmed` line below ends with `; check the app's history`:
     - `sent, account differs` or `sent, account not shown`: that form isn't confirmed.
     - `sent, no record`, or any `rejected` or `unconfirmed` line: the transfer may have been
       made. Read the bank transfers in the app before any new transfer
       ([After a stop](#after-a-stop)).
     - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx
-      refusal.
+      refusal, any but a 408 or 409. A refusal doesn't show which account Robinhood routes
+      the money to, so a `rejected` deposit doesn't count as run.
     - `unconfirmed, <exception type>, status <n>` (`no status` when Robinhood didn't answer),
       and the reason line when Robinhood sent one: any other failure, such as a 5xx answer, a
-      timeout, a broken connection or an answer the tool can't read. The run goes on, but an
-      `unconfirmed` deposit doesn't count as run, so a pass leaves the passing tag in place.
+      408 or 409 (either may answer a request Robinhood took), a timeout, a broken connection
+      or an answer the tool can't read. An `unconfirmed` deposit doesn't count as run either.
+    - The run goes on after a `rejected` or `unconfirmed` deposit, but a pass leaves the
+      passing tag in place.
+    - `skipped, not sent, <exception type>, no status`: the call failed before its approval, or
+      the library's error shows the send never reached Robinhood, so nothing was sent.
+    - No line, and the setup command: the session couldn't be renewed at the deposit's own
+      request. Robinhood refused it with a 401 or never got it, so nothing moved, and the stop
+      doesn't list it under `money may have moved`.
     - `skipped, no single linked bank account` or `skipped, linked bank accounts not read`:
       no usable link.
     - `skipped, bank link is linked to the gate account`: the run's account is the link's
@@ -585,18 +691,95 @@ placed only when no order of the run is still open and every round trip is sold 
     - Afterwards the tool reads the bank transfers and finds the withdrawal's record by its id.
   - Session: any.
   - Expected answer: `$1 withdrawal: sent, account matches`, the record naming the gate
-    account. Otherwise:
+    account. Otherwise, each `sent` or `unconfirmed` line below ends with `; check the app's
+    history`:
     - `sent, account differs`: the money left another account. The run stops at once with
       `stopped at $1 withdrawal: withdrawn from another account`.
     - `sent, account not shown`, `sent, not found when read back` or `sent, not read back,
       <exception type>, status <n>`: the step and the run fail, since which account the money
       left isn't shown.
+    - `sent, not read back, FullLoginRequiredError, no status; check the app's history`: the
+      stored session couldn't be renewed after the withdrawal was sent. The run stops at once
+      with the setup command to run and `money may have moved: $1 withdrawal`; read the bank
+      transfers in the app before a re-run.
     - `sent, no record`, or any `rejected` or `unconfirmed` line, worded as the deposit's are:
-      the transfer may have been made ([After a stop](#after-a-stop)). An `unconfirmed`
-      withdrawal doesn't count as run either.
+      the transfer may have been made ([After a stop](#after-a-stop)). A `rejected` or
+      `unconfirmed` withdrawal doesn't count as run either.
     - Skipped as the deposit is without a usable link, and with
       `skipped, cash available for withdrawal short of $1` or
       `skipped, withdrawable cash not read`.
+    - No line, and the setup command, as the deposit's: the session couldn't be renewed at the
+      withdrawal's own request, so nothing moved.
+- $1 internal transfer — one $1 transfer from the gate account to a second account of the
+  login through `transfer_funds_between_accounts`, after the withdrawal.
+  - Purpose: confirms that Robinhood moves cash between two of the login's accounts, from
+    the account sent as `from_account_number` to the one sent as `to_account_number`.
+  - Safeguard:
+    - The second account is the login's default account, which the confirmation screen names
+      as `A<n>`, its place in the account listing; when the default doesn't qualify, `skipped,
+      <reason>` with the confirmation line's reason. Settled cash on the gate account must cover
+      $1; otherwise `skipped, settled cash short`.
+    - The library reads the listing, the accounts offered for transfers and Robinhood's
+      validation of the transfer, then sends two POSTs with the same body. Each POST shows on
+      a screen of its own, with the line `to: A<n> (<why that account>)`, the gate account as
+      `{id}` and the second account as `{A<n>}`, the same label, in the request itself. Each is
+      sent only on the typed approval, and once. The tool never resends either, after a 401 either.
+    - Afterwards the tool reads the transfer history and finds the transfer's record by its
+      id. A `pending` record is read again for up to 60 seconds (`READ_BACK_SECONDS`); a
+      record missing from the first read isn't.
+  - Session: any.
+  - Expected answer: `$1 internal transfer: sent, read back, state completed`, the record
+    naming the gate account as the sender and the second account as the receiver. Otherwise:
+    - `sent, read back, state <word>; check the app's history` (`none` when the record has no
+      state): the transfer was made but didn't complete while the tool read it, such as one
+      sent after the day's cutoff. It counts as `unconfirmed`: read the app's transfer history
+      before a re-run.
+    - `sent, accounts differ; check the app's history`: the record doesn't name the gate
+      account as the sender and the second account as the receiver: it names another account,
+      the two the wrong way round, or no account. The run stops at once with `stopped at $1
+      internal transfer: the transfer's record doesn't name the gate account as sender and the
+      second account as receiver`. Read the app's transfer history to see where the $1 went
+      before a re-run.
+    - `sent, amount differs; check the app's history`: the record gives another amount than the
+      $1 sent, or none. The run stops at once with `stopped at $1 internal transfer: the
+      transfer's record doesn't show the $1 sent`. Read the app's transfer history before a
+      re-run.
+    - `sent, not read back, UnreadableFieldError; check the app's history`: the transfer
+      history holds a value the library can't read, which may be this transfer's own. The run
+      stops at once with `stopped at $1 internal transfer: the transfer history holds a value
+      the library can't read`.
+    - `sent, not read back, FullLoginRequiredError; check the app's history`: the stored
+      session couldn't be renewed after the transfer was sent. The run stops at once with the
+      setup command to run and `money may have moved: $1 internal transfer`; read the app's
+      transfer history before a re-run.
+    - `sent, no record; check the app's history`, or for any other failed read `sent, not read
+      back, <exception type>, status <n>; check the app's history`: the step and the run fail,
+      since the transfer was sent and its record isn't shown.
+    - `rejected, RequestRefusedError, status <n>` and its reason line: Robinhood's 4xx refusal,
+      any but a 408 or 409, which leaves the step's question open. If the reason names a
+      verification workflow, don't approve it in the app; read the app's transfer history before
+      any re-run.
+    - `unconfirmed, <exception type>[, status <n>][, body keys <names>]; check the app's
+      history`: any other failure
+      after the first approval, such as a 5xx answer, a 408 or 409, a timeout, or an answer to
+      create the library can't use, named by its keys only. The transfer may have been made:
+      read the app's transfer history before a re-run.
+    - `skipped, not sent, <exception type>[, status <n>][, body keys <names>]`: a read before
+      the first screen failed, the validation didn't accept the transfer, the library refused
+      an account, such as one not offered for transfers, or pre_create never reached Robinhood;
+      nothing was sent.
+    - `not sent after pre_create, <exception type>[, status <n>][, body keys <names>]`:
+      pre_create went out, and the library's error shows the transfer's own request never
+      reached Robinhood, or that the library stopped on pre_create's answer, an action
+      Robinhood asks for or an answer it can't use, before sending it. pre_create makes no
+      record of its own in the transfer history.
+    - `declined after pre_create`: you declined the second screen, so the transfer itself
+      wasn't sent. The first request had gone out. pre_create makes no record of its own in
+      the transfer history; read the app's transfer history before a re-run all the same.
+    - No line, and the setup command, as the deposit's: the session couldn't be renewed at
+      pre_create's or create's own request, so the transfer wasn't made. A stop between the two
+      screens, such as a Ctrl-C at create's, lists it under `money may have moved`, since
+      pre_create was approved.
 - XSP buy limit — one contract of `--xsp-option-id`, a buy limit by option id through
   `order_buy_option_limit_by_id`, far below the market, the first XSP order.
   - Purpose: the live proof of #83, orders on index options such as XSP, here by option id.
@@ -605,13 +788,17 @@ placed only when no order of the run is still open and every round trip is sold 
     multiplier included, a few dollars at most; settled cash covers it; cancelled at once. It is
     placed only when no order of the run is still open and every round trip is sold back.
   - Session: regular hours.
-  - Expected answer: `XSP buy limit: rested, cancel confirmed`. Otherwise:
+  - Expected answer: `XSP buy limit: rested (state <word>), cancel confirmed`. The tool reads the
+    order while its state is `unconfirmed` or `queued`, for up to 60 seconds
+    (`STATE_WAIT_SECONDS`), then cancels it in whatever open state it reads and names that
+    state. Record the word: the spread steps count an order as resting only in the state
+    `confirmed`. Otherwise:
     - `XSP buy limit: rejected, <exception type>, status <n>` and its reason line, a 4xx
-      rejection, is the result: it ends the order section, so no later XSP order is placed,
-      nothing is retried, and the run exits 0. The later XSP orders count as not run, so the
-      passing tag stays where it is. Read the `reason:` line to tell an account restriction,
-      such as index options not being enabled, from a malformed order, which is a library bug
-      to report.
+      rejection other than a 408 or 409, is the result: it ends the order section, so no later
+      XSP order is placed, nothing is retried, and the run exits 0. The later XSP orders count
+      as not run, so the passing tag stays where it is. Read the `reason:` line to tell an
+      account restriction, such as index options not being enabled, from a malformed order,
+      which is a library bug to report.
     - Any other failure, a 5xx answer included, stops the run;
       [After a stop](#after-a-stop) says when the order stays listed still open.
     - `XSP buy limit: skipped, round trip unfinished or order open`: an order is open or a
@@ -622,16 +809,17 @@ placed only when no order of the run is still open and every round trip is sold 
     `indexes/` record and chains.
   - Safeguard: as the XSP buy limit's, the limit on the contract's tick.
   - Session: regular hours.
-  - Expected answer: `XSP buy limit by contract: rested, cancel confirmed`. A rejection stops
-    the run ([After a stop](#after-a-stop)); without the contract's expiration, strike or type
-    in its record, `skipped, XSP option's contract incomplete`.
+  - Expected answer: `XSP buy limit by contract: rested (state <word>), cancel confirmed`, read
+    as the XSP buy limit's. A rejection stops the run ([After a stop](#after-a-stop)); without the
+    contract's expiration, strike or type in its record, `skipped, XSP option's contract
+    incomplete`.
 - XSP buy limit with quantity 1.0 — the buy limit by contract once more, its quantity the
   string `"1.0"`, which the library sends as written.
   - Purpose: whether Robinhood takes a whole quantity written with a decimal point.
   - Safeguard: as the buy limit by contract's, at the same price.
   - Session: regular hours.
-  - Expected answer: `XSP buy limit with quantity 1.0: rested, cancel confirmed`, Robinhood
-    taking the form. A refusal is the answer, not a stop:
+  - Expected answer: `XSP buy limit with quantity 1.0: rested (state <word>), cancel
+    confirmed`, Robinhood taking the form. A refusal is the answer, not a stop:
     `XSP buy limit with quantity 1.0: rejected, RequestRefusedError, status <n>` and its reason
     line, after which the run goes on. Record which; nothing is retried.
 - XSP stop-limit buy — one contract of the `--xsp-option-id` contract through
@@ -639,57 +827,146 @@ placed only when no order of the run is still open and every round trip is sold 
   - Purpose: an option stop-limit order, both prices on the option's tick. The buy side needs
     no held option.
   - Safeguard: the stop is at least one and a half times the ask and at least 5 ticks above
-    it, ceiled to the contract's tick, so it can't trigger; settled cash covers the limit
-    times the multiplier; cancelled at once.
+    it, ceiled to the contract's tick, so it can't trigger; the limit times the multiplier is
+    at most $100 (`COST_CAP`), and settled cash covers it; cancelled at once.
   - Session: regular hours.
-  - Expected answer: `XSP stop-limit buy: rested, cancel confirmed`. A rejection stops the run.
+  - Expected answer: `XSP stop-limit buy: rested (state <word>), cancel confirmed`. A rejection
+    stops the run.
 - XSP debit spread — one spread through `order_option_debit_spread`, buying `--xsp-option-id`
   and selling `--xsp-spread-option-id`, both opening, at a net price far below the spread's.
-  - Purpose: an option spread order on an index.
-  - Safeguard: the spread's bid is the bought leg's bid less the sold leg's ask; the net price
-    is at most half of it, in whole cents, and a spread bid of zero or less skips the step as
-    too near the market; settled cash covers the net price times the multiplier; cancelled at
-    once.
+  - Purpose: whether Robinhood takes an option spread order on an index and leaves it resting.
+  - Safeguard: it runs only on a `margin` account at `option_level_3`, and is skipped
+    otherwise with `skipped, gate account not margin at option_level_3 (<type>, <options
+    level>)`; the spread's bid is the bought leg's bid less the sold leg's ask; the net price is
+    at most half of it, in whole cents, and a spread bid of zero or less skips the step as too
+    near the market; the net price, raised to the largest of the legs' and the XSP chain's
+    multi-leg tick at it, since Robinhood may re-price it to a tick, times the multiplier, from
+    quotes read again just before the order, is at most $100 (`COST_CAP`), else `skipped,
+    costs more than $100`; settled cash covers it; cancelled after its hold. When a leg or the
+    chain gives no tick at that price, or the chain can't be read, the step is skipped with
+    `skipped, no quote`.
   - Session: regular hours.
-  - Expected answer: `XSP debit spread: rested, cancel confirmed`. A rejection, such as spreads
-    not being enabled on the account, stops the run.
-- XSP debit spread off the tick — a debit spread on its own two picked legs (the confirmation
-  screen's `XSP off-tick spread bought leg` and `sold leg`), at a net price in whole cents but
-  off the tick the legs' `min_ticks` give at that price.
-  - Purpose: whether Robinhood holds a spread's net price to the legs' tick; the library holds
-    it to whole cents only.
-  - Safeguard: the net price is half its own spread's bid floored to the cent, when that is
-    off both legs' ticks, or else one cent less, read again just before the order; settled
-    cash covers it times the multiplier; cancelled at once. The legs price the spread at or
-    above the legs' tick cutoff (for XSP, a spread bid of $6.02 or more): below it the tick is
-    often a cent, which every whole-cent price is on.
+  - Expected answer: `XSP debit spread: rested (state confirmed), cancel confirmed, price kept:
+    <yes, no or unknown>`, which answers the step whatever the price word.
+    [Spread lines](#spread-lines) says what every other line means and what to do.
+- SPX debit spread on the tick — one SPX debit spread on the two SPX legs the tool picks (the
+  confirmation screen's `SPX spread bought leg` and `sold leg`), sent under the `SPX`
+  symbol, at the off-tick spread's net price floored to the largest of the legs' and the
+  multi-leg tick at that price, so it is on every tick.
+  - Purpose: the control for the off-tick spread: it shows that Robinhood takes an SPX spread on
+    these legs and keeps its price, so the off-tick spread's line speaks for the tick alone.
+  - Safeguard: as the XSP debit spread's; the net price is at least five cents, far below the
+    spread's bid. It needs no XSP option.
   - Session: regular hours.
-  - Expected answer: `XSP debit spread off the tick: rested, cancel confirmed` when Robinhood
-    takes the price, or `XSP debit spread off the tick: rejected, RequestRefusedError, status
-    <n>` and its reason line when it refuses it: the refusal is the answer, not retried, and
-    the run ends normally. When no pair of the expiration qualifies,
-    `skipped, no usable contract: no pair of the expiration prices a spread off the tick`;
-    when the legs' quotes moved since the pick, `skipped, no whole-cent price off the legs'
-    tick`.
+  - Expected answer: `SPX debit spread on the tick: rested (state confirmed), cancel confirmed,
+    price kept: yes`. Any other line leaves the off-tick spread and the spread at $3.05 unsent
+    ([Spread lines](#spread-lines)).
+- SPX debit spread off the tick — the control's spread once more, at a net price in whole
+  cents off the tick each leg's `min_ticks` gives at that price, off the chain's multi-leg tick,
+  and above the largest of them.
+  - Purpose: whether Robinhood takes a spread's net price off its ticks as sent, re-prices it or
+    refuses it; the library holds a spread's net price to whole cents only.
+  - Safeguard: as the control's, and sent only after the control's line reads `rested (state
+    confirmed)` with `price kept: yes`; otherwise `skipped, the on-tick control didn't rest with
+    its price kept`. The net price is half the spread's bid floored to the cent when that meets
+    the rule, else one cent less, from quotes read again just before the order: on SPX below
+    $3.00, a whole cent from 0.06 up that isn't a multiple of 0.05. Settled cash covers it times
+    the multiplier.
+  - Session: regular hours.
+  - Expected answer: `SPX debit spread off the tick: rested (state confirmed), cancel confirmed,
+    price kept: yes` (Robinhood takes the price as sent), the same with `price kept: no`
+    (Robinhood re-prices it), `placed, then rejected` (Robinhood refuses it after taking the
+    order), or `SPX debit spread off the tick: rejected, RequestRefusedError, status 400` with a
+    reason line naming the min tick, such as `reason: detail: Price does not satisfy the min
+    tick value.` (Robinhood refuses it at the order). [Spread lines](#spread-lines) says what
+    a refusal for another reason and every other line mean. When no pair qualifies, `skipped,
+    no usable contract: <reason>`; when the legs' quotes moved since the pick, `skipped, no
+    whole-cent price off and above the legs' and the multi-leg tick`.
+- SPX debit spread at $3.05 — one SPX debit spread on two other SPX legs the tool picks, its
+  two legs on the confirmation screen, sent under the `SPX` symbol at a net price of 3.05
+  (`SCHEDULE_PRICE`): at 3.00 and above, on SPX's multi-leg tick of 0.05 and off its legs'
+  tick of 0.10.
+  - Purpose: whether Robinhood holds a spread's net price to the chain's multi-leg tick or to
+    its legs' tick. The off-tick spread, priced below $3.00 where both ticks are 0.05, can't
+    tell the two apart.
+  - Safeguard: as the off-tick spread's, and sent only after the control's line reads `rested
+    (state confirmed)` with `price kept: yes`; otherwise `skipped, the on-tick control didn't
+    rest with its price kept`. The off-tick spread's own line doesn't hold it back. From quotes
+    read again just before the order, $3.10, the price Robinhood may re-price it to, must be at
+    most half the spread's bid, so the spread bids at least $6.20, and the legs' `min_ticks` and
+    the chain's multi-leg tick at $3.05 must still be 0.10 and 0.05. The screen shows `most it
+    can cost: 310.000000`, $3.10 times the multiplier: the one order allowed above $100, capped
+    at $310 (`SCHEDULE_COST_CAP`); settled cash covers it.
+  - Session: regular hours.
+  - Expected answer: `SPX debit spread at $3.05: rested (state confirmed), cancel confirmed,
+    price kept: yes` (Robinhood holds the net price to the multi-leg tick), the same with
+    `price kept: no` (it re-prices it, to the legs' tick), or `SPX debit spread at $3.05:
+    rejected, RequestRefusedError, status 400` with a reason line naming the min tick
+    (Robinhood holds it to the legs' tick). Record which. [Spread lines](#spread-lines) says
+    what every other line means. When no pair qualifies, `skipped, no usable contract:
+    <reason>`; when the legs' quotes moved since the pick, `skipped, too near the market`; when
+    a schedule no longer gives those ticks, `skipped, 3.05 isn't on the multi-leg tick and off
+    each leg's tick`; when a leg's multiplier makes it cost more than $310,
+    `skipped, costs more than $310.00`; with less than $310 settled,
+    `skipped, settled cash short`.
+
+## Spread lines
+
+The spread steps read each order while its state is `unconfirmed` or `queued`, for up to
+60 seconds (`STATE_WAIT_SECONDS`). A state of `confirmed` must then hold through 30 seconds
+(`HOLD_SECONDS`) of reads before the step cancels the order and counts it as rested. Each line
+whose order was read again ends with `price kept: yes`, `no` or `unknown`: whether Robinhood's
+answers show the net price sent (`unknown` when one of them shows no price). The last read
+decides the line. An order Robinhood rejected, failed or cancelled is a line, not a stop, and
+leaves nothing still open.
+
+Each spread step's price rule refuses a net price a schedule gives no tick at, with `skipped,
+no quote`, so its cost counts the re-price. Should a price get past that, the step's cost check
+skips it with `skipped, no tick at the net price to count a re-price by`, before its screen: a
+backstop no price rule reaches today.
+
+A spread line either answers its step's question or leaves it open. A line that leaves it open
+counts as not run: the run still exits 0, but `final-gate-passed` doesn't move
+([When the run ends](#when-the-run-ends)).
+
+| Line | Answers | What to do |
+|---|---|---|
+| `rested (state confirmed), cancel confirmed, price kept: yes` | every spread step | Record it. |
+| `rested (state confirmed), cancel confirmed, price kept: no` | the XSP spread, the off-tick spread and the spread at $3.05 | The XSP, the off-tick or the $3.05 spread: record it. The control: report the line; the off-tick spread and the spread at $3.05 aren't sent. |
+| `rested (state confirmed), cancel confirmed, price kept: unknown` | the XSP spread only | Report the line. |
+| `rejected, <exception type>, status <n>` and its reason line | the off-tick spread and the spread at $3.05, when the reason line contains `min tick` in any case: Robinhood refuses the price; otherwise none | The off-tick or the $3.05 spread with `min tick` in its reason: record it. Otherwise, if the reason is one you can clear, such as buying power, market hours or a duplicate order, clear it and run again; otherwise report the reason line. |
+| `placed, then rejected` | the off-tick spread, whose legs are the control's, which just rested: Robinhood refuses the price. Not the spread at $3.05: its legs and its debit of up to $310 aren't the control's, so a rejection with no reason may be for them | The off-tick spread: record it. The XSP spread, the control or the spread at $3.05: report the line. |
+| `placed, then failed` | none | Run again once. |
+| `placed, then rejected after the cancel was sent`, or `failed` | none | Run again once; report the line if it comes again. |
+| `placed, then cancelled by Robinhood` | none | Run again once; report the line if it comes again. |
+| `state <word> when its wait ended`, `during the hold` or `at the cancel` | none: the order sat in another state, and the tool cancelled it | Record the word and report the line. |
+
+A fill, a 5xx answer, a failed read or a failed cancel stops the run as at every order
+([After a stop](#after-a-stop)).
 
 ## After a stop
 
 The tool stops at the first rejection, fill or failed cancel it didn't expect, and at its own
-safety stops. Nothing is retried.
+safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
+([Spread lines](#spread-lines)). Nothing is retried.
 
 ### What to do
 
 1. Unwind by hand in the app, from the `still open:` and `round trip unfinished:` lists:
    - Cancel each order still open. A `crypto API` step's order is a crypto order like the
      others: cancel it in the app.
-   - Sell the bought quantity of each unfinished round trip.
+   - Sell the bought quantity of each unfinished round trip. After `stopped at <round trip>:
+     filled with no quantity`, the read gave no quantity: read the position in the app first.
    - Close at once any position a product order's fill left.
    - `still open: watchlist create` (and `watchlist duplicate create`) names a temporary list,
      not an order: delete each list named `final gate check <time>`, or that name followed by
      `renamed`.
 2. After any deposit or withdrawal line other than `sent, account matches`, `declined` or a
    skip, read the bank transfers in the app before any new transfer: the transfer may have
-   been made.
+   been made. After any internal transfer line other than `sent, read back, state completed`,
+   `declined` or a skip, `declined after pre_create` included, read the app's transfer history
+   the same way. A stop line followed by `money may have moved: <steps>` names transfers you
+   approved whose step line never came, such as after a Ctrl-C: read their histories too.
 3. Re-run only once everything is unwound. On a re-run after a transfer was sent, decline its
    screen or leave the transfers out with `--only`.
 
@@ -698,20 +975,26 @@ safety stops. Nothing is retried.
 - After a rejection or a failed request, the step line
   `<step>: rejected, <exception type>, status <n>` (`no status` when Robinhood didn't answer),
   then the reason line when Robinhood answered.
-- Then `stopped at <step>: <cause>`, then `still open: <steps>` and
-  `round trip unfinished: <steps>`, each only when it has a step. A run that ends with a round
-  trip unfinished lists it the same way.
+- Then `stopped at <step>: <cause>`, then `still open: <steps>`, `money may have moved:
+  <steps>` (a transfer approved whose step line never came) and `round trip unfinished:
+  <steps>`, each only when it has a step. A run that ends with a round trip unfinished lists it
+  the same way.
 - After a Ctrl-C, or an error in the tool itself, `stopped at <step>: <exception type>` and the
   same lists before its traceback.
 
 An order counts as still open from the moment `approve` is typed for it, and stays listed
 after a failed send, since Robinhood may have taken it: a 5xx answer, a timeout, a broken
 connection, an answer the tool can't read, or a session that can't be renewed after the
-approval all leave it listed. Only a 4xx answer, or a connection never made, takes it off.
+approval all leave it listed, and so does a 408 or 409, either of which may answer a request
+Robinhood took. A 401 to an order's send stops the run with the order listed too: the tool
+refuses the resend the library would make after renewing the session, as a session that can't
+be renewed does; the official API's 401, a refusal of its keys, takes it off. Any other 4xx
+answer, a connection never made, or a read showing that Robinhood rejected, failed or cancelled
+the order takes it off.
 
 An order whose step a Ctrl-C stops before its approval isn't listed, since nothing was sent:
-its step line reads `<step>: not sent, interrupted before its approval`. The deposit and the
-no crypto account check never list their step and print only the stop line.
+its step line reads `<step>: not sent, interrupted before its approval`. A Ctrl-C before the
+deposit's approval, or at the no crypto account check, prints only the stop line.
 
 ## When the run ends
 
@@ -731,9 +1014,12 @@ commit it ran on, so the next run checks only what changed since. The tool never
 prints `final-gate-passed not moved: <reason>` instead when:
 
 - `--only` left out a section the changes chose;
-- a step of a chosen section didn't run (`not run: <steps>`): skipped, held, declined, a
-  transfer `unconfirmed`, or never reached because its section ended early, so the next run
-  chooses its section again. The crypto steps the account's kind rules out don't count;
+- a step of a chosen section didn't run (`not run: <steps>`): skipped, held, declined, the
+  step a stop came at, a transfer whose line isn't its expected answer, a refusal that isn't
+  its step's answer (a 401 or 429, which refuse the caller rather than the request, never is),
+  a spread line that leaves its question open, or never reached because its section ended
+  early, so the next run chooses its section again. The crypto steps the account's kind rules
+  out don't count;
 - a tracked file has uncommitted edits (`uncommitted edits`), so the next run chooses the
   edits' sections again;
 - git couldn't be read.
@@ -751,12 +1037,14 @@ by its flag.
   checks. The tool stops before any order if it isn't an option on XSP.
 - `--xsp-spread-option-id`: the XSP contract the debit spread sells, while it buys
   `--xsp-option-id`'s. Name one of the same expiration and type, further from the money, whose
-  ask is below the other's bid: the spread is skipped otherwise. The tool stops before any
-  order if it isn't an option on XSP.
+  ask is below the other's bid: the spread is skipped otherwise. On a `margin` account at
+  `option_level_3` the tool stops before any order if it isn't an option on XSP; on any other
+  account the spread is skipped and the flag isn't read.
 - `--crypto-pair`: the crypto pair's asset code.
 - `--account`: the gate account's number. Without it the gate account is the one the account
   listing marks as default. Every read and order that takes an account number names the gate
-  account, and the deposit goes into it.
+  account, and the deposit goes into it. The internal transfer also names its second account,
+  shown as its label, `{A<n>}`.
 - `--only SECTION`: run only this section's steps, whatever changed; repeat it per section.
   The sections are `stock-orders`, `option-orders`, `crypto`, `crypto-trading-api`,
   `transfers`, `products`, `session`, `watchlists` and `reads`; the read-only checks run either
@@ -769,11 +1057,12 @@ by its flag.
 A run runs only the sections its changes reach:
 
 - `stock-orders`: the resting stock orders, the tax-lot sell and the stock round trips;
-- `option-orders`: the equity option limit buy and the XSP orders;
+- `option-orders`: the equity option limit buy, the XSP orders and the SPX debit spreads;
 - `session`: the refresh after a real 401, which login, the request path and the core reach;
 - `crypto-trading-api`: the official Crypto Trading API's orders and reads, which
   `_crypto_trading_api/` reaches, and `_crypto/` and `_market_data/` too, whose code those
-  orders use;
+  orders use, and `tests/integration/cases/crypto_trading_api.py`, whose key loader the section
+  uses;
 - `watchlists`: the watchlist writes, which `_documents/_watchlists/` reaches;
 - `crypto`, `transfers` and `products`: their steps in [Steps](#steps).
 
@@ -785,8 +1074,12 @@ commit the local tag `final-gate-passed` names (a moved file counts at both path
 untracked files under `src/`. Without the tag, the base is the nearest `v*` tag reachable from
 `HEAD`, and without either, every section runs. `SECTIONS_BY_PATH` in
 `tests/integration/final_gate/selection.py` maps paths to sections. Login, the request path,
-accounts and models, the gate's own files, a path under `src/` the table doesn't name, and a
-committed change to `pyproject.toml`'s `[project].dependencies` reach every section.
+accounts and models, the gate's own files, a path under `src/` the table doesn't name, a
+committed change to `pyproject.toml`'s `[project].dependencies`, and a committed `uv.lock`
+change to a version locked for the package's dependencies or theirs reach every section; a lock
+change to dev tools alone reaches none. An uncommitted edit to either file reaches no section
+until it is committed; the tag doesn't move while the edit is uncommitted, so the first run
+after the commit picks it up.
 
 ## How the tool picks instruments
 
@@ -798,13 +1091,30 @@ The tool picks each instrument a flag doesn't name, with GETs only:
   days out (`DAYS_OUT`), the out-of-the-money call (delta below 0.5) furthest from the money
   among those whose bid is at least $0.20 (`MIN_BID`) and whose cost at the ask, multiplier
   included, is at most $100 (`COST_CAP`).
-- The debit spread's sold leg: the nearest strike further out on the XSP option's expiration
-  and type whose ask leaves the spread a bid (the XSP option's bid less that ask) of at least
-  two cents, so half of it, the spread's price, is at least one cent.
-- The off-tick spread's two legs, always picked, on the same expiration and type: of the pairs
-  whose sold leg is further out than the bought one and whose spread prices at or above the
-  legs' cutoff off the tick, the narrowest strike gap, then the lowest net price, so the debit
-  held is small. A typical pair buys a call in the money and sells one a few strikes out.
+- The debit spread's sold leg, picked when the gate account is `margin` at `option_level_3`: the
+  nearest strike further out on the XSP option's expiration and type whose ask leaves the spread
+  a bid (the XSP option's bid less that ask) of at least two cents, so half of it, the spread's
+  price, is at least one cent, even with each leg's quote moved against the spread by its own
+  bid-ask width, at least a cent (the moved-quote check: the XSP option's bid that much lower,
+  the sold leg's ask that much higher). The step reads the quotes again before it sends and
+  skips a price that no longer holds as too near the market; that margin covers a small move in
+  between.
+- The two legs of the on-tick control and the off-tick spread, picked when the gate account is
+  `margin` at `option_level_3`: calls of SPX's own chain at its nearest expiration that meets
+  the options' days-out floor above (`DAYS_OUT`), each `tradable` on both of Robinhood's
+  tradability fields. Of the pairs whose sold leg is at a higher strike and whose spread prices
+  off and above the legs' and the multi-leg tick within the options' cost cap above
+  (`COST_CAP`), and still prices so under the moved-quote check, the narrowest strike gap, then
+  the lowest net price, so the debit held is small. When no SPX call is tradable and an SPXW
+  call is, the legs come from SPXW, still sent under the `SPX` symbol and priced on the SPX
+  chain's multi-leg tick: a read of both chains on 2026-12-01 gave SPXW the same one, 0.05 at
+  every price.
+- The two legs of the SPX debit spread at $3.05, from the same calls: of the pairs whose sold
+  leg is at a higher strike and whose spread still bids at least $6.20, twice $3.10, the price
+  $3.05 may be re-priced to, under the moved-quote check, and costs at most $310
+  (`SCHEDULE_COST_CAP`) at $3.10, the narrowest strike gap, then the highest bid once moved.
+  Such pairs are wide or deep in the money; the off-tick legs, whose spread costs at most $100,
+  bid too little.
 - A buy stop on an option sits at least 5 ticks above the ask (`STOP_TICKS`), and at least one
   and a half times it.
 

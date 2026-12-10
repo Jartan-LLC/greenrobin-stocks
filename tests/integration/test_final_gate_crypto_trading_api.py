@@ -8,30 +8,41 @@ asks, and records every request on the suite mock. It is installed before the co
 are built, so the client's handler goes through it.
 """
 
+import base64
 import dataclasses
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol
 
 import httpx2
 import pytest
+from nacl.signing import SigningKey
 
 from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
+from greenrobin_stocks._crypto_trading_api.keys import (
+    CryptoApiKeys,
+    CryptoTradingApiState,
+    build_keys,
+)
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH, PLACEMENT_PATH
 from greenrobin_stocks._crypto_trading_api.reads import (
     ACCOUNT_PATH,
     BEST_BID_ASK_PATH,
     TRADING_PAIRS_PATH,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, _signed_headers
+from greenrobin_stocks._request import SigningInput
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
+from tests.integration.final_gate import crypto_trading_api as section
 from tests.integration.final_gate.command import launch
+from tests.integration.final_gate.crypto_trading_api import restamp_signed
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, run
 from tests.integration.final_gate.selection import PASSED_TAG, selecting
 from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
@@ -97,7 +108,10 @@ class OfficialApi:
     ``"first"`` (the first order again). ``cancel_reply`` is ``"text"`` (a ``text/plain``
     sentence), ``"empty"``, ``"json"`` (the order), ``"string"`` (a JSON string, as v2
     answers) or ``"refuse"`` (a 400, the order left open). ``refused_reads`` refuses the GETs
-    of the URLs it holds.
+    of the URLs it holds. ``placed_state`` is the state a placed order is answered in, unless
+    ``placed_states`` gives the next orders' states in turn; ``cancel_takes`` says whether a
+    cancel leaves the order cancelled, and ``cancel_fill`` the quantity it shows filled; ``bid``
+    is the quote's bid.
     """
 
     http: HttpMock
@@ -112,6 +126,12 @@ class OfficialApi:
         default_factory=dict[str, FinalGateRefusal]
     )
     cookie: str | None = None
+    buying_power: str = "100.00"
+    placed_state: str = "open"
+    placed_states: list[str] = field(default_factory=list[str])
+    cancel_takes: bool = True
+    cancel_fill: str | None = None
+    bid: str = BID
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
     orders: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
@@ -150,9 +170,9 @@ class OfficialApi:
         elif method == "GET" and url == PAIRS_URL:
             self._reply(request, json=page([pair(self.asset_increment)]))
         elif method == "GET" and url == BID_ASK_URL:
-            self._reply(request, json={"results": [bid_ask()]})
+            self._reply(request, json={"results": [bid_ask(self.bid)]})
         elif method == "GET" and url == ACCOUNT_URL:
-            self._reply(request, json=account())
+            self._reply(request, json=account(self.buying_power))
         elif method == "GET" and request.url.params.get("account_number") != ACCOUNT_NUMBER:
             self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
         elif method == "GET" and url == ORDERS_URL:
@@ -200,7 +220,7 @@ class OfficialApi:
             "client_order_id": body["client_order_id"],
             "side": body["side"],
             "type": kind,
-            "state": "open",
+            "state": self.placed_states.pop(0) if self.placed_states else self.placed_state,
             f"{kind}_order_config": config,
         }
         self.orders[order_id] = placed
@@ -211,7 +231,10 @@ class OfficialApi:
             self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
             return
         cancelled = self.orders[order_id]
-        cancelled["state"] = "canceled"
+        if self.cancel_takes:
+            cancelled["state"] = "canceled"
+        if self.cancel_fill is not None:
+            cancelled["filled_asset_quantity"] = self.cancel_fill
         if self.cancel_reply == "text":
             sentence = f"Cancel request has been submitted for order {order_id}"
             self._reply(request, "text/plain", body=sentence)
@@ -240,11 +263,11 @@ def pair(asset_increment: str = SMALLEST) -> dict[str, Any]:
     }
 
 
-def bid_ask() -> dict[str, Any]:
+def bid_ask(bid: str = BID) -> dict[str, Any]:
     return {
         "symbol": SYMBOL,
         "price": "60050.02",
-        "bid_inclusive_of_sell_spread": BID,
+        "bid_inclusive_of_sell_spread": bid,
         "sell_spread": "0.001",
         "ask_inclusive_of_buy_spread": ASK,
         "buy_spread": "0.001",
@@ -252,11 +275,11 @@ def bid_ask() -> dict[str, Any]:
     }
 
 
-def account() -> dict[str, Any]:
+def account(buying_power: str = "100.00") -> dict[str, Any]:
     return {
         "account_number": ACCOUNT_NUMBER,
         "status": "active",
-        "buying_power": "100.00",
+        "buying_power": buying_power,
         "buying_power_currency": "USD",
     }
 
@@ -448,7 +471,7 @@ def test_without_a_key_file_every_step_skips_and_the_section_fails_the_run(
     assert ran.official() == []
     assert ran.screens == []
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto-trading-api: {LIMIT}: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_key_file_the_library_cant_load_skips_by_its_error_kind_alone(
@@ -481,6 +504,58 @@ def test_an_accepted_duplicate_is_a_second_order_cancelled_at_once(
     assert ran.outcome(CANCEL) == TEXT_REPLY
     assert not any(line.startswith("still open") for line in ran.outside)
     assert ran.code == 0
+
+
+def once_the_first_order_rests(api: OfficialApi, change: Callable[[], None]) -> Callable[..., None]:
+    """A plant that makes ``change`` before the first request sent after the first order."""
+    changed: list[bool] = []
+
+    def plant(_request: httpx2.Request) -> None:
+        if api.orders and not changed:
+            changed.append(True)
+            change()
+
+    return plant
+
+
+def sent_with_the_first_id(api: OfficialApi) -> int:
+    """How many orders were placed with the first order's client order id."""
+    first, *_ = api.orders.values()
+    return sum(
+        order["client_order_id"] == first["client_order_id"] for order in api.orders.values()
+    )
+
+
+def test_a_duplicate_whose_price_is_now_near_the_market_is_skipped_unsent(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the bid falling to one and a half times the first order's price once it rests
+    def fall() -> None:
+        api.bid = str(Decimal(LIMIT_PRICE) * Decimal("1.5"))
+
+    # a duplicate sent would be a second order
+    api.duplicate = "new"
+    answer_first(http, api, monkeypatch, once_the_first_order_rests(api, fall))
+
+    ran = run_section()
+
+    assert ran.outcome(DUPLICATE) == "skipped, too near the market"
+    assert sent_with_the_first_id(api) == 1
+
+
+def test_a_duplicate_the_buying_power_no_longer_covers_is_skipped_unsent(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def spend() -> None:
+        api.buying_power = "0.00"
+
+    api.duplicate = "new"
+    answer_first(http, api, monkeypatch, once_the_first_order_rests(api, spend))
+
+    ran = run_section()
+
+    assert ran.outcome(DUPLICATE) == "skipped, crypto buying power short"
+    assert sent_with_the_first_id(api) == 1
 
 
 def test_a_duplicate_answered_with_the_first_order_places_nothing_more(
@@ -698,7 +773,7 @@ def test_a_run_without_a_key_file_fails_and_keeps_the_tag(
     assert ran.outside[-1].startswith(
         f"{EVERY_STEP_SKIPPED}crypto-trading-api: {LIMIT}: skipped, no key file; "
     )
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert not any(call[0] == "tag" for call in git.calls)
 
 
@@ -757,7 +832,7 @@ def test_a_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_op
         f"still open: {LIMIT}",
     ]
     assert len(ran.posted()) == 1
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_refused_limit_buy_is_its_answer_and_leaves_nothing_open(
@@ -843,4 +918,487 @@ def test_a_cancel_that_fails_stops_at_the_cancel_with_the_limit_buy_still_open(
         f"still open: {LIMIT}",
     ]
     assert [order["state"] for order in api.placed] == ["open"]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
+
+
+def order_posts(http: HttpMock) -> list[httpx2.Request]:
+    """Every order POST the run sent to the official API, cancels left out."""
+    return [
+        request
+        for request in non_gets(http)
+        if str(request.url).startswith(OFFICIAL_HOST) and not request.url.path.endswith("/cancel/")
+    ]
+
+
+def verifies(request: httpx2.Request) -> bool:
+    """Whether the request's signature is the made-up key's over what the request carries."""
+    message = (
+        FAKE_API_KEY
+        + request.headers["x-timestamp"]
+        + request.url.raw_path.decode("ascii")
+        + request.method
+    ).encode("utf-8") + request.content
+    verify_key = SigningKey(base64.b64decode(FAKE_PRIVATE_KEY)).verify_key
+    try:
+        verify_key.verify(message, base64.b64decode(request.headers["x-signature"]))
+    except Exception:
+        return False
+    return True
+
+
+KEYS = build_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+
+
+def signed_request(now: float) -> tuple[httpx2.Request, dict[str, str]]:
+    """An order POST signed by the library's own signer at ``now``, and the headers it gave."""
+    request = httpx2.Request("POST", ORDERS_URL, json={"symbol": SYMBOL, "side": "buy"})
+    signing = SigningInput(
+        method="POST", path=request.url.raw_path.decode("ascii"), body=request.content, now=now
+    )
+    headers = dict(_signed_headers(KEYS, signing))
+    request.headers.update(headers)
+    return request, headers
+
+
+SIGNED = ("x-api-key", "x-timestamp", "x-signature")
+"""The headers the library's signer sets."""
+
+
+# A canary for the library's signer, not the gate: the restamp rebuilds its private signing
+# input (``SigningInput`` for ``_signed_headers``), so a change to what the library signs
+# fails here.
+@pytest.mark.usefixtures("api")
+def test_with_the_clock_unmoved_a_restamp_signs_the_request_the_library_built_byte_for_byte(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN every order POST recorded as the library built it, when it reaches the gate
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    built: list[tuple[str, str, bytes, dict[str, str]]] = []
+    check = setup.gate.check
+
+    def recording(request: httpx2.Request) -> None:
+        request.read()
+        official = request.method == "POST" and str(request.url).startswith(OFFICIAL_HOST)
+        if official and not request.url.path.endswith("/cancel/"):
+            path = request.url.raw_path.decode("ascii")
+            signed = {name: request.headers[name] for name in SIGNED}
+            built.append((request.method, path, request.content, signed))
+        check(request)
+
+    monkeypatch.setattr(setup.gate, "check", recording)
+    # AND every signing input the restamp hands the library's signer
+    inputs: list[SigningInput] = []
+
+    def spying(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, str]:
+        inputs.append(signing)
+        return _signed_headers(keys, signing)
+
+    monkeypatch.setattr(section, "_signed_headers", spying)
+    arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
+
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN the restamp signed what the library built, and what went out is that, byte for byte
+    sent = order_posts(http)
+    assert len(built) == len(inputs) == len(sent) > 0
+    for (method, path, body, headers), signing, request in zip(built, inputs, sent, strict=True):
+        assert (signing.method, signing.path, signing.body) == (method, path, body)
+        assert (request.method, request.url.raw_path.decode("ascii"), request.content) == (
+            method,
+            path,
+            body,
+        )
+        assert {name: request.headers[name] for name in SIGNED} == headers
+    assert code == 0
+
+
+def test_a_restamp_later_carries_the_later_time_and_a_signature_that_verifies() -> None:
+    request, signed = signed_request(1_700_000_000.0)
+
+    restamp_signed(request, KEYS, 1_700_000_060.0)
+
+    assert request.headers["x-timestamp"] == "1700000060"
+    assert request.headers["x-api-key"] == signed["x-api-key"]
+    assert request.headers["x-signature"] != signed["x-signature"]
+    assert verifies(request)
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        pytest.param(httpx2.Request("POST", ORDERS_URL, json={}), id="unsigned"),
+        pytest.param(
+            httpx2.Request(
+                "POST", "https://api.robinhood.com/orders/", headers={"x-signature": "a"}
+            ),
+            id="another-host",
+        ),
+    ],
+)
+def test_a_restamp_leaves_a_request_it_didnt_sign_unchanged(request_: httpx2.Request) -> None:
+    before = dict(request_.headers)
+
+    restamp_signed(request_, KEYS, 1_700_000_060.0)
+
+    assert dict(request_.headers) == before
+
+
+@pytest.mark.usefixtures("api")
+def test_each_order_carries_the_time_it_was_approved_and_a_signature_that_verifies(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the owner taking a minute over each approval screen
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    ask = setup.gate.ask
+    approved_at: list[float] = []
+
+    def slow_ask(lines: Sequence[str]) -> bool:
+        setup.clock.sleep(60)
+        answer = ask(lines)
+        approved_at.append(setup.clock.now())
+        return answer
+
+    monkeypatch.setattr(setup.gate, "ask", slow_ask)
+    arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
+
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN every order went out stamped with its approval's time, its signature verifying,
+    # and the confirmation's approval is the first of those times, not an order's
+    sent = order_posts(http)
+    assert [request.headers["x-timestamp"] for request in sent] == [
+        str(int(moment)) for moment in approved_at[1:]
+    ]
+    assert all(verifies(request) for request in sent)
+    assert code == 0
+
+
+@pytest.mark.usefixtures("api")
+def test_a_restamp_that_fails_sends_nothing_and_lists_nothing_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the client's keys gone while the limit buy's screen waits for its answer
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    ask = setup.gate.ask
+
+    def keys_gone(lines: Sequence[str]) -> bool:
+        if f"step: {LIMIT}" in lines:
+            setup.client._state.get(CryptoTradingApiState).keys = None
+        return ask(lines)
+
+    monkeypatch.setattr(setup.gate, "ask", keys_gone)
+    arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
+
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    ran = Ran(setup, code, http)
+    assert ran.outcome(LIMIT) == "skipped, order not sent, CryptoApiKeysMissingError, no status"
+    assert order_posts(http) == []
+    assert not any(line.startswith("still open") for line in ran.outside)
+
+
+# The cancel's reads: the gate's own read of the order before the cancel, then the library's
+
+
+def answer_first(
+    http: HttpMock,
+    api: OfficialApi,
+    monkeypatch: pytest.MonkeyPatch,
+    plant: Callable[[httpx2.Request], FinalGateRefusal | None],
+) -> None:
+    """Answer a request ``plant`` gives a refusal for with it, every other through ``api``."""
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        request.read()
+        refusal = plant(request)
+        if refusal is None:
+            return api.dispatch(request)
+        http.add(request.method, str(request.url), json=refusal.body, status=refusal.status)
+        return api._handle(request)
+
+    monkeypatch.setattr(http, "handle", handle)
+
+
+def by_id(request: httpx2.Request) -> bool:
+    """Whether ``request`` reads one order by its id."""
+    url = str(request.url).split("?", 1)[0]
+    return request.method == "GET" and url.startswith(ORDERS_URL) and url != ORDERS_URL
+
+
+@pytest.mark.parametrize(
+    ("state", "left"),
+    [
+        pytest.param("pending", [f"still open: {LIMIT}"], id="pending"),
+        # A fill is bought crypto to sell back, as the run sheet says
+        pytest.param("filled", [f"round trip unfinished: {LIMIT}"], id="filled"),
+        pytest.param(
+            "partially_filled",
+            [f"still open: {LIMIT}", f"round trip unfinished: {LIMIT}"],
+            id="partially-filled",
+        ),
+        # Robinhood ended it: nothing is left open
+        pytest.param("canceled", [], id="canceled"),
+        pytest.param("failed", [], id="failed"),
+    ],
+)
+def test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves(
+    run_section: RunSection, api: OfficialApi, state: str, left: list[str]
+) -> None:
+    api.placed_state = state
+
+    ran = run_section()
+
+    assert ran.outside[-1 - len(left) :] == [f"stopped at {LIMIT}: {state} when placed", *left]
+    assert ran.code == FAILED_EXIT
+
+
+@pytest.mark.parametrize(
+    ("duplicate", "step", "left"),
+    [
+        pytest.param("new", DUPLICATE, f"{LIMIT}, {DUPLICATE}", id="the-duplicates-second-order"),
+        pytest.param("refuse", STOPS[0], STOPS[0], id="a-stop-loss-buy"),
+    ],
+)
+def test_each_order_answered_in_a_state_other_than_open_stops_with_it_still_open(
+    run_section: RunSection, api: OfficialApi, duplicate: str, step: str, left: str
+) -> None:
+    # GIVEN the limit buy answered open and the next order placed answered pending
+    api.placed_states = ["open", "pending"]
+    api.duplicate = duplicate
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [f"stopped at {step}: pending when placed", f"still open: {left}"]
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_cancelled_order_that_part_filled_stops_as_a_round_trip_unfinished(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    # GIVEN the resting limit buy reading cancelled after its cancel, with a quantity filled
+    api.cancel_fill = "0.00000001"
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: canceled after a partial fill",
+        f"round trip unfinished: {LIMIT}",
+    ]
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_cancelled_order_with_nothing_filled_is_cancelled_cleanly(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    api.cancel_fill = "0"
+
+    ran = run_section()
+
+    assert ran.outcome(CANCEL) == TEXT_REPLY
+    assert ran.code == 0
+
+
+def test_a_cancel_the_order_never_shows_stops_when_its_wait_ends_with_the_order_open(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    api.cancel_takes = False
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: open when its wait ended",
+        f"still open: {LIMIT}",
+    ]
+    # A read every POLL_SECONDS through its wait, _CANCEL_WAIT_SECONDS, then the stop
+    official = ran.official()
+    cancel = next(
+        at for at, request in enumerate(official) if request.url.path.endswith("/cancel/")
+    )
+    assert sum(by_id(request) for request in official[cancel:]) == 60 // 2 + 1
+    assert ran.code == FAILED_EXIT
+
+
+def test_an_order_found_pending_before_its_cancel_stops_with_the_limit_buy_still_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the resting limit buy reading `pending` once the cancel step reads it by id
+    def pending(request: httpx2.Request) -> None:
+        if by_id(request):
+            for order in api.placed:
+                order["state"] = "pending"
+
+    answer_first(http, api, monkeypatch, pending)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: pending before its cancel",
+        f"still open: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+    assert ran.code == FAILED_EXIT
+
+
+def test_an_order_found_filled_after_its_cancel_stops_at_the_cancel(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the limit buy reading `filled` at every read by id after its cancel was sent
+    cancels: list[str] = []
+
+    def filled_after_cancel(request: httpx2.Request) -> None:
+        if request.method == "POST" and "cancel" in str(request.url):
+            cancels.append(str(request.url))
+        elif cancels and by_id(request):
+            for order in api.placed:
+                order["state"] = "filled"
+
+    answer_first(http, api, monkeypatch, filled_after_cancel)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: filled after its cancel",
+        f"round trip unfinished: {LIMIT}",
+    ]
+    assert ran.code == FAILED_EXIT
+
+
+def test_an_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the resting limit buy reading `filled` once the cancel step reads it by id
+    def filled(request: httpx2.Request) -> None:
+        if by_id(request):
+            for order in api.placed:
+                order["state"] = "filled"
+
+    answer_first(http, api, monkeypatch, filled)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: filled before its cancel",
+        f"round trip unfinished: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+
+
+def ended_when_read(api: OfficialApi, state: str, filled: str) -> Callable[[httpx2.Request], None]:
+    """A plant for :func:`answer_first`: each read by id finds the orders ``state``, ``filled``."""
+
+    def plant(request: httpx2.Request) -> None:
+        if by_id(request):
+            for order in api.placed:
+                order["state"] = state
+                order["filled_asset_quantity"] = filled
+
+    return plant
+
+
+@pytest.mark.parametrize("state", ["canceled", "failed"])
+def test_an_order_robinhood_ended_before_its_cancel_stops_with_nothing_left_open(
+    run_section: RunSection,
+    api: OfficialApi,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    state: str,
+) -> None:
+    # GIVEN the resting limit buy reading ended, nothing filled, once the cancel step reads it
+    answer_first(http, api, monkeypatch, ended_when_read(api, state, "0"))
+
+    ran = run_section()
+
+    assert ran.outside[-1] == f"stopped at {CANCEL}: {state} before its cancel"
+    assert ran.cancelled() == []
+    assert ran.code == FAILED_EXIT
+
+
+def test_an_order_robinhood_cancelled_after_a_part_fill_stops_as_a_round_trip_unfinished(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the resting limit buy reading cancelled with a quantity filled once the cancel step
+    # reads it: what filled was bought, to sell back
+    answer_first(http, api, monkeypatch, ended_when_read(api, "canceled", "0.00000001"))
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: canceled before its cancel",
+        f"round trip unfinished: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+    assert ran.code == FAILED_EXIT
+
+
+@pytest.mark.usefixtures("api")
+def test_no_request_asks_for_orders_in_the_pending_state(run_section: RunSection) -> None:
+    ran = run_section()
+
+    assert [r.url for r in ran.official() if r.url.params.get("state") == "pending"] == []
+    assert ran.code == 0
+
+
+def test_a_404_at_the_orders_read_before_its_cancel_stops_with_the_limit_buy_still_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN every read of the order by its id answered 404: the gate's read before the cancel
+    # sees it first
+    answer_first(
+        http,
+        api,
+        monkeypatch,
+        lambda request: FinalGateRefusal(404, {"detail": "Not found."}) if by_id(request) else None,
+    )
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: RequestRefusedError, status 404",
+        f"still open: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_failed_account_read_in_the_cancel_itself_stops_at_the_cancel_with_the_limit_buy_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the account read after the gate's read of the order by id, the library cancel's
+    # own read, answered 500
+    read_by_id: list[httpx2.Request] = []
+
+    def failed_account_read(request: httpx2.Request) -> FinalGateRefusal | None:
+        if by_id(request):
+            read_by_id.append(request)
+        elif read_by_id and str(request.url).split("?", 1)[0] == ACCOUNT_URL:
+            return FinalGateRefusal(500, {"detail": FINAL_GATE_REASON})
+        return None
+
+    answer_first(http, api, monkeypatch, failed_account_read)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: cancel RequestRefusedError, status 500",
+        f"still open: {LIMIT}",
+    ]
+    assert ran.cancelled() == []
+    assert ran.code == FAILED_EXIT

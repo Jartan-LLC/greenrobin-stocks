@@ -25,18 +25,30 @@ import pytest
 from greenrobin_stocks import Client
 from tests.conftest import HttpMock
 from tests.integration import gate_products
+from tests.integration.final_gate import product_section
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.output import CANCEL_NOTE, SCREEN_CLOSE, SCREEN_OPEN
+from tests.integration.final_gate.orders import RefusedStep
+from tests.integration.final_gate.output import (
+    CANCEL_NOTE,
+    SCREEN_CLOSE,
+    SCREEN_OPEN,
+    Outcome,
+    Ran,
+)
+from tests.integration.final_gate.picks import COST_CAP
 from tests.integration.final_gate.products import (
     ProductOrder,
     ProductQuote,
     ProductStep,
     collect_product_steps,
 )
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
-from tests.integration.final_gate.safeguards import OrderState, order_state
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, RunArguments, run
+from tests.integration.final_gate.safeguards import (
+    OrderState,
+    order_state,
+)
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import STEPS, GateSection, Section
+from tests.integration.final_gate.steps import STEPS, GateSection, Section, Step
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_FRACTIONAL,
@@ -48,7 +60,9 @@ from tests.integration.final_gate_offline import (
     FinalGateScenarioFactory,
     http_of,
     non_gets,
+    with_gate,
 )
+from tests.integration.test_final_gate_money_paths import near_price
 
 pytestmark = pytest.mark.unit
 
@@ -56,14 +70,17 @@ API = "https://api.robinhood.com"
 PRODUCT_URL = f"{API}/test-products"
 ORDERS_URL = f"{PRODUCT_URL}/orders/"
 GATE = FINAL_GATE_ACCOUNTS[1]
-SETTLED = Decimal(GATE.cash or "0") - Decimal(GATE.unsettled_funds or "0")
+SETTLED = Decimal("95.00")
+"""The gate account's settled cash in a product run: under the $100 cap, so the cash check
+decides a cost below the cap."""
 PRODUCT = "FUTX"
 CONTRACT = "FUT-CONTRACT-qz9"
 ORDER_ID = "0f000001-0000-4000-8000-0000000000f1"
 BID, ASK, TICK = "37.46", "37.52", "0.25"
 FAR_PRICE = Decimal("18.50")
 """Half the bid, 18.73, floored to the quote's tick."""
-MULTIPLIER = Decimal(50)
+MULTIPLIER = Decimal(5)
+"""The test product's multiplier: its far price, 18.50, costs $92.50, under the $100 cap."""
 STEP_NAME = "product order"
 LINE_NAME = f"{STEP_NAME} ({PRODUCT})"
 TEST_PACKAGE = "final_gate_test_products"
@@ -136,10 +153,13 @@ TEST_STEP = ProductStep(
 )
 
 
-def quiet_scenario(scenario_factory: FinalGateScenarioFactory) -> RunArguments:
+def quiet_scenario(
+    scenario_factory: FinalGateScenarioFactory, settled: Decimal = SETTLED
+) -> RunArguments:
     """Register a run whose order steps before and after the product's all skip unscreened."""
     no_quote = (None, None)
     return scenario_factory(
+        accounts=with_gate(cash=f"{settled:f}", unsettled_funds="0.00"),
         positions=[],
         quotes={FINAL_GATE_STOCK: no_quote, FINAL_GATE_FRACTIONAL: no_quote},
         option_quotes={FINAL_GATE_OPTION_ID: no_quote, FINAL_GATE_XSP_ID: no_quote},
@@ -163,16 +183,17 @@ def product_replies(
     http.post(f"{ORDERS_URL}{ORDER_ID}/cancel/", json={})
 
 
-def start(
+def start(  # noqa: PLR0913 -- the fixtures, the input and the product run's terms
     setup_factory: FinalGateFactory,
     scenario_factory: FinalGateScenarioFactory,
     typed: str = f"{APPROVAL_WORD}\n",
     *,
     steps: tuple[ProductStep, ...] = (TEST_STEP,),
     contracts: Mapping[str, str] | None = None,
+    settled: Decimal = SETTLED,
 ) -> FinalGateRun:
     arguments = replace(
-        quiet_scenario(scenario_factory),
+        quiet_scenario(scenario_factory, settled),
         product_contracts={PRODUCT: CONTRACT} if contracts is None else contracts,
         selection=selecting({GateSection.PRODUCTS}, "--only"),
     )
@@ -260,7 +281,7 @@ def test_a_module_without_a_steps_tuple_is_named(
 def test_the_product_row_comes_before_the_xsp_buy() -> None:
     sections = [step.section for step in STEPS]
 
-    assert sections.index(Section.PRODUCT) < sections.index(Section.XSP)
+    assert sections.index(Section.PRODUCT) < sections.index(Section.INDEX_OPTIONS)
     assert STEPS[sections.index(Section.PRODUCT)].name == STEP_NAME
 
 
@@ -333,7 +354,7 @@ def test_a_product_the_account_doesnt_show_enabled_is_skipped(
     assert ran.outcome(STEP_NAME) is None
     assert not non_gets(http)
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_product_with_no_contract_named_is_skipped(
@@ -421,7 +442,7 @@ def test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent(  # 
     assert SCREEN_OPEN not in ran.lines
     assert not non_gets(http)
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_settled_cash_that_just_covers_the_product_order_lets_it_go_on(
@@ -439,6 +460,87 @@ def test_settled_cash_that_just_covers_the_product_order_lets_it_go_on(
     )
 
     assert ran.outcome(LINE_NAME) == "rested, cancel confirmed"
+
+
+def costing(most: Decimal) -> Callable[[ProductOrder], Decimal]:
+    """A product's cost that is ``most`` whatever the order."""
+
+    def cost(_order: ProductOrder) -> Decimal:
+        return most
+
+    return cost
+
+
+@pytest.mark.parametrize(
+    ("most", "outcome"),
+    [
+        pytest.param(COST_CAP, "rested, cancel confirmed", id="exactly-the-cap"),
+        pytest.param(COST_CAP + Decimal("0.01"), "skipped, costs more than $100", id="a-cent-over"),
+    ],
+)
+def test_a_product_order_is_capped_at_100_dollars_at_its_send(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    most: Decimal,
+    outcome: str,
+) -> None:
+    # GIVEN settled cash well over the cap, so the cap alone decides
+    product_replies(http)
+
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        steps=(replace(TEST_STEP, most_cost=costing(most)),),
+        settled=Decimal(500),
+    )
+
+    assert ran.outcome(LINE_NAME) == outcome
+    assert len(product_orders(http)) == (1 if outcome.startswith("rested") else 0)
+
+
+def test_a_product_order_priced_near_the_market_is_skipped_before_its_screen(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the step's price function gives the bid, a price the market may fill at once
+    product_replies(http)
+    monkeypatch.setattr(product_section, "step_price", near_price)
+
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    assert ran.outcome(LINE_NAME) == "skipped, too near the market"
+    assert SCREEN_OPEN not in ran.lines
+    assert product_orders(http) == []
+
+
+def placed_without_an_id(client: Client, order: ProductOrder) -> str:
+    """Place the order, and give back an answer with no id."""
+    place(client, order)
+    return ""
+
+
+def test_a_product_order_answered_without_an_id_stops_with_it_still_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # An order with no id can be neither read back nor cancelled
+    product_replies(http)
+
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        steps=(replace(TEST_STEP, place_buy_limit=placed_without_an_id),),
+    )
+
+    assert ran.outside[-2:] == [
+        f"stopped at {LINE_NAME}: order answer without an id",
+        f"still open: {LINE_NAME}",
+    ]
+    assert len(product_orders(http)) == 1
 
 
 def test_a_declined_product_order_sends_nothing_and_the_run_goes_on(
@@ -475,7 +577,7 @@ def test_a_product_fill_stops_the_run(
 
     ran = start(final_gate_setup, final_gate_scenario)
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     stop = next(line for line in ran.outside if line.startswith("stopped at "))
     assert stop.startswith(f"stopped at {LINE_NAME}: ")
     assert "filled" in stop
@@ -483,6 +585,29 @@ def test_a_product_fill_stops_the_run(
     assert ran.outcome("XSP buy limit") is None
     assert len(product_orders(http)) == 1
     assert len(non_gets(http)) == 1 + cancels
+
+
+def test_a_refusal_ending_the_order_section_runs_no_later_product_row(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN two products, the first refused in the way that ends the order section, as the XSP
+    # buy limit's refusal does
+    ordered: list[str] = []
+
+    def refused(_section: object, _step: Step, product: ProductStep) -> Outcome:
+        ordered.append(product.product)
+        raise RefusedStep(RuntimeError("planted"), Ran.YES, ends_section=True)
+
+    monkeypatch.setattr(product_section.ProductSection, "_order", refused)
+    later = replace(TEST_STEP, product="FUTY")
+
+    ran = start(final_gate_setup, final_gate_scenario, steps=(TEST_STEP, later))
+
+    assert ordered == [PRODUCT]
+    assert ran.outcome(LINE_NAME) == "rejected, RuntimeError, no status"
+    assert ran.outcome(f"{STEP_NAME} (FUTY)") is None
 
 
 def test_a_stray_order_request_from_a_product_read_is_refused_with_nothing_sent(
@@ -529,7 +654,7 @@ def test_a_stray_cancel_of_another_order_is_refused_and_stops_with_the_order_ope
 
     # THEN only the approved order was sent; the run stopped with it still open
     assert [str(request.url) for request in non_gets(http)] == [ORDERS_URL]
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert ran.outcome(LINE_NAME) == "rejected, Refused, no status"
     assert f"stopped at {LINE_NAME}: Refused, no status" in ran.outside
     assert f"still open: {LINE_NAME}" in ran.outside

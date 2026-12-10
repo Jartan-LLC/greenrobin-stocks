@@ -12,22 +12,24 @@ from urllib.parse import parse_qsl
 import httpx2
 import pytest
 
-from greenrobin_stocks import Account, BankTransfer
+from greenrobin_stocks import Account, BankTransfer, Client, FullLoginRequiredError
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
-from tests.integration.final_gate.deposit import (
+from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     LINKED_ACCOUNT_NOT_SHOWN,
     LINKED_TO_GATE_ACCOUNT,
     LINKS_NOT_READ,
+    NO_RECORD,
     NO_SINGLE_LINK,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.run import FAILED_STEP, STOP_EXIT, run, run_ended
+from tests.integration.final_gate.run import FAILED_EXIT, FAILED_STEP, run, run_ended
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import WITHDRAWAL, GateSection
+from tests.integration.final_gate.steps import INTERNAL_TRANSFER, WITHDRAWAL, GateSection
+from tests.integration.final_gate.transfer_result import CHECK_HISTORY
 from tests.integration.final_gate.withdrawal import (
     CASH_SHORT,
     NOT_FOUND,
@@ -38,6 +40,8 @@ from tests.integration.final_gate.withdrawal import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
+    FINAL_GATE_GATE_NUMBER,
+    FINAL_GATE_TRANSFER_ACCOUNTS,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_WITHDRAWAL_ID,
     FinalGateDepositReply,
@@ -49,6 +53,7 @@ from tests.integration.final_gate_offline import (
     refusal,
     with_gate,
 )
+from tests.integration.live_login import SETUP_MESSAGE
 
 pytestmark = pytest.mark.unit
 
@@ -112,7 +117,9 @@ def test_an_approved_withdrawal_is_sent_once_from_the_gate_account_and_read_back
     (screen,) = [block for block in ran.screens if f"step: {NAME}" in block]
     assert f"request: POST {FINAL_GATE_TRANSFERS}" in screen
     after = http.calls[[call.request for call in http.calls].index(sent) + 1 :]
-    assert [str(call.request.url).split("?")[0] for call in after] == [FINAL_GATE_TRANSFERS]
+    urls = [str(call.request.url).split("?")[0] for call in after]
+    assert urls[0] == FINAL_GATE_TRANSFERS
+    assert urls.count(FINAL_GATE_TRANSFERS) == 1
     assert ran.outcome(NAME) == ACCOUNT_MATCHES
     assert ran.code == 0
 
@@ -167,41 +174,49 @@ def test_a_declined_withdrawal_sends_nothing(
 
 
 @pytest.mark.parametrize(
-    ("reply", "outcome", "reason", "proven"),
+    ("reply", "outcome", "reason"),
     [
         pytest.param(
             refusal("detail"),
             "rejected, RequestRefusedError, status 400",
             masked_reason("detail"),
-            True,
             id="refused",
         ),
         pytest.param(
             httpx2.ReadTimeout("planted"),
-            "unconfirmed, RequestTimeoutError, no status",
+            f"unconfirmed, RequestTimeoutError, no status; {CHECK_HISTORY}",
             None,
-            False,
             id="timeout",
+        ),
+        # A 408 or 409 may answer a request Robinhood took: the withdrawal may have been made
+        pytest.param(
+            refusal("detail", 409),
+            f"unconfirmed, RequestRefusedError, status 409; {CHECK_HISTORY}",
+            masked_reason("detail"),
+            id="409",
         ),
         pytest.param(
             "<html>planted, not json</html>",
-            "unconfirmed, UnexpectedResponseError, status 201",
+            f"unconfirmed, UnexpectedResponseError, status 201, body is not JSON; {CHECK_HISTORY}",
             None,
-            False,
             id="unreadable",
         ),
     ],
 )
-def test_a_failed_withdrawal_is_sent_once_and_only_a_refusal_counts_as_run(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+def test_a_failed_withdrawal_is_sent_once_and_never_counts_as_run(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
     reply: FinalGateDepositReply,
     outcome: str,
     reason: str | None,
-    proven: bool,
 ) -> None:
-    scenario = final_gate_scenario(bank_links=[FINAL_GATE_BANK_LINK], withdrawal_reply=reply)
+    scenario = final_gate_scenario(
+        accounts=FINAL_GATE_TRANSFER_ACCOUNTS,
+        named_account=FINAL_GATE_GATE_NUMBER,
+        bank_links=[FINAL_GATE_BANK_LINK],
+        withdrawal_reply=reply,
+    )
     arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
     setup = final_gate_setup(DECLINE_DEPOSIT_THEN_APPROVE, confirm=APPROVAL_WORD)
 
@@ -210,10 +225,23 @@ def test_a_failed_withdrawal_is_sent_once_and_only_a_refusal_counts_as_run(  # n
     ran = FinalGateRun(setup, ended.code)
     assert ran.outcome(NAME) == outcome
     following = ran.outside[ran.outside.index(f"{NAME}: {outcome}") + 1 :]
-    assert following[:1] == ([reason] if reason else [])
+    assert following[:1] == ([reason] if reason else [f"{INTERNAL_TRANSFER.name}: declined"])
     assert len(withdrawals(http)) == 1
     assert ended.code == 0
-    assert (NAME not in ended.not_run) is proven
+    # A refusal doesn't count as run: the run sheet's $1 withdrawal entry says why.
+    assert NAME in ended.not_run
+
+
+def test_another_withdrawals_record_isnt_read_as_this_ones(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    # GIVEN only an earlier $1 withdrawal from the gate account listed, not this run's
+    earlier = record(id="0c0000ee-0000-4000-8000-0000000000ef")
+
+    ran = start(final_gate_setup, final_gate_scenario, transfers=[earlier])
+
+    assert ran.outcome(NAME) == f"{NOT_FOUND}; {CHECK_HISTORY}"
+    assert ran.outside[-1] == f"{FAILED_STEP}{NAME}"
 
 
 @pytest.mark.parametrize(
@@ -232,23 +260,30 @@ def test_a_withdrawal_read_back_from_another_account_stops_the_run(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, transfers=listed)
 
-    assert ran.outside[-2:] == [f"{NAME}: {ACCOUNT_DIFFERS}", f"stopped at {NAME}: {OTHER_ACCOUNT}"]
-    assert ran.code == STOP_EXIT
+    assert ran.outside[-2:] == [
+        f"{NAME}: {ACCOUNT_DIFFERS}; {CHECK_HISTORY}",
+        f"stopped at {NAME}: {OTHER_ACCOUNT}",
+    ]
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize(
     ("listed", "outcome"),
     [
-        pytest.param([record(account_id=None, account=None)], ACCOUNT_NOT_SHOWN, id="no-account"),
+        pytest.param(
+            [record(account_id=None, account=None)],
+            f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}",
+            id="no-account",
+        ),
         pytest.param(
             [record(account_id=12345, account=f"{API}/positions/1/")],
-            ACCOUNT_NOT_SHOWN,
+            f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}",
             id="unknown-forms",
         ),
-        pytest.param([], NOT_FOUND, id="not-listed"),
+        pytest.param([], f"{NOT_FOUND}; {CHECK_HISTORY}", id="not-listed"),
         pytest.param(
             FinalGateRefusal(404, {}),
-            "sent, not read back, RequestRefusedError, status 404",
+            f"sent, not read back, RequestRefusedError, status 404; {CHECK_HISTORY}",
             id="read-refused",
         ),
     ],
@@ -265,7 +300,7 @@ def test_a_withdrawal_whose_account_isnt_shown_fails_the_step_and_the_run(
     assert ran.outcome(NAME) == outcome
     assert ran.outside[-1] == f"{FAILED_STEP}{NAME}"
     assert len(withdrawals(http)) == 1
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def transfer(**fields: object) -> BankTransfer:
@@ -299,3 +334,91 @@ def test_withdrawable_needs_both_cash_figures_to_cover_a_dollar() -> None:
     assert not withdrawable(account(cash="1.40", unsettled_funds="0.41"))
     assert not withdrawable(account(cash_available_for_withdrawal=None))
     assert not withdrawable(account(unsettled_funds=None))
+
+
+def test_a_withdrawal_answered_with_an_empty_body_reads_no_record(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply="")
+
+    assert ran.outcome(NAME) == f"{NO_RECORD}; {CHECK_HISTORY}"
+    assert len(withdrawals(http)) == 1
+
+
+def test_a_full_login_needed_at_the_withdrawal_stops_with_the_setup_message(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply=FullLoginRequiredError())
+
+    assert ran.code == FAILED_EXIT
+    assert ran.outside[-1] == SETUP_MESSAGE
+    assert ran.outcome(NAME) is None
+    assert len(withdrawals(http)) == 1
+
+
+def test_a_full_login_needed_at_the_withdrawals_read_back_says_the_dollar_may_have_moved(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN the bank transfers read once for the confirmation screen, then a lost session at
+    # the withdrawal's read-back
+    scenario = final_gate_scenario(bank_links=[FINAL_GATE_BANK_LINK])
+    arguments = dataclasses.replace(scenario.arguments, selection=TRANSFERS_ONLY)
+    setup = final_gate_setup(DECLINE_DEPOSIT_THEN_APPROVE, confirm=APPROVAL_WORD)
+    real = setup.client.get_bank_transfers
+    reads: list[int] = []
+
+    def lost_on_the_second_read() -> Any:
+        reads.append(1)
+        if len(reads) > 1:
+            raise FullLoginRequiredError
+        return real()
+
+    monkeypatch.setattr(setup.client, "get_bank_transfers", lost_on_the_second_read)
+
+    # WHEN the run sends the withdrawal and reads it back
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    # THEN the step's line says it was sent, and the stop lists it as possibly moved
+    ran = FinalGateRun(setup, code)
+    assert (
+        ran.outcome(NAME)
+        == "sent, not read back, FullLoginRequiredError, no status; check the app's history"
+    )
+    assert ran.outside[-2:] == [SETUP_MESSAGE, f"money may have moved: {NAME}"]
+    assert len(withdrawals(http)) == 1
+    assert code == FAILED_EXIT
+
+
+def test_a_withdrawal_that_never_connected_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply=httpx2.ConnectError("x"))
+
+    assert ran.outcome(NAME) == "skipped, not sent, ConnectionFailedError, no status"
+    assert len(withdrawals(http)) == 1
+
+
+def test_a_withdrawal_that_fails_before_its_approval_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refused_before_any_request(*args: object, **kwargs: object) -> object:
+        raise ValueError("planted")
+
+    monkeypatch.setattr(Client, "withdraw_funds_to_bank_account", refused_before_any_request)
+
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    assert ran.outcome(NAME) == "skipped, not sent, ValueError, no status"
+    assert withdrawals(http) == []

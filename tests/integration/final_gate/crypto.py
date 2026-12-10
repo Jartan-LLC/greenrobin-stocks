@@ -25,10 +25,13 @@ from greenrobin_stocks import (
     FullLoginRequiredError,
     NoCryptoAccountError,
 )
+from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
     PARKED,
+    Ending,
+    GateAccount,
     OrderCall,
     Outcome,
     Ran,
@@ -74,13 +77,8 @@ class OrderRun(Protocol):
     """
 
     @property
-    def account_type(self) -> str:
-        """The gate account's type, which every approval screen shows."""
-        ...
-
-    @property
-    def account_number(self) -> str:
-        """The gate account's number, which every approval screen masks."""
+    def gate_account(self) -> GateAccount:
+        """The gate account, which every approval screen shows with its numbers masked."""
         ...
 
     def skip(self, reason: str) -> NoReturn:
@@ -118,7 +116,7 @@ class OrderRun(Protocol):
         place: Callable[[], CryptoOrder | None],
         cancel: Callable[[str], object],
         reread: Callable[[str], CryptoOrder],
-    ) -> str:
+    ) -> Outcome:
         """Place a resting order on approval, cancel it at once and confirm the cancel."""
         ...
 
@@ -129,7 +127,7 @@ class OrderRun(Protocol):
         buy: Callable[[], CryptoOrder | None],
         sell: Callable[[Decimal], CryptoOrder | None],
         reread: Callable[[str], CryptoOrder],
-    ) -> str:
+    ) -> Outcome:
         """Buy on approval, wait for the fill, then sell exactly the filled quantity."""
         ...
 
@@ -170,7 +168,7 @@ class CryptoSection:
         self._has_account = False
         self._unread: str | None = None
 
-    def runners(self) -> dict[Step, Callable[[Step], str | Outcome]]:
+    def runners(self) -> dict[Step, Callable[[Step], Outcome]]:
         """Give each crypto row's runner, which returns the row's outcome.
 
         Returns:
@@ -183,14 +181,13 @@ class CryptoSection:
             CRYPTO_ROUND_TRIP: self._round_trip,
         }
 
-    def _no_crypto_account_check(self, step: Step) -> str | Outcome:
-        try:
-            account = self._client.load_crypto_profile()
-        except FullLoginRequiredError:
-            raise
-        except Exception as exc:
+    def _no_crypto_account_check(self, step: Step) -> Outcome:
+
+        def unread(exc: Exception) -> NoReturn:
             self._unread = f"{ACCOUNT_NOT_READ}, {error_kind(exc)}"
             self._run.skip(self._unread)
+
+        account = attempt(self._client.load_crypto_profile, unread)
         if account is not None:
             self._has_account = True
             return NOT_APPLICABLE
@@ -201,26 +198,27 @@ class CryptoSection:
         self._run.check_terminal(step)
         screen = Screen(
             step.name,
-            self._run.account_type,
-            self._run.account_number,
+            self._run.gate_account,
             most,
-            cancel_at_once=False,
+            Ending.NO_CANCEL,
         )
         call = OrderCall(ORDER_METHOD, self._pair, terms.smallest, price)
+        # Not through send_once: its window lets the approved request out, and this check
+        # expects the library to raise before sending, so the call runs in a refusing window.
         if not self._gate.ask(call_screen(call, screen)):
             return DECLINED
         try:
             with self._gate.refusing():
                 self._client.order_buy_crypto_limit(self._pair, terms.smallest, price)
         except NoCryptoAccountError:
-            return RAISED_BEFORE_SENDING
+            return Outcome(RAISED_BEFORE_SENDING)
         except FullLoginRequiredError:
             raise
         except Exception as exc:
             self._run.stop_on(step, exc)
         return self._run.stop(step, NO_CRYPTO_ACCOUNT_ANSWERED)
 
-    def _limit_buy(self, step: Step) -> str | Outcome:
+    def _limit_buy(self, step: Step) -> Outcome:
         if not self._account_exists():
             return PARKED
         terms, quote = self._market()
@@ -236,7 +234,7 @@ class CryptoSection:
             client.get_crypto_order_info,
         )
 
-    def _round_trip(self, step: Step) -> str | Outcome:
+    def _round_trip(self, step: Step) -> Outcome:
         if not self._account_exists():
             return PARKED
         terms, quote = self._market()

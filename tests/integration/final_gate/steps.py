@@ -1,23 +1,23 @@
 """The final-gate tool's step table: every step it runs, in the order it runs them.
 
-Each step's name is the one its step line uses and the run sheet lists. The account reads
-come first, then the refresh after a real 401, so a refused refresh stops the run before any
-order; then the resting stock orders (the limit buy's price written once more with
-trailing zeros among them), the tax-lot sell, the read-only option checks,
-the equity option, the stock round trips, the crypto section (the no-crypto-account check,
-#90, or the crypto orders once a crypto account exists), the official Crypto Trading API's
-orders and reads on the owner's key file, the watchlist writes (a temporary list created, a
-duplicate of its name tried, the list renamed and deleted), the product orders,
-the $1 deposit
-and the $1 withdrawal. The XSP orders are last, the buy limit by option id first, so its expected
-rejection costs no other order; the buy limit with the quantity ``"1.0"`` and the debit spread
-off the legs' tick follow the orders they repeat, each taking Robinhood's refusal as its
-answer. A step's session is the market session its order needs to
-rest or fill. Resting stock orders need none: they are sent good for the day, the library's
-default, and one placed outside regular hours waits for the next open. The extended-hours
-limit needs the extended session, the option orders and the stock round trips need regular
-hours, and the read-only checks, the refresh, the crypto steps, the official API's steps and
-the watchlist writes need none.
+Each step's name is the one its step line uses and the run sheet lists. The account reads come
+first, then the refresh after a real 401, so a refused refresh stops the run before any order; then
+the resting stock orders (the limit buy's price written once more with trailing zeros among them),
+the tax-lot sell, the read-only option checks, the equity option, the stock round trips, the crypto
+section (the no-crypto-account check, #90, or the crypto orders once a crypto account exists), the
+official Crypto Trading API's orders and reads on the owner's key file, the watchlist writes (a
+temporary list created, a duplicate of its name tried, the list renamed and deleted), the product
+orders, the $1 deposit, the $1 withdrawal and the $1 internal transfer to a second account of the
+login. The XSP orders are last, the buy limit by option id first, so its expected rejection costs no
+other order; the buy limit with the quantity ``"1.0"`` follows the order it repeats, taking
+Robinhood's refusal as its answer. The SPX debit spreads close the run: the on-tick control, then,
+on the same two legs, the spread whose net price is off every tick, then the spread at $3.05, on the
+multi-leg tick and off the legs', on two legs of its own. They belong to the XSP part, so the XSP
+buy limit's rejection ends them too. A step's session is the market session its order needs to rest
+or fill. Resting stock orders need none: they are sent good for the day, the library's default, and
+one placed outside regular hours waits for the next open. The extended-hours limit needs the
+extended session, the option orders and the stock round trips need regular hours, and the read-only
+checks, the refresh, the crypto steps, the official API's steps and the watchlist writes need none.
 """
 
 import enum
@@ -26,7 +26,12 @@ from dataclasses import dataclass
 from typing import Final
 
 from greenrobin_stocks._crypto_trading_api.order_calls import TIMES_IN_FORCE
-from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.safeguards import (
+    Session,
+)
+
+POLL_SECONDS: Final = 2
+"""How long the run waits between two reads of what it waits on, at every wait."""
 
 
 class Section(enum.Enum):
@@ -44,7 +49,8 @@ class Section(enum.Enum):
     WATCHLISTS = "watchlists"
     PRODUCT = "product"
     TRANSFERS = "transfers"
-    XSP = "XSP"
+    INDEX_OPTIONS = "index options"
+    """XSP's orders and the debit spreads, on XSP and SPX: index options."""
 
 
 class GateSection(enum.Enum):
@@ -79,7 +85,7 @@ GATE_SECTIONS: Final[Mapping[Section, GateSection]] = {
     Section.WATCHLISTS: GateSection.WATCHLISTS,
     Section.PRODUCT: GateSection.PRODUCTS,
     Section.TRANSFERS: GateSection.TRANSFERS,
-    Section.XSP: GateSection.OPTION_ORDERS,
+    Section.INDEX_OPTIONS: GateSection.OPTION_ORDERS,
 }
 """The selectable section of each part of the run."""
 
@@ -154,12 +160,23 @@ WATCHLIST_DELETE: Final = Step("watchlist delete", Section.WATCHLISTS, Session.N
 PRODUCT_ORDER: Final = Step("product order", Section.PRODUCT, Session.NONE)
 DEPOSIT: Final = Step("$1 deposit", Section.TRANSFERS, Session.NONE)
 WITHDRAWAL: Final = Step("$1 withdrawal", Section.TRANSFERS, Session.NONE)
-XSP_BUY: Final = Step("XSP buy limit", Section.XSP, Session.REGULAR)
-XSP_CONTRACT_BUY: Final = Step("XSP buy limit by contract", Section.XSP, Session.REGULAR)
-XSP_QUANTITY_BUY: Final = Step("XSP buy limit with quantity 1.0", Section.XSP, Session.REGULAR)
-XSP_STOP_LIMIT_BUY: Final = Step("XSP stop-limit buy", Section.XSP, Session.REGULAR)
-XSP_DEBIT_SPREAD: Final = Step("XSP debit spread", Section.XSP, Session.REGULAR)
-XSP_OFF_TICK_SPREAD: Final = Step("XSP debit spread off the tick", Section.XSP, Session.REGULAR)
+INTERNAL_TRANSFER: Final = Step("$1 internal transfer", Section.TRANSFERS, Session.NONE)
+XSP_BUY: Final = Step("XSP buy limit", Section.INDEX_OPTIONS, Session.REGULAR)
+XSP_CONTRACT_BUY: Final = Step("XSP buy limit by contract", Section.INDEX_OPTIONS, Session.REGULAR)
+XSP_QUANTITY_BUY: Final = Step(
+    "XSP buy limit with quantity 1.0", Section.INDEX_OPTIONS, Session.REGULAR
+)
+XSP_STOP_LIMIT_BUY: Final = Step("XSP stop-limit buy", Section.INDEX_OPTIONS, Session.REGULAR)
+XSP_DEBIT_SPREAD: Final = Step("XSP debit spread", Section.INDEX_OPTIONS, Session.REGULAR)
+SPX_CONTROL_SPREAD: Final = Step(
+    "SPX debit spread on the tick", Section.INDEX_OPTIONS, Session.REGULAR
+)
+SPX_OFF_TICK_SPREAD: Final = Step(
+    "SPX debit spread off the tick", Section.INDEX_OPTIONS, Session.REGULAR
+)
+SPX_SCHEDULE_SPREAD: Final = Step(
+    "SPX debit spread at $3.05", Section.INDEX_OPTIONS, Session.REGULAR
+)
 
 STEPS: Final[tuple[Step, ...]] = (
     ACCOUNT_READS,
@@ -196,11 +213,14 @@ STEPS: Final[tuple[Step, ...]] = (
     PRODUCT_ORDER,
     DEPOSIT,
     WITHDRAWAL,
+    INTERNAL_TRANSFER,
     XSP_BUY,
     XSP_CONTRACT_BUY,
     XSP_QUANTITY_BUY,
     XSP_STOP_LIMIT_BUY,
     XSP_DEBIT_SPREAD,
-    XSP_OFF_TICK_SPREAD,
+    SPX_CONTROL_SPREAD,
+    SPX_OFF_TICK_SPREAD,
+    SPX_SCHEDULE_SPREAD,
 )
 """Every step, in run order; the run sheet lists the same names in the same order."""

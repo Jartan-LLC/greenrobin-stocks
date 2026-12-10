@@ -21,36 +21,43 @@ import pytest
 from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequiredError
 from greenrobin_stocks._models.base import build
 from tests.conftest import API, HttpMock
-from tests.integration.final_gate.deposit import (
+from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
-    DEPOSIT_AMOUNT,
     LINKED_ACCOUNT_NOT_SHOWN,
     LINKED_TO_GATE_ACCOUNT,
     LINKS_NOT_READ,
     NO_RECORD,
     NO_SINGLE_LINK,
-    deposit_outcome,
     linked_account_number,
     usable_link,
+)
+from tests.integration.final_gate.deposit import (
+    DEPOSIT_AMOUNT,
+    deposit_outcome,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD, Gate, Refused
 from tests.integration.final_gate.output import (
     CANCEL_NOTE,
     REASON_PREFIX,
     SCREEN_OPEN,
+    Ending,
+    GateAccount,
     Screen,
 )
 from tests.integration.final_gate.run import (
     EVERY_STEP_SKIPPED,
-    STOP_EXIT,
+    FAILED_EXIT,
     RunArguments,
     run_ended,
 )
-from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.safeguards import (
+    Session,
+)
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import STEPS, GateSection, Section
+from tests.integration.final_gate.transfer_result import CHECK_HISTORY
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_ID,
@@ -132,10 +139,14 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
 ) -> Ran:
     """Run the transfers, the deposit's link and reply given, other sections' steps unscreened."""
     overrides.setdefault("bank_links", [FINAL_GATE_BANK_LINK])
-    # No withdrawable cash, so the withdrawal after the deposit skips unscreened.
+    # No withdrawable cash, so the withdrawal after the deposit skips unscreened, and no
+    # account typed individual, so the internal transfer after it finds no second account.
     overrides.setdefault(
         "accounts",
-        tuple(dataclasses.replace(account, withdrawable=None) for account in FINAL_GATE_ACCOUNTS),
+        tuple(
+            dataclasses.replace(account, withdrawable=None, brokerage_account_type="joint")
+            for account in FINAL_GATE_ACCOUNTS
+        ),
     )
     symbols = (
         FINAL_GATE_STOCK,
@@ -191,7 +202,9 @@ def form_of(request: httpx2.Request) -> dict[str, str]:
 
 
 def deposit_screen() -> Screen:
-    return Screen(STEP_NAME, GATE.type or "", GATE.number, None, cancel_at_once=False)
+    return Screen(
+        STEP_NAME, GateAccount(GATE.number, GATE.type or "", {}), None, ending=Ending.NO_CANCEL
+    )
 
 
 def deposit_post(ref_id: str = "a") -> httpx2.Request:
@@ -210,13 +223,14 @@ def test_armed_without_resend_passes_the_approved_request_once_and_refuses_its_r
     assert stdout.getvalue().splitlines().count(SCREEN_OPEN) == 1
 
 
-def test_armed_keeps_its_identical_resend_by_default() -> None:
+def test_armed_refuses_its_identical_resend_by_default() -> None:
     stdout = io.StringIO()
-    gate = Gate(io.StringIO(APPROVE), stdout)
+    gate = Gate(io.StringIO(f"{APPROVE}{APPROVE}"), stdout)
 
     with gate.armed(deposit_screen()):
         gate.check(deposit_post())
-        gate.check(deposit_post())
+        with pytest.raises(Refused):
+            gate.check(deposit_post())
 
     assert stdout.getvalue().splitlines().count(SCREEN_OPEN) == 1
 
@@ -289,9 +303,11 @@ def test_an_approved_deposit_sends_one_post_to_the_gate_account_as_its_screen_sh
     ("reply", "outcome"),
     [
         pytest.param({}, ACCOUNT_MATCHES, id="matches"),
-        pytest.param({"account_id": NAMED.number}, ACCOUNT_DIFFERS, id="differs"),
-        pytest.param({"account_id": None}, ACCOUNT_NOT_SHOWN, id="null"),
-        pytest.param("", NO_RECORD, id="empty-body"),
+        pytest.param(
+            {"account_id": NAMED.number}, f"{ACCOUNT_DIFFERS}; {CHECK_HISTORY}", id="differs"
+        ),
+        pytest.param({"account_id": None}, f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}", id="null"),
+        pytest.param("", f"{NO_RECORD}; {CHECK_HISTORY}", id="empty-body"),
     ],
 )
 def test_the_deposit_record_gives_its_outcome(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
@@ -304,7 +320,7 @@ def test_the_deposit_record_gives_its_outcome(  # noqa: PLR0913, PLR0917 -- pyte
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
 
-    assert ran.outcome(STEP_NAME) == f"{outcome}"
+    assert ran.outcome(STEP_NAME) == outcome
     assert len(deposits(http)) == 1
 
 
@@ -341,48 +357,49 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
 
 
 @pytest.mark.parametrize(
-    ("reply", "outcome", "reason", "proven"),
+    ("reply", "outcome", "reason"),
     [
         pytest.param(
             refusal(REFUSED_FIELD),
             "rejected, RequestRefusedError, status 400",
             masked_reason(REFUSED_FIELD),
-            True,
             id="refused",
         ),
         pytest.param(
             refusal(REFUSED_FIELD, 500),
-            "unconfirmed, RequestRefusedError, status 500",
+            f"unconfirmed, RequestRefusedError, status 500; {CHECK_HISTORY}",
             masked_reason(REFUSED_FIELD),
-            False,
             id="5xx",
+        ),
+        # A 408 or 409 may answer a request Robinhood took: the deposit may have been made
+        pytest.param(
+            refusal(REFUSED_FIELD, 408),
+            f"unconfirmed, RequestRefusedError, status 408; {CHECK_HISTORY}",
+            masked_reason(REFUSED_FIELD),
+            id="408",
+        ),
+        pytest.param(
+            refusal(REFUSED_FIELD, 409),
+            f"unconfirmed, RequestRefusedError, status 409; {CHECK_HISTORY}",
+            masked_reason(REFUSED_FIELD),
+            id="409",
         ),
         pytest.param(
             httpx2.ReadTimeout("planted"),
-            "unconfirmed, RequestTimeoutError, no status",
+            f"unconfirmed, RequestTimeoutError, no status; {CHECK_HISTORY}",
             None,
-            False,
             id="timeout",
         ),
         pytest.param(
-            httpx2.ConnectError("planted"),
-            "unconfirmed, ConnectionFailedError, no status",
-            None,
-            False,
-            id="connection",
-        ),
-        pytest.param(
             "<html>planted, not json</html>",
-            "unconfirmed, UnexpectedResponseError, status 201",
+            f"unconfirmed, UnexpectedResponseError, status 201, body is not JSON; {CHECK_HISTORY}",
             None,
-            False,
             id="unreadable",
         ),
         pytest.param(
             refusal(REFUSED_FIELD, 401),
-            "unconfirmed, Refused, no status",
+            f"unconfirmed, Refused, no status; {CHECK_HISTORY}",
             None,
-            False,
             id="401-resend",
         ),
     ],
@@ -395,7 +412,6 @@ def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa:
     reply: object,
     outcome: str,
     reason: str | None,
-    proven: bool,
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
 
@@ -410,9 +426,8 @@ def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa:
     assert ran.outcome(WITHDRAWAL_NAME) is not None
     assert ran.index_of(STEP_NAME) < ran.index_of(WITHDRAWAL_NAME)
     assert ran.code == 0
-    # Only Robinhood's refusal answers whether the deposit was made; any other failure
-    # leaves it unproven, so a pass keeps the tag in place.
-    assert (STEP_NAME not in ran.not_run) is proven
+    # A refusal doesn't count as run: the run sheet's $1 deposit entry says why.
+    assert STEP_NAME in ran.not_run
 
 
 def test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message(
@@ -425,7 +440,7 @@ def test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message(
         final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=FullLoginRequiredError()
     )
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert ran.outside[-1] == SETUP_MESSAGE
     assert ran.outcome(STEP_NAME) is None
     assert ran.outcome(XSP_NAME) is None
@@ -473,7 +488,7 @@ def test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent( 
     assert deposits(http) == []
     assert ran.deposit_calls == 0
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}transfers: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_nothing_sent(
@@ -489,7 +504,7 @@ def test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_n
     assert deposits(http) == []
     assert ran.deposit_calls == 0
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}transfers: ")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_linked_account_number_reads_the_number_in_an_account_url() -> None:
@@ -537,14 +552,15 @@ def test_usable_link_needs_exactly_one_linked_verified_link_with_a_url() -> None
     assert usable_link([bank(url=None)]) is None
 
 
-def test_steps_hold_the_deposit_row_once_then_the_withdrawal_then_the_xsp_buy() -> None:
+def test_steps_hold_the_deposit_row_once_then_the_withdrawal_and_the_internal_transfer() -> None:
     names = [step.name for step in STEPS]
 
     assert names.count(STEP_NAME) == 1
     row = STEPS[names.index(STEP_NAME)]
     assert (row.section, row.session) == (Section.TRANSFERS, Session.NONE)
     assert names.index("$1 withdrawal") == names.index(STEP_NAME) + 1
-    assert names.index(XSP_NAME) == names.index(STEP_NAME) + 2
+    assert names.index("$1 internal transfer") == names.index(STEP_NAME) + 2
+    assert names.index(XSP_NAME) == names.index(STEP_NAME) + 3
 
 
 def test_the_deposit_line_follows_the_product_line_and_comes_before_the_xsp_buys(
@@ -566,7 +582,7 @@ def test_input_that_isnt_a_terminal_stops_before_the_deposits_screen(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, terminal=False)
 
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
     assert "stopped at confirmation: input is not a terminal" in ran.outside
     assert ran.outcome(STEP_NAME) is None
     assert screen_blocks(ran.lines) == []
@@ -605,3 +621,38 @@ def test_no_planted_value_leaves_the_screen_or_the_reason_line(
             continue
         for value in (*ran.scenario.planted, FINAL_GATE_REASON):
             assert value not in line, (value, line)
+
+
+def test_a_deposit_that_never_connected_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        monkeypatch,
+        deposit_reply=httpx2.ConnectError("planted"),
+    )
+
+    assert ran.outcome(STEP_NAME) == "skipped, not sent, ConnectionFailedError, no status"
+    assert len(deposits(http)) == 1
+    assert STEP_NAME in ran.not_run
+
+
+def test_a_deposit_that_fails_before_its_approval_reads_not_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refused_before_any_request(*args: object, **kwargs: object) -> object:
+        raise ValueError("planted")
+
+    monkeypatch.setattr(Client, "deposit_funds_to_robinhood_account", refused_before_any_request)
+
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch)
+
+    assert ran.outcome(STEP_NAME) == "skipped, not sent, ValueError, no status"
+    assert deposits(http) == []

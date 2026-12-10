@@ -16,8 +16,8 @@ import pytest
 
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD, Gate
-from tests.integration.final_gate.output import Screen
-from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
+from tests.integration.final_gate.output import Ending, GateAccount, Screen
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, run
 from tests.integration.final_gate.selection import EVERY_SECTION
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
@@ -29,9 +29,9 @@ from tests.integration.final_gate.steps import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_QUOTE,
+    FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_READ_OUTCOMES,
-    FINAL_GATE_XSP_ID,
-    FINAL_GATE_XSP_SPREAD_ID,
+    FINAL_GATE_TRANSFER_ACCOUNTS,
     FinalGateFactory,
     FinalGateRun,
     FinalGateScenarioFactory,
@@ -66,6 +66,19 @@ pytestmark = pytest.mark.unit
 API = "https://api.robinhood.com"
 APPROVE_ALL = f"{APPROVAL_WORD}\n" * 40
 RESTED = "rested, cancel confirmed"
+XSP_RESTED = "rested (state confirmed), cancel confirmed"
+XSP_ORDERS = (
+    "XSP buy limit",
+    "XSP buy limit by contract",
+    "XSP buy limit with quantity 1.0",
+    "XSP stop-limit buy",
+)
+SPREADS = (
+    "XSP debit spread",
+    "SPX debit spread on the tick",
+    "SPX debit spread off the tick",
+    "SPX debit spread at $3.05",
+)
 FILLED = "filled"
 STOCK_STEPS = [
     step.name for step in STEPS if GATE_SECTIONS[step.section] is GateSection.STOCK_ORDERS
@@ -106,7 +119,7 @@ def test_a_chosen_section_whose_every_order_step_skipped_fails_the_run_with_its_
         assert f"{name}: {ran.outcome(name)}" in line, name
     assert "limit sell: skipped, no held position fits" in line
     assert not any(body for body in non_gets(http) if str(body.url) == f"{API}/orders/")
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_held_round_trip_counts_as_skipped(
@@ -151,7 +164,7 @@ def test_an_order_counts_as_open_from_its_approval_before_it_is_sent() -> None:
         seen.append(f"sent with {marked}")
         return httpx2.Response(201, json={})
 
-    screen = Screen("limit buy", "margin", "5QR42257", None, cancel_at_once=True)
+    screen = Screen("limit buy", GateAccount("5QR42257", "margin", {}), None, ending=Ending.AT_ONCE)
     with gate.armed(screen, on_approve=lambda: marked.append("limit buy")):
         gate.guard(handler)(request)
 
@@ -162,7 +175,7 @@ def test_a_declined_order_is_never_counted_open() -> None:
     gate = Gate(TerminalInput("no\n"), io.StringIO())
     marked: list[str] = []
     request = httpx2.Request("POST", f"{API}/orders/", json={"side": "buy"})
-    screen = Screen("limit buy", "margin", "5QR42257", None, cancel_at_once=True)
+    screen = Screen("limit buy", GateAccount("5QR42257", "margin", {}), None, ending=Ending.AT_ONCE)
 
     with (
         pytest.raises(Exception, match="declined"),
@@ -208,7 +221,7 @@ def test_a_resting_order_is_reread_before_its_cancel_and_a_fill_is_an_unfinished
 
     assert ran.outside[-len(lines) :] == lines
     assert not any(request.url.path.endswith("/cancel/") for request in non_gets(http))
-    assert ran.code == STOP_EXIT
+    assert ran.code == FAILED_EXIT
 
 
 def test_the_approve_all_run_takes_every_step_past_its_approval(
@@ -218,20 +231,17 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    # GIVEN a cash account (both round trips), a crypto account, a bank link, a product step,
-    # XSP legs whose spread prices off the tick too, a stored session whose broken token
-    # Robinhood answers 401, Robinhood's lists for the watchlist writes, and the official
-    # Crypto Trading API with a key file beside the stored session
+    # GIVEN the default margin account at options Level 3 (one day trade, so both round trips
+    # and the spreads run), a crypto account, a bank link, a product step, a stored session
+    # whose broken token Robinhood answers 401, Robinhood's lists for the watchlist writes,
+    # and the official Crypto Trading API with a key file beside the stored session
     WatchlistServer(http).install(monkeypatch)
     OfficialApi(http).install(monkeypatch)
     write_key_file(tmp_path)
     answer_refused_then(http, refresh=refresh_answer())
     scenario = final_gate_scenario(
-        accounts=with_gate(type="cash"),
-        option_quotes={
-            FINAL_GATE_XSP_ID: ("8.00", "8.20"),
-            FINAL_GATE_XSP_SPREAD_ID: ("1.00", "1.20"),
-        },
+        accounts=FINAL_GATE_TRANSFER_ACCOUNTS,
+        named_account=FINAL_GATE_GATE_NUMBER,
         crypto_account=True,
         crypto_quote=FINAL_GATE_CRYPTO_QUOTE,
         bank_links=[FINAL_GATE_BANK_LINK],
@@ -262,6 +272,7 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         PRODUCT_LINE: RESTED,
         "$1 deposit": "sent, account matches",
         "$1 withdrawal": "sent, account matches",
+        "$1 internal transfer": "sent, read back, state completed",
         "refresh after a real 401": "renewed after the 401, pair rotated, read answered",
         "watchlist create": (
             "created, reply Watchlist, fields id, display_name; owner matches profile: yes"
@@ -282,6 +293,8 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         },
         "crypto API cookies": "none set",
         "crypto API order states": "canceled 5; outside the five known: none",
+        **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
+        **dict.fromkeys(SPREADS, f"{XSP_RESTED}, price kept: yes"),
         **FINAL_GATE_READ_OUTCOMES,
     }
     for step in STEPS:

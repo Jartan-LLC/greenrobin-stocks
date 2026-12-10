@@ -17,7 +17,7 @@ import greenrobin_stocks
 from tests.conftest import HttpMock
 from tests.integration.final_gate.command import launch
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.run import STOP_EXIT
+from tests.integration.final_gate.run import FAILED_EXIT
 from tests.integration.final_gate.selection import (
     ORDER_SECTIONS,
     PASSED_TAG,
@@ -86,6 +86,11 @@ def test_every_entry_of_the_package_is_in_the_table() -> None:
         ),
         pytest.param("tests/integration/final_gate/run.py", ORDER_SECTIONS, id="the-gate"),
         pytest.param("tests/integration/conftest.py", ORDER_SECTIONS, id="the-gate-conftest"),
+        pytest.param(
+            "tests/integration/cases/crypto_trading_api.py",
+            {API},
+            id="the-cases-the-api-section-loads-keys-with",
+        ),
         pytest.param("tests/integration/gate_products/x.py", {GateSection.PRODUCTS}, id="products"),
         pytest.param("docs/index.md", NO_SECTION, id="docs"),
         pytest.param("uv.lock", NO_SECTION, id="lock"),
@@ -108,11 +113,12 @@ def test_an_order_or_documents_path_leaves_the_refresh_check_out(path: str) -> N
     assert GateSection.SESSION not in choose([path], dependencies_changed=False)
 
 
+@pytest.mark.parametrize("path", ["pyproject.toml", "uv.lock"])
 @pytest.mark.parametrize(("changed", "sections"), [(True, ORDER_SECTIONS), (False, NO_SECTION)])
-def test_pyproject_reaches_every_section_only_with_its_dependencies_changed(
-    changed: bool, sections: set[GateSection]
+def test_pyproject_and_the_lock_reach_every_section_only_with_the_dependencies_changed(
+    path: str, changed: bool, sections: set[GateSection]
 ) -> None:
-    assert set(choose(["pyproject.toml"], dependencies_changed=changed)) == sections
+    assert set(choose([path], dependencies_changed=changed)) == sections
 
 
 def test_each_section_lists_the_paths_that_reach_it_in_order() -> None:
@@ -146,8 +152,14 @@ class Repository:
                 *arguments,
             ],
             cwd=self.root,
-            # The machine's global and system config could add hooks or signing to each commit.
-            env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"},
+            # GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE, which git hooks and `git rebase --exec`
+            # set, would send every call to that repository instead of cwd's. The machine's
+            # global and system config could add hooks or signing to each commit.
+            env={
+                **environ_without_git(),
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_CONFIG_NOSYSTEM": "1",
+            },
             capture_output=True,
             text=True,
             check=True,
@@ -176,11 +188,55 @@ class Repository:
         return self.git("rev-parse", "HEAD").strip()
 
 
+def environ_without_git() -> dict[str, str]:
+    """The environment with none of the caller's ``GIT_*`` variables."""
+    return {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+
+
 @pytest.fixture
 def repository(tmp_path: Path) -> Repository:
     found = Repository(tmp_path)
     found.commit(f"{SRC}/_banking/a.py", "pyproject.toml")
     return found
+
+
+def refs_and_config(root: Path) -> tuple[str, str]:
+    """A repository's refs and its config, read with no ``GIT_*`` variable of the caller's."""
+    env = environ_without_git()
+    refs = subprocess.run(  # noqa: S603 -- git with the test's fixed arguments
+        ["git", "-C", str(root), "for-each-ref"],  # noqa: S607 -- the machine's git
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return refs, (root / ".git" / "config").read_text(encoding="utf-8")
+
+
+def test_the_helpers_git_works_in_its_own_repository_whatever_git_dir_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN a decoy repository with one commit, and the variables git hooks and
+    # `git rebase --exec` set pointing at it
+    (tmp_path / "decoy").mkdir()
+    (tmp_path / "own").mkdir()
+    decoy = Repository(tmp_path / "decoy")
+    decoy.commit("decoy.txt")
+    before = refs_and_config(decoy.root)
+    monkeypatch.setenv("GIT_DIR", str(decoy.root / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(decoy.root))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(decoy.root / ".git" / "index"))
+
+    # WHEN a repository of the test's own is made, committed to and tagged
+    own = Repository(tmp_path / "own")
+    head = own.commit(f"{SRC}/_banking/a.py")
+    own.git("tag", PASSED_TAG)
+
+    # THEN the decoy gained no commit, tag or config change, and the test's own did
+    assert refs_and_config(decoy.root) == before
+    refs, _ = refs_and_config(own.root)
+    assert f"{head} commit\trefs/heads/" in refs
+    assert f"{head} commit\trefs/tags/{PASSED_TAG}" in refs
 
 
 def test_the_base_is_the_passing_tag(repository: Repository) -> None:
@@ -259,6 +315,59 @@ def test_pyproject_reaches_every_section_only_when_its_dependencies_changed(
     repository.commit("pyproject.toml", text=before)
     repository.git("tag", PASSED_TAG)
     repository.commit("pyproject.toml", text=after)
+
+    assert set(read_selection((), repository.runner()).chosen) == sections
+
+
+def lock(*, httpx2: str = "2.16.2", h11: str = "0.16.0", ruff: str = "0.15.0") -> str:
+    """A ``uv.lock`` whose package needs httpx2, which needs h11, and whose dev group has ruff."""
+    return f"""version = 1
+
+[[package]]
+name = "greenrobin-stocks"
+source = {{ editable = "." }}
+dependencies = [{{ name = "httpx2", extra = ["ws"] }}]
+
+[package.dev-dependencies]
+dev = [{{ name = "ruff" }}]
+
+[[package]]
+name = "httpx2"
+version = "{httpx2}"
+dependencies = [{{ name = "idna" }}]
+
+[package.optional-dependencies]
+ws = [{{ name = "h11" }}]
+
+[[package]]
+name = "idna"
+version = "3.10"
+
+[[package]]
+name = "h11"
+version = "{h11}"
+
+[[package]]
+name = "ruff"
+version = "{ruff}"
+"""
+
+
+@pytest.mark.parametrize(
+    ("after", "sections"),
+    [
+        pytest.param(lock(httpx2="2.17.0"), ORDER_SECTIONS, id="a-dependency"),
+        pytest.param(lock(h11="0.16.1"), ORDER_SECTIONS, id="a-dependency-of-an-extra"),
+        pytest.param(lock(ruff="0.15.1"), NO_SECTION, id="a-dev-tool"),
+        pytest.param("not toml [", ORDER_SECTIONS, id="unreadable"),
+    ],
+)
+def test_the_lock_reaches_every_section_only_when_a_runtime_version_changed(
+    repository: Repository, after: str, sections: set[GateSection]
+) -> None:
+    repository.commit("uv.lock", text=lock())
+    repository.git("tag", PASSED_TAG)
+    repository.commit("uv.lock", text=after)
 
     assert set(read_selection((), repository.runner()).chosen) == sections
 
@@ -407,7 +516,7 @@ def test_launch_moves_the_tag_only_after_a_run_that_exits_zero(
         assert ran.code == 0
         assert ran.outside[-1] == f"{PASSED_TAG} moved to {ScriptedGit.HEAD[:12]}"
     else:
-        assert ran.code == STOP_EXIT
+        assert ran.code == FAILED_EXIT
 
 
 ROUND_TRIPS = ("penny round trip", "fractional round trip")
@@ -467,7 +576,7 @@ def test_a_pass_after_the_xsp_buy_limits_rejection_keeps_the_tag(
     assert ran.outcome("XSP buy limit") == "rejected, RequestRefusedError, status 403"
     assert not any(call[0] == "tag" for call in git.calls)
     # The rejection ends the section, so the XSP steps after it never ran.
-    later_xsp_steps = [step.name for step in STEPS if step.section is Section.XSP][1:]
+    later_xsp_steps = [step.name for step in STEPS if step.section is Section.INDEX_OPTIONS][1:]
     assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {', '.join(later_xsp_steps)}"
 
 
