@@ -11,7 +11,7 @@ import logging
 import pytest
 
 from greenrobin_stocks import Client, CryptoApiKeysMissingError
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
@@ -134,6 +134,23 @@ class _EqualToAll(str):
 def test_signing_checks_a_str_subclass_method_on_its_text_not_its_own_equality(client: Client):
     with pytest.raises(ValueError, match=r"^method must be 'GET' or 'POST', in capitals$"):
         keyed(client).sign_crypto_api_request(_EqualToAll("PATCH"), KNOWN_PATH)
+
+
+class _OtherBytes(str):
+    """A ``str`` whose own ``encode`` gives other bytes than its text."""
+
+    __slots__ = ()
+
+    def encode(self, encoding: str = "utf-8", errors: str = "strict") -> bytes:
+        return b"other"
+
+
+def test_signing_encodes_a_str_subclass_body_from_its_text_not_its_own_encode(client: Client):
+    keyed(client)
+
+    signed = client.sign_crypto_api_request("POST", KNOWN_PATH, body=_OtherBytes('{"a": 1}'))
+
+    assert signed == client.sign_crypto_api_request("POST", KNOWN_PATH, body=b'{"a": 1}')
 
 
 @pytest.mark.parametrize(

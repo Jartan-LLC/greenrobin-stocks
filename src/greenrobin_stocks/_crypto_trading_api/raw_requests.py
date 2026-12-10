@@ -94,8 +94,8 @@ class SyncMethods(SyncCore):
 
         - every value in it: pass amounts and prices as strings, such as ``"0.0001"``, as the
           official API's order bodies carry them;
-        - a ``client_order_id``, a UUID you keep, to find the order after a failure, which carries
-          none;
+        - a ``client_order_id``, a UUID you keep: a failure carries no order id, so this is how
+          you find the order after it;
         - the ``account_number`` v2's placement takes in its query, which
           ``get_crypto_api_account().account_number`` gives;
         - v2's routing and cost: a v2 order goes to partner exchanges and pays the fee of the
@@ -122,7 +122,10 @@ class SyncMethods(SyncCore):
             json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
                 body can't be sent. A mapping must be a ``dict`` and a sequence a ``list`` or a
                 ``tuple``, nested values included: another kind, such as a ``deque`` or ``bytes``,
-                raises ``TypeError`` before anything is sent.
+                raises ``TypeError`` before anything is sent. Pass ``str`` keys: an ``int``,
+                ``float``, ``bool`` or ``None`` key is sent as its JSON text, so ``{1: "x"}`` goes
+                out as ``{"1": "x"}``, and a key of another kind raises ``TypeError`` before
+                anything is sent.
 
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
@@ -182,7 +185,9 @@ class SyncMethods(SyncCore):
         Args:
             method: ``"GET"`` or ``"POST"``, in capitals.
             path: The path with its query, as the request sends it; the rules are
-                ``get_crypto_api_raw``'s.
+                ``get_crypto_api_raw``'s. They allow no ``%`` before the ``?``, so a built request
+                whose route holds a percent-encoded character raises ``ValueError``; no official
+                route holds one.
             body: The exact body bytes the request sends; a ``str`` is taken as its UTF-8 bytes, and
                 ``b""``, the default, means no body.
 
@@ -259,8 +264,8 @@ class AsyncMethods(AsyncCore):
 
         - every value in it: pass amounts and prices as strings, such as ``"0.0001"``, as the
           official API's order bodies carry them;
-        - a ``client_order_id``, a UUID you keep, to find the order after a failure, which carries
-          none;
+        - a ``client_order_id``, a UUID you keep: a failure carries no order id, so this is how
+          you find the order after it;
         - the ``account_number`` v2's placement takes in its query, which
           ``get_crypto_api_account().account_number`` gives;
         - v2's routing and cost: a v2 order goes to partner exchanges and pays the fee of the
@@ -287,7 +292,10 @@ class AsyncMethods(AsyncCore):
             json: The body, sent as JSON; ``None``, the default, sends no body, so a JSON ``null``
                 body can't be sent. A mapping must be a ``dict`` and a sequence a ``list`` or a
                 ``tuple``, nested values included: another kind, such as a ``deque`` or ``bytes``,
-                raises ``TypeError`` before anything is sent.
+                raises ``TypeError`` before anything is sent. Pass ``str`` keys: an ``int``,
+                ``float``, ``bool`` or ``None`` key is sent as its JSON text, so ``{1: "x"}`` goes
+                out as ``{"1": "x"}``, and a key of another kind raises ``TypeError`` before
+                anything is sent.
 
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
@@ -347,7 +355,9 @@ class AsyncMethods(AsyncCore):
         Args:
             method: ``"GET"`` or ``"POST"``, in capitals.
             path: The path with its query, as the request sends it; the rules are
-                ``get_crypto_api_raw``'s.
+                ``get_crypto_api_raw``'s. They allow no ``%`` before the ``?``, so a built request
+                whose route holds a percent-encoded character raises ``ValueError``; no official
+                route holds one.
             body: The exact body bytes the request sends; a ``str`` is taken as its UTF-8 bytes, and
                 ``b""``, the default, means no body.
 

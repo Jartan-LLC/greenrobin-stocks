@@ -23,7 +23,7 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._request import install_session_hook
 from tests.banking.transfers.support import cancel_once_sent
 from tests.conftest import HttpMock

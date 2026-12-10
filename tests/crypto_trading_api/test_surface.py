@@ -35,7 +35,10 @@ EXPORTS = {
     "CryptoApiKeysRefusedError": RequestRefusedError,
 }
 # Package-private, for the reads and orders.
-ROUTINES = ("OFFICIAL_HOST", "signed_request", "signed_pages")
+ROUTINES = {
+    "signed": ("signed_request", "signed_pages"),
+    "routes": ("OFFICIAL_HOST", "checked_path", "checked_url"),
+}
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 PATH = str | os.PathLike[str] | None
 
@@ -153,14 +156,16 @@ def test_the_refused_error_takes_a_detail_in_place_of_its_own():
 
 
 def test_the_official_api_routines_are_in_no_all():
-    signed = importlib.import_module(f"{_crypto_trading_api.__name__}.signed")
+    routes = importlib.import_module(f"{_crypto_trading_api.__name__}.routes")
 
-    assert signed.OFFICIAL_HOST == "https://trading.robinhood.com"
-    for name in ROUTINES:
-        assert hasattr(signed, name)
-        assert name not in greenrobin_stocks.__all__
-        assert name not in _crypto_trading_api.__all__
-        assert name not in getattr(signed, "__all__", ())
+    assert routes.OFFICIAL_HOST == "https://trading.robinhood.com"
+    for module_name, names in ROUTINES.items():
+        module = importlib.import_module(f"{_crypto_trading_api.__name__}.{module_name}")
+        for name in names:
+            assert hasattr(module, name)
+            assert name not in greenrobin_stocks.__all__
+            assert name not in _crypto_trading_api.__all__
+            assert name not in getattr(module, "__all__", ())
 
 
 # No 3.4.16 inventory name at module level under the slot

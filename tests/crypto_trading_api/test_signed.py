@@ -21,7 +21,7 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._request import JSONValue, install_session_hook
 from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.values import Method

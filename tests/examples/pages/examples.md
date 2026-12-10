@@ -232,6 +232,8 @@ A paged answer comes back one page at a time: pass the path and query of its `ne
 the next page.
 
 ```python
+from collections.abc import Mapping
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from greenrobin_stocks import Client
@@ -240,15 +242,19 @@ with Client() as rh:
     rh.load_crypto_api_keys()
     path = "/api/v2/crypto/trading/trading_pairs/"
     while path:
-        page = rh.get_crypto_api_raw(path)
+        # The method returns any JSON; you know this endpoint answers an object.
+        page = cast("Mapping[str, Any]", rh.get_crypto_api_raw(path))
         for pair in page["results"]:
             print(pair["symbol"], pair["status"])
-        link = urlsplit(page["next"]) if page["next"] else None
+        next_url: str | None = page["next"]
+        link = urlsplit(next_url) if next_url else None
         path = f"{link.path}?{link.query}" if link else ""
 ```
 
 ```python
 import asyncio
+from collections.abc import Mapping
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from greenrobin_stocks import AsyncClient
@@ -259,10 +265,12 @@ async def main() -> None:
         await rh.load_crypto_api_keys()
         path = "/api/v2/crypto/trading/trading_pairs/"
         while path:
-            page = await rh.get_crypto_api_raw(path)
+            # The method returns any JSON; you know this endpoint answers an object.
+            page = cast("Mapping[str, Any]", await rh.get_crypto_api_raw(path))
             for pair in page["results"]:
                 print(pair["symbol"], pair["status"])
-            link = urlsplit(page["next"]) if page["next"] else None
+            next_url: str | None = page["next"]
+            link = urlsplit(next_url) if next_url else None
             path = f"{link.path}?{link.query}" if link else ""
 
 

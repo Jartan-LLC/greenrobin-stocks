@@ -15,7 +15,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client, CryptoApiKeysRefusedError
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, clients_in
 from tests.harness import FakeClock, build_client

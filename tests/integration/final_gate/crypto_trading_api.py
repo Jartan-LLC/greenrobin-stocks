@@ -114,7 +114,7 @@ RAW_TIME_IN_FORCE: Final = "gtc"
 API_ACCOUNT_LABEL: Final = "API"
 """The label every screen and reason line shows the official API account's number as, once read."""
 NO_API_ACCOUNT_NUMBER: Final = "crypto API account number not read"
-NO_ORDER_ID: Final = "answer holds no order id"
+NO_ORDER_ID: Final = "answer holds no usable order id"
 OTHER_CLIENT_ORDER_ID: Final = "answer doesn't name the client order id sent"
 
 # As the run waits for its own cancels.
@@ -344,7 +344,7 @@ class CryptoTradingApiSection:
         smallest, quote, increment = self._market()
         price = self._far(PriceSide.BELOW, quote, increment)
         most = most_limit(price, smallest)
-        self._read_account_covering(most)
+        self._read_and_mask_account_covering(most)
         placed = self._place(
             step,
             most,
@@ -372,7 +372,7 @@ class CryptoTradingApiSection:
         if refusal is not None:
             self._run.skip(refusal)
         most = most_limit(price, smallest)
-        self._read_account_covering(most)
+        self._read_and_mask_account_covering(most)
         placed = self._place(
             step,
             most,
@@ -387,9 +387,7 @@ class CryptoTradingApiSection:
             self._run.ledger.still_open.remove(step.name)
             return Outcome("accepted, answered with the first order")
         self._check_open(step, placed)
-        return Outcome(
-            f"accepted as a second order; {self._cancelled(step, step, self._id(placed))}"
-        )
+        return Outcome(f"accepted as a second order; {self._cancelled(step, self._id(placed))}")
 
     def _state_filter(self, step: Step) -> Outcome:
         first = self._first()
@@ -409,7 +407,7 @@ class CryptoTradingApiSection:
 
     def _cancel_resting(self, step: Step) -> Outcome:
         first = self._first()
-        outcome = self._cancelled(step, CRYPTO_API_LIMIT_BUY, self._id(first))
+        outcome = self._cancelled(step, self._id(first), opened=CRYPTO_API_LIMIT_BUY)
         self._resting = None
         return Outcome(outcome)
 
@@ -419,7 +417,7 @@ class CryptoTradingApiSection:
         stop = self._far(PriceSide.ABOVE, quote, increment)
         # Triggered, a stop-loss buy is a market buy: no price caps it, so the screen shows no
         # most, and the buying power is checked at the stop.
-        self._read_account_covering(most_limit(stop, smallest))
+        self._read_and_mask_account_covering(most_limit(stop, smallest))
         placed = self._place(
             step,
             None,
@@ -433,7 +431,7 @@ class CryptoTradingApiSection:
         self._check_open(step, placed)
         config = placed.stop_loss_order_config
         answered = None if config is None else config.time_in_force
-        shape = self._cancel(step, step, self._id(placed))
+        shape = self._cancel(step, self._id(placed))
         return Outcome(
             f"rested, cancel confirmed, reply {shape}; time in force answered: {answered or 'none'}"
         )
@@ -443,7 +441,7 @@ class CryptoTradingApiSection:
         smallest, quote, increment = self._market()
         price = self._far(PriceSide.BELOW, quote, increment)
         most = most_limit(price, smallest)
-        number = self._read_account_covering(most).account_number
+        number = self._read_and_mask_account_covering(most).account_number
         if not number:
             self._run.skip(NO_API_ACCOUNT_NUMBER)
         client_order_id = str(uuid.uuid4())
@@ -478,7 +476,6 @@ class CryptoTradingApiSection:
         seen = self._read_or_stop_before_cancel(step, order_id, order.state)
         shape = self._cancel_and_read_back(
             step,
-            step,
             order_id,
             lambda: self._client.post_crypto_api_raw(f"{V2_ORDERS_PATH}{order_id}/cancel/"),
         )
@@ -510,9 +507,7 @@ class CryptoTradingApiSection:
         else:
             found = before.state or "no state"
             if found in _ENDED:
-                self._stop_on_state(
-                    step, step, before, "; ".join([*seen, f"{found} before its cancel"])
-                )
+                self._stop_on_state(step, before, "; ".join([*seen, f"{found} before its cancel"]))
             if found != _OPEN:
                 seen.append(f"{found} before its cancel")
         return seen
@@ -585,10 +580,11 @@ class CryptoTradingApiSection:
             self._run.skip(refusal)
         return price
 
-    def _read_account_covering(self, most: Decimal) -> CryptoApiAccount:
-        """Read the official API account; skip the step unless its buying power covers ``most``.
+    def _read_and_mask_account_covering(self, most: Decimal) -> CryptoApiAccount:
+        """Read and mask the official API account; skip unless its buying power covers ``most``.
 
-        Once read, the account's number shows as ``{API}`` on every later screen and reason line.
+        Once read, the account's number shows as ``{API}`` on every later screen and reason line,
+        the raw step's screen included, whose path holds it.
         """
         account = self._run.skip_unless_read(
             self._client.get_crypto_api_account, "crypto API account"
@@ -651,13 +647,14 @@ class CryptoTradingApiSection:
     def _check_open(self, step: Step, order: CryptoApiOrder) -> None:
         state = order.state or "no state"
         if state != _OPEN:
-            self._stop_on_state(step, step, order, f"{state} when placed")
+            self._stop_on_state(step, order, f"{state} when placed")
 
     def _stop_on_state(
-        self, step: Step, opened: Step, order: CryptoApiOrder, cause: str
+        self, step: Step, order: CryptoApiOrder, cause: str, *, opened: Step | None = None
     ) -> NoReturn:
-        """Stop the run at ``step``; ``order``, the one ``opened`` placed, is a round trip
-        unfinished once it bought any, and off the still-open list once it ended."""
+        """Stop the run at ``step``; ``order``, the one ``opened`` (``step`` unless given) placed,
+        is a round trip unfinished once it bought any, and off the still-open list once it ended."""
+        opened = step if opened is None else opened
         state = order.state
         # An order cancelled or failed may have filled in part first: what filled was bought.
         filled = order.filled_asset_quantity
@@ -676,12 +673,13 @@ class CryptoTradingApiSection:
         # The library refuses an answer without an id, so a placed order has one.
         return cast("str", order.id)
 
-    def _cancelled(self, step: Step, opened: Step, order_id: str) -> str:
-        shape = self._cancel(step, opened, order_id)
+    def _cancelled(self, step: Step, order_id: str, *, opened: Step | None = None) -> str:
+        shape = self._cancel(step, order_id, opened=opened)
         return f"cancelled, reply {shape}; read back {_CANCELLED}"
 
-    def _cancel(self, step: Step, opened: Step, order_id: str) -> str:
-        """Cancel the order ``opened`` placed once a read finds it open; name the cancel's reply.
+    def _cancel(self, step: Step, order_id: str, *, opened: Step | None = None) -> str:
+        """Cancel the order ``opened`` (``step`` unless given) placed once a read finds it open;
+        name the cancel's reply.
 
         An order found in another state, or a failed read, stops the run at ``step``: ``opened``
         stays listed open, or as a round trip unfinished once it bought, and off the list once it
@@ -690,15 +688,16 @@ class CryptoTradingApiSection:
         before = self._read(step, order_id)
         state = before.state or "no state"
         if state != _OPEN:
-            self._stop_on_state(step, opened, before, f"{state} before its cancel")
+            self._stop_on_state(step, before, f"{state} before its cancel", opened=opened)
         return self._cancel_and_read_back(
-            step, opened, order_id, lambda: self._client.cancel_crypto_api_order(order_id)
+            step, order_id, lambda: self._client.cancel_crypto_api_order(order_id), opened=opened
         )
 
     def _cancel_and_read_back(
-        self, step: Step, opened: Step, order_id: str, send: Callable[[], object]
+        self, step: Step, order_id: str, send: Callable[[], object], *, opened: Step | None = None
     ) -> str:
-        """Cancel the order ``opened`` placed through ``send``, wait for it to read back cancelled.
+        """Cancel the order ``opened`` (``step`` unless given) placed through ``send``, and wait
+        for it to read back cancelled.
 
         A failure stops the run at ``step``, ``opened`` still listed open, or as a round trip
         unfinished once it bought.
@@ -706,6 +705,7 @@ class CryptoTradingApiSection:
         Returns:
             The cancel's reply, named by :func:`reply_shape`.
         """
+        opened = step if opened is None else opened
         replies: list[httpx2.Response] = []
 
         def cancel() -> None:
@@ -723,10 +723,10 @@ class CryptoTradingApiSection:
             order = self._read(step, order_id)
         state = order.state or "no state"
         if state != _CANCELLED:
-            self._stop_on_state(step, opened, order, f"{state} after its cancel")
+            self._stop_on_state(step, order, f"{state} after its cancel", opened=opened)
         filled = order.filled_asset_quantity
         if filled is not None and filled > 0:
-            self._stop_on_state(step, opened, order, f"{_CANCELLED} after a partial fill")
+            self._stop_on_state(step, order, f"{_CANCELLED} after a partial fill", opened=opened)
         self._run.ledger.still_open.remove(opened.name)
         return shape
 

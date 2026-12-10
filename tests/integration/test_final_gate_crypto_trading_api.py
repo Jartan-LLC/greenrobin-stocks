@@ -31,7 +31,7 @@ from greenrobin_stocks._crypto_trading_api.reads import (
     BEST_BID_ASK_PATH,
     TRADING_PAIRS_PATH,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
 from tests.harness import FakeClock, build_client
@@ -1691,7 +1691,7 @@ def test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open(
     ran = run_section()
 
     assert ran.outside[-2:] == [
-        f"stopped at {RAW}: may have been placed, answer holds no order id{named(ran)}",
+        f"stopped at {RAW}: may have been placed, answer holds no usable order id{named(ran)}",
         f"still open: {RAW}",
     ]
     assert raw_cancels(ran, api) == []

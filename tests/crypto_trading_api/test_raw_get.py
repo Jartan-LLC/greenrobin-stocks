@@ -15,7 +15,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (

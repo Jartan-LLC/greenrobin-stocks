@@ -612,20 +612,22 @@ only when no order of the run is still open and every round trip is sold back.
     read before its cancel failed or found another state, reads `<state> when placed`, `<state>
     before its cancel` or `not read before its cancel, <exception type>, status <n>` in place of
     `rested`, those that apply joined by semicolons. A refusal, any 4xx but a 408 or 409, prints its
-    reason line and leaves the step's question open, so the passing tag stays where it is. A 408 or
-    409, a 5xx, a timeout, a broken connection, or an answer that isn't JSON prints the `rejected`
-    line and the reason line, when Robinhood answered, then stops the run with `stopped at crypto
-    API raw v2 limit buy: may have been placed, <exception type>, status <n>`; an answer with no
-    order id, or with one that isn't a UUID, stops it with `may have been placed, answer holds no
-    order id`, and one naming another client order id, or none, with `may have been placed, answer
-    doesn't name the client order id sent`, before any read or cancel; the read before its cancel finding it cancelled, failed or filled stops it with
-    `<state> before its cancel`, after `<state> when placed` and a semicolon when v2 answered
-    another state; and a failed cancel or read-back, an order read back filled, or one still open
-    after a minute stops it as the crypto API cancel's does. Every stop of this step ends `, client
-    order id <id>`, the id the gate sent in the order's body, which names the order even when no
-    exchange id came back. Each stop leaves `still open: crypto API raw v2 limit buy`, or, once it
-    bought, `round trip unfinished: crypto API raw v2 limit buy`, or nothing once Robinhood ended
-    it with nothing filled.
+    reason line and leaves the step's question open, so the passing tag stays where it is. Every
+    stop of this step ends `, client order id <id>`, the id the gate sent in the order's body, which
+    names the order even when no exchange id came back. Each stop leaves `still open: crypto API raw
+    v2 limit buy`, or, once it bought, `round trip unfinished: crypto API raw v2 limit buy`, or
+    nothing once Robinhood ended it with nothing filled. The step stops the run:
+    - after a 408 or 409, a 5xx, a timeout, a broken connection, or an answer that isn't JSON:
+      the `rejected` line and the reason line, when Robinhood answered, then `stopped at crypto API
+      raw v2 limit buy: may have been placed, <exception type>, status <n>`;
+    - on an answer with no order id, or with one that isn't a UUID, before any read or cancel:
+      `may have been placed, answer holds no usable order id`;
+    - on an answer naming another client order id, or none, before any read or cancel: `may have
+      been placed, answer doesn't name the client order id sent`;
+    - when the read before its cancel finds it cancelled, failed or filled: `<state> before its
+      cancel`, after `<state> when placed` and a semicolon when v2 answered another state;
+    - on a failed cancel or read-back, an order read back filled, or one still open after a minute:
+      as the crypto API cancel's stops do.
 - crypto API cookies — the cookies the client's jar gained during the section, whose every
   request went to `trading.robinhood.com`.
   - Purpose: whether `trading.robinhood.com` sets a cookie that the app session's requests to

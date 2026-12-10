@@ -10,18 +10,15 @@ request a caller sends, at the client's clock, sending nothing; ``signed_post_no
 sends a POST that notes a failure Robinhood may have acted on.
 
 Each entry point takes ``path`` as ``object``: the raw methods pass a caller's value through as
-given, so ``_checked_path``'s runtime ``TypeError`` is the guard pyright can't be, and the type
-says so.
+given, so ``checked_path``'s runtime ``TypeError`` is the guard pyright can't be, and the type
+says so. ``routes`` holds the host and the path rules.
 
 Package-private: in no ``__all__``.
 """
 
 import base64
-import string
 from collections.abc import Mapping
-from typing import NewType, TypeVar
-
-import httpx2
+from typing import TypeVar
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto_trading_api.errors import (
@@ -29,6 +26,7 @@ from greenrobin_stocks._crypto_trading_api.errors import (
     CryptoApiKeysRefusedError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoApiKeys, CryptoTradingApiState
+from greenrobin_stocks._crypto_trading_api.routes import CheckedUrl, checked_path, checked_url
 from greenrobin_stocks._request import (
     JSONValue,
     RequestRefusedError,
@@ -37,80 +35,13 @@ from greenrobin_stocks._request import (
     paginate,
 )
 from greenrobin_stocks._request.entries import Answer, exchange, noting_outcome
-from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from greenrobin_stocks._request.values import Method, QueryParams
 
 _T = TypeVar("_T")
 
-OFFICIAL_HOST = f"https://{SIGNED_PAGE_HOST}"
-
-# Without its leading slash a path would join onto the host name, sending the keys elsewhere.
-_PATH_PREFIX = "/api/"
 _UNAUTHORIZED = 401
 # The only verbs Robinhood's spec uses.
 _SIGNED_METHODS = ("GET", "POST")
-# The only characters a route may hold, before its query. With no '%' among them, no encoding
-# reaches a server that may decode it into a separator, a path parameter or a '.' segment.
-_ROUTE_CHARACTERS = frozenset(string.ascii_letters + string.digits + "-._~/")
-
-# A URL on OFFICIAL_HOST whose path passed _checked_path. Only _checked_url makes one, so pyright
-# refuses a URL that skipped the check where a signed send takes it: the check is what keeps the
-# keys on the official host.
-_CheckedUrl = NewType("_CheckedUrl", str)
-
-
-def _checked_path(path: object) -> str:
-    r"""Return ``path`` once it is an official API path that stays under ``/api/`` when sent.
-
-    The rules, in order: a ``str``; starting ``/api/``; visible ASCII with no ``#``; holding
-    only ASCII letters, digits, ``-``, ``.``, ``_``, ``~`` and ``/`` before its ``?``, so no
-    percent-encoding there; no ``.`` or ``..`` segment before its ``?``; and still starting
-    ``/api/`` once httpx2 builds it on ``OFFICIAL_HOST``. No message holds the path: its query
-    may hold an account number. The rules run on a plain ``str`` copy of ``path``, which is what
-    is returned, so callers send that copy and a subclass's own methods take no part.
-
-    Raises:
-        TypeError: ``path`` isn't a ``str``.
-        ValueError: ``path`` breaks another rule.
-    """
-    if not isinstance(path, str):
-        msg = f"path must be a str, not {type(path).__name__}"
-        raise TypeError(msg)
-    # A plain copy: a subclass's own methods could show the checks other text than is sent.
-    path = str.__str__(path)
-    if not path.startswith(_PATH_PREFIX):
-        msg = "path must be the official API's path, starting /api/"
-        raise ValueError(msg)
-    if not all("!" <= char <= "~" and char != "#" for char in path):
-        msg = "path must be visible ASCII with no '#'"
-        raise ValueError(msg)
-    route = path.partition("?")[0]
-    if not _ROUTE_CHARACTERS.issuperset(route):
-        msg = "path must hold only ASCII letters, digits, '-', '.', '_', '~' and '/' before its '?'"
-        raise ValueError(msg)
-    if any(segment in {".", ".."} for segment in route.split("/")):
-        msg = "path must have no '.' or '..' segment"
-        raise ValueError(msg)
-    # The rules above are what httpx2 normalizes today; this catches one a later httpx2 adds.
-    try:
-        built = httpx2.URL(OFFICIAL_HOST + path).raw_path
-    except httpx2.InvalidURL:
-        msg = "path can't be built into a URL"
-        raise ValueError(msg) from None
-    if not built.startswith(_PATH_PREFIX.encode("ascii")):
-        msg = "path must still start /api/ once normalized"
-        raise ValueError(msg)
-    return path
-
-
-def _checked_url(path: object) -> _CheckedUrl:
-    """Return ``OFFICIAL_HOST`` plus ``path``, once ``_checked_path`` passes ``path``.
-
-    Raises:
-        TypeError: As ``_checked_path`` raises it.
-        ValueError: As ``_checked_path`` raises it.
-    """
-    return _CheckedUrl(OFFICIAL_HOST + _checked_path(path))
 
 
 def _signer(state: ClientState) -> Signer:
@@ -140,21 +71,22 @@ def sign_caller_request(
     Raises:
         TypeError: ``path`` or ``method`` isn't a ``str``, or ``body`` is neither ``bytes`` nor
             ``str``.
-        ValueError: ``path`` breaks a rule of ``_checked_path``, or ``method`` is neither ``"GET"``
+        ValueError: ``path`` breaks a rule of ``checked_path``, or ``method`` is neither ``"GET"``
             nor ``"POST"``.
         CryptoApiKeysMissingError: The client holds no keys.
     """
-    checked = _checked_path(path)
+    checked = checked_path(path)
     if not isinstance(method, str):
         msg = f"method must be a str, not {type(method).__name__}"
         raise TypeError(msg)
-    # A plain copy, as _checked_path takes of the path: a subclass's own equality can't pass it.
+    # A plain copy, as checked_path takes of the path: a subclass's own equality can't pass it.
     verb = str.__str__(method)
     if verb not in _SIGNED_METHODS:
         msg = "method must be 'GET' or 'POST', in capitals"
         raise ValueError(msg)
     if isinstance(body, str):
-        content = body.encode("utf-8")
+        # str's own encode, as for the path: a subclass's could sign other bytes than its text.
+        content = str.encode(body, "utf-8")
     elif isinstance(body, bytes):
         content = body
     else:
@@ -226,7 +158,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
-        ValueError: ``path`` breaks a rule of ``_checked_path``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299.
@@ -235,7 +167,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
-    url = _checked_url(path)
+    url = checked_url(path)
     return (
         yield from _signed_send(
             state, method, url, params=params, json=json, plain_text_ok=plain_text_ok
@@ -246,7 +178,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
 def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it built
     state: ClientState,
     method: Method,
-    url: _CheckedUrl,
+    url: CheckedUrl,
     *,
     params: QueryParams | None,
     json: JSONValue | None,
@@ -257,7 +189,7 @@ def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it b
     Args:
         state: The client's state.
         method: The HTTP method.
-        url: The URL ``_checked_url`` built.
+        url: The URL ``checked_url`` built.
         params: As ``signed_exchange`` takes it.
         json: As ``signed_exchange`` takes it.
         plain_text_ok: As ``signed_exchange`` takes it.
@@ -289,7 +221,7 @@ def signed_request(
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
-        ValueError: ``path`` breaks a rule of ``_checked_path``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299.
@@ -320,7 +252,7 @@ def signed_pages(
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
-        ValueError: ``path`` breaks a rule of ``_checked_path``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered a page 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299, for any page.
@@ -328,7 +260,7 @@ def signed_pages(
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """
-    url = _checked_url(path)
+    url = checked_url(path)
     signer = _signer(state)
     pages = paginate(state, url, params=params, hooked=False, signer=signer)
     return (yield from _keys_checked(pages))
@@ -344,12 +276,12 @@ def signed_post_noting_outcome(
 
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
-        ValueError: ``path`` breaks a rule of ``_checked_path``; nothing is sent.
+        ValueError: ``path`` breaks a rule of ``checked_path``; nothing is sent.
         RequestFailedError: As ``signed_exchange`` raises it, with the note on a failure that
             ``noting_outcome`` notes.
     """
     # One URL for the send and the note's match: were they built apart, a difference between them
     # would drop the note silently.
-    url = _checked_url(path)
+    url = checked_url(path)
     sent = _signed_send(state, "POST", url, params=None, json=json, plain_text_ok=True)
     return (yield from noting_outcome(sent, url, outcome))

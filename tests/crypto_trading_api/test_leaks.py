@@ -27,7 +27,8 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_request
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
+from greenrobin_stocks._crypto_trading_api.signed import signed_request
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     HOLDINGS,
