@@ -404,7 +404,7 @@ try:
     order = rh.order_buy_market("AAPL", 1)
 except RequestFailedError as error:
     if isinstance(error, RequestRefusedError) and (
-        error.status is None or 400 <= error.status < 500
+        error.status is None or (400 <= error.status < 500 and error.status not in (408, 409))
     ):
         print("order refused:", error.status, error.body)
     else:
@@ -738,7 +738,7 @@ except (
     RequestRefusedError,
 ) as error:
     if isinstance(error, RequestRefusedError) and (
-        error.status is None or 400 <= error.status < 500
+        error.status is None or (400 <= error.status < 500 and error.status not in (408, 409))
     ):
         raise
     open_orders = rh.get_all_open_stock_orders()

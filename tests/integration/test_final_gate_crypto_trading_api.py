@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Protocol, cast
+from urllib.parse import quote_plus
 
 import httpx2
 import pytest
@@ -122,6 +123,8 @@ class OfficialApi:
     order in a list), ``"no id"`` (the order without its id), ``"slash id"`` and ``"word id"``
     (the order with an id that isn't a UUID), ``"other client id"`` and ``"no client id"`` (the
     order naming another client order id, or none) or ``"html"`` (a 201 in HTML).
+    ``account_number`` is the official API account's number, which v2's reads and placement
+    must name.
     """
 
     http: HttpMock
@@ -147,6 +150,7 @@ class OfficialApi:
     raw_state: str = "open"
     raw_ids: list[str] = field(default_factory=list[str])
     """The ids of the orders placed on v2, in order."""
+    account_number: str = ACCOUNT_NUMBER
     listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     """Orders of the owner's the run didn't place, listed before the run's own."""
     orders: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
@@ -187,8 +191,8 @@ class OfficialApi:
         elif method == "GET" and url == BID_ASK_URL:
             self._reply(request, json={"results": [bid_ask(self.bid)]})
         elif method == "GET" and url == ACCOUNT_URL:
-            self._reply(request, json=account(self.buying_power))
-        elif method == "GET" and request.url.params.get("account_number") != ACCOUNT_NUMBER:
+            self._reply(request, json=account(self.buying_power, self.account_number))
+        elif method == "GET" and request.url.params.get("account_number") != self.account_number:
             self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
         elif method == "GET" and url == ORDERS_URL:
             self._reply(request, json=page(self._listing(dict(request.url.params))))
@@ -232,7 +236,7 @@ class OfficialApi:
         order_id = f"c0ffee00-0000-4000-8000-{len(self.orders) + 1:012x}"
         placed = {
             "id": order_id,
-            "account_number": ACCOUNT_NUMBER,
+            "account_number": self.account_number,
             "symbol": body["symbol"],
             "client_order_id": body["client_order_id"],
             "side": body["side"],
@@ -244,7 +248,7 @@ class OfficialApi:
         self._reply(request, json=placed, status=201)
 
     def _place_v2(self, request: httpx2.Request, body: dict[str, Any]) -> None:
-        if request.url.params.get("account_number") != ACCOUNT_NUMBER:
+        if request.url.params.get("account_number") != self.account_number:
             self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
             return
         if isinstance(self.raw, FinalGateRefusal):
@@ -256,7 +260,7 @@ class OfficialApi:
         order_id = f"c0ffee00-0000-4000-8000-{len(self.orders) + 1:012x}"
         placed = {
             "id": order_id,
-            "account_number": ACCOUNT_NUMBER,
+            "account_number": self.account_number,
             "symbol": body["symbol"],
             "client_order_id": body["client_order_id"],
             "side": body["side"],
@@ -335,9 +339,9 @@ def bid_ask(bid: str = BID) -> dict[str, Any]:
     }
 
 
-def account(buying_power: str = "100.00") -> dict[str, Any]:
+def account(buying_power: str = "100.00", number: str = ACCOUNT_NUMBER) -> dict[str, Any]:
     return {
-        "account_number": ACCOUNT_NUMBER,
+        "account_number": number,
         "status": "active",
         "buying_power": buying_power,
         "buying_power_currency": "USD",
@@ -456,7 +460,8 @@ def assert_nothing_secret_printed(ran: Ran, api: OfficialApi) -> None:
     planted = [
         FAKE_API_KEY,
         PLANTED_PRIVATE_KEY,
-        ACCOUNT_NUMBER,
+        api.account_number,
+        quote_plus(api.account_number),
         COOKIE_VALUE,
         *api.orders,
         *(item["id"] for item in api.listed),
@@ -1614,6 +1619,33 @@ def test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_leaves_nothing_open
     # A refusal doesn't show that v2 places an order, so the step's question stays open
     assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {RAW}"
     assert ran.code == 0
+
+
+@pytest.mark.parametrize(
+    "number",
+    [
+        pytest.param("synthetic api/7q3+x", id="space slash plus"),
+        # Its encoded form, "...%252", holds the number itself.
+        pytest.param("synthetic-api-7q3%2", id="encoded holds it"),
+    ],
+)
+def test_the_raw_v2_limit_buy_masks_an_account_number_its_query_encodes_on_screen_and_reason(
+    run_section: RunSection, api: OfficialApi, number: str
+) -> None:
+    # GIVEN an account number the query writes percent-encoded, and a 500 naming it both ways
+    api.account_number = number
+    encoded = quote_plus(api.account_number)
+    assert encoded != api.account_number
+    api.raw = FinalGateRefusal(500, {"detail": [f"{api.account_number} {encoded}"]})
+
+    ran = run_section()
+
+    (placement,) = ran.raw_posted()
+    assert placement.url.params["account_number"] == api.account_number
+    (screen,) = [block for block in ran.screens if block[0] == f"step: {RAW}"]
+    assert f"request: POST {ORDERS_URL}?account_number={{API}}" in screen
+    assert "reason: detail: {API} {API}" in ran.outside
+    assert_nothing_secret_printed(ran, api)
 
 
 def test_a_raw_v2_limit_buy_that_never_connected_skips_as_not_sent(

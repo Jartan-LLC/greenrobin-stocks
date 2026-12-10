@@ -91,7 +91,7 @@ def noting_outcome(routine: Routine[_T], url: str, outcome: str) -> Routine[_T]:
     Args:
         routine: The POST's routine, not yet started, so its input checks run inside this step.
         url: The URL the routine was given, which the failure names redacted.
-        outcome: What Robinhood may have done, a lowercase clause with no full stop.
+        outcome: What Robinhood may have done, a clause with no full stop.
 
     Returns:
         What ``routine`` returns.
@@ -131,7 +131,7 @@ def post_noting_outcome(  # noqa: PLR0913 -- the request's parts a POST takes, p
         params: Query parameters, each replacing a key of the URL's own query.
         json: A body sent as JSON.
         data: A body sent as a form; not with ``json``.
-        outcome: What Robinhood may have done, a lowercase clause with no full stop.
+        outcome: What Robinhood may have done, a clause with no full stop.
 
     Returns:
         The judged answer.

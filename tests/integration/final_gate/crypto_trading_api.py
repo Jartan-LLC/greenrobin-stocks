@@ -39,7 +39,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, NoReturn, Protocol, TypeVar, cast
-from urllib.parse import urlencode
+from urllib.parse import quote_plus, urlencode
 
 import httpx2
 
@@ -584,12 +584,14 @@ class CryptoTradingApiSection:
         """Read and mask the official API account; skip unless its buying power covers ``most``.
 
         Once read, the account's number shows as ``{API}`` on every later screen and reason line,
-        the raw step's screen included, whose path holds it.
+        as written and as the raw step's query encodes it.
         """
         account = self._run.skip_unless_read(
             self._client.get_crypto_api_account, "crypto API account"
         )
         if account.account_number:
+            # Masked first, since the encoded form can hold the number itself: "1%2" is "1%252".
+            self._run.mask_also(quote_plus(account.account_number), API_ACCOUNT_LABEL)
             self._run.mask_also(account.account_number, API_ACCOUNT_LABEL)
         if not covers(most, account.buying_power):
             self._run.skip(BUYING_POWER_SHORT)

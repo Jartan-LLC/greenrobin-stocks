@@ -78,6 +78,10 @@ COST = f"{MATRIX}::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_
 SEND_CAP = f"{MATRIX}::test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over"
 NO_MONEY = f"{MATRIX}::test_a_step_reviewed_as_moving_no_money_sends_no_money_request"
 NEAR = f"{MATRIX}::test_a_resting_order_priced_near_the_market_is_skipped_before_its_screen"
+API_MASK = (
+    "test_final_gate_crypto_trading_api.py::"
+    "test_the_raw_v2_limit_buy_masks_an_account_number_its_query_encodes_on_screen_and_reason"
+)
 PRODUCT_NEAR = (
     "test_final_gate_products.py::"
     "test_a_product_order_priced_near_the_market_is_skipped_before_its_screen"
@@ -2577,9 +2581,19 @@ MUTATIONS: tuple[Mutation, ...] = (
         "self._run.mask_also(account.account_number, API_ACCOUNT_LABEL)",
         "None",
         (
-            "test_final_gate_crypto_trading_api.py::test_the_raw_v2_limit_buy_rests_far_below_the_market_and_is_cancelled_through_the_raw_post",
-            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_leaves_nothing_open_and_keeps_the_tag",
-            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open[500]",
+            f"{API_MASK}[space slash plus]",
+            f"{API_MASK}[encoded holds it]",
+        ),
+    ),
+    Mutation(
+        "every later screen and reason line masks the official API account's number as the raw "
+        "step's query encodes it",
+        "crypto_trading_api:CryptoTradingApiSection._read_and_mask_account_covering",
+        "self._run.mask_also(quote_plus(account.account_number), API_ACCOUNT_LABEL)",
+        "None",
+        (
+            f"{API_MASK}[space slash plus]",
+            f"{API_MASK}[encoded holds it]",
         ),
     ),
 )

@@ -212,7 +212,7 @@ type approve to send it; anything else declines it
 - The gate account's number shows as `{id}`, and any other account number of the login as its
   listing label in braces, such as `{A2}`, on the screens and in a reason line. The crypto API
   raw v2 limit buy's screen and reason line show the official API account's number, in its
-  request's query, as `{API}`. No header is shown.
+  request's query, as `{API}`, whether written as is or percent-encoded. No header is shown.
 - A crypto API order is signed again the moment `approve` is typed, so a slow answer doesn't
   age the timestamp Robinhood checks; its method, URL and body are those the screen shows.
 - `most it can cost` shows on a buy, apart from the crypto API stop-loss buys. On a spread it

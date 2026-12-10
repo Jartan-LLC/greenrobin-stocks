@@ -143,7 +143,9 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
-            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note.
+            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note: a POST
+                answered 503 may still have been acted on, so look for your ``client_order_id``
+                before sending it again.
             RequestRefusedError: Robinhood answered another status outside 200 to 299; one that
                 isn't a 4xx, such as a 3xx or a 5xx, or a 408 or 409, carries the note. ``status``
                 and ``body`` hold the answer.
@@ -313,7 +315,9 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
-            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note.
+            RetryLaterError: Robinhood answered 429, with no note, or 503, with the note: a POST
+                answered 503 may still have been acted on, so look for your ``client_order_id``
+                before sending it again.
             RequestRefusedError: Robinhood answered another status outside 200 to 299; one that
                 isn't a 4xx, such as a 3xx or a 5xx, or a 408 or 409, carries the note. ``status``
                 and ``body`` hold the answer.
