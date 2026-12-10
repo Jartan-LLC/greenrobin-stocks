@@ -267,6 +267,8 @@ class Target:
         screen: Which of the step's approval screens asks about it, from 1.
         points: Where it can fail: a read-back or a cancel only where it has one.
         refusal_answers: Whether Robinhood's refusal is the step's answer, by the run sheet.
+        cancels_unread: Whether a read that fails before its cancel still sends the cancel, by
+            the run sheet, so the cancel's read-back settles the order.
     """
 
     step: str
@@ -277,6 +279,7 @@ class Target:
     screen: int = 1
     points: frozenset[Point] = frozenset({Point.READ, Point.CANCEL})
     refusal_answers: bool = False
+    cancels_unread: bool = False
 
 
 RESTED = ("rested, cancel confirmed",)
@@ -382,7 +385,12 @@ TARGETS: tuple[Target, ...] = (
         )
         for tif in ("gtc", "gfd", "gfw", "gfm")
     ),
-    api("crypto API raw v2 limit buy", "raw v2 limit", ("rested, cancel confirmed",)),
+    api(
+        "crypto API raw v2 limit buy",
+        "raw v2 limit",
+        ("rested, cancel confirmed", "not read before its cancel, "),
+        cancels_unread=True,
+    ),
 )
 
 
@@ -717,6 +725,8 @@ def listing_of(target: Target, fault: Fault) -> Listing:
     if target.kind is Kind.TRANSFER:
         later = fault.later_transfer if target.screen > 1 else None
         return later or fault.transfer
+    if target.cancels_unread and fault.point is Point.READ and isinstance(fault.answer, int):
+        return Listing.MUST_NOT
     official = fault.official_order if target.family is Family.CRYPTO_API else None
     return official or fault.order
 

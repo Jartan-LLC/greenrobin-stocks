@@ -1508,6 +1508,12 @@ def raw_cancels(ran: Ran, api: OfficialApi) -> list[httpx2.Request]:
     ]
 
 
+def named(ran: Ran) -> str:
+    """How each stop line of the raw v2 limit buy ends: with the client order id it sent."""
+    (placement,) = ran.raw_posted()
+    return f", client order id {json.loads(placement.content)['client_order_id']}"
+
+
 def test_the_raw_v2_limit_buy_rests_far_below_the_market_and_is_cancelled_through_the_raw_post(
     run_section: RunSection, api: OfficialApi, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1657,10 +1663,9 @@ def test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_li
     ran = run_section()
 
     assert ran.outside[-2:] == [
-        f"stopped at {RAW}: may have been placed, {kind}",
+        f"stopped at {RAW}: may have been placed, {kind}{named(ran)}",
         f"still open: {RAW}",
     ]
-    assert len(ran.raw_posted()) == 1
     if isinstance(raw, FinalGateRefusal):
         assert "reason: detail: planted for {API}" in ran.outside
     assert_nothing_secret_printed(ran, api)
@@ -1676,7 +1681,7 @@ def test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open(
     ran = run_section()
 
     assert ran.outside[-2:] == [
-        f"stopped at {RAW}: may have been placed, answer holds no order id",
+        f"stopped at {RAW}: may have been placed, answer holds no order id{named(ran)}",
         f"still open: {RAW}",
     ]
     assert raw_cancels(ran, api) == []
@@ -1695,29 +1700,142 @@ def test_a_lost_session_at_the_raw_v2_post_stops_with_the_setup_message_and_list
     assert ran.code == FAILED_EXIT
 
 
+def raw_order_read(api: OfficialApi, request: httpx2.Request) -> bool:
+    """Whether ``request`` reads the raw v2 limit buy's order by its id."""
+    return by_id(request) and any(order_id in str(request.url) for order_id in api.raw_ids)
+
+
+RAW_TEXT_REPLY = "cancel confirmed, reply text/plain, status 200; time in force answered: gtc"
+"""How the raw v2 limit buy's line ends after a cancel answered with a sentence."""
+
+
+@pytest.mark.parametrize("state", ["pending", "queued"])
+def test_a_raw_v2_order_answered_in_a_state_neither_open_nor_ended_is_cancelled_anyway(
+    run_section: RunSection, api: OfficialApi, state: str
+) -> None:
+    # GIVEN v2 answering the order in a state other than `open`, which its read then shows too
+    api.raw_state = state
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == f"{state} when placed; {state} before its cancel, {RAW_TEXT_REPLY}"
+    assert len(raw_cancels(ran, api)) == 1
+    assert api.orders[raw_id(api)]["state"] == "canceled"
+    assert not any(line.startswith(("still open", "round trip")) for line in ran.outside)
+    assert ran.code == 0
+
+
 @pytest.mark.parametrize(
     ("state", "left"),
     [
-        pytest.param("pending", [f"still open: {RAW}"], id="pending"),
         pytest.param("filled", [f"round trip unfinished: {RAW}"], id="filled"),
         pytest.param("canceled", [], id="canceled"),
+        pytest.param("failed", [], id="failed"),
     ],
 )
-def test_a_raw_v2_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves(
+def test_a_raw_v2_order_answered_and_read_ended_or_filled_stops_uncancelled_listing_what_it_leaves(
     run_section: RunSection, api: OfficialApi, state: str, left: list[str]
 ) -> None:
     api.raw_state = state
 
     ran = run_section()
 
-    assert ran.outside[-1 - len(left) :] == [f"stopped at {RAW}: {state} when placed", *left]
+    assert ran.outside[-1 - len(left) :] == [
+        f"stopped at {RAW}: {state} when placed; {state} before its cancel{named(ran)}",
+        *left,
+    ]
     assert raw_cancels(ran, api) == []
     assert ran.code == FAILED_EXIT
 
 
-def raw_order_read(api: OfficialApi, request: httpx2.Request) -> bool:
-    """Whether ``request`` reads the raw v2 limit buy's order by its id."""
-    return by_id(request) and any(order_id in str(request.url) for order_id in api.raw_ids)
+def test_a_raw_v2_order_found_pending_before_its_cancel_is_cancelled_anyway(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the order answered `open`, then reading `pending` until its cancel takes
+    def pending(request: httpx2.Request) -> None:
+        if raw_order_read(api, request) and api.orders[raw_id(api)]["state"] == "open":
+            api.orders[raw_id(api)]["state"] = "pending"
+
+    answer_first(http, api, monkeypatch, pending)
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == f"pending before its cancel, {RAW_TEXT_REPLY}"
+    assert len(raw_cancels(ran, api)) == 1
+    assert not any(line.startswith(("still open", "round trip")) for line in ran.outside)
+    assert ran.code == 0
+
+
+def test_a_raw_v2_order_found_part_filled_before_its_cancel_is_cancelled_then_left_to_sell_back(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the order reading part filled at the read before its cancel; the cancel ends it
+    def part_filled(request: httpx2.Request) -> None:
+        order = api.orders[raw_id(api)] if api.raw_ids else None
+        if raw_order_read(api, request) and order is not None and order["state"] == "open":
+            order["state"] = "partially_filled"
+            order["filled_asset_quantity"] = "0.000001"
+
+    answer_first(http, api, monkeypatch, part_filled)
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: canceled after a partial fill{named(ran)}",
+        f"round trip unfinished: {RAW}",
+    ]
+    assert len(raw_cancels(ran, api)) == 1
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_raw_v2_order_not_read_before_its_cancel_is_cancelled_anyway(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN the first read of the order by its id answered 404, the read-back answered
+    reads: list[httpx2.Request] = []
+
+    def first_read_missing(request: httpx2.Request) -> FinalGateRefusal | None:
+        if not raw_order_read(api, request):
+            return None
+        reads.append(request)
+        return FinalGateRefusal(404, {"detail": "Not found."}) if len(reads) == 1 else None
+
+    answer_first(http, api, monkeypatch, first_read_missing)
+
+    ran = run_section()
+
+    assert ran.outcome(RAW) == (
+        f"not read before its cancel, RequestRefusedError, status 404, {RAW_TEXT_REPLY}"
+    )
+    assert len(raw_cancels(ran, api)) == 1
+    assert api.orders[raw_id(api)]["state"] == "canceled"
+    assert not any(line.startswith(("still open", "round trip")) for line in ran.outside)
+    assert ran.code == 0
+
+
+def test_a_raw_v2_order_no_read_finds_is_cancelled_then_stops_named_and_still_open(
+    run_section: RunSection, api: OfficialApi, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # GIVEN every read of the order by its id answered 404, as a v1 read of a v2 order might be
+    answer_first(
+        http,
+        api,
+        monkeypatch,
+        lambda request: (
+            FinalGateRefusal(404, {"detail": "Not found."})
+            if raw_order_read(api, request)
+            else None
+        ),
+    )
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: RequestRefusedError, status 404{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    assert len(raw_cancels(ran, api)) == 1
+    assert ran.code == FAILED_EXIT
 
 
 def test_a_raw_v2_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished(
@@ -1733,7 +1851,7 @@ def test_a_raw_v2_order_found_filled_before_its_cancel_stops_as_a_round_trip_unf
     ran = run_section()
 
     assert ran.outside[-2:] == [
-        f"stopped at {RAW}: filled before its cancel",
+        f"stopped at {RAW}: filled before its cancel{named(ran)}",
         f"round trip unfinished: {RAW}",
     ]
     assert raw_cancels(ran, api) == []
@@ -1755,7 +1873,7 @@ def test_a_raw_v2_cancel_that_fails_stops_with_the_order_still_open(
     ran = run_section()
 
     assert ran.outside[-2:] == [
-        f"stopped at {RAW}: cancel RequestRefusedError, status 400",
+        f"stopped at {RAW}: cancel RequestRefusedError, status 400{named(ran)}",
         f"still open: {RAW}",
     ]
     assert api.orders[raw_id(api)]["state"] == "open"

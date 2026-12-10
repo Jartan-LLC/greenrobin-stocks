@@ -1301,8 +1301,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._cancel keeps `if state != _CANCELLED:`",
-        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "CryptoTradingApiSection._cancel_and_read_back keeps `if state != _CANCELLED:`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel_and_read_back",
         "if state != _CANCELLED:",
         "if False:",
         (
@@ -1310,8 +1310,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._cancel keeps `self._run.ledger.still_open.remove(opened.name)`",
-        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "CryptoTradingApiSection._cancel_and_read_back keeps "
+        "`self._run.ledger.still_open.remove(opened.name)`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel_and_read_back",
         "self._run.ledger.still_open.remove(opened.name)",
         "None",
         (
@@ -2197,8 +2198,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._cancel keeps `if self._clock.now() >= deadline:`",
-        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "CryptoTradingApiSection._cancel_and_read_back keeps `if self._clock.now() >= deadline:`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel_and_read_back",
         "if self._clock.now() >= deadline:",
         "if self._clock.now() >= deadline + 60:",
         (
@@ -2298,8 +2299,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._cancel keeps `if filled is not None and filled > 0:`",
-        "crypto_trading_api:CryptoTradingApiSection._cancel",
+        "CryptoTradingApiSection._cancel_and_read_back keeps `if filled is not None and filled > 0:`",
+        "crypto_trading_api:CryptoTradingApiSection._cancel_and_read_back",
         "if filled is not None and filled > 0:",
         "if False:",
         (
@@ -2495,14 +2496,59 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "a raw v2 order answered in a state other than open stops the run",
+        "a raw v2 order answered in a state other than open is cancelled anyway",
         "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
-        "if state != _OPEN:",
+        """seen.append(f"{state or 'no state'} when placed")""",
+        """self._stop(step, f"{state} when placed")""",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_neither_open_nor_ended_is_cancelled_anyway[pending]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_neither_open_nor_ended_is_cancelled_anyway[queued]",
+        ),
+    ),
+    Mutation(
+        "a raw v2 order not read before its cancel is cancelled anyway",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "seen.append(before)",
+        "self._stop(step, before)",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_not_read_before_its_cancel_is_cancelled_anyway",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_no_read_finds_is_cancelled_then_stops_named_and_still_open",
+            cell("crypto API raw v2 limit buy raw v2 limit", "read-500"),
+        ),
+    ),
+    Mutation(
+        "a raw v2 order read in a state neither open nor ended before its cancel is cancelled anyway",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        """seen.append(f"{found} before its cancel")""",
+        """self._stop(step, f"{found} before its cancel")""",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_found_pending_before_its_cancel_is_cancelled_anyway",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_found_part_filled_before_its_cancel_is_cancelled_then_left_to_sell_back",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_neither_open_nor_ended_is_cancelled_anyway[pending]",
+        ),
+    ),
+    Mutation(
+        "a raw v2 order read ended or filled before its cancel stops uncancelled, listing what it leaves",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "if found in _ENDED:",
         "if False:",
         (
-            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[pending]",
-            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
-            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[canceled]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_and_read_ended_or_filled_stops_uncancelled_listing_what_it_leaves[filled]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_and_read_ended_or_filled_stops_uncancelled_listing_what_it_leaves[canceled]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_answered_and_read_ended_or_filled_stops_uncancelled_listing_what_it_leaves[failed]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_found_filled_before_its_cancel_stops_as_a_round_trip_unfinished",
+        ),
+    ),
+    Mutation(
+        "each stop of the raw v2 limit buy names its client order id",
+        "crypto_trading_api:CryptoTradingApiSection._stop",
+        'cause if named is None else f"{cause}, client order id {named}"',
+        "cause",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open[timeout]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open[no id]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_order_no_read_finds_is_cancelled_then_stops_named_and_still_open",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_cancel_that_fails_stops_with_the_order_still_open",
         ),
     ),
     Mutation(
@@ -2550,6 +2596,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto:CryptoSection._no_crypto_account_check",
     "crypto:CryptoSection._round_trip",
     "crypto_trading_api:CryptoTradingApiSection._cancel",
+    "crypto_trading_api:CryptoTradingApiSection._cancel_and_read_back",
     "crypto_trading_api:CryptoTradingApiSection._check_buying_power",
     "crypto_trading_api:CryptoTradingApiSection._check_keys",
     "crypto_trading_api:CryptoTradingApiSection._check_open",
@@ -2562,6 +2609,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto_trading_api:CryptoTradingApiSection._order_states",
     "crypto_trading_api:CryptoTradingApiSection._place",
     "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+    "crypto_trading_api:CryptoTradingApiSection._stop",
     "crypto_trading_api:CryptoTradingApiSection._stop_loss",
     "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
     "crypto_trading_api:restamp_signed",

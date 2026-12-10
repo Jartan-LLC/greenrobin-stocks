@@ -596,25 +596,34 @@ only when no order of the run is still open and every round trip is sold back.
     numbers as decimal strings, and that the library's order reads find an order v2 placed.
   - Safeguard: the limit is at most half the bid (the bid with the sell spread), on the pair's
     `quote_increment`; the crypto account's buying power covers the most it can cost. It rests
-    alone, after the section's other orders are cancelled, so it needs no buying power beyond
-    the crypto API limit buy's. Its approval screen shows the POST and its body, the account
-    number as `{API}`, and says it is cancelled at once. The order is read by id before its
-    cancel and cancelled only while `open`. It counts as still open from the approval until a
-    read finds it cancelled, failed or filled, and one found filled, or cancelled or failed with
-    a quantity filled, stops the run as a round trip unfinished, as the crypto API limit buy's
-    does. A v2 order is routed to partner exchanges and pays the account's fee-tier fee only if
-    it fills; the most it can cost leaves that fee out.
+    alone, after the section's other orders are cancelled, so it needs no buying power beyond the
+    crypto API limit buy's. Its approval screen shows the POST and its body, the account number as
+    `{API}`, and says it is cancelled at once. The order is read by id before its cancel, and,
+    unlike the other crypto API orders, cancelled unless that read finds it cancelled, failed or
+    filled: also when v2 answered it in another state, the read failed or it read in another state,
+    since neither v2's first state nor the order reads' view of a v2 order has been checked live. It
+    counts as still open from the approval until a read finds it cancelled, failed or filled, and
+    one found filled, or cancelled or failed with a quantity filled, stops the run as a round trip
+    unfinished, as the crypto API limit buy's does. A v2 order is routed to partner exchanges and
+    pays the account's fee-tier fee only if it fills; the most it can cost leaves that fee out.
   - Session: none.
-  - Expected answer: `crypto API raw v2 limit buy: rested, cancel confirmed, reply <shape>; time
-    in force answered: gtc`. A refusal, any 4xx but a 408 or 409, prints its reason line and
-    leaves the step's question open, so the passing tag stays where it is. A 408 or 409, a 5xx,
-    a timeout, a broken connection, or an answer that isn't JSON prints the `rejected` line and
-    the reason line, when Robinhood answered, then stops the run with `stopped at crypto API raw
-    v2 limit buy: may have been placed, <exception type>, status <n>`; an answer with no order
-    id stops it with `may have been placed, answer holds no order id`; an order answered in a
-    state other than `open` stops it with `<state> when placed`. Each leaves `still open: crypto
-    API raw v2 limit buy` or, once it bought, `round trip unfinished: crypto API raw v2 limit
-    buy`.
+  - Expected answer: `crypto API raw v2 limit buy: rested, cancel confirmed, reply <shape>; time in
+    force answered: gtc`. An order cancelled after v2 answered it in another state, or after the
+    read before its cancel failed or found another state, reads `<state> when placed`, `<state>
+    before its cancel` or `not read before its cancel, <exception type>, status <n>` in place of
+    `rested`, those that apply joined by semicolons. A refusal, any 4xx but a 408 or 409, prints its
+    reason line and leaves the step's question open, so the passing tag stays where it is. A 408 or
+    409, a 5xx, a timeout, a broken connection, or an answer that isn't JSON prints the `rejected`
+    line and the reason line, when Robinhood answered, then stops the run with `stopped at crypto
+    API raw v2 limit buy: may have been placed, <exception type>, status <n>`; an answer with no
+    order id stops it with `may have been placed, answer holds no order id`; the read before its
+    cancel finding it cancelled, failed or filled stops it with `<state> before its cancel`, after
+    `<state> when placed` and a semicolon when v2 answered another state; and a failed cancel or
+    read-back, an order read back filled, or one still open after a minute stops it as the crypto
+    API cancel's does. Every stop of this step ends `, client order id <id>`, the id the gate sent
+    in the order's body, which names the order even when no exchange id came back. Each stop leaves
+    `still open: crypto API raw v2 limit buy`, or, once it bought, `round trip unfinished: crypto
+    API raw v2 limit buy`, or nothing once Robinhood ended it with nothing filled.
 - crypto API cookies — the cookies the client's jar gained during the section, whose every
   request went to `trading.robinhood.com`.
   - Purpose: whether `trading.robinhood.com` sets a cookie that the app session's requests to
