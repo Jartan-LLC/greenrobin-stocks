@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client
+from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client, DefaultAccountError
 from greenrobin_stocks._core import RemovedNameError
 from tests.banking.support import flat_doc
 from tests.banking.transfers.support import RELATIONSHIP_ID, RELATIONSHIP_URL, TRANSFER_NAMES
@@ -66,9 +66,9 @@ TRANSFER_PHRASES = [
 # What a transfer says of the account it acts on, and of its reply read after the POST.
 ACCOUNT_PHRASES = [
     "``None`` names the default account.",
-    "Only the default account can be named: Robinhood has recorded every bank transfer seen so "
-    "far against the login's default account, whichever account it named (see the limitations "
-    "page).",
+    "Only the default account can be named: Robinhood recorded every live bank transfer checked "
+    "up to 2026-12-08 against the login's default account, whichever account it named (see the "
+    "limitations page).",
     "It isn't verified whether Robinhood uses the default account or the account the bank link "
     "belongs to: with a link that belongs to another account, an IRA included, the money may "
     "move",
@@ -90,6 +90,15 @@ UNLINK_PHRASES = [
     "the ``CancelledError`` carries no note",
 ]
 
+# Which exception a bad number raises on a listing with no single default: every copy says the
+# number's checks come first, so a change to their order can't leave one copy behind.
+CHECKED_FIRST = (
+    "the number is checked against the listing first: one the listing doesn't hold, one matching "
+    "two listed numbers only when letter case is ignored, or one naming an IRA or an account whose "
+    "type Robinhood didn't send raises ``ValueError`` instead, as every number does when no "
+    "account is listed."
+)
+
 INPUT_CHECKS = {
     "LoginRequiredError": ["nothing is sent"],
     "TypeError": ["nothing is sent"],
@@ -100,7 +109,7 @@ REFUSAL_GUARANTEES: dict[str, dict[str, list[str]]] = {
         name: {
             **INPUT_CHECKS,
             "ValueError": ["nothing is sent", "only the listing was read"],
-            "DefaultAccountError": ["; only the listing was read."],
+            "DefaultAccountError": ["; only the listing was read.", CHECKED_FIRST],
             "UnreadableFieldError": ["no money has moved"],
             "UnexpectedResponseError": ["; no money has moved."],
         }
@@ -188,6 +197,10 @@ def test_each_transfer_docstring_states_the_account_it_acts_on(cls: type, name: 
     assert "names no account" not in doc
     assert "records the transfer against the account ``account_id`` names" not in doc
     assert "four live" not in doc
+
+
+def test_the_default_account_error_says_a_transfers_number_is_checked_first():
+    assert CHECKED_FIRST in flat_doc(DefaultAccountError)
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

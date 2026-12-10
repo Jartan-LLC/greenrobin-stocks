@@ -141,9 +141,9 @@ def transfer_default(entries: Sequence[JSONValue]) -> JSONValue:
 def refuse_other_than_default(entries: Sequence[JSONValue], chosen: Sequence[JSONValue]) -> None:
     """Refuse a given number unless its entries hold the default's, as ``default_entry`` gives it.
 
-    Robinhood has recorded every bank transfer seen so far against the default account,
-    whichever account it named (the limitations page gives the evidence), so only the default
-    can be named.
+    Robinhood recorded every live bank transfer checked up to 2026-12-08 against the default
+    account, whichever account it named (the limitations page gives the evidence), so only the
+    default can be named.
 
     Args:
         entries: Every entry of the listing, as received.

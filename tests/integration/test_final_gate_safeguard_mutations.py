@@ -2448,6 +2448,15 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
+        "a bank transfer's default-account row sends on the default account",
+        "transfer_section:TransferSection._bank_transfer",
+        "self._transfer(row, send, default.account)",
+        "self._transfer(row, send)",
+        (
+            "test_final_gate_deposit.py::test_a_refused_default_account_deposit_is_rejected_with_its_reason",
+        ),
+    ),
+    Mutation(
         "a deposit recorded against another account stops the run",
         "deposit:run_deposit",
         "if words == ACCOUNT_DIFFERS:",

@@ -47,15 +47,14 @@ class SyncMethods(SyncCore):
                 as written. It is never rounded: ``"10.500"`` is refused.
             account_number: The brokerage account to move the money into
                 (``Account.account_number``). Only the default account can be named: Robinhood
-                has recorded every bank transfer seen so far against the login's default
-                account, whichever account it named (see the limitations page). ``None`` names
-                the default account. The call first reads the account listing and refuses an
-                unlisted number, an IRA, an account whose type Robinhood didn't send and any
-                account but the default, then sends the default's number, in the listing's
-                spelling, as ``account_id``. It isn't verified whether Robinhood uses the
-                default account or the account the bank link belongs to: with a link that
-                belongs to another account, an IRA included, the money may move into that
-                account, which these checks don't cover.
+                recorded every live bank transfer checked up to 2026-12-08 against the login's
+                default account, whichever account it named (see the limitations page). ``None``
+                names the default account. The call first reads the account listing and refuses an
+                unlisted number, an IRA, an account whose type Robinhood didn't send and any account
+                but the default, then sends the default's number, in the listing's spelling, as
+                ``account_id``. It isn't verified whether Robinhood uses the default account or the
+                account the bank link belongs to: with a link that belongs to another account, an
+                IRA included, the money may move into that account, which these checks don't cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -133,15 +132,15 @@ class SyncMethods(SyncCore):
                 as written. It is never rounded: ``"10.500"`` is refused.
             account_number: The brokerage account to move the money from
                 (``Account.account_number``). Only the default account can be named: Robinhood
-                has recorded every bank transfer seen so far against the login's default
-                account, whichever account it named (see the limitations page). ``None`` names
-                the default account. The call first reads the account listing and refuses an
-                unlisted number, an IRA, an account whose type Robinhood didn't send and any
-                account but the default, then sends the default's number, in the listing's
-                spelling, as ``account_id``. It isn't verified whether Robinhood uses the
-                default account or the account the bank link belongs to: with a link that
-                belongs to another account, an IRA included, the money may move out of that
-                account, which these checks don't cover.
+                recorded every live bank transfer checked up to 2026-12-08 against the login's
+                default account, whichever account it named (see the limitations page). ``None``
+                names the default account. The call first reads the account listing and refuses an
+                unlisted number, an IRA, an account whose type Robinhood didn't send and any account
+                but the default, then sends the default's number, in the listing's spelling, as
+                ``account_id``. It isn't verified whether Robinhood uses the default account or the
+                account the bank link belongs to: with a link that belongs to another account, an
+                IRA included, the money may move out of that account, which these checks don't
+                cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -257,15 +256,14 @@ class AsyncMethods(AsyncCore):
                 as written. It is never rounded: ``"10.500"`` is refused.
             account_number: The brokerage account to move the money into
                 (``Account.account_number``). Only the default account can be named: Robinhood
-                has recorded every bank transfer seen so far against the login's default
-                account, whichever account it named (see the limitations page). ``None`` names
-                the default account. The call first reads the account listing and refuses an
-                unlisted number, an IRA, an account whose type Robinhood didn't send and any
-                account but the default, then sends the default's number, in the listing's
-                spelling, as ``account_id``. It isn't verified whether Robinhood uses the
-                default account or the account the bank link belongs to: with a link that
-                belongs to another account, an IRA included, the money may move into that
-                account, which these checks don't cover.
+                recorded every live bank transfer checked up to 2026-12-08 against the login's
+                default account, whichever account it named (see the limitations page). ``None``
+                names the default account. The call first reads the account listing and refuses an
+                unlisted number, an IRA, an account whose type Robinhood didn't send and any account
+                but the default, then sends the default's number, in the listing's spelling, as
+                ``account_id``. It isn't verified whether Robinhood uses the default account or the
+                account the bank link belongs to: with a link that belongs to another account, an
+                IRA included, the money may move into that account, which these checks don't cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -343,15 +341,15 @@ class AsyncMethods(AsyncCore):
                 as written. It is never rounded: ``"10.500"`` is refused.
             account_number: The brokerage account to move the money from
                 (``Account.account_number``). Only the default account can be named: Robinhood
-                has recorded every bank transfer seen so far against the login's default
-                account, whichever account it named (see the limitations page). ``None`` names
-                the default account. The call first reads the account listing and refuses an
-                unlisted number, an IRA, an account whose type Robinhood didn't send and any
-                account but the default, then sends the default's number, in the listing's
-                spelling, as ``account_id``. It isn't verified whether Robinhood uses the
-                default account or the account the bank link belongs to: with a link that
-                belongs to another account, an IRA included, the money may move out of that
-                account, which these checks don't cover.
+                recorded every live bank transfer checked up to 2026-12-08 against the login's
+                default account, whichever account it named (see the limitations page). ``None``
+                names the default account. The call first reads the account listing and refuses an
+                unlisted number, an IRA, an account whose type Robinhood didn't send and any account
+                but the default, then sends the default's number, in the listing's spelling, as
+                ``account_id``. It isn't verified whether Robinhood uses the default account or the
+                account the bank link belongs to: with a link that belongs to another account, an
+                IRA included, the money may move out of that account, which these checks don't
+                cover.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:

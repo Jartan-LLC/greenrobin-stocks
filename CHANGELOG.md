@@ -322,16 +322,17 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   else ignoring letter case; one with no exact match that matches two listed numbers differing
   only in case raises `ValueError` too.
 - Breaking: `deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account` given no
-  `account_number` name the default account, where the request named none. After reading the
-  account listing, and before the transfer is sent, a transfer raises `ValueError` for an IRA, an
-  account whose type Robinhood doesn't send, or a number the listing doesn't hold, and
-  `DefaultAccountError` when the listing has no single default, given an `account_number` too
-  once the number passes those checks. Given an `account_number`, a transfer raises `ValueError`
-  before it is sent unless the number names the default account. In four live $1 bank transfers
-  on 2026-12-01 and 2026-12-08, two of them naming another account, Robinhood recorded all four
-  against the default account. Whether the money
-  moves through the default account or through the account the bank link belongs to, an IRA
-  included, isn't verified ([limitations]).
+  `account_number` name the default account, where the request named none, and given one accept
+  only the default account's number: Robinhood recorded every live bank transfer checked up to
+  2026-12-08 against the default account, whichever account it named ([limitations]). After
+  reading the account listing, and before the transfer is sent, a transfer raises `ValueError` for
+  a number the listing doesn't hold, one matching two listed numbers only when letter case is
+  ignored, an IRA, an account whose type Robinhood doesn't send, or any account but the default.
+  When the listing has no single default, it raises `DefaultAccountError`, given an
+  `account_number` or not; a given number the listing doesn't hold, one matching two listed
+  numbers only when letter case is ignored, or one naming an IRA or untyped account raises its
+  `ValueError` first. Whether the money moves through the default account or through the account
+  the bank link belongs to, an IRA included, isn't verified ([limitations]).
 - Breaking: the methods that act on the login's crypto account raise
   `MultipleProductAccountsError` when Robinhood lists several crypto accounts, where they took the
   first listed, and send nothing after the account read: `load_crypto_profile`, `order_crypto` and

@@ -35,8 +35,7 @@ and
 take `account_number`, but accept only the login's default account: any other listed account
 raises `ValueError` before anything is sent. In four live $1 deposits and withdrawals on
 2026-12-01 and 2026-12-08, two of them naming another account, Robinhood recorded all four against
-the default account. Which account
-the money moves through isn't verified:
+the default account. Which account the money moves through isn't verified:
 [Bank deposits and withdrawals](#bank-deposits-and-withdrawals) under Not yet proven says what
 that leaves open. To move cash to another of your accounts, use
 [`transfer_funds_between_accounts`](project:#greenrobin_stocks.Client.transfer_funds_between_accounts).

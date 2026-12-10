@@ -1034,6 +1034,27 @@ def test_without_a_single_default_the_check_is_skipped_and_no_default_account_de
     assert posts(http) == []
 
 
+def test_a_default_with_no_number_skips_the_default_account_deposit_after_the_check(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first, default, last = FINAL_GATE_ACCOUNTS
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        monkeypatch,
+        f"{APPROVE}{APPROVE}",
+        account_number=OTHER.number,
+        accounts=(first, last, dataclasses.replace(default, number="")),
+    )
+
+    assert ran.outcome(STEP_NAME) == RAISED_BEFORE_SENDING
+    assert ran.outcome(DEFAULT_ROW) == f"skipped, {NO_DEFAULT_NUMBER}"
+    assert posts(http) == []
+
+
 def test_an_unexpected_refusal_check_outcome_runs_no_default_account_transfer(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
