@@ -69,14 +69,28 @@ print(json.dumps({
 }))
 """
 
+# Reloads the filter module twice and prints the filters left, and, for each filter removed,
+# whether another filter of the class was on the logger at that moment, to redact a record
+# another thread emits then.
 RELOAD = """
-import importlib, logging
+import importlib, json, logging
 import greenrobin_stocks
 from greenrobin_stocks._request import recordfilter
 
+logger = logging.getLogger("httpx2")
+remove = logger.removeFilter
+covered = []
+
+def watched_remove(removed):
+    covered.append(any(
+        f is not removed and type(f).__qualname__ == "HttpxRecordFilter" for f in logger.filters
+    ))
+    remove(removed)
+
+logger.removeFilter = watched_remove
 importlib.reload(recordfilter)
 importlib.reload(recordfilter)
-print([type(f).__qualname__ for f in logging.getLogger("httpx2").filters])
+print(json.dumps({"filters": [type(f).__qualname__ for f in logger.filters], "covered": covered}))
 """
 
 # Imports the package, removes it from sys.modules and imports it again, as coverage does for
@@ -141,8 +155,11 @@ def test_importing_and_building_both_clients_configures_no_logging():
     }
 
 
-def test_reloading_the_filter_module_keeps_one_filter():
-    assert python(RELOAD).strip() == "['HttpxRecordFilter']"
+def test_reloading_the_filter_module_keeps_a_filter_on_the_logger_throughout_and_one_after():
+    assert json.loads(python(RELOAD)) == {
+        "filters": ["HttpxRecordFilter"],
+        "covered": [True, True],
+    }
 
 
 def test_after_a_re_import_one_filter_redacts_the_sends_of_both_copies():

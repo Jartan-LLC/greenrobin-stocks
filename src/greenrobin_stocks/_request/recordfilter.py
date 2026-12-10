@@ -85,7 +85,11 @@ def install_filter() -> ContextVar[bool]:
     finds the filter an earlier copy put there, and that copy's ``send_gated`` may still be
     called. That filter, matched by class module and name, is replaced by one of this copy's
     class reading the same variable, so the logger holds one filter, of the current code, and
-    a send through either copy is redacted.
+    a send through either copy is redacted. Each call leaves one such filter; were several
+    found, the first one's variable would be kept and all of them removed.
+
+    The new filter is added before the earlier one is removed, so a record another thread
+    emits during the swap still meets a filter that redacts it.
 
     Returns:
         The variable the installed filter reads, for ``send_gated`` to set.
@@ -98,9 +102,9 @@ def install_filter() -> ContextVar[bool]:
         if earlier
         else ContextVar("greenrobin_stocks_sending", default=False)
     )
+    logger.addFilter(HttpxRecordFilter(sending))
     for f in earlier:
         logger.removeFilter(f)
-    logger.addFilter(HttpxRecordFilter(sending))
     return sending
 
 
