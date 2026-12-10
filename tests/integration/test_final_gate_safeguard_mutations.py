@@ -1416,9 +1416,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._place keeps `if sent.may_have_been_taken:`",
+        "CryptoTradingApiSection._place keeps `if sent.may_have_been_taken or ...:`",
         "crypto_trading_api:CryptoTradingApiSection._place",
-        "if sent.may_have_been_taken:",
+        "if sent.may_have_been_taken or (maybe_placed and is_refusal(exc)):",
         "if False:",
         (
             "test_final_gate_crypto_trading_api.py::test_a_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open",
@@ -2471,13 +2471,33 @@ MUTATIONS: tuple[Mutation, ...] = (
         (f"{COST}[raw v2 limit]",),
     ),
     Mutation(
-        "a refusal of the raw v2 limit buy leaves its question open",
+        "a refusal of the raw v2 limit buy stops the run with the order listed",
         "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
-        "refusal_answers=False,",
-        "refusal_answers=True,",
+        "refusal_means=_RefusalMeans.MAYBE_PLACED,",
+        "refusal_means=_RefusalMeans.NO_ANSWER,",
         (
-            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_leaves_nothing_open_and_keeps_the_tag",
+            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_and_stops_with_the_order_listed",
             cell("crypto API raw v2 limit buy raw v2 limit", "400"),
+        ),
+    ),
+    Mutation(
+        "a refusal stops the run where the step takes it as maybe placed",
+        "crypto_trading_api:CryptoTradingApiSection._place",
+        "if sent.may_have_been_taken or (maybe_placed and is_refusal(exc)):",
+        "if sent.may_have_been_taken:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_and_stops_with_the_order_listed",
+            cell("crypto API raw v2 limit buy raw v2 limit", "400"),
+        ),
+    ),
+    Mutation(
+        "a raw v2 limit buy's stop on its send says to check the app",
+        "crypto_trading_api:CryptoTradingApiSection._place",
+        'self._stop(step, f"{cause}; {CHECK_THE_APP}" if maybe_placed else cause)',
+        "self._stop(step, cause)",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_and_stops_with_the_order_listed",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open[500]",
         ),
     ),
     Mutation(

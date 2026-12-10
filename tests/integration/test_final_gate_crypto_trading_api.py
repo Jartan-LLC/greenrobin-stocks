@@ -1597,28 +1597,24 @@ def test_a_declined_raw_v2_limit_buy_sends_nothing_and_keeps_the_tag(
     assert ran.code == 0
 
 
-def test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_leaves_nothing_open_and_keeps_the_tag(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    http: HttpMock,
-    api: OfficialApi,
-    tmp_path: Path,
+def test_a_refused_raw_v2_limit_buy_prints_its_masked_reason_and_stops_with_the_order_listed(
+    run_section: RunSection, api: OfficialApi
 ) -> None:
     # GIVEN a refusal whose reason names the official API account's number
     api.raw = FinalGateRefusal(400, {"account_number": [f"{ACCOUNT_NUMBER} isn't yours"]})
-    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
-    final_gate_scenario()
-    git = ScriptedGit(API_CHANGE)
 
-    ran = launch_on_an_api_change(final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD), http, git)
+    ran = run_section()
 
     assert ran.outcome(RAW) == RAW_REFUSED
     assert ran.after(RAW) == "reason: account_number: {API} isn't yours"
     assert_nothing_secret_printed(ran, api)
-    assert not any(line.startswith("still open") for line in ran.outside)
-    # A refusal doesn't show that v2 places an order, so the step's question stays open
-    assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {RAW}"
-    assert ran.code == 0
+    # What a v2 4xx means is unchecked live, so the refused order may still have been placed
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: may have been placed, RequestRefusedError, status 400; "
+        f"check the app{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    assert ran.code == FAILED_EXIT
 
 
 @pytest.mark.parametrize(
@@ -1667,6 +1663,20 @@ PLANTED_NUMBER = {"detail": [f"planted for {ACCOUNT_NUMBER}"]}
 @pytest.mark.parametrize(
     ("raw", "reply", "kind"),
     [
+        *(
+            pytest.param(
+                FinalGateRefusal(status, PLANTED_NUMBER),
+                "order",
+                f"{kind}, status {status}",
+                id=str(status),
+            )
+            for status, kind in (
+                (401, "CryptoApiKeysRefusedError"),
+                (403, "RequestRefusedError"),
+                (404, "RequestRefusedError"),
+                (429, "RetryLaterError"),
+            )
+        ),
         pytest.param(
             FinalGateRefusal(408, PLANTED_NUMBER),
             "order",
@@ -1705,7 +1715,7 @@ def test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_li
     ran = run_section()
 
     assert ran.outside[-2:] == [
-        f"stopped at {RAW}: may have been placed, {kind}{named(ran)}",
+        f"stopped at {RAW}: may have been placed, {kind}; check the app{named(ran)}",
         f"still open: {RAW}",
     ]
     if isinstance(raw, FinalGateRefusal):

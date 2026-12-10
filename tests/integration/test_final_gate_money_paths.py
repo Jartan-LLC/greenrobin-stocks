@@ -164,8 +164,9 @@ class Fault:
         answer: What the target's request gets in place of Robinhood's answer: a status, a raw
             text body with its status, or an error the transport raises; ``None`` for a prompt.
         order: Whether an order the failure strikes stays listed (``still open:``): the run
-            sheet lists an order from its approval until a 4xx, a connection never made or a
-            read takes it off, and 408 and 409 may answer a request Robinhood took.
+            sheet lists an order from its approval until a 4xx (but to a target with
+            ``refusal_lists``), a connection never made or a read takes it off, and 408 and 409
+            may answer a request Robinhood took.
         transfer: Whether the transfer may have moved money, so it must be flagged (rule 4).
         refusal: Whether Robinhood refused the request itself, which some steps take as their
             answer; a 401 or 429 refuses the caller, not the request.
@@ -269,6 +270,8 @@ class Target:
         refusal_answers: Whether Robinhood's refusal is the step's answer, by the run sheet.
         cancels_unread: Whether a read that fails before its cancel still sends the cancel, by
             the run sheet, so the cancel's read-back settles the order.
+        refusal_lists: Whether a 4xx answer to it leaves it listed, by the run sheet: the raw v2
+            POST's, whose 4xx meaning is unchecked live.
     """
 
     step: str
@@ -280,6 +283,7 @@ class Target:
     points: frozenset[Point] = frozenset({Point.READ, Point.CANCEL})
     refusal_answers: bool = False
     cancels_unread: bool = False
+    refusal_lists: bool = False
 
 
 RESTED = ("rested, cancel confirmed",)
@@ -390,6 +394,7 @@ TARGETS: tuple[Target, ...] = (
         "raw v2 limit",
         ("rested, cancel confirmed", "not read before its cancel, "),
         cancels_unread=True,
+        refusal_lists=True,
     ),
 )
 
@@ -727,8 +732,17 @@ def listing_of(target: Target, fault: Fault) -> Listing:
         return later or fault.transfer
     if target.cancels_unread and fault.point is Point.READ and isinstance(fault.answer, int):
         return Listing.MUST_NOT
+    if target.refusal_lists and fault.point is Point.POST and _is_4xx(fault.answer):
+        return Listing.MUST
     official = fault.official_order if target.family is Family.CRYPTO_API else None
     return official or fault.order
+
+
+def _is_4xx(answer: object) -> bool:
+    return (
+        isinstance(answer, int)
+        and HTTPStatus.BAD_REQUEST <= answer < HTTPStatus.INTERNAL_SERVER_ERROR
+    )
 
 
 def check_listing(cell: Cell, target: Target, fault: Fault) -> None:

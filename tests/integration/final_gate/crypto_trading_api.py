@@ -18,7 +18,9 @@ signed again right after it through the library's public ``sign_crypto_api_reque
 (Robinhood's Crypto Trading API documentation, https://docs.robinhood.com/crypto/trading/); from
 that word on it counts as possibly open, until its cancel is read back. A refusal of the second
 order or of a stop-loss buy (``refusals.refuses_the_request``) is the answer its step asks for; one
-of the limit buy or of the raw v2 limit buy leaves its step's question open. An order that sent
+of the limit buy leaves its step's question open. One of the raw v2 limit buy, whose 4xx meaning is
+unchecked live, stops the run with the order listed still open and its question open, as a 5xx
+does, and each stop on that send says to check the app. An order that sent
 nothing, the library raising before its approval or its approved send never connecting, skips its
 step, which then keeps the passing tag in place. Any other failure after an order's request went
 out, a cancel that fails, or an order found in a state other than ``open`` before its cancel stops
@@ -32,6 +34,7 @@ order whose exchange id never came.
 """
 
 import collections
+import enum
 import functools
 import uuid
 from collections.abc import Callable, Generator, Iterable, Mapping
@@ -100,6 +103,7 @@ KEY_FILE_NOT_LOADED: Final = "key file not loaded"
 NO_ORDER_RESTING: Final = "no order resting"
 BUYING_POWER_SHORT: Final = "crypto buying power short"
 MAY_HAVE_BEEN_PLACED: Final = "may have been placed"
+CHECK_THE_APP: Final = "check the app"
 ORDER_NOT_SENT: Final = "order not sent"
 FILTERED_STATES: Final = ("open", "partially_filled")
 """The ``state`` filters read while the limit buy rests, in order."""
@@ -233,6 +237,19 @@ def reply_shape(response: httpx2.Response | None) -> str:
     return f"{shape}, status {response.status_code}"
 
 
+class _RefusalMeans(enum.Enum):
+    """What Robinhood's refusal of a step's order, a 4xx other than 408 or 409, means for it."""
+
+    ANSWER = enum.auto()
+    """The order wasn't placed, and the refusal answers the step's question."""
+    NO_ANSWER = enum.auto()
+    """The order wasn't placed, and the step's question stays open."""
+    MAYBE_PLACED = enum.auto()
+    """The order may have been placed, since what v2's 4xx means is unchecked live: a refusal
+    stops the run with the order listed still open, as a 5xx does, and each stop on the send says
+    to check the app."""
+
+
 @dataclass(frozen=True)
 class _RawOrder:
     order_id: str | None
@@ -351,7 +368,7 @@ class CryptoTradingApiSection:
             lambda: self._client.order_crypto_api_limit(
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
-            refusal_answers=False,
+            refusal_means=_RefusalMeans.NO_ANSWER,
             cancelled_by=CRYPTO_API_CANCEL,
         )
         if not isinstance(placed, CryptoApiOrder):
@@ -379,7 +396,7 @@ class CryptoTradingApiSection:
             lambda: self._client.order_crypto_api_limit(
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
-            refusal_answers=True,
+            refusal_means=_RefusalMeans.ANSWER,
         )
         if not isinstance(placed, CryptoApiOrder):
             return placed
@@ -424,7 +441,7 @@ class CryptoTradingApiSection:
             lambda: self._client.order_crypto_api_stop_loss(
                 self._symbol, smallest, "buy", stop, time_in_force=time_in_force
             ),
-            refusal_answers=True,
+            refusal_means=_RefusalMeans.ANSWER,
         )
         if not isinstance(placed, CryptoApiOrder):
             return placed
@@ -462,7 +479,7 @@ class CryptoTradingApiSection:
             step,
             most,
             lambda: self._client.post_crypto_api_raw(path, json=body),
-            refusal_answers=False,
+            refusal_means=_RefusalMeans.MAYBE_PLACED,
         )
         if isinstance(answer, Outcome):
             return answer
@@ -603,13 +620,13 @@ class CryptoTradingApiSection:
         most: Decimal | None,
         call: Callable[[], _T],
         *,
-        refusal_answers: bool,
+        refusal_means: _RefusalMeans,
         cancelled_by: Step | None = None,
     ) -> _T | Outcome:
         """Send one order on approval: the call's answer, or the outcome of one that didn't rest.
 
         Its screen says it is cancelled at once, or, given ``cancelled_by``, names that step.
-        ``refusal_answers`` says whether Robinhood's refusal answers the step's question.
+        ``refusal_means`` says what Robinhood's refusal of the order means for the step.
         """
         self._run.check_terminal(step)
         screen = Screen(
@@ -635,12 +652,15 @@ class CryptoTradingApiSection:
         # request can have gone out.
         if not window_approved(sent.window):
             return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
-        if sent.may_have_been_taken:
+        maybe_placed = refusal_means is _RefusalMeans.MAYBE_PLACED
+        if sent.may_have_been_taken or (maybe_placed and is_refusal(exc)):
             self._run.write_rejection(step, exc)
-            self._stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
+            cause = f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}"
+            self._stop(step, f"{cause}; {CHECK_THE_APP}" if maybe_placed else cause)
         self._run.ledger.still_open.remove(step.name)
         if is_refusal(exc):
-            self._run.refused(exc, answered=refusal_answers and refuses_the_request(exc))
+            answered = refusal_means is _RefusalMeans.ANSWER and refuses_the_request(exc)
+            self._run.refused(exc, answered=answered)
         return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
 
     def _restamp(self, request: httpx2.Request) -> None:
