@@ -320,17 +320,16 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   of such a number with a 404 (`RequestRefusedError`). A number is matched to the listing exactly,
   else ignoring letter case; one with no exact match that matches two listed numbers differing
   only in case raises `ValueError` too.
-- Breaking: `deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account` accept only
-  the default account: an `account_number` naming any other raises `ValueError` before the
-  transfer is sent. To move cash to another of your accounts, use
-  `transfer_funds_between_accounts`. Robinhood recorded every live bank transfer checked up to
-  2026-12-08 against the default account, whichever account it named; whether the money moves
-  through the default account or through the account the bank link belongs to, an IRA included,
-  isn't verified ([limitations]). Given no `account_number`, a transfer names the default account,
-  where the request named none. Before sending, a transfer also raises `ValueError` for an IRA or
-  an account whose type Robinhood doesn't send, and `DefaultAccountError` when the listing has no
-  single default, unless a given number is refused with `ValueError` first, as the methods'
-  docstrings say.
+- Breaking: `deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account` name the
+  default account in the transfer request, where the request named none, and accept only that
+  account: an `account_number` naming any other raises `ValueError` before the transfer is sent.
+  To move cash to another of your accounts, use `transfer_funds_between_accounts`. Robinhood
+  recorded every live bank transfer checked up to 2026-12-08 against the default account,
+  whichever account it named; whether the money moves through the default account or through the
+  account the bank link belongs to, an IRA included, isn't verified ([limitations]). Before
+  sending, a transfer also raises `ValueError` for an IRA or an account whose type Robinhood
+  doesn't send, and `DefaultAccountError` when the listing has no single default, unless a given
+  number is refused with `ValueError` first, as the methods' docstrings say.
 - Breaking: the methods that act on the login's crypto account raise
   `MultipleProductAccountsError` when Robinhood lists several crypto accounts, where they took the
   first listed, and send nothing after the account read: `load_crypto_profile`, `order_crypto` and

@@ -1,8 +1,10 @@
 """The final-gate tool's $1 deposit step, driven offline on the harness client through the gate.
 
 Every run takes ``final_gate_setup``'s collaborators and ``final_gate_scenario``'s answers with
-every order step skipped for want of a quote, so the deposit's approval screen is the run's
-first and only one. "No deposit sent" means ``http.calls`` holds no POST to the transfers URL.
+every order step skipped for want of a quote. The gate account is the default unless a test names
+another, so the deposit's approval screen is the run's first and only one; with another gate
+account, the refusal check's screen comes first and the default-account deposit's after it. "No
+deposit sent" means ``http.calls`` holds no POST to the transfers URL.
 Each test asserts the deposit's own line, row, requests and screen, and its row's place
 beside its neighbours only.
 """

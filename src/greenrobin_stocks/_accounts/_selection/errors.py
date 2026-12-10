@@ -1,6 +1,6 @@
 """The exceptions raised when the account listing gives a call no single account to use.
 
-``DefaultAccountError``: a call given no account number finds no default account.
+``DefaultAccountError``: a call finds no single default account to use.
 ``MultipleProductAccountsError``: Robinhood lists several accounts of a product whose methods
 act on the login's one account of it.
 """

@@ -1039,9 +1039,9 @@ safety stops; a spread Robinhood rejected, failed or cancelled is a line instead
    these:
    - A deposit or withdrawal line `raised before sending`, `declined` or a skip: nothing was
      sent.
-   - A `rejected` line on a refusal check's row, and the stop after it: nothing was sent. That
-     row is the one without `(default account)` in its name, on a gate account other than the
-     default.
+   - A `rejected` or an `answered instead of raising` line on a refusal check's row, and the stop
+     after it: nothing was sent. That row is the one without `(default account)` in its name, on
+     a gate account other than the default.
    - An internal transfer line `sent, read back, state completed`, `declined` or a skip.
      `declined after pre_create` is not one of these.
 

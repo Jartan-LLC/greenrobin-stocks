@@ -588,7 +588,7 @@ class FinalGateScenarioFactory(Protocol):
                 answer and reads carry the price its POST sent, unless they set ``price``.
             bank_links: The linked-bank listing; empty by default, so the deposit skips.
             deposit_reply: Replaces the deposit's answer, by default a record whose
-                ``account_id`` is the gate account's number.
+                ``account_id`` is the listing's default account's number.
             withdrawal_reply: Replaces the withdrawal's answer, likewise.
             crypto_account: Whether the login has a crypto account, or a refusal of its read.
             crypto_quote: The crypto pair's bid and ask, or a refusal.
