@@ -26,7 +26,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from tests.client.test_reference_page import build_page, sections, words
+from tests.client.test_reference_page import words
 from tests.docstring_raises import (
     PLACEMENT_UNEXPECTED_RESPONSE,
     PLACEMENT_UNLISTED_NUMBER,
@@ -163,17 +163,12 @@ SPHINX = pytest.mark.skipif(
 )
 
 
-@pytest.fixture(scope="module")
-def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
-    return sections(build_page(tmp_path_factory.mktemp("option-placement"), "greenrobin_stocks"))
-
-
 @SPHINX
 @pytest.mark.parametrize("client", ["Client", "AsyncClient"])
 def test_the_reference_page_states_each_day_order_expiry_warning_under_both_clients(
-    page: dict[str, str], client: str
+    reference_page: dict[str, str], client: str
 ):
-    section = page[f"greenrobin_stocks.{client}"]
+    section = reference_page[f"greenrobin_stocks.{client}"]
     starts = {match.group(1): match.start() for match in METHOD.finditer(section)}
 
     for name in METHODS:

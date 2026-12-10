@@ -115,35 +115,32 @@ def words(text: str) -> str:
 # The shipped page documents exactly the exports and the clients' methods
 
 
-@pytest.fixture(scope="module")
-def shipped(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
-    return sections(build_page(tmp_path_factory.mktemp("reference"), "greenrobin_stocks"))
-
-
-def test_the_page_documents_exactly_the_exports(shipped: dict[str, str]):
-    assert sorted(shipped) == sorted(
+def test_the_page_documents_exactly_the_exports(reference_page: dict[str, str]):
+    assert sorted(reference_page) == sorted(
         f"greenrobin_stocks.{name}" for name in greenrobin_stocks.__all__
     )
 
 
 @pytest.mark.parametrize("name", ["Client", "AsyncClient"])
 def test_the_page_documents_each_client_with_its_public_methods_only(
-    shipped: dict[str, str], name: str
+    reference_page: dict[str, str], name: str
 ):
     cls = getattr(greenrobin_stocks, name)
 
-    assert documented_methods(shipped[f"greenrobin_stocks.{name}"]) == public_methods(cls)
+    assert documented_methods(reference_page[f"greenrobin_stocks.{name}"]) == public_methods(cls)
 
 
-def test_the_page_documents_no_method_inherited_from_outside_the_package(shipped: dict[str, str]):
-    page = "".join(shipped.values())
+def test_the_page_documents_no_method_inherited_from_outside_the_package(
+    reference_page: dict[str, str],
+):
+    page = "".join(reference_page.values())
 
     for inherited in ("add_note", "with_traceback", "__init_subclass__"):
         assert inherited not in page
 
 
-def test_the_page_shows_the_base_docstring(shipped: dict[str, str]):
-    section = shipped["greenrobin_stocks.GreenrobinStocksError"]
+def test_the_page_shows_the_base_docstring(reference_page: dict[str, str]):
+    section = reference_page["greenrobin_stocks.GreenrobinStocksError"]
 
     assert words(inspect.getdoc(GreenrobinStocksError) or "") in words(section)
 

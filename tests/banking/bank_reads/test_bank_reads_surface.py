@@ -43,7 +43,7 @@ from greenrobin_stocks._core.seam import _members
 from tests.banking.bank_reads.support import READ_NAMES, READS, call
 from tests.banking.support import flat_doc
 from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import build_page, sections, words
+from tests.client.test_reference_page import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised
@@ -194,14 +194,9 @@ def test_unified_transfer_is_exported_from_the_package():
     assert vars(_bank_reads)["UnifiedTransfer"] is models.UnifiedTransfer
 
 
-@pytest.fixture(scope="module")
-def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
-    return sections(build_page(tmp_path_factory.mktemp("bank_reads"), "greenrobin_stocks"))
-
-
 @SPHINX
-def test_the_page_documents_unified_transfer_and_its_fields(page: dict[str, str]):
-    section = words(page["greenrobin_stocks.UnifiedTransfer"])
+def test_the_page_documents_unified_transfer_and_its_fields(reference_page: dict[str, str]):
+    section = words(reference_page["greenrobin_stocks.UnifiedTransfer"])
 
     for name in field_names(UnifiedTransfer):
         assert name in section, name
@@ -209,16 +204,18 @@ def test_the_page_documents_unified_transfer_and_its_fields(page: dict[str, str]
 
 @SPHINX
 @pytest.mark.parametrize("client_name", ["Client", "AsyncClient"])
-def test_the_page_lists_the_bank_reads_on_each_client(page: dict[str, str], client_name: str):
-    section = page[f"greenrobin_stocks.{client_name}"]
+def test_the_page_lists_the_bank_reads_on_each_client(
+    reference_page: dict[str, str], client_name: str
+):
+    section = reference_page[f"greenrobin_stocks.{client_name}"]
 
     for name in READ_NAMES:
         assert f"{name}(" in section, name
 
 
 @SPHINX
-def test_the_page_documents_bank_accounts_added_fields(page: dict[str, str]):
-    section = words(page["greenrobin_stocks.BankAccount"])
+def test_the_page_documents_bank_accounts_added_fields(reference_page: dict[str, str]):
+    section = words(reference_page["greenrobin_stocks.BankAccount"])
 
     for name in ADDED_FIELDS:
         assert name in section, name

@@ -8,8 +8,6 @@ import builtins
 import importlib.util
 import inspect
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -119,18 +117,9 @@ def client_calls(source: str) -> list[tuple[str, list[str]]]:
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
 )
-def test_the_site_builds_with_the_page_linked_from_the_index(tmp_path: Path):
-    result = subprocess.run(  # noqa: S603 -- runs this interpreter's Sphinx on docs/
-        [sys.executable, "-m", "sphinx", "-W", "-q", "-b", "html", str(DOCS), str(tmp_path)],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=300,
-    )
-
-    assert result.returncode == 0, result.stderr
-    assert tmp_path.joinpath("authentication.html").is_file()
-    assert 'href="authentication.html"' in tmp_path.joinpath("index.html").read_text(
+def test_the_site_builds_with_the_page_linked_from_the_index(site_html: Path):
+    assert site_html.joinpath("authentication.html").is_file()
+    assert 'href="authentication.html"' in site_html.joinpath("index.html").read_text(
         encoding="utf-8"
     )
 
