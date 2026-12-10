@@ -90,10 +90,12 @@ doesn't catch it, and it carries no `client_order_id`. Look for the `client_orde
 body in [`get_all_crypto_api_orders`](project:#greenrobin_stocks.Client.get_all_crypto_api_orders)
 before sending it again. That the order reads see an order placed through v2 is unchecked live
 ([Limitations](project:limitations.md#the-official-crypto-trading-api)), so an order not found
-there may still have been placed. A failure after it may have reached Robinhood carries the note
-"Robinhood may have acted on this POST, such as by placing or cancelling an order: read
-get_all_crypto_api_orders() before sending it again.", a 408 or 409 included; any other 4xx, 401
-and 429 included, carries none.
+there may still have been placed: look in the Robinhood app too. A failure after it may have
+reached Robinhood carries the note "Robinhood may have acted on this request: before sending it
+again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders();
+whether that listing shows an order placed through v2 is unchecked live, as the Limitations page
+says, so look in the Robinhood app too.", a 408 or 409 included; any other 4xx, 401 and 429
+included, carries none.
 
 ## The base exception
 

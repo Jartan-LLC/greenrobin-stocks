@@ -17,8 +17,10 @@ from greenrobin_stocks._crypto_trading_api.signed import (
 from greenrobin_stocks._request import JSONValue
 
 _RAW_POST_OUTCOME = (
-    "Robinhood may have acted on this POST, such as by placing or cancelling an order: "
-    "read get_all_crypto_api_orders() before sending it again"
+    "Robinhood may have acted on this request: before sending it again, look for what it did, such "
+    "as an order's client_order_id in get_all_crypto_api_orders(); whether that listing shows an "
+    "order placed through v2 is unchecked live, as the Limitations page says, so look in the "
+    "Robinhood app too"
 )
 
 
@@ -111,7 +113,7 @@ class SyncMethods(SyncCore):
         ``client_order_id`` in ``get_all_crypto_api_orders()`` before sending it again: a failure
         with no note doesn't prove nothing was placed. Whether that listing shows an order placed
         through v2 is unchecked live, as the Limitations page says, so an order not found there may
-        still have been placed.
+        still have been placed: look in the Robinhood app too.
 
         Args:
             path: The official API's path with its query, such as
@@ -276,7 +278,7 @@ class AsyncMethods(AsyncCore):
         ``client_order_id`` in ``get_all_crypto_api_orders()`` before sending it again: a failure
         with no note doesn't prove nothing was placed. Whether that listing shows an order placed
         through v2 is unchecked live, as the Limitations page says, so an order not found there may
-        still have been placed.
+        still have been placed: look in the Robinhood app too.
 
         Args:
             path: The official API's path with its query, such as

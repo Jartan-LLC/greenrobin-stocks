@@ -490,10 +490,11 @@ Robinhood has acted.
     placing it again." A bank transfer's POST carries "The transfer may have been made: read the
     bank transfers before trying again." A transfer between accounts carries "The transfer may have
     been made: read get_unified_transfers() before trying again." A POST sent with
-    `post_crypto_api_raw` carries "Robinhood may have acted on this POST, such as by placing or
-    cancelling an order: read get_all_crypto_api_orders() before sending it again." A 408 or 409
-    carries the note too, since it may answer a request Robinhood took; any other 4xx refusal and a
-    POST never sent carry no note.
+    `post_crypto_api_raw` carries "Robinhood may have acted on this request: before sending it
+    again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders();
+    whether that listing shows an order placed through v2 is unchecked live, as the Limitations
+    page says, so look in the Robinhood app too." A 408 or 409 carries the note too, since it may
+    answer a request Robinhood took; any other 4xx refusal and a POST never sent carry no note.
   - `transfer_funds_between_accounts`' docstring and the error guide say which of its
     `UnexpectedResponseError`s were raised before the transfer's create request was sent.
   - After a timeout or one of these failures, a caller reads the open orders and the recent
