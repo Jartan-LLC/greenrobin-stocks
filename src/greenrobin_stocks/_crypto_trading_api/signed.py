@@ -5,9 +5,9 @@ signed mode, which ``_request/signing.py`` states. The signer here adds the head
 official API requires: ``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's
 ``now``) and ``x-signature`` (the standard base64 of the Ed25519 signature over the API key,
 the timestamp, the path with its query, the method and the body bytes, joined with no
-separator). It reads no clock and keeps nothing between sends. ``sign_caller_request`` signs a
-request a caller sends, at the client's clock, sending nothing; ``signed_post_noting_outcome``
-sends a POST that notes a failure Robinhood may have acted on.
+separator). The signer reads no clock and keeps nothing between sends. ``sign_caller_request``
+signs a request a caller sends, at the client's clock, sending nothing;
+``signed_post_noting_outcome`` sends a POST that notes a failure Robinhood may have acted on.
 
 Each entry point takes ``path`` as ``object``: the raw methods pass a caller's value through as
 given, so ``checked_path``'s runtime ``TypeError`` is the guard pyright can't be, and the type

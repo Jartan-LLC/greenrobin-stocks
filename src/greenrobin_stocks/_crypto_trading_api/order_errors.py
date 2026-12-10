@@ -59,9 +59,10 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     another 4xx refusal (``CryptoApiOrderRefusedError``) too. The library takes those as the order
     not placed, but no live run has checked this (the Limitations page lists it), and an
     intermediary's 4xx after the order reached Robinhood isn't ruled out. A 408 or 409 isn't taken
-    that way: like a 5xx, it may answer an order Robinhood took, as for every POST the library
-    sends. The exception raised is always a subclass that is also the library's kind for that
-    failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
+    that way: like a 5xx, it may answer an order Robinhood took, as for each POST whose failure
+    carries the library's note that Robinhood may have acted. The exception raised is always a
+    subclass that is also the library's kind for that failure, so ``except RequestTimeoutError``
+    catches a timeout as on any request.
 
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a
     timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or

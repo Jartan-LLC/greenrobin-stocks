@@ -138,8 +138,18 @@ def test_a_4xx_refusal_or_an_unsent_post_carries_no_note(
 # was answered 401
 
 
-def test_a_session_hook_failure_before_the_post_carries_no_note(client: Client, http: HttpMock):
-    renewal = RetryLaterError(method="POST", url=HOOK_URL, status=503, body=REFUSAL)
+@pytest.mark.parametrize(
+    "renewal",
+    [
+        RetryLaterError(method="POST", url=HOOK_URL, status=503, body=REFUSAL),
+        # A renewal held off after such an answer: the library's one refusal with no status.
+        RetryLaterError(method="POST", url=HOOK_URL, detail="not sent", retry_after=30),
+    ],
+    ids=["503", "held-off"],
+)
+def test_a_session_hook_failure_before_the_post_carries_no_note(
+    client: Client, http: HttpMock, renewal: RetryLaterError
+):
     install_session_hook(client._state, RecordingHook(http, before=raising(renewal)))
 
     with pytest.raises(RetryLaterError) as raised:

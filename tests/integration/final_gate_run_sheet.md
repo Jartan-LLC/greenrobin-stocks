@@ -605,8 +605,9 @@ only when no order of the run is still open and every round trip is sold back.
     counts as still open from the approval until a read finds it cancelled, failed or filled. A
     refusal doesn't take it off: what v2's 4xx means hasn't been checked live either, so a refused
     order may still have been placed. One found filled, or cancelled or failed with a quantity
-    filled, stops the run as a round trip unfinished, as the crypto API limit buy's does. A v2 order is routed to partner exchanges and
-    pays the account's fee-tier fee only if it fills; the most it can cost leaves that fee out.
+    filled, stops the run as a round trip unfinished, as the crypto API limit buy's does. A v2
+    order is routed to partner exchanges and pays the account's fee-tier fee only if it fills; the
+    most it can cost leaves that fee out.
   - Session: none.
   - Expected answer: `crypto API raw v2 limit buy: rested, cancel confirmed, reply <shape>; time in
     force answered: gtc`. An order cancelled after v2 answered it in another state, or after the
@@ -614,14 +615,14 @@ only when no order of the run is still open and every round trip is sold back.
     before its cancel` or `not read before its cancel, <exception type>, status <n>` in place of
     `rested`, those that apply joined by semicolons. Every stop of this step ends `, client order
     id <id>`, the id the gate sent in the order's body, which names the order even when no exchange
-    id came back. Each stop leaves `still open: crypto API raw
-    v2 limit buy`, or, once it bought, `round trip unfinished: crypto API raw v2 limit buy`, or
-    nothing once Robinhood ended it with nothing filled. The step stops the run:
-    - after any 4xx, a 5xx, a timeout, a broken connection, or an answer that isn't JSON: the
-      `rejected` line and the reason line, when Robinhood answered, then `stopped at crypto API
-      raw v2 limit buy: may have been placed, <exception type>, status <n>; check the app`. The
-      order may or may not exist: look for it in the app, and cancel it if it's there. The step's
-      question stays open;
+    id came back. Each stop leaves `still open: crypto API raw v2 limit buy`, or, once it bought,
+    `round trip unfinished: crypto API raw v2 limit buy`, or nothing once Robinhood ended it with
+    nothing filled. The step stops the run:
+    - after any 4xx, a 5xx, a timeout, a connection dropped after sending, or an answer that isn't
+      JSON: the `rejected` line and the reason line, when Robinhood answered, then `stopped at
+      crypto API raw v2 limit buy: may have been placed, <exception type>, status <n>; check the
+      app`. The order may or may not exist: look for it in the app, and cancel it if it's there.
+      The step's question stays open;
     - on an answer with no order id, or with one that isn't a UUID, before any read or cancel:
       `may have been placed, answer holds no usable order id`;
     - on an answer naming another client order id, or none, before any read or cancel: `may have
