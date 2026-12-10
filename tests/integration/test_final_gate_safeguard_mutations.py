@@ -10,9 +10,11 @@ function fails, so a guard rewritten since can't leave its row silently stale.
 
 A weakened function replaces the original wherever a loaded module of the tests holds it: its
 class or module, and every tool or test module that imported it by name. A row fails when a
-loaded module also keeps the original where it can't be replaced: in a default argument, a
-closure, a container or a partial built when the module loaded. The tests' own code stays as
-it is.
+module of the tool still reaches the original, or the function it wraps, once it is replaced:
+through a default argument, a closure, a container, a wrapper, a nested class, an instance, a
+bound method or a weak reference, along any chain of references the garbage collector tracks;
+``held_out_of_reach`` lists what that leaves out. The tests' own code stays as it is. The
+replacement and the check are in ``final_gate_reach.py``.
 
 Safeguard inventory
 -------------------
@@ -50,20 +52,25 @@ Weakening each of these leaves the tests passing and nothing unsafe:
 """
 
 import ast
-import dataclasses
 import importlib
 import inspect
+import re
 import sys
 import textwrap
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from functools import partial
-from itertools import chain
 from pathlib import Path
-from types import CellType, FunctionType, ModuleType
+from types import ModuleType
 from typing import Any, Final, cast
 
 import pytest
+
+from tests.integration import final_gate_reach
+from tests.integration.final_gate_reach import (
+    Replacements,
+    drop_unloaded_submodules,
+    held_out_of_reach,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -3112,154 +3119,39 @@ def weakened(mutation: Mutation) -> tuple[object, object]:
     return namespace[name], original
 
 
-def loaded_test_modules() -> list[ModuleType]:
-    """Every loaded module of the tests but this one: the tool's, and the tests that use it."""
-    return [
-        module
-        for name, module in list(sys.modules.items())
-        if name.startswith("tests.") and name != __name__
-    ]
+def weaken(mutation: Mutation, replacements: Replacements) -> None:
+    """Put the mutation's weakened function wherever a loaded test module holds the original.
 
-
-def weaken(mutation: Mutation, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Put the mutation's weakened function wherever a loaded test module holds the original."""
+    Fail when no module holds the original, or when a module of the tool still reaches it once
+    it is replaced.
+    """
     function, original = weakened(mutation)
+    assert replacements.replace(original, function), f"no module holds {mutation.function}"
     kept = held_out_of_reach(original)
     assert not kept, f"{mutation.function} is kept where it can't be replaced: {kept}"
-    replaced = 0
-    # A unit test imports the function it calls by name, so its module holds it too.
-    for holder in loaded_test_modules():
-        spaces = [holder, *(value for value in vars(holder).values() if isinstance(value, type))]
-        for space in spaces:
-            for attribute, value in list(vars(space).items()):
-                if value is original:
-                    monkeypatch.setattr(space, attribute, function)
-                    replaced += 1
-    assert replaced, f"no module holds {mutation.function}"
 
 
-def held_out_of_reach(original: object) -> list[str]:
-    """Each module attribute that keeps ``original`` where :func:`weaken` can't replace it."""
-    return REACH.holders(original)
+def test_a_row_whose_original_a_module_of_the_tool_keeps_out_of_reach_fails(
+    monkeypatch: pytest.MonkeyPatch, replacements: Replacements
+) -> None:
+    row = MUTATIONS[0]
+    _, original = weakened(row)
+    registry = ModuleType(f"{PACKAGE}.held_out_of_reach_registry")
+    vars(registry).update(handlers=[original])
+    monkeypatch.setitem(sys.modules, registry.__name__, registry)
+
+    with pytest.raises(AssertionError, match=re.escape(f"['{registry.__name__}.handlers']")):
+        weaken(row, replacements)
 
 
-class Reach:
-    """Each object kept by a loaded test module's attribute, with the attributes keeping it.
+def test_a_row_whose_original_no_loaded_module_holds_fails(
+    monkeypatch: pytest.MonkeyPatch, replacements: Replacements
+) -> None:
+    row = MUTATIONS[0]
+    monkeypatch.setattr(final_gate_reach, "loaded_test_modules", list)
 
-    A walk of every loaded module for each row took most of this module's time, so one walk is
-    kept and reused while a new walk would find the same: while the same modules are loaded,
-    each binds the same names to the same objects, modules aside, and each object the walk read
-    through keeps the same objects. A name bound since, or a container filled or a default
-    replaced since, makes it walk again. It keeps each object it walked alive, so no other object
-    can take its ``id``.
-    """
-
-    def __init__(self) -> None:
-        self._bindings: list[object] = []
-        self._walked: dict[int, tuple[object, list[object]]] = {}
-        self._holders: dict[int, list[str]] = {}
-
-    def holders(self, kept: object) -> list[str]:
-        """Each attribute of a loaded test module that keeps ``kept``, walking again if needed."""
-        bound = _bound()
-        if not (
-            _same(self._bindings, _flat(bound))
-            and all(_same(found, _kept_by(value)) for value, found in self._walked.values())
-        ):
-            self._walk(bound)
-        return list(self._holders.get(id(kept), ()))
-
-    def _walk(self, bound: list[tuple[ModuleType, list[tuple[str, object]]]]) -> None:
-        # Kept only once complete: a walk an error cuts short would leave a partial index that
-        # re-reads the same, as the object that raised was never stored.
-        walked: dict[int, tuple[object, list[object]]] = {}
-        holders: dict[int, list[str]] = {}
-        for module, items in bound:
-            for name, value in items:
-                for inner in {id(inner) for inner in _inside(value, walked, depth=3, seen=set())}:
-                    holders.setdefault(inner, []).append(f"{module.__name__}.{name}")
-        self._bindings, self._walked, self._holders = _flat(bound), walked, holders
-
-
-REACH = Reach()
-
-
-def _bound() -> list[tuple[ModuleType, list[tuple[str, object]]]]:
-    """Each loaded test module with the objects it binds, modules left out.
-
-    A loaded test module is walked on its own; no other module is walked.
-    """
-    return [
-        (
-            module,
-            [
-                (name, value)
-                for name, value in list(vars(module).items())
-                if not isinstance(value, ModuleType)
-            ],
-        )
-        for module in loaded_test_modules()
-    ]
-
-
-def _flat(bound: list[tuple[ModuleType, list[tuple[str, object]]]]) -> list[object]:
-    return [item for module, items in bound for item in (module, *chain.from_iterable(items))]
-
-
-def _same(before: list[object], now: list[object]) -> bool:
-    return len(before) == len(now) and all(a is b for a, b in zip(before, now, strict=True))
-
-
-def _inside(
-    value: object, walked: dict[int, tuple[object, list[object]]], *, depth: int, seen: set[int]
-) -> Iterator[object]:
-    """What ``value`` keeps, down to ``depth`` levels, each object read once into ``walked``."""
-    if depth == 0 or id(value) in seen:
-        return
-    seen.add(id(value))
-    entry = walked.get(id(value))
-    if entry is None:
-        entry = walked[id(value)] = (value, _kept_by(value))
-    for inner in entry[1]:
-        yield inner
-        yield from _inside(inner, walked, depth=depth - 1, seen=seen)
-
-
-def _kept_by(value: object) -> list[object]:
-    """What ``value`` keeps one level down: defaults, closures, items and fields."""
-    found: list[object] = []
-    functions = [value] if isinstance(value, FunctionType) else []
-    if isinstance(value, type):
-        functions = [inner for inner in vars(value).values() if isinstance(inner, FunctionType)]
-    for function in functions:
-        found += [*(function.__defaults__ or ()), *(function.__kwdefaults__ or {}).values()]
-        # A class's ``__classdict__`` cell, which Python 3.14 gives the function evaluating its
-        # annotations, keeps the names its body bound: only annotations read them, and
-        # weaken replaces the class's own attributes.
-        found += [
-            cell.cell_contents
-            for name, cell in zip(
-                function.__code__.co_freevars, function.__closure__ or (), strict=True
-            )
-            if name != "__classdict__" and _filled(cell)
-        ]
-    if isinstance(value, Mapping):
-        found += list(cast("Mapping[object, object]", value).values())
-    elif isinstance(value, list | tuple | set | frozenset):
-        found += list(cast("Iterable[object]", value))
-    elif isinstance(value, partial):
-        found.append(cast("partial[object]", value).func)
-    elif dataclasses.is_dataclass(value) and not isinstance(value, type):
-        found += [getattr(value, field.name) for field in dataclasses.fields(value)]
-    return found
-
-
-def _filled(cell: CellType) -> bool:
-    try:
-        cell.cell_contents  # noqa: B018 -- an empty cell raises on reading its contents
-    except ValueError:
-        return False
-    return True
+    with pytest.raises(AssertionError, match=re.escape(f"no module holds {row.function}")):
+        weaken(row, replacements)
 
 
 def run_tests(
@@ -3269,11 +3161,13 @@ def run_tests(
 
     A weakened safeguard counts as caught only by an assertion, a ``pytest.fail`` or a
     ``pytest.raises`` that didn't see its error: a test that crashes on a weakened function's
-    own error proves nothing about the guard.
+    own error proves nothing about the guard. Each test module the run imported and then dropped
+    from ``sys.modules`` is then unbound from its package (:func:`drop_unloaded_submodules`).
     """
     recorder = pytester.inline_run(  # pyright: ignore[reportUnknownMemberType] -- pytest leaves inline_run's plugins parameter unannotated
         *(str(HERE / killer) for killer in killers), "-p", "no:cacheprovider"
     )
+    drop_unloaded_submodules()
     passed, _, failed = recorder.listoutcomes()
     asserted = [report for report in failed if _asserted(report)]
     crashed = [report for report in failed if not _asserted(report)]
@@ -3293,128 +3187,6 @@ def _ids(reports: Any) -> set[str]:
 def test_every_safeguard_on_the_inventory_has_a_row_and_every_row_weakens_one() -> None:
     assert len(set(INVENTORY)) == len(INVENTORY)
     assert set(INVENTORY) == {mutation.function for mutation in MUTATIONS}
-
-
-def test_a_function_kept_in_a_default_or_a_container_is_found_out_of_reach() -> None:
-    def kept_by_default(found: object = textwrap.dedent) -> object:
-        return found
-
-    holder = ModuleType("tests.held_out_of_reach_probe")
-    vars(holder).update(by_default=kept_by_default, in_a_table={"key": (textwrap.dedent,)})
-    sys.modules[holder.__name__] = holder
-    try:
-        kept = held_out_of_reach(textwrap.dedent)
-    finally:
-        del sys.modules[holder.__name__]
-
-    assert kept == [f"{holder.__name__}.by_default", f"{holder.__name__}.in_a_table"]
-
-
-def test_a_method_is_out_of_reach_only_through_what_it_keeps_not_through_its_class() -> None:
-    class Annotated:
-        # On Python 3.14 a class body's annotation gives the class a function that keeps the
-        # body's own names, each method among them, to evaluate it.
-        note: str
-
-        def replaced(self) -> None:
-            """A method :func:`weaken` replaces on the class."""
-
-        def keeping(self, found: object = textwrap.dedent) -> object:
-            return found
-
-    holder = ModuleType("tests.held_out_of_reach_probe")
-    vars(holder).update(Annotated=Annotated)
-    sys.modules[holder.__name__] = holder
-    try:
-        method = held_out_of_reach(vars(Annotated)["replaced"])
-        default = held_out_of_reach(textwrap.dedent)
-    finally:
-        del sys.modules[holder.__name__]
-
-    assert method == []
-    assert default == [f"{holder.__name__}.Annotated"]
-
-
-def test_a_function_a_loaded_module_binds_after_a_search_is_found_out_of_reach() -> None:
-    holder = ModuleType("tests.held_out_of_reach_probe")
-    vars(holder).update(in_a_table=None)
-    sys.modules[holder.__name__] = holder
-    try:
-        before = held_out_of_reach(textwrap.dedent)
-        vars(holder).update(in_a_table={"key": (textwrap.dedent,)})
-        kept = held_out_of_reach(textwrap.dedent)
-    finally:
-        del sys.modules[holder.__name__]
-
-    assert before == []
-    assert kept == [f"{holder.__name__}.in_a_table"]
-
-
-def test_a_function_put_in_a_kept_container_after_a_search_is_found_out_of_reach() -> None:
-    table: dict[str, object] = {}
-    holder = ModuleType("tests.held_out_of_reach_probe")
-    vars(holder).update(in_a_table=table)
-    sys.modules[holder.__name__] = holder
-    try:
-        before = held_out_of_reach(textwrap.dedent)
-        table["key"] = (textwrap.dedent,)
-        kept = held_out_of_reach(textwrap.dedent)
-    finally:
-        del sys.modules[holder.__name__]
-
-    assert before == []
-    assert kept == [f"{holder.__name__}.in_a_table"]
-
-
-class Unreadable(Mapping[str, object]):
-    """An empty mapping whose iteration raises while ``failing`` is set."""
-
-    def __init__(self) -> None:
-        self.failing = True
-
-    def __getitem__(self, key: str) -> object:
-        raise KeyError(key)
-
-    def __iter__(self) -> Iterator[str]:
-        if self.failing:
-            msg = "unreadable"
-            raise RuntimeError(msg)
-        return iter(())
-
-    def __len__(self) -> int:
-        return 0
-
-
-def test_a_function_kept_past_a_search_that_raised_is_found_out_of_reach() -> None:
-    unreadable = Unreadable()
-    first = ModuleType("tests.held_out_of_reach_probe")
-    vars(first).update(unreadable=unreadable)
-    second = ModuleType("tests.held_out_of_reach_probe_after")
-    vars(second).update(in_a_table={"key": (textwrap.dedent,)})
-    sys.modules[first.__name__] = first
-    sys.modules[second.__name__] = second
-    try:
-        with pytest.raises(RuntimeError, match="unreadable"):
-            held_out_of_reach(textwrap.dedent)
-        unreadable.failing = False
-        kept = held_out_of_reach(textwrap.dedent)
-    finally:
-        del sys.modules[first.__name__], sys.modules[second.__name__]
-
-    assert kept == [f"{second.__name__}.in_a_table"]
-
-
-def test_a_search_that_raises_raises_on_every_search() -> None:
-    holder = ModuleType("tests.held_out_of_reach_probe")
-    vars(holder).update(unreadable=Unreadable())
-    sys.modules[holder.__name__] = holder
-    try:
-        with pytest.raises(RuntimeError, match="unreadable"):
-            held_out_of_reach(textwrap.dedent)
-        with pytest.raises(RuntimeError, match="unreadable"):
-            held_out_of_reach(textwrap.dedent)
-    finally:
-        del sys.modules[holder.__name__]
 
 
 def functions_of(module: str) -> set[str]:
@@ -3522,9 +3294,9 @@ def test_the_killing_tests_pass_unweakened(pytester: pytest.Pytester) -> None:
     ],
 )
 def test_a_weakened_safeguard_fails_each_test_named_for_it(
-    mutation: Mutation, pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+    mutation: Mutation, pytester: pytest.Pytester, replacements: Replacements
 ) -> None:
-    weaken(mutation, monkeypatch)
+    weaken(mutation, replacements)
 
     passed, asserted, crashed = run_tests(pytester, mutation.killers)
 
