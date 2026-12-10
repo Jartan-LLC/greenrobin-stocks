@@ -51,8 +51,8 @@ class SyncMethods(SyncCore):
             path: The official API's path with its query, such as
                 ``"/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD"``. It must start
                 ``/api/``, hold only visible ASCII characters and no ``#``, and have no ``\``,
-                ``;``, ``%2f`` or ``%5c`` before its ``?`` and no ``.`` or ``..`` segment,
-                percent-encoded or not.
+                ``;``, ``%2f`` or ``%5c`` before its ``?``, no ``.`` or ``..`` segment there,
+                percent-encoded or not, and no ``%`` there once percent-decoded, so no ``%25``.
 
         Returns:
             The decoded JSON: a ``dict``, ``list``, ``str``, ``int``, ``float``, ``bool`` or
@@ -208,8 +208,8 @@ class AsyncMethods(AsyncCore):
             path: The official API's path with its query, such as
                 ``"/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD"``. It must start
                 ``/api/``, hold only visible ASCII characters and no ``#``, and have no ``\``,
-                ``;``, ``%2f`` or ``%5c`` before its ``?`` and no ``.`` or ``..`` segment,
-                percent-encoded or not.
+                ``;``, ``%2f`` or ``%5c`` before its ``?``, no ``.`` or ``..`` segment there,
+                percent-encoded or not, and no ``%`` there once percent-decoded, so no ``%25``.
 
         Returns:
             The decoded JSON: a ``dict``, ``list``, ``str``, ``int``, ``float``, ``bool`` or

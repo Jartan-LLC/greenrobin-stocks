@@ -234,8 +234,9 @@ def reply_shape(response: httpx2.Response | None) -> str:
 def _raw_order(answer: object) -> tuple[str | None, str | None, str | None]:
     """Read a v2 order answer's id, state and time in force; ``None`` for each one it lacks.
 
-    Only a JSON object's string values count, an empty id as none: the raw POST returns the
-    answer as Robinhood sent it, unchecked.
+    Only a JSON object's string values count, and an id only when it is a UUID as
+    ``str(uuid.uuid4())`` writes one: the raw POST returns the answer as Robinhood sent it,
+    unchecked, and the id goes into the read's and the cancel's paths.
     """
     if not isinstance(answer, Mapping):
         return None, None, None
@@ -248,7 +249,11 @@ def _raw_order(answer: object) -> tuple[str | None, str | None, str | None]:
     )
     found = (order.get("id"), order.get("state"), time_in_force)
     order_id, state, answered = (value if isinstance(value, str) else None for value in found)
-    return order_id or None, state, answered
+    try:
+        shaped = order_id is not None and str(uuid.UUID(order_id)) == order_id
+    except ValueError:
+        shaped = False
+    return (order_id if shaped else None), state, answered
 
 
 def _cookies(client: Client) -> dict[_CookieKey, tuple[str | None, int | None]]:

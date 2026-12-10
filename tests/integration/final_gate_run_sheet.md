@@ -616,14 +616,15 @@ only when no order of the run is still open and every round trip is sold back.
     409, a 5xx, a timeout, a broken connection, or an answer that isn't JSON prints the `rejected`
     line and the reason line, when Robinhood answered, then stops the run with `stopped at crypto
     API raw v2 limit buy: may have been placed, <exception type>, status <n>`; an answer with no
-    order id stops it with `may have been placed, answer holds no order id`; the read before its
-    cancel finding it cancelled, failed or filled stops it with `<state> before its cancel`, after
-    `<state> when placed` and a semicolon when v2 answered another state; and a failed cancel or
-    read-back, an order read back filled, or one still open after a minute stops it as the crypto
-    API cancel's does. Every stop of this step ends `, client order id <id>`, the id the gate sent
-    in the order's body, which names the order even when no exchange id came back. Each stop leaves
-    `still open: crypto API raw v2 limit buy`, or, once it bought, `round trip unfinished: crypto
-    API raw v2 limit buy`, or nothing once Robinhood ended it with nothing filled.
+    order id, or with one that isn't a UUID, stops it with `may have been placed, answer holds no
+    order id`; the read before its cancel finding it cancelled, failed or filled stops it with
+    `<state> before its cancel`, after `<state> when placed` and a semicolon when v2 answered
+    another state; and a failed cancel or read-back, an order read back filled, or one still open
+    after a minute stops it as the crypto API cancel's does. Every stop of this step ends `, client
+    order id <id>`, the id the gate sent in the order's body, which names the order even when no
+    exchange id came back. Each stop leaves `still open: crypto API raw v2 limit buy`, or, once it
+    bought, `round trip unfinished: crypto API raw v2 limit buy`, or nothing once Robinhood ended
+    it with nothing filled.
 - crypto API cookies — the cookies the client's jar gained during the section, whose every
   request went to `trading.robinhood.com`.
   - Purpose: whether `trading.robinhood.com` sets a cookie that the app session's requests to

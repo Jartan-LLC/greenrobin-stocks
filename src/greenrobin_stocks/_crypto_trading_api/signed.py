@@ -54,11 +54,11 @@ def _check_path(path: object) -> str:
     r"""Return ``path`` once it is an official API path that stays under ``/api/`` when sent.
 
     The rules, in order: a ``str``; starting ``/api/``; visible ASCII with no ``#``; no ``\``,
-    ``;``, ``%2f`` or ``%5c``, in any letter case, before ``?``; no ``.`` or ``..`` segment before
-    ``?`` once percent-decoded; and still starting ``/api/`` once httpx2 builds it on
-    ``OFFICIAL_HOST``. No message holds the path: its query may hold an account number. The
-    rules run on a plain ``str`` copy of ``path``, which is what is returned, so callers send that
-    copy and a subclass's own methods take no part.
+    ``;``, ``%2f`` or ``%5c``, in any letter case, before ``?``; before ``?`` once
+    percent-decoded, no ``%`` left, so no ``%25``, and no ``.`` or ``..`` segment; and still
+    starting ``/api/`` once httpx2 builds it on ``OFFICIAL_HOST``. No message holds the path: its
+    query may hold an account number. The rules run on a plain ``str`` copy of ``path``, which is
+    what is returned, so callers send that copy and a subclass's own methods take no part.
 
     Raises:
         TypeError: ``path`` isn't a ``str``.
@@ -79,7 +79,13 @@ def _check_path(path: object) -> str:
     if any(refused in route.lower() for refused in _REFUSED_BEFORE_QUERY):
         msg = "path must have no backslash, ';', %2f or %5c before its query"
         raise ValueError(msg)
-    if any(segment in {".", ".."} for segment in unquote(route).split("/")):
+    decoded = unquote(route)
+    # A '%' left after one decode is a second encoding, such as %252e or %%32%65 for '.', which
+    # a server decoding twice reads and the segment check below wouldn't see.
+    if "%" in decoded:
+        msg = "path must have no '%' before its query once percent-decoded"
+        raise ValueError(msg)
+    if any(segment in {".", ".."} for segment in decoded.split("/")):
         msg = "path must have no '.' or '..' segment, percent-encoded or not"
         raise ValueError(msg)
     # The rules above are what httpx2 normalizes today; this catches one a later httpx2 adds.
@@ -218,12 +224,35 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
-    path = _check_path(path)
+    url = OFFICIAL_HOST + _check_path(path)
+    return (
+        yield from _signed_send(
+            state, method, url, params=params, json=json, plain_text_ok=plain_text_ok
+        )
+    )
+
+
+def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it built
+    state: ClientState,
+    method: Method,
+    url: str,
+    *,
+    params: QueryParams | None,
+    json: JSONValue | None,
+    plain_text_ok: bool,
+) -> Routine[Answer]:
+    """Send ``signed_exchange``'s request to ``url``, already built from a checked path.
+
+    Raises:
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
+        RequestFailedError: As ``signed_exchange`` raises it.
+    """
     signer = _signer(state)
     sent = exchange(
         state,
         method,
-        OFFICIAL_HOST + path,
+        url,
         params=params,
         json=json,
         data=None,
@@ -300,6 +329,8 @@ def signed_post_noting_outcome(
         RequestFailedError: As ``signed_exchange`` raises it, with the note on a failure that
             ``noting_outcome`` notes.
     """
-    checked = _check_path(path)
-    sent = signed_exchange(state, "POST", checked, json=json, plain_text_ok=True)
-    return (yield from noting_outcome(sent, OFFICIAL_HOST + checked, outcome))
+    # One URL for the send and the note's match: were they built apart, a difference between them
+    # would drop the note silently.
+    url = OFFICIAL_HOST + _check_path(path)
+    sent = _signed_send(state, "POST", url, params=None, json=json, plain_text_ok=True)
+    return (yield from noting_outcome(sent, url, outcome))

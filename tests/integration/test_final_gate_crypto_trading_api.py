@@ -117,7 +117,8 @@ class OfficialApi:
     is the quote's bid. A v2 placement on ``ORDERS_URL`` is refused unless its query names the
     account; else ``raw`` answers it as ``limit`` answers v1's, an order placed in ``raw_state``
     and answered as ``raw_reply`` says: ``"order"``, ``"empty"``, ``"string"``, ``"list"`` (the
-    order in a list), ``"no id"`` (the order without its id) or ``"html"`` (a 201 in HTML).
+    order in a list), ``"no id"`` (the order without its id), ``"slash id"`` and ``"word id"``
+    (the order with an id that isn't a UUID) or ``"html"`` (a 201 in HTML).
     """
 
     http: HttpMock
@@ -270,6 +271,8 @@ class OfficialApi:
             "string": "synthetic placement reply",
             "list": [placed],
             "no id": {key: value for key, value in placed.items() if key != "id"},
+            "slash id": {**placed, "id": f"{order_id}/x"},
+            "word id": {**placed, "id": "synthetic-order"},
         }
         if self.raw_reply == "empty":
             self._reply(request, body=b"", status=201)
@@ -1672,7 +1675,7 @@ def test_a_raw_v2_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_li
     assert ran.code == FAILED_EXIT
 
 
-@pytest.mark.parametrize("reply", ["empty", "string", "list", "no id"])
+@pytest.mark.parametrize("reply", ["empty", "string", "list", "no id", "slash id", "word id"])
 def test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open(
     run_section: RunSection, api: OfficialApi, reply: str
 ) -> None:

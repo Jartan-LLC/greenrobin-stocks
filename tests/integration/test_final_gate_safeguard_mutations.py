@@ -2496,6 +2496,16 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
+        "a raw v2 answer's id that isn't a UUID counts as no order id",
+        "crypto_trading_api:_raw_order",
+        "(order_id if shaped else None)",
+        "(order_id or None)",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open[slash id]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open[word id]",
+        ),
+    ),
+    Mutation(
         "a raw v2 order answered in a state other than open is cancelled anyway",
         "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
         """seen.append(f"{state or 'no state'} when placed")""",
@@ -2593,6 +2603,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto_trading_api:CryptoTradingApiSection._stop",
     "crypto_trading_api:CryptoTradingApiSection._stop_loss",
     "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
+    "crypto_trading_api:_raw_order",
     "crypto_trading_api:restamp_signed",
     "deposit:deposit_outcome",
     "deposit:run_deposit",
@@ -3022,7 +3033,6 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "bank_link:transfer_link",
         "crypto:CryptoSection._market",
         "crypto_trading_api:CryptoTradingApiSection._market",
-        "crypto_trading_api:_raw_order",
         "option_section:OptionSection._xsp_contract",
         "run:_Run._read",
     ),

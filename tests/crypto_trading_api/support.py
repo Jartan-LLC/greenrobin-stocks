@@ -186,10 +186,20 @@ REFUSED_PATHS = [
     pytest.param("/api/v1%5Cx/", ValueError, id="encoded-backslash"),
     pytest.param("/api/..;/admin/", ValueError, id="dot-dot-path-parameter"),
     pytest.param("/api/v1;x=1/trading/", ValueError, id="path-parameter"),
+    pytest.param("/api/%252e%252e/x", ValueError, id="double-encoded-dot-dot"),
+    pytest.param("/api/v1%252Fx/", ValueError, id="double-encoded-slash"),
+    pytest.param("/api/v1/%25/", ValueError, id="encoded-percent"),
+    pytest.param("/api/%%32%65%%32%65/x", ValueError, id="percent-escaped-dot-dot"),
+    pytest.param("/api/v1/a%zz/", ValueError, id="bare-percent"),
     pytest.param("/api/" + "a" * 70_000, ValueError, id="over-long"),
     pytest.param(f"/api/../x/?account_number={PLANTED_NUMBER}", ValueError, id="planted-dot-dot"),
     pytest.param(
         f"/api/..;/x/?account_number={PLANTED_NUMBER}", ValueError, id="planted-semicolon"
+    ),
+    pytest.param(
+        f"/api/%252e%252e/x/?account_number={PLANTED_NUMBER}",
+        ValueError,
+        id="planted-double-encoded",
     ),
 ]
 ACCEPTED_PATHS = [
@@ -198,7 +208,7 @@ ACCEPTED_PATHS = [
     "/api/v1/x/?a=../b",
     "/api/v1/x/?a=%2f",
     "/api/v1/x/?a=1;b=2",
-    "/api/%252e%252e/x",
+    "/api/v1/x/?a=%2525",
     "/api/v1/crypto/trading/orders/?account_number=X1&limit=2",
 ]
 
