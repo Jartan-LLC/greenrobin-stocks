@@ -8,6 +8,7 @@ beside its neighbours only.
 """
 
 import dataclasses
+import functools
 import io
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -46,6 +47,8 @@ from tests.integration.final_gate.bank_link import (
     NOT_DEFAULT_ANSWERED,
     ROUTING_NOTE,
     BankDefault,
+    TransferCall,
+    TransferMethod,
     bank_default,
     default_account,
     usable_link,
@@ -210,10 +213,15 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
 
 
 def count_deposits(client: Client, monkeypatch: pytest.MonkeyPatch) -> list[None]:
-    """Record each call of the client's deposit method, which still runs as it is."""
+    """Record each call of the client's deposit method, which still runs as it is.
+
+    The wrapper keeps the method's name, since the approval screen shows the name of the method
+    it calls.
+    """
     calls: list[None] = []
     original: Callable[..., BankTransfer | None] = client.deposit_funds_to_robinhood_account
 
+    @functools.wraps(original)
     def counted(*args: Any, **kwargs: Any) -> BankTransfer | None:
         calls.append(None)
         return original(*args, **kwargs)
@@ -729,6 +737,48 @@ def test_a_gate_account_other_than_the_default_shows_the_call_and_the_library_ra
     # never read.
     assert f"{API}/accounts/{account.number}/" not in [str(c.request.url) for c in http.calls]
     assert ran.code == 0
+
+
+class Transfers:
+    """Stands in for ``Client``'s bank transfer methods, recording which one is made."""
+
+    def __init__(self) -> None:
+        self.made: list[str] = []
+
+    def deposit_funds_to_robinhood_account(
+        self, ach_relationship: str, amount: Decimal | str | int, *, account_number: str | None
+    ) -> BankTransfer | None:
+        del ach_relationship, amount, account_number
+        self.made.append("deposit_funds_to_robinhood_account")
+        return None
+
+    def withdraw_funds_to_bank_account(
+        self, ach_relationship: str, amount: Decimal | str | int, *, account_number: str | None
+    ) -> BankTransfer | None:
+        del ach_relationship, amount, account_number
+        self.made.append("withdraw_funds_to_bank_account")
+        return None
+
+
+def deposit_of(transfers: Transfers) -> TransferMethod:
+    return transfers.deposit_funds_to_robinhood_account
+
+
+def withdrawal_of(transfers: Transfers) -> TransferMethod:
+    return transfers.withdraw_funds_to_bank_account
+
+
+@pytest.mark.parametrize("method", [deposit_of, withdrawal_of], ids=["deposit", "withdrawal"])
+def test_a_transfer_call_shows_the_method_it_makes(
+    method: Callable[[Transfers], TransferMethod],
+) -> None:
+    transfers = Transfers()
+    call = TransferCall(method(transfers), Decimal(1))
+
+    call.make("link", "12345")
+
+    [made] = transfers.made
+    assert call.shown("link") == f"call: {made}(link, 1, account_number={{id}})"
 
 
 @pytest.mark.parametrize("name", [STEP_NAME, WITHDRAWAL_NAME])

@@ -206,7 +206,5 @@ def check_withdrawal(step: Step, context: TransferContext) -> Transferred:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
     client = context.client
-    call = TransferCall(
-        "withdraw_funds_to_bank_account", client.withdraw_funds_to_bank_account, WITHDRAWAL_AMOUNT
-    )
+    call = TransferCall(client.withdraw_funds_to_bank_account, WITHDRAWAL_AMOUNT)
     return refusal_check(step, context, call)

@@ -18,7 +18,7 @@ accounts. Each transfer's screen says so (:data:`ROUTING_NOTE`).
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, Literal, Protocol
+from typing import Final, Protocol
 
 import httpx2
 
@@ -245,7 +245,12 @@ def bank_default(
 
 
 class TransferMethod(Protocol):
-    """A bank transfer method of ``Client``, as a :class:`TransferCall` makes it."""
+    """A bank transfer method of ``Client``, as a :class:`TransferCall` shows and makes it."""
+
+    @property
+    def __name__(self) -> str:
+        """The method's name, which the screen shows."""
+        ...
 
     def __call__(
         self, ach_relationship: str, amount: Decimal | str | int, *, account_number: str | None
@@ -259,18 +264,16 @@ class TransferCall:
     """A bank transfer call, which a refusal check both shows and makes, from the same values.
 
     Attributes:
-        name: The ``Client`` method's name, which the screen shows.
-        send: That method, bound to the run's client.
+        send: The ``Client`` method, bound to the run's client; the screen shows its name.
         amount: The amount in dollars.
     """
 
-    name: Literal["deposit_funds_to_robinhood_account", "withdraw_funds_to_bank_account"]
     send: TransferMethod
     amount: Decimal
 
     def shown(self, link: str) -> str:
         """The screen's line for the call through ``link``, the account number as ``{id}``."""
-        return f"call: {self.name}({link}, {self.amount}, account_number={ACCOUNT_MASK})"
+        return f"call: {self.send.__name__}({link}, {self.amount}, account_number={ACCOUNT_MASK})"
 
     def make(self, link: str, account_number: str) -> BankTransfer | None:
         """Make the call through ``link`` with ``account_number``."""

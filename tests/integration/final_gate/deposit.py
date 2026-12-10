@@ -123,9 +123,5 @@ def check_deposit(step: Step, context: TransferContext) -> Transferred:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
     client = context.client
-    call = TransferCall(
-        "deposit_funds_to_robinhood_account",
-        client.deposit_funds_to_robinhood_account,
-        DEPOSIT_AMOUNT,
-    )
+    call = TransferCall(client.deposit_funds_to_robinhood_account, DEPOSIT_AMOUNT)
     return refusal_check(step, context, call)
