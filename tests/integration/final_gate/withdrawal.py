@@ -15,9 +15,11 @@ The gate is armed with its resend refused, as for the deposit, so the request is
 twice, and a failure other than Robinhood's refusal, a 4xx other than a 408 or 409, is
 ``unconfirmed``, as the deposit's is. Afterwards the bank transfers are read and the
 withdrawal's record found by its id: an ``account_id`` or ``account`` naming the account it was
-made on passes; one naming another account stops the run, since money left an account the run
-didn't name. The step fails when the transfers can't be read back, or the record isn't found or
-names no account in either form.
+made on passes; one naming another account stops the run, as the deposit's does, since Robinhood
+recorded the withdrawal against an account the run didn't name. The record doesn't show which
+account the money moved through. The step fails when the transfers can't be read back, or the
+record isn't found or names no account in either form.
+
 As for the deposit, no value of a record reaches a step line.
 """
 

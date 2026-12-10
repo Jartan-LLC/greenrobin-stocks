@@ -763,8 +763,8 @@ only when no order of the run is still open and every round trip is sold back.
     then `$1 withdrawal (default account): sent, account matches`. Otherwise, on the
     withdrawal's line, each `sent` or `unconfirmed` line below ends with `; check the app's
     history`:
-    - `sent, account differs`: the money left another account. The run stops at once with
-      `stopped at <step>: withdrawn from another account`.
+    - `sent, account differs`: Robinhood recorded the withdrawal against another account. The run
+      stops at once with `stopped at <step>: withdrawn from another account`.
     - `sent, account not shown`, `sent, not found when read back` or `sent, not read back,
       <exception type>, status <n>`: the step and the run fail, since which account the money
       left isn't shown.
