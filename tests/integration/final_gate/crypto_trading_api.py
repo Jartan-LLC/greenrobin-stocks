@@ -459,12 +459,30 @@ class CryptoTradingApiSection:
         order_id, state, answered = _raw_order(answer)
         if order_id is None:
             self._stop(step, f"{MAY_HAVE_BEEN_PLACED}, {NO_ORDER_ID}")
+        seen = self._read_before_cancel(step, order_id, state)
+        shape = self._cancel_and_read_back(
+            step,
+            step,
+            order_id,
+            lambda: self._client.post_crypto_api_raw(f"{V2_ORDERS_PATH}{order_id}/cancel/"),
+        )
+        placed = "; ".join(seen) or "rested"
+        return Outcome(
+            f"{placed}, cancel confirmed, reply {shape}; "
+            f"time in force answered: {answered or 'none'}"
+        )
+
+    def _read_before_cancel(self, step: Step, order_id: str, state: str | None) -> list[str]:
+        """Read the raw order ``step`` placed before its cancel; return each state seen not open.
+
+        ``state`` is the one v2 answered. Unlike a v1 step's order, this one is cancelled unless
+        the read finds it ended or filled: v2's first state and the v1 read of a v2 order are
+        unproven live, and a stop before the cancel would leave it resting. An order read ended or
+        filled stops the run at ``step`` uncancelled, listed as ``_stop_on_state`` lists it.
+        """
         seen: list[str] = []
         if state != _OPEN:
             seen.append(f"{state or 'no state'} when placed")
-        # Unlike a v1 step's order, this one is cancelled unless a read finds it ended or filled:
-        # v2's first state and the v1 read of a v2 order are unproven live, and a stop before
-        # the cancel would leave it resting.
         before = attempt(
             lambda: self._client.get_crypto_api_order_info(order_id),
             lambda exc: f"not read before its cancel, {error_kind(exc)}",
@@ -479,17 +497,7 @@ class CryptoTradingApiSection:
                 )
             if found != _OPEN:
                 seen.append(f"{found} before its cancel")
-        shape = self._cancel_and_read_back(
-            step,
-            step,
-            order_id,
-            lambda: self._client.post_crypto_api_raw(f"{V2_ORDERS_PATH}{order_id}/cancel/"),
-        )
-        placed = "; ".join(seen) or "rested"
-        return Outcome(
-            f"{placed}, cancel confirmed, reply {shape}; "
-            f"time in force answered: {answered or 'none'}"
-        )
+        return seen
 
     def _cookie_check(self, step: Step) -> Outcome:
         self._check_keys()

@@ -137,9 +137,9 @@ def sign_caller_request(
     if not isinstance(method, str):
         msg = f"method must be a str, not {type(method).__name__}"
         raise TypeError(msg)
-    # The base comparison, so a subclass's own equality can't pass a method.
-    verb = next((name for name in _SIGNED_METHODS if str.__eq__(method, name) is True), None)
-    if verb is None:
+    # A plain copy, as _check_path takes of the path: a subclass's own equality can't pass it.
+    verb = str.__str__(method)
+    if verb not in _SIGNED_METHODS:
         msg = "method must be 'GET' or 'POST', in capitals"
         raise ValueError(msg)
     if isinstance(body, str):

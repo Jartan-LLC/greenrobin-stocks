@@ -119,6 +119,23 @@ def test_signing_refuses_a_method_other_than_get_or_post(
     assert str(raised.value) == message
 
 
+class _EqualToAll(str):
+    """A ``str`` whose own equality says it equals anything."""
+
+    __slots__ = ()
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __hash__(self) -> int:
+        return hash("GET")
+
+
+def test_signing_checks_a_str_subclass_method_on_its_text_not_its_own_equality(client: Client):
+    with pytest.raises(ValueError, match=r"^method must be 'GET' or 'POST', in capitals$"):
+        keyed(client).sign_crypto_api_request(_EqualToAll("PATCH"), KNOWN_PATH)
+
+
 @pytest.mark.parametrize(
     ("body", "name"),
     [(bytearray(b"x"), "bytearray"), ({"a": 1}, "dict")],

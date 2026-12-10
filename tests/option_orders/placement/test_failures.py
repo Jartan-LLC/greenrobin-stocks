@@ -72,7 +72,7 @@ SENT_FAILURES = [
         id="dropped-connection",
     ),
 ]
-# A 4xx refusal other than 408 or 409, and a POST whose connection was never made.
+# Failures of the POST that carry no note by noting_outcome's rule, each with the kind it raises.
 NOT_PLACED = [
     pytest.param(
         {"status": 400, "json": {"detail": "synthetic: order not accepted"}},

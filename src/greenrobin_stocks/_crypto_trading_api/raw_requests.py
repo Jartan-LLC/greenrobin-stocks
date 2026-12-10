@@ -23,7 +23,8 @@ _RAW_POST_OUTCOME = (
 
 
 def _post(state: ClientState, path: str, json: object) -> Routine[JSONValue | None]:
-    # The encoder checks it: a value JSON can't encode raises before anything is sent.
+    # The public annotation is wider than what encodes on purpose, as dict and list are invariant;
+    # the encoder raises TypeError for any other value before anything is sent.
     body = cast("JSONValue", json)
     answer = yield from signed_post_noting_outcome(
         state, path, json=body, outcome=_RAW_POST_OUTCOME
@@ -121,7 +122,10 @@ class SyncMethods(SyncCore):
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
             v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for
-            a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives.
+            a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives. ``None``
+            doesn't prove Robinhood acted, since a proxy's ``text/plain`` page comes back the
+            same way: look for your ``client_order_id`` in ``get_all_crypto_api_orders()`` to see
+            what was done.
 
         Raises:
             TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
@@ -150,7 +154,8 @@ class SyncMethods(SyncCore):
 
         Signs ``method``, ``path`` exactly as given and ``body`` with the client's keys at the
         client's clock, and returns ``x-api-key``, ``x-timestamp`` and ``x-signature``. Nothing is
-        sent. Robinhood takes a signature for 30 seconds: send the request within them.
+        sent. Robinhood takes a signature for 30 seconds after its timestamp, as its API docs
+        (https://docs.robinhood.com/crypto/trading/) say: send the request within them.
 
         Sign what your HTTP client will send, byte for byte. An HTTP client may re-encode a path or
         query (httpx2 sends ``?a=b%20c`` as ``?a=b+c``), and the signature then fails. So build the
@@ -278,7 +283,10 @@ class AsyncMethods(AsyncCore):
         Returns:
             The decoded JSON, as ``get_crypto_api_raw`` returns it; a JSON string answer, such as
             v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for
-            a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives.
+            a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives. ``None``
+            doesn't prove Robinhood acted, since a proxy's ``text/plain`` page comes back the
+            same way: look for your ``client_order_id`` in ``get_all_crypto_api_orders()`` to see
+            what was done.
 
         Raises:
             TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
@@ -307,7 +315,8 @@ class AsyncMethods(AsyncCore):
 
         Signs ``method``, ``path`` exactly as given and ``body`` with the client's keys at the
         client's clock, and returns ``x-api-key``, ``x-timestamp`` and ``x-signature``. Nothing is
-        sent. Robinhood takes a signature for 30 seconds: send the request within them.
+        sent. Robinhood takes a signature for 30 seconds after its timestamp, as its API docs
+        (https://docs.robinhood.com/crypto/trading/) say: send the request within them.
 
         Sign what your HTTP client will send, byte for byte. An HTTP client may re-encode a path or
         query (httpx2 sends ``?a=b%20c`` as ``?a=b+c``), and the signature then fails. So build the
