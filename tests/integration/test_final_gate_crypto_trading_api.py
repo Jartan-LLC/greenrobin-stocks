@@ -97,6 +97,8 @@ ACCOUNT_URL = OFFICIAL_HOST + ACCOUNT_PATH
 ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
 PLACEMENT_URL = OFFICIAL_HOST + PLACEMENT_PATH
 
+OTHER_CLIENT_ORDER_ID = "c0ffee00-0000-4000-8000-0000000000ff"
+"""A client order id the run never sent, for an answer naming another order."""
 Answer = str | FinalGateRefusal | Exception
 """How the stand-in answers an order: ``"ok"``, a refusal, or an error its transport raises."""
 
@@ -118,7 +120,8 @@ class OfficialApi:
     account; else ``raw`` answers it as ``limit`` answers v1's, an order placed in ``raw_state``
     and answered as ``raw_reply`` says: ``"order"``, ``"empty"``, ``"string"``, ``"list"`` (the
     order in a list), ``"no id"`` (the order without its id), ``"slash id"`` and ``"word id"``
-    (the order with an id that isn't a UUID) or ``"html"`` (a 201 in HTML).
+    (the order with an id that isn't a UUID), ``"other client id"`` and ``"no client id"`` (the
+    order naming another client order id, or none) or ``"html"`` (a 201 in HTML).
     """
 
     http: HttpMock
@@ -273,6 +276,10 @@ class OfficialApi:
             "no id": {key: value for key, value in placed.items() if key != "id"},
             "slash id": {**placed, "id": f"{order_id}/x"},
             "word id": {**placed, "id": "synthetic-order"},
+            "other client id": {**placed, "client_order_id": OTHER_CLIENT_ORDER_ID},
+            "no client id": {
+                key: value for key, value in placed.items() if key != "client_order_id"
+            },
         }
         if self.raw_reply == "empty":
             self._reply(request, body=b"", status=201)
@@ -1685,6 +1692,23 @@ def test_a_raw_v2_answer_with_no_order_id_stops_the_run_and_stays_listed_open(
 
     assert ran.outside[-2:] == [
         f"stopped at {RAW}: may have been placed, answer holds no order id{named(ran)}",
+        f"still open: {RAW}",
+    ]
+    assert raw_cancels(ran, api) == []
+    assert ran.code == FAILED_EXIT
+
+
+@pytest.mark.parametrize("reply", ["other client id", "no client id"])
+def test_a_raw_v2_answer_not_naming_the_client_order_id_sent_stops_and_stays_listed_open(
+    run_section: RunSection, api: OfficialApi, reply: str
+) -> None:
+    api.raw_reply = reply
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {RAW}: may have been placed, answer doesn't name the client order id sent"
+        f"{named(ran)}",
         f"still open: {RAW}",
     ]
     assert raw_cancels(ran, api) == []

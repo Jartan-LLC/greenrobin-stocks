@@ -114,6 +114,7 @@ API_ACCOUNT_LABEL: Final = "API"
 """The label every screen and reason line shows the official API account's number as, once read."""
 NO_API_ACCOUNT_NUMBER: Final = "crypto API account number not read"
 NO_ORDER_ID: Final = "answer holds no order id"
+OTHER_CLIENT_ORDER_ID: Final = "answer doesn't name the client order id sent"
 
 # As the run waits for its own cancels.
 _CANCEL_WAIT_SECONDS: Final = 60
@@ -231,15 +232,15 @@ def reply_shape(response: httpx2.Response | None) -> str:
     return f"{shape}, status {response.status_code}"
 
 
-def _raw_order(answer: object) -> tuple[str | None, str | None, str | None]:
-    """Read a v2 order answer's id, state and time in force; ``None`` for each one it lacks.
+def _raw_order(answer: object) -> tuple[str | None, str | None, str | None, str | None]:
+    """Read a v2 order answer's id, client order id, state and time in force, ``None`` if lacking.
 
     Only a JSON object's string values count, and an id only when it is a UUID as
     ``str(uuid.uuid4())`` writes one: the raw POST returns the answer as Robinhood sent it,
     unchecked, and the id goes into the read's and the cancel's paths.
     """
     if not isinstance(answer, Mapping):
-        return None, None, None
+        return None, None, None, None
     order = cast("Mapping[str, object]", answer)
     config = order.get("limit_order_config")
     time_in_force = (
@@ -247,13 +248,15 @@ def _raw_order(answer: object) -> tuple[str | None, str | None, str | None]:
         if isinstance(config, Mapping)
         else None
     )
-    found = (order.get("id"), order.get("state"), time_in_force)
-    order_id, state, answered = (value if isinstance(value, str) else None for value in found)
+    found = (order.get("id"), order.get("client_order_id"), order.get("state"), time_in_force)
+    order_id, client_order_id, state, answered = (
+        value if isinstance(value, str) else None for value in found
+    )
     try:
         shaped = order_id is not None and str(uuid.UUID(order_id)) == order_id
     except ValueError:
         shaped = False
-    return (order_id if shaped else None), state, answered
+    return (order_id if shaped else None), client_order_id, state, answered
 
 
 def _cookies(client: Client) -> dict[_CookieKey, tuple[str | None, int | None]]:
@@ -456,9 +459,12 @@ class CryptoTradingApiSection:
         )
         if isinstance(answer, Outcome):
             return answer
-        order_id, state, answered = _raw_order(answer)
+        order_id, echoed, state, answered = _raw_order(answer)
         if order_id is None:
             self._stop(step, f"{MAY_HAVE_BEEN_PLACED}, {NO_ORDER_ID}")
+        # An id answered for another order would cancel that one instead.
+        if echoed != client_order_id:
+            self._stop(step, f"{MAY_HAVE_BEEN_PLACED}, {OTHER_CLIENT_ORDER_ID}")
         seen = self._read_before_cancel(step, order_id, state)
         shape = self._cancel_and_read_back(
             step,

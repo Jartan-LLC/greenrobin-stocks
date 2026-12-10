@@ -2496,6 +2496,16 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
+        "a raw v2 answer not naming the client order id sent stops with the order listed",
+        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "if echoed != client_order_id:",
+        "if False:",
+        (
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_answer_not_naming_the_client_order_id_sent_stops_and_stays_listed_open[other client id]",
+            "test_final_gate_crypto_trading_api.py::test_a_raw_v2_answer_not_naming_the_client_order_id_sent_stops_and_stays_listed_open[no client id]",
+        ),
+    ),
+    Mutation(
         "a raw v2 answer's id that isn't a UUID counts as no order id",
         "crypto_trading_api:_raw_order",
         "(order_id if shaped else None)",

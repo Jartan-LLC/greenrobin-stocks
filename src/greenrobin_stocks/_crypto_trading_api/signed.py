@@ -13,9 +13,9 @@ Package-private: in no ``__all__``.
 """
 
 import base64
+import string
 from collections.abc import Mapping
 from typing import TypeVar
-from urllib.parse import unquote
 
 import httpx2
 
@@ -45,20 +45,20 @@ _PATH_PREFIX = "/api/"
 _UNAUTHORIZED = 401
 # The only verbs Robinhood's spec uses.
 _SIGNED_METHODS = ("GET", "POST")
-# Refused before the query, matched in lower case: a server may read any of them as a separator
-# or a path parameter.
-_REFUSED_BEFORE_QUERY = ("\\", ";", "%2f", "%5c")
+# The only characters a route may hold, before its query. With no '%' among them, no encoding
+# reaches a server that may decode it into a separator, a path parameter or a '.' segment.
+_ROUTE_CHARACTERS = frozenset(string.ascii_letters + string.digits + "-._~/")
 
 
 def _check_path(path: object) -> str:
     r"""Return ``path`` once it is an official API path that stays under ``/api/`` when sent.
 
-    The rules, in order: a ``str``; starting ``/api/``; visible ASCII with no ``#``; no ``\``,
-    ``;``, ``%2f`` or ``%5c``, in any letter case, before ``?``; before ``?`` once
-    percent-decoded, no ``%`` left, so no ``%25``, and no ``.`` or ``..`` segment; and still
-    starting ``/api/`` once httpx2 builds it on ``OFFICIAL_HOST``. No message holds the path: its
-    query may hold an account number. The rules run on a plain ``str`` copy of ``path``, which is
-    what is returned, so callers send that copy and a subclass's own methods take no part.
+    The rules, in order: a ``str``; starting ``/api/``; visible ASCII with no ``#``; holding
+    only ASCII letters, digits, ``-``, ``.``, ``_``, ``~`` and ``/`` before its ``?``, so no
+    percent-encoding there; no ``.`` or ``..`` segment before its ``?``; and still starting
+    ``/api/`` once httpx2 builds it on ``OFFICIAL_HOST``. No message holds the path: its query
+    may hold an account number. The rules run on a plain ``str`` copy of ``path``, which is what
+    is returned, so callers send that copy and a subclass's own methods take no part.
 
     Raises:
         TypeError: ``path`` isn't a ``str``.
@@ -76,17 +76,11 @@ def _check_path(path: object) -> str:
         msg = "path must be visible ASCII with no '#'"
         raise ValueError(msg)
     route = path.partition("?")[0]
-    if any(refused in route.lower() for refused in _REFUSED_BEFORE_QUERY):
-        msg = "path must have no backslash, ';', %2f or %5c before its query"
+    if not _ROUTE_CHARACTERS.issuperset(route):
+        msg = "path must hold only ASCII letters, digits, '-', '.', '_', '~' and '/' before its '?'"
         raise ValueError(msg)
-    decoded = unquote(route)
-    # A '%' left after one decode is a second encoding, such as %252e or %%32%65 for '.', which
-    # a server decoding twice reads and the segment check below wouldn't see.
-    if "%" in decoded:
-        msg = "path must have no '%' before its query once percent-decoded"
-        raise ValueError(msg)
-    if any(segment in {".", ".."} for segment in decoded.split("/")):
-        msg = "path must have no '.' or '..' segment, percent-encoded or not"
+    if any(segment in {".", ".."} for segment in route.split("/")):
+        msg = "path must have no '.' or '..' segment"
         raise ValueError(msg)
     # The rules above are what httpx2 normalizes today; this catches one a later httpx2 adds.
     try:
