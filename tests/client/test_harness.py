@@ -687,3 +687,26 @@ def test_second_sees_none_of_it(client, http, harness_run):
         "test_second_sees_none_of_it[AsyncClient]",
     ]
     assert http.calls == []
+
+
+def test_inner_a_finished_case_keeps_no_run_on_its_item(pytester: pytest.Pytester, http: HttpMock):
+    recorder = _inner_run(
+        pytester,
+        """
+from tests.harness import _RUNS
+
+
+def test_case(client, http, harness_run):
+    assert harness_run.client._state.logged_in
+
+
+def test_after(request):
+    finished = [item for item in request.session.items if item.originalname == "test_case"]
+    assert [item.stash[_RUNS] for item in finished] == [{}, {}]
+""",
+    )
+
+    passed, _, failed = recorder.listoutcomes()
+    assert failed == []
+    assert _ids(passed) == ["test_case[Client]", "test_case[AsyncClient]", "test_after"]
+    assert http.calls == []

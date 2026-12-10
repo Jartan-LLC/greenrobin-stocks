@@ -433,6 +433,8 @@ def _serve(
             yield client
         finally:
             cast("httpx2.Client", client._state.http).close()
+            # pytest keeps every item, and so its stash, until the session ends.
+            del request.node.stash[_RUNS][request.fixturename]
         return
     async_client = build_client(
         async_cls, handler=http.handle, logged_in=logged_in, clock=clock, stream=stream
@@ -446,6 +448,7 @@ def _serve(
     finally:
         runner.run(cast("httpx2.AsyncClient", async_client._state.http).aclose())
         runner.close()
+        del request.node.stash[_RUNS][request.fixturename]
 
 
 @pytest.fixture(params=CLIENT_KINDS)
