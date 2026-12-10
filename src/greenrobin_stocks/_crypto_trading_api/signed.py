@@ -182,7 +182,7 @@ def _keys_checked(routine: Routine[_T]) -> Routine[_T]:
 def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a caller may pass
     state: ClientState,
     method: Method,
-    path: str,
+    path: object,
     *,
     params: QueryParams | None = None,
     json: JSONValue | None = None,
@@ -235,7 +235,16 @@ def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it b
     json: JSONValue | None,
     plain_text_ok: bool,
 ) -> Routine[Answer]:
-    """Send ``signed_exchange``'s request to ``url``, already built from a checked path.
+    """Send ``signed_exchange``'s request to ``url``.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method.
+        url: ``OFFICIAL_HOST`` plus a path ``_check_path`` returned. Nothing here checks it, and
+            that check is what keeps the keys on the official host.
+        params: As ``signed_exchange`` takes it.
+        json: As ``signed_exchange`` takes it.
+        plain_text_ok: As ``signed_exchange`` takes it.
 
     Raises:
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
@@ -258,7 +267,7 @@ def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it b
 
 
 def signed_request(
-    state: ClientState, method: Method, path: str, *, params: QueryParams | None = None
+    state: ClientState, method: Method, path: object, *, params: QueryParams | None = None
 ) -> Routine[JSONValue | None]:
     """Send one signed request with no body as ``signed_exchange`` does; return its answer.
 
@@ -277,7 +286,7 @@ def signed_request(
 
 
 def signed_pages(
-    state: ClientState, path: str, *, params: QueryParams | None = None
+    state: ClientState, path: object, *, params: QueryParams | None = None
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``OFFICIAL_HOST + path`` on, signed, following ``next`` links.
 
@@ -303,9 +312,9 @@ def signed_pages(
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """
-    path = _check_path(path)
+    url = OFFICIAL_HOST + _check_path(path)
     signer = _signer(state)
-    pages = paginate(state, OFFICIAL_HOST + path, params=params, hooked=False, signer=signer)
+    pages = paginate(state, url, params=params, hooked=False, signer=signer)
     return (yield from _keys_checked(pages))
 
 

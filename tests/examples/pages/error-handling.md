@@ -88,10 +88,12 @@ A POST sent with [`post_crypto_api_raw`](project:#greenrobin_stocks.Client.post_
 fails with the kinds above, never a `CryptoApiOrderSentError`, so `except CryptoApiOrderSentError`
 doesn't catch it, and it carries no `client_order_id`. Look for the `client_order_id` you put in its
 body in [`get_all_crypto_api_orders`](project:#greenrobin_stocks.Client.get_all_crypto_api_orders)
-before sending it again. A failure after it may have reached Robinhood carries the note "Robinhood
-may have acted on this POST, such as by placing or cancelling an order: read
-get_all_crypto_api_orders() before sending it again.", a 408 or 409 included; any other 4xx, 401 and
-429 included, carries none.
+before sending it again. That the order reads see an order placed through v2 is unchecked live
+([Limitations](project:limitations.md#the-official-crypto-trading-api)), so an order not found
+there may still have been placed. A failure after it may have reached Robinhood carries the note
+"Robinhood may have acted on this POST, such as by placing or cancelling an order: read
+get_all_crypto_api_orders() before sending it again.", a 408 or 409 included; any other 4xx, 401
+and 429 included, carries none.
 
 ## The base exception
 

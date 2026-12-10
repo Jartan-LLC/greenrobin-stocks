@@ -127,6 +127,7 @@ def test_a_raw_post_returns_a_json_string_answer_as_the_str(client: Client, http
     [
         ({"status": 408, "json": {"type": "client_error"}}, RequestRefusedError),
         ({"status": 409, "json": {"type": "client_error"}}, RequestRefusedError),
+        ({"status": 302, "headers": {"Location": OFFICIAL_HOST + "/api/x/"}}, RequestRefusedError),
         ({"status": 500, "json": {"type": "server_error"}}, RequestRefusedError),
         ({"status": 503, "headers": {"Retry-After": "2"}}, RetryLaterError),
         ({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError),
@@ -136,7 +137,7 @@ def test_a_raw_post_returns_a_json_string_answer_as_the_str(client: Client, http
             UnexpectedResponseError,
         ),
     ],
-    ids=["408", "409", "500", "503", "timeout", "dropped", "html"],
+    ids=["408", "409", "302", "500", "503", "timeout", "dropped", "html"],
 )
 def test_a_raw_post_failing_after_it_may_have_reached_robinhood_is_sent_once_with_the_note(
     client: Client,

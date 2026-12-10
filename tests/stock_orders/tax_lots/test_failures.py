@@ -71,7 +71,7 @@ SENT_FAILURES = [
         id="dropped-connection",
     ),
 ]
-# Failures of the POST that carry no note by noting_outcome's rule, each with the kind it raises.
+# The POST's failures with no note, as NOT_PLACED in tests/stock_orders/placement/test_failures.py.
 NOT_PLACED = [
     pytest.param(
         {"status": 400, "json": rejection("synthetic: order not accepted")},
