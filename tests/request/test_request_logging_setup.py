@@ -79,6 +79,45 @@ importlib.reload(recordfilter)
 print([type(f).__qualname__ for f in logging.getLogger("httpx2").filters])
 """
 
+# Imports the package, removes it from sys.modules and imports it again, as coverage does for
+# a dotted --cov target, then sends one request through each copy and prints httpx2's lines
+# and whether the one filter left is the second copy's.
+REIMPORT = """
+import json, logging, sys
+import httpx2
+
+def import_copy():
+    import greenrobin_stocks
+    from greenrobin_stocks._request import request
+    return greenrobin_stocks, request
+
+def send(package, request, url):
+    http = httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json={})))
+    with package.Client(http_client=http) as client:
+        client._run(request(client._state, "GET", url))
+    http.close()
+
+lines = []
+
+class Collect(logging.Handler):
+    def emit(self, record):
+        lines.append(record.getMessage())
+
+logger = logging.getLogger("httpx2")
+logger.setLevel(logging.INFO)
+logger.addHandler(Collect())
+
+first = import_copy()
+for name in [n for n in sys.modules if n.split(".")[0] == "greenrobin_stocks"]:
+    del sys.modules[name]
+second = import_copy()
+assert second[0] is not first[0]
+send(*second, sys.argv[1])
+send(*first, sys.argv[1])
+current = sys.modules["greenrobin_stocks._request.recordfilter"].HttpxRecordFilter
+print(json.dumps({"lines": lines, "current": [type(f) is current for f in logger.filters]}))
+"""
+
 
 def python(code: str, *args: str) -> str:
     done = subprocess.run(  # noqa: S603 -- this interpreter, fixed code
@@ -106,6 +145,15 @@ def test_reloading_the_filter_module_keeps_one_filter():
     assert python(RELOAD).strip() == "['HttpxRecordFilter']"
 
 
+def test_after_a_re_import_one_filter_redacts_the_sends_of_both_copies():
+    report = json.loads(python(REIMPORT, f"{PLANTED_ACCOUNT_PATH}?cursor=c9"))
+
+    assert report == {
+        "lines": [f'HTTP Request: GET {REDACTED_PLANTED_ACCOUNT_PATH} "HTTP/1.1 200 OK"'] * 2,
+        "current": [True],
+    }
+
+
 # The filter rewrites URL arguments only inside the gate, and keeps every record
 
 
@@ -119,7 +167,7 @@ ASKED = httpx2.URL(f"{PLANTED_ACCOUNT_PATH}?cursor=c9")
 def test_outside_the_gate_a_record_is_kept_as_httpx2_wrote_it():
     record = httpx2_record("GET", ASKED)
 
-    assert HttpxRecordFilter().filter(record) is True
+    assert HttpxRecordFilter(SENDING).filter(record) is True
     assert record.args == ("GET", ASKED)
     assert isinstance(record.args, tuple)
     assert isinstance(record.args[1], httpx2.URL)
@@ -132,7 +180,7 @@ def test_inside_the_gate_each_url_argument_is_redacted_and_the_record_kept():
 
     token = SENDING.set(True)
     try:
-        kept = [HttpxRecordFilter().filter(r) for r in (tuple_record, mapping_record)]
+        kept = [HttpxRecordFilter(SENDING).filter(r) for r in (tuple_record, mapping_record)]
     finally:
         SENDING.reset(token)
 
