@@ -19,7 +19,7 @@ Package-private: in no ``__all__``.
 import base64
 import string
 from collections.abc import Mapping
-from typing import TypeVar
+from typing import NewType, TypeVar
 
 import httpx2
 
@@ -52,6 +52,11 @@ _SIGNED_METHODS = ("GET", "POST")
 # The only characters a route may hold, before its query. With no '%' among them, no encoding
 # reaches a server that may decode it into a separator, a path parameter or a '.' segment.
 _ROUTE_CHARACTERS = frozenset(string.ascii_letters + string.digits + "-._~/")
+
+# A URL on OFFICIAL_HOST whose path passed _checked_path. Only _checked_url makes one, so pyright
+# refuses a URL that skipped the check where a signed send takes it: the check is what keeps the
+# keys on the official host.
+_CheckedUrl = NewType("_CheckedUrl", str)
 
 
 def _checked_path(path: object) -> str:
@@ -96,6 +101,16 @@ def _checked_path(path: object) -> str:
         msg = "path must still start /api/ once normalized"
         raise ValueError(msg)
     return path
+
+
+def _checked_url(path: object) -> _CheckedUrl:
+    """Return ``OFFICIAL_HOST`` plus ``path``, once ``_checked_path`` passes ``path``.
+
+    Raises:
+        TypeError: As ``_checked_path`` raises it.
+        ValueError: As ``_checked_path`` raises it.
+    """
+    return _CheckedUrl(OFFICIAL_HOST + _checked_path(path))
 
 
 def _signer(state: ClientState) -> Signer:
@@ -220,7 +235,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
-    url = OFFICIAL_HOST + _checked_path(path)
+    url = _checked_url(path)
     return (
         yield from _signed_send(
             state, method, url, params=params, json=json, plain_text_ok=plain_text_ok
@@ -231,7 +246,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
 def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it built
     state: ClientState,
     method: Method,
-    url: str,
+    url: _CheckedUrl,
     *,
     params: QueryParams | None,
     json: JSONValue | None,
@@ -242,8 +257,7 @@ def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it b
     Args:
         state: The client's state.
         method: The HTTP method.
-        url: ``OFFICIAL_HOST`` plus a path ``_checked_path`` returned. Nothing here checks it, and
-            that check is what keeps the keys on the official host.
+        url: The URL ``_checked_url`` built.
         params: As ``signed_exchange`` takes it.
         json: As ``signed_exchange`` takes it.
         plain_text_ok: As ``signed_exchange`` takes it.
@@ -314,7 +328,7 @@ def signed_pages(
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """
-    url = OFFICIAL_HOST + _checked_path(path)
+    url = _checked_url(path)
     signer = _signer(state)
     pages = paginate(state, url, params=params, hooked=False, signer=signer)
     return (yield from _keys_checked(pages))
@@ -336,6 +350,6 @@ def signed_post_noting_outcome(
     """
     # One URL for the send and the note's match: were they built apart, a difference between them
     # would drop the note silently.
-    url = OFFICIAL_HOST + _checked_path(path)
+    url = _checked_url(path)
     sent = _signed_send(state, "POST", url, params=None, json=json, plain_text_ok=True)
     return (yield from noting_outcome(sent, url, outcome))
