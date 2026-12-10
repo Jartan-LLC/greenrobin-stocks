@@ -32,7 +32,6 @@ order whose exchange id never came.
 """
 
 import collections
-import dataclasses
 import functools
 import uuid
 from collections.abc import Callable, Generator, Iterable, Mapping
@@ -112,7 +111,7 @@ V2_ORDERS_PATH: Final = "/api/v2/crypto/trading/orders/"
 RAW_TIME_IN_FORCE: Final = "gtc"
 """The raw v2 limit buy's time in force: it rests until its cancel."""
 API_ACCOUNT_LABEL: Final = "API"
-"""The label the raw step's screen and reason line show the official API account's number as."""
+"""The label every screen and reason line shows the official API account's number as, once read."""
 NO_API_ACCOUNT_NUMBER: Final = "crypto API account number not read"
 NO_ORDER_ID: Final = "answer holds no order id"
 
@@ -171,27 +170,22 @@ class ApiRun(Protocol):
         """Stop the run at ``step`` for ``cause``."""
         ...
 
-    def write_rejection(
-        self, step: Step, exc: BaseException, account: GateAccount | None = None
-    ) -> None:
-        """Write the step's line for a failed request, and Robinhood's reason when it gave one.
+    def mask_also(self, number: str, label: str) -> None:
+        """Show ``number`` as ``{label}`` on every later approval screen and reason line."""
+        ...
 
-        ``account`` masks the reason line in place of the gate account, as the step's approval
-        screen was masked.
-        """
+    def write_rejection(self, step: Step, exc: BaseException) -> None:
+        """Write the step's line for a failed request, and Robinhood's reason when it gave one."""
         ...
 
     def note_interrupted(self, step: Step, window: Armed | None) -> None:
         """Write the step's line when an interruption came before its approval."""
         ...
 
-    def refused(
-        self, exc: Exception, *, answered: bool, account: GateAccount | None = None
-    ) -> NoReturn:
+    def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
         """End the step on Robinhood's refusal, printed with its reason line.
 
-        ``answered`` says whether the refusal answers the step's question. ``account`` masks its
-        reason line in place of the gate account, as its approval screen was masked.
+        ``answered`` says whether the refusal answers the step's question.
         """
         ...
 
@@ -454,7 +448,6 @@ class CryptoTradingApiSection:
             most,
             lambda: self._client.post_crypto_api_raw(path, json=body),
             refusal_answers=False,
-            masked=number,
         )
         if isinstance(answer, Outcome):
             return answer
@@ -565,11 +558,13 @@ class CryptoTradingApiSection:
         account = self._run.skip_unless_read(
             self._client.get_crypto_api_account, "crypto API account"
         )
+        if account.account_number:
+            self._run.mask_also(account.account_number, API_ACCOUNT_LABEL)
         if not covers(most, account.buying_power):
             self._run.skip(BUYING_POWER_SHORT)
         return account
 
-    def _place(  # noqa: PLR0913 -- the step, its cost and call, and how its screen and refusal read
+    def _place(
         self,
         step: Step,
         most: Decimal | None,
@@ -577,24 +572,16 @@ class CryptoTradingApiSection:
         *,
         refusal_answers: bool,
         cancelled_by: Step | None = None,
-        masked: str | None = None,
     ) -> _T | Outcome:
         """Send one order on approval: the call's answer, or the outcome of one that didn't rest.
 
         Its screen says it is cancelled at once, or, given ``cancelled_by``, names that step.
         ``refusal_answers`` says whether Robinhood's refusal answers the step's question.
-        ``masked``, the official API account's number, shows as ``{API}`` on the screen and in
-        a reason line.
         """
         self._run.check_terminal(step)
-        account = self._run.gate_account
-        if masked is not None:
-            account = dataclasses.replace(
-                account, others={**account.others, masked: API_ACCOUNT_LABEL}
-            )
         screen = Screen(
             step.name,
-            account,
+            self._run.gate_account,
             most,
             Ending.AT_ONCE if cancelled_by is None else CancelledBy(cancelled_by.name),
         )
@@ -616,13 +603,11 @@ class CryptoTradingApiSection:
         if not window_approved(sent.window):
             return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
         if sent.may_have_been_taken:
-            self._run.write_rejection(step, exc, account)
+            self._run.write_rejection(step, exc)
             self._stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
         self._run.ledger.still_open.remove(step.name)
         if is_refusal(exc):
-            self._run.refused(
-                exc, answered=refusal_answers and refuses_the_request(exc), account=account
-            )
+            self._run.refused(exc, answered=refusal_answers and refuses_the_request(exc))
         return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
 
     def _restamp(self, request: httpx2.Request) -> None:

@@ -525,7 +525,7 @@ class _Run:
             found = DECLINED
         except RefusedStep as refused:
             self._desk.ledger.outcomes.append((step, Outcome(rejected(refused.exc), refused.ran)))
-            self._desk.write_rejection(step, refused.exc, refused.account)
+            self._desk.write_rejection(step, refused.exc)
             return not refused.ends_section
         self._desk.ledger.outcomes.append((step, found))
         self._desk.write([step_line(step.name, found)])

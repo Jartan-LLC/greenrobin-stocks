@@ -110,24 +110,14 @@ class RefusedStep(Exception):  # noqa: N818 -- Robinhood's refusal, the answer a
     """Robinhood's refusal of a step's request, which ends the step; ``ran`` is its count.
 
     ``ends_section`` ends the order section too, as the XSP buy limit's refusal does.
-    ``account``, when given, masks the reason line in place of the gate account, as the step's
-    approval screen was masked.
     """
 
-    def __init__(
-        self,
-        exc: BaseException,
-        ran: Ran,
-        *,
-        ends_section: bool = False,
-        account: GateAccount | None = None,
-    ) -> None:
+    def __init__(self, exc: BaseException, ran: Ran, *, ends_section: bool = False) -> None:
         """End the step on ``exc``, counted as ``ran``, and the section when ``ends_section``."""
         super().__init__(type(exc).__name__)
         self.exc = exc
         self.ran = ran
         self.ends_section = ends_section
-        self.account = account
 
 
 class OnRefusal(enum.Enum):
@@ -288,6 +278,10 @@ class OrderDesk:
         """Take the gate account's number, type and options level, and the other numbers' labels."""
         self._number, self._type, self._level, self._others = number, type_, level, others
 
+    def mask_also(self, number: str, label: str) -> None:
+        """Show ``number`` as ``{label}`` on every later screen and reason line, as ``others`` are."""
+        self._others = {**self._others, number: label}
+
     def stopping(self, step: str, read: Callable[[], T]) -> T:
 
         def unread(exc: Exception) -> NoReturn:
@@ -393,10 +387,8 @@ class OrderDesk:
         if not window_approved(window):
             self.write([step_line(step.name, NOT_SENT)])
 
-    def write_rejection(
-        self, step: Step, exc: BaseException, account: GateAccount | None = None
-    ) -> None:
-        self.write(rejection_lines(step.name, exc, account or self.gate_account))
+    def write_rejection(self, step: Step, exc: BaseException) -> None:
+        self.write(rejection_lines(step.name, exc, self.gate_account))
 
     def record_failure(self, step: Step, exc: BaseException, *, possibly_open: bool) -> Stop:
         self.write_rejection(step, exc)
@@ -592,10 +584,8 @@ class OrderDesk:
     def fail(self, step: Step) -> None:
         self.ledger.failures.add(step.name)
 
-    def refused(
-        self, exc: Exception, *, answered: bool, account: GateAccount | None = None
-    ) -> NoReturn:
-        raise RefusedStep(exc, Ran.YES if answered else Ran.UNANSWERED, account=account)
+    def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
+        raise RefusedStep(exc, Ran.YES if answered else Ran.UNANSWERED)
 
     def stop_on(self, step: Step, exc: Exception) -> NoReturn:
         # The gate refuses every order request in the no-crypto-account check, so nothing can

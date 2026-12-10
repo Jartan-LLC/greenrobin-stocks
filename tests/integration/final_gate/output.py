@@ -98,8 +98,9 @@ class GateAccount:
     Attributes:
         number: Its account number, which they mask as ``{id}``.
         type: Its type, ``cash`` or ``margin``, which the screens show.
-        others: The listing's other account numbers, each mapped to its listing label, ``A<n>``;
-            they show each as its label in braces, such as ``{A2}``.
+        others: The listing's other account numbers, each mapped to its listing label, ``A<n>``,
+            and the official API account's number, once read, mapped to ``API``; they show each
+            as its label in braces, such as ``{A2}``.
     """
 
     number: str
