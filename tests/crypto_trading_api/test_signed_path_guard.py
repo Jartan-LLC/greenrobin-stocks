@@ -29,7 +29,7 @@ ORDER_ID = "c0ffee00-0000-4000-8000-000000000001"
 ROUTE_CHARACTERS = string.ascii_letters + string.digits + "-._~/"
 # The allow-list as the docs state it, pinned so the stated rule can't drift from the guard.
 ROUTE_RULE = "only ASCII letters, digits, ``-``, ``.``, ``_``, ``~`` and ``/`` before its ``?``"
-CHANGELOG = Path(__file__).parents[2] / "CHANGELOG.md"
+ROOT = Path(__file__).parents[2]
 
 
 def run(client: Client, routine: str, path: object) -> object:
@@ -130,13 +130,22 @@ def test_a_route_character_off_the_stated_list_is_refused(char: str):
         checked_path(f"/api/v1/a{char}b/")
 
 
-def test_the_docs_state_the_route_characters_the_guard_takes():
+def test_the_docstrings_state_the_route_characters_the_guard_takes():
     stated = {
         "Client.get_crypto_api_raw": Client.get_crypto_api_raw.__doc__ or "",
         "AsyncClient.get_crypto_api_raw": AsyncClient.get_crypto_api_raw.__doc__ or "",
         "checked_path": checked_path.__doc__ or "",
-        "CHANGELOG.md": CHANGELOG.read_text(encoding="utf-8").replace("`", "``"),
     }
 
     missing = [name for name, text in stated.items() if ROUTE_RULE not in " ".join(text.split())]
     assert missing == []
+
+
+# Keyed to the site's conf.py, for the reason tests/client/test_reference_page.py gives.
+@pytest.mark.skipif(
+    not (ROOT / "docs" / "conf.py").is_file(), reason="the sdist ships no docs/ or CHANGELOG.md"
+)
+def test_the_changelog_states_the_route_characters_the_guard_takes():
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").replace("`", "``")
+
+    assert ROUTE_RULE in " ".join(changelog.split())
