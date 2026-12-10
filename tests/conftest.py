@@ -5,14 +5,10 @@ for every unit test and doctest), so no request reaches the network. Each fixtur
 registers one family of read endpoints with fixed, made-up data, so a test of a function
 that sends a POST registers only that POST and asserts on it. The fixtures at the end build
 the documentation pages that tests in several packages check, once per run, on first use.
-
-This file imports no ``greenrobin_stocks`` module.
 """
 
 import json
 import re
-import subprocess
-import sys
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -23,7 +19,7 @@ from urllib.parse import parse_qsl, urlsplit
 import httpx2
 import pytest
 
-from tests.client.test_reference_page import DOCS, NO_DOCS, WITHOUT_DOCS, build_page, sections
+from tests.docs_build import build_page, build_site, sections
 
 # The harness's fixtures, for every test under tests/: pytest finds a conftest's fixtures
 # among its attributes, and the redundant alias marks each import as a re-export, so pyright
@@ -323,15 +319,4 @@ def reference_page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 @pytest.fixture(scope="session")
 def site_html(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """The output directory of the docs site, built as HTML with warnings as errors."""
-    if WITHOUT_DOCS:
-        pytest.skip(NO_DOCS)
-    out = tmp_path_factory.mktemp("site")
-    result = subprocess.run(  # noqa: S603 -- runs this interpreter's Sphinx on docs/
-        [sys.executable, "-m", "sphinx", "-W", "-q", "-b", "html", str(DOCS), str(out)],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=300,
-    )
-    assert result.returncode == 0, result.stderr
-    return out
+    return build_site(tmp_path_factory.mktemp("site"))

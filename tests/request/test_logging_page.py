@@ -16,7 +16,7 @@ ROOT = Path(__file__).parents[2]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "logging.md"
 
-# Skips as tests/client/test_reference_page.py does, which says why it is keyed to conf.py.
+# Skips as tests/docs_build.py does, which says why it is keyed to conf.py.
 pytestmark = [
     pytest.mark.unit,
     pytest.mark.skipif(not (DOCS / "conf.py").is_file(), reason="the sdist ships no docs/"),
