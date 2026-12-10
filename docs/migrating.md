@@ -1111,11 +1111,14 @@ before the transfer is sent, it raises `ValueError` when that account is an IRA 
 doesn't send its type, and `DefaultAccountError` when the listing has no single default. A
 transfer can only use the default account: an `account_number` naming another listed account
 raises `ValueError` before anything is sent, and when the default is an IRA no bank transfer can be
-made. To move cash into another of your accounts, deposit into the default, then move the cash with
-`transfer_funds_between_accounts`; to withdraw from another account, move the cash into the
-default first, then withdraw from it. `transfer_funds_between_accounts` moves only cash, and only
-between individual accounts ([limitations](limitations.md)). Which account a bank transfer's money
-moves through isn't verified ([limitations](limitations.md#bank-deposits-and-withdrawals)).
+made. Reaching another account relies on a deposit landing in the default account and a
+withdrawal leaving it: Robinhood recorded every live bank transfer checked up to 2026-12-08
+against the default account, but which account the money moves through isn't verified
+([limitations](limitations.md#bank-deposits-and-withdrawals)). To move cash into another of your
+accounts, deposit, then move the cash from the default with `transfer_funds_between_accounts`; to
+withdraw from another account, move the cash into the default first, then withdraw.
+`transfer_funds_between_accounts` moves only cash, and only between individual accounts
+([limitations](limitations.md)).
 
 Find:
 
