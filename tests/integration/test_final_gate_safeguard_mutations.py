@@ -58,6 +58,7 @@ import textwrap
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import partial
+from itertools import chain
 from pathlib import Path
 from types import CellType, FunctionType, ModuleType
 from typing import Any, Final, cast
@@ -2861,20 +2862,93 @@ def weaken(mutation: Mutation, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def held_out_of_reach(original: object) -> list[str]:
     """Each module attribute that keeps ``original`` where :func:`weaken` can't replace it."""
+    return REACH.holders(original)
+
+
+class Reach:
+    """Each object kept by a loaded test module's attribute, with the attributes keeping it.
+
+    A walk of every loaded module for each row took most of this module's time, so one walk is
+    kept and reused while a new walk would find the same: while the same modules are loaded,
+    each binds the same names to the same objects, modules aside, and each object the walk read
+    through keeps the same objects. A name bound since, or a container filled or a default
+    replaced since, makes it walk again. It keeps each object it walked alive, so no other object
+    can take its ``id``.
+    """
+
+    def __init__(self) -> None:
+        self._bindings: list[object] = []
+        self._walked: dict[int, tuple[object, list[object]]] = {}
+        self._holders: dict[int, list[str]] = {}
+
+    def holders(self, kept: object) -> list[str]:
+        """Each attribute of a loaded test module that keeps ``kept``, walking again if needed."""
+        bound = _bound()
+        if not (
+            _same(self._bindings, _flat(bound))
+            and all(_same(found, _kept_by(value)) for value, found in self._walked.values())
+        ):
+            self._walk(bound)
+        return list(self._holders.get(id(kept), ()))
+
+    def _walk(self, bound: list[tuple[ModuleType, list[tuple[str, object]]]]) -> None:
+        # Kept only once complete: a walk an error cuts short would leave a partial index that
+        # re-reads the same, as the object that raised was never stored.
+        walked: dict[int, tuple[object, list[object]]] = {}
+        holders: dict[int, list[str]] = {}
+        for module, items in bound:
+            for name, value in items:
+                for inner in {id(inner) for inner in _inside(value, walked, depth=3, seen=set())}:
+                    holders.setdefault(inner, []).append(f"{module.__name__}.{name}")
+        self._bindings, self._walked, self._holders = _flat(bound), walked, holders
+
+
+REACH = Reach()
+
+
+def _bound() -> list[tuple[ModuleType, list[tuple[str, object]]]]:
+    """Each loaded test module with the objects it binds, modules left out.
+
+    A loaded test module is walked on its own; no other module is walked.
+    """
     return [
-        f"{module.__name__}.{name}"
+        (
+            module,
+            [
+                (name, value)
+                for name, value in list(vars(module).items())
+                if not isinstance(value, ModuleType)
+            ],
+        )
         for module in loaded_test_modules()
-        for name, value in list(vars(module).items())
-        if not isinstance(value, ModuleType)
-        and any(inner is original for inner in _inside(value, depth=3, seen=set()))
     ]
 
 
-def _inside(value: object, *, depth: int, seen: set[int]) -> Iterator[object]:
-    """What ``value`` keeps, down to ``depth`` levels: defaults, closures, items and fields."""
+def _flat(bound: list[tuple[ModuleType, list[tuple[str, object]]]]) -> list[object]:
+    return [item for module, items in bound for item in (module, *chain.from_iterable(items))]
+
+
+def _same(before: list[object], now: list[object]) -> bool:
+    return len(before) == len(now) and all(a is b for a, b in zip(before, now, strict=True))
+
+
+def _inside(
+    value: object, walked: dict[int, tuple[object, list[object]]], *, depth: int, seen: set[int]
+) -> Iterator[object]:
+    """What ``value`` keeps, down to ``depth`` levels, each object read once into ``walked``."""
     if depth == 0 or id(value) in seen:
         return
     seen.add(id(value))
+    entry = walked.get(id(value))
+    if entry is None:
+        entry = walked[id(value)] = (value, _kept_by(value))
+    for inner in entry[1]:
+        yield inner
+        yield from _inside(inner, walked, depth=depth - 1, seen=seen)
+
+
+def _kept_by(value: object) -> list[object]:
+    """What ``value`` keeps one level down: defaults, closures, items and fields."""
     found: list[object] = []
     functions = [value] if isinstance(value, FunctionType) else []
     if isinstance(value, type):
@@ -2890,9 +2964,7 @@ def _inside(value: object, *, depth: int, seen: set[int]) -> Iterator[object]:
         found.append(cast("partial[object]", value).func)
     elif dataclasses.is_dataclass(value) and not isinstance(value, type):
         found += [getattr(value, field.name) for field in dataclasses.fields(value)]
-    for inner in found:
-        yield inner
-        yield from _inside(inner, depth=depth - 1, seen=seen)
+    return found
 
 
 def _filled(cell: CellType) -> bool:
@@ -2949,6 +3021,88 @@ def test_a_function_kept_in_a_default_or_a_container_is_found_out_of_reach() -> 
         del sys.modules[holder.__name__]
 
     assert kept == [f"{holder.__name__}.by_default", f"{holder.__name__}.in_a_table"]
+
+
+def test_a_function_a_loaded_module_binds_after_a_search_is_found_out_of_reach() -> None:
+    holder = ModuleType("tests.held_out_of_reach_probe")
+    vars(holder).update(in_a_table=None)
+    sys.modules[holder.__name__] = holder
+    try:
+        before = held_out_of_reach(textwrap.dedent)
+        vars(holder).update(in_a_table={"key": (textwrap.dedent,)})
+        kept = held_out_of_reach(textwrap.dedent)
+    finally:
+        del sys.modules[holder.__name__]
+
+    assert before == []
+    assert kept == [f"{holder.__name__}.in_a_table"]
+
+
+def test_a_function_put_in_a_kept_container_after_a_search_is_found_out_of_reach() -> None:
+    table: dict[str, object] = {}
+    holder = ModuleType("tests.held_out_of_reach_probe")
+    vars(holder).update(in_a_table=table)
+    sys.modules[holder.__name__] = holder
+    try:
+        before = held_out_of_reach(textwrap.dedent)
+        table["key"] = (textwrap.dedent,)
+        kept = held_out_of_reach(textwrap.dedent)
+    finally:
+        del sys.modules[holder.__name__]
+
+    assert before == []
+    assert kept == [f"{holder.__name__}.in_a_table"]
+
+
+class Unreadable(Mapping[str, object]):
+    """An empty mapping whose iteration raises while ``failing`` is set."""
+
+    def __init__(self) -> None:
+        self.failing = True
+
+    def __getitem__(self, key: str) -> object:
+        raise KeyError(key)
+
+    def __iter__(self) -> Iterator[str]:
+        if self.failing:
+            msg = "unreadable"
+            raise RuntimeError(msg)
+        return iter(())
+
+    def __len__(self) -> int:
+        return 0
+
+
+def test_a_function_kept_past_a_search_that_raised_is_found_out_of_reach() -> None:
+    unreadable = Unreadable()
+    first = ModuleType("tests.held_out_of_reach_probe")
+    vars(first).update(unreadable=unreadable)
+    second = ModuleType("tests.held_out_of_reach_probe_after")
+    vars(second).update(in_a_table={"key": (textwrap.dedent,)})
+    sys.modules[first.__name__] = first
+    sys.modules[second.__name__] = second
+    try:
+        with pytest.raises(RuntimeError, match="unreadable"):
+            held_out_of_reach(textwrap.dedent)
+        unreadable.failing = False
+        kept = held_out_of_reach(textwrap.dedent)
+    finally:
+        del sys.modules[first.__name__], sys.modules[second.__name__]
+
+    assert kept == [f"{second.__name__}.in_a_table"]
+
+
+def test_a_search_that_raises_raises_on_every_search() -> None:
+    holder = ModuleType("tests.held_out_of_reach_probe")
+    vars(holder).update(unreadable=Unreadable())
+    sys.modules[holder.__name__] = holder
+    try:
+        with pytest.raises(RuntimeError, match="unreadable"):
+            held_out_of_reach(textwrap.dedent)
+        with pytest.raises(RuntimeError, match="unreadable"):
+            held_out_of_reach(textwrap.dedent)
+    finally:
+        del sys.modules[holder.__name__]
 
 
 def functions_of(module: str) -> set[str]:
