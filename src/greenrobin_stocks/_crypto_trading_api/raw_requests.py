@@ -109,11 +109,12 @@ class SyncMethods(SyncCore):
         such a 4xx as Robinhood not acting. The failure is a request failure kind, not a
         ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A call
         interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no note and
-        may have sent the POST. After any failure, a 4xx included, look for your
-        ``client_order_id`` in ``get_all_crypto_api_orders()`` before sending it again: a failure
-        with no note doesn't prove nothing was placed. Whether that listing shows an order placed
-        through v2 is unchecked live, as the Limitations page says, so an order not found there may
-        still have been placed: look in the Robinhood app too.
+        may have sent the POST. After any failure, a 4xx included, look for what the POST did before
+        sending it again, since a failure with no note doesn't prove nothing was done: for an order,
+        look for your ``client_order_id`` in ``get_all_crypto_api_orders()``; for a cancel, read the
+        order with ``get_crypto_api_order_info()``. Whether those reads see an order placed through
+        v2 is unchecked live, as the Limitations page says, so an order they don't show may still
+        exist: look in the Robinhood app too.
 
         Args:
             path: The official API's path with its query, such as
@@ -132,8 +133,7 @@ class SyncMethods(SyncCore):
             v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for
             a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives. ``None``
             doesn't prove Robinhood acted, since a proxy's ``text/plain`` page comes back the
-            same way: look for your ``client_order_id`` in ``get_all_crypto_api_orders()`` to see
-            what was done.
+            same way: look for what it did, as after a failure.
 
         Raises:
             TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
@@ -144,8 +144,8 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
             RetryLaterError: Robinhood answered 429, with no note, or 503, with the note: a POST
-                answered 503 may still have been acted on, so look for your ``client_order_id``
-                before sending it again.
+                answered 503 may still have been acted on, so look for what it did, as after any
+                failure, before sending it again.
             RequestRefusedError: Robinhood answered another status outside 200 to 299; one that
                 isn't a 4xx, such as a 3xx or a 5xx, or a 408 or 409, carries the note. ``status``
                 and ``body`` hold the answer.
@@ -183,6 +183,10 @@ class SyncMethods(SyncCore):
         the library's own send would set for the same request at the same moment. They hold your API
         key and a signature good for this request: don't log or share them, even when the keys came
         from a key file you never read.
+
+        A POST you sign and send can place or cancel a real order, and the library sees none of its
+        failure, so no note says Robinhood may have acted: send it once, and after any failure look
+        for what it did, as ``post_crypto_api_raw`` says, before sending it again.
 
         Args:
             method: ``"GET"`` or ``"POST"``, in capitals.
@@ -281,11 +285,12 @@ class AsyncMethods(AsyncCore):
         such a 4xx as Robinhood not acting. The failure is a request failure kind, not a
         ``CryptoApiOrderSentError``, so ``except CryptoApiOrderSentError`` doesn't catch it. A call
         interrupted after sending, by ``KeyboardInterrupt`` or a cancelled task, carries no note and
-        may have sent the POST. After any failure, a 4xx included, look for your
-        ``client_order_id`` in ``get_all_crypto_api_orders()`` before sending it again: a failure
-        with no note doesn't prove nothing was placed. Whether that listing shows an order placed
-        through v2 is unchecked live, as the Limitations page says, so an order not found there may
-        still have been placed: look in the Robinhood app too.
+        may have sent the POST. After any failure, a 4xx included, look for what the POST did before
+        sending it again, since a failure with no note doesn't prove nothing was done: for an order,
+        look for your ``client_order_id`` in ``get_all_crypto_api_orders()``; for a cancel, read the
+        order with ``get_crypto_api_order_info()``. Whether those reads see an order placed through
+        v2 is unchecked live, as the Limitations page says, so an order they don't show may still
+        exist: look in the Robinhood app too.
 
         Args:
             path: The official API's path with its query, such as
@@ -304,8 +309,7 @@ class AsyncMethods(AsyncCore):
             v2's cancel gives, comes back as the ``str``. ``None`` for an empty 2xx answer, or for
             a 2xx ``text/plain`` answer that isn't JSON, such as v1's cancel gives. ``None``
             doesn't prove Robinhood acted, since a proxy's ``text/plain`` page comes back the
-            same way: look for your ``client_order_id`` in ``get_all_crypto_api_orders()`` to see
-            what was done.
+            same way: look for what it did, as after a failure.
 
         Raises:
             TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
@@ -316,8 +320,8 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
             RetryLaterError: Robinhood answered 429, with no note, or 503, with the note: a POST
-                answered 503 may still have been acted on, so look for your ``client_order_id``
-                before sending it again.
+                answered 503 may still have been acted on, so look for what it did, as after any
+                failure, before sending it again.
             RequestRefusedError: Robinhood answered another status outside 200 to 299; one that
                 isn't a 4xx, such as a 3xx or a 5xx, or a 408 or 409, carries the note. ``status``
                 and ``body`` hold the answer.
@@ -355,6 +359,10 @@ class AsyncMethods(AsyncCore):
         the library's own send would set for the same request at the same moment. They hold your API
         key and a signature good for this request: don't log or share them, even when the keys came
         from a key file you never read.
+
+        A POST you sign and send can place or cancel a real order, and the library sees none of its
+        failure, so no note says Robinhood may have acted: send it once, and after any failure look
+        for what it did, as ``post_crypto_api_raw`` says, before sending it again.
 
         Args:
             method: ``"GET"`` or ``"POST"``, in capitals.

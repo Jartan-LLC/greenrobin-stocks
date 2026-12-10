@@ -200,7 +200,7 @@ with Client() as rh:
     try:
         rh.order_buy_limit("AAPL", 1, "150.00")
     except RequestRefusedError as error:
-        print("Refused:", error.status, error.body)
+        print("Refused or may have been placed:", error.status, error.body)
 ```
 
 ```python
@@ -215,7 +215,7 @@ async def main() -> None:
         try:
             await rh.order_buy_limit("AAPL", 1, "150.00")
         except RequestRefusedError as error:
-            print("Refused:", error.status, error.body)
+            print("Refused or may have been placed:", error.status, error.body)
 
 
 asyncio.run(main())

@@ -41,7 +41,7 @@ _T = TypeVar("_T")
 
 _UNAUTHORIZED = 401
 # The only verbs Robinhood's spec uses.
-_SIGNED_METHODS = ("GET", "POST")
+_SIGNED_METHODS: tuple[Method, ...] = ("GET", "POST")
 
 
 def _signer(state: ClientState) -> Signer:
