@@ -2,18 +2,22 @@
 
 The misspelt withdrawal name is gone, the three methods take the arguments 3.4.16 took
 minus ``info``, declare their returns, follow the convention, match across the clients, and
-state their money and unlink warnings and what each refusal has sent.
+state their money and unlink warnings and what each refusal has sent. Every copy of the bank
+transfers' dated rule, in the docstrings, the changelog and the migration guide, gives the same
+date.
 """
 
 import inspect
 import typing
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client, DefaultAccountError
+from greenrobin_stocks._banking._transfers.routines import refuse_other_than_default
 from greenrobin_stocks._core import RemovedNameError
 from tests.banking.support import flat_doc
 from tests.banking.transfers.support import RELATIONSHIP_ID, RELATIONSHIP_URL, TRANSFER_NAMES
@@ -22,6 +26,8 @@ from tests.convention import assert_follows_convention
 from tests.docstring_raises import entries
 
 pytestmark = pytest.mark.unit
+
+ROOT = Path(__file__).parents[3]
 
 CLASSES = [Client, AsyncClient]
 # Each method's positional parameters, its keyword-only ones and its return.
@@ -63,12 +69,16 @@ TRANSFER_PHRASES = [
     "an ``AsyncClient`` call cancelled once its request was sent",
     "the ``CancelledError`` carries no note",
 ]
+# The bank transfers' dated rule: every copy names the same date, so new live evidence can't leave
+# one copy behind.
+CHECKED_UP_TO = "Robinhood recorded every live bank transfer checked up to 2026-12-08 against the"
+# The copies in files the sdist doesn't ship.
+DATED_FILES = ["CHANGELOG.md", "docs/migrating.md"]
 # What a transfer says of the account it acts on, and of its reply read after the POST.
 ACCOUNT_PHRASES = [
     "``None`` names the default account.",
-    "Only the default account can be named: Robinhood recorded every live bank transfer checked "
-    "up to 2026-12-08 against the login's default account, whichever account it named (see the "
-    "limitations page).",
+    f"Only the default account can be named: {CHECKED_UP_TO} login's default account, whichever "
+    "account it named (see the limitations page).",
     "It isn't verified whether Robinhood uses the default account or the account the bank link "
     "belongs to: with a link that belongs to another account, an IRA included, the money may "
     "move",
@@ -201,6 +211,19 @@ def test_each_transfer_docstring_states_the_account_it_acts_on(cls: type, name: 
 
 def test_the_default_account_error_says_a_transfers_number_is_checked_first():
     assert CHECKED_FIRST in flat_doc(DefaultAccountError)
+
+
+def test_the_default_check_states_the_dated_rule():
+    assert CHECKED_UP_TO in flat_doc(refuse_other_than_default)
+
+
+# Keyed to the site's conf.py, for the reason tests/client/test_reference_page.py gives.
+@pytest.mark.skipif(
+    not (ROOT / "docs" / "conf.py").is_file(), reason="the sdist ships no docs/ or CHANGELOG.md"
+)
+@pytest.mark.parametrize("path", DATED_FILES)
+def test_the_changelog_and_the_guide_state_the_dated_rule(path: str):
+    assert CHECKED_UP_TO in " ".join((ROOT / path).read_text(encoding="utf-8").split())
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

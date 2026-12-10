@@ -111,7 +111,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `get_all_positions`, `get_day_trades`, `get_dividends`, `get_documents`, `get_events`,
   `get_historical_portfolio`, `get_total_dividends`, `order_buy_trailing_stop`,
   `order_sell_trailing_stop` and `withdraw_funds_to_bank_account`. Given none, each reads or acts
-  on the default account, as the Breaking entries under Changed say.
+  on the default account, as the Breaking entries under Changed say. The two bank transfers accept
+  only the default account's number.
 - `Account.is_ira`: `True` for a Traditional or Roth IRA, `False` for any other account,
   `None` when Robinhood sends no type (#82).
 - The option methods (`get_chains`, `find_tradable_options`, `get_option_instrument_data`,

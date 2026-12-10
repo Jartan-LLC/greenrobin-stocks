@@ -128,7 +128,9 @@ It isn't verified whether Robinhood moves a bank deposit's or withdrawal's money
 default account or through the account the bank link belongs to: the link's record names none of
 the listed accounts, and the Robinhood app doesn't show which brokerage account a linked bank
 account belongs to. With a link that belongs to another account, an IRA included, the money may
-move into or out of that account, which the library's checks don't cover.
+move into or out of that account, which the library's checks don't cover. Until a live check
+settles it, the library refuses a transfer naming any account but the default before sending it,
+and names the default account in each transfer it sends.
 
 ### Portfolio history
 
