@@ -169,8 +169,8 @@ class SyncMethods(SyncCore):
         (https://docs.robinhood.com/crypto/trading/) say: send the request within them.
 
         Sign what your HTTP client will send, byte for byte. An HTTP client may re-encode a path or
-        query (httpx2 sends ``?a=b%20c`` as ``?a=b+c``), and the signature then fails. So build the
-        request first, then sign its method, raw path and body. With httpx2::
+        query, and a signature over the form you passed then fails. So build the request first,
+        then sign its method, raw path and body. With httpx2::
 
             request = http.build_request("POST", url, json=body)
             request.headers.update(
@@ -179,10 +179,12 @@ class SyncMethods(SyncCore):
                 )
             )
 
-        For a path already in httpx2's form, as a built request's raw path is, the headers are those
-        the library's own send would set for the same request at the same moment. They hold your API
-        key and a signature good for this request: don't log or share them, even when the keys came
-        from a key file you never read.
+        The headers match the library's own send of the same path at the same moment only when that
+        send leaves the path unchanged, as it leaves ``?symbol=BTC-USD``: it passes the query
+        through httpx2's ``params``, which writes a ``%20`` as ``+`` and a ``:`` as ``%3A``, while
+        ``build_request`` keeps a URL's query as written. The headers hold your API key and a
+        signature good for this request: don't log or share them, even when the keys came from a
+        key file you never read.
 
         A POST you sign and send can place or cancel a real order, and the library sees none of its
         failure, so no note says Robinhood may have acted: send it once, and after any failure look
@@ -345,8 +347,8 @@ class AsyncMethods(AsyncCore):
         (https://docs.robinhood.com/crypto/trading/) say: send the request within them.
 
         Sign what your HTTP client will send, byte for byte. An HTTP client may re-encode a path or
-        query (httpx2 sends ``?a=b%20c`` as ``?a=b+c``), and the signature then fails. So build the
-        request first, then sign its method, raw path and body. With httpx2::
+        query, and a signature over the form you passed then fails. So build the request first,
+        then sign its method, raw path and body. With httpx2::
 
             request = http.build_request("POST", url, json=body)
             request.headers.update(
@@ -355,10 +357,12 @@ class AsyncMethods(AsyncCore):
                 )
             )
 
-        For a path already in httpx2's form, as a built request's raw path is, the headers are those
-        the library's own send would set for the same request at the same moment. They hold your API
-        key and a signature good for this request: don't log or share them, even when the keys came
-        from a key file you never read.
+        The headers match the library's own send of the same path at the same moment only when that
+        send leaves the path unchanged, as it leaves ``?symbol=BTC-USD``: it passes the query
+        through httpx2's ``params``, which writes a ``%20`` as ``+`` and a ``:`` as ``%3A``, while
+        ``build_request`` keeps a URL's query as written. The headers hold your API key and a
+        signature good for this request: don't log or share them, even when the keys came from a
+        key file you never read.
 
         A POST you sign and send can place or cancel a real order, and the library sees none of its
         failure, so no note says Robinhood may have acted: send it once, and after any failure look

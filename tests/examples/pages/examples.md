@@ -229,7 +229,8 @@ asyncio.run(main())
 returns the decoded JSON. It needs no login, only your API keys
 ([Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)).
 A paged answer comes back one page at a time: pass the path and query of its `next` link to read
-the next page.
+the next page. The method's return type covers any JSON, so the code below casts each page to the
+object this endpoint answers.
 
 ```python
 from collections.abc import Mapping
@@ -242,7 +243,6 @@ with Client() as rh:
     rh.load_crypto_api_keys()
     path = "/api/v2/crypto/trading/trading_pairs/"
     while path:
-        # The method returns any JSON; you know this endpoint answers an object.
         page = cast("Mapping[str, Any]", rh.get_crypto_api_raw(path))
         for pair in page["results"]:
             print(pair["symbol"], pair["status"])
@@ -265,7 +265,6 @@ async def main() -> None:
         await rh.load_crypto_api_keys()
         path = "/api/v2/crypto/trading/trading_pairs/"
         while path:
-            # The method returns any JSON; you know this endpoint answers an object.
             page = cast("Mapping[str, Any]", await rh.get_crypto_api_raw(path))
             for pair in page["results"]:
                 print(pair["symbol"], pair["status"])
