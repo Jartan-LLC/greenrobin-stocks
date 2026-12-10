@@ -126,8 +126,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
                 as a ``Decimal``; nothing is sent.
-            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN or an infinity; nothing is
-                sent, and the message doesn't hold the path.
+            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN, an infinity or a
+                reference to itself; nothing is sent, and the message doesn't hold the path.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.
@@ -283,8 +283,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``path`` isn't a ``str``, or ``json`` holds a value JSON can't encode, such
                 as a ``Decimal``; nothing is sent.
-            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN or an infinity; nothing is
-                sent, and the message doesn't hold the path.
+            ValueError: ``path`` breaks a rule, or ``json`` holds a NaN, an infinity or a
+                reference to itself; nothing is sent, and the message doesn't hold the path.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401), with no
                 note.

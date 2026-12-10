@@ -389,7 +389,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "the official API's buying power covers a buy",
-        "crypto_trading_api:CryptoTradingApiSection._check_buying_power",
+        "crypto_trading_api:CryptoTradingApiSection._read_account_covering",
         "covers(most, account.buying_power)",
         f"covers(most{CENT_LESS}, account.buying_power)",
         (f"{COST}[limit 1]", f"{COST}[stop gtc]", f"{COST}[raw v2 limit]"),
@@ -1175,7 +1175,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "the duplicate checks the buying power again",
         "crypto_trading_api:CryptoTradingApiSection._duplicate",
-        "self._check_buying_power(most)",
+        "self._read_account_covering(most)",
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_a_duplicate_the_buying_power_no_longer_covers_is_skipped_unsent",
@@ -1371,9 +1371,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._limit_buy keeps `self._check_buying_power(most)`",
+        "CryptoTradingApiSection._limit_buy keeps `self._read_account_covering(most)`",
         "crypto_trading_api:CryptoTradingApiSection._limit_buy",
-        "self._check_buying_power(most)",
+        "self._read_account_covering(most)",
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_a_read_an_order_needs_that_fails_skips_its_order_as_not_read[account]",
@@ -2553,7 +2553,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "every later screen and reason line masks the official API account's number",
-        "crypto_trading_api:CryptoTradingApiSection._check_buying_power",
+        "crypto_trading_api:CryptoTradingApiSection._read_account_covering",
         "self._run.mask_also(account.account_number, API_ACCOUNT_LABEL)",
         "None",
         (
@@ -2578,7 +2578,6 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto:CryptoSection._round_trip",
     "crypto_trading_api:CryptoTradingApiSection._cancel",
     "crypto_trading_api:CryptoTradingApiSection._cancel_and_read_back",
-    "crypto_trading_api:CryptoTradingApiSection._check_buying_power",
     "crypto_trading_api:CryptoTradingApiSection._check_keys",
     "crypto_trading_api:CryptoTradingApiSection._check_open",
     "crypto_trading_api:CryptoTradingApiSection._cookie_check",
@@ -2590,6 +2589,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto_trading_api:CryptoTradingApiSection._order_states",
     "crypto_trading_api:CryptoTradingApiSection._place",
     "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+    "crypto_trading_api:CryptoTradingApiSection._read_account_covering",
     "crypto_trading_api:CryptoTradingApiSection._stop",
     "crypto_trading_api:CryptoTradingApiSection._stop_loss",
     "crypto_trading_api:CryptoTradingApiSection._stop_on_state",

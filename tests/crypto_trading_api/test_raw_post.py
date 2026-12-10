@@ -204,6 +204,18 @@ def test_a_json_body_json_cant_encode_raises_before_sending(
     assert http.calls == []
 
 
+def test_a_json_body_that_holds_itself_raises_value_error_before_sending(
+    client: Client, http: HttpMock
+):
+    body: dict[str, object] = {}
+    body["self"] = body
+
+    with pytest.raises(ValueError, match="Circular reference"):
+        keyed(client).post_crypto_api_raw(ORDERS_PATH, json=body)
+
+    assert http.calls == []
+
+
 @pytest.mark.parametrize("status", [201, 401])
 def test_a_raw_post_carries_no_authorization_or_cookie_and_calls_no_hook(
     client: Client, harness_run: HarnessRun, http: HttpMock, status: int

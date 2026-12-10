@@ -4,10 +4,10 @@ A single-leg placement sends, in this order, the lookup's reads, the account rea
 nothing else. A price off the found option's tick stops it after the lookup, with no account read
 and no POST. Any exception raised after the POST may follow an order Robinhood accepted; the order
 methods' docstrings and ``_PLACED_OUTCOME`` say what a caller does then. The send step posts with
-``post_noting_outcome``, so a failure of the POST after it was sent, except a 4xx refusal other than
-a 408 or 409, carries ``_PLACED_OUTCOME`` as a note. It reads the reply with history's
-``order_of_reply``, which raises a reply that holds no order with an id as
-``UnexpectedResponseError``, a ``RequestFailedError``, so that advice applies to it too.
+``post_noting_outcome``, so a failure of the POST that ``noting_outcome`` notes carries
+``_PLACED_OUTCOME`` as its note. It reads the reply with history's ``order_of_reply``, which raises
+a reply that holds no order with an id as ``UnexpectedResponseError``, a ``RequestFailedError``, so
+that advice applies to it too.
 """
 
 from typing import cast
@@ -92,9 +92,8 @@ def send_option_order(
             value a field can't read, or has no order id. Robinhood may have placed the
             order, and ``body`` holds the reply. It is a ``RequestFailedError``, as every
             ``UnexpectedResponseError`` is.
-        RequestFailedError: The POST failed; only a 401 resends it. A failure after the POST was
-            sent, except a 4xx refusal other than a 408 or 409, carries ``_PLACED_OUTCOME`` as a
-            note.
+        RequestFailedError: The POST failed; only a 401 resends it. A failure that
+            ``noting_outcome`` notes carries ``_PLACED_OUTCOME`` as its note.
     """
     params = None if account_number is None else {"account_numbers": account_number}
     answer = yield from post_noting_outcome(

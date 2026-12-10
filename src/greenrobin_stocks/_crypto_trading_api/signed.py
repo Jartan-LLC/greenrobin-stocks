@@ -297,8 +297,8 @@ def signed_post_noting_outcome(
     Raises:
         TypeError: ``path`` isn't a ``str``; nothing is sent.
         ValueError: ``path`` breaks a rule of ``_check_path``; nothing is sent.
-        RequestFailedError: As ``signed_exchange`` raises it, with the note on a failure after
-            sending other than a 4xx refusal; a 408 or 409 gets the note.
+        RequestFailedError: As ``signed_exchange`` raises it, with the note on a failure that
+            ``noting_outcome`` notes.
     """
     checked = _check_path(path)
     sent = signed_exchange(state, "POST", checked, json=json, plain_text_ok=True)

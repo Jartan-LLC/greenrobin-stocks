@@ -177,9 +177,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   - Raw requests: `get_crypto_api_raw(path)` and `post_crypto_api_raw(path, *, json=None)` send a
     signed GET or POST to any official API path and return the decoded JSON, for the endpoints the
     library doesn't wrap. A raw POST can place or cancel a real order; it is sent once, and a
-    failure after it may have reached Robinhood carries a note saying so.
-    `sign_crypto_api_request(method, path, *, body=b"")` returns the signature headers for a
-    request you send yourself.
+    failure after it may have reached Robinhood carries a note saying so ([limitations] lists what
+    of the raw POST is unchecked live). `sign_crypto_api_request(method, path, *, body=b"")`
+    returns the signature headers for a request you send yourself.
   - Numbers in these models are `Decimal`, but one Robinhood sends as a JSON number, rather
     than a string, is read through a float, so a value with more than about 15 significant
     digits is rounded.
@@ -245,7 +245,7 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   after a timeout, a dropped connection or an error status; the one resend is after a 401 that
   renewed the session (#45). When a stock, option or crypto order method raises a
   `RequestFailedError` that isn't a `RequestRefusedError`, or a `RequestRefusedError` whose `status`
-  is a 408, a 409 or any other status but a 4xx, the order may have been placed: read the open
+  is a 408, a 409 or a status that isn't a 4xx, the order may have been placed: read the open
   orders and the recent order history (`get_all_stock_orders` or `get_all_option_orders`, called
   with the `account_number` the order was placed with, or `get_all_crypto_orders`) before placing it
   again, since an order that filled is no longer open. For a deposit or withdrawal, read the bank
@@ -444,8 +444,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank account's
   URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises `ValueError`. They
   return a `BankTransfer`, or `None` when Robinhood sends no record. After a failure that isn't a
-  `RequestRefusedError`, or a `RequestRefusedError` whose `status` is a 408, a 409 or any other
-  status but a 4xx, the transfer may have been made: read the bank transfers before trying again.
+  `RequestRefusedError`, or a `RequestRefusedError` whose `status` is a 408, a 409 or a status
+  that isn't a 4xx, the transfer may have been made: read the bank transfers before trying again.
   After such a failure of `unlink_bank_account`, read the linked bank accounts.
 - Breaking: `get_bank_transfers(direction="received")` takes `direction` by keyword, and any
   value but `None` or `"received"` raises `ValueError` instead of reading the other list.

@@ -327,7 +327,7 @@ class CryptoTradingApiSection:
         smallest, quote, increment = self._market()
         price = self._far(PriceSide.BELOW, quote, increment)
         most = most_limit(price, smallest)
-        self._check_buying_power(most)
+        self._read_account_covering(most)
         placed = self._place(
             step,
             most,
@@ -355,7 +355,7 @@ class CryptoTradingApiSection:
         if refusal is not None:
             self._run.skip(refusal)
         most = most_limit(price, smallest)
-        self._check_buying_power(most)
+        self._read_account_covering(most)
         placed = self._place(
             step,
             most,
@@ -402,7 +402,7 @@ class CryptoTradingApiSection:
         stop = self._far(PriceSide.ABOVE, quote, increment)
         # Triggered, a stop-loss buy is a market buy: no price caps it, so the screen shows no
         # most, and the buying power is checked at the stop.
-        self._check_buying_power(most_limit(stop, smallest))
+        self._read_account_covering(most_limit(stop, smallest))
         placed = self._place(
             step,
             None,
@@ -426,7 +426,7 @@ class CryptoTradingApiSection:
         smallest, quote, increment = self._market()
         price = self._far(PriceSide.BELOW, quote, increment)
         most = most_limit(price, smallest)
-        number = self._check_buying_power(most).account_number
+        number = self._read_account_covering(most).account_number
         if not number:
             self._run.skip(NO_API_ACCOUNT_NUMBER)
         client_order_id = str(uuid.uuid4())
@@ -554,7 +554,11 @@ class CryptoTradingApiSection:
             self._run.skip(refusal)
         return price
 
-    def _check_buying_power(self, most: Decimal) -> CryptoApiAccount:
+    def _read_account_covering(self, most: Decimal) -> CryptoApiAccount:
+        """Read the official API account; skip the step unless its buying power covers ``most``.
+
+        Once read, the account's number shows as ``{API}`` on every later screen and reason line.
+        """
         account = self._run.skip_unless_read(
             self._client.get_crypto_api_account, "crypto API account"
         )
