@@ -2955,7 +2955,16 @@ def _kept_by(value: object) -> list[object]:
         functions = [inner for inner in vars(value).values() if isinstance(inner, FunctionType)]
     for function in functions:
         found += [*(function.__defaults__ or ()), *(function.__kwdefaults__ or {}).values()]
-        found += [cell.cell_contents for cell in function.__closure__ or () if _filled(cell)]
+        # A class's ``__classdict__`` cell, which Python 3.14 gives the function evaluating its
+        # annotations, keeps the names its body bound: only annotations read them, and
+        # weaken replaces the class's own attributes.
+        found += [
+            cell.cell_contents
+            for name, cell in zip(
+                function.__code__.co_freevars, function.__closure__ or (), strict=True
+            )
+            if name != "__classdict__" and _filled(cell)
+        ]
     if isinstance(value, Mapping):
         found += list(cast("Mapping[object, object]", value).values())
     elif isinstance(value, list | tuple | set | frozenset):
@@ -3021,6 +3030,31 @@ def test_a_function_kept_in_a_default_or_a_container_is_found_out_of_reach() -> 
         del sys.modules[holder.__name__]
 
     assert kept == [f"{holder.__name__}.by_default", f"{holder.__name__}.in_a_table"]
+
+
+def test_a_method_is_out_of_reach_only_through_what_it_keeps_not_through_its_class() -> None:
+    class Annotated:
+        # On Python 3.14 a class body's annotation gives the class a function that keeps the
+        # body's own names, each method among them, to evaluate it.
+        note: str
+
+        def replaced(self) -> None:
+            """A method :func:`weaken` replaces on the class."""
+
+        def keeping(self, found: object = textwrap.dedent) -> object:
+            return found
+
+    holder = ModuleType("tests.held_out_of_reach_probe")
+    vars(holder).update(Annotated=Annotated)
+    sys.modules[holder.__name__] = holder
+    try:
+        method = held_out_of_reach(vars(Annotated)["replaced"])
+        default = held_out_of_reach(textwrap.dedent)
+    finally:
+        del sys.modules[holder.__name__]
+
+    assert method == []
+    assert default == [f"{holder.__name__}.Annotated"]
 
 
 def test_a_function_a_loaded_module_binds_after_a_search_is_found_out_of_reach() -> None:
