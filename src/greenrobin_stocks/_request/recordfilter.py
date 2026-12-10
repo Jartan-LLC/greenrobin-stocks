@@ -2,11 +2,11 @@
 
 httpx2 logs ``HTTP Request: <method> <url> ...`` at INFO on its ``httpx2`` logger, with
 the full URL, query included, as an argument. ``send_gated`` sets ``SENDING`` around each
-send the request path yields, redirect hops included, and ``HttpxRecordFilter``, added once
-to the ``httpx2`` logger when this module is imported, replaces each ``httpx2.URL``
-argument of a record emitted while it is set with the redacted URL. A context variable is
-per thread and per task, so a request a caller sends on their own httpx2 client, outside the
-library, keeps httpx2's record as httpx2 wrote it. No handler is added and no level set.
+send the request path yields, redirect hops included, and ``HttpxRecordFilter``, put on the
+``httpx2`` logger when this module is imported, replaces each ``httpx2.URL`` argument of a
+record emitted while it is set with the redacted URL. A context variable is per thread and
+per task, so a request a caller sends on their own httpx2 client, outside the library, keeps
+httpx2's record as httpx2 wrote it. No handler is added and no level set.
 """
 
 import logging
@@ -17,8 +17,6 @@ import httpx2
 
 from greenrobin_stocks._core import Routine, send
 from greenrobin_stocks._request.redaction import redacted_url
-
-SENDING: ContextVar[bool] = ContextVar("greenrobin_stocks_sending", default=False)
 
 
 def send_gated(
@@ -52,6 +50,15 @@ def _redacted(value: object) -> object:
 class HttpxRecordFilter(logging.Filter):
     """Redact the URLs of httpx2 records emitted while the request path sends."""
 
+    def __init__(self, sending: ContextVar[bool]) -> None:
+        """Build the filter.
+
+        Args:
+            sending: The variable ``send_gated`` sets while the request path sends.
+        """
+        super().__init__()
+        self.sending = sending
+
     def filter(self, record: logging.LogRecord) -> bool:
         """Replace each ``httpx2.URL`` argument by its redacted string; keep every record.
 
@@ -61,7 +68,7 @@ class HttpxRecordFilter(logging.Filter):
         Returns:
             ``True``: the record is never dropped.
         """
-        if not SENDING.get():
+        if not self.sending.get():
             return True
         if isinstance(record.args, Mapping):
             record.args = {key: _redacted(value) for key, value in record.args.items()}
@@ -70,17 +77,34 @@ class HttpxRecordFilter(logging.Filter):
         return True
 
 
-def install_filter() -> None:
-    """Add one ``HttpxRecordFilter`` to the ``httpx2`` logger, unless one is there.
+def install_filter() -> ContextVar[bool]:
+    """Put one ``HttpxRecordFilter`` of this module on the ``httpx2`` logger.
 
-    A filter is matched by its class's module and name, so reloading this module, which
-    makes a new class, adds no second one.
+    A reload of this module, or an import after the package was removed from ``sys.modules``,
+    finds the filter an earlier copy put there, and that copy's ``send_gated`` may still be
+    called. That filter, matched by class module and name, is replaced by one of this copy's
+    class reading the same variable, so the logger holds one filter, of the current code, and
+    a send through either copy is redacted. A matched filter with no ``sending``, left by a
+    version of this module whose filter class lacks that attribute (an in-place upgrade
+    followed by a reload), is replaced the same way, with a new variable.
+
+    The new filter is added before the earlier one is removed, so a record another thread
+    emits during the swap still meets a filter that redacts it.
+
+    Returns:
+        The variable the installed filter reads, for ``send_gated`` to set.
     """
     logger = logging.getLogger("httpx2")
     name = (HttpxRecordFilter.__module__, HttpxRecordFilter.__qualname__)
-    if any((type(f).__module__, type(f).__qualname__) == name for f in logger.filters):
-        return
-    logger.addFilter(HttpxRecordFilter())
+    earlier = [f for f in logger.filters if (type(f).__module__, type(f).__qualname__) == name]
+    sending: ContextVar[bool] | None = getattr(earlier[0], "sending", None) if earlier else None
+    if sending is None:
+        sending = ContextVar("greenrobin_stocks_sending", default=False)
+    logger.addFilter(HttpxRecordFilter(sending))
+    for f in earlier:
+        logger.removeFilter(f)
+    return sending
 
 
-install_filter()
+# The installed filter's variable, so after a reload or re-import every copy sets the one it reads.
+SENDING = install_filter()
