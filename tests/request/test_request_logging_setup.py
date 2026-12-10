@@ -69,9 +69,9 @@ print(json.dumps({
 }))
 """
 
-# Reloads the filter module twice and prints the filters left, and, for each filter removed,
-# whether another filter of the class was on the logger at that moment, to redact a record
-# another thread emits then.
+# Reloads the filter module twice and prints the filters left, and, for each filter removed
+# through `removeFilter`, whether another filter of the class was on the logger at that
+# moment, to redact a record another thread emits then.
 RELOAD = """
 import importlib, json, logging
 import greenrobin_stocks
@@ -79,10 +79,10 @@ from greenrobin_stocks._request import recordfilter
 
 logger = logging.getLogger("httpx2")
 remove = logger.removeFilter
-covered = []
+other_filter_at_removal = []
 
 def watched_remove(removed):
-    covered.append(any(
+    other_filter_at_removal.append(any(
         f is not removed and type(f).__qualname__ == "HttpxRecordFilter" for f in logger.filters
     ))
     remove(removed)
@@ -90,13 +90,16 @@ def watched_remove(removed):
 logger.removeFilter = watched_remove
 importlib.reload(recordfilter)
 importlib.reload(recordfilter)
-print(json.dumps({"filters": [type(f).__qualname__ for f in logger.filters], "covered": covered}))
+print(json.dumps({
+    "filters": [type(f).__qualname__ for f in logger.filters],
+    "other_filter_at_removal": other_filter_at_removal,
+}))
 """
 
-# Imports the package, removes it from sys.modules and imports it again, as coverage does for
-# a dotted --cov target, then sends one request through each copy and prints httpx2's lines
-# and whether the one filter left is the second copy's.
-REIMPORT = """
+# Collects httpx2's lines; `send` sends one request through a given copy of the package, and
+# `report` prints the lines and, for each filter on the logger, whether it is the current
+# module's.
+SEND_AND_REPORT = """
 import json, logging, sys
 import httpx2
 
@@ -111,6 +114,10 @@ def send(package, request, url):
         client._run(request(client._state, "GET", url))
     http.close()
 
+def report():
+    current = sys.modules["greenrobin_stocks._request.recordfilter"].HttpxRecordFilter
+    print(json.dumps({"lines": lines, "current": [type(f) is current for f in logger.filters]}))
+
 lines = []
 
 class Collect(logging.Handler):
@@ -120,7 +127,13 @@ class Collect(logging.Handler):
 logger = logging.getLogger("httpx2")
 logger.setLevel(logging.INFO)
 logger.addHandler(Collect())
+"""
 
+# Imports the package, removes it from sys.modules and imports it again, as coverage does for
+# a dotted --cov target, then sends one request through each copy.
+REIMPORT = (
+    SEND_AND_REPORT
+    + """
 first = import_copy()
 for name in [n for n in sys.modules if n.split(".")[0] == "greenrobin_stocks"]:
     del sys.modules[name]
@@ -128,9 +141,24 @@ second = import_copy()
 assert second[0] is not first[0]
 send(*second, sys.argv[1])
 send(*first, sys.argv[1])
-current = sys.modules["greenrobin_stocks._request.recordfilter"].HttpxRecordFilter
-print(json.dumps({"lines": lines, "current": [type(f) is current for f in logger.filters]}))
+report()
 """
+)
+
+# Puts a filter of the same class module and name but with no `sending`, as another version
+# of the module could leave, on the logger, then imports the package and sends one request.
+FOREIGN_FILTER = (
+    SEND_AND_REPORT
+    + """
+class HttpxRecordFilter(logging.Filter):
+    pass
+
+HttpxRecordFilter.__module__ = "greenrobin_stocks._request.recordfilter"
+logger.addFilter(HttpxRecordFilter())
+send(*import_copy(), sys.argv[1])
+report()
+"""
+)
 
 
 def python(code: str, *args: str) -> str:
@@ -158,7 +186,7 @@ def test_importing_and_building_both_clients_configures_no_logging():
 def test_reloading_the_filter_module_keeps_a_filter_on_the_logger_throughout_and_one_after():
     assert json.loads(python(RELOAD)) == {
         "filters": ["HttpxRecordFilter"],
-        "covered": [True, True],
+        "other_filter_at_removal": [True, True],
     }
 
 
@@ -167,6 +195,15 @@ def test_after_a_re_import_one_filter_redacts_the_sends_of_both_copies():
 
     assert report == {
         "lines": [f'HTTP Request: GET {REDACTED_PLANTED_ACCOUNT_PATH} "HTTP/1.1 200 OK"'] * 2,
+        "current": [True],
+    }
+
+
+def test_a_same_named_filter_without_a_variable_is_replaced_and_the_send_redacted():
+    report = json.loads(python(FOREIGN_FILTER, f"{PLANTED_ACCOUNT_PATH}?cursor=c9"))
+
+    assert report == {
+        "lines": [f'HTTP Request: GET {REDACTED_PLANTED_ACCOUNT_PATH} "HTTP/1.1 200 OK"'],
         "current": [True],
     }
 

@@ -12,7 +12,6 @@ httpx2's record as httpx2 wrote it. No handler is added and no level set.
 import logging
 from collections.abc import Mapping
 from contextvars import ContextVar
-from typing import cast
 
 import httpx2
 
@@ -85,8 +84,9 @@ def install_filter() -> ContextVar[bool]:
     finds the filter an earlier copy put there, and that copy's ``send_gated`` may still be
     called. That filter, matched by class module and name, is replaced by one of this copy's
     class reading the same variable, so the logger holds one filter, of the current code, and
-    a send through either copy is redacted. Each call leaves one such filter; were several
-    found, the first one's variable would be kept and all of them removed.
+    a send through either copy is redacted. A matched filter with no ``sending``, left by a
+    version of this module whose filter class lacks that attribute (an in-place upgrade
+    followed by a reload), is replaced the same way, with a new variable.
 
     The new filter is added before the earlier one is removed, so a record another thread
     emits during the swap still meets a filter that redacts it.
@@ -97,15 +97,14 @@ def install_filter() -> ContextVar[bool]:
     logger = logging.getLogger("httpx2")
     name = (HttpxRecordFilter.__module__, HttpxRecordFilter.__qualname__)
     earlier = [f for f in logger.filters if (type(f).__module__, type(f).__qualname__) == name]
-    sending = (
-        cast("HttpxRecordFilter", earlier[0]).sending
-        if earlier
-        else ContextVar("greenrobin_stocks_sending", default=False)
-    )
+    sending: ContextVar[bool] | None = getattr(earlier[0], "sending", None) if earlier else None
+    if sending is None:
+        sending = ContextVar("greenrobin_stocks_sending", default=False)
     logger.addFilter(HttpxRecordFilter(sending))
     for f in earlier:
         logger.removeFilter(f)
     return sending
 
 
+# The installed filter's variable, so after a reload or re-import every copy sets the one it reads.
 SENDING = install_filter()
