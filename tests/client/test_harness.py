@@ -687,3 +687,62 @@ def test_second_sees_none_of_it(client, http, harness_run):
         "test_second_sees_none_of_it[AsyncClient]",
     ]
     assert http.calls == []
+
+
+def test_inner_a_finished_case_keeps_no_run_on_its_item(pytester: pytest.Pytester, http: HttpMock):
+    recorder = _inner_run(
+        pytester,
+        """
+from tests.harness import _RUNS
+
+
+def test_case(client, http, harness_run):
+    assert harness_run.client._state.logged_in
+
+
+def test_after(request):
+    finished = [item for item in request.session.items if item.originalname == "test_case"]
+    assert [item.stash[_RUNS] for item in finished] == [{}, {}]
+""",
+    )
+
+    passed, _, failed = recorder.listoutcomes()
+    assert failed == []
+    assert _ids(passed) == ["test_case[Client]", "test_case[AsyncClient]", "test_after"]
+    assert http.calls == []
+
+
+def test_inner_a_case_whose_client_fails_to_close_keeps_no_run_on_its_item(
+    pytester: pytest.Pytester, http: HttpMock
+):
+    recorder = _inner_run(
+        pytester,
+        """
+from tests.harness import _RUNS
+
+
+def refuse(self):
+    raise OSError("close refused")
+
+
+async def refuse_async(self):
+    raise OSError("close refused")
+
+
+def test_case(monkeypatch, client, http, harness_run):
+    monkeypatch.setattr(httpx2.Client, "close", refuse)
+    monkeypatch.setattr(httpx2.AsyncClient, "aclose", refuse_async)
+
+
+def test_after(request):
+    finished = [item for item in request.session.items if item.originalname == "test_case"]
+    assert [item.stash[_RUNS] for item in finished] == [{}, {}]
+""",
+    )
+
+    passed, _, failed = recorder.listoutcomes()
+    assert _ids(passed) == ["test_case[Client]", "test_case[AsyncClient]", "test_after"]
+    assert _ids(failed) == ["test_case[Client]", "test_case[AsyncClient]"]
+    assert {report.when for report in failed} == {"teardown"}
+    assert all("close refused" in report.longreprtext for report in failed)
+    assert http.calls == []

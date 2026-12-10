@@ -5,24 +5,19 @@ The sdist ships no ``docs/``, so the module is skipped there.
 
 import importlib.util
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from greenrobin_stocks._request import attempt, errors
 from greenrobin_stocks._request.redaction import redacted_url
+from tests.docs_build import WITHOUT_DOCS
 
 ROOT = Path(__file__).parents[2]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "logging.md"
 
-# Skips as tests/client/test_reference_page.py does, which says why it is keyed to conf.py.
-pytestmark = [
-    pytest.mark.unit,
-    pytest.mark.skipif(not (DOCS / "conf.py").is_file(), reason="the sdist ships no docs/"),
-]
+pytestmark = [pytest.mark.unit, pytest.mark.skipif(WITHOUT_DOCS, reason="the sdist ships no docs/")]
 
 SECTIONS = (
     "Configuring logging",
@@ -69,17 +64,9 @@ def section(text: str, title: str) -> str:
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
 )
-def test_the_site_builds_with_the_page_linked_from_the_index(tmp_path: Path):
-    result = subprocess.run(  # noqa: S603 -- runs this interpreter's Sphinx on docs/
-        [sys.executable, "-m", "sphinx", "-W", "-q", "-b", "html", str(DOCS), str(tmp_path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-    assert result.returncode == 0, result.stderr
-    assert tmp_path.joinpath("logging.html").is_file()
-    assert 'href="logging.html"' in tmp_path.joinpath("index.html").read_text(encoding="utf-8")
+def test_the_built_site_links_the_page_from_the_index(site_html: Path):
+    assert site_html.joinpath("logging.html").is_file()
+    assert 'href="logging.html"' in site_html.joinpath("index.html").read_text(encoding="utf-8")
 
 
 def test_the_index_reaches_the_page_through_its_glob_not_by_name():

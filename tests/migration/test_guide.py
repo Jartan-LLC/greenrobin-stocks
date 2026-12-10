@@ -22,18 +22,15 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
+from tests.docs_build import WITHOUT_DOCS
 from tests.migration.record import RECORD, rule_map
 
 DOCS = Path(__file__).parents[2] / "docs"
 GUIDE = DOCS / "migrating.md"
 
-# Keyed to the site's conf.py, which the sdist leaves out, so a checkout that has lost the guide
-# fails its tests instead of skipping them.
 pytestmark = [
     pytest.mark.unit,
-    pytest.mark.skipif(
-        not (DOCS / "conf.py").is_file(), reason="the sdist ships no docs/migrating.md"
-    ),
+    pytest.mark.skipif(WITHOUT_DOCS, reason="the sdist ships no docs/migrating.md"),
 ]
 
 CLIENTS = [Client, AsyncClient]

@@ -27,11 +27,12 @@ child process too. ``tests/conftest.py`` registers the fixtures, so a case in an
 
 import asyncio
 import collections
+import contextlib
 import functools
 import inspect
 import struct
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
 
@@ -411,6 +412,18 @@ def harness_clients() -> tuple[type[Client], type[AsyncClient]]:
     return Client, AsyncClient
 
 
+@contextlib.contextmanager
+def _on_item(request: pytest.FixtureRequest, run: HarnessRun) -> Generator[None, None, None]:
+    """Keep ``run`` on the case's item, where ``harness_run`` finds it, until the block ends."""
+    runs = request.node.stash.setdefault(_RUNS, {})
+    runs[request.fixturename] = run
+    try:
+        yield
+    finally:
+        # pytest keeps every item, and so its stash, until the session ends.
+        del runs[request.fixturename]
+
+
 def _serve(
     request: pytest.FixtureRequest,
     classes: tuple[type[Client], type[AsyncClient]],
@@ -426,26 +439,23 @@ def _serve(
         client = build_client(
             sync_cls, handler=http.handle, logged_in=logged_in, clock=clock, stream=stream
         )
-        request.node.stash.setdefault(_RUNS, {})[request.fixturename] = HarnessRun(
-            kind, clock, client, stream
-        )
-        try:
-            yield client
-        finally:
-            cast("httpx2.Client", client._state.http).close()
+        with _on_item(request, HarnessRun(kind, clock, client, stream)):
+            try:
+                yield client
+            finally:
+                cast("httpx2.Client", client._state.http).close()
         return
     async_client = build_client(
         async_cls, handler=http.handle, logged_in=logged_in, clock=clock, stream=stream
     )
-    request.node.stash.setdefault(_RUNS, {})[request.fixturename] = HarnessRun(
-        kind, clock, async_client, stream
-    )
-    runner = asyncio.Runner()
-    try:
-        yield cast("Client", _AsyncHandle(async_client, runner))
-    finally:
-        runner.run(cast("httpx2.AsyncClient", async_client._state.http).aclose())
-        runner.close()
+    with (
+        _on_item(request, HarnessRun(kind, clock, async_client, stream)),
+        asyncio.Runner() as runner,
+    ):
+        try:
+            yield cast("Client", _AsyncHandle(async_client, runner))
+        finally:
+            runner.run(cast("httpx2.AsyncClient", async_client._state.http).aclose())
 
 
 @pytest.fixture(params=CLIENT_KINDS)

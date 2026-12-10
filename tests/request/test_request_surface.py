@@ -12,7 +12,7 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, _request
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._request import entries, errors, urls
-from tests.client.test_reference_page import build_page, sections, words
+from tests.client.test_reference_page import words
 
 pytestmark = pytest.mark.unit
 
@@ -53,13 +53,11 @@ def test_the_slots_exports_reach_the_package_together_retry_later_among_them():
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
 )
-def test_the_reference_page_documents_each_exception(tmp_path: Path):
-    page = sections(build_page(tmp_path, "greenrobin_stocks"))
-
+def test_the_reference_page_documents_each_exception(reference_page: dict[str, str]):
     for name in EXCEPTIONS:
         doc = inspect.getdoc(getattr(errors, name)) or ""
         first_line = doc.splitlines()[0]
-        assert first_line in words(page[f"greenrobin_stocks.{name}"]), name
+        assert first_line in words(reference_page[f"greenrobin_stocks.{name}"]), name
 
 
 # No public method sends an arbitrary request; the package exports no function

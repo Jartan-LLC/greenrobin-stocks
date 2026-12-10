@@ -3,9 +3,8 @@
 ``HttpMock`` stands in for httpx2's default transports (the root conftest installs it
 for every unit test and doctest), so no request reaches the network. Each fixture below
 registers one family of read endpoints with fixed, made-up data, so a test of a function
-that sends a POST registers only that POST and asserts on it.
-
-This file imports no ``greenrobin_stocks`` module.
+that sends a POST registers only that POST and asserts on it. The fixtures at the end build
+the documentation pages that tests in several packages check, once per run, on first use.
 """
 
 import json
@@ -13,11 +12,14 @@ import re
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, cast
 from urllib.parse import parse_qsl, urlsplit
 
 import httpx2
 import pytest
+
+from tests.docs_build import build_page, build_site, sections
 
 # The harness's fixtures, for every test under tests/: pytest finds a conftest's fixtures
 # among its attributes, and the redundant alias marks each import as a re-export, so pyright
@@ -306,3 +308,15 @@ def option_api(http: HttpMock, stock_api: None) -> None:
             },
             json={"results": [{"id": option_id, "expiration_date": EXPIRATION}], "next": None},
         )
+
+
+@pytest.fixture(scope="session")
+def reference_page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+    """The reference page's sections, each documented object's name mapped to its section."""
+    return sections(build_page(tmp_path_factory.mktemp("reference"), "greenrobin_stocks"))
+
+
+@pytest.fixture(scope="session")
+def site_html(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The output directory of the docs site, built as HTML with warnings as errors."""
+    return build_site(tmp_path_factory.mktemp("site"))
