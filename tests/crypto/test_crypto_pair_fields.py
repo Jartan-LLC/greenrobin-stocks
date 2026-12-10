@@ -7,9 +7,9 @@ from typing import Any, cast
 import pytest
 
 from greenrobin_stocks import CryptoCurrency, CurrencyPair, UnreadableFieldError
-from greenrobin_stocks._models.base import Model, build, declared_fields
+from greenrobin_stocks._models.base import Model, build
 from tests.crypto.support import fixture
-from tests.declared_keys import assert_last_declared_fields
+from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, assert_last_declared_fields
 
 pytestmark = pytest.mark.unit
 
@@ -193,10 +193,7 @@ def test_the_pairs_null_or_empty_key_stays_in_raw():
 
     model = build(CurrencyPair, payload)
 
-    assert "alternate_settlement_currency_codes" not in declared_fields(CurrencyPair)
-    assert not hasattr(model, "alternate_settlement_currency_codes")
-    assert model.raw["alternate_settlement_currency_codes"] == []
-    assert "``alternate_settlement_currency_codes``" in (CurrencyPair.__doc__ or "")
+    assert_kept_in_raw(CurrencyPair, model, {"alternate_settlement_currency_codes": []})
 
 
 @pytest.mark.parametrize("name", ["quote_fee", "tradability_by_account_type"])
@@ -206,5 +203,4 @@ def test_the_pairs_held_set_keys_stay_in_raw(name: str):
 
     model = build(CurrencyPair, payload)
 
-    assert not hasattr(model, name)
-    assert model.raw[name] == {"synthetic_key": "synthetic value"}
+    assert_in_raw_only(CurrencyPair, model, {name: {"synthetic_key": "synthetic value"}})

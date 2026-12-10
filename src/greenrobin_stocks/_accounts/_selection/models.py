@@ -22,7 +22,7 @@ class AccountCashBalance(Model):
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string. These
     fields came back ``null`` in every live read, so they stay in ``.raw``:
     ``marked_pattern_day_trader_date`` and ``pattern_day_trader_expiry_date``. The
-    Limitations page's "Response fields" section says which reads those were.
+    Limitations page's "Response fields" section says which accounts were read.
 
     Attributes:
         backup_withholding_total: Cash withheld for backup tax withholding.
@@ -96,7 +96,7 @@ class AccountMarginBalance(Model):
     fields came back ``null`` in every live read, so they stay in ``.raw``:
     ``margin_withdrawal_limit``, ``marked_pattern_day_trader_date`` and
     ``pattern_day_trader_expiry_date``. The Limitations page's "Response fields" section says
-    which reads those were.
+    which accounts were read.
 
     Attributes:
         cash: The cash balance.
@@ -173,7 +173,7 @@ class Account(Model):
     ``cash_available_trading_only_expiry_date``, ``group_id``, ``group_tax_type``,
     ``group_type``, ``ipo_access_restricted_reason``, ``is_pending_ownership_transition``,
     ``sbloc_enabled_at`` and ``user_option_level``. The Limitations page's "Response fields"
-    section says which reads those were.
+    section says which accounts were read.
 
     Attributes:
         url: The account's URL, which orders send as their account.
@@ -344,6 +344,9 @@ class Portfolio(Model):
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    Robinhood's ``intraday_excess_maintenance``, ``is_primary_account`` and
+    ``non_usd_currency_equity`` aren't attributes: read them from ``.raw`` when the answer
+    holds them.
 
     Attributes:
         url: The portfolio's URL.
@@ -364,7 +367,6 @@ class Portfolio(Model):
             deposits.
         excess_maintenance_with_uncleared_deposits: The excess maintenance, counting
             uncleared deposits.
-        intraday_excess_maintenance: The excess maintenance during the day.
         equity_previous_close: The equity at the previous close.
         portfolio_equity_previous_close: The portfolio equity at the previous close.
         adjusted_equity_previous_close: The adjusted equity at the previous close.
@@ -373,8 +375,6 @@ class Portfolio(Model):
         withdrawable_amount: The amount that can be withdrawn.
         unwithdrawable_deposits: Deposits that can't be withdrawn yet.
         unwithdrawable_grants: Grants that can't be withdrawn.
-        non_usd_currency_equity: The equity held in currencies other than US dollars.
-        is_primary_account: Whether the portfolio is the login's primary account's.
         display_currency: Robinhood's ``display_currency`` value, as text.
         last_core_market_value_absolute: Robinhood's ``last_core_market_value_absolute`` value, an
             exact ``Decimal``.
@@ -395,7 +395,6 @@ class Portfolio(Model):
     excess_maintenance: Decimal | None = number_field()
     excess_margin_with_uncleared_deposits: Decimal | None = number_field()
     excess_maintenance_with_uncleared_deposits: Decimal | None = number_field()
-    intraday_excess_maintenance: Decimal | None = number_field()
     equity_previous_close: Decimal | None = number_field()
     portfolio_equity_previous_close: Decimal | None = number_field()
     adjusted_equity_previous_close: Decimal | None = number_field()
@@ -403,7 +402,5 @@ class Portfolio(Model):
     withdrawable_amount: Decimal | None = number_field()
     unwithdrawable_deposits: Decimal | None = number_field()
     unwithdrawable_grants: Decimal | None = number_field()
-    non_usd_currency_equity: Decimal | None = number_field()
-    is_primary_account: bool | None = boolean_field()
     display_currency: str | None = text_field()
     last_core_market_value_absolute: Decimal | None = number_field()

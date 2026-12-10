@@ -45,7 +45,9 @@ class StockPosition(Model):
 
     It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
     when Robinhood leaves it out or sends it null. Quantities and prices are exact ``Decimal``
-    values, as Robinhood wrote them.
+    values, as Robinhood wrote them. These fields came back ``null`` in every live read, so
+    they stay in ``.raw``: ``clearing_interday_close_quantity``,
+    ``clearing_interday_net_proceeds`` and ``clearing_intraday_realized_gain_loss``.
 
     Attributes:
         url: The position's URL.
@@ -80,11 +82,6 @@ class StockPosition(Model):
         clearing_running_quantity: The quantity at the clearing firm.
         clearing_intraday_cost_basis: Today's cost basis at the clearing firm.
         clearing_intraday_running_quantity: Today's quantity at the clearing firm.
-        clearing_intraday_realized_gain_loss: Today's realized gain or loss at the clearing
-            firm.
-        clearing_interday_net_proceeds: The net proceeds before today at the clearing firm.
-        clearing_interday_close_quantity: The quantity closed before today at the clearing
-            firm.
         clearing_direction: The direction at the clearing firm, such as ``"debit"``.
         ipo_allocated_quantity: The shares allocated in an IPO.
         ipo_dsp_allocated_quantity: The shares allocated in an IPO's directed share
@@ -135,9 +132,6 @@ class StockPosition(Model):
     clearing_running_quantity: Decimal | None = number_field()
     clearing_intraday_cost_basis: Decimal | None = number_field()
     clearing_intraday_running_quantity: Decimal | None = number_field()
-    clearing_intraday_realized_gain_loss: Decimal | None = number_field()
-    clearing_interday_net_proceeds: Decimal | None = number_field()
-    clearing_interday_close_quantity: Decimal | None = number_field()
     clearing_direction: str | None = text_field()
     ipo_allocated_quantity: Decimal | None = number_field()
     ipo_dsp_allocated_quantity: Decimal | None = number_field()

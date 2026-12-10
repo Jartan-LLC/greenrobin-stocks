@@ -29,7 +29,7 @@ from greenrobin_stocks._market_data import _lookups
 from greenrobin_stocks._models.base import UnreadableFieldError, build, declared_fields
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.declared_keys import assert_last_declared_fields
+from tests.declared_keys import assert_kept_in_raw, assert_last_declared_fields
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
     AAPL_URL,
@@ -713,11 +713,8 @@ def test_an_instruments_null_or_empty_keys_stay_in_raw():
 
     instrument = build(StockInstrument, record)
 
-    for name in INSTRUMENT_NULL_OR_EMPTY:
-        assert name not in declared_fields(StockInstrument), name
-        assert not hasattr(instrument, name), name
-        assert instrument.raw[name] == record[name], name
-        assert f"``{name}``" in (StockInstrument.__doc__ or ""), name
+    sent = {name: record[name] for name in INSTRUMENT_NULL_OR_EMPTY}
+    assert_kept_in_raw(StockInstrument, instrument, sent)
 
 
 def test_the_tradability_model_is_exported_with_the_instrument():

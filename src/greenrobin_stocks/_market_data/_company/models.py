@@ -266,39 +266,18 @@ class OptionEvent(Model):
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``, among them
-    ``cash_component`` and ``equity_components``, whose shape isn't known.
+    ``cash_component`` and ``equity_components``, whose shape isn't known. Robinhood's
+    ``chain_id``, ``created_at``, ``direction``, ``event_date``, ``id``, ``option``,
+    ``position``, ``quantity``, ``state``, ``total_cash_amount``, ``underlying_price`` and
+    ``updated_at`` aren't attributes: read them from ``.raw`` when the answer holds them.
 
     Attributes:
-        id: The event's id.
-        chain_id: The id of the option chain.
         account: The URL of the account the position is in.
-        option: The URL of the option.
-        position: The URL of the option position.
-        type: The kind of event, such as ``"expiration"``.
-        state: The event's state, such as ``"confirmed"``.
-        direction: Whether the event debits or credits the account.
-        quantity: The number of contracts.
-        total_cash_amount: The cash the event moves.
-        underlying_price: The stock's price the event used.
-        event_date: The day of the event.
-        created_at: When Robinhood recorded the event.
-        updated_at: When the event last changed.
+        type: The kind of event, as text.
     """
 
-    id: str | None = id_field()
-    chain_id: str | None = id_field()
     account: str | None = text_field()
-    option: str | None = text_field()
-    position: str | None = text_field()
     type: str | None = text_field()
-    state: str | None = text_field()
-    direction: str | None = text_field()
-    quantity: Decimal | None = number_field()
-    total_cash_amount: Decimal | None = number_field()
-    underlying_price: Decimal | None = number_field()
-    event_date: dt.date | None = date_field()
-    created_at: dt.datetime | None = timestamp_field()
-    updated_at: dt.datetime | None = timestamp_field()
 
 
 class EarningsEps(Model):
@@ -336,16 +315,15 @@ class EarningsReport(Model):
 class EarningsCall(Model):
     """A quarter's earnings call.
 
-    Fields not listed here stay reachable through ``.raw``.
+    Fields not listed here stay reachable through ``.raw``. This field came back ``null`` in
+    every live read, so it stays in ``.raw``: ``broadcast_url``.
 
     Attributes:
         datetime: When the call is held.
-        broadcast_url: The URL of the live broadcast.
         replay_url: The URL of the recording.
     """
 
     datetime: dt.datetime | None = timestamp_field()
-    broadcast_url: str | None = text_field()
     replay_url: str | None = text_field()
 
 
@@ -388,7 +366,8 @@ class NewsArticle(Model):
     """A news article about a stock.
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``.
+    Fields not listed here stay reachable through ``.raw``. This field came back ``null`` in
+    every live read, so it stays in ``.raw``: ``updated_at``.
 
     Attributes:
         uuid: The article's id.
@@ -404,7 +383,6 @@ class NewsArticle(Model):
         currency_id: The id Robinhood gives the article's currency, as sent.
         num_clicks: How many times the article was opened.
         published_at: When the article was published.
-        updated_at: When the article was last changed.
         related_instruments: The ids of the instruments the article is about, as sent.
     """
 
@@ -421,7 +399,6 @@ class NewsArticle(Model):
     currency_id: str | None = text_field()
     num_clicks: int | None = count_field()
     published_at: dt.datetime | None = timestamp_field()
-    updated_at: dt.datetime | None = timestamp_field()
     related_instruments: list[str] | None = converted_field(_instrument_ids)
 
 

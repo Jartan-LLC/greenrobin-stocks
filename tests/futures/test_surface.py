@@ -67,9 +67,6 @@ EXPORTS = {
     "EventContractQuote": "model",
     "FuturesAccount": "model",
     "FuturesPosition": "model",
-    "FuturesAmount": "model",
-    "FuturesRealizedPnl": "model",
-    "FuturesOrderLeg": "model",
     "FuturesOrder": "model",
     "FuturesPnl": "model",
     "EventContractAccount": "model",
@@ -97,6 +94,9 @@ ABSENT_METHODS = (
 )
 ABSENT_EXPORTS = (
     "EventContract",
+    "FuturesAmount",
+    "FuturesOrderLeg",
+    "FuturesRealizedPnl",
     "EventContractTickRange",
     "FuturesTickRange",
     "UnknownContractOrderError",

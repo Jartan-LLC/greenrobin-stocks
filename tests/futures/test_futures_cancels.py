@@ -101,7 +101,7 @@ def test_a_cancel_answered_with_an_order_returns_it(client: Client, http: HttpMo
     found = client.cancel_futures_order(ORDER_ID)
 
     assert type(found) is FuturesOrder
-    assert (found.orderId, found.orderState, found.raw) == (ORDER_ID, "PENDING_CANCELLED", answer)
+    assert (found.orderId, found.raw) == (ORDER_ID, answer)
 
 
 # A 2xx answer that isn't an order raises, since the cancel may have been accepted

@@ -19,7 +19,9 @@ from greenrobin_stocks import (
     WatchlistItem,
 )
 from greenrobin_stocks._documents._watchlists.lists import resolve_list_id
+from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 from tests.documents.watchlists.support import (
     ITEM_1,
     ITEM_2,
@@ -49,7 +51,6 @@ NUMBER_FIELDS = [
     "bid_price",
     "ask_price",
     "previous_close",
-    "open_price",
     "high",
     "low",
     "high_52_weeks",
@@ -57,7 +58,6 @@ NUMBER_FIELDS = [
     "market_cap",
     "pe_ratio",
     "average_volume",
-    "total_return_percentage",
     "one_day_dollar_change",
     "one_day_percent_change",
     "one_day_rolling_dollar_change",
@@ -100,7 +100,7 @@ def test_the_committed_items_read_as_models(client: Client, http: HttpMock):
         for field in COUNT_FIELDS:
             assert type(getattr(model, field)) is int, field
         assert type(model.holdings) is bool
-        assert model.open_price is None
+        assert not hasattr(model, "open_price")
     first = result[0]
     assert first.weight == Decimal("1.55555")
     assert first.price == Decimal("1.0")
@@ -108,6 +108,12 @@ def test_the_committed_items_read_as_models(client: Client, http: HttpMock):
     assert first.open_positions == 1
     assert first.holdings is False
     assert first.object_type == "instrument"
+
+
+def test_an_items_open_price_and_total_return_stay_in_raw_named_in_the_docstring():
+    sent = {"open_price": None, "total_return_percentage": None}
+
+    assert_kept_in_raw(WatchlistItem, build(WatchlistItem, sent), sent)
 
 
 # Every items page, a failed page raising, no items

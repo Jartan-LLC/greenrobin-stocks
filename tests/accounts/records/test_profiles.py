@@ -22,6 +22,7 @@ from greenrobin_stocks import (
     UserProfile,
     UserProfileOrigin,
 )
+from greenrobin_stocks._models.base import build
 from tests.accounts.records.support import (
     ADDITIONAL_INFO,
     BASIC_INFO,
@@ -32,6 +33,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 
 pytestmark = pytest.mark.unit
 
@@ -158,7 +160,6 @@ def test_the_investment_profile_reads_its_kinds_with_one_get(client: Client, htt
     assert profile.suitability_verified is False
     assert profile.professional_trader is False
     assert profile.understand_option_spreads is False
-    assert profile.interested_in_options is None
     assert profile.updated_at == UPDATED
     assert profile.raw == record
 
@@ -181,8 +182,6 @@ def test_the_security_profile_reads_its_kinds_with_one_get(client: Client, http:
         "security_affiliated_firm_name",
         "security_affiliated_person_name",
         "security_affiliated_address",
-        "security_affiliated_address_subject",
-        "security_affiliated_requires_duplicates",
     ):
         assert record[name] in ("", None), name
         assert getattr(profile, name) is None, name
@@ -261,3 +260,14 @@ def test_a_body_that_is_not_an_object_raises_naming_the_model(
         getattr(client, profile.method)()
 
     assert str(raised.value) == f"{profile.model.__name__}: expected a JSON object"
+
+
+def test_the_profiles_null_only_keys_stay_in_raw_named_in_the_docstring():
+    investment = {"interested_in_options": None}
+    security = {
+        "security_affiliated_address_subject": None,
+        "security_affiliated_requires_duplicates": None,
+    }
+
+    assert_kept_in_raw(InvestmentProfile, build(InvestmentProfile, investment), investment)
+    assert_kept_in_raw(SecurityProfile, build(SecurityProfile, security), security)

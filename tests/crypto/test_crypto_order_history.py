@@ -29,7 +29,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.history import read_orders
 from greenrobin_stocks._crypto.reads import read_pairs
-from greenrobin_stocks._models.base import build, declared_fields
+from greenrobin_stocks._models.base import build
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
     ACCOUNTS_URL,
@@ -64,6 +64,7 @@ from tests.crypto.support import (
     sent_requests,
     watch_logs,
 )
+from tests.declared_keys import assert_in_raw_only
 
 pytestmark = pytest.mark.unit
 
@@ -215,9 +216,7 @@ def test_a_held_set_key_stays_in_raw(name: str):
 
     order = build(CryptoOrder, sent)
 
-    assert name not in declared_fields(CryptoOrder)
-    assert not hasattr(order, name)
-    assert order.raw[name] == sent[name]
+    assert_in_raw_only(CryptoOrder, order, {name: sent[name]})
 
 
 def test_the_monetization_model_reads_as_text():

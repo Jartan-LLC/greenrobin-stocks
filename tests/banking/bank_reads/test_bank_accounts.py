@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import BankAccount, Client
-from greenrobin_stocks._models.base import build, declared_fields
+from greenrobin_stocks._models.base import build
 from tests.banking.bank_reads.support import (
     ACCOUNTS,
     LISTING_QUERY,
@@ -26,6 +26,7 @@ from tests.banking.bank_reads.support import (
     relationship,
 )
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 
 pytestmark = pytest.mark.unit
 
@@ -100,11 +101,7 @@ NULL_ONLY = (
 def test_the_null_only_keys_stay_in_raw_named_in_the_docstring():
     account = build(BankAccount, relationship() | dict.fromkeys(NULL_ONLY))
 
-    for name in NULL_ONLY:
-        assert name not in declared_fields(BankAccount), name
-        assert not hasattr(account, name), name
-        assert account.raw[name] is None, name
-        assert f"``{name}``" in (BankAccount.__doc__ or ""), name
+    assert_kept_in_raw(BankAccount, account, dict.fromkeys(NULL_ONLY))
 
 
 def test_account_and_routing_numbers_keep_their_leading_zeros(client: Client, http: HttpMock):

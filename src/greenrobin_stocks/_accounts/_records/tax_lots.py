@@ -83,7 +83,8 @@ class SelectedTaxLot(Model):
     ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
     Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the
     selection and lot ids, the term and the date are text, as sent. Each field is a key
-    Robinhood's answers have been seen to carry.
+    Robinhood's answers have been seen to carry. ``tax_cost_basis_per_share`` came back
+    ``null`` in every live read, so it stays in ``.raw``.
 
     Attributes:
         id: The selection's id.
@@ -93,7 +94,6 @@ class SelectedTaxLot(Model):
         order_id: The id of the order that selected the lot.
         original_quantity: The shares the lot held when it was selected.
         active_quantity: The shares of the lot the order sells.
-        tax_cost_basis_per_share: The lot's tax cost basis per share.
         term: The lot's holding term.
         tax_lot_open_date: When the lot was opened, as Robinhood wrote it.
     """
@@ -105,7 +105,6 @@ class SelectedTaxLot(Model):
     order_id: str | None = id_field()
     original_quantity: Decimal | None = number_field()
     active_quantity: Decimal | None = number_field()
-    tax_cost_basis_per_share: Decimal | None = number_field()
     term: str | None = text_field()
     tax_lot_open_date: str | None = text_field()
 
@@ -113,8 +112,36 @@ class SelectedTaxLot(Model):
 class ClosedTaxLot(Model):
     """One tax lot a sell order closed.
 
-    It declares no field; read its data from ``.raw``.
+    It declares the fields below; every other key is in ``.raw``. Every field may be
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot
+    id, the term and the date are text, as sent. Each field is a key Robinhood's answers
+    have been seen to carry. ``cost_per_share`` and ``is_wash_sale`` came back ``null`` in
+    every live read, so they stay in ``.raw``.
+
+    Attributes:
+        account_number: The number of the account holding the lot.
+        book_cost_basis: The lot's book cost basis.
+        book_proceeds: The lot's book proceeds.
+        instrument_id: The id of the lot's instrument.
+        open_date: When the lot was opened, as Robinhood wrote it.
+        open_lot_id: The lot's id, which a sell of specific lots names.
+        open_tran_type: The kind of transaction that opened the lot.
+        quantity: The shares in the lot.
+        tax_cost_basis: The lot's tax cost basis.
+        term: The lot's holding term.
     """
+
+    account_number: str | None = text_field()
+    book_cost_basis: Decimal | None = number_field()
+    book_proceeds: Decimal | None = number_field()
+    instrument_id: str | None = id_field()
+    open_date: str | None = text_field()
+    open_lot_id: str | None = text_field()
+    open_tran_type: str | None = text_field()
+    quantity: Decimal | None = number_field()
+    tax_cost_basis: Decimal | None = number_field()
+    term: str | None = text_field()
 
 
 _Lot = TypeVar("_Lot", SelectedTaxLot, ClosedTaxLot)

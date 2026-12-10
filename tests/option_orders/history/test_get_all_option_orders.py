@@ -136,7 +136,6 @@ def test_each_leg_carries_its_contract_and_its_fills_as_nested_models(
     assert str(execution.quantity) == sent["executions"][0]["quantity"]
     assert isinstance(execution.timestamp, datetime.datetime)
     assert execution.timestamp.tzinfo is not None
-    assert execution.trade_date is None
 
 
 def test_a_ratio_quantity_written_as_a_decimal_reads_as_a_whole_number(

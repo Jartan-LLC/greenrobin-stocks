@@ -8,6 +8,7 @@ import pytest
 
 from greenrobin_stocks import OptionInstrument, OptionQuote, QuotedOption, UnreadableFieldError
 from greenrobin_stocks._models.base import build
+from tests.declared_keys import assert_kept_in_raw
 from tests.options.quotes.fixtures import OPTION_ID, OPTION_URL, committed_entry, committed_option
 
 pytestmark = pytest.mark.unit
@@ -24,10 +25,6 @@ NUMBERS = (
     "last_trade_price",
     "mark_price",
     "previous_close_price",
-    "high_fill_rate_buy_price",
-    "high_fill_rate_sell_price",
-    "low_fill_rate_buy_price",
-    "low_fill_rate_sell_price",
     "delta",
     "gamma",
     "rho",
@@ -73,6 +70,19 @@ def test_an_undeclared_key_is_reachable_through_raw_only():
     assert quote.raw["synthetic_extra"] == "kept"
     with pytest.raises(AttributeError):
         _ = quote.synthetic_extra  # type: ignore[attr-defined]
+
+
+def test_the_fill_rates_stay_in_raw_named_in_the_docstring():
+    sent: dict[str, object] = {
+        "high_fill_rate_buy_price": None,
+        "high_fill_rate_sell_price": None,
+        "low_fill_rate_buy_price": None,
+        "low_fill_rate_sell_price": None,
+    }
+
+    quote = build(OptionQuote, {**committed_entry(), **sent})
+
+    assert_kept_in_raw(OptionQuote, quote, sent)
 
 
 @pytest.mark.parametrize("absent", ["removed", None, ""], ids=["removed", "null", "empty"])

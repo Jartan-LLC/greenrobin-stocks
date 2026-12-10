@@ -66,6 +66,9 @@ only in `.raw`, their types unchecked: `BankTransfer`, `CryptoAccount`, `CryptoP
 `PortfolioHistoricalSeries`, `Referral`, `ReferralReward`, `StockInstrument`, `StockOrder`,
 `UnifiedTransfer`, `UserProfile` and `Watchlist`.
 
+A key that came back null in every live read, or that the model's own read has not sent, is only
+in `.raw`, and its model's class docstring names it.
+
 These keys were set on a single record in the live reads, too few to settle their types, so they are
 only in `.raw`: [`AccountMarginBalance`](project:#greenrobin_stocks.AccountMarginBalance)'s
 `day_trade_buying_power`, `day_trade_buying_power_held_for_orders`, `day_trade_ratio`,
@@ -74,6 +77,9 @@ only in `.raw`: [`AccountMarginBalance`](project:#greenrobin_stocks.AccountMargi
 `overnight_ratio`, `pending_debit_card_debits`, `short_cash`, `short_cash_held`,
 `short_unsettled_credit`, `short_unsettled_debit`, `start_of_day_dtbp`,
 `start_of_day_overnight_buying_power` and `unallocated_margin_cash`,
+[`ClosedTaxLot`](project:#greenrobin_stocks.ClosedTaxLot)'s `close_date`, `close_fee`,
+`close_lot_id`, `close_order_uuid`, `close_tran_type`, `fees`, `is_gk_sync`, `open_fee`,
+`realized_gain_loss` and `tax_gain_loss`,
 [`CurrencyPair`](project:#greenrobin_stocks.CurrencyPair)'s `quote_fee`, and
 [`StockOrder`](project:#greenrobin_stocks.StockOrder)'s `last_trail_price_updated_at`.
 [`CryptoOrder`](project:#greenrobin_stocks.CryptoOrder)'s `entered_amount` is only in `.raw` for
@@ -256,10 +262,11 @@ for a login with several futures or event-contract accounts, has been tested onl
 answers: no login with more than one has been read.
 
 After `cancel_futures_order`, read the order back with
-[`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
-cancelling again. A cancel that returns `None` tells you only that Robinhood accepted the request,
-and one that raises `UnexpectedResponseError` because its answer isn't an order may have been
-accepted.
+[`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) and check its
+state in `.raw["orderState"]` before cancelling again:
+[`FuturesOrder`](project:#greenrobin_stocks.FuturesOrder) models only the order's id. A cancel
+that returns `None` tells you only that Robinhood accepted the request, and one that raises
+`UnexpectedResponseError` because its answer isn't an order may have been accepted.
 
 ### Quote streams
 

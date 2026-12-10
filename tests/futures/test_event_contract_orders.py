@@ -20,6 +20,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._futures._reads.event_contract_routines import read_event_contract_orders
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 from tests.futures.fixtures.event_contract_payloads import (
     ACCOUNTS_URL,
     CONTRACT_ID,
@@ -50,7 +51,7 @@ def test_the_orders_read_as_models(client: Client, http: HttpMock):
 
     assert isinstance(found, EventContractOrder)
     assert found.raw == sent
-    assert (found.orderId, found.id) == (ORDER_ID, None)
+    assert found.orderId == ORDER_ID
     assert found.positionEffectAtPlacementTime == "OPENING"
     assert found.orderLegs is not None
     (leg,) = found.orderLegs
@@ -61,12 +62,13 @@ def test_the_orders_read_as_models(client: Client, http: HttpMock):
 
 
 @pytest.mark.usefixtures("event_contract_account")
-def test_an_order_sent_with_id_reads_it(client: Client, http: HttpMock):
+def test_an_orders_id_key_stays_in_raw_as_sent(client: Client, http: HttpMock):
     http.get(orders_url(), json=page(order(orderId=None, id=ORDER_ID)))
 
     (found,) = client.get_all_event_contract_orders()
 
-    assert (found.orderId, found.id) == (None, ORDER_ID)
+    assert found.orderId is None
+    assert_kept_in_raw(EventContractOrder, found, {"id": ORDER_ID})
 
 
 @pytest.mark.usefixtures("event_contract_account")

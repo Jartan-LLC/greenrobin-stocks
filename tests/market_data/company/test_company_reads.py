@@ -29,8 +29,9 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnknownSymbolError,
 )
-from greenrobin_stocks._models.base import UnreadableFieldError
+from greenrobin_stocks._models.base import UnreadableFieldError, build
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_kept_in_raw
 from tests.market_data.company.fixtures import (
     AAPL_ID,
     AAPL_URL,
@@ -163,7 +164,6 @@ def test_earnings_read_one_request_as_models_with_their_kinds(client: Client, ht
     assert (first.report.timing, first.report.verified) == ("xx", True)
     assert isinstance(first.call, EarningsCall)
     assert first.call.datetime == STAMP
-    assert first.call.broadcast_url is None
     assert first.call.replay_url == answer["results"][0]["call"]["replay_url"]
     # The copy's last record has no result yet: its ``actual`` is null.
     last = found[-1]
@@ -219,7 +219,7 @@ def test_news_read_one_request_as_models_with_their_kinds(client: Client, http: 
         record["source"],
         record["url"],
     )
-    assert (first.api_source, first.author, first.summary, first.updated_at) == (None,) * 4
+    assert (first.api_source, first.author, first.summary) == (None,) * 3
     assert sent(http) == READ_REQUESTS["get_news"]
 
 
@@ -485,3 +485,11 @@ def test_a_second_symbol_reads_its_own_instrument(client: Client, http: HttpMock
 
     assert client.get_splits("MSFT") == []
     assert sent(http) == [lookup_request("MSFT"), ("GET", splits_url(MSFT_ID), {})]
+
+
+def test_an_articles_and_a_calls_null_only_keys_stay_in_raw_named_in_the_docstring():
+    article = build(NewsArticle, {"updated_at": None})
+    call = build(EarningsCall, {"broadcast_url": None})
+
+    assert_kept_in_raw(NewsArticle, article, {"updated_at": None})
+    assert_kept_in_raw(EarningsCall, call, {"broadcast_url": None})

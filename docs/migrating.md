@@ -26,6 +26,21 @@ sorted() orders the function name, then the argument name. Use one of these form
     - `function`, argument `old`: removed; what to use instead.
     - `function`, argument `old`: now required; what to pass.
 
+For a removed `info` argument, "what to use instead" takes one of three forms, here for a
+function that returns a list; for one model, "models it returns" becomes "it returns" and "their"
+becomes "its":
+
+    read the field as an attribute of the `Model` models it returns.
+    read the field as an attribute of the `Model` models it returns, except `a` and `b`, which are only in their `.raw`.
+    read the field as an attribute of the `Model` models it returns; the keys `Model`'s docstring names as not modelled are only in their `.raw`.
+
+Use the first when the model's docstring keeps no key in `.raw`. The second lists exactly the
+keys the docstring keeps there, those of a nested model as "except a quote's `a`, which is only in
+that quote's `.raw`", and ends "when the answer holds them" for keys no read has shown. Use the
+third when that list would be long; it may name a key a reader will look for as ", `a` among
+them," after "not modelled". Every entry for one model reads the same. tests/migration/test_guide.py
+checks each entry against the model's docstring.
+
 Nothing else goes under those two headings.
 -->
 
@@ -1263,20 +1278,26 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   the `BankTransfer` it returns.
 - `find_options_by_expiration`, argument `expirationDate`: renamed to `expiration_date`.
 - `find_options_by_expiration`, argument `info`: removed; read the field as an attribute of the
-  `QuotedOption` models it returns.
+  `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
+  `high_fill_rate_sell_price`, `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are
+  only in that quote's `.raw`.
 - `find_options_by_expiration`, argument `inputSymbols`: renamed to `input_symbols`.
 - `find_options_by_expiration`, argument `optionType`: renamed to `option_type`, keyword-only.
 - `find_options_by_expiration_and_strike`, argument `expirationDate`: renamed to `expiration_date`.
 - `find_options_by_expiration_and_strike`, argument `info`: removed; read the field as an attribute
-  of the `QuotedOption` models it returns.
+  of the `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
+  `high_fill_rate_sell_price`, `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are
+  only in that quote's `.raw`.
 - `find_options_by_expiration_and_strike`, argument `inputSymbols`: renamed to `input_symbols`.
 - `find_options_by_expiration_and_strike`, argument `optionType`: renamed to `option_type`,
   keyword-only.
 - `find_options_by_expiration_and_strike`, argument `strikePrice`: renamed to `strike_price`.
 - `find_options_by_specific_profitability`, argument `expirationDate`: renamed to
   `expiration_date`, keyword-only.
-- `find_options_by_specific_profitability`, argument `info`: removed; read the field as an
-  attribute of the `QuotedOption` models it returns.
+- `find_options_by_specific_profitability`, argument `info`: removed; read the field as an attribute
+  of the `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
+  `high_fill_rate_sell_price`, `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are
+  only in that quote's `.raw`.
 - `find_options_by_specific_profitability`, argument `inputSymbols`: renamed to `input_symbols`.
 - `find_options_by_specific_profitability`, argument `optionType`: renamed to `option_type`,
   keyword-only.
@@ -1289,7 +1310,9 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `find_options_by_specific_profitability`, argument `typeProfit`: renamed to `type_profit`,
   keyword-only.
 - `find_options_by_strike`, argument `info`: removed; read the field as an attribute of the
-  `QuotedOption` models it returns.
+  `QuotedOption` models it returns, except a quote's `high_fill_rate_buy_price`,
+  `high_fill_rate_sell_price`, `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are
+  only in that quote's `.raw`.
 - `find_options_by_strike`, argument `inputSymbols`: renamed to `input_symbols`.
 - `find_options_by_strike`, argument `optionType`: renamed to `option_type`, keyword-only.
 - `find_options_by_strike`, argument `strikePrice`: renamed to `strike_price`.
@@ -1303,39 +1326,50 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_aggregate_positions`, argument `info`: removed; read the field as an attribute of the
   `OptionAggregatePosition` models it returns.
 - `get_all_crypto_orders`, argument `info`: removed; read the field as an attribute of the
-  `CryptoOrder` models it returns, except `fees`, which is only in their `.raw`.
+  `CryptoOrder` models it returns; the keys `CryptoOrder`'s docstring names as not modelled, `fees`
+  among them, are only in their `.raw`.
 - `get_all_open_crypto_orders`, argument `info`: removed; read the field as an attribute of the
-  `CryptoOrder` models it returns, except `fees`, which is only in their `.raw`.
+  `CryptoOrder` models it returns; the keys `CryptoOrder`'s docstring names as not modelled, `fees`
+  among them, are only in their `.raw`.
 - `get_all_open_option_orders`, argument `info`: removed; read the field as an attribute of the
-  `OptionOrder` models it returns.
+  `OptionOrder` models it returns, except an execution's `trade_date`, which is only in that
+  execution's `.raw`.
 - `get_all_open_stock_orders`, argument `info`: removed; read the field as an attribute of the
-  `StockOrder` models it returns.
+  `StockOrder` models it returns; the keys `StockOrder`'s docstring names as not modelled,
+  `reject_reason` among them, are only in their `.raw`.
 - `get_all_option_orders`, argument `info`: removed; read the field as an attribute of the
-  `OptionOrder` models it returns.
+  `OptionOrder` models it returns, except an execution's `trade_date`, which is only in that
+  execution's `.raw`.
 - `get_all_option_positions`, argument `info`: removed; read the field as an attribute of the
   `OptionPosition` models it returns.
 - `get_all_positions`, argument `info`: removed; read the field as an attribute of the
-  `StockPosition` models it returns.
+  `StockPosition` models it returns, except `clearing_interday_close_quantity`,
+  `clearing_interday_net_proceeds` and `clearing_intraday_realized_gain_loss`, which are only in
+  their `.raw`.
 - `get_all_stock_orders`, argument `info`: removed; read the field as an attribute of the
-  `StockOrder` models it returns.
+  `StockOrder` models it returns; the keys `StockOrder`'s docstring names as not modelled,
+  `reject_reason` among them, are only in their `.raw`.
 - `get_all_watchlists`, argument `info`: removed; read the field as an attribute of the `Watchlist`
-  models it returns.
+  models it returns, except `display_description`, which is only in their `.raw`.
 - `get_bank_account_info`, argument `id`: renamed to `bank_id`.
 - `get_bank_account_info`, argument `info`: removed; read the field as an attribute of the
-  `BankAccount` it returns.
+  `BankAccount` it returns; the keys `BankAccount`'s docstring names as not modelled are only in its
+  `.raw`.
 - `get_bank_transfers`, argument `info`: removed; read the field as an attribute of the
   `BankTransfer` models it returns.
 - `get_card_transactions`, argument `cardType`: removed; it had no effect, so drop it.
 - `get_card_transactions`, argument `info`: removed; read the field as an attribute of the
-  `CardTransaction` models it returns.
+  `CardTransaction` models it returns, except `category`, `completed_at`, `description`, `id` and
+  `initiated_at`, which are only in their `.raw`, when the answer holds them.
 - `get_chains`, argument `info`: removed; read the field as an attribute of the `OptionChain` it
   returns.
 - `get_crypto_currency_pairs`, argument `info`: removed; read the field as an attribute of the
-  `CurrencyPair` models it returns.
+  `CurrencyPair` models it returns; the keys `CurrencyPair`'s docstring names as not modelled are
+  only in their `.raw`.
 - `get_crypto_historicals`, argument `info`: removed; read the field as an attribute of the
   `CryptoHistoricalBar` models it returns.
 - `get_crypto_info`, argument `info`: removed; read the field as an attribute of the `CurrencyPair`
-  it returns.
+  it returns; the keys `CurrencyPair`'s docstring names as not modelled are only in its `.raw`.
 - `get_crypto_positions`, argument `info`: removed; read the field as an attribute of the
   `CryptoPosition` models it returns.
 - `get_crypto_quote`, argument `info`: removed; read the field as an attribute of the `CryptoQuote`
@@ -1350,9 +1384,9 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_documents`, argument `info`: removed; read the field as an attribute of the `Document`
   models it returns.
 - `get_earnings`, argument `info`: removed; read the field as an attribute of the `Earnings` models
-  it returns.
-- `get_events`, argument `info`: removed; read the field as an attribute of the `OptionEvent`
-  models it returns.
+  it returns, except a call's `broadcast_url`, which is only in that call's `.raw`.
+- `get_events`, argument `info`: removed; read the field as an attribute of the `OptionEvent` models
+  it returns; the keys `OptionEvent`'s docstring names as not modelled are only in their `.raw`.
 - `get_fundamentals`, argument `info`: removed; read the field as an attribute of the
   `Fundamentals` models it returns.
 - `get_fundamentals`, argument `inputSymbols`: renamed to `input_symbols`.
@@ -1360,14 +1394,17 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   the chart, the web app's, has no bounds; see
   [Read the portfolio history from its points](#read-the-portfolio-history-from-its-points).
 - `get_historical_portfolio`, argument `info`: removed; read the field as an attribute of the
-  `PortfolioHistoricalSeries` it returns.
+  `PortfolioHistoricalSeries` it returns; the keys `PortfolioHistoricalSeries`'s docstring names as
+  not modelled are only in its `.raw`.
 - `get_historical_portfolio`, argument `interval`: removed; drop it. The query the method sends
   the chart, the web app's, has no interval; in the reads so far, the chart set its own for
   each span.
 - `get_instrument_by_url`, argument `info`: removed; read the field as an attribute of the
-  `StockInstrument` it returns.
+  `StockInstrument` it returns; the keys `StockInstrument`'s docstring names as not modelled are
+  only in its `.raw`.
 - `get_instruments_by_symbols`, argument `info`: removed; read the field as an attribute of the
-  `StockInstrument` models it returns.
+  `StockInstrument` models it returns; the keys `StockInstrument`'s docstring names as not modelled
+  are only in their `.raw`.
 - `get_instruments_by_symbols`, argument `inputSymbols`: renamed to `input_symbols`.
 - `get_interest_payments`, argument `info`: removed; read the field as an attribute of the
   `InterestPayment` models it returns.
@@ -1376,7 +1413,8 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_latest_price`, argument `inputSymbols`: renamed to `input_symbols`.
 - `get_latest_price`, argument `priceType`: renamed to `price_type`, keyword-only.
 - `get_linked_bank_accounts`, argument `info`: removed; read the field as an attribute of the
-  `BankAccount` models it returns.
+  `BankAccount` models it returns; the keys `BankAccount`'s docstring names as not modelled are only
+  in their `.raw`.
 - `get_margin_interest`, argument `info`: removed; read the field as an attribute of the
   `MarginInterestCharge` models it returns.
 - `get_market_hours`, argument `info`: removed; read the field as an attribute of the `MarketHours`
@@ -1390,13 +1428,15 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_markets`, argument `info`: removed; read the field as an attribute of the `Market` models it
   returns.
 - `get_news`, argument `info`: removed; read the field as an attribute of the `NewsArticle` models
-  it returns.
+  it returns, except `updated_at`, which is only in their `.raw`.
 - `get_notifications`, argument `info`: removed; read the field as an attribute of the
-  `NotificationDevice` models it returns.
+  `NotificationDevice` models it returns, except `arn` and `token`, which are only in their `.raw`.
 - `get_open_option_positions`, argument `info`: removed; read the field as an attribute of the
   `OptionPosition` models it returns.
 - `get_open_stock_positions`, argument `info`: removed; read the field as an attribute of the
-  `StockPosition` models it returns.
+  `StockPosition` models it returns, except `clearing_interday_close_quantity`,
+  `clearing_interday_net_proceeds` and `clearing_intraday_realized_gain_loss`, which are only in
+  their `.raw`.
 - `get_option_historicals`, argument `expirationDate`: renamed to `expiration_date`.
 - `get_option_historicals`, argument `info`: removed; read the field as an attribute of the
   `OptionHistoricalBar` models it returns.
@@ -1412,13 +1452,15 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   the `OptionInstrument` it returns.
 - `get_option_market_data`, argument `expirationDate`: renamed to `expiration_date`.
 - `get_option_market_data`, argument `info`: removed; read the field as an attribute of the
-  `OptionQuote` models it returns.
+  `OptionQuote` models it returns, except `high_fill_rate_buy_price`, `high_fill_rate_sell_price`,
+  `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are only in their `.raw`.
 - `get_option_market_data`, argument `inputSymbols`: renamed to `input_symbols`.
 - `get_option_market_data`, argument `optionType`: renamed to `option_type`.
 - `get_option_market_data`, argument `strikePrice`: renamed to `strike_price`.
 - `get_option_market_data_by_id`, argument `id`: renamed to `option_id`.
 - `get_option_market_data_by_id`, argument `info`: removed; read the field as an attribute of the
-  `OptionQuote` it returns.
+  `OptionQuote` it returns, except `high_fill_rate_buy_price`, `high_fill_rate_sell_price`,
+  `low_fill_rate_buy_price` and `low_fill_rate_sell_price`, which are only in its `.raw`.
 - `get_pricebook_by_id`, argument `info`: removed; read the field as an attribute of the
   `Pricebook` it returns.
 - `get_pricebook_by_symbol`, argument `info`: removed; read the field as an attribute of the
@@ -1429,7 +1471,7 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_ratings`, argument `info`: removed; read the field as an attribute of the `RatingOverview`
   it returns.
 - `get_referrals`, argument `info`: removed; read the field as an attribute of the `Referral`
-  models it returns.
+  models it returns, except `other_user`, which is only in their `.raw`.
 - `get_splits`, argument `info`: removed; read the field as an attribute of the `Split` models it
   returns.
 - `get_stock_historicals`, argument `info`: removed; read the field as an attribute of the
@@ -1447,24 +1489,27 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_top_movers_sp500`, argument `info`: removed; read the field as an attribute of the `Mover`
   models it returns.
 - `get_watchlist_by_name`, argument `info`: removed; read the field as an attribute of the
-  `WatchlistItem` models it returns.
+  `WatchlistItem` models it returns, except `open_price` and `total_return_percentage`, which are
+  only in their `.raw`.
 - `get_watchlist_by_name`, argument `name`: now required; pass the list's name, such as
   `rh.get_watchlist_by_name("My First List")` for the list 3.4.0 read by default.
 - `load_account_profile`, argument `dataType`: removed; `load_account_profile` returns one
   `Account`, and `rh.get_all_accounts()` lists every account where you passed `dataType` for the
   list.
 - `load_account_profile`, argument `info`: removed; read the field as an attribute of the `Account`
-  it returns.
+  it returns; the keys `Account`'s docstring names as not modelled are only in its `.raw`.
 - `load_basic_profile`, argument `info`: removed; read the field as an attribute of the
   `BasicProfile` it returns.
 - `load_crypto_profile`, argument `info`: removed; read the field as an attribute of the
   `CryptoAccount` it returns.
 - `load_investment_profile`, argument `info`: removed; read the field as an attribute of the
-  `InvestmentProfile` it returns.
+  `InvestmentProfile` it returns, except `interested_in_options`, which is only in its `.raw`.
 - `load_portfolio_profile`, argument `info`: removed; read the field as an attribute of the
-  `Portfolio` it returns.
+  `Portfolio` it returns, except `intraday_excess_maintenance`, `is_primary_account` and
+  `non_usd_currency_equity`, which are only in its `.raw`, when the answer holds them.
 - `load_security_profile`, argument `info`: removed; read the field as an attribute of the
-  `SecurityProfile` it returns.
+  `SecurityProfile` it returns, except `security_affiliated_address_subject` and
+  `security_affiliated_requires_duplicates`, which are only in its `.raw`.
 - `load_user_profile`, argument `info`: removed; read the field as an attribute of the
   `UserProfile` it returns.
 - `login`, argument `expiresIn`: removed; pass `expires_in` to the client instead:

@@ -119,7 +119,7 @@ class CurrencyPair(Model):
 
     Fields not listed here stay reachable through ``.raw``. This field came back ``null`` or
     empty in every live read, so it stays in ``.raw``: ``alternate_settlement_currency_codes``.
-    The Limitations page's "Response fields" section says which reads those were.
+    The Limitations page's "Response fields" section says which accounts were read.
 
     Attributes:
         id: The pair's id, a hyphenated UUID: the ``crypto_id`` other methods take.

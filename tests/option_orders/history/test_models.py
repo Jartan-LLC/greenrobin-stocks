@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import OptionOrder, OptionOrderLeg
+from greenrobin_stocks import OptionOrder, OptionOrderExecution, OptionOrderLeg
 from greenrobin_stocks._models.base import Model, build, declared_fields
-from tests.declared_keys import assert_last_declared_fields
+from tests.declared_keys import assert_kept_in_raw, assert_last_declared_fields
 from tests.option_orders.history.fixtures import first_order
 
 pytestmark = pytest.mark.unit
@@ -111,12 +111,14 @@ def test_an_orders_null_or_empty_keys_stay_in_raw():
 
     order = build(OptionOrder, payload)
 
-    for name in ORDER_NULL_OR_EMPTY:
-        assert name not in declared_fields(OptionOrder), name
-        assert not hasattr(order, name), name
-        assert order.raw[name] == payload[name], name
-        assert f"``{name}``" in (OptionOrder.__doc__ or ""), name
+    assert_kept_in_raw(OptionOrder, order, {name: payload[name] for name in ORDER_NULL_OR_EMPTY})
 
 
 def test_the_leg_declares_the_option_instruments_strategy_code_names():
     assert {"long_strategy_code", "short_strategy_code"} <= set(declared_fields(OptionOrderLeg))
+
+
+def test_an_executions_trade_date_stays_in_raw_named_in_the_docstring():
+    sent = {"trade_date": None}
+
+    assert_kept_in_raw(OptionOrderExecution, build(OptionOrderExecution, sent), sent)

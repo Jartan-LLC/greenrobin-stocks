@@ -24,7 +24,9 @@ class OptionQuote(Model):
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
     Fields not listed here stay reachable through ``.raw``, the market-data entry as
-    Robinhood sent it.
+    Robinhood sent it. These fields came back ``null`` in every live read, so they stay in
+    ``.raw``: ``high_fill_rate_buy_price``, ``high_fill_rate_sell_price``,
+    ``low_fill_rate_buy_price`` and ``low_fill_rate_sell_price``.
 
     Attributes:
         instrument: The URL of the option the entry is for.
@@ -45,10 +47,6 @@ class OptionQuote(Model):
         last_trade_price: The last trade's price.
         mark_price: The mark price.
         previous_close_price: The previous close's price.
-        high_fill_rate_buy_price: The buy price with a high fill rate.
-        high_fill_rate_sell_price: The sell price with a high fill rate.
-        low_fill_rate_buy_price: The buy price with a low fill rate.
-        low_fill_rate_sell_price: The sell price with a low fill rate.
         delta: The delta.
         gamma: The gamma.
         rho: The rho.
@@ -82,10 +80,6 @@ class OptionQuote(Model):
     last_trade_price: Decimal | None = number_field()
     mark_price: Decimal | None = number_field()
     previous_close_price: Decimal | None = number_field()
-    high_fill_rate_buy_price: Decimal | None = number_field()
-    high_fill_rate_sell_price: Decimal | None = number_field()
-    low_fill_rate_buy_price: Decimal | None = number_field()
-    low_fill_rate_sell_price: Decimal | None = number_field()
     delta: Decimal | None = number_field()
     gamma: Decimal | None = number_field()
     rho: Decimal | None = number_field()

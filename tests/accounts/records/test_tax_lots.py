@@ -27,7 +27,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._records.tax_lots import check_order_id
-from greenrobin_stocks._models.base import declared_fields
+from greenrobin_stocks._models.base import build, declared_fields
 from tests.accounts.records.lot_support import (
     INSTRUMENT_ID,
     INSTRUMENT_REQUEST,
@@ -63,6 +63,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, declared_kinds
 from tests.request.leak_check import leak_check
 
 pytestmark = pytest.mark.unit
@@ -382,9 +383,7 @@ def test_an_open_lots_order_id_stays_in_raw_only(client: Client, http: HttpMock)
 
     [lot] = client.get_tax_lots(SYMBOL, account_number=FIRST)
 
-    assert "order_id" not in declared_fields(TaxLot)
-    assert not hasattr(lot, "order_id")
-    assert lot.raw["order_id"] == entry["order_id"]
+    assert_in_raw_only(TaxLot, lot, {"order_id": entry["order_id"]})
 
 
 # The lots an order selected or closed
@@ -488,7 +487,7 @@ def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
     [lot] = client.get_selected_tax_lots(ORDER_ID, account_number=SECOND)
 
     assert isinstance(lot, SelectedTaxLot)
-    for name in ("original_quantity", "active_quantity", "tax_cost_basis_per_share"):
+    for name in ("original_quantity", "active_quantity"):
         value = getattr(lot, name)
         assert isinstance(value, Decimal), name
         assert value == Decimal(entry[name]), name
@@ -497,6 +496,19 @@ def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
     for name in ("id", "open_lot_id", "account_number", "term", "tax_lot_open_date"):
         assert getattr(lot, name) == entry[name], name
     assert lot.raw == entry
+
+
+def test_a_selected_lots_basis_per_share_stays_in_raw_named_in_the_docstring(
+    client: Client, http: HttpMock
+):
+    entry = selected_lot(1)
+    answer_listing(http, accounts())
+    answer_pages(http, order_lots_url("selected"), [entry], **order_lot_query(SECOND))
+
+    [lot] = client.get_selected_tax_lots(ORDER_ID, account_number=SECOND)
+
+    sent = {"tax_cost_basis_per_share": entry["tax_cost_basis_per_share"]}
+    assert_kept_in_raw(SelectedTaxLot, lot, sent)
 
 
 def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
@@ -508,6 +520,62 @@ def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
 
     assert isinstance(lot, ClosedTaxLot)
     assert lot.raw == entry
+
+
+# The closed lot's keys: each declared one is read with the kind the open lot gives its name.
+CLOSED_LOT_TEXT = ("account_number", "open_date", "open_lot_id", "open_tran_type", "term")
+CLOSED_LOT_NUMBERS = ("book_cost_basis", "book_proceeds", "quantity", "tax_cost_basis")
+# Set in the live read but declared by no other lot model, so left unnamed in ``.raw``.
+CLOSED_LOT_UNNAMED = (
+    "close_date",
+    "close_fee",
+    "close_lot_id",
+    "close_order_uuid",
+    "close_tran_type",
+    "fees",
+    "is_gk_sync",
+    "open_fee",
+    "realized_gain_loss",
+    "tax_gain_loss",
+)
+
+
+def test_a_closed_lot_reads_its_kinds(client: Client, http: HttpMock):
+    entry = closed_lot(1)
+    answer_listing(http, accounts())
+    answer_pages(http, order_lots_url("closed"), [entry], **order_lot_query(SECOND))
+
+    [lot] = client.get_closed_tax_lots(ORDER_ID, account_number=SECOND)
+
+    for name in CLOSED_LOT_NUMBERS:
+        value = getattr(lot, name)
+        assert isinstance(value, Decimal), name
+        assert str(value) == entry[name], name
+    for name in CLOSED_LOT_TEXT:
+        assert getattr(lot, name) == entry[name], name
+    assert lot.instrument_id == INSTRUMENT_ID
+
+
+def test_a_closed_lot_declares_each_key_with_the_open_lots_kind():
+    closed, open_ = declared_kinds(ClosedTaxLot), declared_kinds(TaxLot)
+
+    assert set(declared_fields(ClosedTaxLot)) == {
+        *CLOSED_LOT_TEXT,
+        *CLOSED_LOT_NUMBERS,
+        "instrument_id",
+    }
+    for name, kind in closed.items():
+        assert name in open_, name
+        assert kind is open_[name], name
+
+
+def test_a_closed_lots_unread_keys_stay_in_raw():
+    entry = closed_lot(1)
+
+    lot = build(ClosedTaxLot, entry)
+
+    assert_kept_in_raw(ClosedTaxLot, lot, {"cost_per_share": None, "is_wash_sale": None})
+    assert_in_raw_only(ClosedTaxLot, lot, {name: entry[name] for name in CLOSED_LOT_UNNAMED})
 
 
 # The order-id rule

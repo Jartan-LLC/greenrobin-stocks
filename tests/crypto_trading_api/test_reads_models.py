@@ -19,10 +19,11 @@ from greenrobin_stocks._crypto_trading_api.read_models import (
     CryptoApiTradingPair,
 )
 from greenrobin_stocks._models.base import Model, build, declared_fields
+from tests.declared_keys import assert_kept_in_raw
 
 pytestmark = pytest.mark.unit
 
-TEXT, NUMBER, BOOLEAN, TIMESTAMP = "text", "number", "boolean", "timestamp"
+TEXT, NUMBER, TIMESTAMP = "text", "number", "timestamp"
 
 # Each model's v1 fields and their kinds.
 FIELDS: dict[type[Model], dict[str, str]] = {
@@ -31,8 +32,6 @@ FIELDS: dict[type[Model], dict[str, str]] = {
         "status": TEXT,
         "buying_power": NUMBER,
         "buying_power_currency": TEXT,
-        "is_subject_to_tax_withholding": BOOLEAN,
-        "tax_withholding_status": TEXT,
     },
     CryptoApiTradingPair: {
         "symbol": TEXT,
@@ -82,7 +81,6 @@ MODELS = [pytest.param(model, id=model.__name__) for model in FIELDS]
 READS: dict[str, tuple[object, object, object]] = {
     TEXT: ("synthetic-text", "synthetic-text", 5),
     NUMBER: ("0.000000010", Decimal("0.000000010"), "1,000"),
-    BOOLEAN: (True, True, "yes"),
     TIMESTAMP: (
         "2031-04-17T12:30:00Z",
         datetime(2031, 4, 17, 12, 30, tzinfo=UTC),
@@ -180,7 +178,6 @@ def test_a_payload_that_isnt_an_object_names_the_model(model: type[Model]):
     ("model", "name", "value"),
     [
         (CryptoApiAccount, "status", "a_status_the_record_doesnt_list"),
-        (CryptoApiAccount, "tax_withholding_status", "w9_pending"),
         (CryptoApiTradingPair, "status", "halted"),
         (CryptoApiEstimatedPrice, "side", "both"),
     ],
@@ -189,3 +186,11 @@ def test_a_status_or_side_reads_as_given_even_when_unlisted(
     model: type[Model], name: str, value: str
 ):
     assert getattr(build(model, {name: value}), name) == value
+
+
+def test_the_accounts_tax_withholding_values_are_no_attributes_and_stay_in_raw_as_sent():
+    sent = {"is_subject_to_tax_withholding": False, "tax_withholding_status": "synthetic-status"}
+
+    read = build(CryptoApiAccount, {"account_number": "SYNTHETIC1", "status": "active", **sent})
+
+    assert_kept_in_raw(CryptoApiAccount, read, sent)

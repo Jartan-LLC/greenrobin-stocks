@@ -95,12 +95,7 @@ def test_the_first_order_reads_as_a_model_with_its_fields_kinds(client: Client, 
     assert order.quantity == Decimal("0.05555555")
     assert order.average_price == Decimal("137.01711110")
     assert str(order.sec_fees) == "0.00"
-    assert (order.price, order.stop_price, order.cancel, order.reject_reason) == (
-        None,
-        None,
-        None,
-        None,
-    )
+    assert (order.price, order.stop_price, order.cancel) == (None, None, None)
 
 
 def test_the_orders_fills_and_notionals_read_as_nested_models(client: Client, http: HttpMock):

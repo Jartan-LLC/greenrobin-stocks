@@ -6,8 +6,8 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import StockOrder, StockOrderExecution, UnreadableFieldError
-from greenrobin_stocks._models.base import build, declared_fields
-from tests.declared_keys import assert_last_declared_fields
+from greenrobin_stocks._models.base import build
+from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, assert_last_declared_fields
 from tests.stock_orders.history.fixtures import first_order
 
 pytestmark = pytest.mark.unit
@@ -61,6 +61,7 @@ ORDER_NULL_OR_EMPTY: dict[str, object] = {
     "parent_advanced_order_contingency_type": None,
     "parent_advanced_order_id": None,
     "pending_cancel_open_agent": None,
+    "reject_reason": None,
     "replaces": None,
     "requested_notional_amount": None,
     "root_advanced_order_contingency_type": None,
@@ -125,15 +126,8 @@ def test_an_orders_and_executions_null_or_empty_keys_stay_in_raw():
     order = build(StockOrder, payload)
 
     assert order.executions is not None
-    for model, read, keys in (
-        (StockOrder, order, ORDER_NULL_OR_EMPTY),
-        (StockOrderExecution, order.executions[0], EXECUTION_NULL_OR_EMPTY),
-    ):
-        for name, value in keys.items():
-            assert name not in declared_fields(model), name
-            assert not hasattr(read, name), name
-            assert read.raw[name] == value, name
-            assert f"``{name}``" in (model.__doc__ or ""), name
+    assert_kept_in_raw(StockOrder, order, ORDER_NULL_OR_EMPTY)
+    assert_kept_in_raw(StockOrderExecution, order.executions[0], EXECUTION_NULL_OR_EMPTY)
 
 
 @pytest.mark.parametrize(
@@ -149,6 +143,4 @@ def test_a_held_set_key_stays_in_raw(name: str, value: object):
 
     order = build(StockOrder, payload)
 
-    assert name not in declared_fields(StockOrder)
-    assert not hasattr(order, name)
-    assert order.raw[name] == value
+    assert_in_raw_only(StockOrder, order, {name: value})

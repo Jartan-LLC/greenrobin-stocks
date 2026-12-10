@@ -12,7 +12,6 @@ from decimal import Decimal
 
 from greenrobin_stocks._models.base import (
     Model,
-    boolean_field,
     number_field,
     text_field,
     timestamp_field,
@@ -24,6 +23,8 @@ class CryptoApiAccount(Model):
 
     A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
     read through a float, so a value with more than about 15 significant digits is rounded.
+    Robinhood's ``is_subject_to_tax_withholding`` and ``tax_withholding_status`` aren't
+    attributes: read them from ``.raw`` when the answer holds them.
 
     Attributes:
         account_number: The crypto account's number, as text.
@@ -32,17 +33,12 @@ class CryptoApiAccount(Model):
         buying_power: The buying power, a ``Decimal`` in ``buying_power_currency``.
         buying_power_currency: The currency of the buying power, as text, such as
             ``"USD"``.
-        is_subject_to_tax_withholding: Whether sales are subject to tax withholding, a
-            boolean.
-        tax_withholding_status: The tax-withholding status, as text, such as ``"none"``.
     """
 
     account_number: str | None = text_field()
     status: str | None = text_field()
     buying_power: Decimal | None = number_field()
     buying_power_currency: str | None = text_field()
-    is_subject_to_tax_withholding: bool | None = boolean_field()
-    tax_withholding_status: str | None = text_field()
 
 
 class CryptoApiTradingPair(Model):

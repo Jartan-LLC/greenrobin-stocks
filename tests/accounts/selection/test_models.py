@@ -1,6 +1,5 @@
 """The account listing's models, built from the copied fixtures and synthetic variants of them."""
 
-import dataclasses
 import datetime
 from decimal import Decimal
 
@@ -9,7 +8,12 @@ import pytest
 from greenrobin_stocks import Account, AccountCashBalance, AccountMarginBalance, Portfolio
 from greenrobin_stocks._models.base import Model, build, declared_fields
 from tests.accounts.selection.support import ABSENT, edited, entries, portfolio
-from tests.declared_keys import assert_last_declared_fields
+from tests.declared_keys import (
+    assert_in_raw_only,
+    assert_kept_in_raw,
+    assert_last_declared_fields,
+    declared_kinds,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -184,12 +188,9 @@ def test_an_accounts_null_only_and_held_keys_stay_in_raw():
 
     account = build(Account, entry)
 
-    for name in (*ACCOUNT_NULL_ONLY, "rhs_account_number", "instant_eligibility"):
-        assert name not in declared_fields(Account), name
-        assert not hasattr(account, name), name
-        assert account.raw[name] == entry[name], name
-    for name in ACCOUNT_NULL_ONLY:
-        assert f"``{name}``" in (Account.__doc__ or ""), name
+    assert_kept_in_raw(Account, account, {name: entry[name] for name in ACCOUNT_NULL_ONLY})
+    held = ("rhs_account_number", "instant_eligibility")
+    assert_in_raw_only(Account, account, {name: entry[name] for name in held})
 
 
 # AccountMarginBalance
@@ -217,21 +218,14 @@ def test_a_margin_balance_key_reads_none_when_absent_null_or_empty(empty: object
 def test_the_margin_balances_other_keys_stay_in_raw():
     balances = build(AccountMarginBalance, {**sent(MARGIN_KEYS), **MARGIN_RAW_ONLY})
 
-    for name, value in MARGIN_RAW_ONLY.items():
-        assert name not in declared_fields(AccountMarginBalance), name
-        assert not hasattr(balances, name), name
-        assert balances.raw[name] == value, name
-    for name in MARGIN_NULL_ONLY:
-        assert f"``{name}``" in (AccountMarginBalance.__doc__ or ""), name
-
-
-def kinds(model: type) -> dict[str, object]:
-    """Each declared field's kind, as its specifier set it."""
-    return {f.name: f.metadata["greenrobin_stocks.kind"] for f in dataclasses.fields(model)}
+    assert_in_raw_only(AccountMarginBalance, balances, MARGIN_RAW_ONLY)
+    null_only = {name: MARGIN_RAW_ONLY[name] for name in MARGIN_NULL_ONLY}
+    assert_kept_in_raw(AccountMarginBalance, balances, null_only)
 
 
 def test_the_margin_balances_declare_each_shared_key_with_the_cash_balances_kind():
-    margin, cash, account = kinds(AccountMarginBalance), kinds(AccountCashBalance), kinds(Account)
+    margin = declared_kinds(AccountMarginBalance)
+    cash, account = declared_kinds(AccountCashBalance), declared_kinds(Account)
 
     assert tuple(sorted(MARGIN_KEYS)) == declared_fields(AccountMarginBalance)
     for name, kind in margin.items():
@@ -244,11 +238,7 @@ def test_the_margin_balances_declare_each_shared_key_with_the_cash_balances_kind
 def test_the_cash_balances_null_only_keys_stay_in_raw():
     balances = build(AccountCashBalance, dict.fromkeys(CASH_NULL_ONLY))
 
-    for name in CASH_NULL_ONLY:
-        assert name not in declared_fields(AccountCashBalance), name
-        assert not hasattr(balances, name), name
-        assert name in balances.raw, name
-        assert f"``{name}``" in (AccountCashBalance.__doc__ or ""), name
+    assert_kept_in_raw(AccountCashBalance, balances, dict.fromkeys(CASH_NULL_ONLY))
 
 
 # Portfolio
@@ -272,6 +262,18 @@ def test_a_portfolios_key_seen_set_live_reads_none_when_absent_null_or_empty(emp
 
     for name in PORTFOLIO_KEYS:
         assert getattr(model, name) is None, name
+
+
+def test_the_portfolios_keys_its_read_doesnt_send_are_no_attributes_and_stay_in_raw():
+    sent = {
+        "intraday_excess_maintenance": "12.50",
+        "is_primary_account": True,
+        "non_usd_currency_equity": "0.0000",
+    }
+
+    model = build(Portfolio, {**portfolio(), **sent})
+
+    assert_kept_in_raw(Portfolio, model, sent)
 
 
 @pytest.mark.parametrize(
