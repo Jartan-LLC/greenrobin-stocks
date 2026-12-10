@@ -117,7 +117,7 @@ def client_calls(source: str) -> list[tuple[str, list[str]]]:
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
 )
-def test_the_site_builds_with_the_page_linked_from_the_index(site_html: Path):
+def test_the_built_site_links_the_page_from_the_index(site_html: Path):
     assert site_html.joinpath("authentication.html").is_file()
     assert 'href="authentication.html"' in site_html.joinpath("index.html").read_text(
         encoding="utf-8"

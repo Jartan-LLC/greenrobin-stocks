@@ -11,16 +11,13 @@ import pytest
 
 from greenrobin_stocks._request import attempt, errors
 from greenrobin_stocks._request.redaction import redacted_url
+from tests.docs_build import WITHOUT_DOCS
 
 ROOT = Path(__file__).parents[2]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "logging.md"
 
-# Skips as tests/docs_build.py does, which says why it is keyed to conf.py.
-pytestmark = [
-    pytest.mark.unit,
-    pytest.mark.skipif(not (DOCS / "conf.py").is_file(), reason="the sdist ships no docs/"),
-]
+pytestmark = [pytest.mark.unit, pytest.mark.skipif(WITHOUT_DOCS, reason="the sdist ships no docs/")]
 
 SECTIONS = (
     "Configuring logging",
@@ -67,7 +64,7 @@ def section(text: str, title: str) -> str:
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
 )
-def test_the_site_builds_with_the_page_linked_from_the_index(site_html: Path):
+def test_the_built_site_links_the_page_from_the_index(site_html: Path):
     assert site_html.joinpath("logging.html").is_file()
     assert 'href="logging.html"' in site_html.joinpath("index.html").read_text(encoding="utf-8")
 
