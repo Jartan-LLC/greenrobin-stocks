@@ -32,7 +32,7 @@ NO_OPTIONS_LEVEL: Final = "no options level"
 """What the account line shows for a gate account whose record gives no options level."""
 TRANSFERS_PREFIX: Final = "today's $1 transfers: "
 INTERNAL_TO_PREFIX: Final = "$1 internal transfer to: "
-BANK_DEFAULT_PREFIX: Final = "$1 bank transfers also in: "
+BANK_DEFAULT_PREFIX: Final = "$1 bank transfers in: "
 
 _DOLLAR: Final = Decimal(1)
 _UNKNOWN: Final = "unknown"
@@ -58,7 +58,7 @@ class Confirmation:
         internal_to: The internal transfer line's text after its prefix, or ``None`` for no
             line.
         bank_default: The line's text, after its prefix, naming the default account the $1
-            bank transfers also move money in, or ``None`` for no line.
+            bank transfers move money in, or ``None`` for no line.
     """
 
     account: GateAccount

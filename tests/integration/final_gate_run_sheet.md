@@ -138,7 +138,7 @@ section reads: always
 <role>: <instrument> (<why it is traded>)
 left out by --only: <sections>
 $1 internal transfer to: A<n> (<why that account>)
-$1 bank transfers also in: A<n> (the listing's default); which account the money moves through isn't verified
+$1 bank transfers in: A<n> (the listing's default); which account the money moves through isn't verified
 today's $1 transfers: <direction> <state>, internal <state>, A<n> to A<n>, ...
 type approve to go on; anything else stops the run with nothing sent
 ----- end of confirmation screen -----
@@ -159,11 +159,12 @@ marks `is_default`, when that account isn't the gate account, is of type
 (the library refuses such a sender), `no single default account`, `the default account is the
 gate account`, `the default account isn't individual` or `the default account is deactivated`.
 
-When the gate account isn't the default, `$1 bank transfers also in:` names the default
-account, which the deposit and the withdrawal move money in, by its listing label; it reads
+When the transfers section runs, `$1 bank transfers in:` names the default account, which the
+deposit and the withdrawal move money in: `the gate account (the listing's default)` when the
+gate account is the default, else the default's listing label. It reads
 `none (no single default account)` when Robinhood marks no single default, or
-`none (default account has no number)`. Either way it ends by saying which account the money
-moves through isn't verified.
+`none (default account has no number)`. Whatever it names, it ends by saying which account the
+money moves through isn't verified.
 
 The transfers line lists the day's $1 bank transfers by direction and state, then its $1
 internal transfers by state and the two accounts' labels (`unlisted` for an account the listing

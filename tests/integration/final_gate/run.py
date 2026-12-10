@@ -721,10 +721,10 @@ class _Run:
         found = self._read.second
         return f"none ({found.reason})" if isinstance(found, TransferSkip) else found.described
 
-    def _bank_default_shown(self) -> str | None:
+    def _bank_default_shown(self) -> str:
         found = self._read.bank
         if found is None:
-            return None
+            return f"the gate account ({DEFAULT_ACCOUNT}); {ROUTING_UNVERIFIED}"
         if isinstance(found, TransferSkip):
             return f"none ({found.reason}); {ROUTING_UNVERIFIED}"
         return f"{found.label} ({DEFAULT_ACCOUNT}); {ROUTING_UNVERIFIED}"
