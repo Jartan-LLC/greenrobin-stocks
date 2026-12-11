@@ -10,7 +10,8 @@ pytest's own report. This file adds no option and no hook spec; run configuratio
 from ``-p`` plugins (``tests.integration.live_run``).
 
 The final gate's part is the two fixtures of its offline tests, ``final_gate_setup`` and
-``final_gate_scenario``, imported from ``final_gate_offline`` so pytest finds them.
+``final_gate_scenario``, imported from ``final_gate_offline`` so pytest finds them, and the
+``replacements`` fixture of its safeguard mutation suite, imported from ``final_gate_reach``.
 """
 
 from collections.abc import Generator, Iterator
@@ -26,6 +27,9 @@ from tests.integration.final_gate_offline import (
 )
 from tests.integration.final_gate_offline import (
     final_gate_setup as final_gate_setup,  # noqa: PLC0414 -- a fixture, re-exported
+)
+from tests.integration.final_gate_reach import (
+    replacements as replacements,  # noqa: PLC0414 -- a fixture, re-exported
 )
 from tests.integration.live_login import SETUP_MESSAGE, SessionStop
 from tests.integration.live_run import CaseRunner, RunConfig
