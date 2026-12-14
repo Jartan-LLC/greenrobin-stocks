@@ -144,7 +144,8 @@ class Client(
             timeout: The client's request timeout, in seconds.{timeout_doc}
             max_retries: The client's retry limit.{max_retries_doc}
             session_path: The directory the session file is kept in.
-            session_name: A suffix added to the session file's name.
+            session_name: A suffix added to the session file's name, holding no ``/`` and
+                no ``..``.
             store_session: Whether the session is stored in that file.
             expires_in: The token lifetime asked for, in seconds.
             scope: The token scope asked for.
@@ -155,8 +156,8 @@ class Client(
                 ``max_retries`` or a session setting has a type it doesn't accept; the
                 message names it.
             ValueError: ``timeout`` or ``max_retries`` is outside the range its entry above
-                states, or a session setting outside the range the class docstring states;
-                the message names it.
+                states, a session setting outside the range the class docstring states, or
+                ``session_name`` holds ``/`` or ``..``; the message names it.
             RuntimeError: ``session_path`` names no directory and there is no home directory.
         """
         self._state = new_sync_state(http_client)
@@ -237,7 +238,8 @@ class AsyncClient(
             timeout: The client's request timeout, in seconds.{timeout_doc}
             max_retries: The client's retry limit.{max_retries_doc}
             session_path: The directory the session file is kept in.
-            session_name: A suffix added to the session file's name.
+            session_name: A suffix added to the session file's name, holding no ``/`` and
+                no ``..``.
             store_session: Whether the session is stored in that file.
             expires_in: The token lifetime asked for, in seconds.
             scope: The token scope asked for.
@@ -248,8 +250,8 @@ class AsyncClient(
                 ``max_retries`` or a session setting has a type it doesn't accept; the
                 message names it.
             ValueError: ``timeout`` or ``max_retries`` is outside the range its entry above
-                states, or a session setting outside the range the class docstring states;
-                the message names it.
+                states, a session setting outside the range the class docstring states, or
+                ``session_name`` holds ``/`` or ``..``; the message names it.
             RuntimeError: ``session_path`` names no directory and there is no home directory.
         """
         # An own httpx2.AsyncClient has opened no connection yet, so a failing hook leaves

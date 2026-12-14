@@ -18,7 +18,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._crypto_trading_api import order_calls
+from greenrobin_stocks._crypto_trading_api import order_placement
 from greenrobin_stocks._crypto_trading_api.reads import TRADING_PAIRS_PATH
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
@@ -178,7 +178,7 @@ def keyed(client: Client) -> Client:
 
 def fix_client_order_id(monkeypatch: pytest.MonkeyPatch, value: str = CLIENT_ORDER_ID) -> None:
     """Make every placement's client order id ``value``."""
-    monkeypatch.setattr(order_calls, "new_client_order_id", lambda: value)
+    monkeypatch.setattr(order_placement, "new_client_order_id", lambda: value)
 
 
 def compact(body: object) -> bytes:

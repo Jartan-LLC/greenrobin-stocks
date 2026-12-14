@@ -30,7 +30,11 @@ from greenrobin_stocks import (
     RetryLaterError,
 )
 from greenrobin_stocks._sessions import CLIENT_DOC
-from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS, RENEW_MARGIN_SECONDS
+from greenrobin_stocks._sessions.renewal import (
+    KEEP_ALIVE_RETRY_SECONDS,
+    MAX_RENEWAL_HOLD_SECONDS,
+    RENEW_MARGIN_SECONDS,
+)
 from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
 from tests.conftest import HttpMock, sent
 from tests.convention import assert_follows_convention
@@ -799,8 +803,8 @@ def assert_held_call_raises_retry_later(
     return excinfo.value
 
 
-# A Retry-After too large for a float holds the session hook's renewals of the pair for good,
-# until the public refresh or a login sends the refresh
+# A Retry-After too large for a float holds the session hook's renewals of the pair for the
+# cap, unless the public refresh or a login sends the refresh first
 
 
 @pytest.mark.parametrize("escape", ["refresh_token", "login"])
@@ -811,9 +815,10 @@ def test_a_huge_retry_after_holds_the_hook_s_renewals_until_refresh_token_or_log
     session_file: Path,
     escape: str,
 ) -> None:
-    # GIVEN a session past the age whose refresh is answered 429 asking for a wait that reads
-    # as infinite
-    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    # GIVEN a session past the age, its token 30 seconds outside renewal's margin, whose
+    # refresh is answered 429 asking for a wait that reads as infinite
+    lifetime = AGE + 1 + RENEW_MARGIN_SECONDS + 30
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now(), lifetime))
     harness_run.clock.sleep(AGE + 1)
     http.post(TOKEN_URL, status=429, headers={"Retry-After": "9" * 400}, json=REFUSED)
     answer_sample(http)
@@ -821,13 +826,13 @@ def test_a_huge_retry_after_holds_the_hook_s_renewals_until_refresh_token_or_log
     assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
 
     # WHEN a call is made just outside renewal's margin of expiry, THEN it sends no refresh
-    harness_run.clock.sleep(EXPIRES_IN - RENEW_MARGIN_SECONDS - (AGE + 1) - 1)
+    harness_run.clock.sleep(29)
     assert_held_call_sends_no_refresh(logged_out_client, http)
 
-    # AND a call within the margin raises retry-later, sending nothing
+    # AND a call within the margin raises retry-later, sending nothing, for the rest of the cap
     harness_run.clock.sleep(1)
     error = assert_held_call_raises_retry_later(logged_out_client, http)
-    assert error.retry_after == float("inf")
+    assert error.retry_after == MAX_RENEWAL_HOLD_SECONDS - 30
 
     # AND the public refresh, or a login whose stored check is refused, sends the refresh
     http.reset()

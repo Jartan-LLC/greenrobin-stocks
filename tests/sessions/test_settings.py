@@ -14,7 +14,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import _sessions
 from greenrobin_stocks._core import LockEffect
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import locking
 from greenrobin_stocks._sessions.renewal import RENEW_MARGIN_SECONDS
 from greenrobin_stocks._sessions.settings import SessionSettings
 from greenrobin_stocks._sessions.state import SessionState
@@ -76,6 +76,7 @@ def test_no_session_path_means_tokens_under_the_home_directory(
         store_session=True,
         expires_in=86400,
         scope="internal",
+        keep_alive_age=86400.0,
     )
 
 
@@ -170,7 +171,7 @@ def test_keep_alive_age_is_kept_as_validated(cls: ClientClass, age: object, kept
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_locked_takes_the_named_lock_of_its_file(cls: ClientClass, tmp_path: Path):
     settings = built(cls, session_path=tmp_path).settings
-    routine = store.locked(settings.session_file)
+    routine = locking.locked(settings.session_file)
 
     next(routine)  # the directory step; skipped, not performed
     effect = routine.send(None)

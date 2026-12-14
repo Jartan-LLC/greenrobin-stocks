@@ -27,8 +27,9 @@ from greenrobin_stocks._accounts import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.time_input import check_instant
-from greenrobin_stocks._request import JSONValue, paginate, request
-from greenrobin_stocks._request.entries import Answer, reply_record
+from greenrobin_stocks._orders.reads import order_of_read
+from greenrobin_stocks._request import JSONValue, paginate
+from greenrobin_stocks._request.entries import Answer, exchange, reply_record
 from greenrobin_stocks._stock_orders._history.models import StockOrder
 
 ORDERS_URL: Final = "https://api.robinhood.com/orders/"
@@ -86,8 +87,7 @@ def read_stock_orders(
 ) -> Routine[list[StockOrder]]:
     """Check the arguments, then read the accounts' orders with ``list_stock_orders``.
 
-    Both arguments are checked before the first request, the account listing's included, so
-    a refused one sends nothing.
+    Both arguments are checked before the first request, the account listing's included.
 
     Args:
         state: The client's state.
@@ -101,12 +101,11 @@ def read_stock_orders(
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``, or ``start_date``
-            is a naive ``datetime`` or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing
-            is sent.
+            is a naive ``datetime`` or isn't a ``datetime``, ``datetime.date`` or ``str``.
         ValueError: A number isn't ASCII letters and digits, the sequence is empty, or
             ``start_date`` is an empty or blank string or a ``datetime`` outside the years 1 to 9999
-            in UTC, and nothing is sent; or a number isn't one of the listed accounts, or matches
-            two of them only when letter case is ignored.
+            in UTC; or a number isn't one of the listed accounts, or matches two of them only when
+            letter case is ignored.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several
             and marks none or several as the default.
         RequestFailedError: A request failed.
@@ -256,8 +255,10 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
             letter, a digit or ``-``.
         RequestFailedError: A request failed.
         RequestRefusedError: No order has that id (a 404).
+        UnexpectedResponseError: Robinhood answered with an object that has no order id.
         UnreadableFieldError: The order holds a field the model can't read.
     """
     checked = check_order_id(order_id)
-    value = yield from request(state, "GET", f"{ORDERS_URL}{checked}/")
-    return build_stock_order(value)
+    url = f"{ORDERS_URL}{checked}/"
+    answer = yield from exchange(state, "GET", url, params=None, json=None, data=None)
+    return order_of_read(answer, build_stock_order, url=url)

@@ -10,46 +10,44 @@ it is kept. A call thus sends at most one refresh on a clock that doesn't step b
 calls ``renew`` at most twice.
 
 The routine reads the current session and the clock without a lock, as the session hook
-does; ``renew`` takes the locks, sends the refresh and saves.
+does; ``renew`` takes the locks, sends the refresh and saves, and ``renew_then_again`` applies
+the issue-time rule to the session the first renewal leaves.
 """
 
 from typing import Final
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._sessions.errors import FullLoginRequiredError
-from greenrobin_stocks._sessions.renewal import renew
-from greenrobin_stocks._sessions.state import SessionState
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.renewal import renew_then_again
+from greenrobin_stocks._sessions.state import SessionState, Trigger
 
-TRIGGER: Final = "refresh_token"
+TRIGGER: Final = Trigger.REFRESH_TOKEN
 
 
 def refresh_session(state: ClientState) -> Routine[None]:
     """Renew the client's session once, keeping a pair another sharer renewed meanwhile.
 
+    It raises what ``renew`` raises; ``renew``'s ``Raises:`` section is the list. Its own
+    case is below.
+
     Args:
         state: The client's state.
 
     Raises:
-        FullLoginRequiredError: The client holds no session, or it can't be renewed.
-        SessionUsernameMismatchError: The session file holds a pair not recorded for the
-            session's username; nothing was sent, nothing changed.
-        RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
-        RequestFailedError: The refresh's connection was never made, so nothing was sent;
-            nothing changed.
-        OSError: With ``store_session`` on, the session file, its lock file or their directory
-            can't be read, created or locked; nothing was sent, nothing changed.
+        FullLoginRequiredError: The client holds no session, at the start or once renewed,
+            when a logout ended it meanwhile.
     """
     sessions = state.get(SessionState)
     started = state.clock.now()
     first = sessions.current
     if first is None:
         raise FullLoginRequiredError()
-    yield from renew(state, first.record, TRIGGER)
-    after = sessions.current
+
+    def issued_before_the_start(record: SessionRecord) -> bool:
+        return record.issued_at is None or record.issued_at < started
+
+    outcome = yield from renew_then_again(state, first.record, TRIGGER, issued_before_the_start)
     # A concurrent logout cleared the session during the renewal: no pair is left to renew.
-    if after is None:
+    if outcome.session is None:
         raise FullLoginRequiredError()
-    issued_at = after.record.issued_at
-    if issued_at is not None and issued_at >= started:
-        return
-    yield from renew(state, after.record, TRIGGER)

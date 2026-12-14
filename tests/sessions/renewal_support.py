@@ -24,10 +24,15 @@ from greenrobin_stocks import (
     RequestFailedError,
     RequestTimeoutError,
 )
-from greenrobin_stocks._core import requires_login, set_clock
+from greenrobin_stocks._core import ClientState, requires_login, set_clock
 from greenrobin_stocks._request import JSONValue, request
 from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions.state import (
+    OutcomeKind,
+    RenewalOutcome,
+    SessionRecord,
+    SessionState,
+)
 from tests.conftest import Call, sent
 from tests.harness import FakeClock
 from tests.sessions.support import (
@@ -150,3 +155,11 @@ def refresh_posts(calls: list[Call]) -> list[dict[str, Any]]:
     """The JSON bodies of every refresh grant among the mock's recorded calls, in order."""
     bodies = [sent(call)[2] for call in calls if str(call.request.url) == wire.TOKEN_URL]
     return [body for body in bodies if body.get("grant_type") == "refresh_token"]
+
+
+def outcome_left(state: ClientState, stale: SessionRecord) -> RenewalOutcome:
+    """The outcome ``renew`` returns for the session a step left; callers read its session."""
+    session = state.get(SessionState).current
+    moved = session is not None and not session.record.same_pair(stale)
+    kind = OutcomeKind.ADOPTED if moved else OutcomeKind.SUPERSEDED
+    return RenewalOutcome(kind, session)

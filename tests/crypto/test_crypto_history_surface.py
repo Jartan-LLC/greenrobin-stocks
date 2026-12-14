@@ -157,7 +157,7 @@ def doc_of(mixin: type, name: str) -> str:
 RAISED: dict[str, set[type[BaseException]]] = {
     "get_all_crypto_orders": {UnexpectedResponseError, MultipleProductAccountsError},
     "get_all_open_crypto_orders": {UnexpectedResponseError, MultipleProductAccountsError},
-    "get_crypto_order_info": {TypeError, ValueError, RequestRefusedError},
+    "get_crypto_order_info": {TypeError, ValueError, RequestRefusedError, UnexpectedResponseError},
     "cancel_crypto_order": {TypeError, ValueError},
     "cancel_all_crypto_orders": {
         CancelAllError,

@@ -17,7 +17,12 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._sessions import renewal
-from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
+from greenrobin_stocks._sessions.state import (
+    RenewalOutcome,
+    Session,
+    SessionRecord,
+    SessionState,
+)
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.sessions import renewal_support, support
@@ -123,7 +128,9 @@ class RenewStub:
         self.error = RuntimeError("synthetic: renew failed")
         self.calls: list[tuple[SessionRecord, str]] = []
 
-    def __call__(self, state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
+    def __call__(
+        self, state: ClientState, stale: SessionRecord, trigger: str
+    ) -> Routine[RenewalOutcome]:
         yield from ()
         self.calls.append((stale, trigger))
         if self.fail_at == len(self.calls):
@@ -131,6 +138,7 @@ class RenewStub:
         # A call past the case's steps leaves the session as it is, for the case to count.
         if len(self.calls) <= len(self.steps):
             self.steps[len(self.calls) - 1](state)
+        return renewal_support.outcome_left(state, stale)
 
 
 def install(monkeypatch: pytest.MonkeyPatch, stub: RenewStub) -> None:

@@ -19,9 +19,9 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
 4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
 5. ``stale`` is held off (``SessionState.renewal_hold``) after a refresh of it that left the
    pair (step 6 sets the hold), until the hold's time passes or the client's pair changes.
-   A hold set by a 429 or 503 holds off each trigger in ``HELD_TRIGGERS``, the session
-   hook's renewals; one set by a connection failure, only the keep-alive. A held
-   keep-alive has nothing to do; the others raise ``RetryLaterError`` for the refresh,
+   A hold set by a 429 or 503 holds off each of the session hook's renewals (the keep-alive,
+   before the request and after a 401); one set by a connection failure, only the keep-alive.
+   A held keep-alive has nothing to do; the others raise ``RetryLaterError`` for the refresh,
    nothing sent, ``status`` and ``body`` ``None`` and ``retry_after`` the time left.
    ``login`` and ``refresh_token`` are the caller asking for a refresh, so they are never
    held off: they send it, and the pair it brings ends the hold.
@@ -32,9 +32,10 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
    the connection was made raises the request path's exception (``unsent``), each with the
    session unchanged. Before the lock is released, so that the callers waiting for it see
    the hold, a 429 or 503 holds ``stale`` off, whichever trigger sent the refresh, and so
-   does a connection failure of the keep-alive's refresh, for ``KEEP_ALIVE_RETRY_SECONDS``
-   or a longer ``retry_after`` of the ``RetryLaterError``. Any other failure, or an answer
-   without a new pair, marks ``stale`` dead and raises ``FullLoginRequiredError``.
+   does a connection failure of the keep-alive's refresh, for the ``retry_after`` of the
+   ``RetryLaterError``, at least ``KEEP_ALIVE_RETRY_SECONDS`` and at most
+   ``MAX_RENEWAL_HOLD_SECONDS``. Any other failure, or an answer without a new pair, marks
+   ``stale`` dead and raises ``FullLoginRequiredError``.
 
 A pair marked dead stays the current one: the client stays logged in and its header and file
 are left as they are, so each later renewal of it raises without sending, until a login
@@ -51,6 +52,11 @@ re-entrant. It is sent without the session's ``Authorization``: a refresh grant 
 and one carrying a bearer Robinhood had just answered 401 failed live on 2026-12-01, where the
 same refresh token sent with none was accepted.
 
+``renew`` returns what it did (``RenewalOutcome``) with the session it left current, read under
+the lock, so a caller decides from the value rather than reading the session again.
+``renew_then_again`` is the one place a caller renews a second time: the keep-alive and the
+public refresh each pass their rule for the pair the first renewal left.
+
 The session hook's two calls are ``before_request``, which renews a session that is stale, as
 its docstring defines it, or due for the keep-alive; and ``after_unauthorized``, which renews
 once when a request carrying the current pair is answered 401. Each reads the current session
@@ -63,8 +69,8 @@ None quotes a token or the file's content.
 """
 
 import logging
-from dataclasses import replace
-from typing import Final, cast
+from collections.abc import Callable
+from typing import Final, assert_never
 
 import httpx2
 
@@ -77,23 +83,25 @@ from greenrobin_stocks._request import (
 )
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.errors import (
-    FullLoginRequiredError,
-    SessionUsernameMismatchError,
-)
+from greenrobin_stocks._sessions.errors import FullLoginRequiredError
 from greenrobin_stocks._sessions.keepalive import keep_alive_due
+from greenrobin_stocks._sessions.locking import HeldFile, locked
+from greenrobin_stocks._sessions.record import SessionRecord, TokenAnswer
 from greenrobin_stocks._sessions.state import (
     AUTHORIZATION,
+    ConnectionFailed,
+    HoldKind,
+    OutcomeKind,
     RenewalHold,
+    RenewalOutcome,
     Session,
-    SessionRecord,
     SessionState,
-    lifetime,
-    may_use,
+    StatusAnswered,
+    Trigger,
     replace_current,
-    text,
+    require_may_use,
 )
-from greenrobin_stocks._sessions.store import failure_reason, load, locked, save
+from greenrobin_stocks._sessions.store import load, save, save_failure
 
 logger = logging.getLogger(__name__)
 
@@ -103,16 +111,9 @@ RENEW_MARGIN_SECONDS: Final = 60
 # keep-alive age of hours, yet a client calling in a loop then sends the failing endpoint one
 # refresh a minute rather than one before every call.
 KEEP_ALIVE_RETRY_SECONDS: Final = 60
-# The triggers that name a renewal in the records; ``refresh.TRIGGER`` names the public
-# refresh's. Only those in ``HELD_TRIGGERS`` are held off.
-LOGIN_TRIGGER: Final = "login"
-KEEP_ALIVE_TRIGGER: Final = "keep_alive"
-BEFORE_REQUEST_TRIGGER: Final = "before_request"
-AFTER_UNAUTHORIZED_TRIGGER: Final = "after_unauthorized"
-# The triggers a hold can hold off, as step 5 of the module docstring says.
-HELD_TRIGGERS: Final = frozenset(
-    {KEEP_ALIVE_TRIGGER, BEFORE_REQUEST_TRIGGER, AFTER_UNAUTHORIZED_TRIGGER}
-)
+# The most a pair is held off, whatever ``Retry-After`` asks: a client isn't stopped from
+# renewing for hours by one answer, as ``MAX_RETRY_WAIT`` bounds the retry waits of a GET.
+MAX_RENEWAL_HOLD_SECONDS: Final = 900
 
 ROTATED: Final = "The session was renewed (%s): Robinhood rotated the pair"
 ADOPTED: Final = "The session was renewed (%s) from the pair another sharer saved in %s"
@@ -140,43 +141,38 @@ def before_request(state: ClientState) -> Routine[None]:
     the wait, and the pair is held off (steps 5 and 6 of the module docstring). If the session
     is stale by then, the failure is raised instead.
 
+    It raises what ``renew`` raises; ``renew``'s ``Raises:`` section is the list. Apart from
+    that, a keep-alive renewal's ``RetryLaterError``, or its ``RequestFailedError`` for a
+    connection never made, is raised only when the session is stale by then; its ``OSError``
+    is raised though the access token still works.
+
     Args:
         state: The state of the client whose request it is.
-
-    Raises:
-        FullLoginRequiredError: The session can't be renewed.
-        SessionUsernameMismatchError: The session file holds a pair not recorded for the
-            session's username; nothing was sent, nothing changed.
-        RetryLaterError: The session is stale, and Robinhood answered its refresh 429 or 503
-            or its renewal was held off; nothing changed.
-        RequestFailedError: The refresh's connection was never made, so nothing was sent, and
-            the session is stale; nothing changed.
-        OSError: With ``store_session`` on, the session file, its lock file or their directory
-            can't be read, created or locked, for a keep-alive renewal too, whose access token
-            still works; nothing was sent, nothing changed.
     """
     sessions = state.get(SessionState)
     current = sessions.current
     if current is None:
         return
     if _stale(state, current):
-        yield from renew(state, current.record, BEFORE_REQUEST_TRIGGER)
+        yield from renew(state, current.record, Trigger.BEFORE_REQUEST)
         return
     now = state.clock.now()
     if not _keep_alive_wanted(sessions, current.record, now):
         return
     try:
-        yield from renew(state, current.record, KEEP_ALIVE_TRIGGER)
-        adopted = sessions.current
-        if adopted is not None and _keep_alive_wanted(sessions, adopted.record, now):
-            yield from renew(state, adopted.record, KEEP_ALIVE_TRIGGER)
+        yield from renew_then_again(
+            state,
+            current.record,
+            Trigger.KEEP_ALIVE,
+            lambda record: _keep_alive_wanted(sessions, record, now),
+        )
     except RequestFailedError as error:
         kept = _pair_kept(error)
         # Judged again now: the failed renewal took time, and may have adopted another pair.
         latest = sessions.current
         if kept is None or latest is None or _stale(state, latest):
             raise
-        logger.warning(KEEP_ALIVE_FAILED, *kept)
+        logger.warning(KEEP_ALIVE_FAILED, _failure_text(kept[0]), kept[1])
 
 
 def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[None]:
@@ -186,61 +182,80 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
     with an older pair, which the client has already moved on from: nothing to renew, and the
     resend carries the current one.
 
+    It raises what ``renew`` raises; ``renew``'s ``Raises:`` section is the list. What the
+    renewal did needs no decision here: the request path's resend carries the client's current
+    ``Authorization`` whatever it is.
+
     Args:
         state: The state of the client whose request it is.
         refused: The request that was answered 401, with the ``Authorization`` it was sent with.
-
-    Raises:
-        FullLoginRequiredError: The session can't be renewed.
-        SessionUsernameMismatchError: The session file holds a pair not recorded for the
-            session's username; nothing was sent, nothing changed.
-        RetryLaterError: Robinhood answered the refresh 429 or 503, or the renewal was held
-            off; nothing changed.
-        RequestFailedError: The refresh's connection was never made, so nothing was sent;
-            nothing changed.
-        OSError: With ``store_session`` on, the session file, its lock file or their directory
-            can't be read, created or locked; nothing was sent, nothing changed.
     """
     current = state.get(SessionState).current
     if current is not None and refused.headers.get(AUTHORIZATION) == current.record.authorization():
-        yield from renew(state, current.record, AFTER_UNAUTHORIZED_TRIGGER)
+        yield from renew(state, current.record, Trigger.AFTER_UNAUTHORIZED)
 
 
 def _keep_alive_wanted(sessions: SessionState, record: SessionRecord, now: float) -> bool:
-    held = _held(sessions, record, now, KEEP_ALIVE_TRIGGER)
+    held = _held(sessions, record, now, Trigger.KEEP_ALIVE)
     return held is None and keep_alive_due(record, sessions.keep_alive_age, now)
 
 
 def _held(
-    sessions: SessionState, record: SessionRecord, now: float, trigger: str
+    sessions: SessionState, record: SessionRecord, now: float, trigger: Trigger
 ) -> RenewalHold | None:
     """The hold on ``trigger``'s renewal of ``record`` at ``now``, or ``None``."""
     hold = sessions.renewal_hold
-    if trigger not in HELD_TRIGGERS or hold is None:
+    if hold is None or not hold.pair.same_pair(record) or now >= hold.until:
         return None
-    if not hold.pair.same_pair(record) or now >= hold.until:
-        return None
-    if hold.status is None and trigger != KEEP_ALIVE_TRIGGER:
-        return None
-    return hold
+    return hold if _holds_off(hold.kind, trigger) else None
 
 
-def _pair_kept(error: RequestFailedError) -> tuple[str, float] | None:
+def _holds_off(kind: HoldKind, trigger: Trigger) -> bool:
+    """Whether a hold of ``kind`` holds off ``trigger``'s renewal, as step 5 says."""
+    match trigger:
+        case Trigger.LOGIN | Trigger.REFRESH_TOKEN:
+            return False
+        case Trigger.KEEP_ALIVE:
+            return True
+        case Trigger.BEFORE_REQUEST | Trigger.AFTER_UNAUTHORIZED:
+            match kind:
+                case StatusAnswered():
+                    return True
+                case ConnectionFailed():
+                    return False
+                case _:
+                    assert_never(kind)
+        case _:
+            assert_never(trigger)
+
+
+def _failure_text(kind: HoldKind) -> str:
+    """How the refresh failed, for the records."""
+    match kind:
+        case StatusAnswered(status=status):
+            return f"status {status}"
+        case ConnectionFailed():
+            return "connection failure"
+        case _:
+            assert_never(kind)
+
+
+def _pair_kept(error: RequestFailedError) -> tuple[HoldKind, float] | None:
     """For a refresh failure that left the pair as it was, its kind and the pair's hold.
 
     Returns:
-        The kind, for the record, and the seconds to hold the pair off, never less than
-        ``KEEP_ALIVE_RETRY_SECONDS``; ``None`` for any other failure.
+        The kind and the seconds to hold the pair off, at least ``KEEP_ALIVE_RETRY_SECONDS``
+        and at most ``MAX_RENEWAL_HOLD_SECONDS``; ``None`` for any other failure.
     """
     # A 502 or 504 counts as any other failure, unlike a 429 or 503: a gateway answers it after
     # forwarding the refresh, which may have reached Robinhood and rotated the pair.
-    if isinstance(error, RetryLaterError):
+    if isinstance(error, RetryLaterError) and error.status is not None:
         # A Retry-After of 0, or a date already past, would let the next call send the refresh
         # again.
         wait = max(error.retry_after or 0.0, KEEP_ALIVE_RETRY_SECONDS)
-        return f"status {error.status}", wait
+        return StatusAnswered(error.status), min(wait, MAX_RENEWAL_HOLD_SECONDS)
     if unsent(error):
-        return "connection failure", KEEP_ALIVE_RETRY_SECONDS
+        return ConnectionFailed(), KEEP_ALIVE_RETRY_SECONDS
     return None
 
 
@@ -253,19 +268,23 @@ def _stale(state: ClientState, current: Session) -> bool:
     return state.clock.now() >= record.issued_at + record.expires_in - RENEW_MARGIN_SECONDS
 
 
-def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
+def renew(state: ClientState, stale: SessionRecord, trigger: Trigger) -> Routine[RenewalOutcome]:
     """Renew the client's session, which the caller found stale, once however it is shared.
 
     The caller holds none of the session file's locks, and ``stale`` is the client's current
-    record when the caller read it. On return, the client's current session is the renewed
-    or adopted one, the one another user of the client renewed meanwhile, the one a login or
-    logout left meanwhile, or, for the keep-alive, ``stale`` while it is held off.
+    record when the caller read it.
 
     Args:
         state: The client's state.
         stale: The record the caller found stale.
-        trigger: Who renews, for the records, such as ``LOGIN_TRIGGER``; which triggers are held
-            off is step 5 of the module docstring.
+        trigger: Who renews, for the records; which triggers are held off is step 5 of the
+            module docstring.
+
+    Returns:
+        What it did, with the client's current session then: the renewed one (``ROTATED``),
+        the adopted one (``ADOPTED``), the one another user of the client renewed or a login
+        or logout left meanwhile (``SUPERSEDED``), or, for the keep-alive, ``stale``'s while
+        it is held off (``HELD_OFF``).
 
     Raises:
         FullLoginRequiredError: The session can't be renewed.
@@ -280,32 +299,64 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
     """
     sessions = state.get(SessionState)
     settings = sessions.settings
+    held: HeldFile | None = None
     handle: LockHandle
     if settings.store_session:
-        handle = yield from locked(settings.session_file)
+        handle = held = yield from locked(settings.session_file)
     else:
         handle = yield from lock(sessions.private_lock_name)
     try:
-        yield from _renew_locked(state, stale, trigger)
+        kind = yield from _renew_locked(state, stale, trigger, held)
+        return RenewalOutcome(kind, sessions.current)
     finally:
         handle.release()
 
 
-def _renew_locked(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
+def renew_then_again(
+    state: ClientState,
+    stale: SessionRecord,
+    trigger: Trigger,
+    again: Callable[[SessionRecord], bool],
+) -> Routine[RenewalOutcome]:
+    """Renew ``stale``, then once more the pair it left current, when the caller wants it.
+
+    The pair left current may be one the renewal adopted from the file, or one another user of
+    the client left meanwhile, that is older than the caller wants; ``again`` is the caller's
+    rule for it. A renewal that leaves no session isn't followed by another. Either renewal
+    raises what ``renew`` raises; ``renew``'s ``Raises:`` section is the list.
+
+    Args:
+        state: The client's state.
+        stale: The record the caller found stale.
+        trigger: Who renews, as for ``renew``.
+        again: Given the record the first renewal left current, whether to renew it too.
+
+    Returns:
+        The last renewal's outcome.
+    """
+    outcome = yield from renew(state, stale, trigger)
+    if outcome.session is None or not again(outcome.session.record):
+        return outcome
+    return (yield from renew(state, outcome.session.record, trigger))
+
+
+def _renew_locked(
+    state: ClientState, stale: SessionRecord, trigger: Trigger, held: HeldFile | None
+) -> Routine[OutcomeKind]:
+    """Renew under the locks; ``held`` is the session file's, or ``None`` with storing off."""
     sessions = state.get(SessionState)
     current = sessions.current
     if current is None or not current.record.same_pair(stale):
-        return
+        return OutcomeKind.SUPERSEDED
     settings = sessions.settings
-    if settings.store_session:
-        found = yield from load(settings.session_file)
+    if held is not None:
+        found = yield from load(held)
         if found is not None and _adoptable(found, stale, current.synced):
-            if not may_use(current.record.username, found.username):
-                raise SessionUsernameMismatchError(settings.session_file)
-            adopted = replace(current, record=found, dead=None, synced=found)
-            if replace_current(state, current, adopted):
-                logger.info(ADOPTED, trigger, settings.session_file)
-            return
+            require_may_use(current.record.username, found.username, settings.session_file)
+            if not replace_current(state, current, current.adopted(found)):
+                return OutcomeKind.SUPERSEDED
+            logger.info(ADOPTED, trigger, settings.session_file)
+            return OutcomeKind.ADOPTED
     if current.dead is not None and current.dead.same_pair(stale):
         raise FullLoginRequiredError()
     if stale.refresh_token is None or stale.device_token is None:
@@ -316,56 +367,68 @@ def _renew_locked(state: ClientState, stale: SessionRecord, trigger: str) -> Rou
     if hold is not None:
         # The keep-alive meets a hold here when it passed ``before_request``'s check while
         # another caller's refresh was in flight.
-        if trigger == KEEP_ALIVE_TRIGGER:
-            return
+        if trigger is Trigger.KEEP_ALIVE:
+            return OutcomeKind.HELD_OFF
+        match hold.kind:
+            case StatusAnswered(status=status):
+                detail = f"not sent; the last refresh was answered {status}"
+            case ConnectionFailed():
+                detail = "not sent; the last refresh's connection failed"
+            case _:
+                assert_never(hold.kind)
         raise RetryLaterError(
-            method="POST",
-            url=wire.TOKEN_URL,
-            detail=f"not sent; the last refresh was answered {hold.status}",
-            retry_after=hold.until - now,
+            method="POST", url=wire.TOKEN_URL, detail=detail, retry_after=hold.until - now
         )
     try:
         renewed = yield from _refresh(state, stale, current)
     except RequestFailedError as error:
         _hold_off(state, stale, error, trigger)
         raise
-    yield from _take_refreshed(state, current, renewed, trigger)
+    return (yield from _take_refreshed(state, current, renewed, trigger, held))
 
 
 def _take_refreshed(
-    state: ClientState, current: Session, renewed: SessionRecord, trigger: str
-) -> Routine[None]:
+    state: ClientState,
+    current: Session,
+    renewed: SessionRecord,
+    trigger: Trigger,
+    held: HeldFile | None,
+) -> Routine[OutcomeKind]:
     """Make ``renewed`` current unless a login or logout replaced ``current``.
 
     Called under the lock, after the refresh. With storing on, ``renewed`` is saved either way,
     as the module docstring says.
+
+    Returns:
+        ``ROTATED`` while the rotated session is still the client's, else ``SUPERSEDED``.
     """
-    rotated = replace(current, record=renewed, dead=None)
-    if replace_current(state, current, rotated):
+    rotated = current.rotated(renewed)
+    kept = replace_current(state, current, rotated)
+    if kept:
         logger.info(ROTATED, trigger)
-    settings = state.get(SessionState).settings
-    if not settings.store_session:
-        return
-    try:
-        yield from save(settings.session_file, renewed)
-    except OSError as error:
-        logger.warning(SAVE_FAILED, settings.session_file, failure_reason(error))
-        return
-    replace_current(state, rotated, replace(rotated, synced=renewed))
+    if held is not None:
+        reason = yield from save_failure(save(held, renewed))
+        if reason is not None:
+            logger.warning(SAVE_FAILED, held.path, reason)
+        else:
+            kept = replace_current(state, rotated, rotated.saved())
+    return OutcomeKind.ROTATED if kept else OutcomeKind.SUPERSEDED
 
 
 def _hold_off(
-    state: ClientState, stale: SessionRecord, error: RequestFailedError, trigger: str
+    state: ClientState, stale: SessionRecord, error: RequestFailedError, trigger: Trigger
 ) -> None:
     """Hold ``stale`` off after ``trigger``'s refresh of it failed with ``error``, if it should.
 
     Called under the lock, as step 6 of the module docstring says.
     """
     kept = _pair_kept(error)
-    status = error.status if isinstance(error, RetryLaterError) else None
-    if kept is not None and (trigger == KEEP_ALIVE_TRIGGER or status is not None):
-        hold = RenewalHold(stale, state.clock.now() + kept[1], status)
-        state.get(SessionState).renewal_hold = hold
+    if kept is None:
+        return
+    kind, wait = kept
+    if trigger is Trigger.KEEP_ALIVE or isinstance(kind, StatusAnswered):
+        hold = RenewalHold(stale, state.clock.now() + wait, kind)
+        state.get(SessionState).hold_renewal(hold)
 
 
 def _adoptable(found: SessionRecord, stale: SessionRecord, synced: SessionRecord | None) -> bool:
@@ -373,7 +436,7 @@ def _adoptable(found: SessionRecord, stale: SessionRecord, synced: SessionRecord
 
 
 def _mark_dead(state: ClientState, current: Session, stale: SessionRecord) -> None:
-    replace_current(state, current, replace(current, dead=stale))
+    replace_current(state, current, current.marked_dead(stale))
 
 
 def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Routine[SessionRecord]:
@@ -418,25 +481,20 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
     raise FullLoginRequiredError()
 
 
-# Apart from ``login._token_record`` on purpose; that function's comment says why.
 def _renewed_record(
     answer: JSONValue, stale: SessionRecord, issued_at: float
 ) -> SessionRecord | None:
-    """The record a refresh answer gives, typed as the store reads it; ``None`` without a pair."""
-    if not isinstance(answer, dict):
+    """The record a refresh answer gives, ``stale``'s token type where it names none.
+
+    Returns:
+        The record; ``None`` when the answer lacks either token of the new pair.
+    """
+    fields = TokenAnswer.read(answer)
+    if fields.access_token is None or fields.refresh_token is None:
         return None
-    value = cast("dict[str, JSONValue]", answer)
-    access_token = text(value.get("access_token"))
-    refresh_token = text(value.get("refresh_token"))
-    if access_token is None or refresh_token is None:
-        return None
-    return SessionRecord(
-        token_type=text(value.get("token_type")) or stale.token_type,
-        access_token=access_token,
-        refresh_token=refresh_token,
+    return fields.record(
+        token_type=fields.token_type or stale.token_type,
         device_token=stale.device_token,
         issued_at=issued_at,
-        expires_in=lifetime(value.get("expires_in")),
-        scope=text(value.get("scope")),
         username=stale.username,
     )

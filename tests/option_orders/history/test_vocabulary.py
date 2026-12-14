@@ -26,6 +26,7 @@ from greenrobin_stocks._option_orders._history.cancels import (
     cancel_open_option_orders,
     list_open_option_orders,
 )
+from greenrobin_stocks._orders.cancel_all import CancelAllProgress
 from tests.conftest import HttpMock
 from tests.option_orders.history import fixtures
 from tests.option_orders.history.fixtures import (
@@ -257,7 +258,7 @@ def test_the_cancel_all_routine_reads_the_whole_history_and_cancels_each_open_or
     http.get(OPTION_ORDERS_URL, query=account_query(), json=page(order))
     http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
-    orders = client._run(cancel_open_option_orders(client._state))
+    orders = client._run(cancel_open_option_orders(client._state, progress=CancelAllProgress()))
 
     assert [o.raw for o in orders] == [order]
     assert requests(http) == [

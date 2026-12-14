@@ -18,6 +18,7 @@ from greenrobin_stocks._option_orders._history.vocabulary import (
     list_option_orders,
     read_option_order,
 )
+from greenrobin_stocks._orders.cancel_all import CancelAllProgress, noting_interrupt
 
 
 class SyncMethods(SyncCore):
@@ -89,6 +90,7 @@ class SyncMethods(SyncCore):
                 letter, a digit or ``-``.
             RequestFailedError: A request failed.
             RequestRefusedError: No order has that id (a 404).
+            UnexpectedResponseError: Robinhood answered with an object that has no order id.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_option_order(self._state, order_id))
@@ -182,7 +184,9 @@ class SyncMethods(SyncCore):
         can't be read, is counted in ``uncancelled``, not cancelled: cancel it in the Robinhood app.
 
         Any other exception, such as a session renewal that needs a full login, stops the run at
-        once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
+        once and sends none of the rest. An ``Exception``, a ``KeyboardInterrupt`` or a task
+        cancellation that stops it once a cancel was sent carries a note counting the orders of
+        each outcome. The orders cancelled stay cancelled, and the cancel it
         stopped during may have been accepted: call this again with the same ``account_number``
         to cancel the rest, or read ``get_all_option_orders`` with the same ``account_number`` for
         the orders that still have a ``cancel_url``; its Raises say when that read fails.
@@ -219,7 +223,13 @@ class SyncMethods(SyncCore):
                 which.
             RequestFailedError: The account listing or history read failed; no cancel is sent.
         """
-        return self._run(cancel_open_option_orders(self._state, account_number=account_number))
+        progress = CancelAllProgress()
+        with noting_interrupt(progress):
+            return self._run(
+                cancel_open_option_orders(
+                    self._state, account_number=account_number, progress=progress
+                )
+            )
 
 
 class AsyncMethods(AsyncCore):
@@ -291,6 +301,7 @@ class AsyncMethods(AsyncCore):
                 letter, a digit or ``-``.
             RequestFailedError: A request failed.
             RequestRefusedError: No order has that id (a 404).
+            UnexpectedResponseError: Robinhood answered with an object that has no order id.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_option_order(self._state, order_id))
@@ -384,7 +395,9 @@ class AsyncMethods(AsyncCore):
         can't be read, is counted in ``uncancelled``, not cancelled: cancel it in the Robinhood app.
 
         Any other exception, such as a session renewal that needs a full login, stops the run at
-        once and sends none of the rest. The orders cancelled stay cancelled, and the cancel it
+        once and sends none of the rest. An ``Exception``, a ``KeyboardInterrupt`` or a task
+        cancellation that stops it once a cancel was sent carries a note counting the orders of
+        each outcome. The orders cancelled stay cancelled, and the cancel it
         stopped during may have been accepted: call this again with the same ``account_number``
         to cancel the rest, or read ``get_all_option_orders`` with the same ``account_number`` for
         the orders that still have a ``cancel_url``; its Raises say when that read fails.
@@ -421,6 +434,10 @@ class AsyncMethods(AsyncCore):
                 which.
             RequestFailedError: The account listing or history read failed; no cancel is sent.
         """
-        return await self._run(
-            cancel_open_option_orders(self._state, account_number=account_number)
-        )
+        progress = CancelAllProgress()
+        with noting_interrupt(progress):
+            return await self._run(
+                cancel_open_option_orders(
+                    self._state, account_number=account_number, progress=progress
+                )
+            )

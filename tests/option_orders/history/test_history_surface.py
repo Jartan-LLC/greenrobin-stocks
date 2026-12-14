@@ -448,6 +448,7 @@ def test_get_option_order_infos_raises_section_names_each_error_it_raises(
         ValueError,
         RequestFailedError,
         RequestRefusedError,
+        UnexpectedResponseError,
         UnreadableFieldError,
     }
 

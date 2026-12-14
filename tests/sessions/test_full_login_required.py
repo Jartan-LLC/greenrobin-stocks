@@ -14,7 +14,7 @@ from greenrobin_stocks import AsyncClient, Client, GreenrobinStocksError
 from greenrobin_stocks._sessions import errors
 from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.renewal import renew
-from greenrobin_stocks._sessions.state import SessionState
+from greenrobin_stocks._sessions.state import SessionState, Trigger
 from tests.conftest import HttpMock
 from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import GuardedClient
@@ -71,7 +71,9 @@ def test_both_clients_raise_the_exported_class_with_the_fixed_message(
     assert current is not None
 
     with pytest.raises(greenrobin_stocks.FullLoginRequiredError) as excinfo:
-        support.run_on(logged_out_client, lambda state: renew(state, current.record, "test"))
+        support.run_on(
+            logged_out_client, lambda state: renew(state, current.record, Trigger.REFRESH_TOKEN)
+        )
 
     assert type(excinfo.value) is greenrobin_stocks.FullLoginRequiredError
     assert str(excinfo.value) == _FULL_LOGIN_MESSAGE

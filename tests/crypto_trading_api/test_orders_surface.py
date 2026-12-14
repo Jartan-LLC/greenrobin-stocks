@@ -42,7 +42,7 @@ from greenrobin_stocks import (
     _crypto_trading_api,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
-from greenrobin_stocks._crypto_trading_api import order_calls
+from greenrobin_stocks._crypto_trading_api import order_cancels, order_placement, order_reads
 from greenrobin_stocks._models.base import Model
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -225,12 +225,14 @@ def test_a_client_never_logged_in_reads_and_cancels_with_keys(
 
 
 def test_the_slot_composes_the_order_mixins():
-    for composed, mixin in (
-        (_crypto_trading_api.SyncMethods, order_calls.SyncMethods),
-        (_crypto_trading_api.AsyncMethods, order_calls.AsyncMethods),
+    jobs = (order_placement, order_reads, order_cancels)
+    for composed, mixins in (
+        (_crypto_trading_api.SyncMethods, [job.SyncMethods for job in jobs]),
+        (_crypto_trading_api.AsyncMethods, [job.AsyncMethods for job in jobs]),
     ):
-        assert issubclass(composed, mixin)
         for name in METHODS:
+            (mixin,) = [mixin for mixin in mixins if name in vars(mixin)]
+            assert issubclass(composed, mixin)
             assert getattr(composed, name) is vars(mixin)[name]
 
 
@@ -265,7 +267,17 @@ def test_each_post_send_exception_is_its_kind_and_the_sent_error(
     assert CryptoApiOrderSentError.__annotations__ == {"client_order_id": str}
 
 
-@pytest.mark.parametrize("module", ["order_models", "order_errors", "order_calls"])
+@pytest.mark.parametrize(
+    "module",
+    [
+        "order_models",
+        "order_errors",
+        "order_vocabulary",
+        "order_placement",
+        "order_reads",
+        "order_cancels",
+    ],
+)
 def test_no_module_level_name_of_the_orders_is_a_removed_name(module: str):
     full = f"{_crypto_trading_api.__name__}.{module}"
     namespace = vars(importlib.import_module(full))

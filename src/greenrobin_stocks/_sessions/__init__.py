@@ -15,21 +15,22 @@ the same way in each slot:
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-Other slots that keep a private file of their own write it with ``write_private``, importable
-from here, so every such file follows one rule: ``0600`` after every write, a directory the
-library creates ``0700``, an existing directory's mode kept.
+Other slots that keep a private file of their own write it with ``write_private``, from
+``greenrobin_stocks._core`` (still importable from here), so every such file follows one rule:
+``0600`` after every write, a directory the library creates ``0700``, an existing directory's
+mode kept.
 """
 
 import os
 from typing import TypedDict, Unpack
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, requires_login
+from greenrobin_stocks._core import write_private as write_private
 from greenrobin_stocks._sessions.errors import (
     FullLoginRequiredError,
     SessionUsernameMismatchError,
     VerificationTimeoutError,
 )
-from greenrobin_stocks._sessions.keepalive import check_keep_alive_age
 from greenrobin_stocks._sessions.login import (
     BEARER,
     LoginOptions,
@@ -41,7 +42,6 @@ from greenrobin_stocks._sessions.login import (
 from greenrobin_stocks._sessions.refresh import refresh_session
 from greenrobin_stocks._sessions.settings import resolve_settings
 from greenrobin_stocks._sessions.state import LoginKind, LoginState, SessionState
-from greenrobin_stocks._sessions.store import write_private as write_private
 
 __all__ = [
     "FullLoginRequiredError",
@@ -62,10 +62,11 @@ default, means ``~/.tokens``, read from the home directory when the client is bu
 there is no home directory, building the client raises ``RuntimeError``, so pass
 ``session_path``, even with ``store_session=False``. A relative ``session_path`` is resolved against the working directory once, when the client is
 built, so a later change of directory moves nothing; ``~`` is not expanded. Keep the
-directory writable by you only: the session file found there is used without a check of who
-owns it, so another user who can write there could plant one holding their own tokens.
-``session_name``, a ``str``, is added to the file's name to keep several sessions apart, such
-as one for each account; ``""`` by default.
+directory writable by you only: a session file found there that another user owns is used,
+with only a WARNING, so another user who can write there could plant one holding their own
+tokens. ``session_name``, a ``str``, is added to the file's name to keep several sessions
+apart, such as one for each account; ``""`` by default. One holding ``/`` or ``..`` raises
+``ValueError``, since it would name a file elsewhere.
 
 ``store_session``, a ``bool``, says whether a login stores its session: with ``True``, the
 default, a login uses and writes the session file; with ``False``, the client keeps its
@@ -423,10 +424,8 @@ def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> N
 
     Raises:
         TypeError: A setting has a type it doesn't accept; the message names it.
-        ValueError: A setting is outside the range ``CLIENT_DOC`` states; the message names
-            it.
+        ValueError: A setting is outside the range ``CLIENT_DOC`` states, or ``session_name``
+            holds ``/`` or ``..``; the message names it.
         RuntimeError: ``session_path`` names no directory and there is no home directory.
     """
-    resolved = resolve_settings(settings)
-    keep_alive_age = check_keep_alive_age(settings["keep_alive_age"])
-    state.register(SessionState(settings=resolved, keep_alive_age=keep_alive_age))
+    state.register(SessionState(settings=resolve_settings(settings)))

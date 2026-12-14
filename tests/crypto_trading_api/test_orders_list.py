@@ -20,7 +20,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._crypto_trading_api.order_calls import (
+from greenrobin_stocks._crypto_trading_api.order_reads import (
     _query,  # pyright: ignore[reportPrivateUsage] -- its last branch no public call reaches
 )
 from tests.conftest import HttpMock

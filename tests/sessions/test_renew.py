@@ -28,7 +28,13 @@ from greenrobin_stocks._core import LockHandle, Routine, drivers
 from greenrobin_stocks._core import lock as core_lock
 from greenrobin_stocks._sessions import renewal, store
 from greenrobin_stocks._sessions.renewal import renew
-from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
+from greenrobin_stocks._sessions.state import (
+    RenewalOutcome,
+    Session,
+    SessionRecord,
+    SessionState,
+    Trigger,
+)
 from tests.conftest import HttpMock
 from tests.harness import CLIENT_KINDS, HarnessRun, build_client
 from tests.sessions import renewal_support, support
@@ -97,8 +103,10 @@ def session(client: GuardedClient) -> Session:
     return current
 
 
-def run_renew(client: GuardedClient, stale: SessionRecord, trigger: str = "test") -> None:
-    assert support.run_on(client, lambda state: renew(state, stale, trigger)) is None
+def run_renew(
+    client: GuardedClient, stale: SessionRecord, trigger: Trigger = Trigger.REFRESH_TOKEN
+) -> RenewalOutcome:
+    return support.run_on(client, lambda state: renew(state, stale, trigger))
 
 
 def authorization(client: GuardedClient) -> str | None:
@@ -245,7 +253,7 @@ def test_a_successful_refresh_rotates_the_pair_and_records_the_saved_one_as_sync
 
     # The trigger is any str: the public refresh will pass its own name.
     with caplog.at_level(logging.DEBUG):
-        run_renew(logged_out_client, stale, "refresh_token")
+        run_renew(logged_out_client, stale, Trigger.REFRESH_TOKEN)
 
     renewed = session(logged_out_client)
     assert renewed.record == SessionRecord(

@@ -15,7 +15,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, RetryLaterError
 from greenrobin_stocks._sessions.renewal import renew
-from greenrobin_stocks._sessions.state import SessionState
+from greenrobin_stocks._sessions.state import SessionState, Trigger
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check
 from tests.sessions import renewal_support, support
@@ -129,7 +129,7 @@ def test_a_refresh_answered_429_leaks_nothing(
 def renew_current(client: GuardedClient) -> None:
     current = client._state.get(SessionState).current
     assert current is not None
-    support.run_on(client, lambda state: renew(state, current.record, "test"))
+    support.run_on(client, lambda state: renew(state, current.record, Trigger.REFRESH_TOKEN))
 
 
 @pytest.mark.parametrize("settings", [{"store_session": False}])

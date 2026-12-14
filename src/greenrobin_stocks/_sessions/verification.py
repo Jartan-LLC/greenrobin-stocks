@@ -24,7 +24,7 @@ from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.values import Method
 from greenrobin_stocks._sessions import wire
 from greenrobin_stocks._sessions.errors import VerificationTimeoutError
-from greenrobin_stocks._sessions.state import text
+from greenrobin_stocks._sessions.record import text
 
 logger = logging.getLogger(__name__)
 

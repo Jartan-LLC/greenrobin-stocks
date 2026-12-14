@@ -27,8 +27,8 @@ from greenrobin_stocks import (
     RequestTimeoutError,
 )
 from greenrobin_stocks._request import RequestSettings
-from greenrobin_stocks._sessions import login as login_module
 from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions.hook import SessionHookImpl
 from greenrobin_stocks._sessions.state import SessionRecord, SessionState
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun, build_client
@@ -158,7 +158,7 @@ def test_a_stored_session_logs_in_with_one_check_and_no_approval_or_prompt(
     assert logged_out_client.get_guarded() == {"ok": True}
     assert http.calls[-1].request.headers["Authorization"] == f"Bearer {PLANTED_ACCESS_TOKEN}"
     hook = harness_run.client._state.get(RequestSettings).session_hook
-    assert isinstance(hook, login_module.SessionHookImpl)
+    assert isinstance(hook, SessionHookImpl)
 
 
 # The loaded record is committed unchanged

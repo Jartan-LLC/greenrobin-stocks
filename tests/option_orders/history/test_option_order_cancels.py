@@ -430,6 +430,8 @@ STOPPED_NOTE = (
     " Run cancel_all_option_orders again with the same account_number to cancel the rest,"
     " or read get_all_option_orders with the same account_number for the orders that still"
     " have a cancel_url."
+    " That read raises UnreadableFieldError if any order in the account's history can't be"
+    " read, and running cancel_all_option_orders again still works then."
 )
 
 
@@ -492,9 +494,11 @@ def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http:
     assert raised.value.__notes__ == [STOPPED_NOTE.format(0, 0, 1)]
 
 
-def test_a_keyboard_interrupt_during_a_cancel_stops_the_run_with_no_note(
+def test_a_keyboard_interrupt_raised_inside_the_routine_stops_the_run_with_the_counting_note(
     client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ):
+    # The interrupt is raised inside the routine, before the second cancel is sent, where the
+    # run's handler sees it and lets it pass to the method's guard, which adds the note.
     orders = [open_order(0), open_order(2), open_order(4)]
     ids = [order["id"] for order in orders]
     register_open_orders(http, *orders)
@@ -511,7 +515,7 @@ def test_a_keyboard_interrupt_during_a_cancel_stops_the_run_with_no_note(
     with pytest.raises(KeyboardInterrupt) as raised:
         client.cancel_all_option_orders()
 
-    assert not hasattr(raised.value, "__notes__")
+    assert raised.value.__notes__ == [STOPPED_NOTE.format(1, 0, 1)]
     assert requests(http) == [LISTING_REQUEST, WHOLE_READ, cancel_request(ids[0])]
 
 

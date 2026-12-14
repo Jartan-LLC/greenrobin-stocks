@@ -1,9 +1,10 @@
-"""The session settings but ``keep_alive_age``, validated and resolved when a client is built.
+"""The session settings, validated and resolved when a client is built.
 
 The sessions package's ``CLIENT_DOC`` states the settings and how the session file's path is
 resolved; this module applies those rules.
 """
 
+import math
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,27 +26,29 @@ class SessionSettings:
         store_session: Whether a login stores the session in that file.
         expires_in: The token lifetime asked for at login, in seconds.
         scope: The token scope asked for at login.
+        keep_alive_age: The keep-alive age in seconds, or ``None`` when the keep-alive is off.
     """
 
     session_file: Path
     store_session: bool
     expires_in: int
     scope: str
+    keep_alive_age: float | None
 
 
 def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
-    """Validate the session settings, ``keep_alive_age`` excepted, and resolve the file's path.
+    """Validate the session settings and resolve the file's path.
 
     Args:
-        settings: The constructor's session settings; ``keep_alive_age`` is not read.
+        settings: The constructor's session settings.
 
     Returns:
         The resolved settings.
 
     Raises:
         TypeError: A setting has a type it doesn't accept; the message names it.
-        ValueError: A setting is outside the range ``CLIENT_DOC`` states; the message names
-            it.
+        ValueError: A setting is outside the range ``CLIENT_DOC`` states, or ``session_name``
+            holds ``/`` or ``..``; the message names it.
         RuntimeError: ``session_path`` names no directory and there is no home directory.
     """
     session_file = _directory(settings["session_path"]) / _file_name(settings["session_name"])
@@ -54,6 +57,7 @@ def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
         store_session=_store_session(settings["store_session"]),
         expires_in=_expires_in(settings["expires_in"]),
         scope=_scope(settings["scope"]),
+        keep_alive_age=check_keep_alive_age(settings["keep_alive_age"]),
     )
 
 
@@ -86,6 +90,9 @@ def _directory(value: object) -> Path:
 def _file_name(value: object) -> str:
     if not isinstance(value, str):
         raise _refuse("session_name", "a str", value)
+    if "/" in value or ".." in value:
+        msg = "session_name must hold no '/' and no '..': it is part of the session file's name"
+        raise ValueError(msg)
     return f"robinhood{value}{SESSION_FILE_SUFFIX}"
 
 
@@ -108,3 +115,37 @@ def _scope(value: object) -> str:
     if not isinstance(value, str):
         raise _refuse("scope", "a str", value)
     return value
+
+
+_KEEP_ALIVE_RULE = (
+    "keep_alive_age must be a positive number of seconds, or None to turn the keep-alive off"
+)
+
+
+def check_keep_alive_age(value: object) -> float | None:
+    """Check the ``keep_alive_age`` a constructor was given, as the request timeout is checked.
+
+    Args:
+        value: The setting as the caller passed it.
+
+    Returns:
+        The age in seconds as a ``float``, or ``None`` when the keep-alive is off.
+
+    Raises:
+        TypeError: ``value`` is neither ``None`` nor an ``int`` or ``float`` (a ``bool``
+            counts as neither); the message names the setting and the type.
+        ValueError: ``value`` is zero, negative, NaN or infinite, or an ``int`` too large for
+            a ``float``; the message names the setting.
+    """
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        msg = f"{_KEEP_ALIVE_RULE}, not {type(value).__name__}"
+        raise TypeError(msg)
+    try:
+        seconds = float(value)
+    except OverflowError:
+        raise ValueError(_KEEP_ALIVE_RULE) from None
+    if not 0 < seconds < math.inf:  # NaN fails both comparisons
+        raise ValueError(_KEEP_ALIVE_RULE)
+    return seconds

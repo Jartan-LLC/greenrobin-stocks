@@ -20,7 +20,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, FullLoginRequiredError
 from greenrobin_stocks._core import set_clock
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import locking, store
 from tests.harness import FakeClock, Handler, build_client
 from tests.sessions import support
 from tests.sessions.cross_process import (
@@ -412,7 +412,7 @@ def test_other_tasks_run_while_an_async_refresh_waits_on_a_held_session_file(
         try:
             await client.login()
             clock.waits.clear()
-            held = support.run_on(holder, lambda _: store.locked(session_file))
+            held = support.run_on(holder, lambda _: locking.locked(session_file))
             try:
                 # WHEN the call waits for the file
                 call = asyncio.ensure_future(client.refresh_token())
@@ -436,7 +436,7 @@ def test_other_tasks_run_while_an_async_refresh_waits_on_a_held_session_file(
     # THEN another task ran again and again while the call polled the held lock, and once
     # the file was released the call refreshed and returned None
     assert waiting
-    assert clock.waits == [store.LOCK_RETRY_SECONDS] * len(clock.waits)
+    assert clock.waits == [locking.LOCK_RETRY_SECONDS] * len(clock.waits)
     assert len(clock.waits) >= POLLS_WHILE_HELD
     assert ticks >= POLLS_WHILE_HELD
     assert result is None

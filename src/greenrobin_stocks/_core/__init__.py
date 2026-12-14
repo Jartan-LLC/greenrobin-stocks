@@ -70,6 +70,7 @@ from greenrobin_stocks._core.errors import (
     LoginRequiredError,
     RemovedNameError,
 )
+from greenrobin_stocks._core.files import make_private_dirs, read_private, write_private
 from greenrobin_stocks._core.headers import DEFAULT_HEADERS
 from greenrobin_stocks._core.marker import OMITTED
 from greenrobin_stocks._core.removed import REMOVED_NAMES
@@ -118,9 +119,11 @@ __all__ = [
     "close_connection",
     "closed_over_bound",
     "lock",
+    "make_private_dirs",
     "new_async_state",
     "new_sync_state",
     "open_connection",
+    "read_private",
     "receive_message",
     "requires_login",
     "run_async",
@@ -130,4 +133,5 @@ __all__ = [
     "set_clock",
     "set_logged_in",
     "wait",
+    "write_private",
 ]

@@ -472,7 +472,8 @@ def test_an_exception_that_stops_cancel_all_notes_its_counts_and_no_id(
     assert caught.value.__notes__ == [
         "Cancel-all stopped during a cancel, which may have been accepted."
         " Cancelled: 1. Failed: 1. Not attempted: 2."
-        " Call get_all_open_crypto_orders to see which orders still stand."
+        " Run cancel_all_crypto_orders again to cancel the rest, or read"
+        " get_all_open_crypto_orders for the orders that still stand."
     ]
 
 
@@ -486,13 +487,16 @@ def test_an_exception_on_the_first_cancel_notes_none_cancelled(client: Client, h
     assert caught.value.__notes__ == [
         "Cancel-all stopped during a cancel, which may have been accepted."
         " Cancelled: 0. Failed: 0. Not attempted: 1."
-        " Call get_all_open_crypto_orders to see which orders still stand."
+        " Run cancel_all_crypto_orders again to cancel the rest, or read"
+        " get_all_open_crypto_orders for the orders that still stand."
     ]
 
 
-def test_a_keyboard_interrupt_during_a_cancel_stops_cancel_all_with_no_note(
+def test_a_keyboard_interrupt_raised_inside_the_routine_stops_cancel_all_with_the_counting_note(
     client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ):
+    # Raised inside the routine, before the second cancel is sent, where the run lets it pass
+    # to the method's guard, which adds the note.
     http.get(ORDERS_URL, query={}, json=THREE_OPEN)
     http.post(order_cancel_url(ORDER_ID_A), json={})
     real_send_cancel = history.send_cancel
@@ -507,7 +511,12 @@ def test_a_keyboard_interrupt_during_a_cancel_stops_cancel_all_with_no_note(
     with pytest.raises(KeyboardInterrupt) as caught:
         client.cancel_all_crypto_orders()
 
-    assert not hasattr(caught.value, "__notes__")
+    assert caught.value.__notes__ == [
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 1. Failed: 0. Not attempted: 1."
+        " Run cancel_all_crypto_orders again to cancel the rest, or read"
+        " get_all_open_crypto_orders for the orders that still stand."
+    ]
     assert posts(http) == [order_cancel_url(ORDER_ID_A)]
 
 
@@ -858,7 +867,8 @@ def test_an_exception_that_stops_cancel_all_notes_the_uncancelled_too(
     assert caught.value.__notes__ == [
         "Cancel-all stopped during a cancel, which may have been accepted."
         " Cancelled: 0. Failed: 0. Not attempted: 1."
-        " Call get_all_open_crypto_orders to see which orders still stand."
+        " Run cancel_all_crypto_orders again to cancel the rest, or read"
+        " get_all_open_crypto_orders for the orders that still stand."
         " 1 open order with an id or record that can't be read wasn't cancelled:"
         " cancel it in the Robinhood app."
     ]

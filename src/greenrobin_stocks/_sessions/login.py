@@ -61,8 +61,6 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final
 
-import httpx2
-
 from greenrobin_stocks._core import ClientState, Routine, blocking, lock, set_logged_in, wait
 from greenrobin_stocks._request import (
     NO_SESSION_HOOK,
@@ -74,24 +72,21 @@ from greenrobin_stocks._request import (
 )
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._sessions import renewal, wire
-from greenrobin_stocks._sessions.errors import (
-    FullLoginRequiredError,
-    SessionUsernameMismatchError,
-    VerificationTimeoutError,
-)
+from greenrobin_stocks._sessions.errors import FullLoginRequiredError, VerificationTimeoutError
+from greenrobin_stocks._sessions.hook import SessionHookImpl
+from greenrobin_stocks._sessions.locking import locked
+from greenrobin_stocks._sessions.record import SessionRecord, TokenAnswer, text
 from greenrobin_stocks._sessions.state import (
     LoginKind,
     LoginState,
+    OutcomeKind,
     Session,
-    SessionRecord,
     SessionState,
-    lifetime,
     make_current,
-    may_use,
-    same_username,
-    text,
+    require_may_use,
+    require_no_other_username,
 )
-from greenrobin_stocks._sessions.store import failure_reason, load, locked, save
+from greenrobin_stocks._sessions.store import load, save, save_failure
 from greenrobin_stocks._sessions.verification import run_verification
 
 logger = logging.getLogger(__name__)
@@ -109,6 +104,8 @@ BEARER: Final = "Bearer"
 
 NO_CAPTCHA: Final = "No CAPTCHA token given: Robinhood may refuse the login"
 SAVE_FAILED: Final = "The session could not be saved to %s (%s); the client is logged in"
+# What a stored session's renewal at the refused point did when it renewed it.
+RENEWED: Final = frozenset({OutcomeKind.ROTATED, OutcomeKind.ADOPTED})
 USERNAME_FILE_REPLACED: Final = (
     "login_with_tokens replaced the session file %s, which recorded a username: the clients "
     "logged in with that username and sharing the file raise SessionUsernameMismatchError at "
@@ -143,20 +140,6 @@ class Refusal:
     workflow_status: str | None
 
 
-class SessionHookImpl:
-    """The session hook a login installs: each call is the renewal module's of the same name."""
-
-    def before_request(self, state: ClientState) -> Routine[None]:
-        """Run before each send of a hooked request."""
-        return renewal.before_request(state)
-
-    # ``request`` shadows the imported ``request()``: pyright strict requires the
-    # ``SessionHook`` protocol's parameter name.
-    def after_unauthorized(self, state: ClientState, request: httpx2.Request) -> Routine[None]:
-        """Run once when a hooked request is answered 401."""
-        return renewal.after_unauthorized(state, request)
-
-
 def new_device_token() -> str:
     """Return a new random device token, in the 8-4-4-4-12 hexadecimal layout 3.4.16 used."""
     return str(uuid.UUID(bytes=secrets.token_bytes(16)))
@@ -180,13 +163,16 @@ def login_state(state: ClientState) -> LoginState:
 def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
     """Log the client in: from the stored session, or by a full login.
 
+    A stored session's renewal raises what ``renew`` raises (``renew``'s ``Raises:`` section
+    is the list) but ``FullLoginRequiredError``, which leads to the full login; so a
+    ``RetryLaterError`` for its refresh ends the login with no full login, the file kept. The
+    login's own failures are below.
+
     Args:
         state: The client's state.
         options: The ``login`` call's arguments.
 
     Raises:
-        RetryLaterError: Robinhood answered the stored session's refresh 429 or 503; no full
-            login follows, and the file is kept.
         RequestFailedError: A request failed, as the request path raised it.
         VerificationTimeoutError: A step of the verification ran out of time.
         UnexpectedResponseError: An answer the login can't use.
@@ -215,8 +201,8 @@ def _run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
     try:
         if settings.store_session:
             record = yield from _load_stored(settings.session_file)
-        if record is not None and not may_use(options.username, record.username):
-            raise SessionUsernameMismatchError(settings.session_file)
+        if record is not None:
+            require_may_use(options.username, record.username, settings.session_file)
         if record is None:
             yield from _full_login(
                 state, options, device_token=new_device_token(), recorded_username=None
@@ -232,11 +218,11 @@ def _run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
 
 
 def _load_stored(path: Path) -> Routine[SessionRecord | None]:
-    handle = yield from locked(path)
+    held = yield from locked(path)
     try:
-        return (yield from load(path))
+        return (yield from load(held))
     finally:
-        handle.release()
+        held.release()
 
 
 def _stored_login(
@@ -244,7 +230,7 @@ def _stored_login(
 ) -> Routine[None]:
     """Log in from a stored record with an access token, once one read accepts that token."""
     session_file = state.get(SessionState).settings.session_file
-    make_current(state, Session(record, LoginKind.STORED_SESSION, session_file))
+    make_current(state, Session.from_file(record, session_file))
     accepted = yield from _check(state)
     if not accepted:
         yield from _refused(state, options, record)
@@ -267,18 +253,19 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     """Renew a stored session whose token was refused, else do a full login with its device token.
 
     The record is made current first, not logged in, because ``renew`` renews only the current
-    session; it takes the client's ``scope`` and ``expires_in``, which the refresh sends.
+    session; it takes the client's ``scope`` and ``expires_in``, which the refresh sends. The
+    client is logged in when the renewal rotated or adopted a pair, which it left current; it
+    can't be renewed, or left no renewed session (no other login or renewal runs meanwhile,
+    so this only guards the rule), and the full login follows.
     """
     settings = state.get(SessionState).settings
     stored = replace(record, scope=settings.scope, expires_in=settings.expires_in)
-    make_current(
-        state, Session(stored, LoginKind.STORED_SESSION, settings.session_file, synced=stored)
-    )
+    make_current(state, Session.from_file(stored, settings.session_file))
     try:
-        yield from renewal.renew(state, stored, renewal.LOGIN_TRIGGER)
+        outcome = yield from renewal.renew(state, stored, renewal.Trigger.LOGIN)
     except FullLoginRequiredError:
-        pass
-    else:
+        outcome = None
+    if outcome is not None and outcome.kind in RENEWED:
         _log_in(state)
         return
     end_login(state)
@@ -401,8 +388,7 @@ def _login_request(
     username = options.username or (yield from blocking(lambda: input("Robinhood username: ")))
     # The username rule's check of a typed username (module docstring); ``run_login`` checked
     # a given one.
-    if recorded_username is not None and not same_username(username, recorded_username):
-        raise SessionUsernameMismatchError(settings.session_file)
+    require_no_other_username(username, recorded_username, settings.session_file)
     password = options.password or (
         yield from blocking(lambda: getpass.getpass("Robinhood password: "))
     )
@@ -472,9 +458,6 @@ def _relogin(state: ClientState, body: JSONValue) -> Routine[Answer]:
     raise VerificationTimeoutError(RELOGIN_STEP)
 
 
-# ``renewal._renewed_record`` builds a refresh answer's record apart on purpose: a login answer
-# without a token type raises here, where a refresh answer keeps the old type, and one without
-# both tokens gives ``None``; one builder would take a parameter for each difference.
 def _token_record(
     answer: Answer, *, device_token: str, issued_at: float, username: str
 ) -> SessionRecord:
@@ -485,22 +468,16 @@ def _token_record(
     Raises:
         UnexpectedResponseError: The answer has no access token or token type; it names which.
     """
-    value = answer.value if isinstance(answer.value, dict) else {}
-    access_token = text(value.get("access_token"))
-    token_type = text(value.get("token_type"))
-    if access_token is None or token_type is None:
-        missing = "access_token" if access_token is None else "token_type"
+    fields = TokenAnswer.read(answer.value)
+    if fields.access_token is None or fields.token_type is None:
+        missing = "access_token" if fields.access_token is None else "token_type"
         raise UnexpectedResponseError(
             method="POST", url=wire.TOKEN_URL, status=answer.status, detail=f"no {missing}"
         )
-    return SessionRecord(
-        token_type=token_type,
-        access_token=access_token,
-        refresh_token=text(value.get("refresh_token")),
+    return fields.record(
+        token_type=fields.token_type,
         device_token=device_token,
         issued_at=issued_at,
-        expires_in=lifetime(value.get("expires_in")),
-        scope=text(value.get("scope")),
         username=username,
     )
 
@@ -523,14 +500,19 @@ def _commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routi
             another; nothing is saved or made current, and ``run_login`` ends the login.
     """
     settings = state.get(SessionState).settings
-    session_file = settings.session_file if settings.store_session else None
-    synced = None if session_file is None else record
-    if kind is not LoginKind.STORED_SESSION and session_file is not None:
-        error = yield from _save(session_file, record)
-        if error is not None:
-            logger.warning(SAVE_FAILED, session_file, failure_reason(error))
-            synced = None
-    make_current(state, Session(record, kind, session_file, synced=synced))
+    session_file = settings.session_file
+    if not settings.store_session:
+        session = Session.unsynced(record, kind, None)
+    elif kind is LoginKind.STORED_SESSION:
+        session = Session.from_file(record, session_file)
+    else:
+        session = Session.unsynced(record, kind, session_file)
+        reason = yield from save_failure(_save(session_file, record))
+        if reason is None:
+            session = session.saved()
+        else:
+            logger.warning(SAVE_FAILED, session_file, reason)
+    make_current(state, session)
     _log_in(state)
 
 
@@ -540,8 +522,8 @@ def _log_in(state: ClientState) -> None:
     install_session_hook(state, SessionHookImpl())
 
 
-def _save(path: Path, record: SessionRecord) -> Routine[OSError | None]:
-    """Save ``record`` to the session file under its lock; return the ``OSError`` that stopped it.
+def _save(path: Path, record: SessionRecord) -> Routine[None]:
+    """Save ``record`` to the session file under its lock.
 
     The file is read again under the lock for the username rule's save check (module
     docstring).
@@ -549,18 +531,16 @@ def _save(path: Path, record: SessionRecord) -> Routine[OSError | None]:
     Raises:
         SessionUsernameMismatchError: ``record`` records a username and the file now records
             another; the file is left as it is.
+        OSError: The session file, its lock file or their directory can't be read, created,
+            locked or written.
     """
+    held = yield from locked(path)
     try:
-        handle = yield from locked(path)
-        try:
-            replaced = yield from load(path, quiet=True)
-            _check_replaced(path, record, replaced)
-            yield from save(path, record)
-        finally:
-            handle.release()
-    except OSError as error:
-        return error
-    return None
+        replaced = yield from load(held, quiet=True)
+        _check_replaced(path, record, replaced)
+        yield from save(held, record)
+    finally:
+        held.release()
 
 
 def _check_replaced(path: Path, record: SessionRecord, replaced: SessionRecord | None) -> None:
@@ -569,5 +549,5 @@ def _check_replaced(path: Path, record: SessionRecord, replaced: SessionRecord |
     # Only a token login saves a record with no username.
     if record.username is None:
         logger.warning(USERNAME_FILE_REPLACED, path)
-    elif not same_username(record.username, replaced.username):
-        raise SessionUsernameMismatchError(path)
+        return
+    require_no_other_username(record.username, replaced.username, path)

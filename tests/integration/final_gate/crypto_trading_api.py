@@ -54,7 +54,7 @@ from greenrobin_stocks import (
     CryptoApiTradingPair,
 )
 from greenrobin_stocks._core.clock import Clock
-from greenrobin_stocks._crypto_trading_api.order_calls import ORDER_STATES, TIMES_IN_FORCE
+from greenrobin_stocks._crypto_trading_api.order_vocabulary import ORDER_STATES, TIMES_IN_FORCE
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Gate, window_approved

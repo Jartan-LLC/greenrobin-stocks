@@ -18,8 +18,8 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState
 from greenrobin_stocks._request import RequestSettings
-from greenrobin_stocks._sessions import login as login_module
 from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions.hook import SessionHookImpl
 from greenrobin_stocks._sessions.state import SessionRecord, SessionState
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun, build_client
@@ -129,7 +129,7 @@ def test_an_access_token_logs_in_by_token_with_no_request_and_no_prompt(
         harness_run, access_token=PLANTED_ACCESS_TOKEN, token_type=token_type
     )
     hook = harness_run.client._state.get(RequestSettings).session_hook
-    assert isinstance(hook, login_module.SessionHookImpl)
+    assert isinstance(hook, SessionHookImpl)
     http.get(GUARDED_URL, json={"ok": True})
     assert logged_out_client.get_guarded() == {"ok": True}
     assert http.calls[0].request.headers["Authorization"] == f"{token_type} {PLANTED_ACCESS_TOKEN}"

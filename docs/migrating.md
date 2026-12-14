@@ -217,6 +217,11 @@ rh.login("<username>", "<password>")
   old file afterwards.
 - **`store_session=False` no longer deletes the file.** The client keeps its session in memory
   and neither reads, writes nor deletes a session file, so every login is a full one.
+- **A session file others can read warns; `session_name` is a name, not a path.** Loading a
+  session file that group or others can read, or that you don't own, logs a WARNING naming the
+  file and `chmod 600`, and still loads it. A `pickle_name` holding `/` or `..` passed on as
+  `session_name` raises `ValueError` when the client is built: keep the directory in
+  `session_path`.
 - **One session file per account.** 3.4.0 reused a stored session whatever username `login` was
   given. In 4.0.0 the file records the username of the full login that wrote it, and `login`
   given a username raises `SessionUsernameMismatchError` before sending anything when the file
@@ -229,8 +234,9 @@ rh.login("<username>", "<password>")
   read, created or locked makes `login()`, `refresh_token()` and a call due for renewal raise
   `OSError` before Robinhood issues or rotates any token. When Robinhood answers a session
   refresh 429 or 503, calls that need a renewal raise `RetryLaterError` for as long as
-  `Retry-After` asks, at least 60 seconds. [The session file](authentication.md#the-session-file)
-  and [Renewal during use](authentication.md#renewal-during-use) give the details.
+  `Retry-After` asks, at least 60 seconds and at most 900 seconds (15 minutes).
+  [The session file](authentication.md#the-session-file) and
+  [Renewal during use](authentication.md#renewal-during-use) give the details.
 
 ### Log in without mfa_code
 
@@ -435,6 +441,10 @@ except RequestFailedError as error:
   `UnreadableFieldError` are not: Robinhood's data changed shape, and retrying won't help. Report
   it on the [issue tracker](https://github.com/Jartan-LLC/greenrobin-stocks/issues).
 - `GreenrobinStocksError` catches every error the library defines.
+
+The order lookups (`get_stock_order_info`, `get_option_order_info`, `get_crypto_order_info`
+and `get_crypto_api_order_info`) raise `UnexpectedResponseError` when Robinhood's 2xx answer is
+an object with no order id: catch it instead of checking the order's `id` for `None`.
 
 [Error handling](error-handling.md) describes each exception.
 
@@ -956,6 +966,9 @@ except CancelAllError as error:
   cancel-all entry gives the account check they make before the first cancel.
 - A single cancel, such as `cancel_stock_order`, returns `None` for an empty answer, else the
   order Robinhood sends back.
+- An exception that stops a cancel-all once a cancel was sent, a `KeyboardInterrupt` or a
+  cancelled `AsyncClient` task included, carries a note in `__notes__` counting the orders
+  cancelled, failed and not attempted, and saying what to run or read next.
 
 ### Put the symbol first in single-leg option orders
 
