@@ -133,7 +133,7 @@ def test_a_text_plain_cancel_reply_raises_with_the_cancel_outcome(
     assert type(error) is UnexpectedResponseError
     assert (error.method, error.url, error.status, error.body) == (
         "POST",
-        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/{id}/cancel/",
+        "https://trading.robinhood.com/api/v2/crypto/trading/orders/{id}/cancel/",
         200,
         SUBMITTED,
     )

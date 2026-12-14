@@ -288,7 +288,7 @@ def test_a_success_answer_that_cant_be_read_as_an_order_keeps_its_status_and_bod
     assert type(error) is CryptoApiOrderUnexpectedResponseError
     assert (error.method, error.url, error.status, error.body) == (
         "POST",
-        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/",
+        "https://trading.robinhood.com/api/v1/crypto/trading/orders/",
         201,
         reply.get("json"),
     )
@@ -429,12 +429,12 @@ def test_a_refusal_keeps_the_kinds_message_and_attributes(
 
     error = raised.value
     assert str(error) == (
-        "Retry later: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
+        "Retry later: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
         "status 429: retry after 2 s"
     )
     assert (error.method, error.url, error.retry_after) == (
         "POST",
-        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/",
+        "https://trading.robinhood.com/api/v1/crypto/trading/orders/",
         2.0,
     )
 
@@ -450,7 +450,7 @@ def test_a_timeout_names_the_httpx2_class_and_not_the_id(
         place(keyed(client))
 
     assert str(raised.value) == (
-        "Timed out: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/: ReadTimeout"
+        "Timed out: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/: ReadTimeout"
     )
 
 
@@ -465,7 +465,7 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
         place(keyed(client))
 
     assert str(raised.value) == (
-        "Unexpected answer: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
+        "Unexpected answer: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
         "status 201: the reply can't be read as an order (CryptoApiOrder.average_price: "
         "expected a decimal number); the order may have been placed"
     )
@@ -499,7 +499,7 @@ def test_a_success_answer_with_no_order_id_says_the_order_may_have_been_placed(
         place(keyed(client))
 
     assert str(raised.value) == (
-        "Unexpected answer: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
+        "Unexpected answer: POST https://trading.robinhood.com/api/v1/crypto/trading/orders/, "
         "status 201: the reply can't be read as an order (it has no id); the order may have "
         "been placed"
     )

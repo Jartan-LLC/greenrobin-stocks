@@ -10,7 +10,7 @@ only, never the whole line list, which later steps extend.
 
 import dataclasses
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -49,7 +49,7 @@ from tests.integration.final_gate.steps import (
     WATCHLIST_DUPLICATE,
     WITHDRAWAL,
     XSP_BUY,
-    Section,
+    GateSection,
 )
 from tests.integration.final_gate.transfer_section import DEFAULT_ROW
 from tests.integration.final_gate_offline import (
@@ -106,18 +106,15 @@ SCREENS_BEFORE_PENNY = 9
 """The approval screens of a default run before the penny buy's: every resting order's."""
 
 RESTING_SELLS = ("limit sell", "stop-loss sell", "trailing-stop sell")
-OWN_SECTIONS = {
-    Section.RESTING,
-    Section.TAX_LOT,
-    Section.OPTION,
-    Section.ROUND_TRIPS,
-    Section.INDEX_OPTIONS,
-}
+OWN_SECTIONS = {GateSection.STOCK_ORDERS, GateSection.OPTION_ORDERS}
 OWN_STEPS = tuple(step.name for step in STEPS if step.section in OWN_SECTIONS)
 """The order steps of these sections; no test here asserts the other sections' rows."""
 OFF_TICK_SPREAD = "SPX debit spread off the tick"
 SCHEDULE_SPREAD = "SPX debit spread at $3.05"
-OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_XSP_KEYS)
+SENT_XSP_KEYS = tuple(key for key in FINAL_GATE_XSP_KEYS if key != OFF_TICK_SPREAD)
+"""The XSP part's orders a default run places: the off-tick spread prices below 3.00, where the
+library refuses a net price off its legs' tick before sending it, so its step is skipped."""
+OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *SENT_XSP_KEYS)
 """The orders of those steps a default run places, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
@@ -370,7 +367,9 @@ def test_an_unnamed_stock_role_is_spy_shown_on_the_confirmation_screen(
     unnamed: str,
     role: str,
 ) -> None:
+    # GIVEN no instrument found for the default stock, which the planned figures look up
     scenario = final_gate_scenario()
+    http.get(f"{API}/instruments/", query={"symbols": DEFAULT_STOCK}, json={"results": []})
     arguments = dataclasses.replace(scenario.arguments, **{unnamed: None})
     setup = final_gate_setup(APPROVE_ALL, confirm="no")
 
@@ -1200,7 +1199,7 @@ def test_the_xsp_buy_is_the_first_xsp_order_on_half_the_bid_with_its_cost_multip
     assert first["trigger"] == "immediate"
     screen = ran.lines[ran.lines.index("step: XSP buy limit") :]
     assert "most it can cost: 6.000000" in screen[: screen.index(SCREEN_CLOSE)]
-    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
+    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *SENT_XSP_KEYS)]
     assert cancelled_ids(http)[-len(xsp_ids) :] == xsp_ids
     assert ran.code == 0
 
@@ -1499,15 +1498,32 @@ def held(symbol: str, available: str = "5.000000", **fields: object) -> dict[str
     }
 
 
-def calls_to(http: HttpMock, path: str, **query: str) -> int:
-    """How many GETs of ``path`` with ``query`` the run sent."""
+def calls_to(http: HttpMock, path: str, *, since: int = 0, **query: str) -> int:
+    """How many GETs of ``path`` with ``query`` the run sent, from its ``since``-th request on."""
     return sum(
         1
-        for call in http.calls
+        for call in http.calls[since:]
         if call.request.method == "GET"
         and call.request.url.path == path
         and all(call.request.url.params.get(key) == value for key, value in query.items())
     )
+
+
+def on_approval(
+    setup: FinalGateSetup, monkeypatch: pytest.MonkeyPatch, then: Callable[[], None]
+) -> None:
+    """Call ``then`` once the confirmation screen is answered, after its planned figures' reads."""
+    ask = setup.gate.ask
+    asked: list[bool] = []
+
+    def answered(lines: Sequence[str]) -> bool:
+        approved = ask(lines)
+        if not asked:
+            asked.append(approved)
+            then()
+        return approved
+
+    monkeypatch.setattr(setup.gate, "ask", answered)
 
 
 @pytest.mark.parametrize(
@@ -1559,17 +1575,23 @@ def test_the_listing_is_read_at_each_sell_and_a_symbol_is_looked_up_once(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    ran = start(
-        final_gate_setup,
-        final_gate_scenario,
+    # GIVEN the requests sent before the approval, the planned figures' reads, set apart
+    scenario = final_gate_scenario(
         positions=[held(DELISTED), held(GATE.held)],
         quotes={DELISTED: (None, None)},
         instruments={DELISTED: None},
     )
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    approved_at: list[int] = []
+    on_approval(setup, monkeypatch, lambda: approved_at.append(len(http.calls)))
+    code = run(scenario.arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+    ran = Ran(setup, code, scenario)
 
     sells = (*RESTING_SELLS, "tax-lot limit sell")
-    assert calls_to(http, "/positions/", account_number=GATE.number) == len(sells)
+    steps_from = approved_at[0]
+    assert calls_to(http, "/positions/", since=steps_from, account_number=GATE.number) == len(sells)
     assert calls_to(http, "/instruments/", symbols=DELISTED) == 1
     assert ran.code == 0
 
@@ -1640,15 +1662,18 @@ def test_a_quote_without_a_bid_passes_the_position_over_for_its_step_only(
     monkeypatch: pytest.MonkeyPatch,
     http: HttpMock,
 ) -> None:
-    # GIVEN the held stock's first quote read without a bid, its second with a bid of 40.00
+    # GIVEN the held stock's first quote read after the approval without a bid, its second
+    # with a bid of 40.00; the planned figures' reads before the approval are left as answered
     scenario = final_gate_scenario()
     setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
     read = setup.client.get_stock_quote_by_symbol
     held_reads: list[str] = []
+    approved: list[bool] = []
+    on_approval(setup, monkeypatch, lambda: approved.append(True))
 
     def read_quote(symbol: str) -> StockQuote:
         quote = read(symbol)
-        if symbol != GATE.held:
+        if symbol != GATE.held or not approved:
             return quote
         held_reads.append(symbol)
         changed = {1: {"bid_price": None}, 2: {"bid_price": "40.00"}}.get(len(held_reads), {})
@@ -1671,10 +1696,28 @@ def test_a_failed_instrument_lookup_skips_the_sell_as_not_read(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN the held stock's first instrument lookup refused; the scenario's answer comes after
-    http.get(f"{API}/instruments/", query={"symbols": GATE.held}, status=500, body="planted")
-    ran = start(final_gate_setup, final_gate_scenario)
+    # GIVEN the held stock's first instrument lookup after the approval refused, the planned
+    # figures' lookups before it answered; the scenario's answer comes after
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    lookup = f"{API}/instruments/"
+
+    def refuse_the_next_lookup() -> None:
+        found = [
+            call.response
+            for call in http.calls
+            if str(call.request.url).split("?")[0] == lookup
+            and call.request.url.params.get("symbols") == GATE.held
+        ]
+        assert isinstance(found[-1], httpx2.Response)
+        http.get(lookup, query={"symbols": GATE.held}, status=500, body="planted")
+        http.get(lookup, query={"symbols": GATE.held}, json=found[-1].json())
+
+    on_approval(setup, monkeypatch, refuse_the_next_lookup)
+    code = run(scenario.arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+    ran = Ran(setup, code, scenario)
 
     kind = "RequestRefusedError, status 500"
     assert ran.outcome("limit sell") == f"skipped, stock instrument not read, {kind}"

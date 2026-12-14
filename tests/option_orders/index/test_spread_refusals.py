@@ -1,7 +1,7 @@
 """Index spread refusals: ambiguity across chains, the net price, and the spread leg rules.
 
-On both clients: a contract leg two chains of SPX list raises ``AmbiguousOptionError``; the
-net price keeps the whole-cents rule with no leg tick; every spread refusal family, one
+On both clients: a contract leg two chains of SPX list raises ``AmbiguousOptionError``; a
+net price below 3.00 off the legs' tick is refused after their lookups; every spread refusal family, one
 representative case each, holds on ``"SPX"`` and sends nothing, the ``indexes/`` read included.
 """
 
@@ -23,6 +23,7 @@ from tests.option_orders.index.payloads import (
     answer_spx_contract_legs,
     answer_two_chains,
     contract_leg,
+    exactly,
     id_leg,
     order_post,
     order_posts,
@@ -48,16 +49,33 @@ def test_a_contract_leg_two_chains_list_raises_ambiguous_with_no_order(
     assert order_posts(http) == []
 
 
-def test_a_net_price_off_the_legs_ticks_is_sent_as_given(client: Client, http: HttpMock):
+def test_a_net_price_off_the_legs_ticks_is_refused_after_the_lookups(
+    client: Client, http: HttpMock
+):
     answer_spx_contract_legs(http)
     answer_placement(http)
 
-    client.order_option_spread("SPX", 2, "debit", "0.37", spread=spx_contract_legs())
+    with pytest.raises(
+        ValueError,
+        match=exactly(
+            "price is 0.37, not a multiple of the legs' coarsest tick 0.05 for net prices below 3.00"
+        ),
+    ):
+        client.order_option_spread("SPX", 2, "debit", "0.37", spread=spx_contract_legs())
+
+    assert requests(http) == SPX_SPREAD_LOOKUPS
+
+
+def test_a_net_price_on_the_legs_ticks_is_sent(client: Client, http: HttpMock):
+    answer_spx_contract_legs(http)
+    answer_placement(http)
+
+    client.order_option_spread("SPX", 2, "debit", "0.35", spread=spx_contract_legs())
 
     assert requests(http) == [
         *SPX_SPREAD_LOOKUPS,
         LISTING,
-        order_post(spread_body(SPX_SPREAD_BODY_LEGS, price="0.37")),
+        order_post(spread_body(SPX_SPREAD_BODY_LEGS, price="0.35")),
     ]
 
 

@@ -105,12 +105,15 @@ or below the user's value threshold without asking. Its default time in force is
   market orders carry no collar.
 - An order by dollar amount rounds the share quantity up, so a sell can sell slightly more than the
   amount asked.
-- A spread's price is checked for whole cents only, not against the options' ticks
+- A spread's net price below $3.00 off the coarsest of its legs' ticks is refused before it is
+  sent; at or above $3.00 it is checked for whole cents only
   ([issue 151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)).
 - No spread order has yet been accepted in a live check
   ([Limitations](project:limitations.md#option-spread-orders)).
-- An order by option id that opens a position on an option that isn't active is refused before
-  it is sent. A close on such an option is sent, for Robinhood to accept or refuse.
+- An order or spread leg that opens a position on an option that isn't active, or whose
+  `tradability` isn't `"tradable"`, is refused before it is sent. A close on such an option is
+  sent, for Robinhood to accept or refuse, except a close by contract on an option that isn't
+  active, which finds no option.
 - The stock tick check is skipped when the instrument has no `min_tick_size`.
 - A 307 or 308 redirect sends an order POST on, with its body, only to an `https` Robinhood host;
   one to any other URL is refused before anything is sent there.

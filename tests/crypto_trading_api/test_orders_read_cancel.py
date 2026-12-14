@@ -220,7 +220,7 @@ def test_a_cancel_answer_that_cant_be_read_says_the_cancel_may_have_been_accepte
     assert type(error) is UnexpectedResponseError
     assert (error.method, error.url, error.status, error.body) == (
         "POST",
-        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/{id}/cancel/",
+        "https://trading.robinhood.com/api/v2/crypto/trading/orders/{id}/cancel/",
         200,
         answer,
     )
@@ -251,7 +251,7 @@ def test_a_cancel_answer_with_no_order_id_says_the_cancel_may_have_been_accepted
     assert type(error) is UnexpectedResponseError
     assert (error.method, error.url, error.status, error.body) == (
         "POST",
-        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/{id}/cancel/",
+        "https://trading.robinhood.com/api/v2/crypto/trading/orders/{id}/cancel/",
         200,
         answer,
     )
@@ -294,7 +294,7 @@ def test_a_cancel_answer_neither_json_nor_text_says_the_cancel_may_have_been_acc
     assert type(error) is UnexpectedResponseError
     assert (error.method, error.url, error.status, error.body) == (
         "POST",
-        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/{id}/cancel/",
+        "https://trading.robinhood.com/api/v2/crypto/trading/orders/{id}/cancel/",
         200,
         text,
     )

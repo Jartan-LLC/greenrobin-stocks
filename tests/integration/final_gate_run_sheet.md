@@ -140,6 +140,11 @@ left out by --only: <sections>
 $1 internal transfer to: A<n> (<why that account>)
 $1 bank transfers in: A<n> (the listing's default); which account the money moves through isn't verified
 today's $1 transfers: <direction> <state>, internal <state>, A<n> to A<n>, ...
+round-trip budget: <n> stock round trips
+the planned figures below are read now: each step reads and prices again before its own screen
+planned <step>: price <price>, cash need <amount>
+planned <step>: price <price>, cash need none
+planned <step>: <reason>
 type approve to go on; anything else stops the run with nothing sent
 ----- end of confirmation screen -----
 ```
@@ -173,6 +178,18 @@ on that date for 25 hours. When the bank transfers or the transfer history can't
 line reads `not read, <exception type>, status <n>`; with a second account to send the internal
 transfer to, a failed history read stops the run at the account reads instead.
 
+The `round-trip budget` line shows when the stock orders run: how many stock round trips the
+day-trade count allows without a fourth day trade. Under the note line, each step of the chosen
+sections that places an order has a `planned` line, in [Steps](#steps) order; the product order
+step has one line per product, named `product order (<product>)`. The price is the one the
+order would send, or `none` for an order that carries no price, such as a round trip's market
+orders or the trailing-stop sell. The cash need is the most the order can cost, or `none` for a
+sell. These figures are planned: each step reads and prices again before its own screen, and
+that screen shows what is sent. A step whose figures can't be worked out shows why, as its skip
+line would: `<what> not read, <error kind>` for a failed read, such as
+`stock quote not read, RequestRefusedError, status 404`, and `held` for a round trip past the
+budget. Such a line stops nothing. The transfers and the watchlist writes have no `planned` line.
+
 Check before typing `approve`:
 
 - The gate account is the one you meant.
@@ -188,6 +205,9 @@ Check before typing `approve`:
 - The legs of the SPX debit spread at $3.05, when the option orders run. Its order may hold up
   to $310 (`SCHEDULE_COST_CAP`) if Robinhood re-prices it to $3.10, the one order above $100,
   and a full run needs about $315 settled.
+- The `planned` cash needs. A step whose cash need the gate account's settled cash doesn't
+  cover is skipped at its turn (a crypto API order checks the official API account's buying
+  power instead), so compare the largest with what the account holds.
 
 Any answer but `approve` stops the run with nothing sent.
 
@@ -314,7 +334,8 @@ only when no order of the run is still open and every round trip is sold back.
     confirmation, so a refused refresh stops the run before any order.
   - Session: none.
   - Expected answer: `refresh after a real 401: renewed after the 401, pair rotated, read
-    answered` (or `refresh token kept`); the renewed pair is now the stored session.
+    answered`, or `refresh after a real 401: renewed after the 401, refresh token kept, read
+    answered` when Robinhood kept the refresh token; the renewed pair is now the stored session.
     - `refresh after a real 401: refresh refused, <exception type>, status <n>, body keys
       <names>` (the body's key names only when Robinhood answered with a JSON object): the run
       stops with the setup instruction. Run `python -m tests.integration.setup_session` with
@@ -526,6 +547,8 @@ only when no order of the run is still open and every round trip is sold back.
       `every order step skipped in crypto-trading-api`.
     - A file the library can't load: `skipped, key file not loaded, <exception type>, no
       status`.
+    - Buying power that doesn't cover the most an order can cost, or a stop-loss buy at its
+      stop: `skipped, crypto buying power short`, with nothing sent.
     - An order that sent nothing, because the library raised before its approval screen or its
       approved send never connected: `skipped, order not sent, <exception type>, no status`
       (`status <n>` for a refused read). The passing tag stays where it is.
@@ -622,7 +645,8 @@ only when no order of the run is still open and every round trip is sold back.
     most it can cost leaves that fee out.
   - Session: none.
   - Expected answer: `crypto API raw v2 limit buy: rested, cancel confirmed, reply <shape>; time in
-    force answered: gtc`. An order cancelled after v2 answered it in another state, or after the
+    force answered: gtc`. An account read that gives no account number skips the step with
+    `skipped, crypto API account number not read`, with nothing sent. An order cancelled after v2 answered it in another state, or after the
     read before its cancel failed or found another state, reads `<state> when placed`, `<state>
     before its cancel` or `not read before its cancel, <exception type>, status <n>` in place of
     `rested`, those that apply joined by semicolons. Every stop of this step ends `, client order
@@ -659,7 +683,8 @@ only when no order of the run is still open and every round trip is sold back.
   - Safeguard: a read only; prints counts and state words, nothing of any order.
   - Session: none.
   - Expected answer: `crypto API order states: canceled <n>, ...; outside the five known:
-    none`, or the words outside the five.
+    none`, or the words outside the five; a read that failed reads `failed, <exception type>,
+    status <n>`.
 - watchlist create — `create_watchlist` with a made-up name, such as
   `final gate check 20261123T150000Z` (the run's UTC start time), which no list of the owner's
   has.
@@ -676,6 +701,8 @@ only when no order of the run is still open and every round trip is sold back.
       expected a JSON object`: the reply was empty and the library raised after the list was
       made. That answers the question; the rename and the delete still run.
     - A refusal prints its reason line and skips the rest with `skipped, no list created`.
+    - A write of this step or the three after it that failed with nothing sent, other than a
+      refusal, such as a send that never connected: `failed, <exception type>, status <n>`.
 - watchlist duplicate create — `create_watchlist` once more with the same name.
   - Purpose: whether Robinhood refuses a second list with a name already used.
   - Safeguard: its approval screen; skipped without a list made.
@@ -793,6 +820,9 @@ only when no order of the run is still open and every round trip is sold back.
     - `$1 deposit: skipped, no single default account`: Robinhood marks no single default, so
       the library refuses every bank transfer; the check doesn't exercise the rule, and no
       default-account row follows.
+    - `$1 deposit (default account): skipped, default account has no number`, after the check
+      raised before sending: the default account's record gives no number to send the deposit
+      to, so nothing is sent.
 - $1 withdrawal — one $1 withdrawal from the default account to the linked bank account, through
   `withdraw_funds_to_bank_account` with `account_number`, after the deposit. With a gate account
   other than the default, the step first checks that the library refuses a withdrawal naming
@@ -994,7 +1024,8 @@ only when no order of the run is still open and every round trip is sold back.
   - Session: regular hours.
   - Expected answer: `SPX debit spread on the tick: rested (state confirmed), cancel confirmed,
     price kept: yes`. Any other line leaves the off-tick spread and the spread at $3.05 unsent
-    ([Spread lines](#spread-lines)).
+    ([Spread lines](#spread-lines)). When the off-tick price floored to every tick isn't above
+    zero or still off a tick, `skipped, no price on every tick below the off-tick one`.
 - SPX debit spread off the tick — the control's spread once more, at a net price in whole
   cents off the tick each leg's `min_ticks` gives at that price, off the chain's multi-leg tick,
   and above the largest of them.
@@ -1010,12 +1041,13 @@ only when no order of the run is still open and every round trip is sold back.
   - Expected answer: `SPX debit spread off the tick: rested (state confirmed), cancel confirmed,
     price kept: yes` (Robinhood takes the price as sent), the same with `price kept: no`
     (Robinhood re-prices it), `placed, then rejected` (Robinhood refuses it after taking the
-    order), or `SPX debit spread off the tick: rejected, RequestRefusedError, status 400` with a
+    order), or `SPX debit spread off the tick: rejected, RequestRefusedError, status <n>` with a
     reason line naming the min tick, such as `reason: detail: Price does not satisfy the min
     tick value.` (Robinhood refuses it at the order). [Spread lines](#spread-lines) says what
     a refusal for another reason and every other line mean. When no pair qualifies, `skipped,
     no usable contract: <reason>`; when the legs' quotes moved since the pick, `skipped, no
-    whole-cent price off and above the legs' and the multi-leg tick`.
+    whole-cent price off and above the legs' and the multi-leg tick`; after any other control
+    line, `skipped, the on-tick control didn't rest with its price kept`.
 - SPX debit spread at $3.05 — one SPX debit spread on two other SPX legs the tool picks, its
   two legs on the confirmation screen, sent under the `SPX` symbol at a net price of 3.05
   (`SCHEDULE_PRICE`): at 3.00 and above, on SPX's multi-leg tick of 0.05 and off its legs'
@@ -1035,14 +1067,15 @@ only when no order of the run is still open and every round trip is sold back.
   - Expected answer: `SPX debit spread at $3.05: rested (state confirmed), cancel confirmed,
     price kept: yes` (Robinhood holds the net price to the multi-leg tick), the same with
     `price kept: no` (it re-prices it, to the legs' tick), or `SPX debit spread at $3.05:
-    rejected, RequestRefusedError, status 400` with a reason line naming the min tick
+    rejected, RequestRefusedError, status <n>` with a reason line naming the min tick
     (Robinhood holds it to the legs' tick). Record which. [Spread lines](#spread-lines) says
     what every other line means. When no pair qualifies, `skipped, no usable contract:
     <reason>`; when the legs' quotes moved since the pick, `skipped, too near the market`; when
     a schedule no longer gives those ticks, `skipped, 3.05 isn't on the multi-leg tick and off
     each leg's tick`; when a leg's multiplier makes it cost more than $310,
     `skipped, costs more than $310.00`; with less than $310 settled,
-    `skipped, settled cash short`.
+    `skipped, settled cash short`; after any other control line,
+    `skipped, the on-tick control didn't rest with its price kept`.
 
 ## Spread lines
 

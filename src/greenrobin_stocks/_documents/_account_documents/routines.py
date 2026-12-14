@@ -68,13 +68,19 @@ def list_documents(state: ClientState, *, account_number: object) -> Routine[lis
     """
     numbers = checked_account_numbers(account_number)
     accounts = yield from read_accounts_asked(state, numbers)
-    items = yield from _account_items(state, accounts)
-    return [build(Document, item) for _, item in items]
+    listed = yield from _account_items(state, accounts)
+    return [build(Document, entry.record) for entry in listed]
 
 
-def _account_items(
-    state: ClientState, accounts: AccountsAsked
-) -> Routine[list[tuple[int, JSONValue]]]:
+@dataclass(frozen=True)
+class _Listed:
+    """A listed document's record and its position in Robinhood's full list."""
+
+    position: int
+    record: JSONValue
+
+
+def _account_items(state: ClientState, accounts: AccountsAsked) -> Routine[list[_Listed]]:
     """Read every document's record and keep those of the accounts asked, in their order.
 
     The list holds every account's documents, whatever is asked, so the accounts are kept
@@ -89,7 +95,7 @@ def _account_items(
             record as the error's ``body``.
     """
     items = yield from paginate(state, DOCUMENTS_URL)
-    kept: list[tuple[int, int, JSONValue]] = []
+    kept: list[tuple[int, _Listed]] = []
     for position, item in enumerate(items):
         account = read_key(Document, item, "account")
         if account is None:
@@ -99,9 +105,9 @@ def _account_items(
             raise not_an_account_url("a document", url=DOCUMENTS_URL, body=item)
         asked = asked_account_number(number, accounts.asked, accounts.listed)
         if asked is not None:
-            kept.append((accounts.asked.index(asked), position, item))
+            kept.append((accounts.asked.index(asked), _Listed(position, item)))
     # One read answers every account: group by the accounts given, each in Robinhood's order.
-    return [(position, item) for _, position, item in sorted(kept, key=lambda record: record[0])]
+    return [listed for _, listed in sorted(kept, key=lambda pair: pair[0])]
 
 
 def download_one(
@@ -122,7 +128,7 @@ def download_one(
     """
     check_text("url", url)
     _check_robinhood_url(url)
-    _check_optional_name("name", name)
+    check_optional_text("name", name)
     _check_dirpath(dirpath)
     if name is None:
         file_name = pdf_file("the name taken from url", name_from_url(url))
@@ -147,7 +153,7 @@ def download_all(
     saved before it stay. Every input is checked before any request and every kept document
     before any download; the errors are those ``download_all_documents`` lists.
     """
-    _check_optional_name("doctype", doctype)
+    check_optional_text("doctype", doctype)
     _check_dirpath(dirpath)
     numbers = checked_account_numbers(account_number)
     folder = directory_or_default(dirpath)
@@ -168,7 +174,7 @@ class _Download:
     name: Path
 
 
-def _downloads_to_save(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[_Download]:
+def _downloads_to_save(listed: list[_Listed], doctype: str | None) -> list[_Download]:
     """Build and check every kept document before the first download, and return them in order.
 
     Given ``doctype``, only ``type`` is read from a record before it is kept (see
@@ -183,11 +189,11 @@ def _downloads_to_save(listed: list[tuple[int, JSONValue]], doctype: str | None)
         UnexpectedResponseError: As ``_to_download`` raises it.
     """
     kept = [
-        (position, build(Document, item))
-        for position, item in listed
-        if doctype is None or read_key(Document, item, "type") == doctype
+        (entry, build(Document, entry.record))
+        for entry in listed
+        if doctype is None or read_key(Document, entry.record, "type") == doctype
     ]
-    return [_to_download(position, document) for position, document in kept]
+    return [_to_download(entry.position, document) for entry, document in kept]
 
 
 def _to_download(position: int, document: Document) -> _Download:
@@ -231,12 +237,6 @@ def _check_robinhood_url(url: str) -> None:
     if not is_robinhood_link(url):
         msg = "url must be an https URL on robinhood.com or a subdomain"
         raise ValueError(msg)
-
-
-def _check_optional_name(parameter: str, value: object) -> None:
-    check_optional_text(parameter, value)
-    if value is not None:
-        check_text(parameter, value)
 
 
 def _check_dirpath(dirpath: object) -> None:

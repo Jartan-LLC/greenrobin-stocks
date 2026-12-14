@@ -11,28 +11,33 @@ buy rests far from the market and is cancelled at once, and the $1 buy is sold b
 quantity it filled. When the account read fails, all three rows skip with its error kind: the
 read proved neither, and ``parked`` would say there is no account. Crypto orders take no
 account number; their settled-cash check reads the gate account.
+
+The limit buy's price and cost come from one pricing half, :meth:`CryptoSection._limit_figures`,
+and the round trip's cost from another, :meth:`CryptoSection._round_trip_cost`. Each runner calls
+its half before its cash check, and its planner calls it for the confirmation screen
+(:meth:`CryptoSection.planners`) whether or not the account exists, which the step decides.
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, NoReturn, Protocol, TypeVar
+from typing import Final, NoReturn
 
 from greenrobin_stocks import (
     Client,
-    CryptoOrder,
     CurrencyPair,
     FullLoginRequiredError,
     NoCryptoAccountError,
 )
 from tests.integration.final_gate.attempt import attempt
+from tests.integration.final_gate.confirmation import Figures, Plan, plan_of
 from tests.integration.final_gate.gate import Gate
+from tests.integration.final_gate.orders import OrderDesk
 from tests.integration.final_gate.output import (
     DECLINED,
     PARKED,
     RAISED_BEFORE_SENDING,
     Ending,
-    GateAccount,
     OrderCall,
     Outcome,
     Ran,
@@ -66,71 +71,6 @@ ORDER_METHOD: Final = "order_buy_crypto_limit"
 
 _ONE: Final = Decimal(1)
 
-_T = TypeVar("_T")
-
-
-class OrderRun(Protocol):
-    """The run's safeguards and order machinery, as the crypto section uses them.
-
-    Each method that refuses raises the run's own skip, decline or stop, which the run turns
-    into the step's line or the end of its order section.
-    """
-
-    @property
-    def gate_account(self) -> GateAccount:
-        """The gate account, which every approval screen shows with its numbers masked."""
-        ...
-
-    def skip(self, reason: str) -> NoReturn:
-        """Skip the step with ``reason``."""
-        ...
-
-    def stop(self, step: Step, cause: str) -> NoReturn:
-        """Stop the run at ``step`` for ``cause``."""
-        ...
-
-    def stop_on(self, step: Step, exc: Exception) -> NoReturn:
-        """Stop the run at ``step`` on what an order call raised, with nothing left open."""
-        ...
-
-    def skip_unless_read(self, fetch: Callable[[], _T], what: str) -> _T:
-        """Return ``fetch()``, or skip the step as ``<what> not read, <error kind>``."""
-        ...
-
-    def check_far(self, side: PriceSide, price: Decimal, quote: Quote) -> None:
-        """Skip the step unless ``price`` is far enough from ``quote`` on ``side``."""
-        ...
-
-    def check_cash(self, most: Decimal) -> None:
-        """Skip the step unless the gate account's settled cash covers ``most``."""
-        ...
-
-    def check_terminal(self, step: Step) -> None:
-        """Stop the run at its first prompt when the owner's input isn't a terminal."""
-        ...
-
-    def rest(
-        self,
-        step: Step,
-        most: Decimal,
-        place: Callable[[], CryptoOrder | None],
-        cancel: Callable[[str], object],
-        reread: Callable[[str], CryptoOrder],
-    ) -> Outcome:
-        """Place a resting order on approval, cancel it at once and confirm the cancel."""
-        ...
-
-    def round_trip(
-        self,
-        step: Step,
-        most: Decimal,
-        buy: Callable[[], CryptoOrder | None],
-        sell: Callable[[Decimal], CryptoOrder | None],
-        reread: Callable[[str], CryptoOrder],
-    ) -> Outcome:
-        """Buy on approval, wait for the fill, then sell exactly the filled quantity."""
-        ...
-
 
 @dataclass(frozen=True)
 class _Terms:
@@ -152,16 +92,16 @@ def _terms(pair: CurrencyPair) -> _Terms | None:
 class CryptoSection:
     """Runs the crypto rows of the step table, deciding from the crypto account read."""
 
-    def __init__(self, run: OrderRun, *, client: Client, gate: Gate, pair: str) -> None:
-        """Run the crypto rows on ``client`` through ``run``'s safeguards.
+    def __init__(self, desk: OrderDesk, *, client: Client, gate: Gate, pair: str) -> None:
+        """Run the crypto rows on ``client`` through ``desk``'s safeguards.
 
         Args:
-            run: The run's safeguards and order machinery.
+            desk: The run's order desk.
             client: The run's client, every non-GET request through ``gate``.
             gate: The approval gate.
             pair: The crypto pair's asset code, as the person running the tool named it.
         """
-        self._run = run
+        self._desk = desk
         self._client = client
         self._gate = gate
         self._pair = pair
@@ -181,24 +121,41 @@ class CryptoSection:
             CRYPTO_ROUND_TRIP: self._round_trip,
         }
 
+    def planners(self) -> dict[Step, Callable[[Step], Plan]]:
+        """Each crypto order step's planner, for the confirmation screen.
+
+        A planner calls the pricing half its step's runner calls, on reads made now, and leaves
+        the checks of the run's state (the crypto account, the settled cash) to the step. The
+        no-crypto-account check has none: its call runs in a refusing window and sends nothing.
+        """
+        return {CRYPTO_LIMIT_BUY: self._plan_limit_buy, CRYPTO_ROUND_TRIP: self._plan_round_trip}
+
+    def _plan_limit_buy(self, step: Step) -> Plan:
+        def figures() -> Figures:
+            _, price, most = self._limit_figures()
+            return price, most
+
+        return plan_of(step, figures)
+
+    def _plan_round_trip(self, step: Step) -> Plan:
+        return plan_of(step, lambda: (None, self._round_trip_cost()))
+
     def _no_crypto_account_check(self, step: Step) -> Outcome:
 
         def unread(exc: Exception) -> NoReturn:
             self._unread = f"{ACCOUNT_NOT_READ}, {error_kind(exc)}"
-            self._run.skip(self._unread)
+            self._desk.skip(self._unread)
 
         account = attempt(self._client.load_crypto_profile, unread)
         if account is not None:
             self._has_account = True
             return NOT_APPLICABLE
-        terms, quote = self._market()
-        price = self._far_price(quote, terms)
-        most = most_limit(price, terms.smallest)
-        self._run.check_cash(most)
-        self._run.check_terminal(step)
+        terms, price, most = self._limit_figures()
+        self._desk.check_cash(most)
+        self._desk.check_terminal(step)
         screen = Screen(
             step.name,
-            self._run.gate_account,
+            self._desk.gate_account,
             most,
             Ending.NO_CANCEL,
         )
@@ -215,18 +172,16 @@ class CryptoSection:
         except FullLoginRequiredError:
             raise
         except Exception as exc:
-            self._run.stop_on(step, exc)
-        return self._run.stop(step, NO_CRYPTO_ACCOUNT_ANSWERED)
+            self._desk.stop_with_nothing_open(step, exc)
+        return self._desk.stop(step, NO_CRYPTO_ACCOUNT_ANSWERED)
 
     def _limit_buy(self, step: Step) -> Outcome:
         if not self._account_exists():
             return PARKED
-        terms, quote = self._market()
-        price = self._far_price(quote, terms)
-        most = most_limit(price, terms.smallest)
-        self._run.check_cash(most)
+        terms, price, most = self._limit_figures()
+        self._desk.check_cash(most)
         client = self._client
-        return self._run.rest(
+        return self._desk.rest(
             step,
             most,
             lambda: client.order_buy_crypto_limit(self._pair, terms.smallest, price),
@@ -237,13 +192,10 @@ class CryptoSection:
     def _round_trip(self, step: Step) -> Outcome:
         if not self._account_exists():
             return PARKED
-        terms, quote = self._market()
-        if quote.ask is None:
-            self._run.skip(NO_QUOTE)
-        most = most_by_dollar(_ONE, terms.quantity_step, quote.ask)
-        self._run.check_cash(most)
+        most = self._round_trip_cost()
+        self._desk.check_cash(most)
         client = self._client
-        return self._run.round_trip(
+        return self._desk.round_trip(
             step,
             most,
             lambda: client.order_buy_crypto_by_price(self._pair, _ONE),
@@ -253,17 +205,37 @@ class CryptoSection:
 
     def _account_exists(self) -> bool:
         if self._unread is not None:
-            self._run.skip(self._unread)
+            self._desk.skip(self._unread)
         return self._has_account
 
+    def _limit_figures(self) -> tuple[_Terms, Decimal, Decimal]:
+        """The limit buy's pricing half: the pair's terms, its price far below the quote read
+        now, and its cost, the smallest order at that price.
+
+        Skipped without a quote or when the price is near the market.
+        """
+        terms, quote = self._market()
+        price = self._far_price(quote, terms)
+        return terms, price, most_limit(price, terms.smallest)
+
+    def _round_trip_cost(self) -> Decimal:
+        """The round trip's pricing half: the most its $1 market buy can cost at the ask read now.
+
+        Skipped without an ask.
+        """
+        terms, quote = self._market()
+        if quote.ask is None:
+            self._desk.skip(NO_QUOTE)
+        return most_by_dollar(_ONE, terms.quantity_step, quote.ask)
+
     def _market(self) -> tuple[_Terms, Quote]:
-        pair = self._run.skip_unless_read(
+        pair = self._desk.skip_unless_read(
             lambda: self._client.get_crypto_info(self._pair), "crypto pair"
         )
         terms = _terms(pair)
         if terms is None:
-            self._run.skip(NO_QUOTE)
-        found = self._run.skip_unless_read(
+            self._desk.skip(NO_QUOTE)
+        found = self._desk.skip_unless_read(
             lambda: self._client.get_crypto_quote(self._pair), "crypto quote"
         )
         return terms, Quote(found.bid_price, found.ask_price)
@@ -271,6 +243,6 @@ class CryptoSection:
     def _far_price(self, quote: Quote, terms: _Terms) -> Decimal:
         price = step_price(PriceSide.BELOW, quote, terms.price_increment)
         if isinstance(price, str):
-            self._run.skip(price)
-        self._run.check_far(PriceSide.BELOW, price, quote)
+            self._desk.skip(price)
+        self._desk.check_far(PriceSide.BELOW, price, quote)
         return price

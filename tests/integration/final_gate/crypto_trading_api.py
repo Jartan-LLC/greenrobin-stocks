@@ -31,6 +31,14 @@ and a read that failed. Step lines hold no key, signature, account number, order
 a cancel's reply is named by its content type and its JSON keys, a cookie by its domain and name.
 The raw v2 limit buy's stops name the client order id the gate made for it, so the owner can find an
 order whose exchange id never came.
+
+A limit buy's price and cost come from one pricing half,
+:meth:`CryptoTradingApiSection._limit_figures`, which the limit buy and the raw v2 limit buy call,
+and a stop-loss buy's from another, :meth:`CryptoTradingApiSection._stop_figures`. Each runner
+calls its half before its buying-power read, and its planner calls it for the confirmation screen
+(:meth:`CryptoTradingApiSection.planners`); the duplicate plans the limit buy's figures, since it
+resends that order. The planners' official reads come before the limit buy, so each cookie they
+set is kept for the cookie check.
 """
 
 import collections
@@ -41,7 +49,7 @@ from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, NoReturn, Protocol, TypeVar, cast
+from typing import Final, NoReturn, TypeVar, cast
 from urllib.parse import quote_plus, urlencode
 
 import httpx2
@@ -57,13 +65,13 @@ from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._crypto_trading_api.order_vocabulary import ORDER_STATES, TIMES_IN_FORCE
 from tests.integration.cases.crypto_trading_api import loads_owner_keys
 from tests.integration.final_gate.attempt import attempt
-from tests.integration.final_gate.gate import Armed, Gate, window_approved
-from tests.integration.final_gate.orders import Ledger
+from tests.integration.final_gate.confirmation import Figures, Plan, plan_of
+from tests.integration.final_gate.gate import Gate, window_approved
+from tests.integration.final_gate.orders import OrderDesk
 from tests.integration.final_gate.output import (
     DECLINED,
     CancelledBy,
     Ending,
-    GateAccount,
     Outcome,
     Screen,
     error_kind,
@@ -133,6 +141,7 @@ _ENDED: Final = frozenset({_CANCELLED, _FILLED, "failed"})
 
 _T = TypeVar("_T")
 _CookieKey = tuple[str, str, str]
+_Cookies = dict[_CookieKey, tuple[str | None, int | None]]
 
 
 def restamp_signed(request: httpx2.Request, client: Client) -> None:
@@ -158,55 +167,6 @@ def restamp_signed(request: httpx2.Request, client: Client) -> None:
     )
     for name in ("x-timestamp", "x-signature"):
         request.headers[name] = signed[name]
-
-
-class ApiRun(Protocol):
-    """The run's safeguards and marks, as the official API section uses them."""
-
-    @property
-    def gate_account(self) -> GateAccount:
-        """The gate account, which every approval screen shows with its numbers masked."""
-        ...
-
-    def skip(self, reason: str) -> NoReturn:
-        """Skip the step with ``reason``."""
-        ...
-
-    def stop(self, step: Step, cause: str) -> NoReturn:
-        """Stop the run at ``step`` for ``cause``."""
-        ...
-
-    def mask_also(self, number: str, label: str) -> None:
-        """Show ``number`` as ``{label}`` on every later approval screen and reason line."""
-        ...
-
-    def write_rejection(self, step: Step, exc: BaseException) -> None:
-        """Write the step's line for a failed request, and Robinhood's reason when it gave one."""
-        ...
-
-    def note_interrupted(self, step: Step, window: Armed | None) -> None:
-        """Write the step's line when an interruption came before its approval."""
-        ...
-
-    def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
-        """End the step on Robinhood's refusal, printed with its reason line.
-
-        ``answered`` says whether the refusal answers the step's question.
-        """
-        ...
-
-    def skip_unless_read(self, fetch: Callable[[], _T], what: str) -> _T:
-        """Return ``fetch()``, or skip the step as ``<what> not read, <error kind>``."""
-        ...
-
-    def check_terminal(self, step: Step) -> None:
-        """Stop the run at its first prompt when the owner's input isn't a terminal."""
-        ...
-
-    @property
-    def ledger(self) -> Ledger:
-        """The lists the run ends with, and each step's outcome."""
-        ...
 
 
 def reply_shape(response: httpx2.Response | None) -> str:
@@ -285,9 +245,14 @@ def _raw_order(answer: object) -> _RawOrder:
     return _RawOrder((order_id if shaped else None), client_order_id, state, answered)
 
 
-def _cookies(client: Client) -> dict[_CookieKey, tuple[str | None, int | None]]:
+def _cookies(client: Client) -> _Cookies:
     jar = cast("httpx2.Client", client._state.http).cookies.jar
     return {(item.domain, item.path, item.name): (item.value, item.expires) for item in jar}
+
+
+def _changed(before: _Cookies, after: _Cookies) -> list[_CookieKey]:
+    """Each cookie in ``after`` that ``before`` didn't hold as it is: set, or set again changed."""
+    return [key for key, held in after.items() if before.get(key) != held]
 
 
 def _reaches_app(domain: str) -> bool:
@@ -306,18 +271,20 @@ def _count_states(orders: Iterable[CryptoApiOrder]) -> str:
 class CryptoTradingApiSection:
     """Runs the official Crypto Trading API rows of the step table on the owner's keys."""
 
-    def __init__(self, run: ApiRun, *, client: Client, gate: Gate, clock: Clock, pair: str) -> None:
-        """Run the official API rows on ``client`` through ``run``'s safeguards.
+    def __init__(
+        self, desk: OrderDesk, *, client: Client, gate: Gate, clock: Clock, pair: str
+    ) -> None:
+        """Run the official API rows on ``client`` through ``desk``'s safeguards.
 
         Args:
-            run: The run's safeguards and marks.
+            desk: The run's order desk.
             client: The run's client, every non-GET request through ``gate``; it loads the
                 key file from beside its stored session.
             gate: The approval gate.
             clock: The clock the cancel's read-back waits on.
             pair: The crypto pair's asset code, quoted in USD here.
         """
-        self._run = run
+        self._desk = desk
         self._client = client
         self._gate = gate
         self._clock = clock
@@ -329,7 +296,9 @@ class CryptoTradingApiSection:
         """The resting limit buy's quantity and limit price, as sent."""
         self._client_order_id = str(uuid.uuid4())
         """The resting limit buy's client order id, which the duplicate sends again."""
-        self._cookies_before: dict[_CookieKey, tuple[str | None, int | None]] = {}
+        self._cookies_before: _Cookies = {}
+        self._planned_cookies: list[_CookieKey] = []
+        """The cookies set during the planners' official reads, before the limit buy's snapshot."""
         self._named: dict[Step, str] = {}
         """The client order id each step's stops name, for a step whose order may lack another."""
 
@@ -355,12 +324,59 @@ class CryptoTradingApiSection:
             CRYPTO_API_ORDER_STATES: self._order_states,
         }
 
+    def planners(self) -> dict[Step, Callable[[Step], Plan]]:
+        """Each official API order step's planner, for the confirmation screen.
+
+        A planner loads or checks the keys as its step's runner does and calls the pricing half
+        it calls, on reads made now, leaving the checks of the run's state (the resting order,
+        the buying power) to the step. A cookie its reads set is kept for the cookie check.
+        """
+        return {
+            CRYPTO_API_LIMIT_BUY: self._plan_limit_buy,
+            CRYPTO_API_DUPLICATE: self._plan_limit_order,
+            **dict.fromkeys(CRYPTO_API_STOPS, self._plan_stop_loss),
+            CRYPTO_API_RAW_LIMIT_BUY: self._plan_limit_order,
+        }
+
+    def _plan_limit_buy(self, step: Step) -> Plan:
+        def figures() -> Figures:
+            self._load_keys()
+            _, price, most = self._limit_figures()
+            return price, most
+
+        return self._planned(step, figures)
+
+    def _plan_limit_order(self, step: Step) -> Plan:
+        def figures() -> Figures:
+            self._check_keys()
+            _, price, most = self._limit_figures()
+            return price, most
+
+        return self._planned(step, figures)
+
+    def _plan_stop_loss(self, step: Step) -> Plan:
+        def figures() -> Figures:
+            self._check_keys()
+            _, stop, most = self._stop_figures()
+            return stop, most
+
+        return self._planned(step, figures)
+
+    def _planned(self, step: Step, figures: Callable[[], Figures]) -> Plan:
+        """Plan ``step`` from ``figures``, keeping each cookie its official reads set.
+
+        The limit buy's snapshot, which the cookie check compares the jar with, comes after the
+        plan, so a cookie set only here would otherwise go unnamed.
+        """
+        before = _cookies(self._client)
+        plan = plan_of(step, figures)
+        self._planned_cookies += _changed(before, _cookies(self._client))
+        return plan
+
     def _limit_buy(self, step: Step) -> Outcome:
         self._cookies_before = _cookies(self._client)
         self._load_keys()
-        smallest, quote, increment = self._market()
-        price = self._far(PriceSide.BELOW, quote, increment)
-        most = most_limit(price, smallest)
+        smallest, price, most = self._limit_figures()
         self._read_and_mask_account_covering(most)
         placed = self._place(
             step,
@@ -369,7 +385,7 @@ class CryptoTradingApiSection:
                 self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
             ),
             refusal_means=_RefusalMeans.NO_ANSWER,
-            cancelled_by=CRYPTO_API_CANCEL,
+            ending=CancelledBy(CRYPTO_API_CANCEL.name),
         )
         if not isinstance(placed, CryptoApiOrder):
             return placed
@@ -387,7 +403,7 @@ class CryptoTradingApiSection:
         _, quote, _ = self._market()
         refusal = far_enough(PriceSide.BELOW, price, quote)
         if refusal is not None:
-            self._run.skip(refusal)
+            self._desk.skip(refusal)
         most = most_limit(price, smallest)
         self._read_and_mask_account_covering(most)
         placed = self._place(
@@ -401,7 +417,7 @@ class CryptoTradingApiSection:
         if not isinstance(placed, CryptoApiOrder):
             return placed
         if placed.id == first.id:
-            self._run.ledger.still_open.remove(step.name)
+            self._desk.ledger.still_open.remove(step.name)
             return Outcome("accepted, answered with the first order")
         self._check_open(step, placed)
         return Outcome(f"accepted as a second order; {self._cancelled(step, self._id(placed))}")
@@ -430,11 +446,10 @@ class CryptoTradingApiSection:
 
     def _stop_loss(self, step: Step, time_in_force: str) -> Outcome:
         self._check_keys()
-        smallest, quote, increment = self._market()
-        stop = self._far(PriceSide.ABOVE, quote, increment)
+        smallest, stop, at_stop = self._stop_figures()
         # Triggered, a stop-loss buy is a market buy: no price caps it, so the screen shows no
         # most, and the buying power is checked at the stop.
-        self._read_and_mask_account_covering(most_limit(stop, smallest))
+        self._read_and_mask_account_covering(at_stop)
         placed = self._place(
             step,
             None,
@@ -455,12 +470,10 @@ class CryptoTradingApiSection:
 
     def _raw_limit_buy(self, step: Step) -> Outcome:
         self._check_keys()
-        smallest, quote, increment = self._market()
-        price = self._far(PriceSide.BELOW, quote, increment)
-        most = most_limit(price, smallest)
+        smallest, price, most = self._limit_figures()
         number = self._read_and_mask_account_covering(most).account_number
         if not number:
-            self._run.skip(NO_API_ACCOUNT_NUMBER)
+            self._desk.skip(NO_API_ACCOUNT_NUMBER)
         client_order_id = str(uuid.uuid4())
         self._named[step] = client_order_id
         body = {
@@ -531,8 +544,8 @@ class CryptoTradingApiSection:
 
     def _cookie_check(self, step: Step) -> Outcome:
         self._check_keys()
-        before = self._cookies_before
-        found = [key for key, held in _cookies(self._client).items() if before.get(key) != held]
+        since = _changed(self._cookies_before, _cookies(self._client))
+        found = list(dict.fromkeys([*self._planned_cookies, *since]))
         if not found:
             return Outcome("none set")
         named = ", ".join(f"{domain} {name}" for domain, _, name in found)
@@ -559,42 +572,64 @@ class CryptoTradingApiSection:
 
     def _check_keys(self) -> None:
         if self._unloaded is not None:
-            self._run.skip(self._unloaded)
+            self._desk.skip(self._unloaded)
 
     def _first(self) -> CryptoApiOrder:
         self._check_keys()
         if self._resting is None:
-            self._run.skip(NO_ORDER_RESTING)
+            self._desk.skip(NO_ORDER_RESTING)
         return self._resting
 
     def _market(self) -> tuple[Decimal, Quote, Decimal]:
         """The pair's smallest order, its quote and its price increment; skips without them."""
-        pairs = self._run.skip_unless_read(
+        pairs = self._desk.skip_unless_read(
             lambda: self._client.get_crypto_api_trading_pairs_by_symbols(self._symbol),
             "crypto API pair",
         )
         pair = pairs[0] if pairs else None
         if not isinstance(pair, CryptoApiTradingPair):
-            self._run.skip(NO_QUOTE)
+            self._desk.skip(NO_QUOTE)
         smallest, increment = pair.min_order_size, pair.quote_increment
         if smallest is None or increment is None or min(smallest, increment) <= 0:
-            self._run.skip(NO_QUOTE)
-        quotes = self._run.skip_unless_read(
+            self._desk.skip(NO_QUOTE)
+        quotes = self._desk.skip_unless_read(
             lambda: self._client.get_crypto_api_best_bid_ask(self._symbol), "crypto API quote"
         )
         found = quotes[0] if quotes else None
         if not isinstance(found, CryptoApiBidAsk):
-            self._run.skip(NO_QUOTE)
+            self._desk.skip(NO_QUOTE)
         quote = Quote(found.bid_inclusive_of_sell_spread, found.ask_inclusive_of_buy_spread)
         return smallest, quote, increment
+
+    def _limit_figures(self) -> tuple[Decimal, Decimal, Decimal]:
+        """A limit buy's pricing half: the pair's smallest order, its price far below the quote
+        read now, and its cost, the smallest order at that price.
+
+        Skipped without the pair or a quote, or when the price is near the market.
+        """
+        smallest, quote, increment = self._market()
+        price = self._far(PriceSide.BELOW, quote, increment)
+        most = most_limit(price, smallest)
+        return smallest, price, most
+
+    def _stop_figures(self) -> tuple[Decimal, Decimal, Decimal]:
+        """A stop-loss buy's pricing half: the pair's smallest order, its stop far above the
+        quote read now, and the smallest order's cost at the stop, which the buying power must
+        cover.
+
+        Skipped without the pair or a quote, or when the stop is near the market.
+        """
+        smallest, quote, increment = self._market()
+        stop = self._far(PriceSide.ABOVE, quote, increment)
+        return smallest, stop, most_limit(stop, smallest)
 
     def _far(self, side: PriceSide, quote: Quote, increment: Decimal) -> Decimal:
         price = step_price(side, quote, increment)
         if isinstance(price, str):
-            self._run.skip(price)
+            self._desk.skip(price)
         refusal = far_enough(side, price, quote)
         if refusal is not None:
-            self._run.skip(refusal)
+            self._desk.skip(refusal)
         return price
 
     def _read_and_mask_account_covering(self, most: Decimal) -> CryptoApiAccount:
@@ -603,15 +638,15 @@ class CryptoTradingApiSection:
         Once read, the account's number shows as ``{API}`` on every later screen and reason line,
         as written and as the raw step's query encodes it.
         """
-        account = self._run.skip_unless_read(
+        account = self._desk.skip_unless_read(
             self._client.get_crypto_api_account, "crypto API account"
         )
         if account.account_number:
             # Masked first, since the encoded form can hold the number itself: "1%2" is "1%252".
-            self._run.mask_also(quote_plus(account.account_number), API_ACCOUNT_LABEL)
-            self._run.mask_also(account.account_number, API_ACCOUNT_LABEL)
+            self._desk.mask_also(quote_plus(account.account_number), API_ACCOUNT_LABEL)
+            self._desk.mask_also(account.account_number, API_ACCOUNT_LABEL)
         if not covers(most, account.buying_power):
-            self._run.skip(BUYING_POWER_SHORT)
+            self._desk.skip(BUYING_POWER_SHORT)
         return account
 
     def _place(
@@ -621,27 +656,28 @@ class CryptoTradingApiSection:
         call: Callable[[], _T],
         *,
         refusal_means: _RefusalMeans,
-        cancelled_by: Step | None = None,
+        ending: Ending | CancelledBy = Ending.AT_ONCE,
     ) -> _T | Outcome:
         """Send one order on approval: the call's answer, or the outcome of one that didn't rest.
 
-        Its screen says it is cancelled at once, or, given ``cancelled_by``, names that step.
+        ``ending`` is how its screen says the order ends: cancelled at once, or left resting
+        until the step it names cancels it.
         ``refusal_means`` says what Robinhood's refusal of the order means for the step.
         """
-        self._run.check_terminal(step)
+        self._desk.check_terminal(step)
         screen = Screen(
             step.name,
-            self._run.gate_account,
+            self._desk.gate_account,
             most,
-            Ending.AT_ONCE if cancelled_by is None else CancelledBy(cancelled_by.name),
+            ending,
         )
         sent = send_once(
             self._gate,
             screen,
             call,
-            on_approve=lambda: self._run.ledger.still_open.add(step.name),
+            on_approve=lambda: self._desk.ledger.still_open.add(step.name),
             restamp=self._restamp,
-            on_interrupt=lambda window: self._run.note_interrupted(step, window),
+            on_interrupt=lambda window: self._desk.note_interrupted(step, window),
         )
         if not isinstance(sent, NotSent):
             return sent
@@ -654,13 +690,13 @@ class CryptoTradingApiSection:
             return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
         maybe_placed = refusal_means is _RefusalMeans.MAYBE_PLACED
         if sent.may_have_been_taken or (maybe_placed and is_refusal(exc)):
-            self._run.write_rejection(step, exc)
+            self._desk.write_rejection(step, exc)
             cause = f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}"
             self._stop(step, f"{cause}; {CHECK_THE_APP}" if maybe_placed else cause)
-        self._run.ledger.still_open.remove(step.name)
+        self._desk.ledger.still_open.remove(step.name)
         if is_refusal(exc):
             answered = refusal_means is _RefusalMeans.ANSWER and refuses_the_request(exc)
-            self._run.refused(exc, answered=answered)
+            self._desk.refused(exc, answered=answered)
         return skipped(f"{ORDER_NOT_SENT}, {error_kind(exc)}")
 
     def _restamp(self, request: httpx2.Request) -> None:
@@ -681,15 +717,15 @@ class CryptoTradingApiSection:
         # An order cancelled or failed may have filled in part first: what filled was bought.
         filled = order.filled_asset_quantity
         if state in _BOUGHT or (filled is not None and filled > 0):
-            self._run.ledger.unfinished.add(opened.name)
+            self._desk.ledger.unfinished.add(opened.name)
         if state in _ENDED:
-            self._run.ledger.still_open.remove(opened.name)
+            self._desk.ledger.still_open.remove(opened.name)
         self._stop(step, cause)
 
     def _stop(self, step: Step, cause: str) -> NoReturn:
         """Stop the run at ``step`` for ``cause``, naming the client order id it registered."""
         named = self._named.get(step)
-        self._run.stop(step, cause if named is None else f"{cause}, client order id {named}")
+        self._desk.stop(step, cause if named is None else f"{cause}, client order id {named}")
 
     def _id(self, order: CryptoApiOrder) -> str:
         # The library refuses an answer without an id, so a placed order has one.
@@ -749,7 +785,7 @@ class CryptoTradingApiSection:
         filled = order.filled_asset_quantity
         if filled is not None and filled > 0:
             self._stop_on_state(step, order, f"{_CANCELLED} after a partial fill", opened=opened)
-        self._run.ledger.still_open.remove(opened.name)
+        self._desk.ledger.still_open.remove(opened.name)
         return shape
 
     def _read(self, step: Step, order_id: str) -> CryptoApiOrder:

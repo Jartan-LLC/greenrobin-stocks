@@ -246,9 +246,9 @@ class Ledger:
 class OrderDesk:
     """Sends, reads back and cancels the run's orders; its ledger keeps the lists the run ends with.
 
-    The run and each section take it: ``crypto.OrderRun``, ``crypto_trading_api.ApiRun``,
-    ``watchlists.EditRun``, ``spread_section.SpreadRun`` and ``transfer_section.TransferRun``
-    are each the part of it its section uses.
+    The run and each section take it, the one way a section reaches the run. Each method that
+    refuses raises the run's own skip, decline or stop, which the run turns into the step's line
+    or the end of its order section.
     """
 
     def __init__(self, *, client: Client, gate: Gate, clock: Clock) -> None:
@@ -262,7 +262,6 @@ class OrderDesk:
         self._client = client
         self._gate = gate
         self._stdin = gate.stdin
-        self._stdout = gate.stdout
         self._clock = clock
         self._terminal_checked = False
         self._number = ""
@@ -283,6 +282,7 @@ class OrderDesk:
         self._others = {**self._others, number: label}
 
     def stopping(self, step: str, read: Callable[[], T]) -> T:
+        """Return ``read()``, or stop the run at ``step`` on its failure."""
 
         def unread(exc: Exception) -> NoReturn:
             raise Stop(step, error_kind(exc)) from None
@@ -290,6 +290,7 @@ class OrderDesk:
         return attempt(read, unread)
 
     def skip_unless_read(self, fetch: Callable[[], T], what: str) -> T:
+        """Return ``fetch()``, or skip the step as ``<what> not read, <error kind>``."""
 
         def unread(exc: Exception) -> NoReturn:
             raise Skip(f"{what} not read, {error_kind(exc)}") from None
@@ -297,6 +298,7 @@ class OrderDesk:
         return attempt(fetch, unread)
 
     def check_session(self, step: Step) -> None:
+        """Skip the step outside its session."""
         if step.session is Session.NONE:
             return
         hours = self.skip_unless_read(
@@ -306,11 +308,13 @@ class OrderDesk:
             raise Skip(OUTSIDE_SESSION)
 
     def check_far(self, side: PriceSide, price: Decimal, quote: Quote) -> None:
+        """Skip the step unless ``price`` is far enough from ``quote`` on ``side``."""
         refusal = far_enough(side, price, quote)
         if refusal is not None:
             raise Skip(refusal)
 
     def check_cash(self, most: Decimal) -> None:
+        """Skip the step unless the gate account's settled cash covers ``most``."""
         short = self.cash_short(most)
         if short is not None:
             raise Skip(short)
@@ -325,6 +329,7 @@ class OrderDesk:
         return None if covers(most, settled) else CASH_SHORT
 
     def check_terminal(self, step: Step) -> None:
+        """Stop the run at its first prompt when the owner's input isn't a terminal."""
         if self._terminal_checked:
             return
         self._terminal_checked = True
@@ -388,6 +393,7 @@ class OrderDesk:
             self.write([step_line(step.name, NOT_SENT)])
 
     def write_rejection(self, step: Step, exc: BaseException) -> None:
+        """Write the step's line for a failed request, and Robinhood's reason when it gave one."""
         self.write(rejection_lines(step.name, exc, self.gate_account))
 
     def record_failure(self, step: Step, exc: BaseException, *, possibly_open: bool) -> Stop:
@@ -515,6 +521,7 @@ class OrderDesk:
         sell: Callable[[Decimal], Order | None],
         reread: Callable[[str], Order],
     ) -> Outcome:
+        """Buy on approval, wait for the fill, then sell exactly the filled quantity."""
         screen = self.screen(step, most, Ending.NO_CANCEL)
         bought = self.filled(step, self.place(step, screen, buy), reread)
         # Filled means shares were bought, even when the read gives no quantity to sell back.
@@ -542,10 +549,12 @@ class OrderDesk:
     def place_spread(
         self, step: Step, most: Decimal, place: Callable[[], OptionOrder | None]
     ) -> OptionOrder:
+        """Place the spread through its approval screen; a refusal ends the step by its reason."""
         screen = self.screen(step, most, HeldFor(HOLD_SECONDS))
         return self.place(step, screen, place, on_refusal=OnRefusal.BY_REASON)
 
     def surprise(self, step: Step, state: OrderState) -> NoReturn:
+        """Stop the run at ``step`` on an order state it didn't expect, such as a fill."""
         raise self.record_surprise(step, state)
 
     def cancel_option(self, step: Step, order_id: str) -> OptionOrder:
@@ -565,29 +574,40 @@ class OrderDesk:
 
     @property
     def options_level(self) -> str | None:
+        """The gate account's options level in effect, or ``None`` when its record gives none."""
         return self._level
 
     @property
     def gate_account(self) -> GateAccount:
+        """The gate account, which every approval screen shows with its numbers masked."""
         return GateAccount(self._number, self._type, self._others)
 
     def skip(self, reason: str) -> NoReturn:
+        """Skip the step with ``reason``."""
         raise Skip(reason)
 
     def stop(self, step: Step, cause: str) -> NoReturn:
+        """Stop the run at ``step`` for ``cause``."""
         raise Stop(step.name, cause)
 
     def end_step(self, step: Step, outcome: Outcome, lines: Sequence[str]) -> None:
+        """Record ``step``'s outcome and write its lines."""
         self.ledger.outcomes.append((step, outcome))
         self.write(lines)
 
     def fail(self, step: Step) -> None:
+        """Fail the run at its end for ``step``."""
         self.ledger.failures.add(step.name)
 
     def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
+        """End the step on Robinhood's refusal, printed with its reason line.
+
+        ``answered`` says whether the refusal answers the step's question.
+        """
         raise RefusedStep(exc, Ran.YES if answered else Ran.UNANSWERED)
 
-    def stop_on(self, step: Step, exc: Exception) -> NoReturn:
+    def stop_with_nothing_open(self, step: Step, exc: Exception) -> NoReturn:
+        """Stop the run at ``step`` on what an order call raised, with nothing left open."""
         # The gate refuses every order request in the no-crypto-account check, so nothing can
         # be left open.
         raise self.record_failure(step, exc, possibly_open=False)
@@ -600,13 +620,16 @@ class OrderDesk:
         cancel: Callable[[str], object],
         reread: Callable[[str], Order],
     ) -> Outcome:
+        """Place a resting order on approval, cancel it at once and confirm the cancel."""
         return self.rest_order(step, most, place, OrderKind(cancel, reread))
 
     def check_none_open(self) -> None:
+        """Skip the step while an order of the run is open or a round trip unfinished."""
         if self.ledger.still_open or self.ledger.unfinished:
             raise Skip(XSP_HELD_BACK)
 
     def option_quote(self, option_id: str) -> tuple[OptionInstrument, Quote]:
+        """The option's record and quote, read now; a skip when either read fails."""
         instrument = self.skip_unless_read(
             lambda: self._client.get_option_instrument_data_by_id(option_id), "option instrument"
         )
@@ -616,5 +639,5 @@ class OrderDesk:
         return instrument, Quote(market.bid_price, market.ask_price)
 
     def write(self, lines: Sequence[str]) -> None:
-        self._stdout.write("".join(f"{line}\n" for line in lines))
-        self._stdout.flush()
+        """Write ``lines`` to the owner's screen through the gate."""
+        self._gate.show(lines)

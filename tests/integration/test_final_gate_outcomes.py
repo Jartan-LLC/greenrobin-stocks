@@ -19,9 +19,9 @@ from tests.integration.final_gate.gate import APPROVAL_WORD, Gate
 from tests.integration.final_gate.output import Ending, GateAccount, Screen
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, run
 from tests.integration.final_gate.selection import EVERY_SECTION
+from tests.integration.final_gate.spread_prices import OFF_TICK_REFUSED
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
-    GATE_SECTIONS,
     NO_CRYPTO_ACCOUNT_CHECK,
     STEPS,
     GateSection,
@@ -74,16 +74,15 @@ XSP_ORDERS = (
     "XSP buy limit with quantity 1.0",
     "XSP stop-limit buy",
 )
+OFF_TICK_SPREAD = "SPX debit spread off the tick"
+"""Skipped: it prices below 3.00, where the library refuses a net price off its legs' tick."""
 SPREADS = (
     "XSP debit spread",
     "SPX debit spread on the tick",
-    "SPX debit spread off the tick",
     "SPX debit spread at $3.05",
 )
 FILLED = "filled"
-STOCK_STEPS = [
-    step.name for step in STEPS if GATE_SECTIONS[step.section] is GateSection.STOCK_ORDERS
-]
+STOCK_STEPS = [step.name for step in STEPS if step.section is GateSection.STOCK_ORDERS]
 
 
 def start(
@@ -301,6 +300,7 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         "crypto API order states": "canceled 6; outside the five known: none",
         **dict.fromkeys(XSP_ORDERS, XSP_RESTED),
         **dict.fromkeys(SPREADS, f"{XSP_RESTED}, price kept: yes"),
+        OFF_TICK_SPREAD: f"skipped, {OFF_TICK_REFUSED}",
         **FINAL_GATE_READ_OUTCOMES,
     }
     for step in STEPS:
@@ -320,6 +320,7 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         "crypto API cookies",
         "crypto API order states",
         "product order",
+        OFF_TICK_SPREAD,
         *FINAL_GATE_READ_OUTCOMES,
     }
     assert screened == [step.name for step in STEPS if step.name not in no_screen]

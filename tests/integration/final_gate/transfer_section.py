@@ -1,7 +1,7 @@
 """The final-gate tool's transfer steps: the $1 deposit, withdrawal and internal transfer.
 
 Each step takes a :class:`~tests.integration.final_gate.transfer_result.TransferContext` and
-returns a :class:`~tests.integration.final_gate.transfer_result.Transferred`, which the section
+returns a :class:`~tests.integration.final_gate.step_end.StepEnd`, which the section
 turns into the step's line, its reason line, and the stop or the failure the step's ``then``
 gives. From a step's approval until its line is written, the section lists it as one whose
 money may have moved, so a stop in between still says so.
@@ -13,9 +13,8 @@ account's own transfer follow, on a row of its own named ``<step> (default accou
 link, its own screen, the send path's safeguards, and its own place on the moved list.
 """
 
-from collections.abc import Callable, Sequence
-from decimal import Decimal
-from typing import Final, NoReturn, Protocol
+from collections.abc import Callable
+from typing import Final
 
 from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._core.clock import Clock
@@ -26,7 +25,7 @@ from tests.integration.final_gate.internal_transfer import (
     SecondAccount,
     run_internal_transfer,
 )
-from tests.integration.final_gate.orders import Ledger
+from tests.integration.final_gate.orders import OrderDesk
 from tests.integration.final_gate.output import (
     RAISED_BEFORE_SENDING,
     GateAccount,
@@ -34,13 +33,10 @@ from tests.integration.final_gate.output import (
     skipped,
     step_line,
 )
+from tests.integration.final_gate.step_end import GoesOn, NeedsFullLogin, StepEnd, Stops
 from tests.integration.final_gate.steps import DEPOSIT, INTERNAL_TRANSFER, WITHDRAWAL, Step
 from tests.integration.final_gate.transfer_result import (
-    GoesOn,
-    NeedsFullLogin,
-    Stops,
     TransferContext,
-    Transferred,
     TransferSkip,
 )
 from tests.integration.final_gate.withdrawal import check_withdrawal, run_withdrawal
@@ -48,42 +44,8 @@ from tests.integration.final_gate.withdrawal import check_withdrawal, run_withdr
 DEFAULT_ROW: Final = "default account"
 """What names a bank transfer's row on the default account, in brackets after the step's name."""
 
-Transfer = Callable[[Step, TransferContext], Transferred]
+Transfer = Callable[[Step, TransferContext], StepEnd]
 """A transfer step's runner: its row and the run's collaborators, to how it ended."""
-
-
-class TransferRun(Protocol):
-    """The run's safeguards and records, as the transfer section uses them."""
-
-    @property
-    def gate_account(self) -> GateAccount:
-        """The gate account, which the approval screens and the reason lines show."""
-        ...
-
-    @property
-    def ledger(self) -> Ledger:
-        """The lists the run ends with, and each step's outcome."""
-        ...
-
-    def check_terminal(self, step: Step) -> None:
-        """Stop the run at its first prompt when the owner's input isn't a terminal."""
-        ...
-
-    def cash_short(self, most: Decimal) -> str | None:
-        """Why the gate account's settled cash doesn't cover ``most``; ``None`` when it does."""
-        ...
-
-    def end_step(self, step: Step, outcome: Outcome, lines: Sequence[str]) -> None:
-        """Record ``step``'s outcome and write its lines."""
-        ...
-
-    def stop(self, step: Step, cause: str) -> NoReturn:
-        """Stop the run at ``step`` with ``cause``."""
-        ...
-
-    def fail(self, step: Step) -> None:
-        """Fail the run at its end for ``step``."""
-        ...
 
 
 class TransferSection:
@@ -91,7 +53,7 @@ class TransferSection:
 
     def __init__(  # noqa: PLR0913 -- the run, its collaborators and the accounts transfers go to
         self,
-        run: TransferRun,
+        desk: OrderDesk,
         *,
         client: Client,
         gate: Gate,
@@ -103,7 +65,7 @@ class TransferSection:
         """Build the section once the run has read the listing.
 
         Args:
-            run: The run's safeguards and records.
+            desk: The run's order desk.
             client: The run's client, every non-GET request through ``gate``.
             gate: The approval gate.
             clock: The run's clock, for a read-back's wait.
@@ -113,7 +75,7 @@ class TransferSection:
             on_row: Tells the run it is at a bank transfer's default-account row, so a stop
                 there counts against that row.
         """
-        self._run = run
+        self._desk = desk
         self._client = client
         self._gate = gate
         self._clock = clock
@@ -164,7 +126,7 @@ class TransferSection:
         row = Step(f"{step.name} ({DEFAULT_ROW})", step.section, step.session)
         self._on_row(row)
         if isinstance(default, TransferSkip):
-            self._end(row, Transferred(skipped(default.reason)))
+            self._end(row, StepEnd(skipped(default.reason)))
             return
         # The row's context keeps the run's settled-cash check, the gate account's: only the
         # internal transfer takes it, and the withdrawal reads its own account's cash.
@@ -175,17 +137,17 @@ class TransferSection:
             self._client,
             self._gate,
             account,
-            lambda: self._run.check_terminal(step),
-            self._run.cash_short,
+            lambda: self._desk.check_terminal(step),
+            self._desk.cash_short,
             self._clock,
             lambda: self._mark_moved(step),
         )
 
     def _transfer(
         self, step: Step, runner: Transfer, account: GateAccount | None = None
-    ) -> Transferred:
+    ) -> StepEnd:
         try:
-            return runner(step, self._context(step, account or self._run.gate_account))
+            return runner(step, self._context(step, account or self._desk.gate_account))
         except FullLoginRequiredError:
             # Each transfer call sends the request that moves the money last, so a lost session
             # that escapes it came at that request or before: refused with a 401 or never sent,
@@ -194,12 +156,12 @@ class TransferSection:
             raise
 
     def _unmark_moved(self, step: Step) -> None:
-        self._run.ledger.moved.remove(step.name)
+        self._desk.ledger.moved.remove(step.name)
 
     def _mark_moved(self, step: Step) -> None:
-        self._run.ledger.moved.add(step.name)
+        self._desk.ledger.moved.add(step.name)
 
-    def _end(self, step: Step, transferred: Transferred) -> None:
+    def _end(self, step: Step, transferred: StepEnd) -> None:
         """Record a transfer step's lines, then the stop or the failure it gives."""
         # A step whose line says whether the transfer was sent comes off the moved list; a lost
         # session after the transfer keeps it listed, since the run stops on it.
@@ -207,12 +169,12 @@ class TransferSection:
             self._unmark_moved(step)
         outcome = transferred.outcome
         reason = transferred.reason
-        self._run.end_step(
+        self._desk.end_step(
             step, outcome, [step_line(step.name, outcome), *([reason] if reason else [])]
         )
         if isinstance(transferred.then, Stops):
-            self._run.stop(step, transferred.then.cause)
+            self._desk.stop(step, transferred.then.cause)
         if isinstance(transferred.then, NeedsFullLogin):
             raise transferred.then.error
         if transferred.then is GoesOn.FAILS_RUN:
-            self._run.fail(step)
+            self._desk.fail(step)

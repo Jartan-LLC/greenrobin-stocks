@@ -28,7 +28,7 @@ from tests.integration.final_gate.selection import (
     record_pass,
     sections_of,
 )
-from tests.integration.final_gate.steps import STEPS, GateSection, Section
+from tests.integration.final_gate.steps import INDEX_OPTION_STEPS, STEPS, GateSection
 from tests.integration.final_gate_offline import (
     FinalGateFactory,
     FinalGateRun,
@@ -576,7 +576,7 @@ def test_a_pass_after_the_xsp_buy_limits_rejection_keeps_the_tag(
     assert ran.outcome("XSP buy limit") == "rejected, RequestRefusedError, status 403"
     assert not any(call[0] == "tag" for call in git.calls)
     # The rejection ends the section, so the XSP steps after it never ran.
-    later_xsp_steps = [step.name for step in STEPS if step.section is Section.INDEX_OPTIONS][1:]
+    later_xsp_steps = [step.name for step in STEPS if step in INDEX_OPTION_STEPS][1:]
     assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {', '.join(later_xsp_steps)}"
 
 

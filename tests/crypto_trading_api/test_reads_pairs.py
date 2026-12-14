@@ -294,7 +294,7 @@ def test_a_result_that_doesnt_fit_raises_unexpected_response(
 
     assert str(raised.value).endswith(f": {detail}")
     assert (raised.value.status, raised.value.body) == (None, results)
-    assert raised.value.url == f"{OFFICIAL_HOST}/api/{{id}}/crypto/trading/trading_pairs/"
+    assert raised.value.url == f"{OFFICIAL_HOST}/api/v1/crypto/trading/trading_pairs/"
 
 
 def test_a_duplicate_across_pages_raises_unexpected_response(client: Client, http: HttpMock):

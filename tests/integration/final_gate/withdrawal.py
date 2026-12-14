@@ -50,13 +50,10 @@ from tests.integration.final_gate.safeguards import (
     settled_cash,
 )
 from tests.integration.final_gate.sending import NotSent
+from tests.integration.final_gate.step_end import GoesOn, NeedsFullLogin, StepEnd, Stops
 from tests.integration.final_gate.steps import Step
 from tests.integration.final_gate.transfer_result import (
-    GoesOn,
-    NeedsFullLogin,
-    Stops,
     TransferContext,
-    Transferred,
     TransferSkip,
     send_transfer,
 )
@@ -117,7 +114,7 @@ def readback_outcome(record: BankTransfer, account_number: str) -> str:
     return ACCOUNT_MATCHES if all(number == account_number for number in named) else ACCOUNT_DIFFERS
 
 
-def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
+def run_withdrawal(step: Step, context: TransferContext) -> StepEnd:
     """Withdraw $1 from the default account once, then read it back.
 
     Args:
@@ -137,7 +134,7 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
     client, account = context.client, context.account
     ready = _link_or_reason(client, account.number)
     if isinstance(ready, TransferSkip):
-        return Transferred(skipped(ready.reason))
+        return StepEnd(skipped(ready.reason))
     record = send_transfer(
         context,
         account.screen(step.name, notes=(ROUTING_NOTE,)),
@@ -148,31 +145,31 @@ def run_withdrawal(step: Step, context: TransferContext) -> Transferred:
     if isinstance(record, NotSent):
         return not_sent(record, account)
     if record is None:
-        return Transferred(sent(NO_RECORD))
+        return StepEnd(sent(NO_RECORD))
     try:
         return _read_back(client, record, account.number)
     except FullLoginRequiredError as exc:
         # The $1 has left the account: the line says so before the run stops.
         words = f"{NOT_READ_BACK}, {error_kind(exc)}"
-        return Transferred(sent(words), then=NeedsFullLogin(exc))
+        return StepEnd(sent(words), then=NeedsFullLogin(exc))
 
 
-def _read_back(client: Client, record: BankTransfer, account_number: str) -> Transferred:
+def _read_back(client: Client, record: BankTransfer, account_number: str) -> StepEnd:
     transfers = attempt(
         client.get_bank_transfers,
-        lambda exc: Transferred(sent(f"{NOT_READ_BACK}, {error_kind(exc)}"), then=GoesOn.FAILS_RUN),
+        lambda exc: StepEnd(sent(f"{NOT_READ_BACK}, {error_kind(exc)}"), then=GoesOn.FAILS_RUN),
     )
-    if isinstance(transfers, Transferred):
+    if isinstance(transfers, StepEnd):
         return transfers
     found = _with_id(transfers, record.id)
     if found is None:
-        return Transferred(sent(NOT_FOUND), then=GoesOn.FAILS_RUN)
+        return StepEnd(sent(NOT_FOUND), then=GoesOn.FAILS_RUN)
     words = readback_outcome(found, account_number)
     if words == ACCOUNT_DIFFERS:
-        return Transferred(sent(words), then=Stops(OTHER_ACCOUNT))
+        return StepEnd(sent(words), then=Stops(OTHER_ACCOUNT))
     if words == ACCOUNT_NOT_SHOWN:
-        return Transferred(sent(words), then=GoesOn.FAILS_RUN)
-    return Transferred(sent(words))
+        return StepEnd(sent(words), then=GoesOn.FAILS_RUN)
+    return StepEnd(sent(words))
 
 
 def _with_id(transfers: Sequence[BankTransfer], transfer_id: str | None) -> BankTransfer | None:
@@ -192,7 +189,7 @@ def _link_or_reason(client: Client, account_number: str) -> str | TransferSkip:
     return link if withdrawable(account) else TransferSkip(CASH_SHORT)
 
 
-def check_withdrawal(step: Step, context: TransferContext) -> Transferred:
+def check_withdrawal(step: Step, context: TransferContext) -> StepEnd:
     """Check that the library refuses a withdrawal from a gate account other than the default.
 
     It reads no cash, since nothing can move.

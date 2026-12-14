@@ -26,6 +26,7 @@ from greenrobin_stocks import Client
 from tests.conftest import HttpMock
 from tests.integration import gate_products
 from tests.integration.final_gate import product_section
+from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED, PLANNED_PREFIX
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.orders import RefusedStep
 from tests.integration.final_gate.output import (
@@ -48,7 +49,7 @@ from tests.integration.final_gate.safeguards import (
     order_state,
 )
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import STEPS, GateSection, Section, Step
+from tests.integration.final_gate.steps import INDEX_OPTION_STEPS, STEPS, GateSection, Step
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_FRACTIONAL,
@@ -280,9 +281,10 @@ def test_a_module_without_a_steps_tuple_is_named(
 
 def test_the_product_row_comes_before_the_xsp_buy() -> None:
     sections = [step.section for step in STEPS]
+    first_index_option = next(i for i, step in enumerate(STEPS) if step in INDEX_OPTION_STEPS)
 
-    assert sections.index(Section.PRODUCT) < sections.index(Section.INDEX_OPTIONS)
-    assert STEPS[sections.index(Section.PRODUCT)].name == STEP_NAME
+    assert sections.index(GateSection.PRODUCTS) < first_index_option
+    assert STEPS[sections.index(GateSection.PRODUCTS)].name == STEP_NAME
 
 
 def test_with_no_product_step_the_line_says_so_and_run_never_scans_the_package(
@@ -591,9 +593,11 @@ def test_a_refusal_ending_the_order_section_runs_no_later_product_row(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     monkeypatch: pytest.MonkeyPatch,
+    http: HttpMock,
 ) -> None:
     # GIVEN two products, the first refused in the way that ends the order section, as the XSP
-    # buy limit's refusal does
+    # buy limit's refusal does; the product's reads answered for the planned figures
+    product_replies(http)
     ordered: list[str] = []
 
     def refused(_section: object, _step: Step, product: ProductStep) -> Outcome:
@@ -658,3 +662,71 @@ def test_a_stray_cancel_of_another_order_is_refused_and_stops_with_the_order_ope
     assert ran.outcome(LINE_NAME) == "rejected, Refused, no status"
     assert f"stopped at {LINE_NAME}: Refused, no status" in ran.outside
     assert f"still open: {LINE_NAME}" in ran.outside
+
+
+# The planned figures on the confirmation screen.
+
+
+def planned(ran: FinalGateRun) -> list[str]:
+    return [line for line in ran.confirmation if line.startswith(PLANNED_PREFIX)]
+
+
+def test_each_product_row_plans_with_its_price_and_the_cost_its_writer_gives(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN a second product with no contract named
+    product_replies(http)
+    later = replace(TEST_STEP, product="FUTY")
+
+    ran = start(final_gate_setup, final_gate_scenario, steps=(TEST_STEP, later))
+
+    # THEN its price half the bid on the tick, its cost the writer's, 18.50 x 1 x 5
+    assert planned(ran) == [
+        f"planned {LINE_NAME}: price {FAR_PRICE}, cash need {FAR_PRICE * MULTIPLIER}",
+        f"planned {STEP_NAME} (FUTY): no contract named",
+    ]
+    assert ran.outcome(LINE_NAME) == "rested, cancel confirmed"
+    assert [order["price"] for order in product_orders(http)] == [str(FAR_PRICE)]
+
+
+def test_a_product_not_enabled_plans_as_product_not_enabled(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    http.get(f"{PRODUCT_URL}/account/", json={"account": None})
+
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    assert planned(ran) == [f"planned {LINE_NAME}: product not enabled"]
+
+
+def test_a_run_declined_at_the_screen_plans_the_product_rows_and_sends_nothing(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    product_replies(http)
+    arguments = replace(
+        quiet_scenario(final_gate_scenario, SETTLED),
+        product_contracts={PRODUCT: CONTRACT},
+        selection=selecting({GateSection.PRODUCTS}, "--only"),
+    )
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n", confirm="no")
+
+    code = run(
+        arguments,
+        client=setup.client,
+        gate=setup.gate,
+        clock=setup.clock,
+        product_steps=(TEST_STEP,),
+    )
+
+    ran = FinalGateRun(setup, code)
+    assert planned(ran) == [
+        f"planned {LINE_NAME}: price {FAR_PRICE}, cash need {FAR_PRICE * MULTIPLIER}"
+    ]
+    assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
+    assert non_gets(http) == []

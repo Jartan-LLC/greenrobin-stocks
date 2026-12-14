@@ -7,23 +7,26 @@ control's result decides whether the off-tick spread and the spread at $3.05 run
 keeps it, since it runs all four steps and the step table runs the control before them. A placed
 spread is read until it rests through its hold, ends or its wait ends, and a resting one is then
 cancelled; Robinhood's rejection, failure or cancel is a line, and a fill stops the run.
+
+Each spread's price and cost come from one pricing half, :meth:`SpreadSection._figures`, which
+its runner calls between its session check and its cash check, and its planner calls for the
+confirmation screen (:meth:`SpreadSection.planners`).
 """
 
 from collections.abc import Callable, Mapping
 from decimal import Decimal
-from typing import Final, NoReturn, Protocol, TypeVar
+from typing import Final
 
-from greenrobin_stocks import Client, OptionInstrument, OptionOrder, OptionTickSchedule
+from greenrobin_stocks import Client, OptionOrder, OptionTickSchedule
 from greenrobin_stocks._core.clock import Clock
-from tests.integration.final_gate.confirmation import NO_OPTIONS_LEVEL
-from tests.integration.final_gate.orders import Ledger
-from tests.integration.final_gate.output import GateAccount, Outcome
+from tests.integration.final_gate.confirmation import NO_OPTIONS_LEVEL, Plan, plan_of
+from tests.integration.final_gate.orders import OrderDesk
+from tests.integration.final_gate.output import Outcome
 from tests.integration.final_gate.picks import NO_USABLE_CONTRACT, NOT_PICKED, OVER_CAP, Pick
 from tests.integration.final_gate.safeguards import (
     FILLED_STATES,
     OrderState,
     PriceSide,
-    Quote,
     order_state,
     required_id,
 )
@@ -52,77 +55,10 @@ CONTROL_NOT_RESTED: Final = "the on-tick control didn't rest with its price kept
 
 _ONE: Final = Decimal(1)
 
-_T = TypeVar("_T")
-
 
 def spreads_allowed(account_type: str, level: str | None) -> bool:
     """Whether the gate account takes the spread steps: ``margin`` at ``option_level_3``."""
     return account_type == "margin" and level == OPTION_LEVEL_3
-
-
-class SpreadRun(Protocol):
-    """The run's safeguards and order machinery, as the spread section uses them.
-
-    Each method that refuses raises the run's own skip or stop, which the run turns into the
-    step's line or the end of its order section.
-    """
-
-    @property
-    def gate_account(self) -> GateAccount:
-        """The gate account, whose type decides whether spreads run and which they are sent for."""
-        ...
-
-    @property
-    def options_level(self) -> str | None:
-        """The gate account's options level in effect, or ``None`` when its record gives none."""
-        ...
-
-    def skip(self, reason: str) -> NoReturn:
-        """Skip the step with ``reason``."""
-        ...
-
-    def check_session(self, step: Step) -> None:
-        """Skip the step outside its session."""
-        ...
-
-    def check_none_open(self) -> None:
-        """Skip the step while an order of the run is open or a round trip unfinished."""
-        ...
-
-    def option_quote(self, option_id: str) -> tuple[OptionInstrument, Quote]:
-        """The option's record and quote, read now; a skip when either read fails."""
-        ...
-
-    def check_far(self, side: PriceSide, price: Decimal, quote: Quote) -> None:
-        """Skip the step unless ``price`` is far enough from ``quote`` on ``side``."""
-        ...
-
-    def check_cash(self, most: Decimal) -> None:
-        """Skip the step unless settled cash covers ``most``."""
-        ...
-
-    def place_spread(
-        self, step: Step, most: Decimal, place: Callable[[], OptionOrder | None]
-    ) -> OptionOrder:
-        """Place the spread through its approval screen; a refusal ends the step by its reason."""
-        ...
-
-    def stopping(self, step: str, read: Callable[[], _T]) -> _T:
-        """Return ``read()``, or stop the run at ``step`` on its failure."""
-        ...
-
-    def surprise(self, step: Step, state: OrderState) -> NoReturn:
-        """Stop the run at ``step`` on an order state it didn't expect, such as a fill."""
-        ...
-
-    @property
-    def ledger(self) -> Ledger:
-        """The lists the run ends with, and each step's outcome."""
-        ...
-
-    def cancel_option(self, step: Step, order_id: str) -> OptionOrder:
-        """Cancel the option order and give its read-back."""
-        ...
 
 
 class SpreadSection:
@@ -130,7 +66,7 @@ class SpreadSection:
 
     def __init__(
         self,
-        run: SpreadRun,
+        desk: OrderDesk,
         *,
         client: Client,
         clock: Clock,
@@ -140,7 +76,7 @@ class SpreadSection:
         """Build the section on the legs the run picked.
 
         Args:
-            run: The run's safeguards and order machinery.
+            desk: The run's order desk.
             client: The run's client, every order through the run's approval gate.
             clock: The run's clock, which the spread's reads wait on.
             legs: The bought and sold legs each step sending them sends; a step whose legs
@@ -148,7 +84,7 @@ class SpreadSection:
             multilegs: The chain's multi-leg tick schedule each step sending those legs is
                 priced on.
         """
-        self._run = run
+        self._desk = desk
         self._client = client
         self._clock = clock
         self._legs = legs
@@ -159,12 +95,30 @@ class SpreadSection:
         """Each spread step's runner."""
         return dict.fromkeys(SPREAD_RULES, self._run_spread)
 
+    def planners(self) -> dict[Step, Callable[[Step], Plan]]:
+        """Each spread step's planner, for the confirmation screen.
+
+        A planner calls the pricing half its step's runner calls, on quotes read now, and leaves
+        the checks of the run's state (nothing open, the control's result, the session, the
+        settled cash) to the step.
+        """
+        return dict.fromkeys(SPREAD_RULES, self._plan_spread)
+
+    def _plan_spread(self, step: Step) -> Plan:
+        rule = SPREAD_RULES[step]
+
+        def figures() -> tuple[Decimal, Decimal]:
+            self._check_allowed()
+            return self._figures(rule, self._picked(rule))
+
+        return plan_of(step, figures)
+
     def _run_spread(self, step: Step) -> Outcome:
         rule = SPREAD_RULES[step]
         leg_ids = self._leg_ids(rule)
         waits = rule.order is SpreadOrder.AFTER_CONTROL
         if waits and not (self._control is not None and self._control.answered):
-            self._run.skip(CONTROL_NOT_RESTED)
+            self._desk.skip(CONTROL_NOT_RESTED)
         found = self._order(step, rule, leg_ids)
         if rule.order is SpreadOrder.CONTROL:
             self._control = found
@@ -172,51 +126,44 @@ class SpreadSection:
 
     def _leg_ids(self, rule: SpreadRule) -> tuple[str, str]:
         """The two legs' option ids; a skip unless the account takes spreads and none is open."""
-        account_type, level = self._run.gate_account.type, self._run.options_level
+        self._check_allowed()
+        self._desk.check_none_open()
+        return self._picked(rule)
+
+    def _check_allowed(self) -> None:
+        """Skip the step unless the gate account takes spreads."""
+        account_type, level = self._desk.gate_account.type, self._desk.options_level
         if not spreads_allowed(account_type, level):
             shown = level or NO_OPTIONS_LEVEL
-            self._run.skip(f"gate account not margin at {OPTION_LEVEL_3} ({account_type}, {shown})")
-        self._run.check_none_open()
+            self._desk.skip(
+                f"gate account not margin at {OPTION_LEVEL_3} ({account_type}, {shown})"
+            )
+
+    def _picked(self, rule: SpreadRule) -> tuple[str, str]:
+        """The two legs' option ids the run picked; a skip when either wasn't picked."""
         picked = self._legs.get(rule.legs)
         if picked is None:
-            self._run.skip(f"{NO_USABLE_CONTRACT}: {NOT_PICKED}")
+            self._desk.skip(f"{NO_USABLE_CONTRACT}: {NOT_PICKED}")
         bought, sold = picked
         return self._usable(bought), self._usable(sold)
 
     def _usable(self, pick: Pick) -> str:
         if pick.value is None:
-            self._run.skip(pick.why)
+            self._desk.skip(pick.why)
         return pick.value
 
     def _order(self, step: Step, rule: SpreadRule, leg_ids: tuple[str, str]) -> Spread:
-        """Place the spread at its rule's price on quotes read again, skipped above its cap.
-
-        The cap is checked here for every spread, and for the SPX pairs at the pick as well:
-        quotes that move between the two change the price sent. A price a schedule gives no tick at is skipped, since the most a
-        re-price may cost isn't known there.
-        """
+        """Place the spread at its rule's price on quotes read again, skipped above its cap."""
         bought_id, sold_id = leg_ids
-        self._run.check_session(step)
-        bought, bought_quote = self._run.option_quote(bought_id)
-        sold, sold_quote = self._run.option_quote(sold_id)
-        quote = spread_quote(bought_quote, sold_quote)
-        multileg = self._multilegs.get(rule.legs)
-        price = rule.price(quote, SpreadTicks.of(bought=bought, sold=sold, multileg=multileg))
-        if isinstance(price, str):
-            self._run.skip(price)
-        self._run.check_far(PriceSide.BELOW, price, quote)
-        most = most_spread(price, bought, sold, multileg)
-        if most is None:
-            self._run.skip(NO_TICK)
-        if most > rule.cap:
-            self._run.skip(OVER_CAP.format(cap=rule.cap))
-        self._run.check_cash(most)
+        self._desk.check_session(step)
+        price, most = self._figures(rule, leg_ids)
+        self._desk.check_cash(most)
         legs = [
             {"option_id": bought_id, "effect": "open", "action": "buy", "ratio_quantity": 1},
             {"option_id": sold_id, "effect": "open", "action": "sell", "ratio_quantity": 1},
         ]
-        number = self._run.gate_account.number
-        placed = self._run.place_spread(
+        number = self._desk.gate_account.number
+        placed = self._desk.place_spread(
             step,
             most,
             lambda: self._client.order_option_debit_spread(
@@ -224,6 +171,29 @@ class SpreadSection:
             ),
         )
         return self._rest(step, placed, price)
+
+    def _figures(self, rule: SpreadRule, leg_ids: tuple[str, str]) -> tuple[Decimal, Decimal]:
+        """A spread's pricing half: its rule's price on quotes read now, and its cost.
+
+        The cap is checked here for every spread, and for the SPX pairs at the pick as well:
+        quotes that move between the two change the price sent. A price a schedule gives no
+        tick at is skipped, since the most a re-price may cost isn't known there.
+        """
+        bought_id, sold_id = leg_ids
+        bought, bought_quote = self._desk.option_quote(bought_id)
+        sold, sold_quote = self._desk.option_quote(sold_id)
+        quote = spread_quote(bought_quote, sold_quote)
+        multileg = self._multilegs.get(rule.legs)
+        price = rule.price(quote, SpreadTicks.of(bought=bought, sold=sold, multileg=multileg))
+        if isinstance(price, str):
+            self._desk.skip(price)
+        self._desk.check_far(PriceSide.BELOW, price, quote)
+        most = most_spread(price, bought, sold, multileg)
+        if most is None:
+            self._desk.skip(NO_TICK)
+        if most > rule.cap:
+            self._desk.skip(OVER_CAP.format(cap=rule.cap))
+        return price, most
 
     def _rest(self, step: Step, placed: OptionOrder, sent: Decimal) -> Spread:
         """Read a placed spread until it rests, ends or its wait ends, then cancel it.
@@ -236,17 +206,17 @@ class SpreadSection:
             self._clock,
             placed,
             sent,
-            lambda: self._run.stopping(
+            lambda: self._desk.stopping(
                 step.name, lambda: self._client.get_option_order_info(order_id)
             ),
         )
         if isinstance(watched, SpreadRead):
             state = _state(watched.order)
             if state in FILLED_STATES:
-                self._run.surprise(step, state)
-            self._run.ledger.still_open.remove(step.name)
+                self._desk.surprise(step, state)
+            self._desk.ledger.still_open.remove(step.name)
             return closed_by_robinhood(step, state, watched.kept)
-        after = self._run.cancel_option(step, order_id)
+        after = self._desk.cancel_option(step, order_id)
         kept = price_kept(sent, placed.price, after.price)
         return after_cancel(step, watched, _state(after), kept)
 

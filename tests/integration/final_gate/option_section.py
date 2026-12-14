@@ -5,9 +5,13 @@ capped at ``COST_CAP`` at its send since a quote may have moved since the pick, 
 through the order desk. The XSP orders run only while no order of the run is open and no
 round trip unfinished. The read-only option checks place nothing, so a failed read
 is the step's line and the run goes on.
+
+Each order's price and cost come from one pricing half, :meth:`OptionSection._option_figures`,
+which its runner calls between its session check and its cash check, and its planner calls for
+the confirmation screen (:meth:`OptionSection.planners`).
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from typing import Final
 
@@ -19,6 +23,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate import option_reads
 from tests.integration.final_gate.attempt import attempt
+from tests.integration.final_gate.confirmation import Figures, Plan, plan_of
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.orders import (
     OnRefusal,
@@ -65,6 +70,15 @@ from tests.integration.final_gate.steps import (
 
 XSP_INCOMPLETE: Final = "XSP option's contract incomplete"
 _ONE: Final = Decimal(1)
+_SIDES: Final[Mapping[Step, PriceSide]] = {
+    EQUITY_OPTION_BUY: PriceSide.BELOW,
+    XSP_BUY: PriceSide.BELOW,
+    XSP_CONTRACT_BUY: PriceSide.BELOW,
+    XSP_QUANTITY_BUY: PriceSide.BELOW,
+    # As the stock stop-limit buy: the limit equals the stop, far above the ask.
+    XSP_STOP_LIMIT_BUY: PriceSide.ABOVE,
+}
+"""The side of the quote each order's price is set far from, for its runner and planner."""
 
 
 class OptionSection:
@@ -119,12 +133,40 @@ class OptionSection:
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
         }
 
+    def planners(self) -> dict[Step, Callable[[Step], Plan]]:
+        """Each order step's planner, for the confirmation screen.
+
+        A planner calls the pricing half its step's runner calls, on reads made now, and leaves
+        the checks of the run's state (the session, nothing open, the settled cash) to the step.
+        """
+        return {
+            EQUITY_OPTION_BUY: self._plan_equity_option_buy,
+            XSP_BUY: self._plan_xsp_buy,
+            XSP_CONTRACT_BUY: self._plan_xsp_buy_by_contract,
+            XSP_QUANTITY_BUY: self._plan_xsp_buy_by_contract,
+            XSP_STOP_LIMIT_BUY: self._plan_xsp_buy_by_contract,
+        }
+
+    def _plan_equity_option_buy(self, step: Step) -> Plan:
+        return plan_of(step, lambda: self._option_figures(step, self._usable(self._option)))
+
+    def _plan_xsp_buy(self, step: Step) -> Plan:
+        return plan_of(step, lambda: self._option_figures(step, self._usable(self._xsp_pick)))
+
+    def _plan_xsp_buy_by_contract(self, step: Step) -> Plan:
+        def figures() -> Figures:
+            option_id = self._usable(self._xsp_pick)
+            self._xsp_contract()
+            return self._option_figures(step, option_id)
+
+        return plan_of(step, figures)
+
     def _equity_option_buy(self, step: Step) -> Outcome:
         return self._option_buy(step, self._usable(self._option))
 
     def _xsp_buy(self, step: Step) -> Outcome:
         option_id = self._xsp_ready()
-        price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
+        price, most = self._far_option_order(step, option_id)
         return self._xsp_rest(
             step,
             most,
@@ -135,7 +177,7 @@ class OptionSection:
         )
 
     def _option_buy(self, step: Step, option_id: str) -> Outcome:
-        price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
+        price, most = self._far_option_order(step, option_id)
         return self._desk.rest_order(
             step,
             most,
@@ -191,7 +233,7 @@ class OptionSection:
     ) -> Outcome:
         option_id = self._xsp_ready()
         contract = self._xsp_contract()
-        price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
+        price, most = self._far_option_order(step, option_id)
         return self._xsp_rest(
             step,
             most,
@@ -212,8 +254,7 @@ class OptionSection:
     def _xsp_stop_limit_buy(self, step: Step) -> Outcome:
         option_id = self._xsp_ready()
         contract = self._xsp_contract()
-        # As the stock stop-limit buy: the limit equals the stop, far above the ask.
-        stop, most = self._far_option_order(step, option_id, PriceSide.ABOVE)
+        stop, most = self._far_option_order(step, option_id)
         return self._xsp_rest(
             step,
             most,
@@ -249,10 +290,18 @@ class OptionSection:
             raise Skip(pick.why)
         return pick.value
 
-    def _far_option_order(
-        self, step: Step, option_id: str, side: PriceSide
-    ) -> tuple[Decimal, Decimal]:
+    def _far_option_order(self, step: Step, option_id: str) -> tuple[Decimal, Decimal]:
         self._desk.check_session(step)
+        price, most = self._option_figures(step, option_id)
+        self._desk.check_cash(most)
+        return price, most
+
+    def _option_figures(self, step: Step, option_id: str) -> tuple[Decimal, Decimal]:
+        """An order's pricing half: its price far from the quote read now, and its cost.
+
+        Skipped when the price is near the market or the cost is over ``COST_CAP``.
+        """
+        side = _SIDES[step]
         instrument, quote = self._desk.option_quote(option_id)
         price = option_price(side, quote, instrument.min_ticks)
         if isinstance(price, str):
@@ -262,7 +311,6 @@ class OptionSection:
         # An option named by id was never picked, and a picked one's quote may have moved.
         if most > COST_CAP:
             raise Skip(OVER_CAP.format(cap=COST_CAP))
-        self._desk.check_cash(most)
         return price, most
 
     # The read-only option checks: each places nothing, so a failed read doesn't stop the run.

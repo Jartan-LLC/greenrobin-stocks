@@ -746,7 +746,7 @@ def test_the_upgrade_logs_the_request_paths_records_with_the_redacted_url(
     with pytest.raises(RequestRefusedError):
         subscriber.subscribe()
 
-    url = "https://api.robinhood.com/marketdata/streaming/legend/{id}/"
+    url = "https://api.robinhood.com/marketdata/streaming/legend/v2/"
     records = [
         (r.levelno, r.getMessage())
         for r in caplog.records
@@ -770,7 +770,7 @@ def test_an_opening_retry_and_a_failed_upgrade_are_logged(
     with pytest.raises(RetryLaterError):
         subscriber.subscribe()
 
-    url = "https://api.robinhood.com/marketdata/streaming/legend/{id}/"
+    url = "https://api.robinhood.com/marketdata/streaming/legend/v2/"
     records = [
         (r.levelno, r.getMessage())
         for r in caplog.records

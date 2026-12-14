@@ -119,6 +119,25 @@ FILLED_STATES: Final = frozenset({OrderState.FILLED, OrderState.PARTLY_FILLED})
 """The order states a resting order's step stops on: a fill is a position to unwind."""
 
 
+def far_bound(side: PriceSide, quote: Quote) -> Decimal | str:
+    """Give the far-price rule's bound: the price an order on ``side`` may reach and no further.
+
+    The rule's one statement, which :func:`far_enough` checks a price against and the price
+    functions start from.
+
+    Args:
+        side: The side of the market the price must be on.
+        quote: The quote read just before the order.
+
+    Returns:
+        Half the bid (``BELOW``) or one and a half times the ask (``ABOVE``), exactly;
+        :data:`NO_QUOTE` when the bid or ask that side needs is absent.
+    """
+    if side is PriceSide.BELOW:
+        return NO_QUOTE if quote.bid is None else product(quote.bid, _HALF)
+    return NO_QUOTE if quote.ask is None else product(quote.ask, _ONE_AND_A_HALF)
+
+
 def far_enough(side: PriceSide, price: Decimal, quote: Quote) -> str | None:
     """Check that a price is far enough from the market to neither fill nor trigger.
 
@@ -128,18 +147,15 @@ def far_enough(side: PriceSide, price: Decimal, quote: Quote) -> str | None:
         quote: The quote read just before the order.
 
     Returns:
-        ``None`` when the price is at most half the bid (``BELOW``) or at least one and a
-        half times the ask (``ABOVE``), the boundary itself passing; :data:`NO_QUOTE`
-        when the bid or ask that check needs is absent; :data:`TOO_NEAR` otherwise.
+        ``None`` when the price is at or below :func:`far_bound` (``BELOW``) or at or above
+        it (``ABOVE``), the bound itself passing; :data:`NO_QUOTE` when the bound has no
+        quote to start from; :data:`TOO_NEAR` otherwise.
     """
-    with localcontext(exact_context()):
-        if side is PriceSide.BELOW:
-            if quote.bid is None:
-                return NO_QUOTE
-            return None if price <= quote.bid * _HALF else TOO_NEAR
-        if quote.ask is None:
-            return NO_QUOTE
-        return None if price >= quote.ask * _ONE_AND_A_HALF else TOO_NEAR
+    bound = far_bound(side, quote)
+    if isinstance(bound, str):
+        return bound
+    far = price <= bound if side is PriceSide.BELOW else price >= bound
+    return None if far else TOO_NEAR
 
 
 def stock_price(side: PriceSide, quote: Quote, tick: Decimal | None) -> Decimal | str:
@@ -151,19 +167,15 @@ def stock_price(side: PriceSide, quote: Quote, tick: Decimal | None) -> Decimal 
         tick: The instrument's ``min_tick_size``, or ``None``.
 
     Returns:
-        Half the bid shaped down (``BELOW``) or one and a half times the ask shaped up
-        (``ABOVE``) by the library's ``shape_price``; :data:`NO_QUOTE` without the bid or
-        ask needed; :data:`TOO_NEAR` when the shaped price is zero.
+        :func:`far_bound` shaped down (``BELOW``) or up (``ABOVE``) by the library's
+        ``shape_price``; :data:`NO_QUOTE` when the bound has none; :data:`TOO_NEAR` when the
+        shaped price is zero.
     """
-    if side is PriceSide.BELOW:
-        if quote.bid is None:
-            return NO_QUOTE
-        price = shape_price(product(quote.bid, _HALF), "down", tick=tick)
-    else:
-        if quote.ask is None:
-            return NO_QUOTE
-        price = shape_price(product(quote.ask, _ONE_AND_A_HALF), "up", tick=tick)
-    return price or TOO_NEAR
+    bound = far_bound(side, quote)
+    if isinstance(bound, str):
+        return bound
+    direction = "down" if side is PriceSide.BELOW else "up"
+    return shape_price(bound, direction, tick=tick) or TOO_NEAR
 
 
 def option_price(side: PriceSide, quote: Quote, ticks: OptionTickSchedule | None) -> Decimal | str:
@@ -175,24 +187,23 @@ def option_price(side: PriceSide, quote: Quote, ticks: OptionTickSchedule | None
         ticks: The option's ``min_ticks``, or ``None``.
 
     Returns:
-        ``BELOW``: half the bid, floored. ``ABOVE``: the greater of one and a half times the
-        ask and the ask plus :data:`STOP_TICKS` of its tick, ceiled; the second keeps a stop
-        on a contract of a few cents several ticks away. Either is on the tick ``band_tick``
-        gives at the price itself, the tick the library checks it against. :data:`NO_QUOTE`
-        without the bid or ask needed or a tick for it; :data:`TOO_NEAR` when the floored
+        ``BELOW``: :func:`far_bound`, floored. ``ABOVE``: the greater of :func:`far_bound`
+        and the ask plus :data:`STOP_TICKS` of its tick, ceiled; the second keeps a stop on a
+        contract of a few cents several ticks away. Either is on the tick ``band_tick`` gives
+        at the price itself, the tick the library checks it against. :data:`NO_QUOTE` when
+        the bound has none or no tick is found for it; :data:`TOO_NEAR` when the floored
         price is zero.
     """
-    if side is PriceSide.BELOW:
-        if quote.bid is None:
-            return NO_QUOTE
-        far = product(quote.bid, _HALF)
-    else:
+    far = far_bound(side, quote)
+    if isinstance(far, str):
+        return far
+    up = side is PriceSide.ABOVE
+    if up:
         at_ask = None if quote.ask is None else band_tick(quote.ask, ticks)
         if quote.ask is None or at_ask is None:
             return NO_QUOTE
         with localcontext(exact_context()):
-            far = max(quote.ask * _ONE_AND_A_HALF, quote.ask + STOP_TICKS * at_ask[0])
-    up = side is PriceSide.ABOVE
+            far = max(far, quote.ask + STOP_TICKS * at_ask[0])
     chosen = band_tick(far, ticks)
     if chosen is None:
         return NO_QUOTE
@@ -228,19 +239,13 @@ def step_price(side: PriceSide, quote: Quote, step: Decimal) -> Decimal | str:
         step: The price increment, greater than zero.
 
     Returns:
-        Half the bid floored to ``step`` (``BELOW``) or one and a half times the ask
-        ceiled to it (``ABOVE``); :data:`NO_QUOTE` without the bid or ask needed;
-        :data:`TOO_NEAR` when the price is zero.
+        :func:`far_bound` floored to ``step`` (``BELOW``) or ceiled to it (``ABOVE``);
+        :data:`NO_QUOTE` when the bound has none; :data:`TOO_NEAR` when the price is zero.
     """
-    if side is PriceSide.BELOW:
-        if quote.bid is None:
-            return NO_QUOTE
-        price = on_step(product(quote.bid, _HALF), step, up=False)
-    else:
-        if quote.ask is None:
-            return NO_QUOTE
-        price = on_step(product(quote.ask, _ONE_AND_A_HALF), step, up=True)
-    return price or TOO_NEAR
+    bound = far_bound(side, quote)
+    if isinstance(bound, str):
+        return bound
+    return on_step(bound, step, up=side is PriceSide.ABOVE) or TOO_NEAR
 
 
 def most_limit(price: Decimal, quantity: Decimal) -> Decimal:

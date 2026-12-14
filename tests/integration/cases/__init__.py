@@ -13,16 +13,23 @@ _T = TypeVar("_T")
 
 
 def given(value: _T | None) -> _T:
-    """Pass on a field a source case read, for a method that requires it.
+    """Pass on a field a source case read, refusing one the source left absent.
+
+    A ``None`` is refused rather than passed on: a method whose parameter is optional reads
+    it as "no filter" and sends a wider read than the case asks for.
 
     Args:
         value: The field, possibly ``None``.
 
     Returns:
-        ``value`` unchanged: a ``None`` still reaches the method, whose own argument check
-        then fails the case.
+        ``value`` unchanged.
+
+    Raises:
+        TypeError: ``value`` is ``None``.
     """
-    return cast("_T", value)
+    if value is None:
+        raise TypeError("the source holds no value for a field this case passes")
+    return value
 
 
 def first(value: object, model: type[_T]) -> _T:

@@ -532,6 +532,9 @@ orders = rh.find_stock_orders(symbol="AAPL", quantity="1")
 - **Choices.** A choice argument of an order method, such as `side`, `time_in_force`,
   `market_hours` or `amount_in`, that isn't a `str` raises `TypeError`; a `str` the method doesn't
   take raises `ValueError`, which lists the values it takes.
+- **Option tradability.** A single-leg option order or spread leg that opens a position raises
+  `ValueError` when its option's `tradability` isn't `"tradable"`, after the option's lookup and
+  before the order is sent; 3.4.0 sent it. A closing order is sent whatever the tradability.
 
 ### Pass options by keyword
 
@@ -866,6 +869,10 @@ except ValueError as error:
     # Decide: place it at a price on the increment you choose, or don't place it.
     print("price refused:", error)
 ```
+
+A spread's net price below $3.00 must also be a multiple of the coarsest tick its legs give at that
+price, where 3.4.0 sent any net price; one off it raises `ValueError` after the legs' option
+lookups, and no order is sent. At or above $3.00 only whole cents is checked.
 
 ### Use market_hours for stock orders outside regular hours
 
@@ -1273,6 +1280,10 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   `.csv`; with none, the file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. `dir_path`, and any
   folder in `file_name`, must exist: otherwise the export raises `FileNotFoundError` before any
   request.
+- **Replacing an existing CSV.** An export writes the new file beside the one at its path and
+  renames it over it, so the folder must accept a new file. In a folder that refuses one, a CSV
+  you can write raises `PermissionError` and keeps its content, where 3.4.0 rewrote it: export
+  to a folder where you can create files.
 
 ## Renamed and removed names
 

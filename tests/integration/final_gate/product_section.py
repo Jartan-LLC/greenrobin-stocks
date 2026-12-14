@@ -3,14 +3,20 @@
 Each row, ``product order (<product>)``, prices its buy limit far below the product's quote
 on its tick, caps the cost its writer gives at ``COST_CAP``, checks settled cash, and places it
 through the order desk, then cancels it and waits for the cancel to show.
+
+Each row's order and cost come from one pricing half, :meth:`ProductSection._figures`, which its
+runner calls before its cash check, and its plan calls for the confirmation screen
+(:meth:`ProductSection.plans`).
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from decimal import Decimal
 from typing import Final
 
 from greenrobin_stocks import (
     Client,
 )
+from tests.integration.final_gate.confirmation import Plan, plan_of
 from tests.integration.final_gate.orders import (
     CANCEL_WAIT_SECONDS,
     OrderDesk,
@@ -74,14 +80,62 @@ class ProductSection:
     def rows(self, step: Step) -> list[tuple[Step, Callable[[Step], Outcome]]]:
         """Each product's row of ``step``, the product order step, with its runner."""
         return [
-            (
-                Step(f"{step.name} ({product.product})", step.section, step.session),
-                lambda row, product=product: self._order(row, product),
-            )
+            (row, lambda row, product=product: self._order(row, product))
+            for row, product in self._products(step)
+        ]
+
+    def plans(self, step: Step) -> list[Plan]:
+        """Each product's row of ``step`` planned, for the confirmation screen.
+
+        A row's plan calls the pricing half its runner calls, on reads made now, and leaves the
+        settled cash to the step.
+        """
+        return [
+            plan_of(row, lambda product=product: self._planned(product))
+            for row, product in self._products(step)
+        ]
+
+    def _products(self, step: Step) -> list[tuple[Step, ProductStep]]:
+        return [
+            (Step(f"{step.name} ({product.product})", step.section, step.session), product)
             for product in self._steps
         ]
 
+    def _planned(self, product: ProductStep) -> tuple[Decimal, Decimal]:
+        order, most = self._figures(product)
+        return order.price, most
+
     def _order(self, step: Step, product: ProductStep) -> Outcome:
+        client = self._client
+        order, most = self._figures(product)
+        self._desk.check_cash(most)
+        screen = self._desk.screen(step, most, Ending.AT_ONCE)
+        order_id = self._desk.send(step, screen, lambda: product.place_buy_limit(client, order))
+        if not order_id:
+            raise Stop(step.name, "order answer without an id")
+
+        def reread() -> OrderState:
+            return product.order_state(client, order_id)
+
+        self._desk.cancel_read(
+            step,
+            order_id,
+            reread,
+            same_state,
+            cancel=lambda: product.cancel(client, order_id),
+            confirm=lambda: self._desk.await_state(
+                step, reread, same_state, OrderState.CANCELLED, CANCEL_WAIT_SECONDS
+            ),
+        )
+        return Outcome(RESTED)
+
+    def _figures(self, product: ProductStep) -> tuple[ProductOrder, Decimal]:
+        """A row's pricing half: its buy limit far below the quote read now, and the cost its
+        writer gives.
+
+        Skipped when the account doesn't show the product enabled, no contract is named, the
+        price is near the market or the cost is over ``COST_CAP``.
+        """
         client = self._client
         if self._desk.skip_unless_read(lambda: product.account(client), "product account") is None:
             raise Skip(NOT_ENABLED)
@@ -106,23 +160,4 @@ class ProductSection:
         # A product's writer gives its cost, so the tool's own cap bounds it, as an option's.
         if most > COST_CAP:
             raise Skip(OVER_CAP.format(cap=COST_CAP))
-        self._desk.check_cash(most)
-        screen = self._desk.screen(step, most, Ending.AT_ONCE)
-        order_id = self._desk.send(step, screen, lambda: product.place_buy_limit(client, order))
-        if not order_id:
-            raise Stop(step.name, "order answer without an id")
-
-        def reread() -> OrderState:
-            return product.order_state(client, order_id)
-
-        self._desk.cancel_read(
-            step,
-            order_id,
-            reread,
-            same_state,
-            cancel=lambda: product.cancel(client, order_id),
-            confirm=lambda: self._desk.await_state(
-                step, reread, same_state, OrderState.CANCELLED, CANCEL_WAIT_SECONDS
-            ),
-        )
-        return Outcome(RESTED)
+        return order, most

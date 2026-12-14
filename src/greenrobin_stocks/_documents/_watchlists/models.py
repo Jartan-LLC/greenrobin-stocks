@@ -170,3 +170,18 @@ class WatchlistEdit(Model):
     No field is declared, because the fields of Robinhood's reply aren't known; the whole
     reply is in ``.raw``.
     """
+
+
+class WatchlistOwner(Model):
+    """The user's profile, read only for its id, which is sent as a new list's owner.
+
+    Not exported.
+
+    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
+    listed here stay reachable through ``.raw``.
+
+    Attributes:
+        id: The user's id.
+    """
+
+    id: str | None = id_field()

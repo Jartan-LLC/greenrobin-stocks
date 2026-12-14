@@ -219,9 +219,17 @@ class Gate:
                 typed before the screen; the screen isn't shown.
         """
         self._discard_typed_ahead()
+        self.show(lines)
+        return self._stdin.readline().strip() == APPROVAL_WORD
+
+    def show(self, lines: Sequence[str]) -> None:
+        """Write ``lines`` to the owner's screen, each ended by a newline, and flush it.
+
+        Args:
+            lines: The lines shown, in order.
+        """
         self._stdout.write("".join(f"{line}\n" for line in lines))
         self._stdout.flush()
-        return self._stdin.readline().strip() == APPROVAL_WORD
 
     def _discard_typed_ahead(self) -> None:
         # Input typed before the screen is dropped, so a paste can't answer a screen not yet

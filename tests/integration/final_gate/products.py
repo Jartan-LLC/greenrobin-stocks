@@ -6,19 +6,17 @@ joins their steps. Only the tool's command collects them: ``run`` takes the step
 given, so no offline run depends on what the package holds.
 """
 
-import importlib
-import pkgutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from types import ModuleType
-from typing import cast
 
 from greenrobin_stocks import Client
 from tests.integration import gate_products
 from tests.integration.final_gate.safeguards import (
     OrderState,
 )
+from tests.integration.plugins import declared, package_modules
 
 
 @dataclass(frozen=True)
@@ -95,15 +93,8 @@ def collect_product_steps(package: ModuleType = gate_products) -> tuple[ProductS
         TypeError: A module declares no ``STEPS`` tuple of :class:`ProductStep`; the
             message names it.
     """
-    collected: list[ProductStep] = []
-    names = sorted(found.name for found in pkgutil.iter_modules(package.__path__))
-    for name in names:
-        module_name = f"{package.__name__}.{name}"
-        steps: object = getattr(importlib.import_module(module_name), "STEPS", None)
-        declared = cast("tuple[object, ...]", steps) if isinstance(steps, tuple) else None
-        found = [step for step in declared or () if isinstance(step, ProductStep)]
-        if declared is None or len(found) != len(declared):
-            msg = f"{module_name} declares no STEPS tuple of ProductStep"
-            raise TypeError(msg)
-        collected += found
-    return tuple(collected)
+    return tuple(
+        step
+        for module in package_modules(package)
+        for step in declared(module, "STEPS", ProductStep, TypeError)
+    )

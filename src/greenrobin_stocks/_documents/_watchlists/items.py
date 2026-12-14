@@ -12,7 +12,7 @@ from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import paginate
 
 
-def watchlist_items(state: ClientState, name: str) -> Routine[list[WatchlistItem]]:
+def watchlist_items(state: ClientState, name: object) -> Routine[list[WatchlistItem]]:
     """Read the items of the list named ``name``: the lists, then that list's items.
 
     Raises:
@@ -20,13 +20,13 @@ def watchlist_items(state: ClientState, name: str) -> Routine[list[WatchlistItem
         ValueError: ``name`` is empty; nothing is sent.
         WatchlistKindError: The list is an options watchlist; its items aren't read.
     """
-    check_text("name", name)
-    list_id = yield from resolve_list_id_of_kind(state, name, want_options=False)
+    list_name = check_text("name", name)
+    list_id = yield from resolve_list_id_of_kind(state, list_name, want_options=False)
     items = yield from paginate(state, ITEMS_URL, params={"list_id": list_id})
     return [build(WatchlistItem, item) for item in items]
 
 
-def option_watchlist_items(state: ClientState, name: str) -> Routine[list[OptionWatchlistItem]]:
+def option_watchlist_items(state: ClientState, name: object) -> Routine[list[OptionWatchlistItem]]:
     """Read the items of the options watchlist named ``name``: the lists, then its items.
 
     The items are read with ``load_all_attributes=false``: Robinhood refuses an options
@@ -37,8 +37,8 @@ def option_watchlist_items(state: ClientState, name: str) -> Routine[list[Option
         ValueError: ``name`` is empty; nothing is sent.
         WatchlistKindError: The list isn't an options watchlist; its items aren't read.
     """
-    check_text("name", name)
-    list_id = yield from resolve_list_id_of_kind(state, name, want_options=True)
+    list_name = check_text("name", name)
+    list_id = yield from resolve_list_id_of_kind(state, list_name, want_options=True)
     items = yield from paginate(
         state, ITEMS_URL, params={"list_id": list_id, "load_all_attributes": "false"}
     )

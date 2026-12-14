@@ -6,20 +6,26 @@ recent day-trade count, how the changes were found and each section the run runs
 chosen, each role's instrument with why the run trades it, and, when the transfers section
 runs, the account the $1 internal transfer goes to, by its listing label, and any $1 bank or
 internal transfer made in the run's day (``transfer_day.day_window``), so a re-run shows the
-transfers an earlier run sent. The owner types the approval word once to go on; any other
-answer stops the run with nothing sent.
+transfers an earlier run sent. When the stock orders run it shows the round-trip budget, the
+stock round trips the day-trade count allows; then, under a note that they were read now, each
+chosen order step's planned price and cash need, in table order. A step's plan (:data:`Plan`)
+comes from the pricing half its own runner calls (:func:`plan_of`): it is display only, since
+the step reads and prices again before its own screen, and a read that fails is the step's line,
+not a stop. The owner types the approval word once to go on; any other answer stops the run
+with nothing sent.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final
+from typing import Final, TypeAlias
 
 from greenrobin_stocks import BankTransfer, UnifiedTransfer
+from tests.integration.final_gate.orders import Skip
 from tests.integration.final_gate.output import ACCOUNT_MASK, GateAccount, mask_account
 from tests.integration.final_gate.picks import Pick
 from tests.integration.final_gate.selection import Selection, in_order
-from tests.integration.final_gate.steps import GateSection
+from tests.integration.final_gate.steps import GateSection, Step
 from tests.integration.final_gate.transfer_day import DayWindow, in_window, internal_in
 
 CONFIRMATION_OPEN: Final = "----- confirmation screen -----"
@@ -33,10 +39,100 @@ NO_OPTIONS_LEVEL: Final = "no options level"
 TRANSFERS_PREFIX: Final = "today's $1 transfers: "
 INTERNAL_TO_PREFIX: Final = "$1 internal transfer to: "
 BANK_DEFAULT_PREFIX: Final = "$1 bank transfers in: "
+ROUND_TRIP_BUDGET_PREFIX: Final = "round-trip budget: "
+PLANNED_NOTE: Final = (
+    "the planned figures below are read now: each step reads and prices again before its own screen"
+)
+PLANNED_PREFIX: Final = "planned "
+NO_FIGURE: Final = "none"
+"""What a planned line shows for a price the order carries none of, or a cash need it hasn't."""
 
 _DOLLAR: Final = Decimal(1)
 _UNKNOWN: Final = "unknown"
 _UNLISTED: Final = "unlisted"
+
+Figures: TypeAlias = tuple[Decimal | None, Decimal | None]
+"""A step's planned price and cash need, each ``None`` when the order has none."""
+
+
+@dataclass(frozen=True)
+class Planned:
+    """An order step's figures, worked out before the confirmation by its own pricing half.
+
+    Attributes:
+        step: The step.
+        price: The price it would send, or ``None`` for an order that carries none, such as
+            a market buy or a trailing stop.
+        cash: The most it can cost, or ``None`` for an order that needs no cash, such as a
+            sell.
+    """
+
+    step: Step
+    price: Decimal | None
+    cash: Decimal | None
+
+
+@dataclass(frozen=True)
+class Unplanned:
+    """An order step whose figures couldn't be worked out, and why: its skip reason.
+
+    Attributes:
+        step: The step.
+        reason: Why, as the step's own skip line would say it.
+    """
+
+    step: Step
+    reason: str
+
+
+Plan: TypeAlias = Planned | Unplanned
+"""What the confirmation screen shows of one order step."""
+
+
+def plan_of(step: Step, priced: Callable[[], Figures]) -> Plan:
+    """Plan ``step`` from its pricing half; a skip there is the plan's reason.
+
+    Only the tool's own skip is caught, so a failed read reads ``<what> not read, <error
+    kind>``; any other error passes, as it would at the step.
+
+    Args:
+        step: The step planned.
+        priced: The step's pricing half, giving its price and cash need from reads made now.
+
+    Returns:
+        The step's figures, or why it has none.
+    """
+    try:
+        price, cash = priced()
+    except Skip as skip:
+        return Unplanned(step, skip.reason)
+    return Planned(step, price, cash)
+
+
+def planned_line(plan: Plan) -> str:
+    """Word one step's plan for the confirmation screen.
+
+    Args:
+        plan: The step's plan.
+
+    Returns:
+        ``planned <step>: price <price>, cash need <cash>``, each figure in fixed point or
+        ``none``; or ``planned <step>: <reason>``.
+    """
+    head = f"{PLANNED_PREFIX}{plan.step.name}: "
+    if isinstance(plan, Unplanned):
+        return head + plan.reason
+    return f"{head}price {_figure(plan.price)}, cash need {_figure(plan.cash)}"
+
+
+def _figure(value: Decimal | None) -> str:
+    return NO_FIGURE if value is None else f"{value:f}"
+
+
+def round_trip_budget(trips: int) -> str:
+    """Word the round-trip budget line: how many stock round trips the day trades allow."""
+    noun = "stock round trip" if trips == 1 else "stock round trips"
+    return f"{ROUND_TRIP_BUDGET_PREFIX}{trips} {noun}"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -59,6 +155,9 @@ class Confirmation:
             line.
         bank_default: The line's text, after its prefix, naming the default account the $1
             bank transfers move money in, or ``None`` for no line.
+        round_trips: How many stock round trips the day trades allow, or ``None`` for no
+            line, when the stock orders don't run.
+        plans: Each chosen order step's plan, in table order; no note line without one.
     """
 
     account: GateAccount
@@ -70,6 +169,8 @@ class Confirmation:
     transfers: str | None
     internal_to: str | None = None
     bank_default: str | None = None
+    round_trips: int | None = None
+    plans: Sequence[Plan] = ()
 
 
 def confirmation_screen(confirmation: Confirmation) -> list[str]:
@@ -102,6 +203,10 @@ def confirmation_screen(confirmation: Confirmation) -> list[str]:
         lines.append(BANK_DEFAULT_PREFIX + confirmation.bank_default)
     if confirmation.transfers is not None:
         lines.append(TRANSFERS_PREFIX + confirmation.transfers)
+    if confirmation.round_trips is not None:
+        lines.append(round_trip_budget(confirmation.round_trips))
+    if confirmation.plans:
+        lines += [PLANNED_NOTE, *(planned_line(plan) for plan in confirmation.plans)]
     masked = [mask_account(line, confirmation.account) for line in lines]
     return [CONFIRMATION_OPEN, *masked, CONFIRMATION_PROMPT, CONFIRMATION_CLOSE]
 

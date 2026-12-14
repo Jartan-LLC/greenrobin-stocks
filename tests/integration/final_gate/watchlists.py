@@ -20,16 +20,15 @@ recorded by its error kind. No step line holds a value but the made-up name.
 import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Final, Generic, NoReturn, Protocol, TypeVar
+from typing import Final, Generic, TypeVar
 
 from greenrobin_stocks import Client, FullLoginRequiredError, UnknownWatchlistError, Watchlist
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Armed, Declined, Gate, window_approved
-from tests.integration.final_gate.orders import Ledger
+from tests.integration.final_gate.orders import OrderDesk
 from tests.integration.final_gate.output import (
     DECLINED,
     Ending,
-    GateAccount,
     Outcome,
     Screen,
     error_kind,
@@ -58,35 +57,6 @@ NOT_FOUND: Final = "no list of the run's names found"
 _T = TypeVar("_T")
 
 
-class EditRun(Protocol):
-    """The run's safeguards and marks, as the watchlist writes use them."""
-
-    @property
-    def gate_account(self) -> GateAccount:
-        """The gate account, which every approval screen shows with its numbers masked."""
-        ...
-
-    def skip(self, reason: str) -> NoReturn:
-        """Skip the step with ``reason``."""
-        ...
-
-    def refused(self, exc: Exception, *, answered: bool) -> NoReturn:
-        """End the step on Robinhood's refusal, printed with its reason line.
-
-        ``answered`` says whether the refusal answers the step's question.
-        """
-        ...
-
-    def check_terminal(self, step: Step) -> None:
-        """Stop the run at its first prompt when the owner's input isn't a terminal."""
-        ...
-
-    @property
-    def ledger(self) -> Ledger:
-        """The lists the run ends with, and each step's outcome."""
-        ...
-
-
 @dataclass(frozen=True)
 class _Wrote(Generic[_T]):
     """A write Robinhood answered, with its reply; ``None`` for an empty one."""
@@ -109,16 +79,16 @@ class _Declined:
 class WatchlistSection:
     """Runs the watchlist rows of the step table on one made-up list."""
 
-    def __init__(self, run: EditRun, *, client: Client, gate: Gate, now: float) -> None:
-        """Write a list named for ``now`` on ``client`` through ``run``'s safeguards.
+    def __init__(self, desk: OrderDesk, *, client: Client, gate: Gate, now: float) -> None:
+        """Write a list named for ``now`` on ``client`` through ``desk``'s safeguards.
 
         Args:
-            run: The run's safeguards and marks.
+            desk: The run's order desk.
             client: The run's client, every non-GET request through ``gate``.
             gate: The approval gate.
             now: The run's start, in seconds since the epoch, which names the list.
         """
-        self._run = run
+        self._desk = desk
         self._client = client
         self._gate = gate
         stamp = datetime.datetime.fromtimestamp(now, datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
@@ -145,11 +115,11 @@ class WatchlistSection:
     def _create(self, step: Step) -> Outcome:
         def made() -> None:
             self._names = (self._name,)
-            self._run.ledger.still_open.add(step.name)
+            self._desk.ledger.still_open.add(step.name)
 
         def undo() -> None:
             self._names = ()
-            self._run.ledger.still_open.remove(step.name)
+            self._desk.ledger.still_open.remove(step.name)
 
         written = self._write(step, lambda: self._client.create_watchlist(self._name), made)
         if isinstance(written, _Declined):
@@ -176,11 +146,11 @@ class WatchlistSection:
 
         def made() -> None:
             self._shared = True
-            self._run.ledger.still_open.add(step.name)
+            self._desk.ledger.still_open.add(step.name)
 
         def undo() -> None:
             self._shared = False
-            self._run.ledger.still_open.remove(step.name)
+            self._desk.ledger.still_open.remove(step.name)
 
         written = self._write(step, lambda: self._client.create_watchlist(self._name), made)
         if isinstance(written, _Declined):
@@ -226,24 +196,24 @@ class WatchlistSection:
 
     def _made_none(self) -> None:
         self._names = ()
-        self._run.ledger.still_open.remove(WATCHLIST_CREATE.name)
+        self._desk.ledger.still_open.remove(WATCHLIST_CREATE.name)
 
     def _check_made(self) -> None:
         if not self._names:
-            self._run.skip(NOT_CREATED)
+            self._desk.skip(NOT_CREATED)
 
     def _check_alone(self) -> None:
         self._check_made()
         if self._shared:
-            self._run.skip(f"two lists may share the name {self._name}; delete both in the app")
+            self._desk.skip(f"two lists may share the name {self._name}; delete both in the app")
 
     def _write(
         self, step: Step, call: Callable[[], _T], made: Callable[[], None] | None = None
     ) -> _Wrote[_T] | _Failed | _Declined:
-        self._run.check_terminal(step)
+        self._desk.check_terminal(step)
         screen = Screen(
             step.name,
-            self._run.gate_account,
+            self._desk.gate_account,
             None,
             Ending.NO_CANCEL,
         )
@@ -268,5 +238,5 @@ class WatchlistSection:
         if undo is not None:
             undo()
         if is_refusal(error):
-            self._run.refused(error, answered=True)
+            self._desk.refused(error, answered=True)
         return failed(error)
