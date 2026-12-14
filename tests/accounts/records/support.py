@@ -8,11 +8,11 @@ their prices are scaled by a fixed factor per instrument. Each loader parses its
 so a case that edits its copy into a variant never changes another case's.
 """
 
-import json
 from pathlib import Path
 from typing import Any
 
 from tests.conftest import HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -42,7 +42,7 @@ Request = tuple[str, str, dict[str, str]]
 
 def load(name: str) -> Any:
     """A fresh parse of ``fixtures/<name>.json``."""
-    return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / f"{name}.json")
 
 
 def account_url(number: str) -> str:

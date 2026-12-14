@@ -28,6 +28,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._request.entries import PLACED_OUTCOME
 from tests.conftest import API, NUMMUS, HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -108,7 +109,7 @@ def historicals_url(pair_id: str) -> str:
 
 def fixture(function: str, number: str = "001") -> Any:
     """A fresh decoded copy of a committed fixture, so a test may change it."""
-    return json.loads((FIXTURES / function / f"{number}.json").read_text())
+    return read_fixture(FIXTURES / function / f"{number}.json")
 
 
 def page(*items: Any) -> dict[str, Any]:

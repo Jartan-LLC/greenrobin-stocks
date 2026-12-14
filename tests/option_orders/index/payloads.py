@@ -13,6 +13,9 @@ account in every string it appears in; and the order answer of
 but for those account numbers. Each loader parses its file afresh, so a case that edits its
 copy never changes another case's. URLs are written here as literals, not read from the code
 under test.
+
+A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
+``tests/fixtures/``, since other packages answer with the same payload.
 """
 
 import json
@@ -25,6 +28,7 @@ from typing import Any, TypeAlias, cast
 from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
 from greenrobin_stocks._options import INDEX_SYMBOLS
 from tests.conftest import UUID, HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -57,7 +61,7 @@ def exactly(text: str) -> str:
 
 
 def _read(relative: str) -> Any:
-    return json.loads((FIXTURES / relative).read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / relative)
 
 
 # Chains: one per index, and SPX's daily chain beside its own.

@@ -8,11 +8,11 @@ byte copies. Each ``load`` parses the file afresh, so a case that edits its copy
 a synthetic variant never changes another case's.
 """
 
-import json
 from pathlib import Path
 from typing import Any
 
 from tests.conftest import HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -35,7 +35,7 @@ DATE = "2026-01-02"
 
 def load(name: str, n: int = 1) -> Any:
     """Parse fixture ``n`` of ``name``, a new object on every call."""
-    return json.loads((FIXTURES / name / f"{n:03}.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / name / f"{n:03}.json")
 
 
 def hours_url(market: str, date: str = DATE) -> str:

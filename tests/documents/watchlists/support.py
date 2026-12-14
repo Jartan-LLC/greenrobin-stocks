@@ -6,11 +6,11 @@ the library's own, so a test pins the URL a call sends to.
 """
 
 import copy
-import json
 from pathlib import Path
 from typing import Any
 
 from tests.conftest import API, HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -31,7 +31,7 @@ REMOVED: Any = object()
 
 def load(name: str, n: int = 1) -> Any:
     """A committed reply, freshly parsed, so a test's edits never reach another test."""
-    return json.loads((FIXTURES / name / f"{n:03d}.json").read_text())
+    return read_fixture(FIXTURES / name / f"{n:03d}.json")
 
 
 def _with(entry: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:

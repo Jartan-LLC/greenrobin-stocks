@@ -5,13 +5,13 @@ built here. The URLs are written out apart from the library's own, so a test pin
 each read sends to, and the messages are copied as literals, so a test pins their text.
 """
 
-import json
 from pathlib import Path
 from typing import Any
 
 from greenrobin_stocks import BankAccount, BankTransfer, Client, UnifiedTransfer
 from greenrobin_stocks._models.base import Model
 from tests.conftest import API, Call, HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -49,7 +49,7 @@ READ_NAMES = [name for name, _ in READS]
 
 def fixture(name: str) -> dict[str, Any]:
     """A fresh parse of the captured reply of the read ``name``, so a test may change it."""
-    return json.loads((FIXTURES / name / "001.json").read_text())
+    return read_fixture(FIXTURES / name / "001.json")
 
 
 def relationship() -> dict[str, Any]:

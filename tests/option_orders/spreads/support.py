@@ -17,6 +17,7 @@ from typing import Any, TypeAlias
 
 from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
 from tests.conftest import HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -50,7 +51,7 @@ def exactly(text: str) -> str:
 
 
 def _read(relative: str) -> Any:
-    return json.loads((FIXTURES / relative).read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / relative)
 
 
 def instrument_page() -> dict[str, Any]:

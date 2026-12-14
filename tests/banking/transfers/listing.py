@@ -6,12 +6,12 @@ URL and query are written out apart from the library's own, so a test pins the r
 transfer reads first, and the messages are copied as literals, so a test pins their text.
 """
 
-import json
 from typing import Any
 
 from greenrobin_stocks import BankTransfer, Client
 from tests.banking.transfers.support import FIXTURES, TRANSFERS_URL
 from tests.conftest import API, Call, HttpMock
+from tests.shared_fixtures import read_fixture
 
 LISTING_URL = f"{API}/accounts/"
 LISTING_QUERY = "default_to_all_accounts=true&include_multiple_individual=true"
@@ -20,7 +20,7 @@ LISTING_PAGE_2 = f"{LISTING_URL}?cursor=page2"
 
 def listing_page() -> dict[str, Any]:
     """A fresh copy of the listing's one page, so a test may change it."""
-    return json.loads((FIXTURES / "get_all_accounts" / "001.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / "get_all_accounts" / "001.json")
 
 
 def entry_of(account_type: str) -> dict[str, Any]:

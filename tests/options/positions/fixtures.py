@@ -6,14 +6,17 @@ number, ``CAPTURED``; ``ACCOUNT_A`` and ``ACCOUNT_B`` are synthetic numbers of t
 nine-digit form. The account listing is the selection tests' copied listing, renumbered to
 these three, ``CAPTURED`` marked as the default. ``get_events/001.json`` is the captured
 lookup and ``002.json`` the captured empty events page; ``event`` is synthetic.
+
+A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
+``tests/fixtures/``, since other packages answer with the same payload.
 """
 
-import json
 from pathlib import Path
 from typing import Any, TypeAlias
 
 from tests.accounts.selection.support import edited, entries, renumbered
 from tests.conftest import HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -44,7 +47,7 @@ DEFAULT_HISTORY_QUERY = {"interval": "hour", "span": "week", "bounds": "regular"
 
 def load(name: str, n: int = 1) -> Any:
     """Parse fixture ``n`` of ``name``, a new object on every call."""
-    return json.loads((FIXTURES / name / f"{n:03}.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / name / f"{n:03}.json")
 
 
 def positions_page() -> dict[str, Any]:
