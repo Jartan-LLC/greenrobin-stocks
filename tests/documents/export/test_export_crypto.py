@@ -20,7 +20,6 @@ from tests.documents.export.support import (
     CRYPTO_ORDERS_URL,
     ETH_PAIR,
     PAIRS_URL,
-    REMOVED,
     btc_pair,
     crypto_order,
     currency_pair,
@@ -32,6 +31,7 @@ from tests.documents.export.support import (
     register_pages,
     requested,
 )
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 

@@ -40,11 +40,10 @@ from tests.accounts.history.support import (
 )
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check
+from tests.support import LETTERED
 
 pytestmark = pytest.mark.unit
 
-# A listed number holding letters, for the letter-case cases, and a number no listing holds.
-LETTERED = "5QR00002"
 UNLISTED = "910000009"
 PLANTED = (*NUMBERS, *ACCOUNT_URLS, LETTERED, UNLISTED)
 

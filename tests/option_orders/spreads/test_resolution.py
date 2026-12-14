@@ -1,6 +1,6 @@
 """The leg resolver and the found-option checks.
 
-The resolver runs through the harness client's ``_run`` on both drivers over the real
+The resolver runs through the harness's ``run_routine`` on both drivers over the real
 lookups; nothing is stubbed.
 """
 
@@ -28,6 +28,7 @@ from greenrobin_stocks._option_orders._spreads.resolution import (
 from greenrobin_stocks._options import FoundOption
 from greenrobin_stocks._request.recordfilter import SENDING
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.option_orders.spreads.support import (
     CONTRACT_LOOKUPS,
     INSTRUMENT_READ,
@@ -71,7 +72,7 @@ def legs_of(spread: list[dict[str, object]]) -> tuple[SpreadLeg[LegTarget], ...]
 
 
 def resolve(client: Client, spread: list[dict[str, object]]) -> list[FoundOption]:
-    return client._run(resolve_spread_legs(client._state, legs_of(spread)))
+    return run_routine(client, resolve_spread_legs(client._state, legs_of(spread)))
 
 
 # Each leg's requests, in leg order
@@ -289,7 +290,7 @@ def test_an_id_leg_with_an_effect_other_than_close_gets_the_opening_rule(
     answer_by_id(http, SECOND_ID, json={**second_record(), "state": "inactive"})
 
     with pytest.raises(InactiveOptionError):
-        client._run(resolve_spread_legs(client._state, legs))
+        run_routine(client, resolve_spread_legs(client._state, legs))
 
     assert requests(http) == MIXED_READS
 

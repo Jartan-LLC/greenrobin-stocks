@@ -31,6 +31,7 @@ from tests.integration.final_gate_offline import (
     FinalGateScenarioFactory,
     non_gets,
 )
+from tests.integration.final_gate_refresh_support import PROFILE, USER_ID, answer_refused_then
 from tests.integration.live_login import SETUP_MESSAGE
 from tests.sessions.renewal_support import NEW_ACCESS_TOKEN, NEW_REFRESH_TOKEN, refresh_answer
 from tests.sessions.support import PLANTED_ACCESS_TOKEN, PLANTED_REFRESH_TOKEN
@@ -40,8 +41,6 @@ pytestmark = pytest.mark.unit
 STEP = "refresh after a real 401"
 APPROVE = f"{APPROVAL_WORD}\n"
 SESSION_ONLY = selecting({GateSection.SESSION}, "--only")
-USER_ID = "0f000001-0000-4000-8000-0000000000f1"
-PROFILE = {"id": USER_ID, "username": "planted-user-qx"}
 PLANTED = (
     PLANTED_ACCESS_TOKEN,
     PLANTED_REFRESH_TOKEN,
@@ -82,16 +81,6 @@ def start(
     arguments = dataclasses.replace(scenario.arguments, selection=SESSION_ONLY)
     code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
     return Ran(setup, code, session_dir)
-
-
-def answer_refused_then(http: HttpMock, *, refresh: object, read: object = PROFILE) -> None:
-    """Answer the profile read 401, the refresh with ``refresh``, the resent read with ``read``."""
-    http.get(USER, status=401, json={"detail": "planted refusal"})
-    if isinstance(refresh, FinalGateRefusal):
-        http.post(wire.TOKEN_URL, status=refresh.status, json=refresh.body)
-    else:
-        http.post(wire.TOKEN_URL, json=refresh)
-    http.get(USER, json=read)
 
 
 def sent(http: HttpMock) -> list[tuple[str, str, str | None]]:

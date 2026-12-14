@@ -31,8 +31,8 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import REMOVED_NAMES, AsyncCore, SyncCore
 from greenrobin_stocks._stock_orders import _tax_lots
 from greenrobin_stocks._stock_orders._tax_lots import methods
-from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import words
+from tests.client.imports_support import imported, within
+from tests.client.reference_page_support import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import (

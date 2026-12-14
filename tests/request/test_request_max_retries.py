@@ -15,7 +15,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, RetryLaterError
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import ClientState, Routine, run_async, run_sync
 from greenrobin_stocks._request import request
 from greenrobin_stocks._request.retry import retry_wait
 from greenrobin_stocks._request.settings import (
@@ -71,25 +71,25 @@ def run_clients(
                 client._state.set_clock(outcome.clock)
                 before = len(http.calls)
                 try:
-                    outcome.result = client._run(make(client._state))
+                    outcome.result = run_sync(client._state, make(client._state))
                 except RetryLaterError as exc:
                     outcome.raised = exc
                 outcome.sends = len(http.calls) - before
         return outcomes
 
-    async def run_async() -> None:
+    async def run_each() -> None:
         async with httpx2.AsyncClient(transport=httpx2.MockTransport(http.handle)) as shared:
             clients = [AsyncClient(http_client=shared, **each) for each in settings]
             for client, outcome in zip(clients, outcomes, strict=True):
                 client._state.set_clock(outcome.clock)
                 before = len(http.calls)
                 try:
-                    outcome.result = await client._run(make(client._state))
+                    outcome.result = await run_async(client._state, make(client._state))
                 except RetryLaterError as exc:
                     outcome.raised = exc
                 outcome.sends = len(http.calls) - before
 
-    asyncio.run(run_async())
+    asyncio.run(run_each())
     return outcomes
 
 

@@ -27,7 +27,6 @@ from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
     ACCOUNT_2,
     EMPTY_PAGE,
-    LETTERED_ACCOUNT,
     LISTING_REQUEST,
     NON_UUID_REF_ID,
     OPTION_ORDERS_URL,
@@ -47,6 +46,7 @@ from tests.option_orders.history.fixtures import (
     unreadable_strike_order,
     written_ratio_order,
 )
+from tests.support import LETTERED_QR1
 
 pytestmark = pytest.mark.unit
 
@@ -370,22 +370,20 @@ def test_a_number_given_twice_is_read_once(client: Client, http: HttpMock):
 def test_a_number_in_another_letter_case_is_sent_and_matched_in_the_listings_spelling(
     client: Client, http: HttpMock
 ):
-    lowered = LETTERED_ACCOUNT.lower()
+    lowered = LETTERED_QR1.lower()
     register_listing(http)
     http.get(
         OPTION_ORDERS_URL,
-        query=account_query(LETTERED_ACCOUNT),
-        json=page(
-            of_account(all_orders()[0], lowered), of_account(all_orders()[1], LETTERED_ACCOUNT)
-        ),
+        query=account_query(LETTERED_QR1),
+        json=page(of_account(all_orders()[0], lowered), of_account(all_orders()[1], LETTERED_QR1)),
     )
 
     orders = client.get_all_option_orders(account_number=lowered)
 
-    assert [order.account_number for order in orders] == [lowered, LETTERED_ACCOUNT]
+    assert [order.account_number for order in orders] == [lowered, LETTERED_QR1]
     assert requests(http) == [
         LISTING_REQUEST,
-        ("GET", OPTION_ORDERS_URL, account_query(LETTERED_ACCOUNT)),
+        ("GET", OPTION_ORDERS_URL, account_query(LETTERED_QR1)),
     ]
 
 

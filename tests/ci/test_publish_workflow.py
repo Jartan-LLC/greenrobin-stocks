@@ -15,6 +15,8 @@ from pathlib import Path
 import pytest
 import workflow_text
 from workflow_text import (
+    MissingSectionError,
+    find_line,
     item_keys,
     job_block,
     job_permissions,
@@ -250,13 +252,28 @@ def test_build_attests_nothing() -> None:
 
 
 def in_job(job: str, change: Callable[[str], str]) -> Callable[[str], str]:
-    """Return a change of a workflow's text that applies ``change`` to the job ``job`` only."""
+    """Return a change of the workflow's text that applies ``change`` to the job ``job`` only.
+
+    The job's span runs as `workflow_text.job_block`'s does: from its ``  <job>:`` line
+    under ``jobs:`` to the next non-blank line indented two spaces or less.
+
+    Raises:
+        MissingSectionError: The text has no ``jobs:`` line, or no ``  <job>:`` line after it.
+    """
 
     def changed(text: str) -> str:
-        start = text.index(f"\n  {job}:\n")
-        following = re.compile(r"\n  [\w-]+:\n").search(text, start + 1)
-        end = following.start() if following else len(text)
-        return text[:start] + change(text[start:end]) + text[end:]
+        lines = text.splitlines(keepends=True)
+        bare = [line.removesuffix("\n") for line in lines]
+        start = find_line(bare, f"  {job}:", PUBLISH, find_line(bare, "jobs:", PUBLISH))
+        end = next(
+            (
+                i
+                for i in range(start + 1, len(bare))
+                if bare[i].strip() and len(bare[i]) - len(bare[i].lstrip(" ")) <= 2
+            ),
+            len(bare),
+        )
+        return "".join(lines[:start]) + change("".join(lines[start:end])) + "".join(lines[end:])
 
     return changed
 
@@ -360,6 +377,13 @@ def test_each_way_of_disabling_the_attestations_is_found(
     (tmp_path / PUBLISH).write_text(change(job)(text), encoding="utf-8")
     monkeypatch.setattr(workflow_text, "WORKFLOWS", tmp_path)
     assert attestation_problems(job) == [problem(job)]
+
+
+def test_a_planted_change_to_a_job_the_workflow_lacks_names_the_missing_job() -> None:
+    text = (workflow_text.WORKFLOWS / PUBLISH).read_text(encoding="utf-8")
+    message = f"{PUBLISH}: no '  publish-nowhere:' line"
+    with pytest.raises(MissingSectionError, match=f"^{re.escape(message)}$"):
+        in_job("publish-nowhere", lambda job_text: job_text)(text)
 
 
 @pytest.mark.parametrize("name", [PUBLISH, "release.yml"])

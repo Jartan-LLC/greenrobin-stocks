@@ -7,14 +7,12 @@ caller-built ``MockTransport``; every header value is synthetic.
 
 import asyncio
 import copy
-import importlib.util
 import inspect
 import pickle
 import re
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from types import ModuleType
 
 import httpx2
 import pytest
@@ -32,6 +30,7 @@ from greenrobin_stocks._core import (
     send,
 )
 from greenrobin_stocks._request import RequestSettings
+from tests.client.clients_support import fresh_clients_module
 from tests.conftest import API, HttpMock, fail_on_unmatched
 from tests.convention import assert_follows_convention
 
@@ -479,16 +478,6 @@ def test_an_http_client_of_the_other_kind_is_refused_at_construction():
         pytest.raises(TypeError, match=r"^http_client must be an httpx2\.AsyncClient, not "),
     ):
         AsyncClient(http_client=wrong_for_async)  # pyright: ignore[reportArgumentType] -- the wrong kind is the test
-
-
-def fresh_clients_module() -> ModuleType:
-    """Execute ``_clients.py`` again, outside ``sys.modules``, so its docstrings re-complete."""
-    spec = importlib.util.find_spec("greenrobin_stocks._clients")
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_the_docstrings_are_completed_from_the_request_fragments(monkeypatch: pytest.MonkeyPatch):

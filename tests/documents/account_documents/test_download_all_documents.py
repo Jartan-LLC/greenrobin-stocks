@@ -19,7 +19,6 @@ from tests.conftest import HttpMock
 from tests.documents.account_documents.support import (
     ACCOUNT_A,
     ACCOUNT_B,
-    ACCOUNT_LETTERS,
     DOCUMENTS_URL,
     DOWNLOAD_FAILURES,
     ID_1,
@@ -28,7 +27,6 @@ from tests.documents.account_documents.support import (
     ID_4,
     LISTING,
     OFF_HOST_URLS,
-    REMOVED,
     Failure,
     answer_listing,
     document,
@@ -38,6 +36,7 @@ from tests.documents.account_documents.support import (
     register_pages,
     sent,
 )
+from tests.support import LETTERED_QR9, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -209,15 +208,15 @@ def test_the_accounts_given_are_saved_in_their_order(
 ):
     documents = [
         document(ID_1, account=ACCOUNT_A),
-        document(ID_2, account=ACCOUNT_LETTERS),
+        document(ID_2, account=LETTERED_QR9),
         document(ID_3, account=ACCOUNT_A),
-        document(ID_4, account=ACCOUNT_LETTERS.lower()),
+        document(ID_4, account=LETTERED_QR9.lower()),
     ]
-    register_pages(http, documents, listed=(ACCOUNT_A, ACCOUNT_LETTERS))
+    register_pages(http, documents, listed=(ACCOUNT_A, LETTERED_QR9))
     register_downloads(http, ID_1, ID_2, ID_3, ID_4)
 
     saved = client.download_all_documents(
-        dirpath=tmp_path, account_number=[ACCOUNT_LETTERS, ACCOUNT_A]
+        dirpath=tmp_path, account_number=[LETTERED_QR9, ACCOUNT_A]
     )
 
     order = [ID_2, ID_4, ID_1, ID_3]

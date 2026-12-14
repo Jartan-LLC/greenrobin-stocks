@@ -51,7 +51,8 @@ OPTION_COLUMNS = (
 )
 CRYPTO_COLUMNS = ("symbol", "date", "order_type", "side", "fees", "quantity", "average_price")
 
-# The fees cell of a crypto order whose payload has no fees key, as 3.4.16 writes it.
+# The fees cell of a crypto order whose payload has no fees key, as 3.4.16 writes it, so the
+# cell matches a 3.x export's.
 MISSING_CRYPTO_FEES = "0.0"
 
 

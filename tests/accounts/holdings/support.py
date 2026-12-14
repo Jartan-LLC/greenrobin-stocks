@@ -18,14 +18,16 @@ and fails the run.
 
 import copy
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Any
 
 import httpx2
 
+from greenrobin_stocks import Client, Holding
 from tests.conftest import HttpMock
+from tests.support import REMOVED, edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -44,9 +46,6 @@ OPEN = {"nonzero": "true"}
 A, B, C = NUMBERS = ("700000001", "700000002", "700000003")
 COPIED_NUMBER = A
 
-# Marks a key to remove, for an absent field.
-ABSENT = object()
-
 Request = tuple[str, str, dict[str, str]]
 Record = dict[str, Any]
 
@@ -64,16 +63,6 @@ def _cached(name: str) -> Any:
 def fresh(name: str) -> Any:
     """A fresh deep copy of ``fixtures/<name>.json``, read once per run."""
     return copy.deepcopy(_cached(name))
-
-
-def edited(entry: Record, **fields: object) -> Record:
-    """``entry`` with ``fields`` set, or removed where the value is ``ABSENT``."""
-    for name, value in fields.items():
-        if value is ABSENT:
-            entry.pop(name, None)
-        else:
-            entry[name] = value
-    return entry
 
 
 def renumbered(value: Any, number: str) -> Any:
@@ -428,3 +417,36 @@ def answer_dividends(http: HttpMock, number: str, entries: Sequence[Record]) -> 
 
 def dividends_read(number: str) -> Request:
     return get(DIVIDENDS, account_numbers=number)
+
+
+RECORD = by_state("active")[0]
+# The formula case's figures, field by field.
+POSITION = {"quantity": "2", "average_buy_price": "4.00", "intraday_average_buy_price": "5.00"}
+PORTFOLIO = {"equity": "1200.00", "extended_hours_equity": "1000.00"}
+ACCOUNT = {"cash": "150.00", "uncleared_deposits": "50.00"}
+
+
+def one_holding(  # noqa: PLR0913 -- the client and mock, then the case's figures by record
+    client: Client,
+    http: HttpMock,
+    *,
+    position_fields: Mapping[str, object],
+    portfolio_fields: Mapping[str, object],
+    account_fields: Mapping[str, object],
+    price: str = "5.00",
+) -> Holding:
+    """``build_holdings`` of ``A`` holding one position over ``RECORD``, priced at ``price``."""
+    answer_listing(http, [edited(account(A), **account_fields)])
+    answer_positions(http, A, [position(RECORD, A, **position_fields)])
+    answer_portfolio(http, A, portfolio(A, **portfolio_fields))
+    answer_instruments(http, [RECORD])
+    quote = edited(
+        quote_for(RECORD),
+        last_trade_price=price,
+        last_extended_hours_trade_price=None,
+        last_non_reg_trade_price=None,
+    )
+    answer_quotes(http, [RECORD], [quote])
+    answer_fundamentals(http, [RECORD], [edited(fundamentals_for(RECORD), pe_ratio=REMOVED)])
+    [result] = client.build_holdings().values()
+    return result

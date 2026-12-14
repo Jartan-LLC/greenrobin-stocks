@@ -23,10 +23,9 @@ from greenrobin_stocks import (
     LoginRequiredError,
 )
 from greenrobin_stocks._accounts import _records
-from greenrobin_stocks._core import AsyncCore, SyncCore
-from greenrobin_stocks._core import seam as core_seam
-from tests.client.test_core_imports import imported, within
-from tests.client.test_seam import is_slot_import_forbidden
+from greenrobin_stocks._core import AsyncCore, SyncCore, seam as core_seam
+from tests.accounts.records.support import COLLECTION_TEXTS, SPHINX, in_order, joined
+from tests.client.imports_support import imported, is_slot_import_forbidden, within
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised
@@ -95,11 +94,6 @@ TOPIC_ROUTINES: dict[str, tuple[str, str]] = {
 TOPICS = list(dict.fromkeys(topic for topic, _ in TOPIC_ROUTINES.values()))
 # Each method's call with its required arguments, for the login guard.
 GUARDED_ARGS: dict[str, tuple[object, ...]] = {"get_dividends_by_instrument": ("x", [])}
-
-
-def in_order(names: list[str], wanted: list[str]) -> bool:
-    """Whether every name of ``wanted`` is in ``names``, in ``wanted``'s order."""
-    return [name for name in names if name in wanted] == wanted
 
 
 # The sub-package's shape
@@ -248,31 +242,6 @@ def test_build_user_profile_takes_one_number():
     assert parameters["account_number"].annotation == str | None
 
 
-# The texts every collection read shares, each on one line once the docstring's own line breaks
-# are joined.
-COLLECTION_TEXTS = (
-    "account_number: The account or accounts to read (a ``str``, or a sequence of ``str``); "
-    "``None`` reads the default account.",
-    "TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a "
-    "generator raises it too.",
-    "ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence is "
-    "empty, or a number isn't one the listing holds, or matches two listed numbers only when "
-    "letter case is ignored; a sequence's entry is named ``account_number[i]``.",
-    "DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists "
-    "several and marks none or several as the default.",
-    "a listed entry isn't a JSON object, or, without ``account_number``, has an ``is_default`` "
-    'other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an '
-    "``account_number`` that isn't a "
-    "string; or, without ``account_number``, the default account has no number or one that "
-    "isn't ASCII letters and digits",
-    "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts",
-)
-
-
-def joined(text: str) -> str:
-    return " ".join(text.split())
-
-
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
 @pytest.mark.parametrize("name", ACCOUNT_READS)
 def test_each_collection_read_states_the_shared_texts(cls: type, name: str):
@@ -403,12 +372,6 @@ def test_a_logged_out_client_raises_and_sends_nothing(
 
 
 # The reference page
-
-
-SPHINX = pytest.mark.skipif(
-    importlib.util.find_spec("sphinx") is None,
-    reason="Sphinx is in the docs dependency group (uv sync --group docs)",
-)
 
 
 @SPHINX

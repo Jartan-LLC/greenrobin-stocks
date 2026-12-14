@@ -25,8 +25,8 @@ from greenrobin_stocks._core import (
 from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax_lots
 from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import *  # noqa: F403
-from greenrobin_stocks._stock_orders._history import ORDERS_URL as ORDERS_URL
 from greenrobin_stocks._stock_orders._history import (
+    ORDERS_URL as ORDERS_URL,
     list_order_items as list_order_items,
 )
 from greenrobin_stocks._stock_orders._placement import *  # noqa: F403

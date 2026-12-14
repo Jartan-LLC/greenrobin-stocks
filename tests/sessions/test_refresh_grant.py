@@ -9,7 +9,6 @@ in registration order. Every token is synthetic (``support``, ``renewal_support`
 
 import json
 import stat
-import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -56,6 +55,7 @@ from tests.sessions.support import (
     USERNAME,
     token_answer,
 )
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
@@ -233,9 +233,7 @@ def test_a_refresh_only_file_with_a_device_token_is_refreshed_at_login_with_no_c
 # The saved file, its mode, and another client using the new pair
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32", reason="POSIX file modes: Windows has no 0600 to check"
-)
+@posix_only("POSIX file modes: Windows has no 0600 to check")
 def test_the_renewed_file_is_0600(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:

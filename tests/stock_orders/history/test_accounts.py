@@ -14,7 +14,6 @@ from tests.accounts.selection import support as selection
 from tests.conftest import HttpMock
 from tests.stock_orders.history.fixtures import (
     INSTRUMENTS_URL,
-    LETTERED,
     LISTING_REQUEST,
     ORDERS_URL,
     RECORDED_ACCOUNT,
@@ -28,6 +27,7 @@ from tests.stock_orders.history.fixtures import (
     page,
     requests,
 )
+from tests.support import LETTERED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -291,7 +291,7 @@ def test_matching_reads_the_symbol_then_the_listing_before_refusing_an_unlisted_
 def test_no_default_marked_among_several_raises_after_the_listing_only(
     client: Client, http: HttpMock, name: str
 ):
-    answer_entries(http, [selection.edited(entry, is_default=False) for entry in listed(A, B)])
+    answer_entries(http, [edited(entry, is_default=False) for entry in listed(A, B)])
 
     with pytest.raises(DefaultAccountError):
         getattr(client, name)()

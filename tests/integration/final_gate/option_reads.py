@@ -27,6 +27,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnknownSymbol,
 )
+from greenrobin_stocks._core import run_sync
 from greenrobin_stocks._option_orders._history.vocabulary import OPTION_ORDERS_URL
 from greenrobin_stocks._options._quotes.batch import MARKET_DATA_BATCH
 from greenrobin_stocks._request import request
@@ -177,8 +178,9 @@ def order_account_filter(client: Client, account_numbers: Sequence[str]) -> str:
 
 def _orders_page(client: Client, numbers: str, named: Sequence[str]) -> str:
     try:
-        answer = client._run(
-            request(client._state, "GET", OPTION_ORDERS_URL, params={"account_numbers": numbers})
+        answer = run_sync(
+            client._state,
+            request(client._state, "GET", OPTION_ORDERS_URL, params={"account_numbers": numbers}),
         )
     except RequestRefusedError as exc:
         return f"refused, status {exc.status}"

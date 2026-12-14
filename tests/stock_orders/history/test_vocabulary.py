@@ -1,7 +1,7 @@
 """The stock-order vocabulary other sub-packages call, run on both drivers.
 
 Each name is imported from ``_history``, the path the sibling sub-packages use. Each routine
-runs through the harness client's ``_run``, so on the ``AsyncClient`` run the awaiting driver
+runs through the harness's ``run_routine``, so on the ``AsyncClient`` run the awaiting driver
 runs it.
 """
 
@@ -22,6 +22,7 @@ from greenrobin_stocks._stock_orders._history import (
     read_stock_order,
 )
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.stock_orders.history.fixtures import (
     DEFAULT_QUERY,
     LIST_REQUESTS,
@@ -79,7 +80,9 @@ def test_the_seam_reads_every_page_with_the_exact_query_and_builds_nothing(
 ):
     register_list(http, query)
 
-    items = client._run(list_order_items(client._state, (RECORDED_ACCOUNT,), start_date=start_date))
+    items = run_routine(
+        client, list_order_items(client._state, (RECORDED_ACCOUNT,), start_date=start_date)
+    )
 
     assert items == [((RECORDED_ACCOUNT,), order) for order in all_orders()]
     assert requests(http) == [("GET", ORDERS_URL, query), LIST_REQUESTS[2]]
@@ -94,7 +97,7 @@ def test_thirteen_accounts_go_in_two_requests_of_twelve_and_one_kept_in_request_
     http.get(ORDERS_URL, query=twelve, json=page(first, second))
     http.get(ORDERS_URL, query=last, json=page(third))
 
-    items = client._run(list_order_items(client._state, THIRTEEN))
+    items = run_routine(client, list_order_items(client._state, THIRTEEN))
 
     assert items == [(THIRTEEN[:12], first), (THIRTEEN[:12], second), (THIRTEEN[12:], third)]
     assert requests(http) == [("GET", ORDERS_URL, twelve), ("GET", ORDERS_URL, last)]
@@ -104,7 +107,7 @@ def test_the_list_reads_the_listing_then_every_page_as_models(client: Client, ht
     answer_listing(http)
     register_list(http)
 
-    orders = client._run(list_stock_orders(client._state, None))
+    orders = run_routine(client, list_stock_orders(client._state, None))
 
     assert all(isinstance(order, StockOrder) for order in orders)
     assert [order.raw for order in orders] == all_orders()
@@ -117,7 +120,7 @@ def test_the_list_raises_on_a_failed_page_with_no_list(client: Client, http: Htt
     http.get(PAGE_2_URL, status=500, json={"detail": "synthetic"})
 
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(list_stock_orders(client._state, None))
+        run_routine(client, list_stock_orders(client._state, None))
 
     assert raised.value.status == 500
     assert requests(http) == LIST_REQUESTS
@@ -129,7 +132,7 @@ def test_the_list_raises_on_a_failed_page_with_no_list(client: Client, http: Htt
 def test_one_order_is_read_with_one_get(client: Client, http: HttpMock):
     http.get(ONE_ORDER_URL, query={}, json=one_order())
 
-    order = client._run(read_stock_order(client._state, one_order()["id"]))
+    order = run_routine(client, read_stock_order(client._state, one_order()["id"]))
 
     assert isinstance(order, StockOrder)
     assert order.raw == one_order()
@@ -139,14 +142,14 @@ def test_one_order_is_read_with_one_get(client: Client, http: HttpMock):
 @pytest.mark.parametrize("order_id", REFUSED_VALUES)
 def test_a_refused_order_id_sends_nothing(client: Client, http: HttpMock, order_id: str):
     with pytest.raises(ValueError, match=r"^order_id "):
-        client._run(read_stock_order(client._state, order_id))
+        run_routine(client, read_stock_order(client._state, order_id))
 
     assert http.calls == []
 
 
 def test_an_order_id_that_isnt_a_string_sends_nothing(client: Client, http: HttpMock):
     with pytest.raises(TypeError, match=r"^order_id "):
-        client._run(read_stock_order(client._state, None))  # pyright: ignore[reportArgumentType] -- refused input
+        run_routine(client, read_stock_order(client._state, None))  # pyright: ignore[reportArgumentType] -- refused input
 
     assert http.calls == []
 

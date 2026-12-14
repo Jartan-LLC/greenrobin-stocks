@@ -47,6 +47,7 @@ from tests.integration.final_gate.run import FAILED_EXIT, FAILED_STEP, Ended, ru
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INTERNAL_TRANSFER, POLL_SECONDS, GateSection
 from tests.integration.final_gate.transfer_result import FailedSend, TransferSkip, failed_send
+from tests.integration.final_gate_crypto_support import full_run
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_TRANSFER_ACCOUNTS,
@@ -60,7 +61,6 @@ from tests.integration.final_gate_offline import (
     refusal,
 )
 from tests.integration.live_login import SETUP_MESSAGE
-from tests.integration.test_final_gate_crypto import full_run
 
 pytestmark = pytest.mark.unit
 

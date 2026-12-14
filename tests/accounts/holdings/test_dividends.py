@@ -34,7 +34,6 @@ from tests.accounts.holdings.support import (
     by_state,
     dividend,
     dividends_read,
-    edited,
     market_reads,
     portfolio_read,
     positions,
@@ -42,6 +41,7 @@ from tests.accounts.holdings.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.support import edited
 
 pytestmark = pytest.mark.unit
 

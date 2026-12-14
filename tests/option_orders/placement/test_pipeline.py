@@ -1,6 +1,6 @@
 """The effectful stages on both drivers: the option lookup, the send step, placement.
 
-Each routine runs through the harness client's ``_run``, so on the ``AsyncClient`` run the
+Each routine runs through the harness's ``run_routine``, so on the ``AsyncClient`` run the
 awaiting driver runs it. The option and account joins run on the real lookup and selection
 operations over copied fixtures; the whole request list is asserted, never a prefix.
 """
@@ -37,6 +37,7 @@ from greenrobin_stocks._option_orders._placement import (
 )
 from greenrobin_stocks._options import CheckedContract, FoundOption
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.option_orders.placement.support import (
     ACCOUNT_URLS,
     CONTRACT_LOOKUP,
@@ -119,7 +120,7 @@ def spec(
 def test_find_option_by_contract_sends_only_the_lookups_requests(client: Client, http: HttpMock):
     answer_contract_lookup(http)
 
-    found = client._run(find_option(client._state, CONTRACT, opening=True))
+    found = run_routine(client, find_option(client._state, CONTRACT, opening=True))
 
     assert isinstance(found, FoundOption)
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
@@ -129,7 +130,7 @@ def test_find_option_by_contract_sends_only_the_lookups_requests(client: Client,
 def test_find_option_by_id_sends_only_the_by_id_read(client: Client, http: HttpMock):
     answer_id_lookup(http)
 
-    found = client._run(find_option(client._state, IdTarget(OPTION_ID), opening=True))
+    found = run_routine(client, find_option(client._state, IdTarget(OPTION_ID), opening=True))
 
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
     assert requests(http) == ID_LOOKUP
@@ -143,7 +144,7 @@ def test_find_option_by_id_refuses_an_inactive_option_when_opening(client: Clien
     answer_id_lookup(http, {**option_record(), "state": "inactive"})
 
     with pytest.raises(InactiveOptionError):
-        client._run(find_option(client._state, IdTarget(OPTION_ID), opening=True))
+        run_routine(client, find_option(client._state, IdTarget(OPTION_ID), opening=True))
 
     assert requests(http) == ID_LOOKUP
 
@@ -151,7 +152,7 @@ def test_find_option_by_id_refuses_an_inactive_option_when_opening(client: Clien
 def test_find_option_by_id_returns_an_inactive_option_when_closing(client: Client, http: HttpMock):
     answer_id_lookup(http, {**option_record(), "state": "inactive"})
 
-    found = client._run(find_option(client._state, IdTarget(OPTION_ID), opening=False))
+    found = run_routine(client, find_option(client._state, IdTarget(OPTION_ID), opening=False))
 
     assert (found.id, found.option.state) == (OPTION_ID, "inactive")
     assert requests(http) == ID_LOOKUP
@@ -167,7 +168,7 @@ def test_the_send_step_posts_once_and_returns_the_order(
     answer_post(http, number)
     body: dict[str, Any] = {**BODY}
 
-    order = client._run(send_option_order(client._state, body, account_number=number))
+    order = run_routine(client, send_option_order(client._state, body, account_number=number))
 
     assert isinstance(order, OptionOrder)
     assert order.raw == order_answer()
@@ -191,7 +192,7 @@ def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(  
     answer_post(http, **reply)
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        client._run(send_option_order(client._state, {**BODY}, account_number=None))
+        run_routine(client, send_option_order(client._state, {**BODY}, account_number=None))
 
     error = raised.value
     assert (error.method, error.status, error.body) == ("POST", status, body)
@@ -214,7 +215,7 @@ def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, h
     answer_listing(http)
     answer_post(http)
 
-    order = client._run(place_single_leg(client._state, spec()))
+    order = run_routine(client, place_single_leg(client._state, spec()))
 
     assert isinstance(order, OptionOrder)
     assert order.raw == order_answer()
@@ -276,7 +277,7 @@ def test_each_kinds_body_is_sent_exactly(
     # A change to None removes the field.
     expected = {key: value for key, value in {**BODY, **changes}.items() if value is not None}
 
-    client._run(place_single_leg(client._state, spec(**order)))
+    run_routine(client, place_single_leg(client._state, spec(**order)))
 
     assert requests(http) == [*CONTRACT_LOOKUP, LISTING, order_post(expected)]
 
@@ -287,7 +288,7 @@ def test_a_by_id_placement_reads_only_the_option_by_id(client: Client, http: Htt
     answer_listing(http)
     answer_post(http)
 
-    client._run(place_single_leg(client._state, spec(by_id=True)))
+    run_routine(client, place_single_leg(client._state, spec(by_id=True)))
 
     assert requests(http) == [*ID_LOOKUP, LISTING, order_post(BODY)]
 
@@ -298,7 +299,7 @@ def test_a_given_account_is_matched_on_the_listing_queried_and_sent(client: Clie
     answer_listing(http, entries())
     answer_post(http, SECOND)
 
-    client._run(place_single_leg(client._state, spec(account_number=SECOND)))
+    run_routine(client, place_single_leg(client._state, spec(account_number=SECOND)))
 
     assert requests(http) == [
         *CONTRACT_LOOKUP,
@@ -312,7 +313,7 @@ def test_the_default_account_is_the_marked_one_listed_last(client: Client, http:
     answer_listing(http)
     answer_post(http)
 
-    client._run(place_single_leg(client._state, spec()))
+    run_routine(client, place_single_leg(client._state, spec()))
 
     assert requests(http)[-1][3]["account"] == f"https://api.robinhood.com/accounts/{DEFAULT}/"
 
@@ -353,7 +354,7 @@ def test_an_off_tick_price_is_refused_after_the_lookup_and_before_the_account_re
     answer_post(http)
 
     with pytest.raises(ValueError, match=rf"^{refused}, not a multiple of the option's tick 0\.05"):
-        client._run(place_single_leg(client._state, spec(**order)))
+        run_routine(client, place_single_leg(client._state, spec(**order)))
 
     assert requests(http) == CONTRACT_LOOKUP
 
@@ -364,7 +365,8 @@ def test_each_stop_limit_price_is_checked_against_its_own_band(client: Client, h
     answer_post(http)
 
     with pytest.raises(ValueError, match=r"^stop_price is 3\.01, .* at or above 3\.00$"):
-        client._run(
+        run_routine(
+            client,
             place_single_leg(
                 client._state,
                 spec(
@@ -373,7 +375,7 @@ def test_each_stop_limit_price_is_checked_against_its_own_band(client: Client, h
                     limit_price=RawPrice("limit_price", "0.37"),
                     stop_price=RawPrice("stop_price", "3.01"),
                 ),
-            )
+            ),
         )
 
     assert requests(http) == ID_LOOKUP
@@ -385,7 +387,9 @@ def test_an_option_without_ticks_takes_any_whole_cent_price(client: Client, http
     answer_listing(http)
     answer_post(http)
 
-    client._run(place_single_leg(client._state, spec(limit_price=RawPrice("price", "0.37"))))
+    run_routine(
+        client, place_single_leg(client._state, spec(limit_price=RawPrice("price", "0.37")))
+    )
 
     assert requests(http) == [*CONTRACT_LOOKUP, LISTING, order_post({**BODY, "price": "0.37"})]
 
@@ -402,6 +406,6 @@ def test_a_position_effect_other_than_close_gets_the_opening_rule(client: Client
     opening = dataclasses.replace(spec(by_id=True), position_effect="OPEN")
 
     with pytest.raises(InactiveOptionError):
-        client._run(place_single_leg(client._state, opening))
+        run_routine(client, place_single_leg(client._state, opening))
 
     assert requests(http) == ID_LOOKUP

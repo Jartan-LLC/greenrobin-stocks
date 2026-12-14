@@ -14,16 +14,11 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import GreenrobinStocksError
 from greenrobin_stocks._core import REMOVED_NAMES, RemovedNameError, check_exports
+from tests.support import documentation_url
 
 pytestmark = pytest.mark.unit
 
 NEVER_LISTED = "not_a_name"
-
-# The error names the published guide, which an installed package can reach; its docs/ can't.
-DOCUMENTATION_URL = dict(
-    entry.split(", ", 1)
-    for entry in importlib.metadata.metadata("greenrobin-stocks").get_all("Project-URL", [])
-)["Documentation"]
 
 
 def assert_points_to_client(error: BaseException, name: str) -> None:
@@ -33,7 +28,7 @@ def assert_points_to_client(error: BaseException, name: str) -> None:
     message = str(error)
     assert f"greenrobin_stocks.{name} " in message
     assert "greenrobin_stocks.Client" in message
-    assert f"{DOCUMENTATION_URL}migrating.html" in message
+    assert f"{documentation_url()}migrating.html" in message
 
 
 # Each removed name raises, both forms, caught by the base

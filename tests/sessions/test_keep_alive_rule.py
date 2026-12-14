@@ -6,10 +6,8 @@ The last case reads ``keepalive.py`` with ``ast``. The refused values here are t
 """
 
 import ast
-import math
 import sys
 from dataclasses import replace
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -17,13 +15,11 @@ import pytest
 import greenrobin_stocks._sessions.keepalive as keepalive_module
 from greenrobin_stocks._sessions.keepalive import keep_alive_due
 from greenrobin_stocks._sessions.settings import check_keep_alive_age
-from tests.sessions.support import saved_record
+from tests.sessions.support import NOT_A_NUMBER, NOT_POSITIVE_OR_FINITE, saved_record
 
 pytestmark = pytest.mark.unit
 
 ACCEPTED = [(86400, 86400.0), (1, 1.0), (0.5, 0.5), (3600.5, 3600.5)]
-NOT_POSITIVE_OR_FINITE: list[object] = [0, 0.0, -1, -5, -0.5, math.nan, math.inf, -math.inf]
-NOT_A_NUMBER: list[object] = [True, False, "x", "1h", b"1", [1], Decimal(1)]
 
 ISSUED_AT = 1_700_000_000.0
 AGE = 3600.0

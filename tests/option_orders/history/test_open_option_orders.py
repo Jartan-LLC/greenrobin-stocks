@@ -39,7 +39,7 @@ from tests.option_orders.history.fixtures import (
     register_listing,
     requests,
 )
-from tests.option_orders.history.test_window import WINDOW_CASES
+from tests.option_orders.history.window_support import WINDOW_CASES
 
 pytestmark = pytest.mark.unit
 

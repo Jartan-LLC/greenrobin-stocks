@@ -49,7 +49,7 @@ from tests.crypto_trading_api.support import (
     held,
     signature_segments,
 )
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.request.leak_check import LeakCheck, leak_check
 
 pytestmark = pytest.mark.unit
@@ -158,14 +158,14 @@ def test_signed_requests_leak_no_key_or_signature(
 
     with leak_check(*KEYS, *planted) as check:
         for name in ("success", "retry"):
-            client._run(signed_request(client._state, "GET", PATHS[name]))
+            run_routine(client, signed_request(client._state, "GET", PATHS[name]))
         for name, raised in [
             ("refused", CryptoApiKeysRefusedError),
             ("timeout", RequestTimeoutError),
             ("redirect", RequestRefusedError),
         ]:
             with pytest.raises(raised) as failure:
-                client._run(signed_request(client._state, "GET", PATHS[name]))
+                run_routine(client, signed_request(client._state, "GET", PATHS[name]))
             inspect_error(check, failure.value)
 
     sent = {call.request.headers["x-signature"] for call in http.calls}

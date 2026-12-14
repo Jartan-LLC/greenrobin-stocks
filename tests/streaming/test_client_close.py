@@ -19,8 +19,13 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, QuoteStream
-from greenrobin_stocks._core import AsyncConnection, ClientState, Connection, SyncConnection
-from greenrobin_stocks._core import client as core_client
+from greenrobin_stocks._core import (
+    AsyncConnection,
+    ClientState,
+    Connection,
+    SyncConnection,
+    client as core_client,
+)
 from greenrobin_stocks._request import ConnectionFailedError, RequestFailedError
 from greenrobin_stocks._streaming.errors import QuoteStreamEndedError
 from greenrobin_stocks._streaming.opening import CLIENT_CLOSED
@@ -485,8 +490,8 @@ def test_an_async_opening_part_way_through_its_handshake_raises_connection_faile
     async def case() -> None:
         held = asyncio.Event()
 
-        def recorded(connection: Connection) -> None:
-            add_stream(connection)
+        def recorded(connection: Connection, attempt: object) -> None:
+            add_stream(connection, attempt)
             held.set()
 
         monkeypatch.setattr(state, "add_stream", recorded)
@@ -543,8 +548,9 @@ def test_a_connection_close_that_raises_stops_neither_the_others_nor_the_httpx2_
     assert_closed_normally(server, 1)
     assert client._state.http.is_closed
     assert client._state.open_streams() == ()
-    assert client._state.begin_upgrade(), "the closing mark was left set"
-    client._state.end_upgrade()
+    attempt = object()
+    assert client._state.begin_upgrade(attempt), "the closing mark was left set"
+    client._state.end_upgrade(attempt)
 
 
 def test_an_interrupt_from_a_connection_close_propagates_and_a_later_close_closes_the_rest(
@@ -560,8 +566,9 @@ def test_an_interrupt_from_a_connection_close_propagates_and_a_later_close_close
     assert raised.value is interrupt
     assert not second.stopped
     assert not client._state.http.is_closed
-    assert client._state.begin_upgrade(), "the closing mark was left set"
-    client._state.end_upgrade()
+    attempt = object()
+    assert client._state.begin_upgrade(attempt), "the closing mark was left set"
+    client._state.end_upgrade(attempt)
 
     client.close()
 

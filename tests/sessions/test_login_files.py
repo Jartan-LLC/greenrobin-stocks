@@ -11,7 +11,6 @@ import json
 import logging
 import os
 import stat
-import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -20,8 +19,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState, RequestRefusedError
-from greenrobin_stocks._sessions import codec, store
-from greenrobin_stocks._sessions import login as login_module
+from greenrobin_stocks._sessions import codec, login as login_module, store
 from tests.conftest import HttpMock, sent
 from tests.sessions import support
 from tests.sessions.renewal_support import OTHER_ACCESS_TOKEN, OTHER_REFRESH_TOKEN, refresh_answer
@@ -36,14 +34,13 @@ from tests.sessions.support import (
     GuardedClient,
     token_answer,
 )
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
 OLD_DEVICE_TOKEN = "dev-Old3z"  # noqa: S105 -- synthetic
 
-posix_modes = pytest.mark.skipif(
-    sys.platform == "win32", reason="POSIX file modes: Windows has no 0600 or 0700 to check"
-)
+posix_modes = posix_only("POSIX file modes: Windows has no 0600 or 0700 to check")
 
 
 @pytest.fixture

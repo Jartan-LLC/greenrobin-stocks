@@ -13,7 +13,7 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._request.settings import CLIENT_DOC, DEFAULT_TIMEOUT
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.request.support import (
     KIND_COUNT,
     URL,
@@ -51,7 +51,7 @@ def test_every_request_kind_on_the_harness_client_is_bounded_by_the_default(
 ):
     register_every_kind(http)
 
-    client._run(every_kind(client._state))
+    run_routine(client, every_kind(client._state))
 
     assert recorded_bounds(http) == [bounded(DEFAULT_TIMEOUT)] * KIND_COUNT
 

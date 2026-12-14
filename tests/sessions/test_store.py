@@ -27,13 +27,16 @@ from greenrobin_stocks._core import (
     blocking,
     drivers,
     make_private_dirs,
+    run_async,
+    run_sync,
     wait,
     write_private,
 )
 from greenrobin_stocks._sessions import codec, locking, store
 from greenrobin_stocks._sessions.record import SessionRecord
 from tests.conftest import HttpMock
-from tests.harness import FakeClock, HarnessRun, build_client
+from tests.harness import FakeClock, HarnessRun, build_client, run_routine
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
@@ -42,7 +45,7 @@ ACCESS = "synthetic-access-1"
 REFRESH = "synthetic-refresh-1"
 DEVICE = "synthetic-device-1"
 
-posix_modes = pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+posix_modes = posix_only("POSIX file modes")
 
 FULL = SessionRecord(
     token_type=BEARER,
@@ -418,7 +421,7 @@ def test_locked_save_load_then_release(
 ):
     path = tmp_path / "sessions" / "robinhood.session.json"
 
-    results = logged_out_client._run(save_load(path, FULL))
+    results = run_routine(logged_out_client, save_load(path, FULL))
 
     assert results == [None, FULL]
     assert codec.decode(path.read_bytes()) == FULL
@@ -453,7 +456,7 @@ def test_a_save_removes_a_temporary_file_a_killed_save_left_and_nothing_else(
     for name in [left.name, *kept]:
         (path.parent / name).write_bytes(b"synthetic")
 
-    logged_out_client._run(locked_save(path, FULL))
+    run_routine(logged_out_client, locked_save(path, FULL))
 
     # THEN only the left-over new file is gone
     assert not left.exists()
@@ -476,13 +479,13 @@ def test_the_new_file_a_save_writes_is_named_as_the_next_save_removes(
         return fd, name
 
     monkeypatch.setattr(tempfile, "mkstemp", recording)
-    logged_out_client._run(locked_save(path, FULL))
+    run_routine(logged_out_client, locked_save(path, FULL))
 
     # WHEN a file of that name is left beside the session file, as a killed save leaves it,
     # and the session is saved again
     (left,) = (Path(name) for name in names)
     left.write_bytes(b"synthetic")
-    logged_out_client._run(locked_save(path, FULL))
+    run_routine(logged_out_client, locked_save(path, FULL))
 
     assert left.parent == path.parent
     assert not left.exists()
@@ -493,7 +496,7 @@ def test_the_file_lock_is_held_until_release(
 ):
     path = tmp_path / "robinhood.session.json"
 
-    assert logged_out_client._run(under_lock(path)) is True
+    assert run_routine(logged_out_client, under_lock(path)) is True
     assert file_lock_free(path)
 
 
@@ -502,7 +505,7 @@ def test_the_lock_file_is_0600(logged_out_client: greenrobin_stocks.Client, tmp_
     path = tmp_path / "robinhood.session.json"
 
     with umask(0o277):
-        logged_out_client._run(under_lock(path))
+        run_routine(logged_out_client, under_lock(path))
 
     assert mode(lock_file(path)) == 0o600
 
@@ -518,7 +521,7 @@ def test_a_lock_file_planted_as_a_symlink_is_refused_and_its_target_keeps_its_mo
     lock_file(path).symlink_to(target)
 
     with pytest.raises(OSError, match="symbolic links"):
-        logged_out_client._run(locking.locked(path))
+        run_routine(logged_out_client, locking.locked(path))
 
     assert mode(target) == 0o644
     assert target.read_bytes() == b"kept"
@@ -541,7 +544,7 @@ def test_an_unusable_file_logs_once_without_its_content(
             handle.release()
 
     with caplog.at_level(logging.DEBUG, logger="greenrobin_stocks"):
-        assert logged_out_client._run(load_locked()) is None
+        assert run_routine(logged_out_client, load_locked()) is None
 
     [record] = caplog.records
     assert record.name == "greenrobin_stocks._sessions.store"
@@ -574,7 +577,7 @@ def test_a_held_file_lock_makes_locked_wait_then_proceed(
         clock = ReleasingClock(fd)
         harness_run.client._state.set_clock(clock)
 
-        assert logged_out_client._run(under_lock(path)) is True
+        assert run_routine(logged_out_client, under_lock(path)) is True
     finally:
         os.close(fd)
 
@@ -593,7 +596,7 @@ def test_a_failed_acquisition_releases_the_named_lock(
     monkeypatch.setattr(locking, "_try_lock", refuse)
 
     with pytest.raises(OSError, match="synthetic lock failure"):
-        logged_out_client._run(locking.locked(path))
+        run_routine(logged_out_client, locking.locked(path))
     assert not named_lock_held(path)
     assert file_lock_free(path)
 
@@ -615,7 +618,7 @@ def test_release_runs_synchronously_when_a_sync_routine_is_closed(http: HttpMock
     client = build_client(greenrobin_stocks.Client, handler=http.handle, logged_in=False)
 
     with pytest.raises(KeyboardInterrupt):
-        client._run(holding_then(path, blocking(interrupt)))
+        run_sync(client._state, holding_then(path, blocking(interrupt)))
     client.close()
 
     assert not named_lock_held(path)
@@ -644,7 +647,7 @@ def test_release_runs_synchronously_when_a_cancelled_task_closes_the_routine(
         client = build_client(
             greenrobin_stocks.AsyncClient, handler=http.handle, logged_in=False, clock=clock
         )
-        task = asyncio.create_task(client._run(holding_then(path, wait(60))))
+        task = asyncio.create_task(run_async(client._state, holding_then(path, wait(60))))
         await clock.waiting.wait()
         assert named_lock_held(path)
         assert not file_lock_free(path)
@@ -678,7 +681,7 @@ def test_an_abandoned_attempt_frees_the_file_lock_once_it_completes(
 
     async def scenario() -> None:
         client = build_client(greenrobin_stocks.AsyncClient, handler=http.handle, logged_in=False)
-        task = asyncio.create_task(client._run(locking.locked(path)))
+        task = asyncio.create_task(run_async(client._state, locking.locked(path)))
         assert await asyncio.to_thread(started.wait, 10)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -720,7 +723,7 @@ def test_an_interrupted_hand_over_frees_the_file_lock_once(
     interrupted_offer(monkeypatch, after_handing_over=after_handing_over)
 
     with pytest.raises(KeyboardInterrupt):
-        logged_out_client._run(locking.locked(path))
+        run_routine(logged_out_client, locking.locked(path))
 
     # THEN both locks are free, the descriptor released once (a second close would raise)
     assert not named_lock_held(path)
@@ -739,7 +742,7 @@ def test_an_interrupt_building_the_attempt_holder_leaves_both_locks_free(
     monkeypatch.setattr(locking.AttemptHolder, "__init__", interrupted_holder)
 
     with pytest.raises(KeyboardInterrupt):
-        logged_out_client._run(locking.locked(path))
+        run_routine(logged_out_client, locking.locked(path))
 
     # THEN the next lock attempt finds both locks free, so it doesn't wait
     assert not named_lock_held(path)
@@ -759,7 +762,7 @@ def test_an_interrupt_after_the_hand_over_frees_both_locks(
     monkeypatch.setattr(locking.HeldFile, "__init__", interrupted_handle)
 
     with pytest.raises(KeyboardInterrupt):
-        logged_out_client._run(locking.locked(path))
+        run_routine(logged_out_client, locking.locked(path))
 
     # THEN the next lock attempt finds both locks free, so it doesn't wait
     assert not named_lock_held(path)

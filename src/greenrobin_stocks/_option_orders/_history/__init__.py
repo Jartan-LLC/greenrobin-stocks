@@ -6,29 +6,21 @@ orders. Only the classes in ``__all__`` are exported from the package.
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 
-from greenrobin_stocks._option_orders._history.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._option_orders._history.methods import SyncMethods as SyncMethods
-from greenrobin_stocks._option_orders._history.models import OptionOrder as OptionOrder
-from greenrobin_stocks._option_orders._history.models import (
-    OptionOrderExecution as OptionOrderExecution,
+from greenrobin_stocks._option_orders._history.methods import (
+    AsyncMethods as AsyncMethods,
+    SyncMethods as SyncMethods,
 )
-from greenrobin_stocks._option_orders._history.models import OptionOrderLeg as OptionOrderLeg
+from greenrobin_stocks._option_orders._history.models import (
+    OptionOrder as OptionOrder,
+    OptionOrderExecution as OptionOrderExecution,
+    OptionOrderLeg as OptionOrderLeg,
+)
 from greenrobin_stocks._option_orders._history.vocabulary import (
     OPTION_ORDERS_URL as OPTION_ORDERS_URL,
-)
-from greenrobin_stocks._option_orders._history.vocabulary import (
     build_option_order as build_option_order,
-)
-from greenrobin_stocks._option_orders._history.vocabulary import (
     list_option_order_items as list_option_order_items,
-)
-from greenrobin_stocks._option_orders._history.vocabulary import (
     list_option_orders as list_option_orders,
-)
-from greenrobin_stocks._option_orders._history.vocabulary import (
     order_of_reply as order_of_reply,
-)
-from greenrobin_stocks._option_orders._history.vocabulary import (
     read_option_order as read_option_order,
 )
 

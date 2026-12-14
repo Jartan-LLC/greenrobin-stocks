@@ -25,7 +25,7 @@ from tests.sessions.support import (
     TOKEN_URL,
     USERNAME,
     GuardedClient,
-    posix_only,
+    posix_files,
     privacy_warnings,
     token_answer,
 )
@@ -74,7 +74,7 @@ def stored_login(client: GuardedClient, http: HttpMock, session_file: Path) -> N
 # A file others can read, or the user doesn't own, warns once and still loads
 
 
-@posix_only
+@posix_files
 @pytest.mark.parametrize(
     ("mode", "foreign", "applies"),
     [
@@ -109,7 +109,7 @@ def test_a_session_file_that_isnt_private_warns_once_and_loads(  # noqa: PLR0913
     assert [case for case in (READABLE, NOT_OWNED) if case in warning] == applies
 
 
-@posix_only
+@posix_files
 def test_a_private_session_file_of_the_user_logs_no_warning(
     logged_out_client: GuardedClient,
     http: HttpMock,
@@ -123,7 +123,7 @@ def test_a_private_session_file_of_the_user_logs_no_warning(
     assert privacy_warnings(caplog) == []
 
 
-@posix_only
+@posix_files
 def test_a_root_owned_session_file_read_as_root_logs_no_warning(
     logged_out_client: GuardedClient,
     http: HttpMock,
@@ -157,7 +157,7 @@ def test_without_posix_modes_a_loose_session_file_logs_no_warning(
     assert privacy_warnings(caplog) == []
 
 
-@posix_only
+@posix_files
 def test_a_full_login_over_a_loose_session_file_warns_once(
     logged_out_client: GuardedClient,
     http: HttpMock,

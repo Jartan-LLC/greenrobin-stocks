@@ -24,13 +24,10 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import REMOVED_NAMES, AsyncCore, SyncCore, check_members
 from greenrobin_stocks._stock_orders import _placement
 from greenrobin_stocks._stock_orders._placement import (
-    generic_methods,
-    market_methods,
     priced_methods,
-    trailing_methods,
 )
-from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import words
+from tests.client.imports_support import imported, within
+from tests.client.reference_page_support import words
 from tests.conftest import HttpMock
 from tests.docstring_raises import (
     PLACEMENT_UNEXPECTED_RESPONSE,
@@ -40,7 +37,13 @@ from tests.docstring_raises import (
     raised,
 )
 from tests.harness import HarnessRun
-from tests.stock_orders.placement.support import CALLS, METHODS, answer_placement
+from tests.stock_orders.placement.support import (
+    CALLS,
+    GROUPS,
+    KIND_MODULES,
+    METHODS,
+    answer_placement,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -49,32 +52,6 @@ MODULES = sorted(PLACEMENT_DIR.glob("*.py"))
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 ORDER_METHOD = re.compile(r"^\s+(?:async )?def order(?:_\w+)?\(", re.MULTILINE)
 
-# Each order-kind module and its methods, in the order _placement's mixins derive from them.
-GROUPS = {
-    market_methods: {
-        "order_buy_market",
-        "order_buy_fractional_by_quantity",
-        "order_buy_fractional_by_price",
-        "order_sell_market",
-        "order_sell_fractional_by_quantity",
-        "order_sell_fractional_by_price",
-    },
-    priced_methods: {
-        "order_buy_limit",
-        "order_buy_stop_loss",
-        "order_buy_stop_limit",
-        "order_sell_limit",
-        "order_sell_stop_loss",
-        "order_sell_stop_limit",
-    },
-    trailing_methods: {
-        "order_buy_trailing_stop",
-        "order_sell_trailing_stop",
-        "order_trailing_stop",
-    },
-    generic_methods: {"order"},
-}
-KIND_MODULES = tuple(GROUPS)
 
 # The may-have-been-placed warning every RequestFailedError entry states: the note, then where
 # to look.

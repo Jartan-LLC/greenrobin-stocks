@@ -11,16 +11,16 @@ from greenrobin_stocks import Client, RequestFailedError, UnexpectedResponseErro
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import JSONValue, paginate
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.request.support import (
     API,
     CALLER_BUILT,
+    FAILURES,
     HARNESS,
     OWN,
     assert_unchained,
     run,
 )
-from tests.request.test_request_pages import FAILURES
 
 pytestmark = pytest.mark.unit
 
@@ -35,8 +35,9 @@ def page(items: list[JSONValue], cursor: JSONValue) -> dict[str, JSONValue]:
 
 
 def read(client: Client, *, headers: dict[str, str] | None = None) -> list[JSONValue]:
-    return client._run(
-        paginate(client._state, ORDERS, params=FILTER, headers=headers, cursor_param="cursor")
+    return run_routine(
+        client,
+        paginate(client._state, ORDERS, params=FILTER, headers=headers, cursor_param="cursor"),
     )
 
 

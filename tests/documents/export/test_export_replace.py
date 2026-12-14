@@ -27,10 +27,11 @@ from tests.documents.export.support import (
     page,
     read_csv,
 )
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
-posix_modes = pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+posix_modes = posix_only("POSIX file modes")
 
 KEPT = b"kept,as,it,was\r\n"
 

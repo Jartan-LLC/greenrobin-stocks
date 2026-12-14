@@ -39,6 +39,7 @@ from tests.documents.watchlists.support import (
     sent,
     watchlist,
 )
+from tests.harness import run_routine
 
 pytestmark = pytest.mark.unit
 
@@ -191,7 +192,7 @@ def test_the_resolution_returns_the_matched_lists_id_and_record(client: Client, 
     named = option_watchlist(LIST_1, "Options")
     register_lists(http, [watchlist(LIST_2, "Tech"), named])
 
-    list_id, match = client._run(resolve_list(client._state, "Options"))
+    list_id, match = run_routine(client, resolve_list(client._state, "Options"))
 
     assert list_id == LIST_1
     assert type(match) is Watchlist

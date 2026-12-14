@@ -11,11 +11,11 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, RequestRefusedError, RetryLaterError
-from greenrobin_stocks._core import ClientState, Routine, wait
+from greenrobin_stocks._core import ClientState, Routine, run_async, run_sync, wait
 from greenrobin_stocks._request import NO_SESSION_HOOK, install_session_hook, paginate, request
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
-from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun, run_routine
 from tests.request.support import (
     API,
     EVERY_KIND_RESULT,
@@ -54,7 +54,7 @@ def hooked(client: Client, http: HttpMock, **calls: HookCall | None) -> Recordin
 
 def send(client: Client, method: Method, url: str = URL) -> object:
     body = JSON_PAYLOAD if method in {"POST", "PATCH"} else None
-    return client._run(request(client._state, method, url, json=body))
+    return run_routine(client, request(client._state, method, url, json=body))
 
 
 # The default hook
@@ -63,7 +63,7 @@ def send(client: Client, method: Method, url: str = URL) -> object:
 def test_with_the_default_hook_each_request_is_sent_once(client: Client, http: HttpMock):
     register_every_kind(http)
 
-    assert client._run(every_kind(client._state)) == EVERY_KIND_RESULT
+    assert run_routine(client, every_kind(client._state)) == EVERY_KIND_RESULT
     assert len(http.calls) == KIND_COUNT
 
 
@@ -93,7 +93,7 @@ def test_the_hook_runs_before_each_page(client: Client, http: HttpMock):
     http.get(third, json={"results": [3], "next": None})
     hook = hooked(client, http)
 
-    assert client._run(paginate(client._state, first)) == [1, 2, 3]
+    assert run_routine(client, paginate(client._state, first)) == [1, 2, 3]
     assert hook.records == [("before", 0), ("before", 1), ("before", 2)]
     assert all(state is client._state for state in hook.states)
 
@@ -151,7 +151,7 @@ def test_json_and_data_together_raise_before_the_hook_runs(client: Client, http:
     hook = hooked(client, http)
 
     with pytest.raises(ValueError, match=r"json= and data="):
-        client._run(request(client._state, "POST", URL, json={"a": "1"}, data={"a": "1"}))
+        run_routine(client, request(client._state, "POST", URL, json={"a": "1"}, data={"a": "1"}))
 
     assert hook.records == []
     assert http.calls == []
@@ -161,7 +161,9 @@ def test_a_header_naming_authorization_raises_before_the_hook_runs(client: Clien
     hook = hooked(client, http)
 
     with pytest.raises(ValueError, match="may not set Authorization"):
-        client._run(request(client._state, "GET", URL, headers={"Authorization": "planted"}))
+        run_routine(
+            client, request(client._state, "GET", URL, headers={"Authorization": "planted"})
+        )
 
     assert hook.records == []
     assert http.calls == []
@@ -173,7 +175,7 @@ def test_authorized_false_on_a_hooked_request_raises_before_the_hook_runs(
     hook = hooked(client, http)
 
     with pytest.raises(ValueError, match=r"authorized=False .* hooked=False"):
-        client._run(request(client._state, "GET", URL, authorized=False))
+        run_routine(client, request(client._state, "GET", URL, authorized=False))
 
     assert hook.records == []
     assert http.calls == []
@@ -295,9 +297,9 @@ def test_a_request_sent_while_the_hook_waits_still_calls_the_hook(
 
     if isinstance(underlying, Client):
         with ThreadPoolExecutor(1) as pool:
-            a = pool.submit(underlying._run, request(underlying._state, "GET", url_a))
+            a = pool.submit(run_sync, underlying._state, request(underlying._state, "GET", url_a))
             assert clock.entered.wait(5)
-            b = underlying._run(request(underlying._state, "GET", url_b))
+            b = run_sync(underlying._state, request(underlying._state, "GET", url_b))
             during = (list(hook.records), [str(c.request.url) for c in http.calls])
             clock.release()
             results = (a.result(5), b)
@@ -324,9 +326,9 @@ async def _async_a_then_b(  # noqa: PLR0913 -- the scenario's parts
     url_a: str,
     url_b: str,
 ) -> tuple[tuple[object, object], tuple[list[tuple[str, object]], list[str]]]:
-    task_a = asyncio.create_task(client._run(request(client._state, "GET", url_a)))
+    task_a = asyncio.create_task(run_async(client._state, request(client._state, "GET", url_a)))
     await asyncio.wait_for(clock.aentered.wait(), 5)
-    b = await client._run(request(client._state, "GET", url_b))
+    b = await run_async(client._state, request(client._state, "GET", url_b))
     during = (list(hook.records), [str(c.request.url) for c in http.calls])
     clock.release()
     a = await asyncio.wait_for(task_a, 5)
@@ -372,7 +374,10 @@ def test_an_async_clients_waiting_hook_lets_other_tasks_run(http: HttpMock):
                 clock.release()
 
             result, _ = await asyncio.wait_for(
-                asyncio.gather(client._run(request(client._state, "GET", URL)), other()), 5
+                asyncio.gather(
+                    run_async(client._state, request(client._state, "GET", URL)), other()
+                ),
+                5,
             )
             return result, order
 
@@ -410,7 +415,7 @@ def test_an_unhooked_get_answered_429_is_retried(
     http.get(URL, json=DATA)
     hook = hooked(client, http)
 
-    assert client._run(request(client._state, "GET", URL, hooked=False)) == DATA
+    assert run_routine(client, request(client._state, "GET", URL, hooked=False)) == DATA
     assert len(http.calls) == 2
     assert harness_run.clock.waits == [1.0]
     assert hook.records == []
@@ -466,7 +471,8 @@ def test_threads_sharing_a_client_each_call_the_hook(http: HttpMock):
         install_session_hook(client._state, hook)
         with ThreadPoolExecutor(2) as pool:
             futures = [
-                pool.submit(client._run, request(client._state, "GET", URL)) for _ in range(2)
+                pool.submit(run_sync, client._state, request(client._state, "GET", URL))
+                for _ in range(2)
             ]
             assert [future.result(5) for future in futures] == [DATA, DATA]
 

@@ -103,7 +103,12 @@ class Client(
 
     Call ``close()`` when done, or use the client in a ``with`` block, to close the streams
     it opened and the httpx2 client it built; an ``http_client`` you passed is left open for
-    you to close.
+    you to close. A client garbage-collected with a stream still open emits a
+    ``ResourceWarning``.
+
+    A Ctrl-C while ``stream_quotes`` opens its connection leaves the connection to the
+    client's ``close()``, best effort: one landing inside the connection's construction, or
+    just after it, can leave a connection the close doesn't end.
 
     The httpx2 client it builds verifies certificates against ``SSL_CERT_FILE`` or
     ``SSL_CERT_DIR`` when either is set, and otherwise against the system's certificate
@@ -198,7 +203,12 @@ class AsyncClient(
 
     Await ``close()`` when done, or use the client in an ``async with`` block, to close the
     streams it opened and the httpx2 client it built; an ``http_client`` you passed is left
-    open for you to close.
+    open for you to close. A client garbage-collected with a stream still open emits a
+    ``ResourceWarning``.
+
+    A cancellation or a Ctrl-C while ``stream_quotes`` opens its connection leaves the
+    connection to the client's ``close()``, best effort: a Ctrl-C landing inside the
+    connection's construction, or just after it, can leave a connection the close doesn't end.
 
     The httpx2 client it builds verifies certificates against ``SSL_CERT_FILE`` or
     ``SSL_CERT_DIR`` when either is set, and otherwise against the system's certificate

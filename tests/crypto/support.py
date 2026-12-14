@@ -29,6 +29,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request.entries import PLACED_OUTCOME
 from tests.conftest import API, NUMMUS, HttpMock
 from tests.shared_fixtures import read_fixture
+from tests.support import edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -296,17 +297,6 @@ ORDER_ID = "0dde0000-0000-4000-8000-000000000006"
 REF_ID = "4ef00000-0000-4000-8000-000000000007"
 FUNDING_SOURCE_ID = "f0d50000-0000-4000-8000-000000000009"
 EXECUTION_ID = "e0ec0000-0000-4000-8000-00000000000e"
-# Passed to a builder for a key it leaves out of the payload.
-REMOVED: Any = object()
-
-
-def _apply(payload: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
-    for key, value in overrides.items():
-        if value is REMOVED:
-            payload.pop(key, None)
-        else:
-            payload[key] = value
-    return payload
 
 
 def order_pair(**overrides: Any) -> dict[str, Any]:
@@ -314,7 +304,7 @@ def order_pair(**overrides: Any) -> dict[str, Any]:
     result = pair("DOGE", DOGE_PAIR_ID)
     result["min_order_price_increment"] = PRICE_INCREMENT
     result["min_order_quantity_increment"] = QUANTITY_STEP
-    return _apply(result, overrides)
+    return edited(result, **overrides)
 
 
 def order_quote(**overrides: Any) -> dict[str, Any]:
@@ -323,12 +313,12 @@ def order_quote(**overrides: Any) -> dict[str, Any]:
     result["id"] = DOGE_PAIR_ID
     result["ask_price"] = QUOTE_PRICE
     result["bid_price"] = QUOTE_PRICE
-    return _apply(result, overrides)
+    return edited(result, **overrides)
 
 
 def order_reply(**overrides: Any) -> dict[str, Any]:
     """A synthetic order reply; ``overrides`` replace or remove fields."""
-    return _apply(
+    return edited(
         {
             "id": ORDER_ID,
             "ref_id": REF_ID,
@@ -364,7 +354,7 @@ def order_reply(**overrides: Any) -> dict[str, Any]:
             "state_group": "synthetic_state_group",
             "synthetic_extra": "kept in raw",
         },
-        overrides,
+        **overrides,
     )
 
 
@@ -562,7 +552,7 @@ def order_cancel_url(order_id: str) -> str:
 
 def order_execution(**overrides: Any) -> dict[str, Any]:
     """A synthetic element of an order's ``executions``; ``overrides`` replace or remove fields."""
-    return _apply(
+    return edited(
         {
             "effective_price": "0.055555550000000000",
             "fee_ratio": "0.0000",
@@ -571,7 +561,7 @@ def order_execution(**overrides: Any) -> dict[str, Any]:
             "quantity": "10.000000000000000000",
             "timestamp": "2026-02-03T04:06:07.654321Z",
         },
-        overrides,
+        **overrides,
     )
 
 

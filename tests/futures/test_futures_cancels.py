@@ -41,7 +41,6 @@ from tests.futures.fixtures.futures_payloads import (
     ACCOUNTS_URL,
     HEADER,
     ORDER_ID,
-    REMOVED,
     SECOND_ACCOUNT_ID,
     SWAP_ACCOUNT_ID,
     account,
@@ -54,6 +53,7 @@ from tests.futures.support import (
     watch_logs,
 )
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 

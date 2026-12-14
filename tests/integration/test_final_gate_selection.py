@@ -38,6 +38,7 @@ from tests.integration.final_gate_offline import (
     refusal,
     with_gate,
 )
+from tests.integration.final_gate_selection_support import SRC, ScriptedGit
 
 pytestmark = pytest.mark.unit
 
@@ -45,7 +46,6 @@ STOCK = GateSection.STOCK_ORDERS
 OPTION = GateSection.OPTION_ORDERS
 TRANSFERS = GateSection.TRANSFERS
 API = GateSection.CRYPTO_TRADING_API
-SRC = "src/greenrobin_stocks"
 DEPENDENCIES = '[project]\nname = "x"\ndependencies = ["httpx2>=1"]\n'
 APPROVE_ALL = f"{APPROVAL_WORD}\n" * 30
 NO_SECTION: frozenset[GateSection] = frozenset()
@@ -442,28 +442,6 @@ def test_without_git_every_section_runs_and_no_pass_is_recorded() -> None:
 
     assert set(selection.chosen) == ORDER_SECTIONS
     assert record_pass(selection, no_git) == f"{PASSED_TAG} not moved: git was not read"
-
-
-class ScriptedGit:
-    """A git whose changes since the passing tag are one file, ``changed``; it records calls."""
-
-    HEAD = "c0ffee" * 6 + "abcd"
-
-    def __init__(self, changed: str = f"{SRC}/_stock_orders/s.py") -> None:
-        self.changed = changed
-        self.calls: list[tuple[str, ...]] = []
-
-    def __call__(self, arguments: Sequence[str]) -> str | None:
-        self.calls.append(tuple(arguments))
-        match arguments[0]:
-            case "rev-parse":
-                return f"{self.HEAD}\n"
-            case "diff":
-                return f"{self.changed}\n"
-            case "ls-files" | "status" | "tag":
-                return ""
-            case _:
-                return None
 
 
 def launch_on_the_change(

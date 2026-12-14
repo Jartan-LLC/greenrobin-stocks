@@ -17,8 +17,7 @@ from greenrobin_stocks._core import (
     new_sync_state,
 )
 from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax_lots
-from tests.client.test_core_imports import imported
-from tests.client.test_seam import is_slot_import_forbidden
+from tests.client.imports_support import imported, is_slot_import_forbidden
 
 pytestmark = pytest.mark.unit
 

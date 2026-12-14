@@ -25,9 +25,8 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._records.urls import OrderLotKind
-from tests.accounts.records.test_records_surface import COLLECTION_TEXTS, SPHINX, in_order, joined
-from tests.client.test_core_imports import imported, within
-from tests.client.test_seam import is_slot_import_forbidden
+from tests.accounts.records.support import COLLECTION_TEXTS, SPHINX, in_order, joined
+from tests.client.imports_support import imported, is_slot_import_forbidden, within
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised

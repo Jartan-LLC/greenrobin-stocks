@@ -28,7 +28,7 @@ from tests.crypto_trading_api.support import (
     FAKE_VERIFY_KEY,
     assert_signed,
 )
-from tests.request.test_request_json import TOO_DEEP
+from tests.request.support import TOO_DEEP
 
 SYMBOL = "DOGE-USD"
 PAIRS_URL = OFFICIAL_HOST + TRADING_PAIRS_PATH

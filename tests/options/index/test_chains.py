@@ -25,6 +25,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._options import chain_for_symbol
 from greenrobin_stocks._options._lookups import ChainRef, pick_chain
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.options.index.payloads import (
     CHAIN_A,
     CHAIN_B,
@@ -56,7 +57,7 @@ TWO_CHAIN_REQUESTS = [index_request("SPX"), chain_request(CHAIN_A), chain_reques
 CHAIN_ID_CALLS: dict[str, Callable[[Client, str], str]] = {
     "get_chains": lambda client, symbol: str(client.get_chains(symbol).id),
     "chain_for_symbol": lambda client, symbol: str(
-        client._run(chain_for_symbol(client._state, symbol)).id
+        run_routine(client, chain_for_symbol(client._state, symbol)).id
     ),
 }
 METHODS: dict[str, Callable[[Client, str], object]] = {

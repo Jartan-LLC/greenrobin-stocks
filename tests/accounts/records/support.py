@@ -8,11 +8,15 @@ their prices are scaled by a fixed factor per instrument. Each loader parses its
 so a case that edits its copy into a variant never changes another case's.
 """
 
+import importlib.util
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tests.conftest import HttpMock
 from tests.shared_fixtures import read_fixture
+from tests.support import LETTERED, edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -30,12 +34,6 @@ LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual
 
 # The listed accounts' numbers, in listed order; the first is the marked default.
 FIRST, SECOND, THIRD = NUMBERS = ("800000001", "800000002", "800000003")
-
-# A listed number holding letters, and the same number in lower case.
-LETTERED, LETTERED_LOWER = "5QR00002", "5qr00002"
-
-# Marks a key to remove, for an absent field.
-ABSENT = object()
 
 Request = tuple[str, str, dict[str, str]]
 
@@ -57,16 +55,6 @@ def page(*items: dict[str, Any], link: str | None = None) -> dict[str, Any]:
 def page_link(url: str) -> str:
     """The second page's link of a read of ``url``: HTTPS, on Robinhood's API host."""
     return f"{url}?cursor=page2"
-
-
-def edited(entry: dict[str, Any], **fields: object) -> dict[str, Any]:
-    """``entry`` with ``fields`` set, or removed where the value is ``ABSENT``."""
-    for name, value in fields.items():
-        if value is ABSENT:
-            entry.pop(name, None)
-        else:
-            entry[name] = value
-    return entry
 
 
 def positions() -> list[dict[str, Any]]:
@@ -184,3 +172,54 @@ def dividends_request(number: str) -> Request:
 
 LISTING_REQUEST = get(ACCOUNTS, **LISTING_QUERY)
 DIVIDENDS_PAGE_2 = get(DIVIDENDS, cursor="page2")
+
+
+def in_order(names: list[str], wanted: list[str]) -> bool:
+    """Whether every name of ``wanted`` is in ``names``, in ``wanted``'s order."""
+    return [name for name in names if name in wanted] == wanted
+
+
+# The texts every collection read shares, each on one line once the docstring's own line breaks
+# are joined.
+COLLECTION_TEXTS = (
+    "account_number: The account or accounts to read (a ``str``, or a sequence of ``str``); "
+    "``None`` reads the default account.",
+    "TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a "
+    "generator raises it too.",
+    "ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence is "
+    "empty, or a number isn't one the listing holds, or matches two listed numbers only when "
+    "letter case is ignored; a sequence's entry is named ``account_number[i]``.",
+    "DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists "
+    "several and marks none or several as the default.",
+    "a listed entry isn't a JSON object, or, without ``account_number``, has an ``is_default`` "
+    'other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an '
+    "``account_number`` that isn't a "
+    "string; or, without ``account_number``, the default account has no number or one that "
+    "isn't ASCII letters and digits",
+    "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts",
+)
+
+
+def joined(text: str) -> str:
+    return " ".join(text.split())
+
+
+SPHINX = pytest.mark.skipif(
+    importlib.util.find_spec("sphinx") is None,
+    reason="Sphinx is in the docs dependency group (uv sync --group docs)",
+)
+
+
+# Set in the live read but declared by no other lot model, so left unnamed in ``.raw``.
+CLOSED_LOT_UNNAMED = (
+    "close_date",
+    "close_fee",
+    "close_lot_id",
+    "close_order_uuid",
+    "close_tran_type",
+    "fees",
+    "is_gk_sync",
+    "open_fee",
+    "realized_gain_loss",
+    "tax_gain_loss",
+)

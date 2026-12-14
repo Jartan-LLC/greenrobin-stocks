@@ -44,12 +44,12 @@ import pytest
 
 from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._sessions import codec
-from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.state import SessionState
 from tests.integration import live_run, registry
 from tests.integration.cases import streaming
 from tests.integration.live_login import SETUP_MESSAGE
 from tests.integration.live_run import CaseRunner, RunConfig, run_case
+from tests.integration.live_support import pair_rotated
 from tests.integration.registry import ReadCase
 
 pytestmark = pytest.mark.integration
@@ -58,25 +58,6 @@ pytestmark = pytest.mark.integration
 def test_read(case: ReadCase, case_runner: CaseRunner, pytestconfig: pytest.Config) -> None:
     """Call the case's method once and report what came back."""
     run_case(pytestconfig, case_runner, case)
-
-
-def pair_rotated(before: SessionRecord, after: SessionRecord, saved: SessionRecord | None) -> bool:
-    """Whether a renewal rotated the pair, and the session file holds the new one.
-
-    Args:
-        before: The client's record before the renewal.
-        after: The client's record after it.
-        saved: The session file's record after it, or ``None`` when there is none.
-
-    Returns:
-        True when both tokens changed and ``saved`` holds ``after``'s pair.
-    """
-    return (
-        before.access_token != after.access_token
-        and before.refresh_token != after.refresh_token
-        and saved is not None
-        and saved.same_pair(after)
-    )
 
 
 def _read_once(client: Client) -> bool:

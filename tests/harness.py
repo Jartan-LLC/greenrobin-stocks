@@ -13,8 +13,9 @@ to completion on that run's own event loop, so the same case text awaits them. E
 builds new clients on the suite mock (``http``, through a ``MockTransport``), logged in
 with a synthetic ``Authorization`` header and given a ``FakeClock``; ``logged_out_client``
 is the same, not logged in. ``harness_run`` gives the run's kind, clock and underlying
-client, whose state and private setters a case reads or sets directly. A test module or
-conftest overrides ``harness_clients`` to run its cases on other compositions.
+client, whose state and private setters a case reads or sets directly. ``run_routine`` runs a
+routine on a case's client through the core's drivers, as the client's own methods do. A test
+module or conftest overrides ``harness_clients`` to run its cases on other compositions.
 
 A WebSocket a case opens with the connection effect reaches the run's ``ScriptedStream``
 (``harness_run.stream``), not the suite mock: the case scripts the opening's answer and
@@ -40,6 +41,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks._core import Routine, run_async, run_sync
 
 if TYPE_CHECKING:
     from tests.conftest import HttpMock
@@ -49,6 +51,7 @@ CLIENT_KINDS = ("Client", "AsyncClient")
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
+_T = TypeVar("_T")
 _SyncT = TypeVar("_SyncT", bound=Client)
 _AsyncT = TypeVar("_AsyncT", bound=AsyncClient)
 
@@ -390,6 +393,24 @@ class _AsyncHandle:
             return runner.run(attribute(*args, **kwargs))
 
         return run
+
+
+def run_routine(client: Client, routine: Routine[_T]) -> _T:
+    """Run ``routine`` on ``client`` through the core's driver, as the client's own methods do.
+
+    On a ``Client`` it is ``run_sync``; on the handle a case's ``AsyncClient`` run gives, it is
+    ``run_async``, run to completion on that run's event loop.
+
+    Args:
+        client: A case's ``client`` or ``logged_out_client``, or a ``Client`` built otherwise.
+        routine: The routine, built on ``client._state``.
+
+    Returns:
+        The routine's result.
+    """
+    if isinstance(client, _AsyncHandle):
+        return client._harness_runner.run(run_async(client._harness_client._state, routine))
+    return run_sync(client._state, routine)
 
 
 @dataclass(frozen=True)

@@ -9,8 +9,10 @@ import asyncio
 import inspect
 import json
 import logging
+import math
 import os
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -22,7 +24,8 @@ from greenrobin_stocks._request import JSONValue, request
 from greenrobin_stocks._sessions import codec, wire
 from greenrobin_stocks._sessions.record import SessionRecord
 from tests.conftest import HttpMock
-from tests.harness import FakeClock
+from tests.harness import FakeClock, run_routine
+from tests.support import posix_only
 
 _T = TypeVar("_T")
 
@@ -95,7 +98,7 @@ class YieldingClock(FakeClock):
 
 def run_on(client: Client, make: Callable[[ClientState], Routine[_T]]) -> _T:
     """Run the routine ``make`` gives for ``client``'s state, on that client's driver."""
-    return client._run(make(client._state))
+    return run_routine(client, make(client._state))
 
 
 def token_answer(
@@ -258,7 +261,7 @@ def write_legacy_session_file(path: Path) -> None:
 
 # ``read_private``'s logger, which the session and key loads warn through.
 FILES_LOGGER = "greenrobin_stocks._core.files"
-posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX file modes and owners")
+posix_files = posix_only("POSIX file modes and owners")
 
 
 def privacy_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
@@ -323,3 +326,7 @@ def call(client: Client | AsyncClient, name: str, *args: Any, **kwargs: Any) -> 
 
 async def _awaited(awaitable: Any) -> Any:
     return await awaitable
+
+
+NOT_POSITIVE_OR_FINITE: list[object] = [0, 0.0, -1, -5, -0.5, math.nan, math.inf, -math.inf]
+NOT_A_NUMBER: list[object] = [True, False, "x", "1h", b"1", [1], Decimal(1)]

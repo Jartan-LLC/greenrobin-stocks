@@ -28,7 +28,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import install_session_hook, paginate, read_document, request
 from greenrobin_stocks._request.redaction import redacted_url
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.request.leak_check import leak_check
 from tests.request.support import (
     API,
@@ -259,7 +259,7 @@ def test_a_path_case_through_the_harness_client_leaks_nothing(
 ):
     case.register(http)
 
-    run_inside_the_check(case, http, lambda make: client._run(make(client._state)))
+    run_inside_the_check(case, http, lambda make: run_routine(client, make(client._state)))
 
 
 # The same cases on a caller-built httpx2 client, which doesn't follow redirects
@@ -279,7 +279,7 @@ def test_a_leaving_exception_is_inspected_like_a_passed_one(client: Client, http
     client._state.set_header("Authorization", PLANTED_AUTHORIZATION)
 
     with pytest.raises(RequestRefusedError) as raised, leak_check(*PLANTED):
-        client._run(request(client._state, "GET", ASKED))
+        run_routine(client, request(client._state, "GET", ASKED))
 
     assert raised.value.body == BODY
 
@@ -320,7 +320,7 @@ def test_a_failure_names_the_redacted_url_and_keeps_its_body(
 
     with leak_check(*PLANTED) as check:
         with pytest.raises(case.raises) as raised:
-            client._run(make(client._state))
+            run_routine(client, make(client._state))
         check.inspect(raised.value)
 
     exc = raised.value
@@ -342,7 +342,7 @@ def test_an_account_number_in_path_query_and_fragment_shows_as_the_rule_gives_it
     url = f"{PLANTED_ACCOUNT_PATH}?account={PLANTED_ACCOUNT_NUMBER}#{PLANTED_ACCOUNT_NUMBER}"
 
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(request(client._state, "GET", url))
+        run_routine(client, request(client._state, "GET", url))
 
     (record,) = [r for r in caplog.records if r.name.startswith("greenrobin_stocks")]
     assert record.args == ("GET", REDACTED_PLANTED_ACCOUNT_PATH, 400)

@@ -24,13 +24,13 @@ from tests.accounts.selection.support import (
     PAGE_2_REQUEST,
     URLS,
     answer_listing,
-    edited,
     entries,
     mixed,
     page,
     sent,
 )
 from tests.conftest import HttpMock
+from tests.support import edited
 
 pytestmark = pytest.mark.unit
 

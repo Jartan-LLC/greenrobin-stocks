@@ -11,12 +11,13 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, RetryLaterError
+from greenrobin_stocks._core import run_async
 from greenrobin_stocks._request import paginate, read_document, request
 from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
 from greenrobin_stocks._request.settings import BACKOFF, MAX_RETRIES, MAX_RETRY_WAIT
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
-from tests.harness import FakeClock, HarnessRun, build_client
+from tests.harness import FakeClock, HarnessRun, build_client, run_routine
 from tests.request.support import API, DOCUMENT, PDF, REFUSAL, URL, GatedClock
 
 pytestmark = pytest.mark.unit
@@ -27,12 +28,12 @@ DATA = {"ok": True}
 
 
 def get(client: Client, url: str = URL) -> object:
-    return client._run(request(client._state, "GET", url))
+    return run_routine(client, request(client._state, "GET", url))
 
 
 def retry_later(client: Client, method: Method = "GET") -> RetryLaterError:
     with pytest.raises(RetryLaterError) as raised:
-        client._run(request(client._state, method, URL))
+        run_routine(client, request(client._state, method, URL))
     assert raised.value.__cause__ is None
     assert raised.value.__context__ is None
     return raised.value
@@ -52,7 +53,7 @@ def test_a_get_answered_with_retry_after_seconds_waits_then_returns_the_retry(
     http.get(QUERY_URL, status=status, headers={"Retry-After": "2"}, json=REFUSAL)
     http.get(QUERY_URL, json=DATA)
 
-    result = client._run(request(client._state, "GET", URL, params={"symbol": "AAPL"}))
+    result = run_routine(client, request(client._state, "GET", URL, params={"symbol": "AAPL"}))
 
     assert result == DATA
     assert harness_run.clock.waits == [2.0]
@@ -195,7 +196,7 @@ def test_a_document_read_answered_429_is_retried(
     http.get(DOCUMENT, status=429, headers={"Retry-After": "1"})
     http.get(DOCUMENT, body=PDF)
 
-    assert client._run(read_document(client._state, DOCUMENT)) == PDF
+    assert run_routine(client, read_document(client._state, DOCUMENT)) == PDF
     assert harness_run.clock.waits == [1.0]
     assert len(http.calls) == 2
 
@@ -211,7 +212,7 @@ def test_each_page_is_retried_alone_with_its_own_budget(
     http.get(second, status=503, headers={"Retry-After": most})
     http.get(second, json={"results": [2], "next": None})
 
-    assert client._run(paginate(client._state, first)) == [1, 2]
+    assert run_routine(client, paginate(client._state, first)) == [1, 2]
     assert [str(call.request.url) for call in http.calls] == [first, first, second, second]
     assert harness_run.clock.waits == [float(most)] * 2
     assert sum(harness_run.clock.waits) > MAX_RETRY_WAIT
@@ -238,7 +239,10 @@ def test_only_the_first_retry_after_line_counts(kind: str):
         assert get(sync_client) == DATA
     else:
         async_client = build_client(AsyncClient, handler=handler, clock=clock)
-        assert asyncio.run(async_client._run(request(async_client._state, "GET", URL))) == DATA
+        assert (
+            asyncio.run(run_async(async_client._state, request(async_client._state, "GET", URL)))
+            == DATA
+        )
     assert clock.waits == [2.0]
 
 
@@ -325,7 +329,10 @@ def test_another_task_runs_while_an_async_get_waits_to_retry(http: HttpMock):
 
         try:
             result, _ = await asyncio.wait_for(
-                asyncio.gather(client._run(request(client._state, "GET", URL)), other()), 5
+                asyncio.gather(
+                    run_async(client._state, request(client._state, "GET", URL)), other()
+                ),
+                5,
             )
         finally:
             await cast("httpx2.AsyncClient", client._state.http).aclose()

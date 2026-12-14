@@ -13,17 +13,14 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from tests.conftest import API as API_ROOT
-from tests.conftest import HttpMock
+from tests.conftest import API as API_ROOT, HttpMock
 from tests.documents.export.support import (
     ACCOUNT,
-    ACCOUNT_LETTERS,
     DEFAULT_QUERY,
     INSTRUMENTS_URL,
     LISTING,
     ORDERS_URL,
     RECORDED_ACCOUNT,
-    REMOVED,
     STOCK_HEADER,
     account_url,
     answer_listing,
@@ -42,6 +39,7 @@ from tests.documents.export.support import (
     requested,
     stock_order,
 )
+from tests.support import LETTERED_QR9, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -452,8 +450,8 @@ def test_an_unlisted_number_raises_after_the_listing_alone(
 
 
 def test_the_rows_follow_the_accounts_given(client: Client, http: HttpMock, tmp_path: Path):
-    lower = ACCOUNT_LETTERS.lower()
-    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT_LETTERS)
+    lower = LETTERED_QR9.lower()
+    answer_listing(http, RECORDED_ACCOUNT, LETTERED_QR9)
     # The unreadable order the export doesn't write names no account: the sort never reads it.
     skipped = stock_order(9, state="confirmed", account=None, average_price="x")
     register_pages(
@@ -461,20 +459,20 @@ def test_the_rows_follow_the_accounts_given(client: Client, http: HttpMock, tmp_
         ORDERS_URL,
         [
             stock_order(1, account=account_url(RECORDED_ACCOUNT)),
-            stock_order(2, account=account_url(ACCOUNT_LETTERS)),
+            stock_order(2, account=account_url(LETTERED_QR9)),
             skipped,
             stock_order(3, account=account_url(RECORDED_ACCOUNT)),
             stock_order(4, account=account_url(lower)),
         ],
-        query={"account_numbers": f"{ACCOUNT_LETTERS},{RECORDED_ACCOUNT}"},
+        query={"account_numbers": f"{LETTERED_QR9},{RECORDED_ACCOUNT}"},
     )
     register_symbols(http, {ID_1: "AAA"})
 
-    rows = export(client, tmp_path, account_number=[ACCOUNT_LETTERS, RECORDED_ACCOUNT])
+    rows = export(client, tmp_path, account_number=[LETTERED_QR9, RECORDED_ACCOUNT])
 
     assert [(row[6], row[7]) for row in rows[1:]] == [
-        ("2.10000000", ACCOUNT_LETTERS),
-        ("4.10000000", ACCOUNT_LETTERS),
+        ("2.10000000", LETTERED_QR9),
+        ("4.10000000", LETTERED_QR9),
         ("1.10000000", RECORDED_ACCOUNT),
         ("3.10000000", RECORDED_ACCOUNT),
     ]

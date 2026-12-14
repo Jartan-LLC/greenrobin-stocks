@@ -22,15 +22,19 @@ in the calling thread and ``AsyncClient`` awaits it in the calling task; the cal
 the connection between steps. ``Connection.stop`` from another thread (``Client``) or task
 (``AsyncClient``) ends a pending wait with no message. A wait or a send never closes the
 connection: the holder closes it, through ``close_stream_sync`` or ``close_stream_async``,
-which also drop it from the state's open stream connections.
+which also drop it from the state's open stream connections. When a cancellation or
+``KeyboardInterrupt`` ends a run whose open effect returned a connection the routine may not
+have taken, the driver records it among those connections for the client's close, best
+effort: one landing inside the connection's construction, or before the driver holds it,
+leaves it unrecorded.
 
 Concurrency: one ``Client`` may be used from several threads at once, so its state must
 tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,
 hands out headers as one snapshot, and changes the login flag (``set_logged_in``) and the
 clock (``set_clock``) each by one assignment in its own method, and records each open stream
-connection (``add_stream``, ``remove_stream``, ``open_streams``), each upgrade in flight
-(``begin_upgrade``, ``end_upgrade``) and the closing mark (``mark_closing``,
-``clear_closing``) in one step under its lock.
+connection (``add_stream``, ``keep_stream``, ``remove_stream``, ``open_streams``), each
+upgrade in flight (``begin_upgrade``, ``end_upgrade``) and the closing mark
+(``mark_closing``, ``clear_closing``) in one step under its lock.
 Every slot's own state class must hold to the same rule: no read-modify-write of shared state
 outside a lock; an idempotent cache fill is allowed.
 """

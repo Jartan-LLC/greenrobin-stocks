@@ -26,7 +26,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._request import install_session_hook
-from tests.client.test_core_imports import within
+from tests.client.imports_support import within
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.option_orders.placement.support import (

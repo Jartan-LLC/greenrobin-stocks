@@ -15,8 +15,8 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks._models.base import Model, declared_fields
-from tests.accounts.records.test_tax_lots import CLOSED_LOT_UNNAMED
-from tests.accounts.selection.test_models import MARGIN_NULL_ONLY, MARGIN_RAW_ONLY
+from tests.accounts.records.support import CLOSED_LOT_UNNAMED
+from tests.accounts.selection.support import MARGIN_NULL_ONLY, MARGIN_RAW_ONLY
 
 pytestmark = pytest.mark.unit
 

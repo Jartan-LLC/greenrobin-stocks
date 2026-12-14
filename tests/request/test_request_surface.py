@@ -12,7 +12,7 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, _request
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._request import entries, errors, urls
-from tests.client.test_reference_page import words
+from tests.client.reference_page_support import words
 
 pytestmark = pytest.mark.unit
 

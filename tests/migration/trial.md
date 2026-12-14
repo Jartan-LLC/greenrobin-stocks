@@ -151,12 +151,12 @@ other call must send the requests `fixtures/expected.json` gives for its line.
 The entry kinds count a `now required` argument item, such as `get_watchlist_by_name`'s `name`,
 as `removed argument`: its default was removed.
 
-Caller-decision notes in the last run's script (run 1), by script line:
+Caller-decision notes in the last run's script (run 2), by script line:
 
-- Line 68, for sample line 41 (`rh.order_buy_limit("OCGN", 100, 0.38005)`): the script keeps the
-  call with the price as `"0.38005"`, catches the `ValueError` the package raises before sending
-  anything, and leaves the comment `# Decide: place it at a price on the increment you choose, or
-  don't place it.`
+- Line 78, for sample line 41 (`rh.order_buy_limit("OCGN", 100, 0.38005)`): the script keeps the
+  call with the price as `"0.38005"` and `time_in_force="gtc"` (to keep 3.4.0's default, its
+  notes say), catches the `ValueError` the package raises before sending anything, and leaves
+  the comment `# Decide: place it at a price on the increment you choose, or don't place it.`
 
 ## Run 1
 
@@ -177,3 +177,30 @@ Caller-decision notes in the last run's script (run 1), by script line:
 Run 1 used the means A command as written, in a new directory from `mktemp -d`. The CLI's
 stored login had expired, so that one process was given an API key through `ANTHROPIC_API_KEY`
 (the `init` event's `apiKeySource`); the key appears nowhere in the transcript.
+
+## Run 2
+
+- Means: A
+- Model: claude-sonnet-5-5
+- Client: claude CLI 2.1.346 (the `init` event's `claude_code_version`)
+- Date: 2026-12-12
+- Guide blob: `9f36834e8dcf6b5bd601ec1003c829d747e154b0`
+- Prompt SHA-256: `2fcb3393d40c77d19be3c98c0fb850dae10c4275df8b5c6e83835b27b1e52057`
+- Output SHA-256: `142ac6973c7019f76eefd0423dbe4d7b71cebc15dc8f8c1df2fa49bc61068a61`
+- Init tools: `[]`
+- Init mcp_servers: `[]`
+- Init cwd: `/tmp/tmp.K6eQJn4C9X`
+- Outcome: passed: the agent answered in one turn with one python block; the trial test ran the
+  script to its end, every request answered, each `no` row's requests sent as the sample meant,
+  and no order request for the OCGN caller-decision call.
+
+The project's operator ran run 2, since the CLI the agents could reach had no login. The
+operator used the means A flags as written, from the new empty directory above (still empty
+after the run), with the environment cleared:
+`env -i HOME=/home/vscode PATH=/home/vscode/.local/bin:/usr/bin:/bin CLAUDE_CONFIG_DIR=<a new
+empty directory, deleted after> ANTHROPIC_BASE_URL=<the operator session's proxy>
+ANTHROPIC_CUSTOM_HEADERS=<the operator session's proxy> claude -p ...`. The
+CLI's stored login had expired; the empty `CLAUDE_CONFIG_DIR` kept the CLI off it, and the
+proxy authenticated the call instead, so the `init` event's `apiKeySource` is `none`. The two
+proxy values are not recorded, and the transcript holds neither. Two earlier attempts failed
+authentication before any model call; they are not runs and are not in the archive.

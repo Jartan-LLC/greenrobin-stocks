@@ -35,6 +35,7 @@ from greenrobin_stocks._models.base import (
 from greenrobin_stocks._request import judge
 from greenrobin_stocks._request.errors import RequestRefusedError, UnexpectedResponseError
 from greenrobin_stocks._request.judge import json_result
+from tests.models.exact_decode_support import leaves
 
 pytestmark = pytest.mark.unit
 
@@ -64,19 +65,6 @@ def decoded(body: str | bytes) -> Any:
 def read(body: str) -> SampleNumbers:
     """Decode ``body`` and build the sample from it, as a routine inside a call does."""
     return build(SampleNumbers, decoded(body))
-
-
-def leaves(value: object) -> Iterator[object]:
-    """Every leaf of a decoded JSON value."""
-    pending = [value]
-    while pending:
-        item = pending.pop()
-        if isinstance(item, dict):
-            pending.extend(item.values())  # pyright: ignore[reportUnknownArgumentType, reportUnknownMemberType]
-        elif isinstance(item, list):
-            pending.extend(item)  # pyright: ignore[reportUnknownArgumentType]
-        else:
-            yield item
 
 
 @pytest.fixture

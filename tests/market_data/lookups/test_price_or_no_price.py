@@ -15,8 +15,7 @@ from greenrobin_stocks._market_data import _company, _lookups, _markets, select_
 from greenrobin_stocks._market_data._lookups import quotes
 from greenrobin_stocks._market_data._shared import PriceField
 from greenrobin_stocks._models.base import build
-from tests.market_data.lookups.test_quote_operations import NONE_OF_THE_TRADES
-from tests.market_data.lookups.test_quotes import SESSION_PRICES, quote
+from tests.market_data.lookups.quotes_support import NONE_OF_THE_TRADES, SESSION_PRICES, quote
 
 pytestmark = pytest.mark.unit
 

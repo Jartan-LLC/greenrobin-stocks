@@ -2,7 +2,7 @@
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent: the account listing, then one read per account. ``read_positions``, the seam
-the holdings call, runs through each client's ``_run``, so both drivers run it.
+the holdings call, runs through the harness's ``run_routine``, so both drivers run it.
 """
 
 import datetime
@@ -24,10 +24,7 @@ from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._selection import AccountsAsked
 from greenrobin_stocks._models.base import build
 from tests.accounts.records.support import (
-    ABSENT,
     FIRST,
-    LETTERED,
-    LETTERED_LOWER,
     LISTING_REQUEST,
     NUMBERS,
     POSITIONS,
@@ -36,7 +33,6 @@ from tests.accounts.records.support import (
     accounts,
     answer_listing,
     answer_pages,
-    edited,
     get,
     lettered,
     marked,
@@ -48,6 +44,8 @@ from tests.accounts.records.support import (
 )
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_kept_in_raw
+from tests.harness import run_routine
+from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -270,7 +268,7 @@ def test_no_single_default_raises_after_the_listing_only(
     [
         pytest.param(SECOND, None, id="default-asked"),
         pytest.param(THIRD, [FIRST, SECOND], id="list-asked"),
-        pytest.param(ABSENT, None, id="absent"),
+        pytest.param(REMOVED, None, id="absent"),
         pytest.param(None, [FIRST], id="null"),
         pytest.param("", None, id="empty"),
     ],
@@ -377,7 +375,7 @@ def test_a_fractional_liquidation_time_reads_as_a_timezone_aware_timestamp():
     )
 
 
-@pytest.mark.parametrize("empty", [ABSENT, None, ""], ids=["absent", "null", "empty"])
+@pytest.mark.parametrize("empty", [REMOVED, None, ""], ids=["absent", "null", "empty"])
 def test_a_fractional_liquidation_time_reads_none_when_absent_null_or_empty(empty: object):
     position = build(StockPosition, edited(positions()[1], fracs_liquidation_placed_at=empty))
 
@@ -507,7 +505,7 @@ def test_read_positions_reads_each_account_asked_every_page(client: Client, http
     answer_pages(http, POSITIONS, [first], [second], **OPEN, account_number=FIRST)
     asked = AccountsAsked(asked=(FIRST,), listed=())
 
-    result = client._run(_records.read_positions(client._state, asked, open_only=True))
+    result = run_routine(client, _records.read_positions(client._state, asked, open_only=True))
 
     assert ids(result) == [first["instrument_id"], second["instrument_id"]]
     assert sent(http) == [
@@ -530,10 +528,10 @@ def test_read_positions_matches_another_letter_case_only_against_a_listing(
     run = _records.read_positions(client._state, asked, open_only=True)
 
     if kept:
-        assert [position.raw for position in client._run(run)] == [entry]
+        assert [position.raw for position in run_routine(client, run)] == [entry]
     else:
         with pytest.raises(UnexpectedResponseError, match="a position is of an account"):
-            client._run(run)
+            run_routine(client, run)
 
 
 def test_read_positions_raises_on_a_failed_page_with_no_list(client: Client, http: HttpMock):
@@ -546,7 +544,7 @@ def test_read_positions_raises_on_a_failed_page_with_no_list(client: Client, htt
     asked = AccountsAsked(asked=(FIRST,), listed=())
 
     with pytest.raises(RequestRefusedError):
-        client._run(_records.read_positions(client._state, asked, open_only=True))
+        run_routine(client, _records.read_positions(client._state, asked, open_only=True))
 
 
 def test_a_positions_clearing_figures_stay_in_raw_named_in_the_docstring():

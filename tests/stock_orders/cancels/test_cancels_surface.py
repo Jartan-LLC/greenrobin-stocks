@@ -21,8 +21,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._stock_orders import _cancels
 from greenrobin_stocks._stock_orders._cancels.window import LOOKBACK_SECONDS
 from greenrobin_stocks._stock_orders._history.vocabulary import ACCOUNTS_PER_REQUEST
-from tests.client.test_core_imports import imported
-from tests.client.test_seam import is_slot_import_forbidden
+from tests.client.imports_support import imported, is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import entries, raised, text_at

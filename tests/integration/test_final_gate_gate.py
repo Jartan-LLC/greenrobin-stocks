@@ -55,6 +55,7 @@ from tests.integration.final_gate.output import (
 from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup, non_gets
 from tests.integration.live_login import log_in
 from tests.integration.offline import planted_record
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
@@ -597,7 +598,7 @@ class TypingOwner(io.StringIO):
         return written
 
 
-posix_terminal = pytest.mark.skipif(sys.platform == "win32", reason="no pseudo-terminal")
+posix_terminal = posix_only("no pseudo-terminal")
 
 
 @pytest.fixture

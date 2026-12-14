@@ -26,13 +26,13 @@ from tests.accounts.records.support import (
     accounts,
     answer_listing,
     default_last,
-    edited,
     get,
     load,
     marked,
     sent,
 )
 from tests.conftest import HttpMock
+from tests.support import LETTERED, LETTERED_LOWER, edited
 
 pytestmark = pytest.mark.unit
 
@@ -48,9 +48,6 @@ UNUSABLE_LISTED_NUMBERS = [
     pytest.param("../orders", id="path"),
     pytest.param("AB 12", id="space"),
 ]
-# A listed number holding letters, and the same number in lower case.
-LETTERED = "5QR00002"
-LETTERED_LOWER = "5qr00002"
 
 
 def record(number: str = FIRST, **lists: list[dict[str, Any]]) -> dict[str, Any]:

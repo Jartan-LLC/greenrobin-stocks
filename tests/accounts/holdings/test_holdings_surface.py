@@ -18,15 +18,14 @@ from greenrobin_stocks import AsyncClient, Client, Holding, LoginRequiredError
 from greenrobin_stocks._accounts import _holdings
 from greenrobin_stocks._accounts._holdings import routines
 from greenrobin_stocks._accounts._holdings.models import ABSENT_VALUES
-from greenrobin_stocks._core import AsyncCore, SyncCore
-from greenrobin_stocks._core import seam as core_seam
+from greenrobin_stocks._core import AsyncCore, SyncCore, seam as core_seam
 from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
 from greenrobin_stocks._market_data._lookups.instruments import INSTRUMENTS_BATCH
 from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from greenrobin_stocks._models.base import Model
 from tests.accounts.reference_support import method_text
-from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import words
+from tests.client.imports_support import imported, within
+from tests.client.reference_page_support import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised

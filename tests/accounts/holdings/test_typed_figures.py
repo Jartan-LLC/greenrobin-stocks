@@ -21,7 +21,7 @@ from greenrobin_stocks._accounts._holdings import assembly
 from greenrobin_stocks._accounts._holdings.assembly import AccountRecords
 from greenrobin_stocks._accounts._records.dividends import summarize_dividends
 from greenrobin_stocks._accounts._records.summary import account_summary
-from tests.accounts.holdings.test_values import ACCOUNT, PORTFOLIO, POSITION, one_holding
+from tests.accounts.holdings.support import ACCOUNT, PORTFOLIO, POSITION, one_holding
 from tests.conftest import HttpMock
 
 pytestmark = pytest.mark.unit

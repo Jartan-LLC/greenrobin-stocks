@@ -20,7 +20,12 @@ from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client, De
 from greenrobin_stocks._banking._transfers.routines import refuse_other_than_default
 from greenrobin_stocks._core import RemovedNameError
 from tests.banking.support import flat_doc
-from tests.banking.transfers.support import RELATIONSHIP_ID, RELATIONSHIP_URL, TRANSFER_NAMES
+from tests.banking.transfers.support import (
+    CHECKED_FIRST,
+    RELATIONSHIP_ID,
+    RELATIONSHIP_URL,
+    TRANSFER_NAMES,
+)
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import entries
@@ -104,14 +109,6 @@ UNLINK_PHRASES = [
     "the ``CancelledError`` carries no note",
 ]
 
-# Which exception a bad number raises on a listing with no single default: every copy says the
-# number's checks come first, so a change to their order can't leave one copy behind.
-CHECKED_FIRST = (
-    "the number is checked against the listing first: one the listing doesn't hold, one matching "
-    "two listed numbers only when letter case is ignored, or one naming an IRA or an account whose "
-    "type Robinhood didn't send raises ``ValueError`` instead, as every number does when no "
-    "account is listed."
-)
 
 INPUT_CHECKS = {
     "LoginRequiredError": ["nothing is sent"],

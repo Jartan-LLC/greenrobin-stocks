@@ -12,7 +12,7 @@ import pytest
 
 from greenrobin_stocks._request.redaction import ENDPOINT_WORDS
 from tests.docs_build import WITHOUT_DOCS
-from tests.request.test_logging_page import page_text, section
+from tests.request.support import page_text, section
 
 pytestmark = [pytest.mark.unit, pytest.mark.skipif(WITHOUT_DOCS, reason="the sdist ships no docs/")]
 

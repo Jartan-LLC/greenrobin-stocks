@@ -16,18 +16,16 @@ package.
 from greenrobin_stocks._options._positions.history import (
     OptionHistoricalsKeywords as OptionHistoricalsKeywords,
 )
-from greenrobin_stocks._options._positions.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._options._positions.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._options._positions.methods import (
+    AsyncMethods as AsyncMethods,
+    SyncMethods as SyncMethods,
+)
 from greenrobin_stocks._options._positions.models import (
     OptionAggregatePosition as OptionAggregatePosition,
-)
-from greenrobin_stocks._options._positions.models import (
     OptionAggregatePositionLeg as OptionAggregatePositionLeg,
-)
-from greenrobin_stocks._options._positions.models import (
     OptionHistoricalBar as OptionHistoricalBar,
+    OptionPosition as OptionPosition,
 )
-from greenrobin_stocks._options._positions.models import OptionPosition as OptionPosition
 
 # Ordered, not sorted: the models, then the keyword class.
 __all__: list[str] = [  # noqa: RUF022

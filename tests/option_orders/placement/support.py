@@ -282,3 +282,10 @@ def answer_placement(http: HttpMock, name: str, listed: list[dict[str, Any]] | N
     answer_lookup(http, name)
     answer_listing(http, listed)
     answer_post(http)
+
+
+# The UnexpectedResponseError entry's may-have-been-placed warning, for a reply to the POST.
+AFTER_THE_POST = (
+    "After the POST, a reply that can't be read as an order, or holds no order id, raises it "
+    "too, and the order may have been placed: see ``RequestFailedError``."
+)

@@ -36,7 +36,6 @@ from tests.crypto.support import (
     ORDER_ID_B,
     ORDER_ID_C,
     ORDERS_URL,
-    REMOVED,
     UNREADABLE_ORDER_FIELDS,
     assert_not_logged_instead,
     count,
@@ -55,6 +54,7 @@ from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.sessions import support as sessions
 from tests.sessions.renewal_support import refresh_posts
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 

@@ -5,10 +5,8 @@ run on the clients against the suite mock.
 """
 
 import asyncio
-import copy
 import importlib
 import inspect
-import pickle
 import pkgutil
 import sys
 from collections.abc import Callable, Iterable
@@ -20,6 +18,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, GreenrobinStocksError, LoginRequiredError
 from greenrobin_stocks._core import ClientState, RemovedNameError, Routine, requires_login, send
+from tests.client.exceptions_support import ROUND_TRIPS
 from tests.conftest import API, HttpMock
 
 pytestmark = pytest.mark.unit
@@ -120,16 +119,6 @@ class NoArgumentError(GreenrobinStocksError):
     def __init__(self) -> None:
         super().__init__("nothing can be used")
 
-
-def pickled(error: BaseException) -> BaseException:
-    return pickle.loads(pickle.dumps(error))  # noqa: S301 -- loads only what it dumped
-
-
-ROUND_TRIPS = [
-    pytest.param(pickled, id="pickle"),
-    pytest.param(copy.copy, id="copy"),
-    pytest.param(copy.deepcopy, id="deepcopy"),
-]
 
 REMOVED = RemovedNameError("login")
 

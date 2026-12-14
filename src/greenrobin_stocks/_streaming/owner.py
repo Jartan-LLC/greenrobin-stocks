@@ -59,10 +59,13 @@ class StreamOwner:
         self._state = state
         self._held: Connection | None = None
 
-    def hold(self, connection: Connection) -> None:
-        """Hold ``connection``, the upgrade's, and record it as an open stream of the client."""
+    def hold(self, connection: Connection, attempt: object) -> None:
+        """Hold ``connection``, opened by the upgrade ``attempt``, and record it on the client.
+
+        Recording it as an open stream of the client ends ``attempt`` in the same step.
+        """
         self._held = connection
-        self._state.add_stream(connection)
+        self._state.add_stream(connection, attempt)
 
     @property
     def connection(self) -> Connection:

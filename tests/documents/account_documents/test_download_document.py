@@ -17,6 +17,7 @@ from tests.documents.account_documents.support import (
     pdf,
     sent,
 )
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
@@ -324,7 +325,7 @@ def test_a_name_with_folders_lands_in_them_under_dirpath(
 
 
 # tests/documents/test_document_paths.py proves the check refuses this name on Windows.
-@pytest.mark.skipif(os.name == "nt", reason="Windows reads a backslash as a separator")
+@posix_only("Windows reads a backslash as a separator")
 def test_a_backslash_in_the_url_names_one_file_inside_dirpath(
     client: Client, http: HttpMock, tmp_path: Path
 ):

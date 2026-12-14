@@ -519,6 +519,11 @@ may close when they are done. Closing the client that opened it ends it.
     to close; closing it directly, without the client's `close()`, is outside the library's
     control and can leave a `Client` stream's read blocked.
   - A call whose opening the client's close stops raises `ConnectionFailedError`.
+  - A client garbage-collected with a stream still open emits a `ResourceWarning`, as an
+    unclosed file does.
+  - A Ctrl-C (`KeyboardInterrupt`) or a cancellation while the call opens the connection
+    leaves the connection to the client's close, best effort: a Ctrl-C landing inside the
+    connection's construction, or just after it, can leave one the close doesn't end.
   - Cancelling the task that waits on an `AsyncClient` stream closes the connection, and the
     cancellation propagates.
   - When the caller's code raises inside the block or leaves it, the connection is closed and

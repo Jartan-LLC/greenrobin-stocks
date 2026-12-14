@@ -14,7 +14,6 @@ from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BA
 from greenrobin_stocks._market_data._lookups.instruments import INSTRUMENTS_BATCH
 from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from tests.accounts.holdings.support import (
-    ABSENT,
     ACCOUNTS,
     FUNDAMENTALS,
     INSTRUMENTS,
@@ -36,7 +35,6 @@ from tests.accounts.holdings.support import (
     by_state,
     default_last,
     dividends_read,
-    edited,
     fundamentals_for,
     get,
     ids_query,
@@ -54,6 +52,7 @@ from tests.accounts.holdings.support import (
     synthetic_record,
 )
 from tests.conftest import HttpMock
+from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -280,7 +279,7 @@ def test_name_type_and_pe_ratio_come_from_the_records_read(client: Client, http:
         records,
         [
             edited(fundamentals_for(first), pe_ratio="12.50"),
-            edited(fundamentals_for(second), pe_ratio=ABSENT),
+            edited(fundamentals_for(second), pe_ratio=REMOVED),
         ],
     )
 

@@ -21,8 +21,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._crypto.orders import ORDERS_URL as CRYPTO_ORDERS_URL
-from greenrobin_stocks._crypto.orders import order_of_reply
+from greenrobin_stocks._crypto.orders import ORDERS_URL as CRYPTO_ORDERS_URL, order_of_reply
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import PLACED_OUTCOME, Answer

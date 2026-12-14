@@ -139,6 +139,11 @@ ignore = [
 # Absolute imports only, so the package keeps one import style.
 ban-relative-imports = "all"
 
+[tool.ruff.lint.isort]
+# The slot roots re-export many names from one module as redundant aliases; combined, each
+# module's re-exports read as one statement.
+combine-as-imports = true
+
 [tool.ruff.lint.pydocstyle]
 # Google-style docstrings; the convention also settles the mutually incompatible
 # D203/D211 and D212/D213 pairs.

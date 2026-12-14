@@ -17,15 +17,12 @@ from greenrobin_stocks import (
 )
 from tests.accounts.records.support import (
     FIRST,
-    LETTERED,
-    LETTERED_LOWER,
     LISTING_REQUEST,
     NUMBERS,
     SECOND,
     accounts,
     answer_listing,
     default_last,
-    edited,
     get,
     lettered,
     load,
@@ -33,6 +30,7 @@ from tests.accounts.records.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.support import LETTERED, LETTERED_LOWER, edited
 
 pytestmark = pytest.mark.unit
 

@@ -35,7 +35,7 @@ from greenrobin_stocks._request.entries import exchange
 from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST, SIGNED_PATH_PREFIX, SignedMode
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.request.leak_check import leak_check
 from tests.request.support import (
     CALLER_BUILT,
@@ -104,7 +104,7 @@ def sending(
 def signed(
     client: Client, method: Method, url: str, signer: Signer, **parts: object
 ) -> JSONValue | None:
-    return client._run(sending(client._state, method, url, signer, **parts))
+    return run_routine(client, sending(client._state, method, url, signer, **parts))
 
 
 def hooked(client: Client, http: HttpMock) -> RecordingHook:
@@ -215,7 +215,7 @@ def test_a_robinhood_cookie_in_the_jar_goes_on_an_unsigned_send_only(
     if is_signed:
         assert signed(client, "GET", ACCOUNTS, RecordingSigner()) == DATA
     else:
-        assert client._run(request(client._state, "GET", ACCOUNTS, hooked=False)) == DATA
+        assert run_routine(client, request(client._state, "GET", ACCOUNTS, hooked=False)) == DATA
 
     (call,) = http.calls
     assert ("Cookie" in call.request.headers) is not is_signed
@@ -260,7 +260,7 @@ def test_the_signed_headers_go_on_that_send_only(client: Client, http: HttpMock)
     http.get(f"{OFFICIAL}/unsigned/", json=DATA)
 
     signed(client, "GET", ACCOUNTS, RecordingSigner())
-    client._run(request(client._state, "GET", f"{OFFICIAL}/unsigned/"))
+    run_routine(client, request(client._state, "GET", f"{OFFICIAL}/unsigned/"))
 
     later = http.calls[1].request.headers
     assert [name for name in ("x-api-key", "x-timestamp", "x-signature") if name in later] == []
@@ -342,8 +342,8 @@ def test_a_signed_read_follows_next_on_the_official_host_signing_each_page(
     hook = hooked(client, http)
     signer = RecordingSigner()
 
-    pages = client._run(
-        paginate(client._state, HOLDINGS, params={"limit": "1"}, signed=mode(signer))
+    pages = run_routine(
+        client, paginate(client._state, HOLDINGS, params={"limit": "1"}, signed=mode(signer))
     )
 
     assert pages == [1, 2]
@@ -382,7 +382,7 @@ def test_a_signed_next_link_off_the_host_or_prefix_is_refused_before_another_req
     signer = RecordingSigner()
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        client._run(paginate(client._state, HOLDINGS, signed=mode(signer)))
+        run_routine(client, paginate(client._state, HOLDINGS, signed=mode(signer)))
 
     assert "next link" in str(raised.value)
     assert "synthetic-" not in str(raised.value)
@@ -396,7 +396,7 @@ def test_an_unsigned_read_still_follows_next_on_another_robinhood_host(
     http.get(HOLDINGS, json={"results": [1], "next": later})
     http.get(later, json={"results": [2], "next": None})
 
-    assert client._run(paginate(client._state, HOLDINGS)) == [1, 2]
+    assert run_routine(client, paginate(client._state, HOLDINGS)) == [1, 2]
 
 
 # A redirect on a signed request raises before any hop, on every build of either client
@@ -501,10 +501,10 @@ def test_the_signed_headers_values_are_in_no_record_or_exception(
 
     with leak_check(PLANTED_API_KEY, PLANTED_SIGNATURE, *PLANTED) as check:
         if raises is None:
-            client._run(make())
+            run_routine(client, make())
         else:
             with pytest.raises(raises) as raised:
-                client._run(make())
+                run_routine(client, make())
             check.inspect(raised.value)
             check.inspect(raised.value.__dict__)
 
@@ -587,10 +587,11 @@ def test_the_flag_without_a_signer_also_takes_a_200_text_answer_as_none(
 ):
     http.post(CANCEL, body=SUBMITTED)
 
-    answer = client._run(
+    answer = run_routine(
+        client,
         exchange(
             client._state, "POST", CANCEL, params=None, json=None, data=None, plain_text_ok=True
-        )
+        ),
     )
 
     assert answer.value is None

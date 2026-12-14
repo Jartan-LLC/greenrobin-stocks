@@ -16,7 +16,7 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._documents import _export
-from tests.client.test_seam import is_slot_import_forbidden
+from tests.client.imports_support import is_slot_import_forbidden
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised
 

@@ -13,6 +13,7 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import GreenrobinStocksError
+from tests.client.reference_page_support import words
 from tests.docs_build import DIRECTIVE_BLOCK, NO_DOCS, PAGE, WITHOUT_DOCS, build_page, sections
 
 pytestmark = [
@@ -31,10 +32,6 @@ def documented_methods(section: str) -> list[str]:
 
 def public_methods(cls: type) -> list[str]:
     return [name for name in dir(cls) if not name.startswith("_") and callable(getattr(cls, name))]
-
-
-def words(text: str) -> str:
-    return " ".join(text.replace('"', "").replace("``", "").split())
 
 
 # The shipped page documents exactly the exports and the clients' methods

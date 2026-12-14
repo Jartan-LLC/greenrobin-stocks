@@ -26,7 +26,6 @@ from tests.crypto.support import (
     DOGE_PAIR_ID,
     ORDERS_URL,
     PAIRS_URL,
-    REMOVED,
     UNREADABLE_OTHER_PAIRS,
     Branch,
     assert_not_logged_instead,
@@ -42,6 +41,7 @@ from tests.crypto.support import (
     sent_requests,
     watch_logs,
 )
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 

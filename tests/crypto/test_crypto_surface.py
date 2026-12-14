@@ -25,8 +25,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
     _crypto,
 )
-from greenrobin_stocks._core import ClientState
-from greenrobin_stocks._core import seam as core_seam
+from greenrobin_stocks._core import ClientState, seam as core_seam
 from tests.conftest import HttpMock
 from tests.crypto.support import DOGE_PAIR_ID, on_client
 from tests.docstring_raises import raised

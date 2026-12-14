@@ -13,6 +13,7 @@ import httpx2
 
 from tests.conftest import HttpMock
 from tests.shared_fixtures import read_fixture
+from tests.support import LETTERED_QR1
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -24,8 +25,6 @@ ACCOUNT_1 = "900000001"
 ACCOUNT_2 = "900000002"
 # The account every captured order names, listed as the default.
 DEFAULT_ACCOUNT = "122222222"
-# A listed number with letters, for a record that spells it in another letter case.
-LETTERED_ACCOUNT = "5QR00001"
 LISTING_URL = "https://api.robinhood.com/accounts/"
 LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual": "true"}
 LISTING_REQUEST = ("GET", LISTING_URL, LISTING_QUERY)
@@ -180,7 +179,7 @@ def listing_entry(number: str, *, is_default: bool) -> dict[str, Any]:
     return {"account_number": number, "is_default": is_default, "url": f"{LISTING_URL}{number}/"}
 
 
-LISTED = (DEFAULT_ACCOUNT, ACCOUNT_1, ACCOUNT_2, LETTERED_ACCOUNT)
+LISTED = (DEFAULT_ACCOUNT, ACCOUNT_1, ACCOUNT_2, LETTERED_QR1)
 
 
 def register_listing(http: HttpMock, *entries: dict[str, Any]) -> None:

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.integration import test_live
+from tests.integration.live_support import live_docstring
 from tests.integration.offline import OfflineRun, run_offline
 from tests.integration.scenarios import uncovered_covered, uncovered_probe
 
@@ -24,7 +24,7 @@ def named_methods(run: OfflineRun) -> list[str]:
 
 
 def test_the_entry_docstring_names_the_uncovered_check_and_its_selection() -> None:
-    doc = test_live.__doc__ or ""
+    doc = live_docstring()
 
     assert "make test-integration ARGS='tests/integration/test_live.py::test_uncovered'" in doc
 

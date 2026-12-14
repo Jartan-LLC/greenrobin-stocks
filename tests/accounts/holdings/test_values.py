@@ -1,8 +1,8 @@
 """Each holding's computed values: exact, quotients to 28 digits, whatever the caller's context.
 
 The public cases run on both clients through the harness. The hostile-context cases set the
-caller's decimal precision to 2 and prove, with a control routine run through each client's
-``_run``, that the hostile context reached the routine on both drivers.
+caller's decimal precision to 2 and prove, with a control routine run through the harness's
+``run_routine``, that the hostile context reached the routine on both drivers.
 """
 
 import decimal
@@ -15,31 +15,19 @@ from greenrobin_stocks import Client, Holding
 from greenrobin_stocks._accounts._holdings import figures
 from greenrobin_stocks._core import Routine
 from tests.accounts.holdings.support import (
-    ABSENT,
+    ACCOUNT,
+    PORTFOLIO,
+    POSITION,
+    RECORD,
     A,
-    account,
-    answer_fundamentals,
-    answer_instruments,
-    answer_listing,
-    answer_portfolio,
-    answer_positions,
-    answer_quotes,
-    by_state,
-    edited,
-    fundamentals_for,
-    portfolio,
-    position,
-    quote_for,
+    one_holding,
 )
 from tests.conftest import HttpMock
+from tests.harness import run_routine
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 
-RECORD = by_state("active")[0]
-# The formula case's figures, field by field.
-POSITION = {"quantity": "2", "average_buy_price": "4.00", "intraday_average_buy_price": "5.00"}
-PORTFOLIO = {"equity": "1200.00", "extended_hours_equity": "1000.00"}
-ACCOUNT = {"cash": "150.00", "uncleared_deposits": "50.00"}
 # The uneven case's: 3 shares at 1.00, total equity less cash 7.00.
 UNEVEN_POSITION = {
     "quantity": "3",
@@ -49,32 +37,6 @@ UNEVEN_POSITION = {
 UNEVEN_PORTFOLIO = {"equity": "7.00", "extended_hours_equity": None}
 NO_CASH = {"cash": "0", "uncleared_deposits": "0"}
 MARKET_VALUES = ("price", "equity", "equity_change", "percent_change", "intraday_percent_change")
-
-
-def one_holding(  # noqa: PLR0913 -- the client and mock, then the case's figures by record
-    client: Client,
-    http: HttpMock,
-    *,
-    position_fields: Mapping[str, object],
-    portfolio_fields: Mapping[str, object],
-    account_fields: Mapping[str, object],
-    price: str = "5.00",
-) -> Holding:
-    """``build_holdings`` of ``A`` holding one position over ``RECORD``, priced at ``price``."""
-    answer_listing(http, [edited(account(A), **account_fields)])
-    answer_positions(http, A, [position(RECORD, A, **position_fields)])
-    answer_portfolio(http, A, portfolio(A, **portfolio_fields))
-    answer_instruments(http, [RECORD])
-    quote = edited(
-        quote_for(RECORD),
-        last_trade_price=price,
-        last_extended_hours_trade_price=None,
-        last_non_reg_trade_price=None,
-    )
-    answer_quotes(http, [RECORD], [quote])
-    answer_fundamentals(http, [RECORD], [edited(fundamentals_for(RECORD), pe_ratio=ABSENT)])
-    [result] = client.build_holdings().values()
-    return result
 
 
 def quotient(numerator: int, denominator: int) -> Decimal:
@@ -162,7 +124,7 @@ def test_an_absent_extended_hours_equity_leaves_the_equity_as_the_total(
         client,
         http,
         position_fields=POSITION,
-        portfolio_fields={"equity": "1000.00", "extended_hours_equity": ABSENT},
+        portfolio_fields={"equity": "1000.00", "extended_hours_equity": REMOVED},
         account_fields=NO_CASH,
     )
 
@@ -224,7 +186,7 @@ def precision() -> Routine[int]:
 
 @pytest.mark.usefixtures("hostile_precision")
 def test_the_figures_are_the_same_under_the_callers_precision_of_2(client: Client, http: HttpMock):
-    assert client._run(precision()) == 2
+    assert run_routine(client, precision()) == 2
     assert_standard_figures(standard(client, http))
 
 
@@ -232,7 +194,7 @@ def test_the_figures_are_the_same_under_the_callers_precision_of_2(client: Clien
 def test_an_uneven_percentage_is_the_same_under_the_callers_precision_of_2(
     client: Client, http: HttpMock
 ):
-    assert client._run(precision()) == 2
+    assert run_routine(client, precision()) == 2
     assert str(uneven(client, http).percentage) == "42.85714285714285714285714286"
 
 

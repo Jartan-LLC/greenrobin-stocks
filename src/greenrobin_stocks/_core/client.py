@@ -2,6 +2,7 @@
 
 import functools
 import inspect
+import warnings
 from collections.abc import Callable
 from types import TracebackType
 from typing import Any, Concatenate, ParamSpec, Self, TypeVar, cast
@@ -18,9 +19,25 @@ _R = TypeVar("_R")
 
 
 class _StateOwner:
-    """The one base declaring a client's state, which both core bases derive from."""
+    """The one base declaring a client's state, which both core bases derive from.
+
+    A client garbage-collected with streams it opened still open emits a ``ResourceWarning``,
+    as an unclosed file does: nothing closes those streams for it. One closed, or that has
+    no stream open, emits none.
+    """
 
     _state: ClientState
+
+    def __del__(self) -> None:
+        # A constructor that raised may have set no state.
+        state: ClientState | None = getattr(self, "_state", None)
+        if state is not None and state.open_streams():
+            warnings.warn(
+                f"unclosed {self!r}: its streams are still open; close the client",
+                ResourceWarning,
+                stacklevel=1,
+                source=self,
+            )
 
 
 class SyncCore(_StateOwner):

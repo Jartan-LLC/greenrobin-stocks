@@ -17,10 +17,10 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import ClientState, Routine, run_async, run_sync
 from greenrobin_stocks._request import read_document, request, useragent
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.request.support import (
     DOCUMENT,
     JSON_PAYLOAD,
@@ -73,7 +73,7 @@ def assert_form(request: httpx2.Request) -> None:
 def test_a_json_post_is_labelled_json(client: Client, http: HttpMock):
     http.post(JSON_URL, json={})
 
-    client._run(post_json(client._state))
+    run_routine(client, post_json(client._state))
 
     assert_json(http.calls[0].request)
 
@@ -82,9 +82,9 @@ def test_a_form_post_is_labelled_form_first_and_after_a_json_post(client: Client
     http.post(FORM_URL, json={})
     http.post(JSON_URL, json={})
 
-    client._run(post_form(client._state))
-    client._run(post_json(client._state))
-    client._run(post_form(client._state))
+    run_routine(client, post_form(client._state))
+    run_routine(client, post_json(client._state))
+    run_routine(client, post_form(client._state))
 
     first, between, last = (call.request for call in http.calls)
     assert_form(first)
@@ -99,9 +99,9 @@ def test_a_json_post_then_a_get_then_a_form_post_each_carry_their_own(
     http.get(URL, json={})
     http.post(FORM_URL, json={})
 
-    client._run(post_json(client._state))
-    client._run(request(client._state, "GET", URL))
-    client._run(post_form(client._state))
+    run_routine(client, post_json(client._state))
+    run_routine(client, request(client._state, "GET", URL))
+    run_routine(client, post_form(client._state))
 
     json_post, read, form_post = (call.request for call in http.calls)
     assert_json(json_post)
@@ -118,10 +118,10 @@ def test_bodyless_requests_carry_no_content_type(client: Client, http: HttpMock)
     http.get(DOCUMENT, body=b"%PDF")
     http.post(URL, json={})
 
-    client._run(request(client._state, "GET", URL))
-    client._run(request(client._state, "DELETE", URL))
-    client._run(read_document(client._state, DOCUMENT))
-    client._run(request(client._state, "POST", URL))
+    run_routine(client, request(client._state, "GET", URL))
+    run_routine(client, request(client._state, "DELETE", URL))
+    run_routine(client, read_document(client._state, DOCUMENT))
+    run_routine(client, request(client._state, "POST", URL))
 
     assert [content_type(call.request) for call in http.calls] == [None] * 4
 
@@ -159,7 +159,10 @@ def test_concurrent_json_and_form_posts_on_one_client_from_two_threads(http: Htt
         Client(http_client=caller) as client,
         ThreadPoolExecutor(2) as pool,
     ):
-        futures = [pool.submit(client._run, make(client._state)) for make in (post_json, post_form)]
+        futures = [
+            pool.submit(run_sync, client._state, make(client._state))
+            for make in (post_json, post_form)
+        ]
         for future in futures:
             future.result()
 
@@ -181,7 +184,8 @@ def test_concurrent_json_and_form_posts_on_one_async_client_from_two_tasks(http:
             AsyncClient(http_client=caller) as client,
         ):
             await asyncio.gather(
-                client._run(post_json(client._state)), client._run(post_form(client._state))
+                run_async(client._state, post_json(client._state)),
+                run_async(client._state, post_form(client._state)),
             )
 
     asyncio.run(scenario())
@@ -197,7 +201,7 @@ def test_concurrent_json_and_form_posts_on_one_async_client_from_two_tasks(http:
 def test_every_request_kind_carries_one_library_user_agent(client: Client, http: HttpMock):
     register_every_kind(http)
 
-    client._run(every_kind(client._state))
+    run_routine(client, every_kind(client._state))
 
     assert [call.request.headers.get_list("user-agent") for call in http.calls] == [
         [LIBRARY_AGENT]
@@ -242,7 +246,7 @@ def test_a_redirect_hop_carries_the_library_user_agent(
     http.get(target, json={})
 
     if follows == "harness":
-        client._run(request(client._state, "GET", URL))
+        run_routine(client, request(client._state, "GET", URL))
     else:
         run_built(harness_run.kind, get(), own=False)
 

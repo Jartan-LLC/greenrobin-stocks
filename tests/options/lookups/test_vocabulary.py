@@ -33,7 +33,7 @@ from greenrobin_stocks._options._lookups import (
     pick_chain,
     refuse_none,
 )
-from tests.client.test_exceptions import ROUND_TRIPS
+from tests.client.exceptions_support import ROUND_TRIPS
 from tests.options.lookups.fixtures import CHAIN_ID, OPTION_ID, OTHER_CHAIN_ID, option
 
 pytestmark = pytest.mark.unit

@@ -1,9 +1,9 @@
 """The dividend rules holdings calls, and exact figures in any context.
 
-The pure routines run directly on built models; ``read_dividends_of`` runs through each
-client's ``_run``, so both drivers run it. The public cases set the caller's decimal
-precision to 2 and prove, with a control routine run through each client's ``_run``, that
-the hostile context reached the routine on both drivers.
+The pure routines run directly on built models; ``read_dividends_of`` runs through the
+harness's ``run_routine``, so both drivers run it. The public cases set the caller's decimal
+precision to 2 and prove, with a control routine run through the harness's ``run_routine``,
+that the hostile context reached the routine on both drivers.
 """
 
 import decimal
@@ -22,7 +22,6 @@ from greenrobin_stocks._accounts._selection import AccountsAsked, account_url_nu
 from greenrobin_stocks._core import Routine
 from greenrobin_stocks._models.base import build
 from tests.accounts.records.support import (
-    ABSENT,
     ACCOUNTS,
     DIVIDENDS,
     FIRST,
@@ -34,11 +33,12 @@ from tests.accounts.records.support import (
     answer_pages,
     default_last,
     dividends,
-    edited,
     four_state_dividends,
     portfolio,
 )
 from tests.conftest import HttpMock
+from tests.harness import run_routine
+from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -85,7 +85,7 @@ def test_an_account_url_without_its_trailing_slash_is_the_accounts(client: Clien
     entry = edited(dividends()[0], account=f"{ACCOUNTS}{FIRST}")
     answer_pages(http, DIVIDENDS, [entry], account_numbers=FIRST)
 
-    kept = client._run(_records.read_dividends_of(client._state, asked(FIRST)))
+    kept = run_routine(client, _records.read_dividends_of(client._state, asked(FIRST)))
 
     assert ids(kept) == [entry["id"]]
 
@@ -93,7 +93,7 @@ def test_an_account_url_without_its_trailing_slash_is_the_accounts(client: Clien
 @pytest.mark.parametrize(
     "account",
     [
-        pytest.param(ABSENT, id="absent"),
+        pytest.param(REMOVED, id="absent"),
         pytest.param(None, id="null"),
         pytest.param(f"https://api.robinhood.com/x/{FIRST}/", id="other-path"),
         pytest.param(f"{ACCOUNTS}{FIRST}/extra/", id="longer-path"),
@@ -108,7 +108,7 @@ def test_an_unattributable_dividend_raises_with_no_chain(
     answer_pages(http, DIVIDENDS, [first, edited(second, account=account)], account_numbers=FIRST)
 
     with pytest.raises(UnreadableFieldError, match=UNATTRIBUTABLE) as raised:
-        client._run(_records.read_dividends_of(client._state, asked(FIRST)))
+        run_routine(client, _records.read_dividends_of(client._state, asked(FIRST)))
 
     assert raised.value.__cause__ is None
     assert raised.value.__context__ is None
@@ -121,7 +121,7 @@ def test_an_unattributable_dividend_raises_with_no_chain(
         pytest.param(with_account(f"{ACCOUNTS}{FIRST}"), id="url-without-slash"),
         pytest.param(with_account(None), id="null"),
         pytest.param(with_account(""), id="empty"),
-        pytest.param(with_account(ABSENT), id="absent"),
+        pytest.param(with_account(REMOVED), id="absent"),
         pytest.param(with_account(" "), id="blank"),
         pytest.param(with_account(f"https://api.robinhood.com/x/{FIRST}/"), id="other-path"),
         pytest.param(with_account(f"{ACCOUNTS}{FIRST}/extra/"), id="longer-path"),
@@ -222,7 +222,7 @@ def test_the_total_is_exact_under_the_callers_precision_of_2(client: Client, htt
     answer_listing(http, accounts())
     answer_pages(http, DIVIDENDS, four_state_dividends(), account_numbers=FIRST)
 
-    assert client._run(precision()) == 2
+    assert run_routine(client, precision()) == 2
     assert str(client.get_total_dividends()) == "0.1333"
 
 
@@ -232,7 +232,7 @@ def test_the_summary_is_exact_under_the_callers_precision_of_2(client: Client):
         edited(entry, instrument=dividends()[1]["instrument"]) for entry in four_state_dividends()
     ]
 
-    assert client._run(precision()) == 2
+    assert run_routine(client, precision()) == 2
     summary = client.get_dividends_by_instrument(entries[0]["instrument"], models(entries))
 
     assert summary is not None
@@ -248,7 +248,7 @@ def test_the_user_profile_summary_is_exact_under_the_callers_precision_of_2(
     entries = [edited(entry, account=account_url(FIRST)) for entry in four_state_dividends()]
     answer_pages(http, DIVIDENDS, entries, account_numbers=FIRST)
 
-    assert client._run(precision()) == 2
+    assert run_routine(client, precision()) == 2
     summary = client.build_user_profile()
 
     assert str(summary.dividend_total) == "0.1333"

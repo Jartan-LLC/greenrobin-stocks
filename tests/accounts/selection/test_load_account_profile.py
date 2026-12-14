@@ -19,7 +19,6 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from tests.accounts.selection.support import (
-    ABSENT,
     DEFAULT,
     LISTING_REQUEST,
     NUMBERS,
@@ -29,7 +28,6 @@ from tests.accounts.selection.support import (
     URLS,
     answer_listing,
     default_last,
-    edited,
     entries,
     marked,
     renumbered,
@@ -38,13 +36,11 @@ from tests.accounts.selection.support import (
 from tests.conftest import HttpMock
 from tests.harness import build_client
 from tests.request.leak_check import leak_check
+from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
 UNLISTED = "900000009"
-# A listed number holding letters, for the letter-case cases.
-LETTERED = "5QR00002"
-LETTERED_LOWER = "5qr00002"
 
 
 def lettered() -> list[dict[str, Any]]:
@@ -62,7 +58,7 @@ REFUSED_VALUES = [
 ]
 UNDETERMINABLE = [
     pytest.param(marked(False, False, False), 3, 0, id="none-false"),
-    pytest.param(marked(ABSENT, ABSENT, ABSENT), 3, 0, id="none-absent"),
+    pytest.param(marked(REMOVED, REMOVED, REMOVED), 3, 0, id="none-absent"),
     pytest.param(marked(True, False, True), 3, 2, id="two"),
     pytest.param([], 0, 0, id="empty"),
 ]
@@ -143,7 +139,7 @@ def test_no_single_marked_account_raises_with_the_counts_and_sends_nothing_more(
     assert sent(http) == [LISTING_REQUEST]
 
 
-@pytest.mark.parametrize("marker", [False, None, ABSENT], ids=["false", "null", "absent"])
+@pytest.mark.parametrize("marker", [False, None, REMOVED], ids=["false", "null", "absent"])
 def test_the_only_listed_account_is_the_default_marked_or_not(
     client: Client, http: HttpMock, marker: object
 ):

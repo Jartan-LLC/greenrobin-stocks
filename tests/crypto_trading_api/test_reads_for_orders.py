@@ -31,6 +31,7 @@ from greenrobin_stocks._crypto_trading_api.reads import (
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
+from tests.harness import run_routine
 
 pytestmark = pytest.mark.unit
 
@@ -63,7 +64,7 @@ def keyed(client: Client) -> Client:
 def pairs_for(
     client: Client, symbols: tuple[str, ...]
 ) -> list[CryptoApiTradingPair | UnknownSymbol]:
-    return client._run(trading_pairs_for_normalized_symbols(client._state, symbols))
+    return run_routine(client, trading_pairs_for_normalized_symbols(client._state, symbols))
 
 
 def test_the_pairs_of_normalized_symbols_in_their_order_over_every_page(
@@ -123,7 +124,7 @@ def test_a_failing_page_raises(client: Client, http: HttpMock):
 def test_read_account_returns_the_account_model(client: Client, http: HttpMock):
     http.get(ACCOUNT, json={"account_number": "synthetic-crypto-0001", "buying_power": "10.00"})
 
-    account = keyed(client)._run(_account(client._state))
+    account = run_routine(keyed(client), _account(client._state))
 
     assert isinstance(account, CryptoApiAccount)
     assert account.buying_power is not None
@@ -132,7 +133,7 @@ def test_read_account_returns_the_account_model(client: Client, http: HttpMock):
 
 def test_both_routines_raise_as_the_public_reads_do(client: Client, http: HttpMock):
     with pytest.raises(CryptoApiKeysMissingError):
-        client._run(_account(client._state))
+        run_routine(client, _account(client._state))
     with pytest.raises(CryptoApiKeysMissingError):
         pairs_for(client, ("BTC-USD",))
     assert http.calls == []
@@ -140,7 +141,7 @@ def test_both_routines_raise_as_the_public_reads_do(client: Client, http: HttpMo
     http.get(ACCOUNT, status=401, body="refused")
     http.get(PAIRS, status=401, body="refused")
     with pytest.raises(CryptoApiKeysRefusedError):
-        keyed(client)._run(_account(client._state))
+        run_routine(keyed(client), _account(client._state))
     with pytest.raises(CryptoApiKeysRefusedError):
         pairs_for(client, ("BTC-USD",))
 

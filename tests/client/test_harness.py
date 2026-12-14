@@ -32,6 +32,7 @@ from greenrobin_stocks._core import (
     close_connection,
     open_connection,
     receive_message,
+    run_sync,
     send,
     send_message,
     wait,
@@ -45,6 +46,7 @@ from tests.harness import (
     HarnessRun,
     ScriptedStream,
     build_client,
+    run_routine,
 )
 
 pytestmark = pytest.mark.unit
@@ -235,6 +237,21 @@ class TestTestDefinedMethods:
 # The fake clock and the plain builder
 
 
+def test_run_routine_returns_a_routines_result_on_both_runs(
+    client: sample_package.Client, http: HttpMock
+):
+    http.get(QUOTE_URL, json={"symbol": "AAPL", "price": "150.00"})
+
+    def read_quote(state: ClientState) -> Routine[tuple[int, Any]]:
+        response = yield from send(state.http.build_request("GET", QUOTE_URL))
+        return response.status_code, response.json()
+
+    result = run_routine(client, read_quote(client._state))
+
+    assert result == (200, {"symbol": "AAPL", "price": "150.00"})
+    assert [str(call.request.url) for call in http.calls] == [QUOTE_URL]
+
+
 def test_the_fake_clock_treats_a_negative_wait_as_none():
     clock = FakeClock(10.0)
 
@@ -268,7 +285,7 @@ _CHILD = """
 import asyncio, json
 import httpx2
 import greenrobin_stocks
-from greenrobin_stocks._core import send
+from greenrobin_stocks._core import run_async, run_sync, send
 from tests.harness import build_client
 
 def handler(request):
@@ -286,8 +303,8 @@ def request_of(client):
 sync = build_client(greenrobin_stocks.Client, handler=handler)
 async_ = build_client(greenrobin_stocks.AsyncClient, handler=handler)
 print(json.dumps([
-    sync._run(send(request_of(sync))).json(),
-    asyncio.run(async_._run(send(request_of(async_)))).json(),
+    run_sync(sync._state, send(request_of(sync))).json(),
+    asyncio.run(run_async(async_._state, send(request_of(async_)))).json(),
 ]))
 """
 
@@ -513,7 +530,7 @@ def test_the_builder_answers_an_upgrade_from_its_stream_and_everything_else_from
         return got
 
     try:
-        assert client._run(routine(client._state)) == KEEPALIVE
+        assert run_sync(client._state, routine(client._state)) == KEEPALIVE
     finally:
         cast("httpx2.Client", client._state.http).close()
     assert stream.subprotocols == [("bearer", ACCESS)]

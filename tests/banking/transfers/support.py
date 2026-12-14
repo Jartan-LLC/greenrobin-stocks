@@ -31,7 +31,7 @@ from greenrobin_stocks._request import request
 from tests.banking.bank_reads.support import FIXTURES as BANK_READS_FIXTURES
 from tests.banking.support import package_records
 from tests.conftest import API, Call, HttpMock, sent
-from tests.harness import SYNTHETIC_AUTHORIZATION
+from tests.harness import SYNTHETIC_AUTHORIZATION, run_routine
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -159,7 +159,7 @@ def assert_not_sent_again(client: Client, http: HttpMock) -> None:
     http.get(READ_URL, json={"id": "synthetic"})
     before = len(http.calls)
 
-    client._run(request(client._state, "GET", READ_URL))
+    run_routine(client, request(client._state, "GET", READ_URL))
 
     added = [(c.request.method, str(c.request.url)) for c in http.calls[before:]]
     assert added == [("GET", READ_URL)]
@@ -209,3 +209,13 @@ def cancel_once_sent(
         return raised.value
 
     return asyncio.run(main()), received
+
+
+# Which exception a bad number raises on a listing with no single default: every copy says the
+# number's checks come first, so a change to their order can't leave one copy behind.
+CHECKED_FIRST = (
+    "the number is checked against the listing first: one the listing doesn't hold, one matching "
+    "two listed numbers only when letter case is ignored, or one naming an IRA or an account whose "
+    "type Robinhood didn't send raises ``ValueError`` instead, as every number does when no "
+    "account is listed."
+)

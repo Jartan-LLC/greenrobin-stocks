@@ -21,8 +21,7 @@ from greenrobin_stocks._option_orders import (
     list_option_order_items,
 )
 from tests.docstring_raises import entries
-from tests.option_orders.placement.support import METHODS as SINGLE_LEG_METHODS
-from tests.option_orders.placement.test_docstrings import AFTER_THE_POST
+from tests.option_orders.placement.support import AFTER_THE_POST, METHODS as SINGLE_LEG_METHODS
 from tests.option_orders.spreads.support import METHOD_NAMES as SPREAD_METHODS
 
 pytestmark = pytest.mark.unit

@@ -3,36 +3,17 @@
 Read from the source, so an import inside a function or under ``TYPE_CHECKING`` counts too.
 """
 
-import ast
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 
 import greenrobin_stocks
+from tests.client.imports_support import imported, within
 
 pytestmark = pytest.mark.unit
 
 PACKAGE = Path(greenrobin_stocks.__file__).parent
-
-
-def imported(path: Path) -> Iterator[str]:
-    """Every module ``path`` imports, as written (absolute imports only, as ruff enforces)."""
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Import):
-            yield from (alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            assert node.level == 0, f"{path.name}: relative import"
-            assert node.module is not None
-            if node.module == "greenrobin_stocks":
-                yield from (f"greenrobin_stocks.{alias.name}" for alias in node.names)
-            else:
-                yield node.module
-
-
-def within(name: str, package: str) -> bool:
-    return name == package or name.startswith(f"{package}.")
 
 
 def is_core_allowed(name: str) -> bool:

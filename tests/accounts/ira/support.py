@@ -23,6 +23,7 @@ from typing import Any
 
 from tests.conftest import HttpMock
 from tests.shared_fixtures import read_fixture
+from tests.support import edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -38,9 +39,6 @@ INDIVIDUAL, ROTH, TRADITIONAL = NUMBERS = ("920000001", "920000002", "920000003"
 
 # Each IRA's brokerage_account_type.
 IRA_TYPES = {ROTH: "ira_roth", TRADITIONAL: "ira_traditional"}
-
-# Marks a key to remove, for an absent field.
-ABSENT = object()
 
 
 def listing() -> dict[str, Any]:
@@ -61,16 +59,6 @@ def ira_reply(name: str, number: str) -> Any:
 def entries() -> list[dict[str, Any]]:
     """The typed listing's three entries."""
     return listing()["results"]
-
-
-def edited(entry: dict[str, Any], **fields: object) -> dict[str, Any]:
-    """``entry`` with ``fields`` set, or removed where the value is ``ABSENT``."""
-    for name, value in fields.items():
-        if value is ABSENT:
-            entry.pop(name, None)
-        else:
-            entry[name] = value
-    return entry
 
 
 def marked(*markers: object) -> list[dict[str, Any]]:

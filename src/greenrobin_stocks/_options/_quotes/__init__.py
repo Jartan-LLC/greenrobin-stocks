@@ -14,12 +14,18 @@ importable from here, and are in no ``__all__``.
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 
-from greenrobin_stocks._options._quotes.batch import MARKET_DATA_BATCH as MARKET_DATA_BATCH
-from greenrobin_stocks._options._quotes.batch import quotes_for_options as quotes_for_options
-from greenrobin_stocks._options._quotes.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._options._quotes.methods import SyncMethods as SyncMethods
-from greenrobin_stocks._options._quotes.models import OptionQuote as OptionQuote
-from greenrobin_stocks._options._quotes.models import QuotedOption as QuotedOption
+from greenrobin_stocks._options._quotes.batch import (
+    MARKET_DATA_BATCH as MARKET_DATA_BATCH,
+    quotes_for_options as quotes_for_options,
+)
+from greenrobin_stocks._options._quotes.methods import (
+    AsyncMethods as AsyncMethods,
+    SyncMethods as SyncMethods,
+)
+from greenrobin_stocks._options._quotes.models import (
+    OptionQuote as OptionQuote,
+    QuotedOption as QuotedOption,
+)
 from greenrobin_stocks._options._quotes.profitability import (
     ProfitabilityKeywords as ProfitabilityKeywords,
 )

@@ -22,6 +22,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._options import option_for_contract
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.options.index.payloads import (
     CHAIN_A,
     CHAIN_B,
@@ -60,7 +61,7 @@ ID_CALLS: dict[str, Callable[[Client], str]] = {
         client.get_option_instrument_data("SPX", *CONTRACT).id
     ),
     "option_for_contract": lambda client: str(
-        client._run(option_for_contract(client._state, "SPX", *CONTRACT, method=None)).id
+        run_routine(client, option_for_contract(client._state, "SPX", *CONTRACT, method=None)).id
     ),
 }
 

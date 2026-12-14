@@ -18,8 +18,10 @@ from greenrobin_stocks._streaming.errors import (
     QuoteStreamTimeoutError,
     UnknownQuoteSymbolsError,
 )
-from greenrobin_stocks._streaming.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._streaming.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._streaming.methods import (
+    AsyncMethods as AsyncMethods,
+    SyncMethods as SyncMethods,
+)
 from greenrobin_stocks._streaming.models import StockQuoteUpdate
 from greenrobin_stocks._streaming.streams import AsyncQuoteStream, QuoteStream
 

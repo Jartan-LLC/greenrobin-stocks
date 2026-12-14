@@ -9,7 +9,6 @@ the same kind. Every token is synthetic (``support``).
 import json
 import logging
 import stat
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -46,6 +45,7 @@ from tests.sessions.support import (
     GuardedClient,
     token_answer,
 )
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
@@ -337,9 +337,7 @@ def test_a_check_that_fails_otherwise_raises_logged_out_with_the_file_kept(
 # A login that only reads a file leaves its mode
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32", reason="POSIX file modes: Windows has no 0600 or 0644 to check"
-)
+@posix_only("POSIX file modes: Windows has no 0600 or 0644 to check")
 def test_a_stored_login_that_only_reads_the_file_leaves_its_mode(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:

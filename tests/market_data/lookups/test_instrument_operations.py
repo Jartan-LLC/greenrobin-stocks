@@ -1,6 +1,6 @@
 """The instrument operations other areas call, run on both drivers.
 
-Each operation runs through the harness client's ``_run``, so on the ``AsyncClient`` run
+Each operation runs through the harness's ``run_routine``, so on the ``AsyncClient`` run
 the awaiting driver runs it.
 """
 
@@ -24,6 +24,7 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._models.base import UnreadableFieldError
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
     EMPTY_PAGE,
@@ -51,7 +52,7 @@ def symbols(found: list[StockInstrument | NotFound]) -> list[str | NotFound | No
 def test_a_symbols_instrument_record(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=instrument_page())
 
-    instrument = client._run(instrument_for_symbol(client._state, " aapl"))
+    instrument = run_routine(client, instrument_for_symbol(client._state, " aapl"))
 
     assert isinstance(instrument, StockInstrument)
     assert instrument.tradable_chain_id == aapl()["tradable_chain_id"]
@@ -63,7 +64,7 @@ def test_an_unknown_symbols_instrument_raises(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"symbol": "ZZZZ"}, json=EMPTY_PAGE)
 
     with pytest.raises(UnknownSymbolError) as raised:
-        client._run(instrument_for_symbol(client._state, "ZZZZ"))
+        run_routine(client, instrument_for_symbol(client._state, "ZZZZ"))
 
     assert raised.value.symbol == "ZZZZ"
     assert len(http.calls) == 1
@@ -74,14 +75,14 @@ def test_two_instruments_for_one_symbol_raise(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=answer)
 
     with pytest.raises(UnexpectedResponseError, match=r": more than one instrument$") as raised:
-        client._run(instrument_for_symbol(client._state, "AAPL"))
+        run_routine(client, instrument_for_symbol(client._state, "AAPL"))
 
     assert (raised.value.url, raised.value.status, raised.value.body) == (INSTRUMENTS, None, answer)
 
 
 def test_a_bad_symbol_is_refused_before_any_request(client: Client, http: HttpMock):
     with pytest.raises(TypeError, match=r"^symbol must be a str, not int$"):
-        client._run(instrument_for_symbol(client._state, 42))  # pyright: ignore[reportArgumentType] -- refused input
+        run_routine(client, instrument_for_symbol(client._state, 42))  # pyright: ignore[reportArgumentType] -- refused input
     assert http.calls == []
 
 
@@ -93,7 +94,7 @@ def test_a_symbols_instrument_id_is_lower_cased(client: Client, http: HttpMock):
     record["id"] = AAPL_ID.upper()
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=page(record))
 
-    assert client._run(instrument_id_for_symbol(client._state, "AAPL")) == AAPL_ID
+    assert run_routine(client, instrument_id_for_symbol(client._state, "AAPL")) == AAPL_ID
     assert len(http.calls) == 1
 
 
@@ -101,7 +102,7 @@ def test_an_unknown_symbols_id_raises(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"symbol": "ZZZZ"}, json=EMPTY_PAGE)
 
     with pytest.raises(UnknownSymbolError):
-        client._run(instrument_id_for_symbol(client._state, "zzzz"))
+        run_routine(client, instrument_id_for_symbol(client._state, "zzzz"))
 
 
 def test_an_instrument_without_an_id_raises_naming_the_symbol(client: Client, http: HttpMock):
@@ -110,7 +111,7 @@ def test_an_instrument_without_an_id_raises_naming_the_symbol(client: Client, ht
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=page(record))
 
     with pytest.raises(IncompleteResponseError) as raised:
-        client._run(instrument_id_for_symbol(client._state, "AAPL"))
+        run_routine(client, instrument_id_for_symbol(client._state, "AAPL"))
 
     assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
 
@@ -121,7 +122,7 @@ def test_an_instrument_id_that_isnt_a_uuid_is_unreadable(client: Client, http: H
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=page(record))
 
     with pytest.raises(UnreadableFieldError, match=r"^StockInstrument\.id: "):
-        client._run(instrument_id_for_symbol(client._state, "AAPL"))
+        run_routine(client, instrument_id_for_symbol(client._state, "AAPL"))
 
 
 # instruments_for_ids
@@ -132,8 +133,8 @@ def test_instruments_for_ids_across_two_pages_matched_by_id(client: Client, http
     http.get(INSTRUMENTS, query={"ids": ids}, json=page(aapl(), None, link=PAGE_2))
     http.get(PAGE_2, json=page(msft()))
 
-    found = client._run(
-        instruments_for_ids(client._state, [MSFT_ID.upper(), AAPL_ID, MISSING_ID, MSFT_ID])
+    found = run_routine(
+        client, instruments_for_ids(client._state, [MSFT_ID.upper(), AAPL_ID, MISSING_ID, MSFT_ID])
     )
 
     assert symbols(found) == ["MSFT", "AAPL", NotFound(MISSING_ID), "MSFT"]
@@ -172,7 +173,7 @@ def test_instruments_for_ids_go_in_requests_of_at_most_75_ids(
     http.get(INSTRUMENTS, query={"ids": ",".join(ids[:75])}, json=page(*map(record, ids[:75])))
     http.get(INSTRUMENTS, query={"ids": ",".join(ids[75:])}, json=page(*map(record, ids[75:])))
 
-    found = client._run(instruments_for_ids(client._state, ids))
+    found = run_routine(client, instruments_for_ids(client._state, ids))
 
     assert [entry.id for entry in found if isinstance(entry, StockInstrument)] == ids
     assert [len(params["ids"].split(",")) for params in requests_sent(http)] == sizes
@@ -187,7 +188,7 @@ def test_batches_of_ids_are_paged_and_joined_in_the_order_asked(client: Client, 
     http.get(PAGE_2, json=page(*backwards[40:]))
     http.get(INSTRUMENTS, query={"ids": ids[75]}, json=page(None))
 
-    found = client._run(instruments_for_ids(client._state, [*ids, ids[3].upper()]))
+    found = run_routine(client, instruments_for_ids(client._state, [*ids, ids[3].upper()]))
 
     assert symbols(found) == [
         *(f"S{n:04}" for n in range(75)),
@@ -203,7 +204,7 @@ def test_a_failed_second_batch_of_ids_fails_the_whole_call(client: Client, http:
     http.get(INSTRUMENTS, query={"ids": ids[75]}, status=500, json={})
 
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(instruments_for_ids(client._state, ids))
+        run_routine(client, instruments_for_ids(client._state, ids))
 
     assert raised.value.status == 500
     assert len(http.calls) == 2
@@ -212,13 +213,13 @@ def test_a_failed_second_batch_of_ids_fails_the_whole_call(client: Client, http:
 def test_a_record_whose_id_is_upper_case_matches_its_id(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"ids": AAPL_ID}, json=page({**aapl(), "id": AAPL_ID.upper()}))
 
-    found = client._run(instruments_for_ids(client._state, [AAPL_ID]))
+    found = run_routine(client, instruments_for_ids(client._state, [AAPL_ID]))
 
     assert symbols(found) == ["AAPL"]
 
 
 def test_instruments_for_no_ids_send_nothing(client: Client, http: HttpMock):
-    assert client._run(instruments_for_ids(client._state, [])) == []
+    assert run_routine(client, instruments_for_ids(client._state, [])) == []
     assert http.calls == []
 
 
@@ -229,7 +230,7 @@ def test_a_bad_id_anywhere_is_refused_before_any_request(
     client: Client, http: HttpMock, bad: Any, error: type[Exception]
 ):
     with pytest.raises(error, match=r"^ids\[1\] "):
-        client._run(instruments_for_ids(client._state, [AAPL_ID, bad]))
+        run_routine(client, instruments_for_ids(client._state, [AAPL_ID, bad]))
     assert http.calls == []
 
 
@@ -239,7 +240,7 @@ def test_records_not_one_to_one_with_the_ids_raise(client: Client, http: HttpMoc
     with pytest.raises(
         UnexpectedResponseError, match=r": results don't match the values sent one to one$"
     ) as raised:
-        client._run(instruments_for_ids(client._state, [AAPL_ID, MSFT_ID]))
+        run_routine(client, instruments_for_ids(client._state, [AAPL_ID, MSFT_ID]))
 
     assert (raised.value.url, raised.value.status, raised.value.body) == (
         INSTRUMENTS,
@@ -252,11 +253,11 @@ def test_a_record_for_an_id_not_asked_raises_naming_the_id_field(client: Client,
     http.get(INSTRUMENTS, query={"ids": AAPL_ID}, json=page(msft()))
 
     with pytest.raises(UnexpectedResponseError, match=r": a result's id matches no value sent$"):
-        client._run(instruments_for_ids(client._state, [AAPL_ID]))
+        run_routine(client, instruments_for_ids(client._state, [AAPL_ID]))
 
 
 def test_a_failing_page_of_ids_raises(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"ids": AAPL_ID}, status=500, json={})
 
     with pytest.raises(RequestRefusedError):
-        client._run(instruments_for_ids(client._state, [AAPL_ID]))
+        run_routine(client, instruments_for_ids(client._state, [AAPL_ID]))

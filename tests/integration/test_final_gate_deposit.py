@@ -71,9 +71,9 @@ from tests.integration.final_gate.output import (
     Ending,
     GateAccount,
     Outcome,
+    Ran as Answered,
     Screen,
 )
-from tests.integration.final_gate.output import Ran as Answered
 from tests.integration.final_gate.run import (
     EVERY_STEP_SKIPPED,
     FAILED_EXIT,

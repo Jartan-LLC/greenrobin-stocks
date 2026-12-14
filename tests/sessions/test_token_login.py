@@ -8,7 +8,6 @@ synthetic (``support``).
 import inspect
 import os
 import stat
-import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
@@ -33,12 +32,11 @@ from tests.sessions.support import (
     PLANTED_REFRESH_TOKEN,
     GuardedClient,
 )
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
-posix_modes = pytest.mark.skipif(
-    sys.platform == "win32", reason="POSIX file modes: Windows has no 0600 to check"
-)
+posix_modes = posix_only("POSIX file modes: Windows has no 0600 to check")
 
 
 @pytest.fixture

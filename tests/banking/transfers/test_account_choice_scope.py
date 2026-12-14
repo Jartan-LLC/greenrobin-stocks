@@ -8,8 +8,7 @@ messages are package-private and none is a 3.4.16 name.
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import BankTransfer, Client
-from greenrobin_stocks import _banking as banking_slot
+from greenrobin_stocks import BankTransfer, Client, _banking as banking_slot
 from greenrobin_stocks._banking import _transfers
 from greenrobin_stocks._banking._transfers import routines
 from greenrobin_stocks._core import REMOVED_NAMES

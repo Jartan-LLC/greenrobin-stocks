@@ -86,7 +86,9 @@ class LoopbackServer:
                 sock, _ = self._listener.accept()
             except OSError:
                 return
-            threading.Thread(target=self._serve, args=(sock,), daemon=True).start()
+            threading.Thread(
+                target=self._serve, args=(sock,), name="loopback-serve", daemon=True
+            ).start()
 
     def _serve(self, sock: socket.socket) -> None:
         ws = WSConnection(ConnectionType.SERVER)
@@ -108,22 +110,27 @@ class LoopbackServer:
                     elif isinstance(event, CloseConnection) and peer is not None:
                         peer.close_code = event.code
                         peer.closed.set()
-                        # The client may have shut its socket down already.
-                        with contextlib.suppress(OSError):
-                            sock.sendall(ws.send(event.response()))
+                        _send(sock, ws.send(event.response()))
 
     def _upgrade(self, sock: socket.socket, ws: WSConnection, event: Request) -> Peer:
         self.upgrades += 1
         self.upgrade_seen.set()
         if not self.answer_upgrades.wait(LIMIT):
             raise AssertionError("a held upgrade was never answered")
-        sock.sendall(ws.send(AcceptConnection(subprotocol=event.subprotocols[0])))
+        _send(sock, ws.send(AcceptConnection(subprotocol=event.subprotocols[0])))
         peer = Peer()
         self.peers.append(peer)
         if self.handshake:
             for text in messages.HANDSHAKE:
-                sock.sendall(ws.send(TextMessage(data=text)))
+                _send(sock, ws.send(TextMessage(data=text)))
         return peer
+
+
+def _send(sock: socket.socket, data: bytes) -> None:
+    # The client may have gone away already, even while its upgrade was held: the
+    # connection's next recv then sees its end, and its thread returns.
+    with contextlib.suppress(OSError):
+        sock.sendall(data)
 
 
 SyncFallback = Callable[[httpx2.Request], httpx2.Response]

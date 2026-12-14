@@ -12,10 +12,8 @@ from tests.integration.scenarios.refresh_rotates import (
     REFRESH_TOKEN_A,
     SHARED_PLANTED,
     accept_check_and_answer_user,
-    token_answer,
-)
-from tests.integration.scenarios.refresh_rotates import (
     pytest_configure as pytest_configure,  # noqa: PLC0414 -- the plugin's hook, re-exported
+    token_answer,
 )
 
 ACCESS_TOKEN_C: Final = "acc-Gu1Ys"  # noqa: S105 -- synthetic

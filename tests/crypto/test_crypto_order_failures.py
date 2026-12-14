@@ -35,7 +35,6 @@ from tests.crypto.support import (
     PAGE_FAILURES,
     PAIRS_URL,
     PLACED_NOTE,
-    REMOVED,
     Branch,
     Failure,
     account,
@@ -53,6 +52,7 @@ from tests.crypto.support import (
 )
 from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
+from tests.support import REMOVED
 
 # The outcome an unreadable reply's message ends with: PLACED_NOTE's clause.
 PLACED_OUTCOME = (

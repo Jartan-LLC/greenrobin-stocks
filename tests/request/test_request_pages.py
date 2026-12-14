@@ -11,17 +11,14 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
-    ConnectionFailedError,
     RequestFailedError,
-    RequestRefusedError,
-    RequestTimeoutError,
     UnexpectedResponseError,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import JSONValue, paginate
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
-from tests.request.support import API, NUMMUS, REFUSAL, assert_unchained, run_built
+from tests.harness import HarnessRun, run_routine
+from tests.request.support import API, FAILURES, NUMMUS, assert_unchained, run_built
 
 pytestmark = pytest.mark.unit
 
@@ -38,7 +35,7 @@ def page(items: list[JSONValue], link: JSONValue) -> dict[str, JSONValue]:
 
 
 def read(client: Client, url: str = FIRST, **params: str) -> list[JSONValue]:
-    return client._run(paginate(client._state, url, params=params or None))
+    return run_routine(client, paginate(client._state, url, params=params or None))
 
 
 def unexpected(client: Client) -> UnexpectedResponseError:
@@ -81,14 +78,6 @@ def test_a_single_empty_page_gives_an_empty_list(client: Client, http: HttpMock)
 
 
 # A failed page raises its kind, naming that page, with no partial list
-
-
-FAILURES = [
-    pytest.param({"status": 500, "json": REFUSAL}, RequestRefusedError, id="refused"),
-    pytest.param({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError, id="timeout"),
-    pytest.param({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="connect"),
-    pytest.param({"body": "<html>synthetic</html>"}, UnexpectedResponseError, id="not-json"),
-]
 
 
 @pytest.mark.parametrize(("reply", "kind"), FAILURES)

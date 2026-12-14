@@ -1,7 +1,7 @@
 """Index spread legs named by id: checked against the chains the index lists.
 
 Through the spread methods on both clients, and the rule (``check_leg_underlyings``) run
-directly through ``client._run`` on both drivers: for one of the five index symbols, a leg by id
+directly through ``run_routine`` on both drivers: for one of the five index symbols, a leg by id
 is accepted when its option's ``chain_id`` is among the index record's ``tradable_chain_ids``,
 at the cost of one ``indexes/`` read sent only when an id leg exists; for every other symbol the
 chain-symbol rule holds, with no ``indexes/`` read.
@@ -25,6 +25,7 @@ from greenrobin_stocks._option_orders._spreads.legs import SpreadLeg
 from greenrobin_stocks._option_orders._spreads.underlying import check_leg_underlyings
 from greenrobin_stocks._options import FoundOption
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.option_orders.index.payloads import (
     AAPL_CALL,
     AAPL_CHAIN,
@@ -225,7 +226,7 @@ def underlyings(client: Client, symbol: str, id_legs: list[tuple[int, FoundOptio
     """Run the rule on legs by id, each at its position with its found option."""
     legs = [SpreadLeg(index, IdTarget(found.id), "open", "buy", 1) for index, found in id_legs]
     options = [found for _, found in id_legs]
-    return client._run(check_leg_underlyings(client._state, symbol, legs, options))
+    return run_routine(client, check_leg_underlyings(client._state, symbol, legs, options))
 
 
 def check(client: Client, symbol: str, id_legs: list[tuple[int, FoundOption]]) -> None:

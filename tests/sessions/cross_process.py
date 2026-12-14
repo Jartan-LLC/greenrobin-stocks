@@ -43,7 +43,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._core import ClientState, Routine, SystemClock
+from greenrobin_stocks._core import ClientState, Routine, SystemClock, run_sync
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._sessions import locking, refresh, renewal, store, wire
 from greenrobin_stocks._sessions.record import SessionRecord
@@ -495,7 +495,7 @@ def hold_lock(session_file: Path, held: Event) -> None:
     """
     client = build_client(Client, handler=sends_nothing, logged_in=False)
     client._state.set_clock(SystemClock())
-    client._run(locking.locked(session_file))
+    run_sync(client._state, locking.locked(session_file))
     held.set()
     time.sleep(WAIT_SECONDS)
 

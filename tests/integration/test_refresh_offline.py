@@ -20,12 +20,11 @@ from greenrobin_stocks._sessions import codec, wire
 from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.state import LoginKind
 from tests.conftest import HttpMock
-from tests.integration import test_live
 from tests.integration.live_login import SETUP_MESSAGE
 from tests.integration.live_run import STOP_RETURNCODE
+from tests.integration.live_support import live_docstring, pair_rotated
 from tests.integration.offline import OfflineRun, planted_record, run_offline
 from tests.integration.scenarios import refresh_refused, refresh_rotates, refresh_unchanged
-from tests.integration.test_live import pair_rotated
 
 pytestmark = pytest.mark.unit
 
@@ -71,7 +70,7 @@ def test_pair_not_rotated(after: SessionRecord, saved: SessionRecord | None) -> 
 
 
 def test_the_entry_docstring_names_the_refresh_case_and_its_selection() -> None:
-    doc = test_live.__doc__ or ""
+    doc = live_docstring()
 
     assert "make test-integration ARGS='tests/integration/test_live.py::test_refresh'" in doc
 

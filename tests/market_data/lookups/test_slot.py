@@ -18,8 +18,7 @@ from greenrobin_stocks._core import (
 )
 from greenrobin_stocks._market_data import _company, _lookups, _markets, _shared
 from greenrobin_stocks._request import errors
-from tests.client.test_core_imports import imported, within
-from tests.client.test_seam import is_slot_import_forbidden
+from tests.client.imports_support import imported, is_slot_import_forbidden, within
 
 pytestmark = pytest.mark.unit
 

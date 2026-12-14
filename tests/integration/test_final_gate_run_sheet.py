@@ -13,7 +13,6 @@ import re
 import sys
 from collections.abc import Mapping
 from http import HTTPStatus
-from pathlib import Path
 from typing import Final
 
 import pytest
@@ -120,11 +119,10 @@ from tests.integration.final_gate.steps import (
 )
 from tests.integration.final_gate.transfer_day import INTERNAL_TRANSFERS_A_DAY
 from tests.integration.report import NO_STATUS
+from tests.integration.run_sheet_support import STEPS_HEADING, read_run_sheet, section
 
 pytestmark = pytest.mark.unit
 
-RUN_SHEET = Path(__file__).with_name("final_gate_run_sheet.md")
-STEPS_HEADING = "## Steps"
 CRYPTO_GATES_HEADING = "## The crypto gates"
 ITEM_PREFIX = "- "
 NAME_END = " — "
@@ -515,21 +513,6 @@ INLINE_OUTCOMES: Final[Mapping[tuple[Step, str], str]] = {
 """Items whose outcome words a runner composes inline, keyed by step and item as the run sheet
 writes it, each naming the tool function that composes them (``module.Class.function`` under
 ``final_gate``). An exempt item reworded, removed, or now accounted for by fragments is stale."""
-
-
-def read_run_sheet() -> str:
-    return RUN_SHEET.read_text(encoding="utf-8")
-
-
-def section(text: str, heading: str) -> list[str]:
-    """The lines under ``heading``, up to the next ``##`` heading or the end of the file."""
-    lines = text.splitlines()
-    start = lines.index(heading) + 1
-    end = next(
-        (index for index in range(start, len(lines)) if lines[index].startswith("## ")),
-        len(lines),
-    )
-    return lines[start:end]
 
 
 def step_items(text: str) -> list[tuple[str, list[str]]]:

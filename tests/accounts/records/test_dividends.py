@@ -2,7 +2,7 @@
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent: the account listing, then one filtered read per account. ``read_dividends_of``
-runs through each client's ``_run``, so both drivers run it.
+runs through the harness's ``run_routine``, so both drivers run it.
 """
 
 import datetime
@@ -25,13 +25,10 @@ from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._accounts._selection import AccountsAsked
 from greenrobin_stocks._models.base import build
 from tests.accounts.records.support import (
-    ABSENT,
     ACCOUNTS,
     DIVIDENDS,
     DIVIDENDS_PAGE_2,
     FIRST,
-    LETTERED,
-    LETTERED_LOWER,
     LISTING_REQUEST,
     NUMBERS,
     SECOND,
@@ -42,7 +39,6 @@ from tests.accounts.records.support import (
     answer_pages,
     dividends,
     dividends_request,
-    edited,
     four_state_dividends,
     lettered,
     marked,
@@ -51,6 +47,8 @@ from tests.accounts.records.support import (
     two_account_dividends,
 )
 from tests.conftest import HttpMock
+from tests.harness import run_routine
+from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -190,7 +188,7 @@ def test_nothing_counted_totals_a_decimal_zero(
 
 
 @pytest.mark.parametrize("state", ["paid", "reinvested"])
-@pytest.mark.parametrize("amount", [ABSENT, None, ""], ids=["absent", "null", "empty"])
+@pytest.mark.parametrize("amount", [REMOVED, None, ""], ids=["absent", "null", "empty"])
 def test_a_counted_dividend_with_no_amount_raises_naming_it(
     client: Client, http: HttpMock, state: str, amount: object
 ):
@@ -204,7 +202,7 @@ def test_a_counted_dividend_with_no_amount_raises_naming_it(
 
 def test_a_pending_dividend_with_no_amount_is_not_read(client: Client, http: HttpMock):
     first, second, _ = dividends()
-    answer_default(http, [first, edited(second, state="pending", amount=ABSENT)])
+    answer_default(http, [first, edited(second, state="pending", amount=REMOVED)])
 
     assert client.get_total_dividends() == Decimal("0.05")
 
@@ -369,7 +367,7 @@ def test_the_asked_accounts_unreadable_dividend_raises_naming_the_field(  # noqa
 @pytest.mark.parametrize(
     ("account", "expected"),
     [
-        pytest.param(ABSENT, "Dividend.account: expected an account URL", id="absent"),
+        pytest.param(REMOVED, "Dividend.account: expected an account URL", id="absent"),
         pytest.param(None, "Dividend.account: expected an account URL", id="null"),
         pytest.param("", "Dividend.account: expected an account URL", id="empty"),
         pytest.param(
@@ -615,7 +613,7 @@ def test_read_dividends_of_reads_each_account_asked_filtered_in_order(
     answer_pages(http, DIVIDENDS, [first], [second], account_numbers=FIRST)
     asked = AccountsAsked(asked=(SECOND, FIRST), listed=())
 
-    result = client._run(_records.read_dividends_of(client._state, asked))
+    result = run_routine(client, _records.read_dividends_of(client._state, asked))
 
     assert [dividend.id for dividend in result] == [third["id"], first["id"], second["id"]]
     assert sent(http) == [dividends_request(SECOND), dividends_request(FIRST), DIVIDENDS_PAGE_2]
@@ -635,10 +633,10 @@ def test_read_dividends_of_matches_another_letter_case_only_against_a_listing(
     run = _records.read_dividends_of(client._state, asked)
 
     if kept:
-        assert [dividend.raw for dividend in client._run(run)] == [entry]
+        assert [dividend.raw for dividend in run_routine(client, run)] == [entry]
     else:
         with pytest.raises(UnexpectedResponseError, match="a dividend is of an account"):
-            client._run(run)
+            run_routine(client, run)
 
 
 def test_read_dividends_of_raises_on_a_failed_page_with_no_list(client: Client, http: HttpMock):
@@ -651,4 +649,4 @@ def test_read_dividends_of_raises_on_a_failed_page_with_no_list(client: Client, 
     asked = AccountsAsked(asked=(FIRST,), listed=())
 
     with pytest.raises(RequestRefusedError):
-        client._run(_records.read_dividends_of(client._state, asked))
+        run_routine(client, _records.read_dividends_of(client._state, asked))

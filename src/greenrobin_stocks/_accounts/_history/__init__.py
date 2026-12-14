@@ -10,21 +10,15 @@ which imports this package. No other package imports from it.
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 
-from greenrobin_stocks._accounts._history.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._accounts._history.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._accounts._history.methods import (
+    AsyncMethods as AsyncMethods,
+    SyncMethods as SyncMethods,
+)
 from greenrobin_stocks._accounts._history.models import (
     PortfolioHistoricalAmount as PortfolioHistoricalAmount,
-)
-from greenrobin_stocks._accounts._history.models import (
     PortfolioHistoricalPoint as PortfolioHistoricalPoint,
-)
-from greenrobin_stocks._accounts._history.models import (
     PortfolioHistoricalSeries as PortfolioHistoricalSeries,
-)
-from greenrobin_stocks._accounts._history.models import (
     PortfolioHistoricalSpan as PortfolioHistoricalSpan,
-)
-from greenrobin_stocks._accounts._history.models import (
     PortfolioHistoricalSpanSet as PortfolioHistoricalSpanSet,
 )
 

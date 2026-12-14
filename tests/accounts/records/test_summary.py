@@ -21,8 +21,6 @@ from tests.accounts.records.support import (
     ACCOUNTS,
     DIVIDENDS,
     FIRST,
-    LETTERED,
-    LETTERED_LOWER,
     LISTING_QUERY,
     LISTING_REQUEST,
     PORTFOLIOS,
@@ -34,7 +32,6 @@ from tests.accounts.records.support import (
     answer_pages,
     default_last,
     dividends_request,
-    edited,
     get,
     lettered,
     marked,
@@ -43,6 +40,7 @@ from tests.accounts.records.support import (
     two_account_dividends,
 )
 from tests.conftest import HttpMock
+from tests.support import LETTERED, LETTERED_LOWER, edited
 
 pytestmark = pytest.mark.unit
 

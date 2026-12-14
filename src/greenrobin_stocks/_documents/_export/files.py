@@ -21,7 +21,8 @@ from time import localtime
 from greenrobin_stocks._core.files import replace_whole
 from greenrobin_stocks._documents._paths import check_file_end, check_inside
 
-# 3.4.16's month names under the default C locale; strftime's %b follows the process's locale.
+# 3.4.16's month names under the default C locale, so a default file name matches a 3.x one;
+# strftime's %b follows the process's locale.
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _EXISTING_FILE = os.O_WRONLY | (os.O_BINARY if sys.platform == "win32" else 0)
 

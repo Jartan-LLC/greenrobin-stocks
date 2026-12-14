@@ -1,6 +1,6 @@
 """The batched market-data routine, on both drivers.
 
-The routine runs through the harness client's ``_run``, so each case runs on the sync and
+The routine runs through the harness's ``run_routine``, so each case runs on the sync and
 the async driver, and asserts every market-data request it sends.
 """
 
@@ -21,6 +21,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._options._quotes import MARKET_DATA_BATCH, quotes_for_options
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.options.quotes.fixtures import (
     answer_market_data,
     assert_no_option_record_read,
@@ -37,7 +38,7 @@ pytestmark = pytest.mark.unit
 
 
 def read_or_none(client: Client, option_ids: list[str]) -> list[OptionQuote | None]:
-    return client._run(quotes_for_options(client._state, option_ids))
+    return run_routine(client, quotes_for_options(client._state, option_ids))
 
 
 def read(client: Client, option_ids: list[str]) -> list[OptionQuote]:
