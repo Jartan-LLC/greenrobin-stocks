@@ -173,7 +173,7 @@ def test_a_failed_record_read_raises_the_request_paths_exception(
 ):
     answer(http, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         chain_ids(client, "SPX")
 
     assert type(raised.value) is error

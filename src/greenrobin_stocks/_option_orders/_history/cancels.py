@@ -14,7 +14,6 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from greenrobin_stocks._accounts import (
     AccountsAsked,
-    check_order_id,
     checked_account_numbers,
     read_accounts_asked,
 )
@@ -35,6 +34,7 @@ from greenrobin_stocks._orders.cancel_all import (
     run,
     sort_open_orders,
 )
+from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import (
     CANCEL_OUTCOME,

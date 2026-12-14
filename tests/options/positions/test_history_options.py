@@ -6,11 +6,11 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, RequestRefusedError
+from greenrobin_stocks._market_data import INTERVALS
 from greenrobin_stocks._options._positions.history import (
     _ACCEPTED,
     _DEFAULTS,
     BOUNDS,
-    INTERVALS,
     SPANS,
     OptionHistoricalsKeywords,
     check_history_options,

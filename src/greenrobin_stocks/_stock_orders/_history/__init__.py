@@ -2,8 +2,7 @@
 
 This sub-package holds the history methods of ``SyncMethods`` and ``AsyncMethods``, the
 ``StockOrder`` model and its nested models, and the vocabulary every stock-order sub-package
-shares, re-imported below. Of that vocabulary, ``check_order_id`` is the order areas' shared
-id check (``_orders.ids``), re-imported, so every area refuses an order id by one rule.
+shares, re-imported below.
 
 ``_cancels``, ``_placement`` and ``_tax_lots`` import the vocabulary from here;
 ``greenrobin_stocks._stock_orders`` re-imports ``ORDERS_URL`` and ``list_order_items``: a slot
@@ -11,10 +10,8 @@ that needs one imports it from there.
 Only the classes in ``__all__`` are exported from the package.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
-from greenrobin_stocks._orders.ids import check_order_id as check_order_id
 from greenrobin_stocks._stock_orders._history.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._stock_orders._history.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._stock_orders._history.models import StockOrder as StockOrder
@@ -49,5 +46,4 @@ from greenrobin_stocks._stock_orders._history.vocabulary import (
 
 __all__: list[str] = ["StockOrder", "StockOrderExecution", "StockOrderNotional"]
 
-# Added to both clients' docstrings, through the slot.
 CLIENT_DOC = ""

@@ -23,7 +23,7 @@ from greenrobin_stocks._market_data._company import (
     fundamentals_for_symbols,
 )
 from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
-from greenrobin_stocks._market_data._lookups import InstrumentRef
+from greenrobin_stocks._market_data._shared import InstrumentRef
 from tests.conftest import HttpMock
 from tests.market_data.company.fixtures import (
     AAPL_ID,

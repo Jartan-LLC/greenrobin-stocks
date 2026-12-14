@@ -20,7 +20,6 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks._option_orders._placement import ticks
 from greenrobin_stocks._orders import increments
 from greenrobin_stocks._orders.increments import (
     exact_context,
@@ -29,7 +28,6 @@ from greenrobin_stocks._orders.increments import (
     places,
     sized_context,
 )
-from greenrobin_stocks._stock_orders._placement import increments as stock_increments
 
 pytestmark = pytest.mark.unit
 
@@ -219,11 +217,3 @@ def test_no_area_imports_another_areas_increments(area: str) -> None:
     )
 
     assert refused == []
-
-
-def test_the_areas_call_the_shared_functions() -> None:
-    assert ticks.is_multiple is increments.is_multiple
-    assert ticks.places is increments.places
-    assert stock_increments.places is increments.places
-    assert stock_increments.exact_context is increments.exact_context
-    assert stock_increments.finite_exponent is increments.finite_exponent

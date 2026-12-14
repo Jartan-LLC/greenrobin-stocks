@@ -40,7 +40,6 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._core import set_clock, set_logged_in
 
 if TYPE_CHECKING:
     from tests.conftest import HttpMock
@@ -359,9 +358,9 @@ def build_client(
         )
     state = client._state
     if logged_in:
-        set_logged_in(state, True)
+        state.set_logged_in(True)
         state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
-    set_clock(state, clock or FakeClock())
+    state.set_clock(clock or FakeClock())
     return client
 
 

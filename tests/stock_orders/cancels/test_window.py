@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._core import set_clock
 from greenrobin_stocks._stock_orders._cancels.window import window_start
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun
@@ -154,7 +153,7 @@ def test_the_open_orders_read_sends_the_bound_from_the_default_clock(
 def test_the_bound_follows_the_clients_clock(
     client: Client, http: HttpMock, harness_run: HarnessRun
 ):
-    set_clock(harness_run.client._state, FakeClock(1_750_000_000.5))
+    harness_run.client._state.set_clock(FakeClock(1_750_000_000.5))
     query = {"account_numbers": ACCOUNT, "updated_at[gte]": "2024-06-15T03:06:40Z"}
     answer_listing(http)
     http.get(ORDERS_URL, query=query, json=page())

@@ -29,16 +29,16 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import ClassVar, Final, Generic, Literal, TypeVar, cast
 
+from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._market_data import normalize_symbol
-from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._orders import choices
+from greenrobin_stocks._orders.choices import check_choice
+from greenrobin_stocks._orders.increments import places
 from greenrobin_stocks._stock_orders._placement.increments import (
     BELOW_ONE_PLACES,
     QUANTITY_PLACES,
     band_places,
     on_band,
     on_tick,
-    places,
 )
 
 Side = Literal["buy", "sell"]
@@ -52,9 +52,6 @@ SIDES: Final[tuple[Side, ...]] = ("buy", "sell")
 TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd")
 SESSIONS: Final[tuple[Session, ...]] = ("regular_hours", "extended_hours", "all_day_hours")
 TRAIL_TYPES: Final[tuple[TrailType, ...]] = ("amount", "percentage")
-
-check_choice = choices.check_choice
-"""The choice check every order area shares, bound here as one of this stage's names."""
 
 _KIND_WORDS: Final[dict[OrderKind, str]] = {
     "market": "market",

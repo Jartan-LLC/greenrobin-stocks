@@ -12,15 +12,13 @@ below :data:`SPREAD_TICK_CUTOFF` is checked on the coarsest tick its legs give a
 (:func:`check_spread_tick`); at or above it nothing more is checked, since which tick Robinhood
 holds such a net price to is unconfirmed.
 
-``places`` and ``is_multiple`` are the order areas' shared ``_orders.increments``
-functions, so the exactness rules live in one place: each remainder runs in a decimal
+``is_multiple`` is the order areas' shared ``_orders.increments`` function, so the
+exactness rules live in one place: each remainder runs in a decimal
 context of its own, sized from its operands and trapping ``Inexact``, and the caller's
 precision, rounding, traps and flags are neither read nor changed. Each argument is a finite ``Decimal``: the
 price is the one ``checks.check_price`` returned and the ticks come from the option model,
 which reads only finite numbers. A comparison of two finite values reads no context.
 
->>> places(Decimal("0.350")), places(Decimal("2.0")), places(Decimal("1E+3"))
-(2, 0, 0)
 >>> is_multiple(Decimal("1.60"), Decimal("0.05"))
 True
 """
@@ -29,17 +27,15 @@ from collections.abc import Iterable
 from decimal import Decimal
 from typing import Final
 
-from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._options import OptionTickSchedule
-from greenrobin_stocks._orders.increments import is_multiple, places
+from greenrobin_stocks._orders.increments import is_multiple
 
 __all__ = [
     "SPREAD_TICK_CUTOFF",
     "band_tick",
     "check_spread_tick",
     "check_tick",
-    "is_multiple",
-    "places",
 ]
 
 SPREAD_TICK_CUTOFF: Final = Decimal("3.00")

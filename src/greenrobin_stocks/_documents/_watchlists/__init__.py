@@ -10,8 +10,7 @@ deletion. Each module imports the shared routines from ``lists.py``, not from th
 root imports those modules while it initialises.
 """
 
-# The exported names are bound with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from collections.abc import Iterable
 

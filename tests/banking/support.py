@@ -28,7 +28,7 @@ def assert_refused_quietly(
 ) -> None:
     """A refusal sent nothing and logged nothing; one of the area's own chains nothing.
 
-    The numeric-input rule's errors (``own=False``) come from ``_models.numeric_input``,
+    The numeric-input rule's errors (``own=False``) come from ``_inputs.numeric_input``,
     which keeps the decimal module's signal as context and suppresses it from the traceback.
     """
     assert http.calls == []

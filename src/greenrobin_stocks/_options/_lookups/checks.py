@@ -10,8 +10,8 @@ import datetime
 from dataclasses import dataclass
 from decimal import Decimal
 
-from greenrobin_stocks._models.numeric_input import check_number
-from greenrobin_stocks._models.time_input import check_day
+from greenrobin_stocks._inputs.numeric_input import check_number
+from greenrobin_stocks._inputs.time_input import check_day
 
 _OPTION_TYPES = ("call", "put")
 

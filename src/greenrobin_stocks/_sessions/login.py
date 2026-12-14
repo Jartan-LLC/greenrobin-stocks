@@ -60,7 +60,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final
 
-from greenrobin_stocks._core import ClientState, Routine, blocking, lock, set_logged_in, wait
+from greenrobin_stocks._core import ClientState, Routine, blocking, lock, wait
 from greenrobin_stocks._request import (
     NO_SESSION_HOOK,
     JSONValue,
@@ -81,7 +81,6 @@ from greenrobin_stocks._sessions.state import (
     OutcomeKind,
     Session,
     SessionState,
-    make_current,
     require_may_use,
     require_no_other_username,
 )
@@ -147,8 +146,8 @@ def new_device_token() -> str:
 def end_login(state: ClientState) -> None:
     """End the client's current login: the no-op hook, logged out, no authorization or session."""
     install_session_hook(state, NO_SESSION_HOOK)
-    set_logged_in(state, False)
-    make_current(state, None)
+    state.set_logged_in(False)
+    state.get(SessionState).make_current(state, None)
 
 
 def login_state(state: ClientState) -> LoginState:
@@ -229,7 +228,7 @@ def _stored_login(
 ) -> Routine[None]:
     """Log in from a stored record with an access token, once one read accepts that token."""
     session_file = state.get(SessionState).settings.session_file
-    make_current(state, Session.from_file(record, session_file))
+    state.get(SessionState).make_current(state, Session.from_file(record, session_file))
     accepted = yield from _check(state)
     if not accepted:
         yield from _refused(state, options, record)
@@ -259,7 +258,7 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     """
     settings = state.get(SessionState).settings
     stored = replace(record, scope=settings.scope, expires_in=settings.expires_in)
-    make_current(state, Session.from_file(stored, settings.session_file))
+    state.get(SessionState).make_current(state, Session.from_file(stored, settings.session_file))
     try:
         outcome = yield from renewal.renew(state, stored, renewal.Trigger.LOGIN)
     except FullLoginRequiredError:
@@ -511,13 +510,13 @@ def _commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routi
             session = session.saved()
         else:
             logger.warning(SAVE_FAILED, session_file, reason)
-    make_current(state, session)
+    state.get(SessionState).make_current(state, session)
     _log_in(state)
 
 
 def _log_in(state: ClientState) -> None:
     """Log the client in with its current session: the login flag, then the session hook."""
-    set_logged_in(state, True)
+    state.set_logged_in(True)
     install_session_hook(state, SessionHookImpl())
 
 

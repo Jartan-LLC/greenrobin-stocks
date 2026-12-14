@@ -6,8 +6,7 @@ the construction setter and the conversion exception from here, whichever module
 ``_models.model``, where it is defined.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export; PLC0414 would remove the alias.
+# Re-exported in the form greenrobin_stocks._core.seam describes; PLC0414 would remove the alias.
 # ruff: noqa: PLC0414
 
 from greenrobin_stocks._models.errors import UnreadableFieldError as UnreadableFieldError

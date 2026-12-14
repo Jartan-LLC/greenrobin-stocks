@@ -25,9 +25,10 @@ from greenrobin_stocks import (
     LoginState,
     RetryLaterError,
 )
-from greenrobin_stocks._sessions import store, wire
+from greenrobin_stocks._sessions import codec, wire
+from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.renewal import renew
-from greenrobin_stocks._sessions.state import SessionRecord, SessionState, Trigger
+from greenrobin_stocks._sessions.state import SessionState, Trigger
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun, build_client
 from tests.sessions import renewal_support, support
@@ -114,7 +115,7 @@ def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
 
 
 def saved(session_file: Path) -> SessionRecord:
-    record = store.decode(session_file.read_bytes())
+    record = codec.decode(session_file.read_bytes())
     assert record is not None
     return record
 

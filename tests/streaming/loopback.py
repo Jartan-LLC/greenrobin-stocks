@@ -33,7 +33,6 @@ from wsproto import ConnectionType, WSConnection
 from wsproto.events import AcceptConnection, CloseConnection, Request, TextMessage
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._core import set_logged_in
 from greenrobin_stocks._streaming import protocol
 from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.streaming import messages
@@ -180,7 +179,7 @@ def answer_reads(request: httpx2.Request) -> httpx2.Response:
 def logged_in(client: Client | AsyncClient) -> None:
     """Mark ``client`` logged in, with the harness's synthetic ``Authorization`` header."""
     state = client._state
-    set_logged_in(state, True)
+    state.set_logged_in(True)
     state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
 
 

@@ -33,7 +33,6 @@ from greenrobin_stocks._core import (
     Routine,
     new_async_state,
     new_sync_state,
-    set_logged_in,
 )
 from greenrobin_stocks._request import RequestSettings, install_session_hook
 from greenrobin_stocks._request.useragent import USER_AGENT
@@ -438,7 +437,7 @@ def test_a_failed_lookup_passes_its_exception_through_and_opens_nothing(
 
 
 def test_a_client_not_logged_in_raises_and_sends_nothing(subscriber: Subscriber):
-    set_logged_in(subscriber.state, False)
+    subscriber.state.set_logged_in(False)
 
     with pytest.raises(LoginRequiredError, match="stream_quotes can only be called when logged in"):
         subscriber.subscribe()

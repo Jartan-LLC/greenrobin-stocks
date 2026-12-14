@@ -1,18 +1,8 @@
 """The documents package: documents, watchlists and CSV export.
 
-This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition
-(``_clients.py``) and the package root read the same way in each slot:
-
-- ``SyncMethods``: ``Client``'s methods from this slot.
-- ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
-  parameters of its ``SyncMethods`` twin.
-- ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
-  exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state, to set up this slot's part.
-- ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
-
-``greenrobin_stocks._core.seam`` states the rules each name follows.
+This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
+fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
 
 The slot is composed from sub-packages, each with its own mixins and ``__all__``:
 ``_account_documents`` (the document list and downloads), ``_watchlists`` (watchlist reads
@@ -35,9 +25,6 @@ from greenrobin_stocks._core import (
     check_members,
 )
 from greenrobin_stocks._documents import _account_documents, _export, _watchlists
-
-# Each sub-package's exports, through these star imports (F403) and the merges below:
-# static forms a type checker reads.
 from greenrobin_stocks._documents._account_documents import *  # noqa: F403
 from greenrobin_stocks._documents._export import *  # noqa: F403
 from greenrobin_stocks._documents._watchlists import *  # noqa: F403
@@ -47,7 +34,6 @@ __all__ += _account_documents.__all__
 __all__ += _watchlists.__all__
 __all__ += _export.__all__
 
-# Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
 
 

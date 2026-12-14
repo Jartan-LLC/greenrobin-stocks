@@ -15,9 +15,9 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._core import set_clock
-from greenrobin_stocks._sessions import store, wire
-from greenrobin_stocks._sessions.state import SessionRecord, SessionState
+from greenrobin_stocks._sessions import codec, wire
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock, posts
 from tests.harness import FakeClock
 from tests.integration import setup_session
@@ -75,7 +75,7 @@ class MockClients:
         )
         self._opened.append(http_client)
         client = Client(session_path=path, http_client=http_client)
-        set_clock(client._state, FakeClock())
+        client._state.set_clock(FakeClock())
         return client
 
     def close(self) -> None:
@@ -122,9 +122,9 @@ def warnings_text(caplog: pytest.LogCaptureFixture) -> str:
 @pytest.mark.parametrize(
     "stored",
     [
-        pytest.param(store.encode(stored_record(refresh_token=None)), id="access-only"),
+        pytest.param(codec.encode(stored_record(refresh_token=None)), id="access-only"),
         pytest.param(
-            store.encode(stored_record(refresh_token=OLD_REFRESH_TOKEN, device_token=None)),
+            codec.encode(stored_record(refresh_token=OLD_REFRESH_TOKEN, device_token=None)),
             id="no-device",
         ),
         pytest.param(None, id="absent"),
@@ -154,7 +154,7 @@ def test_setup_replaces_the_session_with_a_full_login(
     assert len(http.calls) == 1
     body = posts(http)[0][2]
     assert (body["username"], body["password"]) == (PLANTED_USERNAME, PLANTED_PASSWORD)
-    new = store.decode(session_file.read_bytes())
+    new = codec.decode(session_file.read_bytes())
     assert new is not None
     assert (new.access_token, new.refresh_token) == (PLANTED_ACCESS_TOKEN, PLANTED_REFRESH_TOKEN)
     assert new.device_token
@@ -182,7 +182,7 @@ def test_a_failed_login_leaves_the_session_file_as_it_was(
     caplog: pytest.LogCaptureFixture,
     existing: bool,
 ) -> None:
-    before = store.encode(stored_record(refresh_token=None))
+    before = codec.encode(stored_record(refresh_token=None))
     if existing:
         session_file.parent.mkdir(parents=True)
         session_file.write_bytes(before)

@@ -6,8 +6,7 @@ it, and ``errors`` the exception, which ``__all__`` lists. At import, a member d
 the core base, or a class two modules export, fails naming it.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, check_exports, check_members
 from greenrobin_stocks._futures._orders import errors, futures_methods
@@ -18,7 +17,6 @@ from greenrobin_stocks._futures._orders.errors import (
 __all__: list[str] = []
 __all__ += errors.__all__
 
-# Added to both clients' docstrings, through the slot.
 CLIENT_DOC = ""
 
 

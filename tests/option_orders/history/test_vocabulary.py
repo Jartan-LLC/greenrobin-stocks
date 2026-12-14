@@ -14,7 +14,6 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._accounts import check_order_id
 from greenrobin_stocks._option_orders import (
     OPTION_ORDERS_URL,
     build_option_order,
@@ -27,6 +26,7 @@ from greenrobin_stocks._option_orders._history.cancels import (
     list_open_option_orders,
 )
 from greenrobin_stocks._orders.cancel_all import CancelAllProgress
+from greenrobin_stocks._orders.ids import check_order_id
 from tests.conftest import HttpMock
 from tests.option_orders.history import fixtures
 from tests.option_orders.history.fixtures import (

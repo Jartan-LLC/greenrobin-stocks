@@ -17,7 +17,6 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, InternalTransfer
-from greenrobin_stocks._core import set_logged_in
 from tests.banking.transfers.listing import LISTING_QUERY, LISTING_URL
 from tests.conftest import API, HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION
@@ -281,7 +280,7 @@ def cancel_when_sent(pending: str) -> tuple[asyncio.CancelledError, list[httpx2.
 
         http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
         client = AsyncClient(http_client=http)
-        set_logged_in(client._state, True)
+        client._state.set_logged_in(True)
         client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
         method: Any = client.transfer_funds_between_accounts
         try:

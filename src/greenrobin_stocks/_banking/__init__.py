@@ -1,18 +1,8 @@
 """The banking package: linked bank accounts, transfers and the account's activity reads.
 
-The banking area adds to ``Client``, ``AsyncClient`` and the package exports from this
-package only. It fills the five names every slot has, which the composition
-(``_clients.py``) and the package root read the same way in each slot:
-
-- ``SyncMethods``: ``Client``'s methods from this slot.
-- ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
-  parameters of its ``SyncMethods`` twin.
-- ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
-  exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state, to set up this slot's part.
-- ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
-
-``greenrobin_stocks._core.seam`` states the rules each name follows.
+The banking area adds to ``Client``, ``AsyncClient`` and the package exports from this package
+only. It fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
 
 The slot is composed from sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``, around the shared records of ``_bank_records``: ``_transfers`` (deposits,
@@ -38,9 +28,6 @@ from greenrobin_stocks._banking import (
     _internal_transfers,
     _transfers,
 )
-
-# Each part's exports, through these star imports (F403) and the merges below: static forms
-# a type checker reads.
 from greenrobin_stocks._banking._activity import *  # noqa: F403
 from greenrobin_stocks._banking._bank_reads import *  # noqa: F403
 from greenrobin_stocks._banking._bank_records import *  # noqa: F403
@@ -61,7 +48,6 @@ __all__ += _internal_transfers.__all__
 __all__ += _bank_reads.__all__
 __all__ += _activity.__all__
 
-# Added to both clients' docstrings, in slot order.
 CLIENT_DOC = "\n\n".join(
     doc
     for doc in (

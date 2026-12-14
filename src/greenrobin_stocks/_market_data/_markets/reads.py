@@ -6,6 +6,7 @@ catches one.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._inputs.time_input import check_day, day_text
 from greenrobin_stocks._market_data._markets.arguments import (
     checked_direction,
     checked_market,
@@ -15,7 +16,6 @@ from greenrobin_stocks._market_data._markets.errors import UnknownMarketError
 from greenrobin_stocks._market_data._markets.models import Market, MarketHours, Mover
 from greenrobin_stocks._market_data._markets.urls import MARKETS, MOVERS, market_hours_url
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._models.time_input import check_day, day_text
 from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,

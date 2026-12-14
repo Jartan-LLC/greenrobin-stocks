@@ -19,7 +19,7 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._core import ClientState, Routine, set_clock
+from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import install_session_hook, request
 from greenrobin_stocks._request.settings import MAX_RETRIES
 from greenrobin_stocks._request.values import Method
@@ -268,7 +268,7 @@ def test_a_retried_get_gets_an_info_record_before_the_wait(
     caplog: pytest.LogCaptureFixture, client: Client, harness_run: HarnessRun, http: HttpMock
 ):
     clock = OrderClock(caplog, harness_run.clock.now())
-    set_clock(harness_run.client._state, clock)
+    harness_run.client._state.set_clock(clock)
     http.get(URL, status=429, headers={"Retry-After": "2"}, json=REFUSAL)
     http.get(URL, json=DATA)
 

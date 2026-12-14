@@ -13,6 +13,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from greenrobin_stocks._accounts import Account
+from greenrobin_stocks._inputs.numeric_input import check_number
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -22,7 +23,6 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
-from greenrobin_stocks._models.numeric_input import check_number
 from greenrobin_stocks._request import JSONValue
 
 __all__ = ["BankAccount", "BankTransfer"]

@@ -19,7 +19,6 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.orders import (
     ORDERS_URL,
-    check_order_id,
     order_cancel_url,
     order_of_reply,
     order_url,
@@ -32,7 +31,7 @@ from greenrobin_stocks._orders.cancel_all import (
     run,
     sort_open_orders,
 )
-from greenrobin_stocks._orders.ids import is_order_id
+from greenrobin_stocks._orders.ids import check_order_id, is_order_id
 from greenrobin_stocks._orders.reads import order_of_read
 from greenrobin_stocks._request import JSONValue, paginate
 from greenrobin_stocks._request.entries import CANCEL_OUTCOME, exchange

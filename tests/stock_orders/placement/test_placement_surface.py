@@ -355,7 +355,7 @@ def test_no_module_level_name_is_a_removed_3_4_16_name(path: Path):
 ALLOWED_PACKAGES = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
-    "greenrobin_stocks._models.numeric_input",
+    "greenrobin_stocks._inputs.numeric_input",
     # UnreadableFieldError, which the pipeline's account-URL guard raises.
     "greenrobin_stocks._models.base",
     "greenrobin_stocks._market_data",

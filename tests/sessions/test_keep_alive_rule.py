@@ -107,10 +107,10 @@ def test_a_record_without_a_refresh_or_device_token_is_never_due(
     assert not keep_alive_due(record, AGE, ISSUED_AT + 10**9)
 
 
-# The rule imports only the stdlib and the slot's state module
+# The rule imports only the stdlib and the slot's record module
 
 
-def test_keepalive_py_imports_only_the_stdlib_and_the_state_module() -> None:
+def test_keepalive_py_imports_only_the_stdlib_and_the_record_module() -> None:
     tree = ast.parse(Path(keepalive_module.__file__).read_text(encoding="utf-8"))
     imported = {
         node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module
@@ -123,5 +123,5 @@ def test_keepalive_py_imports_only_the_stdlib_and_the_state_module() -> None:
 
     package = {module for module in imported if module.split(".")[0] == "greenrobin_stocks"}
     stdlib = imported - package
-    assert package == {"greenrobin_stocks._sessions.state"}
+    assert package == {"greenrobin_stocks._sessions.record"}
     assert {module.split(".")[0] for module in stdlib} <= sys.stdlib_module_names

@@ -11,8 +11,7 @@ is set in the ``greenrobin_stocks._options`` docstring. Only the classes in ``__
 exported from the package.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._options._lookups.by_id import option_for_id as option_for_id
 from greenrobin_stocks._options._lookups.by_id import (

@@ -169,7 +169,7 @@ def test_an_unlisted_number_raises_after_the_listing_alone_naming_neither_number
 ):
     register_listing(http, listing())
 
-    with pytest.raises(ValueError) as raised, leak_check(*PLANTED):  # noqa: PT011
+    with pytest.raises(ValueError) as raised, leak_check(*PLANTED):  # noqa: PT011 -- the message is compared whole
         client.get_historical_portfolio(account_number=UNLISTED)
 
     assert str(raised.value) == UNLISTED_MESSAGE

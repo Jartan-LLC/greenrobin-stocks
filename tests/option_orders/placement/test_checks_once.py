@@ -16,9 +16,9 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import _options
+from greenrobin_stocks._inputs.numeric_input import check_number
+from greenrobin_stocks._inputs.time_input import check_day
 from greenrobin_stocks._market_data import check_instrument_id
-from greenrobin_stocks._models.numeric_input import check_number
-from greenrobin_stocks._models.time_input import check_day
 from tests.conftest import HttpMock
 from tests.option_orders.placement import support as single
 from tests.option_orders.spreads import support as spreads

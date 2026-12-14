@@ -202,7 +202,10 @@ def quotes_for_symbols(
         RequestFailedError: Any other request failure, a 400 with another body included, for
             the whole call.
     """
-    symbols = normalize_symbols(input_symbols)
+    return (yield from _quotes(state, normalize_symbols(input_symbols)))
+
+
+def _quotes(state: ClientState, symbols: list[str]) -> Routine[list[StockQuote | UnknownSymbol]]:
     return (yield from read_by_symbols(state, _QUOTES_ENDPOINT, symbols, _by_symbol(_build_quote)))
 
 
@@ -227,7 +230,7 @@ def quote_for_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
         RequestFailedError: Any other request failure.
     """
     sent = normalize_symbol(symbol)
-    [entry] = yield from read_by_symbols(state, _QUOTES_ENDPOINT, [sent], _by_symbol(_build_quote))
+    [entry] = yield from _quotes(state, [sent])
     if isinstance(entry, UnknownSymbol):
         raise UnknownSymbolError(sent)
     return entry

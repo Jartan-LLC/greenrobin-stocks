@@ -226,6 +226,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   number is given, with its money figures as `UnifiedAccountMoney` models whose `amount` is the
   text Robinhood sends, and its `equities`, `crypto` and `margin_health` as
   `UnifiedAccountEquities`, `UnifiedAccountCrypto` and `UnifiedAccountMarginHealth`.
+- After a request is answered 401 and the renewal it starts fails, the next request renews the
+  session before it is sent instead of sending the token Robinhood refused. While a 429 or 503
+  holds renewals off, that request raises `RetryLaterError` before anything is sent, where it
+  used to be sent with the refused token and answered 401.
 
 ### Changed
 

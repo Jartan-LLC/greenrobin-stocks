@@ -267,7 +267,8 @@ class SyncMethods(SyncCore):
                 note.
             CancelAllError: At least one cancel failed, or at least one open order couldn't
                 be read or named, after every other cancel was sent; ``uncancelled`` counts
-                the open orders not cancelled.
+                the open orders not cancelled. A cancel that failed once its POST was sent may
+                have been accepted, so read the open orders before cancelling it again.
             RequestRefusedError: Robinhood refused the account read or a page with another
                 status; no cancel is sent.
             RequestTimeoutError: The account read or a page got no answer in time; no cancel is
@@ -382,7 +383,8 @@ class AsyncMethods(AsyncCore):
                 note.
             CancelAllError: At least one cancel failed, or at least one open order couldn't
                 be read or named, after every other cancel was sent; ``uncancelled`` counts
-                the open orders not cancelled.
+                the open orders not cancelled. A cancel that failed once its POST was sent may
+                have been accepted, so read the open orders before cancelling it again.
             RequestRefusedError: Robinhood refused the account read or a page with another
                 status; no cancel is sent.
             RequestTimeoutError: The account read or a page got no answer in time; no cancel is

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks._models.numeric_input import _MAX_DIGITS
+from greenrobin_stocks._inputs.numeric_input import _MAX_DIGITS
 from tests.docs_build import WITHOUT_DOCS
 
 DOCS = Path(__file__).parents[1] / "docs"

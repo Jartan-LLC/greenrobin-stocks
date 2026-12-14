@@ -23,7 +23,6 @@ from greenrobin_stocks._core import (
     SyncCore,
     check_exports,
     check_members,
-    set_logged_in,
 )
 from greenrobin_stocks._core import seam as core_seam
 from tests.client import sample_area, sample_package
@@ -126,7 +125,7 @@ def test_the_slot_import_rule_refuses_the_root_the_clients_and_public_modules():
     for allowed in (
         "greenrobin_stocks._core",
         "greenrobin_stocks._request",
-        "greenrobin_stocks._crypto.quotes",
+        "greenrobin_stocks._crypto.reads",
         "httpx2",
         "decimal",
     ):
@@ -181,8 +180,8 @@ def test_the_guarded_sample_method_raises_and_sends_nothing_until_logged_in():
     assert sync_transport.urls == []
     assert async_transport.urls == []
 
-    set_logged_in(sync._state, True)
-    set_logged_in(coroutine._state, True)
+    sync._state.set_logged_in(True)
+    coroutine._state.set_logged_in(True)
 
     assert sync.get_sample_account().symbol == "AAPL"
     assert asyncio.run(coroutine.get_sample_account()).symbol == "AAPL"

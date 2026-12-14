@@ -17,12 +17,8 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._sessions import renewal
-from greenrobin_stocks._sessions.state import (
-    RenewalOutcome,
-    Session,
-    SessionRecord,
-    SessionState,
-)
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import RenewalOutcome, Session, SessionState
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.sessions import renewal_support, support

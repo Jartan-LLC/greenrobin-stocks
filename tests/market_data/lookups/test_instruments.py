@@ -294,7 +294,7 @@ def test_a_failed_request_raises_for_the_whole_call(
 ):
     answer_symbols(http, ["AAPL", "MSFT"], **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.get_instruments_by_symbols(["AAPL", "MSFT"])
 
     assert type(raised.value) is error

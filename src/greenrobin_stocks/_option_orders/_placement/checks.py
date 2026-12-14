@@ -26,12 +26,12 @@ from decimal import Decimal
 from typing import ClassVar, Final, Literal
 
 from greenrobin_stocks._accounts import check_account_number
+from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._inputs.time_input import check_day
 from greenrobin_stocks._market_data import check_instrument_id, normalize_symbol
-from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._models.time_input import check_day
-from greenrobin_stocks._option_orders._placement.ticks import places
 from greenrobin_stocks._options import CheckedContract
-from greenrobin_stocks._orders import choices
+from greenrobin_stocks._orders.choices import check_choice
+from greenrobin_stocks._orders.increments import places
 
 Side = Literal["buy", "sell"]
 """Which way a leg trades."""
@@ -56,9 +56,6 @@ TimeInForce = Literal["gtc", "gfd", "ioc", "opg"]
 
 TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd", "ioc", "opg")
 """The accepted ``time_in_force`` values."""
-
-check_choice = choices.check_choice
-"""The choice check every order area shares, bound here as one of this stage's names."""
 
 _CENT_PLACES: Final = 2
 

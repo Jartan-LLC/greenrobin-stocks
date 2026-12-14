@@ -8,14 +8,9 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import _core, _sessions
-from greenrobin_stocks._sessions.state import (
-    LoginKind,
-    LoginState,
-    Session,
-    SessionRecord,
-    SessionState,
-)
+from greenrobin_stocks import _sessions
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import LoginKind, LoginState, Session, SessionState
 
 pytestmark = pytest.mark.unit
 
@@ -144,15 +139,6 @@ def test_login_state_and_login_kind_are_exported():
     assert "LoginState" in greenrobin_stocks.__all__
     assert greenrobin_stocks.LoginKind is LoginKind
     assert greenrobin_stocks.LoginState is LoginState
-
-
-def test_write_private_is_importable_from_the_slot_but_not_exported():
-    from greenrobin_stocks._sessions import write_private  # noqa: PLC0415
-
-    assert write_private is _core.write_private
-    assert "write_private" not in _sessions.__all__
-    assert "write_private" not in greenrobin_stocks.__all__
-    assert not hasattr(greenrobin_stocks, "write_private")
 
 
 # Isolation: HOME and USERPROFILE at one temporary directory

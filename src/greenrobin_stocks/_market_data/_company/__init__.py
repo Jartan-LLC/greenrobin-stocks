@@ -6,9 +6,17 @@ It imports the shared lookup names as the slot root's docstring says.
 ``fundamentals``, ``historicals`` or ``reads``; ``models`` holds the models, ``arguments``
 the historicals options and their check, and ``urls`` the endpoints.
 ``fundamentals_for_symbols`` is the routine behind ``get_fundamentals``;
-``fundamentals_for_refs`` serves other areas. Neither is in an ``__all__``.
+``fundamentals_for_refs`` serves other areas, as do the historicals ``Interval`` alias, its
+``INTERVALS`` and the historicals check with its ``HistoricalsRule``. None of them is in an
+``__all__``.
 """
 
+from greenrobin_stocks._market_data._company.arguments import INTERVALS as INTERVALS
+from greenrobin_stocks._market_data._company.arguments import HistoricalsRule as HistoricalsRule
+from greenrobin_stocks._market_data._company.arguments import Interval as Interval
+from greenrobin_stocks._market_data._company.arguments import (
+    check_historicals_arguments as check_historicals_arguments,
+)
 from greenrobin_stocks._market_data._company.fundamentals import (
     fundamentals_for_refs as fundamentals_for_refs,
 )

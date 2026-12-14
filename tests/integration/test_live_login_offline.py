@@ -16,9 +16,9 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client, GreenrobinStocksError, RequestRefusedError
-from greenrobin_stocks._core import set_clock
-from greenrobin_stocks._sessions import store, wire
-from greenrobin_stocks._sessions.state import LoginKind, SessionRecord, SessionState
+from greenrobin_stocks._sessions import codec, wire
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import LoginKind, SessionState
 from tests.conftest import HttpMock
 from tests.harness import FakeClock
 from tests.integration.live_login import (
@@ -54,7 +54,7 @@ def record(
 
 def write_session(path: Path, data: SessionRecord | bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data if isinstance(data, bytes) else store.encode(data))
+    path.write_bytes(data if isinstance(data, bytes) else codec.encode(data))
 
 
 @pytest.fixture
@@ -68,7 +68,7 @@ def client(http: HttpMock, session_dir: Path) -> Iterator[Client]:
         transport=httpx2.MockTransport(http.handle), follow_redirects=True, timeout=None
     )
     built = Client(session_path=session_dir, http_client=http_client)
-    set_clock(built._state, FakeClock())
+    built._state.set_clock(FakeClock())
     try:
         yield built
     finally:

@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from typing import Final, Literal, TypeAlias, TypedDict, Unpack, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import normalize_symbol
+from greenrobin_stocks._market_data import INTERVALS, Interval, normalize_symbol
 from greenrobin_stocks._models.base import build, set_at_construction
 from greenrobin_stocks._options._lookups import check_contract, find_contract
 from greenrobin_stocks._options._positions.models import (
@@ -19,7 +19,6 @@ from greenrobin_stocks._options._positions.models import (
 from greenrobin_stocks._options._positions.urls import OPTION_HISTORICALS
 from greenrobin_stocks._request import IncompleteResponseError, request
 
-Interval: TypeAlias = Literal["5minute", "10minute", "hour", "day", "week"]
 Span: TypeAlias = Literal["day", "week", "year", "5year"]
 Bounds: TypeAlias = Literal["extended", "regular", "trading"]
 
@@ -45,7 +44,6 @@ class OptionHistoricalsKeywords(TypedDict, total=False):
 
 
 # The accepted values, in the order the ValueError lists them.
-INTERVALS: Final[tuple[str, ...]] = get_args(Interval)
 SPANS: Final[tuple[str, ...]] = get_args(Span)
 BOUNDS: Final[tuple[str, ...]] = get_args(Bounds)
 _ACCEPTED = {"interval": INTERVALS, "span": SPANS, "bounds": BOUNDS}

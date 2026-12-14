@@ -17,13 +17,18 @@ _P = ParamSpec("_P")
 _R = TypeVar("_R")
 
 
-class SyncCore:
-    """The base of ``Client``: one state, run by the blocking driver.
-
-    A subclass sets ``_state`` in its ``__init__``; its methods run routines with ``_run``.
-    """
+class _StateOwner:
+    """The one base declaring a client's state, which both core bases derive from."""
 
     _state: ClientState
+
+
+class SyncCore(_StateOwner):
+    """The base of ``Client``: one state, run by the blocking driver.
+
+    A subclass sets ``_state``, which ``_StateOwner`` declares, in its ``__init__``; its
+    methods run routines with ``_run``.
+    """
 
     def _run(self, routine: Routine[_T]) -> _T:
         return run_sync(self._state, routine)
@@ -80,13 +85,12 @@ class SyncCore:
         self.close()
 
 
-class AsyncCore:
+class AsyncCore(_StateOwner):
     """The base of ``AsyncClient``: one state, run by the awaiting driver.
 
-    A subclass sets ``_state`` in its ``__init__``; its methods await ``_run``.
+    A subclass sets ``_state``, which ``_StateOwner`` declares, in its ``__init__``; its
+    methods await ``_run``.
     """
-
-    _state: ClientState
 
     async def _run(self, routine: Routine[_T]) -> _T:
         return await run_async(self._state, routine)
@@ -175,8 +179,16 @@ async def close_stream_async(state: ClientState, connection: Connection) -> None
 _Core = TypeVar("_Core", bound=SyncCore | AsyncCore)
 
 
+class _LoginReader(_StateOwner):
+    # A subclass of the class declaring ``_state`` may read it under pyright strict, so the
+    # guard reads the flag here. Never instantiated, and in neither client's bases.
+    @staticmethod
+    def logged_in(owner: _StateOwner) -> bool:
+        return owner._state.logged_in
+
+
 def _check_login(client: SyncCore | AsyncCore, name: str) -> None:
-    if not client._state.logged_in:  # pyright: ignore[reportPrivateUsage] -- the guard reads the guarded client's own state
+    if not _LoginReader.logged_in(client):
         msg = f"{name} can only be called when logged in"
         raise LoginRequiredError(msg)
 

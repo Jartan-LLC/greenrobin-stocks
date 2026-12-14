@@ -303,9 +303,12 @@ it, with the same refresh, so a long-running job keeps working across token expi
   and a session with no access token yet renews before its first request.
 - **On a 401.** When Robinhood answers a request `401`, the client sends the request once more
   with the renewed session, renewing it first unless it was renewed after the request went out.
-  A second `401` raises `RequestRefusedError` with `status` 401. A
-  session that records no `expires_in`, such as one from `login_with_tokens`, renews only this
-  way until its first renewal records one.
+  A second `401` raises `RequestRefusedError` with `status` 401. When the renewal a `401`
+  starts fails, the call raises as [When a renewal fails](#when-a-renewal-fails) says, and the
+  next request renews the session before it is sent instead of sending the token Robinhood
+  refused; while the client waits after a 429 or 503, that request raises `RetryLaterError`
+  without sending anything. A session that records no `expires_in`, such as one from
+  `login_with_tokens`, renews only this way until its first renewal records one.
 
 Renewal never logs in with a password and never asks for anything. On an `AsyncClient`, it
 never blocks the event loop.
@@ -329,8 +332,8 @@ without sending anything.
 unchanged. The client then waits before it sends that session's refresh again: as long as the
 answer's Retry-After header asks but at least 60 seconds and at most 900 seconds (15 minutes),
 or 60 seconds when it gives none.
-Each call in the wait that needs a renewal raises `RetryLaterError`, with `retry_after` the time
-left, and sends no refresh. The wait ends early when the session changes. `refresh_token()` and
+Each call in the wait that needs a renewal, the next call after a `401` among them, raises
+`RetryLaterError`, with `retry_after` the time left, and sends no refresh. The wait ends early when the session changes. `refresh_token()` and
 `login()` don't wait.
 
 `ConnectionFailedError` or `RequestTimeoutError` from a refresh that couldn't connect means

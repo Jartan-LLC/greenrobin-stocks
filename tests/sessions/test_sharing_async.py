@@ -2,8 +2,8 @@
 
 Every sharer is an ``AsyncGuardedClient`` storing its session in one file under ``tmp_path``,
 answered by one ``TokenEndpoint``'s async handler, which waits for its hold on the event loop
-instead of blocking it. The first refresh is held until the other calls have been answered 401
-or entered their renewal, so the coroutines are shown to overlap; every await is bounded.
+instead of blocking it. The first refresh is held until the other calls have entered their
+renewal, so the coroutines are shown to overlap; every await is bounded.
 """
 
 import asyncio
@@ -16,7 +16,6 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import FullLoginRequiredError, LoginKind
-from greenrobin_stocks._core import set_clock
 from greenrobin_stocks._sessions import locking
 from tests.harness import FakeClock, build_client
 from tests.sessions import support
@@ -167,23 +166,25 @@ def test_many_concurrent_calls_on_one_expired_async_client_rotate_once(
     assert counts.sample_authorizations == (NEW,) * CONCURRENT_CALLS
 
 
-def test_many_concurrent_calls_answered_401_rotate_once_and_resend_once(
-    session_dir: Path, session_file: Path
+def test_many_concurrent_calls_after_a_401_rotate_once_and_send_the_old_token_once(
+    session_dir: Path, session_file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # GIVEN one client not expired by its clock, the refresh held until every call was
-    # answered 401 for the old token
-    endpoint = TokenEndpoint(hold_for=CONCURRENT_CALLS)
+    # GIVEN one client not expired by its clock whose old token Robinhood refuses, the refresh
+    # held until every call entered its renewal
+    endpoint = TokenEndpoint(hold_arrivals=CONCURRENT_CALLS)
+    arrive_on_renew(monkeypatch, endpoint)
     write_session(session_file)
 
     # WHEN many guarded calls run concurrently
     results = many_calls(endpoint, session_dir, expire=lambda _: endpoint.expire())
 
-    # THEN one refresh, and each request was resent exactly once with the new token
+    # THEN one 401 and one refresh: the first call is resent with the new token, and the others,
+    # finding the refused pair stale, renew before they send and go out with the new token
     counts = endpoint.counts()
     assert results == [SAMPLE_ANSWER] * CONCURRENT_CALLS
     assert not counts.hold_timed_out
-    assert (counts.refreshes, counts.refused) == (1, 0)
-    assert counts.sample_authorizations == (OLD,) * CONCURRENT_CALLS + (NEW,) * CONCURRENT_CALLS
+    assert (counts.refreshes, counts.refused, counts.unauthorized) == (1, 0, 1)
+    assert counts.sample_authorizations == (OLD,) + (NEW,) * CONCURRENT_CALLS
 
 
 def test_a_refused_refresh_makes_every_concurrent_call_raise_after_one_refresh(
@@ -258,7 +259,7 @@ def test_other_tasks_run_while_an_async_call_waits_on_the_held_session_file(
 
     async def main() -> tuple[int, bool, object]:
         client = async_guarded_client(endpoint.handle_async, session_path=session_dir)
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         try:
             await client.login()
             clock.sleep(LIFETIME + 1)

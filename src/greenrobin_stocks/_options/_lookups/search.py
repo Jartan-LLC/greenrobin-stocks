@@ -10,10 +10,10 @@ option is ``active``. The lookup sends nothing after the search.
 from collections.abc import Callable
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
+from greenrobin_stocks._inputs.time_input import day_text
 from greenrobin_stocks._market_data import normalize_symbol
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._models.time_input import day_text
 from greenrobin_stocks._options._lookups.chains import resolve_chains
 from greenrobin_stocks._options._lookups.checks import (
     CheckedContract,

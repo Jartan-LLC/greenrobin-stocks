@@ -167,16 +167,20 @@ class SyncMethods(SyncCore):
                 note.
             RetryLaterError: Robinhood answered 429, with no note, or 503, with the note: a POST
                 answered 503 may still have been acted on, so look for what it did, as after any
-                failure, before sending it again.
+                failure, before sending it again. The note says Robinhood may have acted on this
+                request.
             RequestRefusedError: Robinhood answered another status outside 200 to 299; one that
                 isn't a 4xx, such as a 3xx or a 5xx, or a 408 or 409, carries the note. ``status``
-                and ``body`` hold the answer.
+                and ``body`` hold the answer. The note says Robinhood may have acted on this
+                request.
             UnexpectedResponseError: A 2xx answer that isn't JSON and is neither empty nor
-                ``text/plain``, with the note.
+                ``text/plain``, with the note. The note says Robinhood may have acted on this
+                request.
             RequestTimeoutError: No answer came in time; with the note unless the connection was
-                never made.
+                never made. The note says Robinhood may have acted on this request.
             ConnectionFailedError: The request couldn't reach Robinhood; with the note when the
-                connection dropped after sending.
+                connection dropped after sending. The note says Robinhood may have acted on this
+                request.
         """
         return self._run(_post(self._state, path, json))
 
@@ -366,16 +370,20 @@ class AsyncMethods(AsyncCore):
                 note.
             RetryLaterError: Robinhood answered 429, with no note, or 503, with the note: a POST
                 answered 503 may still have been acted on, so look for what it did, as after any
-                failure, before sending it again.
+                failure, before sending it again. The note says Robinhood may have acted on this
+                request.
             RequestRefusedError: Robinhood answered another status outside 200 to 299; one that
                 isn't a 4xx, such as a 3xx or a 5xx, or a 408 or 409, carries the note. ``status``
-                and ``body`` hold the answer.
+                and ``body`` hold the answer. The note says Robinhood may have acted on this
+                request.
             UnexpectedResponseError: A 2xx answer that isn't JSON and is neither empty nor
-                ``text/plain``, with the note.
+                ``text/plain``, with the note. The note says Robinhood may have acted on this
+                request.
             RequestTimeoutError: No answer came in time; with the note unless the connection was
-                never made.
+                never made. The note says Robinhood may have acted on this request.
             ConnectionFailedError: The request couldn't reach Robinhood; with the note when the
-                connection dropped after sending.
+                connection dropped after sending. The note says Robinhood may have acted on this
+                request.
         """
         return await self._run(_post(self._state, path, json))
 

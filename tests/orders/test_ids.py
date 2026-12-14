@@ -5,12 +5,9 @@ import inspect
 
 import pytest
 
-from greenrobin_stocks import _accounts
-from greenrobin_stocks._accounts._records import tax_lots
 from greenrobin_stocks._crypto import reads
 from greenrobin_stocks._orders import ids
 from greenrobin_stocks._orders.ids import check_order_id, is_order_id
-from greenrobin_stocks._stock_orders import _history
 
 pytestmark = pytest.mark.unit
 
@@ -70,19 +67,8 @@ def test_the_predicate_agrees_with_the_check(value: str, expected: bool):
 # The areas call the one check and the one pattern
 
 
-def test_the_kept_names_are_the_one_check():
-    assert _accounts.check_order_id is ids.check_order_id
-    assert tax_lots.check_order_id is ids.check_order_id
-    assert _history.check_order_id is ids.check_order_id
-
-
-@pytest.mark.parametrize("value", [*REFUSED, *ACCEPTED])
-def test_is_path_segment_agrees_with_the_predicate(value: str):
-    assert reads.is_path_segment(value) is is_order_id(value)
-
-
-def test_is_path_segment_calls_the_predicate():
-    tree = ast.parse(inspect.getsource(reads.is_path_segment))
+def test_the_crypto_path_id_check_calls_the_predicate():
+    tree = ast.parse(inspect.getsource(reads.checked_path_id))
     called = {
         node.func.id
         for node in ast.walk(tree)

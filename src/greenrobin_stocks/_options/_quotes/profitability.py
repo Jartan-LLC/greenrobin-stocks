@@ -12,8 +12,8 @@ from decimal import Decimal
 from typing import Literal, TypeAlias, TypedDict
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._inputs.numeric_input import check_number
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
-from greenrobin_stocks._models.numeric_input import check_number
 from greenrobin_stocks._options._lookups import check_filters
 from greenrobin_stocks._options._quotes.finders import find_quoted
 from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption

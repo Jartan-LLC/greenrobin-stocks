@@ -7,7 +7,7 @@ A response string must use ASCII digits, with no whitespace or underscores, sinc
 else means the response isn't what the library expects. A response float is read: inside a
 client call, a float the answer decode paired with its exact twin reads as that twin, every
 digit as written; any other float reads by its shortest repr. Numbers a caller sends follow
-their own rule, in :mod:`greenrobin_stocks._models.numeric_input`.
+their own rule, in :mod:`greenrobin_stocks._inputs.numeric_input`.
 """
 
 import re

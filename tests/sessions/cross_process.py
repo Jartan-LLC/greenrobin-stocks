@@ -43,10 +43,11 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._core import ClientState, Routine, SystemClock, set_clock
+from greenrobin_stocks._core import ClientState, Routine, SystemClock
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._sessions import locking, refresh, renewal, store, wire
-from greenrobin_stocks._sessions.state import RenewalOutcome, SessionRecord, Trigger
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import RenewalOutcome, Trigger
 from tests.harness import Handler, build_client
 from tests.sessions.renewal_support import (
     ANSWER_EXPIRES_IN,
@@ -442,7 +443,7 @@ def run_sharer(
         logged_in=False,
     )
     # A real clock: file-lock waits between processes go through the client's clock.
-    set_clock(client._state, SystemClock())
+    client._state.set_clock(SystemClock())
     try:
         results.append(_share(client, barrier, mode))
     except Exception as error:  # reported to the parent, which asserts on every outcome
@@ -477,7 +478,7 @@ def log_in_by_token(session_dir: Path, pair: Pair) -> None:
     client = build_client(
         bound_clients(session_path=session_dir)[0], handler=sends_nothing, logged_in=False
     )
-    set_clock(client._state, SystemClock())
+    client._state.set_clock(SystemClock())
     try:
         client.login_with_tokens(
             access_token=pair[0], refresh_token=pair[1], device_token=PLANTED_DEVICE_TOKEN
@@ -493,7 +494,7 @@ def hold_lock(session_file: Path, held: Event) -> None:
     kill it. Its client sends nothing.
     """
     client = build_client(Client, handler=sends_nothing, logged_in=False)
-    set_clock(client._state, SystemClock())
+    client._state.set_clock(SystemClock())
     client._run(locking.locked(session_file))
     held.set()
     time.sleep(WAIT_SECONDS)

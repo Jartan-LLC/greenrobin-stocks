@@ -10,13 +10,11 @@ when two topics define one member. It reads symbols through the stock lookups of
 which imports this package.
 
 It also binds, package-private, the routines and helpers ``_holdings`` builds holdings
-with; ``_holdings`` imports them from here. It also binds ``check_order_id``, the order
-areas' shared order-id check (``_orders.ids``), which the tax-lot reads use and the slot
-re-imports for other slots. Only the classes in ``__all__`` are exported from the package.
+with; ``_holdings`` imports them from here. Only the classes in ``__all__`` are exported
+from the package.
 """
 
-# Each name but the topic modules is re-exported with a redundant alias, the form type
-# checkers and ruff's F401 read as an explicit re-export.
+# Each name but the topic modules re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._accounts._records import (
     day_trades,
@@ -49,7 +47,6 @@ from greenrobin_stocks._accounts._records.summary import AccountSummary as Accou
 from greenrobin_stocks._accounts._records.tax_lots import ClosedTaxLot as ClosedTaxLot
 from greenrobin_stocks._accounts._records.tax_lots import SelectedTaxLot as SelectedTaxLot
 from greenrobin_stocks._accounts._records.tax_lots import TaxLot as TaxLot
-from greenrobin_stocks._accounts._records.tax_lots import check_order_id as check_order_id
 from greenrobin_stocks._accounts._records.unified_account import UnifiedAccount as UnifiedAccount
 from greenrobin_stocks._accounts._records.unified_account import (
     UnifiedAccountCrypto as UnifiedAccountCrypto,

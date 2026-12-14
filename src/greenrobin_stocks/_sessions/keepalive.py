@@ -8,7 +8,7 @@ never due either. The rule is plain: it sends nothing and records nothing. The s
 check is ``settings.check_keep_alive_age``.
 """
 
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions.record import SessionRecord
 
 
 def keep_alive_due(record: SessionRecord, age: float | None, now: float) -> bool:

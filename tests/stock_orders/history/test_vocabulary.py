@@ -12,13 +12,11 @@ from greenrobin_stocks import (
     RequestRefusedError,
     StockOrder,
     UnreadableFieldError,
-    _accounts,
 )
-from greenrobin_stocks._accounts._records import tax_lots
+from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._stock_orders._history import (
     ORDERS_URL,
     build_stock_order,
-    check_order_id,
     list_order_items,
     list_stock_orders,
     read_stock_order,
@@ -159,11 +157,6 @@ def test_an_order_id_that_isnt_a_string_sends_nothing(client: Client, http: Http
 @pytest.mark.parametrize("order_id", [one_order()["id"], "A-1", "-"])
 def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
     assert check_order_id(order_id) is order_id
-
-
-def test_the_order_id_check_is_the_tax_lot_reads_own_through_the_accounts_slot():
-    assert check_order_id is _accounts.check_order_id
-    assert check_order_id is tax_lots.check_order_id
 
 
 @pytest.mark.parametrize("order_id", [*REFUSED_VALUES, ".", ".."])

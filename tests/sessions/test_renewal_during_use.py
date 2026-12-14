@@ -26,7 +26,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
 )
 from greenrobin_stocks._request import request
-from greenrobin_stocks._sessions import SessionConstructArgs, renewal, store
+from greenrobin_stocks._sessions import SessionConstructArgs, codec, renewal
 from greenrobin_stocks._sessions.renewal import RENEW_MARGIN_SECONDS
 from greenrobin_stocks._sessions.state import Session, SessionState
 from tests.conftest import HttpMock, sent
@@ -252,7 +252,7 @@ def test_a_refresh_answer_whose_lifetime_is_too_large_for_a_float_records_no_lif
     assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET, SAMPLE_GET]
     assert authorizations(http) == [NEW_AUTHORIZATION, NEW_AUTHORIZATION]
     # AND the file saved holds no lifetime, so a later login can read it
-    saved = store.decode(session_file.read_bytes())
+    saved = codec.decode(session_file.read_bytes())
     assert saved is not None
     assert (saved.access_token, saved.expires_in) == (NEW_ACCESS_TOKEN, None)
 

@@ -151,7 +151,8 @@ class SyncMethods(SyncCore):
                 account.
             CancelAllError: After every cancel was tried, at least one had failed or an open order
                 couldn't be named. Its ``cancelled_ids``, ``failed_ids`` and ``uncancelled`` say
-                which.
+                which. A cancel that failed once its POST was sent may have been accepted, so
+                read the open orders before cancelling it again.
             RequestFailedError: A page's request failed; no cancel is sent.
         """
         progress = CancelAllProgress()
@@ -294,7 +295,8 @@ class AsyncMethods(AsyncCore):
                 account.
             CancelAllError: After every cancel was tried, at least one had failed or an open order
                 couldn't be named. Its ``cancelled_ids``, ``failed_ids`` and ``uncancelled`` say
-                which.
+                which. A cancel that failed once its POST was sent may have been accepted, so
+                read the open orders before cancelling it again.
             RequestFailedError: A page's request failed; no cancel is sent.
         """
         progress = CancelAllProgress()

@@ -19,8 +19,8 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import ClientState, Routine, requires_login
 from greenrobin_stocks._request import JSONValue, request
-from greenrobin_stocks._sessions import store, wire
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions import codec, wire
+from greenrobin_stocks._sessions.record import SessionRecord
 from tests.conftest import HttpMock
 from tests.harness import FakeClock
 
@@ -235,7 +235,7 @@ def saved_record(
 def write_session_file(path: Path, record: SessionRecord) -> None:
     """Write ``record`` to ``path`` in the 4.0.0 format, ``0600``, creating the directory."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(store.encode(record))
+    path.write_bytes(codec.encode(record))
     path.chmod(0o600)
 
 

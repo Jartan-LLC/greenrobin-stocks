@@ -11,7 +11,6 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, RetryLaterError
-from greenrobin_stocks._core import set_clock
 from greenrobin_stocks._request import paginate, read_document, request
 from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
 from greenrobin_stocks._request.settings import BACKOFF, MAX_RETRIES, MAX_RETRY_WAIT
@@ -316,7 +315,7 @@ def test_another_task_runs_while_an_async_get_waits_to_retry(http: HttpMock):
 
     async def scenario() -> tuple[object, list[str]]:
         client = build_client(AsyncClient, handler=http.handle)
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         order: list[str] = []
 
         async def other() -> None:

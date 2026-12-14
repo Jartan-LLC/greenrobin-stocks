@@ -18,8 +18,7 @@ from greenrobin_stocks import (
 from tests.conftest import HttpMock
 from tests.docstring_raises import raised
 
-# How a request can fail: an HTTP error, a timeout, a transport error or a
-# malformed body. No status the request path retries.
+# No status the request path retries.
 FAILURES: list[Any] = [
     pytest.param(({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError), id="500"),
     pytest.param(
@@ -28,7 +27,6 @@ FAILURES: list[Any] = [
     pytest.param(({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError), id="connect"),
     pytest.param(({"body": "not json"}, UnexpectedResponseError), id="not-json"),
 ]
-# Each failure: the mock's reply, and the request path's class the call raises.
 Failure = tuple[dict[str, Any], type[RequestFailedError]]
 
 

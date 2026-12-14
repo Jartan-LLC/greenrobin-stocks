@@ -43,8 +43,9 @@ import dataclasses
 import pytest
 
 from greenrobin_stocks import Client, FullLoginRequiredError
-from greenrobin_stocks._sessions import store
-from greenrobin_stocks._sessions.state import SessionRecord, SessionState, make_current
+from greenrobin_stocks._sessions import codec
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import SessionState
 from tests.integration import live_run, registry
 from tests.integration.cases import streaming
 from tests.integration.live_login import SETUP_MESSAGE
@@ -98,13 +99,15 @@ def test_refresh(run_client: Client, pytestconfig: pytest.Config) -> None:
     assert current is not None
     before = current.record
     expired = dataclasses.replace(before, issued_at=0.0, expires_in=0)
-    make_current(run_client._state, dataclasses.replace(current, record=expired))
+    run_client._state.get(SessionState).make_current(
+        run_client._state, dataclasses.replace(current, record=expired)
+    )
     if not _read_once(run_client):
         live_run.stop(SETUP_MESSAGE)
     renewed = sessions.current
     assert renewed is not None
     session_file = current.session_file
-    saved = None if session_file is None else store.decode(session_file.read_bytes())
+    saved = None if session_file is None else codec.decode(session_file.read_bytes())
     if pair_rotated(before, renewed.record, saved):
         live_run.emit(pytestconfig, "refresh: pair rotated")
         return

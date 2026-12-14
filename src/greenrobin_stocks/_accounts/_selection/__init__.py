@@ -12,8 +12,7 @@ imports the ones it calls from ``greenrobin_stocks._accounts``, which re-imports
 Only the classes in ``__all__`` are exported from the package.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._accounts._selection.errors import ACCOUNT_NOUNS as ACCOUNT_NOUNS
 from greenrobin_stocks._accounts._selection.errors import (

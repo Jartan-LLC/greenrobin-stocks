@@ -11,13 +11,9 @@ from decimal import ROUND_DOWN, Decimal, Inexact, InvalidOperation
 
 import pytest
 
-from greenrobin_stocks._option_orders._placement.ticks import (
-    band_tick,
-    check_tick,
-    is_multiple,
-    places,
-)
+from greenrobin_stocks._option_orders._placement.ticks import band_tick, check_tick
 from greenrobin_stocks._options import OptionTickSchedule
+from greenrobin_stocks._orders.increments import is_multiple, places
 from tests.option_orders.placement.support import COMMITTED_TICKS, SPLIT_TICKS, exactly, schedule
 
 pytestmark = pytest.mark.unit

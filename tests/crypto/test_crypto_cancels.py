@@ -644,8 +644,8 @@ def test_cancel_all_resends_a_cancel_answered_401_once(client: Client, http: Htt
     assert cancels[1].headers["Authorization"] == RENEWED_AUTHORIZATION
 
 
-# A refresh answered 429 holds the session's renewals off: the later cancels' 401s send no
-# refresh, and every cancel fails
+# A refresh answered 429 holds the session's renewals off: the later cancels are refused
+# before sending, and every cancel fails
 
 
 def test_cancel_all_sends_one_refresh_when_the_first_cancel_s_renewal_is_answered_429(
@@ -677,12 +677,7 @@ def test_cancel_all_sends_one_refresh_when_the_first_cancel_s_renewal_is_answere
     error = caught.value
     assert (error.cancelled_ids, error.failed_ids) == ((), (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C))
     assert type(error.__cause__) is RetryLaterError
-    assert posts(http) == [
-        order_cancel_url(ORDER_ID_A),
-        sessions.TOKEN_URL,
-        order_cancel_url(ORDER_ID_B),
-        order_cancel_url(ORDER_ID_C),
-    ]
+    assert posts(http) == [order_cancel_url(ORDER_ID_A), sessions.TOKEN_URL]
 
 
 # A failing history page sends no POST

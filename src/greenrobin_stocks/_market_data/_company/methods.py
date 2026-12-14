@@ -13,7 +13,7 @@ from greenrobin_stocks._market_data._company.models import (
     StockHistoricalSeries,
 )
 from greenrobin_stocks._market_data._company.reads import earnings, news, ratings, splits
-from greenrobin_stocks._market_data._lookups import Symbols, UnknownSymbol
+from greenrobin_stocks._market_data._shared import Symbols, UnknownSymbol
 
 
 class SyncMethods(SyncCore):

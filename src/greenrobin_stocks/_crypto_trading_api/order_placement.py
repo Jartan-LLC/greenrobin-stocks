@@ -21,7 +21,7 @@ from typing import ClassVar, cast
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
-from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positive
+from greenrobin_stocks._crypto_trading_api.checks import joined, positive
 from greenrobin_stocks._crypto_trading_api.order_echo import differing_field
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
@@ -39,9 +39,10 @@ from greenrobin_stocks._crypto_trading_api.read_models import CryptoApiTradingPa
 from greenrobin_stocks._crypto_trading_api.reads import trading_pairs_for_normalized_symbols
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import signed_exchange
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbol
 from greenrobin_stocks._models.base import UnreadableFieldError, build
-from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._orders.choices import check_choice
 from greenrobin_stocks._request import JSONValue, RequestRefusedError
 from greenrobin_stocks._request.entries import Answer, reply_record, unreadable_reply
 
@@ -71,7 +72,7 @@ def _checked_time_in_force(value: object) -> str:
         )
         raise TypeError(msg)
     checked = value.strip().casefold()
-    # Not ``choice`` on ``checked``: its message would quote the trimmed value, not the caller's.
+    # Not ``check_choice`` on ``checked``: its message would quote the trimmed value, not the caller's.
     if checked not in TIMES_IN_FORCE:
         msg = f"time_in_force must be one of {joined(TIMES_IN_FORCE)}, not {value!r}"
         raise ValueError(msg)
@@ -279,7 +280,7 @@ class MarketSpec:
         """
         symbol = normalize_symbol(self.symbol)
         quantity = positive(self.quantity, "quantity")
-        side = choice(self.side, "side", SIDES)
+        side = check_choice(self.side, "side", SIDES)
         return CheckedOrder(
             order_type=self.ORDER_TYPE,
             symbol=symbol,
@@ -315,9 +316,9 @@ class LimitSpec:
         """
         symbol = normalize_symbol(self.symbol)
         amount = positive(self.quantity_or_price, "quantity_or_price")
-        side = choice(self.side, "side", SIDES)
+        side = check_choice(self.side, "side", SIDES)
         limit_price = positive(self.limit_price, "limit_price")
-        amount_in = choice(self.amount_in, "amount_in", AMOUNT_FORMS)
+        amount_in = check_choice(self.amount_in, "amount_in", AMOUNT_FORMS)
         return CheckedOrder(
             order_type=self.ORDER_TYPE,
             symbol=symbol,
@@ -353,9 +354,9 @@ class StopLossSpec:
         """
         symbol = normalize_symbol(self.symbol)
         amount = positive(self.quantity_or_price, "quantity_or_price")
-        side = choice(self.side, "side", SIDES)
+        side = check_choice(self.side, "side", SIDES)
         stop_price = positive(self.stop_price, "stop_price")
-        amount_in = choice(self.amount_in, "amount_in", AMOUNT_FORMS)
+        amount_in = check_choice(self.amount_in, "amount_in", AMOUNT_FORMS)
         time_in_force = _checked_time_in_force(self.time_in_force)
         return CheckedOrder(
             order_type=self.ORDER_TYPE,
@@ -394,10 +395,10 @@ class StopLimitSpec:
         """
         symbol = normalize_symbol(self.symbol)
         amount = positive(self.quantity_or_price, "quantity_or_price")
-        side = choice(self.side, "side", SIDES)
+        side = check_choice(self.side, "side", SIDES)
         limit_price = positive(self.limit_price, "limit_price")
         stop_price = positive(self.stop_price, "stop_price")
-        amount_in = choice(self.amount_in, "amount_in", AMOUNT_FORMS)
+        amount_in = check_choice(self.amount_in, "amount_in", AMOUNT_FORMS)
         time_in_force = _checked_time_in_force(self.time_in_force)
         return CheckedOrder(
             order_type=self.ORDER_TYPE,
@@ -514,6 +515,8 @@ class SyncMethods(SyncCore):
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
+                Whatever the failure, the order may have been placed: before placing it again,
+                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
         """
         return self._run(
             place(
@@ -586,6 +589,8 @@ class SyncMethods(SyncCore):
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
+                Whatever the failure, the order may have been placed: before placing it again,
+                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
         """
         return self._run(
             place(
@@ -667,6 +672,8 @@ class SyncMethods(SyncCore):
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
+                Whatever the failure, the order may have been placed: before placing it again,
+                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
         """
         return self._run(
             place(
@@ -753,6 +760,8 @@ class SyncMethods(SyncCore):
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
+                Whatever the failure, the order may have been placed: before placing it again,
+                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
         """
         return self._run(
             place(
@@ -829,6 +838,8 @@ class AsyncMethods(AsyncCore):
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
+                Whatever the failure, the order may have been placed: before placing it again,
+                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
         """
         return await self._run(
             place(
@@ -901,6 +912,8 @@ class AsyncMethods(AsyncCore):
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
+                Whatever the failure, the order may have been placed: before placing it again,
+                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
         """
         return await self._run(
             place(
@@ -982,6 +995,8 @@ class AsyncMethods(AsyncCore):
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
+                Whatever the failure, the order may have been placed: before placing it again,
+                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
         """
         return await self._run(
             place(
@@ -1068,6 +1083,8 @@ class AsyncMethods(AsyncCore):
                 sent a value other than the one sent (an id or a word in another letter
                 case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
+                Whatever the failure, the order may have been placed: before placing it again,
+                look for ``client_order_id`` in ``get_all_crypto_api_orders(symbol=...)``.
         """
         return await self._run(
             place(

@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._core import set_clock
 from tests.conftest import HttpMock
 from tests.documents.export.support import (
     CRYPTO_HEADER,
@@ -207,7 +206,7 @@ def test_without_a_name_the_dated_default_is_used(
     kind: Export,
     options: dict[str, Any],
 ):
-    set_clock(harness_run.client._state, FakeClock(EARLY_UTC))
+    harness_run.client._state.set_clock(FakeClock(EARLY_UTC))
     name = f"{kind[0]}_orders_Nov-16-2026.csv"
 
     result = export(client, kind, tmp_path, **options)
@@ -222,7 +221,7 @@ def test_the_default_name_reads_the_clock_not_the_system_date(
 ):
     answer_listing(http)
     http.get(ORDERS_URL, json=page([]))
-    set_clock(harness_run.client._state, FakeClock(EARLY_UTC - 400 * 86_400))
+    harness_run.client._state.set_clock(FakeClock(EARLY_UTC - 400 * 86_400))
 
     result = client.export_completed_stock_orders(tmp_path)
 
@@ -250,7 +249,7 @@ def test_the_default_name_abbreviates_each_month_in_english(  # noqa: PLR0913, P
     answer_listing(http)
     http.get(ORDERS_URL, json=page([]))
     noon = datetime.datetime(2026, month, 15, 12, tzinfo=datetime.UTC).timestamp()
-    set_clock(harness_run.client._state, FakeClock(noon))
+    harness_run.client._state.set_clock(FakeClock(noon))
 
     result = client.export_completed_stock_orders(tmp_path)
 

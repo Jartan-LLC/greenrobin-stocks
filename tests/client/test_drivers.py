@@ -28,7 +28,6 @@ from greenrobin_stocks._core import (
     run_async,
     run_sync,
     send,
-    set_clock,
     wait,
 )
 
@@ -252,7 +251,7 @@ def test_the_async_driver_awaits_the_send_in_the_calling_task_with_the_routines_
 def test_a_wait_goes_to_the_states_clock(kind: Kind, expected: str):
     state = state_for(kind, ok)
     clock = RecordingClock()
-    set_clock(state, clock)
+    state.set_clock(clock)
 
     def routine() -> Routine[str]:
         yield from wait(1.5)
@@ -456,7 +455,7 @@ def test_two_async_states_asking_one_name_on_one_loop_exclude_each_other():
     async def main() -> None:
         gated = state_for("async", ok)
         clock = GatedClock()
-        set_clock(gated, clock)
+        gated.set_clock(clock)
         one = asyncio.create_task(run_async(gated, first()))
         await clock.waiting.wait()
         two = asyncio.create_task(run_async(state_for("async", ok), second()))
@@ -576,7 +575,7 @@ def test_the_routines_own_exception_reaches_the_caller_unchanged(kind: Kind):
         raise own
 
     state = state_for(kind, ok)
-    set_clock(state, RecordingClock())
+    state.set_clock(RecordingClock())
 
     with pytest.raises(LookupError) as info:
         run(kind, state, routine())

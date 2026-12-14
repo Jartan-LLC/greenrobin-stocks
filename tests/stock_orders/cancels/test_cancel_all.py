@@ -427,8 +427,8 @@ def test_a_cancel_answered_401_twice_is_named_failed_after_two_posts(
     ]
 
 
-# A refresh answered 429 holds the session's renewals off: the later cancels' 401s send no
-# refresh, and every cancel fails
+# A refresh answered 429 holds the session's renewals off: the later cancels are refused
+# before sending, and every cancel fails
 
 
 def test_a_refresh_answered_429_is_sent_once_and_every_cancel_fails(
@@ -464,8 +464,6 @@ def test_a_refresh_answered_429_is_sent_once_and_every_cancel_fails(
         LISTING_READ,
         full_read(),
         cancel(first["id"]),
-        cancel(second["id"]),
-        cancel(third["id"]),
     ]
 
 

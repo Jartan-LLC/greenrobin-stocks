@@ -429,7 +429,7 @@ def test_a_failing_read_raises(
 ):
     answer_read(http, method, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly
+    with pytest.raises(error) as raised:
         call(client, method, "AAPL")
 
     assert type(raised.value) is error
@@ -444,7 +444,7 @@ def test_a_failing_lookup_raises(
         empty_answer(http, method, "AAPL")
     answer_instrument(http, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly
+    with pytest.raises(error) as raised:
         call(client, method, "AAPL")
 
     assert type(raised.value) is error

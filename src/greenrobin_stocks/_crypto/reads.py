@@ -24,6 +24,7 @@ from greenrobin_stocks._crypto.models import (
     CryptoQuote,
     CurrencyPair,
 )
+from greenrobin_stocks._market_data import HistoricalsRule, check_historicals_arguments
 from greenrobin_stocks._models.base import build, set_at_construction
 from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._orders.ids import is_order_id
@@ -43,7 +44,14 @@ HOLDINGS_URL = "https://nummus.robinhood.com/holdings/"
 INTERVALS = ("minute", "15second", "5minute", "10minute", "hour", "day", "week")
 SPANS = ("hour", "day", "week", "month", "3month", "year", "5year")
 BOUNDS = ("24_7", "extended", "regular", "trading")
-DAY_ONLY_BOUNDS = ("extended", "trading")
+HISTORICALS_RULE = HistoricalsRule(
+    intervals=INTERVALS,
+    spans=SPANS,
+    bounds=BOUNDS,
+    refusal="{name} must be one of {listed}; got {value!r}",
+    quoted=False,
+    day_only="bounds {bounds!r} needs span 'day'; got span {span!r}",
+)
 
 
 def quote_url(crypto_id: str) -> str:
@@ -54,15 +62,6 @@ def quote_url(crypto_id: str) -> str:
 def historicals_url(crypto_id: str) -> str:
     """Return the URL of the historicals of the pair ``crypto_id``."""
     return f"https://api.robinhood.com/marketdata/forex/historicals/{crypto_id}/"
-
-
-def is_path_segment(value: str) -> bool:
-    """Tell whether ``value`` is made only of ASCII letters, digits and ``-``, and isn't empty.
-
-    Such a value names one resource in a URL path, as given: the order-id rule of
-    ``_orders.ids``.
-    """
-    return is_order_id(value)
 
 
 def checked_path_id(value: object, name: str, noun: str) -> str:
@@ -78,7 +77,7 @@ def checked_path_id(value: object, name: str, noun: str) -> str:
     if not isinstance(value, str):
         msg = f"{name} must be a str, not {type(value).__name__}"
         raise TypeError(msg)
-    if not is_path_segment(value):
+    if not is_order_id(value):
         msg = f"{name} must be a Robinhood {noun} id, not {value!r}"
         raise ValueError(msg)
     return value
@@ -110,26 +109,6 @@ def checked_symbol(symbol: object) -> str:
         msg = f"symbol must name a crypto asset, got {symbol!r}"
         raise ValueError(msg)
     return normalized
-
-
-def check_historical_arguments(interval: object, span: object, bounds: object) -> None:
-    """Refuse an ``interval``, ``span`` or ``bounds`` Robinhood doesn't serve, in that order.
-
-    Raises:
-        ValueError: A value outside its list, a non-``str`` included, or ``extended`` or
-            ``trading`` bounds with a span other than ``day``.
-    """
-    for name, value, accepted in (
-        ("interval", interval, INTERVALS),
-        ("span", span, SPANS),
-        ("bounds", bounds, BOUNDS),
-    ):
-        if value not in accepted:
-            msg = f"{name} must be one of {', '.join(accepted)}; got {value!r}"
-            raise ValueError(msg)
-    if bounds in DAY_ONLY_BOUNDS and span != "day":
-        msg = f"bounds {bounds!r} needs span 'day'; got span {span!r}"
-        raise ValueError(msg)
 
 
 def read_account_entries(state: ClientState) -> Routine[list[JSONValue]]:
@@ -267,7 +246,7 @@ def read_historicals(
     Raises:
         UnexpectedResponseError: The answer has no ``data_points`` list.
     """
-    check_historical_arguments(interval, span, bounds)
+    check_historicals_arguments(interval, span, bounds, HISTORICALS_RULE)
     crypto_id = yield from read_pair_id(state, symbol)
     url = historicals_url(crypto_id)
     # The check has refused anything but one of its strs.

@@ -349,7 +349,7 @@ def test_a_failing_events_read_raises(
 ):
     answer_read(http, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly
+    with pytest.raises(error) as raised:
         client.get_events("AAPL")
 
     assert type(raised.value) is error
@@ -362,7 +362,7 @@ def test_a_failing_lookup_raises_with_no_events_read(
     answer_listing(http)
     answer_lookup_of_aapl(http, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly
+    with pytest.raises(error) as raised:
         client.get_events("AAPL")
 
     assert type(raised.value) is error

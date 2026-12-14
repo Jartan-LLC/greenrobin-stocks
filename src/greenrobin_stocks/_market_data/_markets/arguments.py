@@ -2,7 +2,7 @@
 
 Each refusal names the argument; ``direction`` refusals also give the value as passed and
 the values accepted. A ``date`` is a calendar day, checked by ``check_day`` in
-:mod:`greenrobin_stocks._models.time_input`.
+:mod:`greenrobin_stocks._inputs.time_input`.
 """
 
 import re

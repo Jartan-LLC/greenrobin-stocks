@@ -41,8 +41,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, assert_never
 
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._market_data import StockQuote, select_price
-from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
 from greenrobin_stocks._stock_orders._placement.checks import (
     DollarSpec,

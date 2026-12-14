@@ -103,7 +103,7 @@ def test_a_failing_page_raises_for_the_whole_list(
     else:
         two_pages(http, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.get_markets()
 
     assert type(raised.value) is error

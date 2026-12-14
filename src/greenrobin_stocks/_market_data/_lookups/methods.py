@@ -13,7 +13,6 @@ from greenrobin_stocks._market_data._lookups.instruments import (
 )
 from greenrobin_stocks._market_data._lookups.models import Pricebook, StockInstrument, StockQuote
 from greenrobin_stocks._market_data._lookups.quotes import (
-    PriceType,
     latest_prices,
     pricebook_by_id,
     pricebook_by_symbol,
@@ -21,7 +20,7 @@ from greenrobin_stocks._market_data._lookups.quotes import (
     stock_quote_by_id,
     stock_quote_by_symbol,
 )
-from greenrobin_stocks._market_data._shared import NoPrice, Symbols, UnknownSymbol
+from greenrobin_stocks._market_data._shared import NoPrice, PriceType, Symbols, UnknownSymbol
 
 
 class SyncMethods(SyncCore):

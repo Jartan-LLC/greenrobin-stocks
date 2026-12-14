@@ -12,8 +12,7 @@ id rules) come from ``greenrobin_stocks._market_data``. The routine and its batc
 importable from here, and are in no ``__all__``.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._options._quotes.batch import MARKET_DATA_BATCH as MARKET_DATA_BATCH
 from greenrobin_stocks._options._quotes.batch import quotes_for_options as quotes_for_options

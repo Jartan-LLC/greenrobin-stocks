@@ -1,21 +1,11 @@
 """The request path's package: its settings, construction hook and doc fragments.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition (``_clients.py``) and
-the package root read the same way in each slot:
-
-- ``SyncMethods``: ``Client``'s methods from this slot.
-- ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
-  parameters of its ``SyncMethods`` twin.
-- ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
-  exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state, its ``timeout`` and its
-  ``max_retries``, first of all the slots' hooks.
-- ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
-
-This slot alone also fills ``TIMEOUT_DOC`` and ``MAX_RETRIES_DOC``, since ``timeout`` and
-``max_retries`` are its settings.
-``greenrobin_stocks._core.seam`` states the rules each name follows.
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
+the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
+by the contract ``greenrobin_stocks._core.seam`` states. Its ``construct`` also takes the
+client's ``timeout`` and ``max_retries`` and runs first of all the slots' hooks, and it alone
+also fills ``TIMEOUT_DOC`` and ``MAX_RETRIES_DOC``, since ``timeout`` and ``max_retries`` are
+its settings.
 
 The construction hook checks ``timeout`` and ``max_retries`` and registers the client's
 ``RequestSettings``: the timeout, the retry limit and the session hook, ``NO_SESSION_HOOK``

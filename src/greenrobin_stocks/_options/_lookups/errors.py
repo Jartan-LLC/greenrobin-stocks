@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from decimal import Decimal
 
 from greenrobin_stocks._core import GreenrobinStocksError
-from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 
 
 def _asked(

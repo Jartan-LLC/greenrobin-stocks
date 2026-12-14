@@ -241,7 +241,7 @@ def test_a_failure_on_the_dated_hours_raises_the_request_paths_error(
 ):
     http.get(hours_url("XNYZ"), **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.get_market_hours("XNYZ", "2026-01-02")
 
     assert type(raised.value) is error
@@ -271,7 +271,7 @@ def test_a_failure_on_the_after_date_read_raises_at_either_request(
         http.get(hours_url("XNAS", NEXT_DATE), **reply)
         expected = [get(hours_url("XNAS")), get(hours_url("XNAS", NEXT_DATE))]
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.get_market_next_open_hours_after_date("XNAS", "2026-01-02")
 
     assert type(raised.value) is error
@@ -625,7 +625,7 @@ def test_a_failure_anywhere_in_the_next_open_read_raises(
     for index, (url, match, answer, _) in enumerate(steps[: failing + 1]):
         http.get(url, **match, **(reply if index == failing else answer))
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.get_market_next_open_hours("XNYS")
 
     assert type(raised.value) is error

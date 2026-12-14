@@ -11,7 +11,6 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks
 from greenrobin_stocks import (
     Client,
     ClosedTaxLot,
@@ -23,11 +22,9 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnknownSymbolError,
     UnreadableFieldError,
-    _accounts,
 )
-from greenrobin_stocks._accounts import _records
-from greenrobin_stocks._accounts._records.tax_lots import check_order_id
 from greenrobin_stocks._models.base import build, declared_fields
+from greenrobin_stocks._orders.ids import check_order_id
 from tests.accounts.records.lot_support import (
     INSTRUMENT_ID,
     INSTRUMENT_REQUEST,
@@ -617,12 +614,6 @@ def test_check_order_id_refuses_without_the_value(value: Any, error: type[Except
 @pytest.mark.parametrize("value", [ORDER_ID, ORDER_ID.upper(), "ABC-123", "-"])
 def test_check_order_id_returns_an_accepted_id_unchanged(value: str):
     assert check_order_id(value) == value
-
-
-def test_the_slot_re_imports_check_order_id_and_exports_it_from_nowhere():
-    assert _accounts.check_order_id is _records.check_order_id is check_order_id
-    for namespace in (_accounts, _records, greenrobin_stocks):
-        assert "check_order_id" not in namespace.__all__
 
 
 # Pages, failures, empty answers and unreadable lots, for each read

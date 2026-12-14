@@ -15,7 +15,7 @@ import httpx2
 import pytest
 
 from tests.conftest import HttpMock
-from tests.integration.final_gate.gate import APPROVAL_WORD, Gate
+from tests.integration.final_gate.gate import APPROVAL_WORD, Declined, Gate
 from tests.integration.final_gate.output import Ending, GateAccount, Screen
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, run
 from tests.integration.final_gate.selection import EVERY_SECTION
@@ -178,7 +178,7 @@ def test_a_declined_order_is_never_counted_open() -> None:
     screen = Screen("limit buy", GateAccount("5QR42257", "margin", {}), None, ending=Ending.AT_ONCE)
 
     with (
-        pytest.raises(Exception, match="declined"),
+        pytest.raises(Declined, match="declined"),
         gate.armed(screen, on_approve=lambda: marked.append("x")),
     ):
         gate.check(request)

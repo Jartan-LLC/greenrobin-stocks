@@ -20,7 +20,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import LoginState
-from greenrobin_stocks._sessions import locking, store, wire
+from greenrobin_stocks._sessions import codec, locking, wire
 from greenrobin_stocks._sessions.state import SessionState
 from tests.harness import CLIENT_KINDS, build_client
 from tests.sessions.renewal_support import (
@@ -171,7 +171,7 @@ def test_a_logout_during_a_renewal_stays_logged_out_and_the_file_gets_the_new_pa
     assert client._state.get(SessionState).current is None
     assert not client._state.logged_in
     assert "Authorization" not in client._state.headers()
-    saved = store.decode((session_dir / "robinhood.session.json").read_bytes())
+    saved = codec.decode((session_dir / "robinhood.session.json").read_bytes())
     assert saved is not None
     assert (saved.access_token, saved.refresh_token) == (NEW_ACCESS_TOKEN, NEW_REFRESH_TOKEN)
 

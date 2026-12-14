@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from greenrobin_stocks._crypto_trading_api import checks as official_checks
+from greenrobin_stocks._crypto_trading_api import order_placement as official_placement
 from greenrobin_stocks._option_orders._placement import checks as option_checks
 from greenrobin_stocks._orders import choices
 from greenrobin_stocks._orders.choices import check_choice
@@ -81,7 +81,7 @@ def test_a_str_subclass_with_a_members_text_gives_the_member_as_a_plain_str() ->
 def test_every_order_area_calls_the_shared_check() -> None:
     assert stock_checks.check_choice is check_choice
     assert option_checks.check_choice is check_choice
-    assert official_checks.choice is check_choice
+    assert official_placement.check_choice is check_choice
 
 
 def test_the_module_imports_only_the_standard_library() -> None:

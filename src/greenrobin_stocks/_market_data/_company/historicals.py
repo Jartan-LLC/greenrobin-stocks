@@ -5,6 +5,7 @@ from typing import Any
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._company.arguments import (
+    HISTORICALS_RULE,
     Bounds,
     Interval,
     Span,
@@ -71,7 +72,7 @@ def stock_historicals(
             follows a failed one.
     """
     symbols = normalize_symbols(input_symbols)
-    check_historicals_arguments(interval, span, bounds)
+    check_historicals_arguments(interval, span, bounds, HISTORICALS_RULE)
     entries = yield from read_by_symbols(
         state,
         SymbolsEndpoint(

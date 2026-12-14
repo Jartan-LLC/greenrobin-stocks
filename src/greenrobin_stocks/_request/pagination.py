@@ -1,7 +1,9 @@
 """Paginated reads: every page's items, or an exception, never a partial list."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
+from typing import TypeAlias
 
 import httpx2
 
@@ -55,6 +57,13 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
             already read, or in cursor mode its ``next`` is neither ``None`` nor a non-empty
             string.
     """
+    step: _Step
+    if cursor_param is None:
+        kind = "link"
+        step = partial(_link_step, signed=signed)
+    else:
+        kind = "cursor"
+        step = partial(_cursor_step, url=url, params=params, cursor_param=cursor_param)
     items: list[JSONValue] = []
     read: set[httpx2.URL] = set()
     first: httpx2.URL | None = None
@@ -79,16 +88,7 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
         read.add(page.key)
         results, after = _read_page(answer, page.url)
         items.extend(results)
-        if cursor_param is None:
-            kind = "link"
-            following = _next_link(after, answer, page.url, signed=signed)
-        else:
-            kind = "cursor"
-            cursor = _next_cursor(after, answer, page.url)
-            following = None
-            if cursor is not None:
-                cursor_params = {**(params or {}), cursor_param: cursor}
-                following = _Page(url, cursor_params, _key(first, cursor_params))
+        following = step(after, answer, page, first)
         if following is None:
             return items
         if following.key in read:
@@ -138,36 +138,61 @@ def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], JSONValue]:
     return results, page.get("next")
 
 
-def _next_link(
-    link: JSONValue, answer: Answer, url: str, *, signed: SignedMode | None
+# A paging mode's step: from the page just read to the next one, or ``None`` at the end.
+_Step: TypeAlias = Callable[[JSONValue, Answer, _Page, httpx2.URL], _Page | None]
+
+
+def _link_step(
+    after: JSONValue, answer: Answer, page: _Page, first: httpx2.URL, *, signed: SignedMode | None
 ) -> _Page | None:
     """Return the page the ``next`` link names, if any, refusing one off Robinhood.
 
     A signed read's link is refused unless it is on the mode's host under its path prefix.
     The link is parsed once, for the rule, the refusal's origin and the page's key; the page
-    is sent to the link as given.
+    is sent to the link as given. ``first`` is unused: a link names its whole page.
     """
-    if link is None or link == "":
+    del first
+    if after is None or after == "":
         return None
-    parsed = parsed_url(link) if isinstance(link, str) else None
+    parsed = parsed_url(after) if isinstance(after, str) else None
     if (
-        isinstance(link, str)
+        isinstance(after, str)
         and parsed is not None
         and (is_robinhood_url(parsed) if signed is None else _is_signed_page(parsed, signed))
     ):
-        return _Page(link, None, _key(parsed, None))
+        return _Page(after, None, _key(parsed, None))
     raise UnexpectedResponseError(
-        method="GET", url=url, status=answer.status, body=answer.value, detail=_refusal(parsed)
+        method="GET", url=page.url, status=answer.status, body=answer.value, detail=_refusal(parsed)
     )
 
 
-def _next_cursor(cursor: JSONValue, answer: Answer, url: str) -> str | None:
-    """Return the ``next`` cursor, if any, refusing one that isn't a non-empty string."""
-    if cursor is None or (isinstance(cursor, str) and cursor):
-        return cursor
-    raise UnexpectedResponseError(
-        method="GET", url=url, status=answer.status, body=answer.value, detail="next cursor refused"
-    )
+def _cursor_step(  # noqa: PLR0913 -- the step's four arguments, then the mode's three
+    after: JSONValue,
+    answer: Answer,
+    page: _Page,
+    first: httpx2.URL,
+    *,
+    url: str,
+    params: QueryParams | None,
+    cursor_param: str,
+) -> _Page | None:
+    """Return the read's ``url`` again with ``params`` and the ``next`` cursor, if any.
+
+    A cursor that isn't a non-empty string is refused. The page is keyed on ``first``, the
+    read's ``url`` already parsed.
+    """
+    if after is None:
+        return None
+    if not isinstance(after, str) or not after:
+        raise UnexpectedResponseError(
+            method="GET",
+            url=page.url,
+            status=answer.status,
+            body=answer.value,
+            detail="next cursor refused",
+        )
+    cursor_params = {**(params or {}), cursor_param: after}
+    return _Page(url, cursor_params, _key(first, cursor_params))
 
 
 def _is_signed_page(parsed: httpx2.URL, signed: SignedMode) -> bool:

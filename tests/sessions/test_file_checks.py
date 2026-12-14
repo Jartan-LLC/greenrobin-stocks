@@ -15,7 +15,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, LoginKind
 from greenrobin_stocks._core import files
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import codec
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock
 from tests.sessions import support
@@ -177,7 +177,7 @@ def test_a_full_login_over_a_loose_session_file_warns_once(
     assert logged_out_client.get_login_state().kind is LoginKind.FULL
     [warning] = privacy_warnings(caplog)
     assert str(session_file) in warning
-    assert store.decode(session_file.read_bytes()) is not None
+    assert codec.decode(session_file.read_bytes()) is not None
     assert session_file.stat().st_mode & 0o777 == 0o600
 
 

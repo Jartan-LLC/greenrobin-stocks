@@ -22,7 +22,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, AsyncQuoteStream, Client, QuoteStream, StockQuoteUpdate
-from greenrobin_stocks._core import ClientState, set_clock
+from greenrobin_stocks._core import ClientState
 from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from tests.conftest import HttpMock
 from tests.harness import CLIENT_KINDS, FakeClock, ScriptedStream, build_client
@@ -158,7 +158,7 @@ class Subscriber:
         """Give the client a ``HeldClock`` from now on, released when the case ends."""
         clock = HeldClock(self.clock.now())
         self.held.append(clock)
-        set_clock(self.state, clock)
+        self.state.set_clock(clock)
         self.clock = clock
         return clock
 
@@ -166,7 +166,7 @@ class Subscriber:
         """Give the client a ``HeartbeatClock`` sending ``schedule`` from now on."""
         clock = HeartbeatClock(self.stream, list(schedule), self.clock.now())
         self.held.append(clock)
-        set_clock(self.state, clock)
+        self.state.set_clock(clock)
         self.clock = clock
         return clock
 

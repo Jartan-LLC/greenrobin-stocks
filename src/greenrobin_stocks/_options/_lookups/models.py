@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, cast
 
+from greenrobin_stocks._inputs.time_input import check_day
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -18,7 +19,6 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
-from greenrobin_stocks._models.time_input import check_day
 
 
 def read_date_list(value: Any) -> list[datetime.date]:

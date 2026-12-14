@@ -6,11 +6,7 @@ Package-private: in no ``__all__``.
 from collections.abc import Sequence
 from decimal import Decimal
 
-from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._orders.choices import check_choice
-
-choice = check_choice
-"""The choice check every order area shares, under the name the reads and orders call."""
+from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
 
 
 def joined(values: Sequence[str]) -> str:

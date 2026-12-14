@@ -8,7 +8,8 @@ own files. ``greenrobin_stocks._core.seam`` says how a slot contributes.
 
 import inspect
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from types import ModuleType
 from typing import Unpack
 
 import httpx2
@@ -68,21 +69,13 @@ def _construct(
     **settings: Unpack[_sessions.SessionConstructArgs],
 ) -> None:
     # Each hook is read from its slot module when it runs, so a test can observe every call.
-    _request.construct(state, timeout=timeout, max_retries=max_retries)
-    _models.construct(state)
-    _sessions.construct(state, **settings)
-    _market_data.construct(state)
-    _accounts.construct(state)
-    _banking.construct(state)
-    _options.construct(state)
-    _stock_orders.construct(state)
-    _option_orders.construct(state)
-    _crypto.construct(state)
-    _documents.construct(state)
-    _futures.construct(state)
-    _streaming.construct(state)
-    _crypto_trading_api.construct(state)
-    _ipo.construct(state)
+    # The settings go to the hooks the seam's ``construct`` entry names; the others get none.
+    given: dict[ModuleType, Mapping[str, object]] = {
+        _request: {"timeout": timeout, "max_retries": max_retries},
+        _sessions: settings,
+    }
+    for slot in SLOTS:
+        slot.construct(state, **given.get(slot, {}))
 
 
 class Client(

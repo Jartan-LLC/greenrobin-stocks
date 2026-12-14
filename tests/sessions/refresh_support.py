@@ -18,7 +18,8 @@ import pytest
 import greenrobin_stocks._sessions.refresh as refresh_module
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._sessions import renewal, wire
-from greenrobin_stocks._sessions.state import RenewalOutcome, SessionRecord, Trigger
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import RenewalOutcome, Trigger
 from tests.sessions.cross_process import HOLD_SECONDS, TokenEndpoint
 
 
