@@ -17,7 +17,7 @@ from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol, quote_for_symbol
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
-from greenrobin_stocks._request.entries import post_noting_outcome
+from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
 from greenrobin_stocks._stock_orders._history import ORDERS_URL, StockOrder, order_of_reply
 from greenrobin_stocks._stock_orders._placement.bodies import (
     ORDER_FORM_VERSION,
@@ -28,15 +28,6 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     OrderSpec,
     caller_prices,
     check_ticks,
-)
-
-# Ends the error an unreadable reply to the POST raises, and is the note on a failure after
-# the POST was sent: each order call draws a new ref_id, so placing it again without checking
-# could place a second order. It repeats _crypto/placement.py's PLACED_NOTE_OUTCOME word for
-# word, and a test pins the two equal: a rewording must change both.
-_PLACED_OUTCOME = (
-    "the order may have been placed, so read the open orders and the recent order history "
-    "before placing it again"
 )
 
 
@@ -110,12 +101,12 @@ def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockO
 
     Raises:
         RequestFailedError: Robinhood refused the order or the POST failed. A failure that
-            ``noting_outcome`` notes carries ``_PLACED_OUTCOME`` as its note.
+            ``noting_outcome`` notes carries ``PLACED_OUTCOME`` as its note.
         UnexpectedResponseError: The success reply can't be read as an order with an id.
             Robinhood may have placed the order, and ``body`` holds the reply.
     """
-    answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=_PLACED_OUTCOME)
-    return order_of_reply(answer, url=ORDERS_URL, outcome=_PLACED_OUTCOME)
+    answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=PLACED_OUTCOME)
+    return order_of_reply(answer, url=ORDERS_URL, outcome=PLACED_OUTCOME)
 
 
 def place_order(

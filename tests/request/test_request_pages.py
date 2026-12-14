@@ -151,6 +151,7 @@ def test_a_page_without_a_results_list_raises_unexpected_with_its_status_and_bod
         ("https://evilrobinhood.com", "https://evilrobinhood.com"),
         ("https://api.robinhood.com@example.com", "https://example.com"),
         ("HTTPS://API.Robinhood.COM.example.com", "https://api.robinhood.com.example.com"),
+        ("https://api.robinhood.com:8443", "https://api.robinhood.com:8443"),
     ],
 )
 def test_a_next_link_off_robinhood_is_refused_naming_its_scheme_and_host_only(

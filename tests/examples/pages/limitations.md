@@ -355,7 +355,8 @@ don't place v2 orders or read v2's prices;
 endpoints, with the body, the `account_number` v2 takes and the order's `client_order_id` yours to
 supply.
 
-Robinhood refuses a best bid/ask request for more than 100 distinct symbols. The fee and
+The library sends the symbols of a best bid/ask or trading-pairs read in requests of at most
+100, one after another, since Robinhood refuses a best bid/ask request for more. The fee and
 tax-withholding values aren't attributes; read them from `.raw` when the answer holds them.
 
 [`get_all_open_crypto_api_orders`](project:#greenrobin_stocks.Client.get_all_open_crypto_api_orders)

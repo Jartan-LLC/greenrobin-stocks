@@ -65,6 +65,7 @@ dev = [
     "pytest-cov>=7.1.0,<8",         # per-module branch coverage of the unit suite
     "pyright==1.1.414",             # static type checker; every release is 1.1.x
     "python-dotenv>=1.2.4,<2",      # the live suite's session setup reads the checkout's .env
+    "pyyaml>=6.0.3,<7",             # the tests/ci checks read the workflows' structure as data
 ]
 # Docs site toolchain (Sphinx + MyST + furo).
 docs = [
@@ -83,10 +84,10 @@ path = "src/greenrobin_stocks/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/greenrobin_stocks"]
 
-# Keep the sdist to source + tests + the root conftest.py, so the suite and its
-# fixtures ship consistently, plus the convention page the suite checks its rule
-# table against — not dev tooling like .github/ or .devcontainer/, nor the tests
-# of the scripts in ci/, which need that directory.
+# The sdist ships the source, the tests and the root conftest.py so its suite runs, plus
+# each docs/ file that suite reads, named one by one and listed in docs/scaffold.md, which
+# tests/ci/test_sdist_docs.py checks. Not dev tooling like .github/ or .devcontainer/, nor
+# tests/ci, which tests the scripts in ci/ and needs that directory.
 [tool.hatch.build.targets.sdist]
 include = ["src", "tests", "conftest.py", "docs/api-convention.md"]
 exclude = ["tests/ci"]
@@ -157,6 +158,9 @@ testpaths = ["tests", "src"]
 # `-m integration` (make test-integration) overrides this.
 addopts = "--strict-markers --strict-config --doctest-modules -m 'not integration'"
 xfail_strict = true
+# A test running past this dumps every thread's traceback; it isn't stopped, so a hang
+# still runs to the CI job's `timeout-minutes`.
+faulthandler_timeout = 300
 markers = [
     "unit: Unit tests (no external dependencies)",
     "integration: Real integration tests (requires credentials)",

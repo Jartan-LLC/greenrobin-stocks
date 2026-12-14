@@ -17,11 +17,11 @@ from greenrobin_stocks._accounts import (
     read_accounts_asked,
 )
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.time_input import check_instant
 from greenrobin_stocks._option_orders._history.models import OptionOrder
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate, request
-from greenrobin_stocks._request.entries import Answer
+from greenrobin_stocks._request import JSONValue, paginate, request
+from greenrobin_stocks._request.entries import Answer, reply_record
 
 OPTION_ORDERS_URL: Final = "https://api.robinhood.com/options/orders/"
 
@@ -45,9 +45,7 @@ def build_option_order(payload: object) -> OptionOrder:
 def order_of_reply(answer: Answer, *, url: str, outcome: str) -> OptionOrder:
     """Read the success reply to an order's or a cancel's POST as an order with an id.
 
-    A reply that isn't one raises ``UnexpectedResponseError``, never ``UnreadableFieldError``,
-    by the API convention's rule for POST replies. An object with no id, such as an error sent
-    with a success status, would otherwise build an order of ``None`` fields.
+    It reads it with ``reply_record``, whose docstring gives the rule.
 
     Args:
         answer: The POST's judged answer.
@@ -61,26 +59,15 @@ def order_of_reply(answer: Answer, *, url: str, outcome: str) -> OptionOrder:
     Raises:
         UnexpectedResponseError: The reply has no body, isn't a JSON object, holds a value a
             field can't read, or has no order id; ``status`` and ``body`` are the reply's,
-            ``body`` ``""`` for no body.
+            ``body`` as received.
     """
-    try:
-        order = build_option_order(answer.value)
-    except UnreadableFieldError as error:
-        raise _unreadable_reply(answer, url, outcome, str(error)) from error
-    if order.id is None:
-        raise _unreadable_reply(answer, url, outcome, "it has no order id")
-    return order
-
-
-def _unreadable_reply(
-    answer: Answer, url: str, outcome: str, reason: str
-) -> UnexpectedResponseError:
-    return UnexpectedResponseError(
-        method="POST",
+    return reply_record(
+        answer,
+        build_option_order,
+        lambda order: order.id,
         url=url,
-        status=answer.status,
-        body="" if answer.value is None else answer.value,
-        detail=f"the reply can't be read as an order ({reason}); {outcome}",
+        record="an order",
+        outcome=outcome,
     )
 
 

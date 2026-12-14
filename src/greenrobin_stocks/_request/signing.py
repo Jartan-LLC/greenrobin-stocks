@@ -1,7 +1,7 @@
-"""The signed mode: its types, what a signer receives and returns, and where signed pages go.
+"""The signed mode: its value, what a signer receives and returns, and where signed pages go.
 
-A routine of the official Crypto Trading API passes ``signer=`` to ``request`` or
-``paginate``. The request path then, for that request only:
+A routine of the official Crypto Trading API passes a ``SignedMode`` as ``signed=`` to
+``exchange`` or ``paginate``. The request path then, for that request only:
 
 - builds each send without ``Authorization``, neither the session's nor one the httpx2
   client adds as a default header, and sends it with the httpx2 client's own ``auth`` off;
@@ -13,7 +13,9 @@ A routine of the official Crypto Trading API passes ``signer=`` to ``request`` o
 - sends with redirects off, so a redirect is refused with its 3XX status and no hop is sent;
 - calls the signer once per send, retries and pages included, adding the headers it
   returns to that send only;
-- follows a paged read's ``next`` link only to ``SIGNED_PAGE_HOST``, with no userinfo.
+- follows a paged read's ``next`` link only to a URL ``is_robinhood_url`` accepts on the
+  mode's host, whose path starts with the mode's prefix, with no ``.`` or ``..`` segment and
+  no userinfo.
 
 Everything else is as for any request: the bound, the GET retry on 429 and 503, no POST
 resend, the ``User-Agent``, and the other package headers (``_core/headers.py``), the app's
@@ -24,9 +26,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TypeAlias
 
-# The only host a signed read's ``next`` link is followed to, over https on its default port
-# and with no userinfo.
+# The official API's host, the only one a signed read's ``next`` link is followed to.
 SIGNED_PAGE_HOST = "trading.robinhood.com"
+# The path prefix of every official API operation, and of every signed ``next`` link followed.
+SIGNED_PATH_PREFIX = "/api/"
 
 
 @dataclass(frozen=True)
@@ -54,3 +57,19 @@ class SigningInput:
 Signer: TypeAlias = Callable[[SigningInput], Mapping[str, str]]
 """Return the headers to add to one send, such as ``x-api-key``, ``x-timestamp`` and
 ``x-signature``; called before each send, so they go on that send only."""
+
+
+@dataclass(frozen=True)
+class SignedMode:
+    """The signed mode of one request or paged read, as a routine passes it to the path.
+
+    Attributes:
+        signer: Signs each send.
+        host: The only host a ``next`` link of a paged read is followed to.
+        path_prefix: The prefix the path of a followed ``next`` link starts with, as httpx2
+            normalizes it.
+    """
+
+    signer: Signer
+    host: str
+    path_prefix: str

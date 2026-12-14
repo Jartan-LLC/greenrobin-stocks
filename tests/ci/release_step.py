@@ -25,7 +25,7 @@ from workflow_text import step_script
 # Windows a bare "bash" starts the WSL launcher, not Git Bash, and the steps run only on a
 # Linux runner.
 posix_shell = pytest.mark.skipif(
-    sys.platform == "win32", reason="runs a Linux-runner workflow step under bash"
+    sys.platform == "win32", reason="runs a Linux-runner workflow step under bash, or make"
 )
 
 SHA = "0123456789abcdef0123456789abcdef01234567"

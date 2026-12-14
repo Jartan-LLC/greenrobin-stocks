@@ -4,15 +4,17 @@ Every check of an argument runs before the routine's first effect, so a refused 
 sends nothing. Neither routine logs or remembers anything. Each sends its POST through
 ``post_noting_outcome``, whose docstring says which failures get a note, and reads the success
 reply with ``record_of_reply``, whose docstring gives the reply rule. ``check_transfer_account`` reads
-the account listing before every transfer.
+the account listing before every transfer, and a transfer's reply naming another account than the
+one sent raises (``names_another_account``).
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Literal, TypeVar
 from uuid import uuid4
 
 from greenrobin_stocks._accounts import (
     DefaultAccountError,
+    account_url_number,
     check_account_number,
     default_entry,
     entry_number,
@@ -30,17 +32,24 @@ from greenrobin_stocks._banking._bank_records import (
     refuse_ira,
 )
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
-from greenrobin_stocks._request.entries import Answer, post_noting_outcome
+from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request.entries import (
+    Answer,
+    post_noting_outcome,
+    reply_record,
+    unreadable_reply,
+)
 
 # Each outcome is a lowercase clause with no full stop: ``post_noting_outcome`` capitalises it
-# and adds one for its note, and ``_unreadable_reply`` puts it after a semicolon.
+# and adds one for its note, and ``reply_record`` puts it after a semicolon.
 TRANSFER_OUTCOME = "the transfer may have been made: read the bank transfers before trying again"
 UNLINK_OUTCOME = (
     "the account may have been unlinked: read the linked bank accounts before trying again"
 )
+# The reason a transfer's reply naming another account gives; it names no account.
+ANOTHER_ACCOUNT_REASON = "it names an account other than the one asked for"
 
 _Record = TypeVar("_Record", BankTransfer, BankAccount)
 
@@ -192,8 +201,10 @@ def transfer(
             path's own, with no note.
         UnexpectedResponseError: A page of the account listing isn't a page of results, or
             links off Robinhood's hosts; or the success reply isn't a JSON object, holds a
-            value a field can't read, or has no id, and its detail says the transfer may have
-            been made.
+            value a field can't read, has no id, or names an account other than the one sent
+            (its ``account_id``, or the number in its ``account`` URL, letter case ignored; a
+            value that isn't a string counts as another), and its detail says the transfer may
+            have been made.
     """
     relationship = check_relationship_url(ach_relationship)
     value = check_amount(amount)
@@ -208,7 +219,43 @@ def transfer(
     answer = yield from post_noting_outcome(
         state, TRANSFERS_URL, data=form, outcome=TRANSFER_OUTCOME
     )
-    return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
+    record = record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
+    if record is not None and _names_another_bank_account(record.raw, form["account_id"]):
+        raise unreadable_reply(
+            answer,
+            url=TRANSFERS_URL,
+            record="a BankTransfer",
+            reason=ANOTHER_ACCOUNT_REASON,
+            outcome=TRANSFER_OUTCOME,
+        )
+    return record
+
+
+def names_another_account(value: JSONValue | None, sent: str) -> bool:
+    """Whether a reply's account value names an account other than ``sent``.
+
+    ``None`` names none. A string names the account it holds, letter case ignored, as a listed
+    number is matched. Any other value can't be shown to name ``sent``, so it counts as
+    another.
+
+    >>> names_another_account("5rx00001", "5RX00001"), names_another_account(None, "1")
+    (False, False)
+    >>> names_another_account("2", "1"), names_another_account(1, "1")
+    (True, True)
+    """
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return value.casefold() != sent.casefold()
+    return True
+
+
+def _names_another_bank_account(raw: Mapping[str, JSONValue], sent: str) -> bool:
+    # An ``account`` string that isn't an account URL names no account: a wrong guess at the
+    # reply's shape then misses a mismatch rather than refusing a reply that matches.
+    url = raw.get("account")
+    number = account_url_number(url) if isinstance(url, str) else url
+    return names_another_account(raw.get("account_id"), sent) or names_another_account(number, sent)
 
 
 def unlink_url(bank_id: str) -> str:
@@ -243,10 +290,7 @@ def record_of_reply(
 ) -> _Record | None:
     """Read the success reply to a transfer's or an unlink's POST as a record with an id.
 
-    Robinhood may have acted on the POST, so an unreadable reply raises
-    ``UnexpectedResponseError``, a ``RequestFailedError`` that callers already check before
-    trying again, rather than ``UnreadableFieldError``. A JSON object with no id, such as an
-    error message sent with a success status, is refused too.
+    A reply with a body is read with ``reply_record``, whose docstring gives the rule.
 
     Args:
         model: ``BankTransfer`` or ``BankAccount``.
@@ -264,22 +308,11 @@ def record_of_reply(
     """
     if answer.value is None:
         return None
-    try:
-        record = build(model, answer.value)
-    except UnreadableFieldError as error:
-        raise _unreadable_reply(model, answer, url, outcome, str(error)) from error
-    if not record.id:
-        raise _unreadable_reply(model, answer, url, outcome, "it has no id")
-    return record
-
-
-def _unreadable_reply(
-    model: type[_Record], answer: Answer, url: str, outcome: str, reason: str
-) -> UnexpectedResponseError:
-    return UnexpectedResponseError(
-        method="POST",
+    return reply_record(
+        answer,
+        lambda value: build(model, value),
+        lambda record: record.id,
         url=url,
-        status=answer.status,
-        body=answer.value,
-        detail=f"the reply can't be read as a {model.__name__} ({reason}); {outcome}",
+        record=f"a {model.__name__}",
+        outcome=outcome,
     )

@@ -309,8 +309,8 @@ naive one has no zone, so the library would have to guess one.
 
 ### A-6 Stock and option orders default to gfd, crypto orders to gtc
 
-An order method that takes `time_in_force` checks it before anything is sent: a value the method
-doesn't take raises `ValueError` (R-6).
+An order method that takes `time_in_force` checks it before anything is sent: a `str` the method
+doesn't take raises `ValueError`, and a value that isn't a `str` raises `TypeError` (A-7, R-6).
 
 - A stock or option order method defaults to `"gfd"` (good for the day): an order that hasn't
   filled by the close expires instead of resting and filling on a later day. To keep an order
@@ -337,6 +337,26 @@ doesn't take raises `ValueError` (R-6).
 uses. A market order left to rest fills at whatever price a later session opens at, so a stock or
 option market order refuses `"gtc"`. Crypto trades around the clock, so a crypto order has no
 close to expire at.
+
+**Mark:** Review
+
+### A-7 A choice that isn't a str raises TypeError
+
+A choice argument takes one value from a fixed list of strings, such as an order's `side`,
+`time_in_force`, `market_hours`, `trail_type`, `amount_in`, `direction`, `position_effect` or
+`credit_or_debit`. A value that isn't a `str`, `None` included, raises `TypeError` naming the
+argument and the type given. A `str` outside the list raises `ValueError` naming the argument and
+the values it takes. Both are checked before anything is sent (R-6). The value is matched by its
+text as written, with no trimming or case folding, except a crypto order's `time_in_force` (A-6);
+a `str` subclass's own equality isn't used.
+
+**Applies to:** every choice argument of a public method that places a stock, option or crypto
+order, and of the official Crypto Trading API's methods (the `crypto_api` names).
+
+**Reason:** a value of the wrong type is a mistake in the calling code, as a `float` or `bool`
+number is, and raises the same exception a number of the wrong type does. One exception for the
+wrong type and another for the wrong value tells the caller which mistake was made, the same in
+every order area.
 
 **Mark:** Review
 

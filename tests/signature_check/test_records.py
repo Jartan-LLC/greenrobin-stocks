@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from tests.signature_check.conftest import param, sig, surface
+from tests.signature_check.conftest import method, param, sig, surface
 from tests.signature_check.records import blocking_problems, surface_from_json, surface_to_json
 
 pytestmark = pytest.mark.unit
@@ -15,7 +15,7 @@ SAMPLE = surface(
     version="4.1.0",
     exports={"Client": "client", "AsyncClient": "client", "Quote": "model", "Oops": "exception"},
     methods=(
-        sig(
+        method(
             "Client",
             "get",
             param("symbol", "positional-only", annotation="str"),
@@ -24,7 +24,7 @@ SAMPLE = surface(
             param("extra", "var-keyword"),
             returns="list[Quote]",
         ),
-        sig("AsyncClient", "get"),
+        method("AsyncClient", "get", coroutine=True),
     ),
     constructors=(sig("Oops", "__init__", param("message", annotation="str"), returns="None"),),
     problems=("Oops.__init__: parameter state: annotation has no stable text: class x",),
@@ -33,9 +33,13 @@ SAMPLE = surface(
 Edit = Callable[[dict[str, object]], None]
 
 
-def drop(key: str) -> Edit:
+def drop(*path: str | int) -> Edit:
     def edit(data: dict[str, object]) -> None:
-        del data[key]
+        # The JSON as loaded: nested dicts and lists, indexed by the path's keys.
+        target: Any = data
+        for step in path[:-1]:
+            target = target[step]
+        del target[path[-1]]
 
     return edit
 
@@ -53,6 +57,15 @@ def put(path: tuple[str | int, ...], value: object) -> Edit:
 
 def test_a_surface_reads_back_as_written() -> None:
     assert surface_from_json(surface_to_json(SAMPLE)) == SAMPLE
+
+
+def test_the_json_carries_each_method_s_coroutine_flag_and_no_constructor_s() -> None:
+    data: dict[str, Any] = json.loads(surface_to_json(SAMPLE))
+
+    assert [item["coroutine"] for item in data["methods"]] == [False, True]
+    assert [list(item) for item in data["constructors"]] == [
+        ["owner", "name", "parameters", "returns"]
+    ]
 
 
 @pytest.mark.parametrize(
@@ -75,6 +88,8 @@ def test_a_surface_reads_back_as_written() -> None:
             "methods[0].parameters[0].default: expected a string, got int",
         ),
         (put(("methods", 0, "returns"), []), "methods[0].returns: expected a string, got list"),
+        (drop("methods", 1, "coroutine"), "methods[1].coroutine: missing"),
+        (put(("methods", 0, "coroutine"), 1), "methods[0].coroutine: expected a boolean, got int"),
         (drop("constructors"), "constructors: missing"),
         (put(("constructors", 0, "name"), 1), "constructors[0].name: expected a string"),
         (put(("problems",), [3]), "problems[0]: expected a string, got int"),

@@ -493,6 +493,7 @@ def test_a_cancel_reply_that_isnt_an_order_still_stops_as_before(
     assert not any(line.startswith(f"cancel reply of {LIMIT_BUY}") for line in ran.outside)
     assert ran.outside[-2:] == [
         f"stopped at {LIMIT_BUY}: UnexpectedResponseError, status 200, the reply can't be read "
-        "as an order (it has no order id); the cancel may have been accepted",
+        "as an order (it has no id); the cancel may have been accepted, so read the order back "
+        "before cancelling it again",
         f"still open: {LIMIT_BUY}",
     ]

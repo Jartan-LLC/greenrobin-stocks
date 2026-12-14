@@ -84,8 +84,10 @@ ACCOUNT_PHRASES = [
     "belongs to: with a link that belongs to another account, an IRA included, the money may "
     "move",
     "The call first reads the account listing",
-    "After the request is sent, a success reply that can't be read, or has no id, raises it "
-    "too, and the transfer may have been made: see ``RequestFailedError``.",
+    "After the request is sent, a success reply that can't be read, has no id, or names an "
+    "account other than the one asked for (its ``account_id``, or the number in its "
+    "``account`` URL, letter case ignored) raises it too, and the transfer may have been made: "
+    "see ``RequestFailedError``.",
 ]
 # The page case before the POST stands first in its entry, before the reply case after it.
 LISTING_PAGE_CASE = (

@@ -24,8 +24,8 @@ from tests.signature_check.conftest import (
     TAGS,
     TRUE,
     FakeGit,
+    method,
     param,
-    sig,
     surface,
     tar_of,
     write_source,
@@ -44,7 +44,7 @@ def package_tar() -> bytes:
 
 
 PACKAGE_TAR = package_tar()
-CURRENT = surface(version="4.1.0", methods=(sig("Client", "get", param("symbol")),))
+CURRENT = surface(version="4.1.0", methods=(method("Client", "get", param("symbol")),))
 
 
 def git_with(tags: bytes = b"", archive: bytes | None = None, *, shallow: bool = False) -> FakeGit:
@@ -101,7 +101,7 @@ def test_a_pass_against_the_release_goes_to_stdout() -> None:
 
 
 def test_a_breaking_change_goes_to_stderr_and_fails() -> None:
-    released = surface(methods=(sig("Client", "get", param("symbol")), sig("Client", "gone")))
+    released = surface(methods=(method("Client", "get", param("symbol")), method("Client", "gone")))
 
     status, out, err = run_check(git_with(b"v4.0.0\n", PACKAGE_TAR), launching(CURRENT, released))
 
@@ -192,6 +192,23 @@ def test_the_release_is_read_from_the_tags_source_by_the_real_child(tmp_path: Pa
     assert err.splitlines()[1:] == [
         "  Client.get_news removed (against v4.0.0, __version__ 4.1.0: restore the signature, "
         "or set __version__ to 5.0.0)"
+    ]
+
+
+def test_a_client_method_made_a_coroutine_fails_through_the_real_child(tmp_path: Path) -> None:
+    released = write_source(tmp_path / "release")
+    body = SOURCE_BODY.replace('"4.0.0"', '"4.1.0"').replace(
+        "    def get_thing", "    async def get_thing"
+    )
+    assert body.count("async def get_thing") == 2
+    current = write_source(tmp_path / "current", body)
+
+    status, out, err = run_check(git_with(b"v4.0.0\n", tar_of(released)), real_child(current))
+
+    assert (status, out) == (1, "")
+    assert err.splitlines()[1:] == [
+        "  Client.get_thing: made a coroutine (against v4.0.0, __version__ 4.1.0: restore the "
+        "signature, or set __version__ to 5.0.0)"
     ]
 
 

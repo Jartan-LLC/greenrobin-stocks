@@ -25,17 +25,13 @@ wait closes the connection.
 
 Concurrency: one ``Client`` may be used from several threads at once, so its state must
 tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,
-hands out headers as one snapshot, and changes the login flag by one assignment. Every slot's
+hands out headers as one snapshot, and changes the login flag (``set_logged_in``) and the
+clock (``set_clock``) each by one assignment in its own method. Every slot's
 own state class must hold to the same rule: no read-modify-write of shared state outside a
 lock; an idempotent cache fill is allowed.
 """
 
-from greenrobin_stocks._core.client import (
-    AsyncCore,
-    LoginRequiredError,
-    SyncCore,
-    requires_login,
-)
+from greenrobin_stocks._core.client import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._core.clock import Clock, SystemClock
 from greenrobin_stocks._core.connection import (
     MAX_MESSAGE_BYTES,
@@ -69,10 +65,14 @@ from greenrobin_stocks._core.effects import (
     send_message,
     wait,
 )
-from greenrobin_stocks._core.errors import GreenrobinStocksError
+from greenrobin_stocks._core.errors import (
+    GreenrobinStocksError,
+    LoginRequiredError,
+    RemovedNameError,
+)
 from greenrobin_stocks._core.headers import DEFAULT_HEADERS
 from greenrobin_stocks._core.marker import OMITTED
-from greenrobin_stocks._core.removed import REMOVED_NAMES, RemovedNameError
+from greenrobin_stocks._core.removed import REMOVED_NAMES
 from greenrobin_stocks._core.seam import check_exports, check_members
 from greenrobin_stocks._core.state import (
     ClientState,

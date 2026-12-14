@@ -3,8 +3,11 @@
 What greenrobin-stocks promises about Python versions, platforms, fixes, deprecations and
 type-only changes. Semantic versioning covers the public names, as the API convention's
 [N-7](api-convention.md#n-7-public-names-are-the-exported-ones) defines them. From 4.0.0 on,
-a minor or patch release doesn't break a public signature; CI checks each change against the last
-release.
+a minor or patch release doesn't break a public signature. CI compares the exported names, the
+client methods' signatures and the exported exception and type classes' constructors with the
+last release's;
+[CONTRIBUTING.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CONTRIBUTING.md#conventions)
+says what the check skips.
 
 ## Python versions
 

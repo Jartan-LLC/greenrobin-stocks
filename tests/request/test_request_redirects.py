@@ -11,6 +11,7 @@ import pytest
 from greenrobin_stocks import Client, ConnectionFailedError, RequestRefusedError
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import JSONValue, read_document, request
+from greenrobin_stocks._request.entries import post_noting_outcome
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock, sent
@@ -19,6 +20,7 @@ from tests.request.support import (
     API,
     CALLER_BUILT,
     HARNESS,
+    NUMMUS,
     OTHER_HOST,
     OWN,
     PDF,
@@ -175,3 +177,135 @@ def test_a_document_redirected_to_another_host_returns_its_bytes_without_authori
 
     assert [str(call.request.url) for call in http.calls] == [START, ELSEWHERE]
     assert "Authorization" not in http.calls[1].request.headers
+
+
+# A 307 or 308 that would carry a POST, PATCH or DELETE body off Robinhood is refused, and
+# nothing is sent to the URL it names
+
+FOREIGN = f"{OTHER_HOST}/collect/"
+# The same host over http, which the host rule rejects as it rejects another host.
+DOWNGRADED = "http://api.robinhood.com/redirected/"
+OUTCOME = "the synthetic order may have been placed: read it back before trying again"
+NOTE = "The synthetic order may have been placed: read it back before trying again."
+
+
+# (method, status, the URL the redirect names)
+OFF_ROBINHOOD: list[tuple[Method, int, str]] = [
+    (method, status, target)
+    for method in ("POST", "PATCH", "DELETE")
+    for status in (307, 308)
+    for target in (FOREIGN, DOWNGRADED)
+]
+
+
+@pytest.mark.parametrize("redirect", OFF_ROBINHOOD, ids=lambda r: f"{r[0]}-{r[1]}-{r[2]}")
+def test_a_body_redirect_off_robinhood_is_refused_and_nothing_is_sent_there(
+    build: str,
+    client: Client,
+    harness_run: HarnessRun,
+    http: HttpMock,
+    redirect: tuple[Method, int, str],
+):
+    method, status, target = redirect
+    http.add(method, START, status=status, headers={"Location": target})
+    http.add(method, target, json={"final": True})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        run(build, client, harness_run.kind, asking(method))
+
+    assert (raised.value.status, raised.value.url) == (status, START)
+    assert [sent(call)[:2] for call in http.calls] == [(method, START)]
+
+
+def test_a_body_redirect_to_a_robinhood_host_on_another_port_is_refused(
+    build: str, client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    other_port = "https://api.robinhood.com:8443/redirected/"
+    http.post(START, status=307, headers={"Location": other_port})
+    http.post(other_port, json={"final": True})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        run(build, client, harness_run.kind, asking("POST"))
+
+    assert (raised.value.status, raised.value.url) == (307, START)
+    assert [sent(call)[:2] for call in http.calls] == [("POST", START)]
+
+
+def test_a_refused_body_redirect_of_a_post_noting_outcome_carries_the_note(
+    build: str, client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    http.post(START, status=307, headers={"Location": FOREIGN})
+    http.post(FOREIGN, json={"final": True})
+
+    def make(state: ClientState) -> Routine[object]:
+        return post_noting_outcome(state, START, json=PAYLOAD, outcome=OUTCOME)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        run(build, client, harness_run.kind, make)
+
+    assert (raised.value.status, raised.value.url) == (307, START)
+    assert raised.value.__notes__ == [NOTE]
+    assert [sent(call)[:2] for call in http.calls] == [("POST", START)]
+
+
+@pytest.mark.parametrize("status", [302, 303])
+def test_a_post_turned_into_a_get_by_a_302_or_303_still_goes_to_another_host(
+    build: str, client: Client, harness_run: HarnessRun, http: HttpMock, status: int
+):
+    http.post(START, status=status, headers={"Location": FOREIGN})
+    http.get(FOREIGN, json={"final": True})
+
+    assert run(build, client, harness_run.kind, asking("POST")) == {"final": True}
+
+    assert [sent(call) for call in http.calls] == [("POST", START, PAYLOAD), ("GET", FOREIGN, None)]
+
+
+# A chain that would come back to Robinhood after another host
+
+
+def test_a_body_redirect_that_would_return_to_robinhood_never_leaves_it(
+    build: str, client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    http.post(START, status=307, headers={"Location": FOREIGN})
+    http.post(FOREIGN, status=307, headers={"Location": TARGET})
+    http.post(TARGET, json={"final": True})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        run(build, client, harness_run.kind, asking("POST"))
+
+    assert raised.value.status == 307
+    assert [sent(call)[:2] for call in http.calls] == [("POST", START)]
+
+
+def test_a_get_chain_through_another_host_carries_no_authorization_after_leaving(
+    build: str, client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    http.get(START, status=302, headers={"Location": FOREIGN})
+    http.get(FOREIGN, status=302, headers={"Location": TARGET})
+    http.get(TARGET, json={"final": True})
+
+    assert run(build, client, harness_run.kind, asking("GET")) == {"final": True}
+
+    assert [str(call.request.url) for call in http.calls] == [START, FOREIGN, TARGET]
+    first, foreign, back = (call.request.headers for call in http.calls)
+    assert first["Authorization"] == SYNTHETIC_AUTHORIZATION
+    assert "Authorization" not in foreign
+    assert "Authorization" not in back
+
+
+def test_a_body_redirect_to_another_robinhood_host_then_off_it_is_refused_at_the_second_hop(
+    build: str, client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    nummus = f"{NUMMUS}/redirected/"
+    http.post(START, status=307, headers={"Location": nummus})
+    http.post(nummus, status=308, headers={"Location": FOREIGN})
+    http.post(FOREIGN, json={"final": True})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        run(build, client, harness_run.kind, asking("POST"))
+
+    assert (raised.value.status, raised.value.url) == (308, START)
+    assert [sent(call) for call in http.calls] == [
+        ("POST", START, PAYLOAD),
+        ("POST", nummus, PAYLOAD),
+    ]

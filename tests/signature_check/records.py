@@ -2,8 +2,8 @@
 
 The fields and values are those of the API diff report's reader (``tests/api_diff/surface.py``),
 which the surface child converts field by field: the rule never imports the package, and the
-reader module does at import time. The coroutine flag isn't carried, since the rule never
-compares it.
+reader module does at import time. Client methods carry the reader's coroutine flag;
+constructors carry none.
 """
 
 import json
@@ -62,6 +62,13 @@ class Signature:
 
 
 @dataclass(frozen=True)
+class ClientMethod(Signature):
+    """A ``Client`` or ``AsyncClient`` method, and whether it is a coroutine function."""
+
+    coroutine: bool
+
+
+@dataclass(frozen=True)
 class Export:
     """One name in ``greenrobin_stocks.__all__`` and its kind."""
 
@@ -75,7 +82,7 @@ class Surface:
 
     version: str
     exports: tuple[Export, ...]
-    methods: tuple[Signature, ...]
+    methods: tuple[ClientMethod, ...]
     constructors: tuple[Signature, ...]
     problems: tuple[str, ...]
 
@@ -102,8 +109,10 @@ def surface_from_json(text: str) -> Surface:
             Export(_text(item, "name", where), _choice(item, "kind", where, _EXPORT_KINDS))
             for item, where in _objects(top, "exports")
         ),
-        methods=_signatures(top, "methods"),
-        constructors=_signatures(top, "constructors"),
+        methods=tuple(_method(item, where) for item, where in _objects(top, "methods")),
+        constructors=tuple(
+            _signature(item, where) for item, where in _objects(top, "constructors")
+        ),
         problems=tuple(
             _string(value, f"problems[{index}]")
             for index, value in enumerate(_list(top, "problems", "problems"))
@@ -116,27 +125,33 @@ def blocking_problems(problems: Iterable[str]) -> tuple[str, ...]:
     return tuple(problem for problem in problems if not _ANNOTATION_ONLY.fullmatch(problem))
 
 
-def _signatures(top: dict[str, object], key: str) -> tuple[Signature, ...]:
-    signatures: list[Signature] = []
-    for item, where in _objects(top, key):
-        parameters = tuple(
-            Param(
-                _text(param, "name", at),
-                _choice(param, "kind", at, _PARAMETER_KINDS),
-                _optional_text(param, "default", at),
-                _optional_text(param, "annotation", at),
-            )
-            for param, at in _objects(item, "parameters", where)
+def _signature(item: dict[str, object], where: str) -> Signature:
+    parameters = tuple(
+        Param(
+            _text(param, "name", at),
+            _choice(param, "kind", at, _PARAMETER_KINDS),
+            _optional_text(param, "default", at),
+            _optional_text(param, "annotation", at),
         )
-        signatures.append(
-            Signature(
-                _text(item, "owner", where),
-                _text(item, "name", where),
-                parameters,
-                _optional_text(item, "returns", where),
-            )
-        )
-    return tuple(signatures)
+        for param, at in _objects(item, "parameters", where)
+    )
+    return Signature(
+        _text(item, "owner", where),
+        _text(item, "name", where),
+        parameters,
+        _optional_text(item, "returns", where),
+    )
+
+
+def _method(item: dict[str, object], where: str) -> ClientMethod:
+    signature = _signature(item, where)
+    return ClientMethod(
+        signature.owner,
+        signature.name,
+        signature.parameters,
+        signature.returns,
+        _boolean(item, "coroutine", where),
+    )
 
 
 def _object(value: object, where: str) -> dict[str, object]:
@@ -177,6 +192,14 @@ def _string(value: object, where: str) -> str:
 def _text(item: dict[str, object], key: str, parent: str) -> str:
     where = key if parent == key else f"{parent}.{key}"
     return _string(_field(item, key, where), where)
+
+
+def _boolean(item: dict[str, object], key: str, parent: str) -> bool:
+    where = f"{parent}.{key}"
+    value = _field(item, key, where)
+    if not isinstance(value, bool):
+        raise ValueError(f"{where}: expected a boolean, got {type(value).__name__}")
+    return value
 
 
 def _optional_text(item: dict[str, object], key: str, parent: str) -> str | None:

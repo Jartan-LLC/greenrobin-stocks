@@ -576,7 +576,9 @@ def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
         200,
         reply,
     )
-    assert str(cause).endswith("; the cancel may have been accepted")
+    assert str(cause).endswith(
+        "; the cancel may have been accepted, so read the order back before cancelling it again"
+    )
     assert requests(http) == [
         LISTING_READ,
         full_read(),

@@ -6,8 +6,8 @@ unnamed, or was named as something else, fails the case.
 
 import pytest
 
-from tests.signature_check.conftest import TAG, param, release, sig, surface
-from tests.signature_check.records import ExportKind, Param, ParameterKind, Signature
+from tests.signature_check.conftest import TAG, method, param, release, sig, surface
+from tests.signature_check.records import ClientMethod, ExportKind, Param, ParameterKind
 from tests.signature_check.rule import breaking_changes, judge
 
 pytestmark = pytest.mark.unit
@@ -20,8 +20,8 @@ KW: ParameterKind = "keyword-only"
 def method_changes(before: tuple[Param, ...], after: tuple[Param, ...]) -> list[str]:
     """The breaking changes of ``Client.get`` from ``before``'s parameters to ``after``'s."""
     return breaking_changes(
-        surface(methods=(sig("Client", "get", *before),)),
-        surface(methods=(sig("Client", "get", *after),)),
+        surface(methods=(method("Client", "get", *before),)),
+        surface(methods=(method("Client", "get", *after),)),
     )
 
 
@@ -29,10 +29,14 @@ def method_changes(before: tuple[Param, ...], after: tuple[Param, ...]) -> list[
 
 
 def test_an_added_export_model_and_client_method_are_allowed() -> None:
-    before = surface(methods=(sig("Client", "get"),))
+    before = surface(methods=(method("Client", "get"),))
     after = surface(
         exports={"Client": "client", "AsyncClient": "client", "Quote": "model", "Oops": "type"},
-        methods=(sig("Client", "get"), sig("Client", "get_more"), sig("AsyncClient", "get_more")),
+        methods=(
+            method("Client", "get"),
+            method("Client", "get_more"),
+            method("AsyncClient", "get_more"),
+        ),
     )
 
     assert breaking_changes(before, after) == []
@@ -64,12 +68,45 @@ def test_a_changed_export_kind_names_both_kinds(old: ExportKind, new: ExportKind
 
 
 def test_a_removed_or_renamed_client_method_names_the_client_and_method() -> None:
-    before = surface(methods=(sig("Client", "get_quote"), sig("AsyncClient", "get_quote")))
-    after = surface(methods=(sig("Client", "get_quotes"),))
+    before = surface(methods=(method("Client", "get_quote"), method("AsyncClient", "get_quote")))
+    after = surface(methods=(method("Client", "get_quotes"),))
 
     assert breaking_changes(before, after) == [
         "Client.get_quote removed",
         "AsyncClient.get_quote removed",
+    ]
+
+
+def test_a_client_method_made_a_coroutine_breaks() -> None:
+    before = surface(methods=(method("Client", "get"),))
+    after = surface(methods=(method("Client", "get", coroutine=True),))
+
+    assert breaking_changes(before, after) == ["Client.get: made a coroutine"]
+
+
+def test_an_async_client_method_no_longer_a_coroutine_breaks() -> None:
+    before = surface(methods=(method("AsyncClient", "get", coroutine=True),))
+    after = surface(methods=(method("AsyncClient", "get"),))
+
+    assert breaking_changes(before, after) == ["AsyncClient.get: no longer a coroutine"]
+
+
+def test_a_coroutine_flag_kept_on_either_side_is_no_change() -> None:
+    before = surface(
+        methods=(method("Client", "get"), method("AsyncClient", "get", coroutine=True))
+    )
+    after = surface(methods=(method("Client", "get"), method("AsyncClient", "get", coroutine=True)))
+
+    assert breaking_changes(before, after) == []
+
+
+def test_a_coroutine_change_is_named_before_the_method_s_parameter_changes() -> None:
+    before = surface(methods=(method("Client", "get", param("symbol")),))
+    after = surface(methods=(method("Client", "get", coroutine=True),))
+
+    assert breaking_changes(before, after) == [
+        "Client.get: made a coroutine",
+        "Client.get: parameter symbol removed",
     ]
 
 
@@ -281,10 +318,12 @@ def test_keyword_only_parameters_in_another_order_are_no_change() -> None:
 
 
 def test_parameter_and_return_annotations_are_no_change() -> None:
-    before = surface(methods=(sig("Client", "get", param("symbol", annotation="str")),))
+    before = surface(methods=(method("Client", "get", param("symbol", annotation="str")),))
     after = surface(
         methods=(
-            sig("Client", "get", param("symbol", annotation="str | None"), returns="list[Quote]"),
+            method(
+                "Client", "get", param("symbol", annotation="str | None"), returns="list[Quote]"
+            ),
         )
     )
 
@@ -304,11 +343,11 @@ def test_a_breaking_change_with_an_annotation_change_names_the_breaking_change_o
 # The verdict.
 
 
-def several_breaks() -> tuple[Signature, ...]:
+def several_breaks() -> tuple[ClientMethod, ...]:
     return (
-        sig("Client", "get_quote", param("symbol")),
-        sig("AsyncClient", "get_quote", param("symbol")),
-        sig("Client", "get_news"),
+        method("Client", "get_quote", param("symbol")),
+        method("AsyncClient", "get_quote", param("symbol")),
+        method("Client", "get_news"),
     )
 
 
@@ -326,7 +365,7 @@ def test_an_identical_surface_passes_naming_the_release() -> None:
 def test_every_allowed_change_at_once_passes_and_none_is_reported() -> None:
     before = surface(
         methods=(
-            sig(
+            method(
                 "Client",
                 "get",
                 param("symbol", annotation="str"),
@@ -340,7 +379,7 @@ def test_every_allowed_change_at_once_passes_and_none_is_reported() -> None:
         version="4.1.0",
         exports={"Client": "client", "AsyncClient": "client", "Quote": "model", "Oops": "type"},
         methods=(
-            sig(
+            method(
                 "Client",
                 "get",
                 param("symbol", annotation="str | None"),
@@ -350,7 +389,7 @@ def test_every_allowed_change_at_once_passes_and_none_is_reported() -> None:
                 param("raw", KW, "False"),
                 returns="list[Quote]",
             ),
-            sig("AsyncClient", "get_more"),
+            method("AsyncClient", "get_more"),
         ),
     )
 
@@ -365,7 +404,7 @@ def test_several_breaks_are_each_named_with_the_tag_the_version_and_both_fixes()
     after = surface(
         version="4.1.0",
         exports={"Client": "client"},
-        methods=(sig("Client", "get_quote", param("ticker")), sig("Client", "get_news")),
+        methods=(method("Client", "get_quote", param("ticker")), method("Client", "get_news")),
     )
 
     verdict = judge(release(before), after)

@@ -13,10 +13,10 @@ no live order has checked a price that low. A quantity takes at most :data:`QUAN
 decimal places.
 Places are counted on the value, so ``0.38000`` has 2.
 
-Every step runs in a decimal context of its own, sized from its operands so that products,
-sums and remainders are exact, and trapping ``Inexact``: the caller's precision, rounding,
-traps and flags are neither read nor changed, and a step that couldn't be exact raises
-instead of rounding. The only rounding is the choice of a neighbouring multiple in
+Every step runs in a decimal context of its own from ``_orders.increments``, sized from its
+operands so that products, sums and remainders are exact, and trapping ``Inexact``: the
+caller's precision, rounding, traps and flags are neither read nor changed, and a step that
+couldn't be exact raises instead of rounding. The only rounding is the choice of a neighbouring multiple in
 :func:`shape_price` and :func:`dollar_quantity`, made by an exact remainder.
 
 Each argument is a finite ``Decimal``: order code passes values its checks returned.
@@ -30,21 +30,22 @@ Each argument is a finite ``Decimal``: order code passes values its checks retur
 """
 
 import math
-from collections.abc import Iterable
-from decimal import (
-    MAX_EMAX,
-    MIN_EMIN,
-    ROUND_HALF_EVEN,
-    Context,
-    Decimal,
-    DecimalException,
-    DivisionByZero,
-    Inexact,
-    InvalidOperation,
-    Overflow,
-    localcontext,
-)
+from decimal import Decimal, localcontext
 from typing import Final, Literal
+
+from greenrobin_stocks._orders.increments import (
+    exact_context as exact_context,  # noqa: PLC0414 -- re-exported, the stock path kept
+)
+from greenrobin_stocks._orders.increments import (
+    finite_exponent as finite_exponent,  # noqa: PLC0414 -- re-exported, the stock path kept
+)
+from greenrobin_stocks._orders.increments import (
+    is_multiple,
+    sized_context,
+)
+from greenrobin_stocks._orders.increments import (
+    places as places,  # noqa: PLC0414 -- re-exported, the stock path kept
+)
 
 Rounding = Literal["up", "down", "half_up"]
 """The direction a computed price moves to reach its increment: up, down, or the nearest,
@@ -62,31 +63,6 @@ FROM_ONE_PLACES: Final = 2
 _QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
 _BUY_LIMIT_FACTOR: Final = Decimal("1.05")
 _HUNDRED: Final = Decimal(100)
-
-
-def places(value: Decimal) -> int:
-    """Count a value's decimal places, trailing zeros dropped.
-
-    Args:
-        value: A finite value.
-
-    Returns:
-        The number of digits after the point once trailing zeros are dropped.
-
-    Raises:
-        ValueError: ``value`` isn't finite.
-
-    >>> places(Decimal("0.38000")), places(Decimal("1E+3")), places(Decimal("0.0001"))
-    (2, 0, 4)
-    """
-    exponent = finite_exponent(value, "value")
-    digits = value.as_tuple().digits
-    significant = len(digits)
-    while significant and digits[significant - 1] == 0:
-        significant -= 1
-    if not significant:
-        return 0
-    return max(-(exponent + len(digits) - significant), 0)
 
 
 def band_places(value: Decimal) -> int:
@@ -120,8 +96,7 @@ def on_tick(value: Decimal, tick: Decimal) -> bool:
         ValueError: ``tick`` isn't greater than zero.
     """
     _check_tick(tick)
-    with localcontext(_context(value, tick)):
-        return not value % tick
+    return is_multiple(value, tick)
 
 
 def shape_price(value: Decimal, rounding: Rounding, *, tick: Decimal | None = None) -> Decimal:
@@ -161,10 +136,10 @@ def shape_price(value: Decimal, rounding: Rounding, *, tick: Decimal | None = No
     else:
         up = _shape_up(value, below, from_one)
         down = _shape_down(value, below, from_one)
-        with localcontext(_context(value, up, down)):
+        with localcontext(sized_context(value, up, down)):
             result = up if up - value <= value - down else down
     exponent = Decimal(1).scaleb(-band_places(result))
-    with localcontext(_context(result, exponent)):
+    with localcontext(sized_context(result, exponent)):
         return result.quantize(exponent)
 
 
@@ -189,7 +164,7 @@ def dollar_quantity(amount: Decimal, price: Decimal) -> Decimal:
     >>> str(dollar_quantity(Decimal("10"), Decimal("2.50")))
     '4.000000'
     """
-    with localcontext(_context(amount, price, _QUANTITY_STEP)):
+    with localcontext(sized_context(amount, price, _QUANTITY_STEP)):
         if not price > 0:
             msg = f"price must be greater than zero, not {price}"
             raise ValueError(msg)
@@ -218,7 +193,7 @@ def trailing_stop(last: Decimal, trail: Decimal, *, percentage: bool, sell: bool
     >>> trailing_stop(Decimal("0.3811"), Decimal("50"), percentage=True, sell=True)
     Decimal('0.19055')
     """
-    with localcontext(_context(last, trail, _HUNDRED)):
+    with localcontext(sized_context(last, trail, _HUNDRED)):
         margin = last * trail / _HUNDRED if percentage else trail
         return last - margin if sell else last + margin
 
@@ -239,7 +214,7 @@ def trailing_buy_limit(stop: Decimal, *, tick: Decimal | None) -> Decimal:
     >>> str(trailing_buy_limit(Decimal("0.5716"), tick=None))
     '0.6002'
     """
-    with localcontext(_context(stop, _BUY_LIMIT_FACTOR)):
+    with localcontext(sized_context(stop, _BUY_LIMIT_FACTOR)):
         limit = stop * _BUY_LIMIT_FACTOR
     return shape_price(limit, "up", tick=tick)
 
@@ -258,7 +233,7 @@ def _band_step(band: int, tick: Decimal | None) -> Decimal:
     if tick is None:
         return unit
     scale = max(band, places(tick))
-    with localcontext(_context(tick, unit)):
+    with localcontext(sized_context(tick, unit)):
         common = math.lcm(10 ** (scale - band), int(tick.scaleb(scale)))
         return Decimal(common).scaleb(-scale)
 
@@ -267,13 +242,13 @@ def _band_step(band: int, tick: Decimal | None) -> Decimal:
 # negative value, which only a quote side the order doesn't use gives, still reaches its
 # true ceiling or floor.
 def _ceiling(value: Decimal, step: Decimal) -> Decimal:
-    with localcontext(_context(value, step)):
+    with localcontext(sized_context(value, step)):
         quotient, remainder = divmod(value, step)
         return (quotient + (1 if remainder > 0 else 0)) * step
 
 
 def _floor(value: Decimal, step: Decimal) -> Decimal:
-    with localcontext(_context(value, step)):
+    with localcontext(sized_context(value, step)):
         quotient, remainder = divmod(value, step)
         return (quotient - (1 if remainder < 0 else 0)) * step
 
@@ -296,63 +271,5 @@ def _shape_down(value: Decimal, below: Decimal, from_one: Decimal) -> Decimal:
         return result
     # Nothing in [1, value] passes: the largest passing price below $1.
     one = Decimal(1)
-    with localcontext(_context(one, below)):
+    with localcontext(sized_context(one, below)):
         return _ceiling(one, below) - below
-
-
-def exact_context(precision: int, traps: Iterable[type[DecimalException]]) -> Context:
-    """Build a decimal context that reads nothing from the caller's.
-
-    Every field is set, as ``_crypto/arithmetic.py``'s ``_context`` says why; only the
-    precision and the traps vary between the stock-order steps.
-
-    Args:
-        precision: The context's precision.
-        traps: The signals that raise.
-
-    Returns:
-        A new context with no flags set.
-    """
-    return Context(
-        prec=precision,
-        rounding=ROUND_HALF_EVEN,
-        Emin=MIN_EMIN,
-        Emax=MAX_EMAX,
-        capitals=1,
-        clamp=0,
-        flags=[],
-        traps=list(traps),
-    )
-
-
-def finite_exponent(value: Decimal, name: str) -> int:
-    """Return a finite value's exponent.
-
-    Args:
-        value: The value.
-        name: What the value is, for the message.
-
-    Returns:
-        The exponent of ``value`` as written.
-
-    Raises:
-        ValueError: ``value`` isn't finite.
-    """
-    exponent = value.as_tuple().exponent
-    if not isinstance(exponent, int):
-        msg = f"{name} must be finite, not {value}"
-        raise ValueError(msg)
-    return exponent
-
-
-def _precision(*operands: Decimal) -> int:
-    # The bound of ``_crypto/arithmetic.py``'s ``_precision``, which gives its reason and ceiling.
-    top = max(0, *(operand.adjusted() for operand in operands)) + 1
-    fraction = max(max(-finite_exponent(operand, "value"), 0) for operand in operands)
-    return 2 * (top + fraction) + 4
-
-
-def _context(*operands: Decimal) -> Context:
-    return exact_context(
-        _precision(*operands), [Inexact, InvalidOperation, DivisionByZero, Overflow]
-    )

@@ -14,14 +14,20 @@ no readable answer is never sent again: the transfer may have been made. Such a 
 deposit Robinhood took, so it is ``unconfirmed``. Neither counts as run, so a pass leaves the
 passing tag in place. A record naming another account stops the run, as the withdrawal's
 read-back does, since Robinhood recorded the deposit against an account the library accepted as
-the default, and no further money step should be offered. No value of the record reaches a step
+the default, and no further money step should be offered. The library refuses such a reply with
+``UnexpectedResponseError``, the reply as its ``body``: that deposit is ``unconfirmed`` and stops
+the run the same way. No value of the record reaches a step
 line: an outcome holds only fixed words, an error's class and its HTTP status.
 """
 
+import dataclasses
 from decimal import Decimal
-from typing import Final
+from typing import Final, cast
 
-from greenrobin_stocks import BankTransfer
+import httpx2
+
+from greenrobin_stocks import BankTransfer, UnexpectedResponseError
+from greenrobin_stocks._models.base import build
 from tests.integration.final_gate.bank_link import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
@@ -29,6 +35,7 @@ from tests.integration.final_gate.bank_link import (
     NO_RECORD,
     ROUTING_NOTE,
     TransferCall,
+    account_number_in,
     not_sent,
     refusal_check,
     sent,
@@ -84,13 +91,34 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
 
     Returns:
         How the step ended, skipped with nothing sent without a single usable link. A record
-        naming another account stops the run with :data:`DEPOSITED_ELSEWHERE`. The deposit
-        method is called at most once, whatever happens to it.
+        naming another account, returned or refused by the library, stops the run with
+        :data:`DEPOSITED_ELSEWHERE`. The deposit method is called at most once, whatever
+        happens to it.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
     client, account = context.client, context.account
+
+    def refused_outcome(error: Exception | None) -> str | None:
+        # The library refuses a 2xx reply naming another account; its body is the record the
+        # deposit would have returned, judged by the record's own rule and its account URL.
+        if not (
+            isinstance(error, UnexpectedResponseError)
+            and error.status is not None
+            and httpx2.codes.is_success(error.status)
+        ):
+            return None
+        body: object = error.body
+        if not isinstance(body, dict):
+            return None
+        reply = cast("dict[str, object]", body)
+        named = account_number_in(reply.get("account"))
+        if named is not None and named != account.number:
+            return ACCOUNT_DIFFERS
+        shown = build(BankTransfer, {"account_id": reply.get("account_id")})
+        return deposit_outcome(shown, account.number)
+
     link = transfer_link(client)
     if isinstance(link, TransferSkip):
         return Transferred(skipped(link.reason))
@@ -102,11 +130,14 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
         ),
     )
     if isinstance(record, NotSent):
-        return not_sent(record, account)
-    words = deposit_outcome(record, account.number)
+        words = refused_outcome(record.error)
+        ended = not_sent(record, account)
+    else:
+        words = deposit_outcome(record, account.number)
+        ended = Transferred(sent(words))
     if words == ACCOUNT_DIFFERS:
-        return Transferred(sent(words), then=Stops(DEPOSITED_ELSEWHERE))
-    return Transferred(sent(words))
+        return dataclasses.replace(ended, then=Stops(DEPOSITED_ELSEWHERE))
+    return ended
 
 
 def check_deposit(step: Step, context: TransferContext) -> Transferred:

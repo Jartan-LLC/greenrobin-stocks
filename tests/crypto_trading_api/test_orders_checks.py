@@ -144,13 +144,13 @@ def test_a_number_zero_or_below_raises_naming_it_and_sends_nothing(
 
 CHOICES = {
     "side": (
-        "side must be a str, one of 'buy' or 'sell', not int",
-        "side must be 'buy' or 'sell', not 'BUY'",
+        "side must be a str, not int",
+        "side must be one of 'buy', 'sell', not 'BUY'",
         "BUY",
     ),
     "amount_in": (
-        "amount_in must be a str, one of 'quantity' or 'price', not int",
-        "amount_in must be 'quantity' or 'price', not 'dollars'",
+        "amount_in must be a str, not int",
+        "amount_in must be one of 'quantity', 'price', not 'dollars'",
         "dollars",
     ),
     "time_in_force": (

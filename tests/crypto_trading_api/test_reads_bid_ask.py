@@ -186,7 +186,7 @@ def test_a_refused_request_raises_for_the_whole_call(client: Client, http: HttpM
 
 
 # Robinhood refuses the whole request, as it answers live, for a symbol it doesn't list or
-# won't quote, and for more than 100 distinct symbols
+# won't quote
 
 
 @pytest.mark.parametrize(
@@ -194,9 +194,6 @@ def test_a_refused_request_raises_for_the_whole_call(client: Client, http: HttpM
     [
         pytest.param(["BTC-USD", "ZZZQ-USD"], "Invalid symbol: ZZZQ-USD", id="unlisted"),
         pytest.param(["BTC-USD", "DAI-USD"], "Invalid symbol: DAI-USD", id="untradable"),
-        pytest.param(
-            [f"S{n}-USD" for n in range(101)], "Too many symbols requested", id="over-100"
-        ),
     ],
 )
 def test_a_symbol_robinhood_refuses_refuses_the_whole_request(

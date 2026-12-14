@@ -8,7 +8,7 @@ from typing import Any, Concatenate, ParamSpec, Self, TypeVar, cast
 
 from greenrobin_stocks._core.drivers import run_async, run_sync
 from greenrobin_stocks._core.effects import Routine
-from greenrobin_stocks._core.errors import GreenrobinStocksError
+from greenrobin_stocks._core.errors import LoginRequiredError
 from greenrobin_stocks._core.state import ClientState, async_http, sync_http
 
 _T = TypeVar("_T")
@@ -77,10 +77,6 @@ class AsyncCore:
 
 
 _Core = TypeVar("_Core", bound=SyncCore | AsyncCore)
-
-
-class LoginRequiredError(GreenrobinStocksError):
-    """A method that needs a logged-in client was called on one that isn't logged in."""
 
 
 def _check_login(client: SyncCore | AsyncCore, name: str) -> None:

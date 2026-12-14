@@ -1,7 +1,7 @@
 """Read the release workflows as text, for the tests of `tests/ci/`.
 
-The tests use only the standard library and pytest, so a workflow is read by its
-lines and indentation, which the workflows keep regular: top-level keys at
+For the tests that assert a workflow's text (comments, exact ``run:`` lines), a
+workflow is read by its lines and indentation, which the workflows keep regular: top-level keys at
 column 0, jobs at two spaces, a job's steps at six (``      - ``), a step's keys
 at eight and a ``run: |`` body at ten. Each finder locates the line that opens its
 section with `find_line`, so a missing section raises `MissingSectionError` naming the line

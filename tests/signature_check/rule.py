@@ -7,18 +7,25 @@ Allowed: a new export, model class or client method; a new parameter with a defa
 keyword-only, or positional placed after every positional parameter the release has that is
 still positional; a default added to a required parameter; a keyword-only parameter made
 positional-or-keyword, placed the same way. Annotations and the order of keyword-only
-parameters are never compared, nor the coroutine flag: a method turned ``async`` is a behaviour
-change, left to the clients' tests. Every other difference breaks, a positional-only
-parameter made positional-or-keyword included. That one breaks a caller only when the
-callable also takes ``**kwargs`` and the caller passes that name as a keyword; the rule reports
-it either way. An added ``*args`` or ``**kwargs`` breaks no caller either, and is reported on
-purpose: the rule stays strict, so a variadic added to the public API takes a new major.
+parameters are never compared. Every other difference breaks, a client method made a coroutine
+(``async``) or no longer one included, and a positional-only parameter made
+positional-or-keyword too. That last breaks a caller only when the callable also takes
+``**kwargs`` and the caller passes that name as a keyword; the rule reports it either way. An
+added ``*args`` or ``**kwargs`` breaks no caller either, and is reported on purpose: the rule
+stays strict, so a variadic added to the public API takes a new major.
 """
 
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from tests.signature_check.records import CONSTRUCTED_KINDS, Export, Param, Signature, Surface
+from tests.signature_check.records import (
+    CONSTRUCTED_KINDS,
+    ClientMethod,
+    Export,
+    Param,
+    Signature,
+    Surface,
+)
 from tests.signature_check.versions import Version, read_version
 
 _POSITIONAL = ("positional-only", "positional-or-keyword")
@@ -110,14 +117,18 @@ def _export_changes(release: tuple[Export, ...], current: tuple[Export, ...]) ->
 
 
 def _callable_changes(
-    release: tuple[Signature, ...], current: tuple[Signature, ...]
+    release: tuple[ClientMethod, ...], current: tuple[ClientMethod, ...]
 ) -> Iterator[str]:
-    signatures = {signature.label: signature for signature in current}
-    for signature in release:
-        if signature.label in signatures:
-            yield from _Comparison(signature, signatures[signature.label]).changes()
-        else:
-            yield f"{signature.label} removed"
+    methods = {method.label: method for method in current}
+    for method in release:
+        if method.label not in methods:
+            yield f"{method.label} removed"
+            continue
+        now = methods[method.label]
+        if method.coroutine != now.coroutine:
+            change = "made a coroutine" if now.coroutine else "no longer a coroutine"
+            yield f"{method.label}: {change}"
+        yield from _Comparison(method, now).changes()
 
 
 def _constructor_changes(release: Surface, current: Surface) -> Iterator[str]:

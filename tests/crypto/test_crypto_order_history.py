@@ -7,7 +7,6 @@ crypto account listing first; no read touches the pairs or a quote, except the t
 ``export_reads``, which reads the orders and then the pairs once.
 """
 
-import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -470,8 +469,7 @@ def test_an_unusable_order_id_is_refused_before_any_request(
     watch_logs(caplog)
 
     with pytest.raises(
-        ValueError,
-        match=rf"^order_id must be a Robinhood order id, not {re.escape(repr(order_id))}$",
+        ValueError, match=r"^order_id must be one or more ASCII letters, digits or '-'$"
     ):
         call(client, order_id)
 
@@ -479,19 +477,18 @@ def test_an_unusable_order_id_is_refused_before_any_request(
     assert_nothing_logged(caplog)
 
 
-@pytest.mark.parametrize(("order_id", "kind"), [(None, "NoneType"), (7, "int"), (b"a", "bytes")])
+@pytest.mark.parametrize("order_id", [None, 7, b"a"])
 @pytest.mark.parametrize("call", ID_METHODS)
-def test_a_non_str_order_id_is_refused_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+def test_a_non_str_order_id_is_refused_before_any_request(
     client: Client,
     http: HttpMock,
     caplog: pytest.LogCaptureFixture,
     call: Callable[[Client, Any], object],
     order_id: object,
-    kind: str,
 ):
     watch_logs(caplog)
 
-    with pytest.raises(TypeError, match=rf"^order_id must be a str, not {kind}$"):
+    with pytest.raises(TypeError, match=r"^order_id must be a string$"):
         call(client, order_id)
 
     assert http.calls == []

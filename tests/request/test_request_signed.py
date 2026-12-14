@@ -1,10 +1,12 @@
-"""The signed mode: a request or a paged read signed by a signer the routine gives.
+"""The signed mode: a request or a paged read sent with a ``SignedMode`` the routine gives.
 
 Each case runs on both clients through the harness. The signer here is a fake that records
 each ``SigningInput`` it gets and returns made-up ``x-`` headers, a new signature per call;
 no Ed25519. The redirect cases also run on a client with its own httpx2 client and one on a
-caller-built httpx2 client. The last cases cover the ``plain_text_ok`` opt-in the signed
-cancel uses, which takes a 2xx ``text/plain`` answer whose body isn't JSON as success.
+caller-built httpx2 client. The mode here is the one ``signed.py`` builds: the official API's
+host and ``/api/`` prefix around the fake signer. The last cases cover the ``plain_text_ok``
+opt-in the signed cancel uses, which takes a 2xx ``text/plain`` answer whose body isn't JSON as
+success.
 """
 
 import json
@@ -29,6 +31,8 @@ from greenrobin_stocks._request import (
     paginate,
     request,
 )
+from greenrobin_stocks._request.entries import exchange
+from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST, SIGNED_PATH_PREFIX, SignedMode
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
@@ -84,12 +88,23 @@ class RecordingSigner:
         }
 
 
+def mode(signer: Signer) -> SignedMode:
+    return SignedMode(signer=signer, host=SIGNED_PAGE_HOST, path_prefix=SIGNED_PATH_PREFIX)
+
+
+def sending(
+    state: ClientState, method: Method, url: str, signer: Signer, **parts: object
+) -> Routine[JSONValue | None]:
+    # exchange takes the three body and query parts as keywords with no default.
+    given = {"params": None, "json": None, "data": None, **parts}
+    answer = yield from exchange(state, method, url, signed=mode(signer), **given)  # pyright: ignore[reportArgumentType]
+    return answer.value
+
+
 def signed(
     client: Client, method: Method, url: str, signer: Signer, **parts: object
 ) -> JSONValue | None:
-    return client._run(
-        request(client._state, method, url, signer=signer, **parts)  # pyright: ignore[reportArgumentType]
-    )
+    return client._run(sending(client._state, method, url, signer, **parts))
 
 
 def hooked(client: Client, http: HttpMock) -> RecordingHook:
@@ -140,7 +155,7 @@ def test_a_caller_built_clients_own_authorization_is_not_sent_either(
     http_client = caller_http(harness_run.kind, headers={"Authorization": PLANTED_AUTHORIZATION})
 
     def make(state: ClientState) -> Routine[JSONValue | None]:
-        return request(state, "GET", ACCOUNTS, signer=signer)
+        return sending(state, "GET", ACCOUNTS, signer)
 
     try:
         assert run_built(harness_run.kind, make, own=False, http_client=http_client) == DATA
@@ -160,7 +175,7 @@ def test_a_caller_built_clients_auth_adds_no_authorization_to_a_signed_send(
     http_client = caller_http(harness_run.kind, auth=("caller", "secret"))
 
     def make(state: ClientState) -> Routine[JSONValue | None]:
-        return request(state, "GET", ACCOUNTS, signer=signer)
+        return sending(state, "GET", ACCOUNTS, signer)
 
     try:
         assert run_built(harness_run.kind, make, own=False, http_client=http_client) == DATA
@@ -315,7 +330,7 @@ def test_a_signed_post_answered_503_is_not_sent_again(client: Client, http: Http
     assert (len(http.calls), len(signer.calls)) == (1, 1)
 
 
-# Signed paging follows next only on the official host
+# Signed paging follows next only under /api/ on the official host
 
 
 def test_a_signed_read_follows_next_on_the_official_host_signing_each_page(
@@ -327,7 +342,9 @@ def test_a_signed_read_follows_next_on_the_official_host_signing_each_page(
     hook = hooked(client, http)
     signer = RecordingSigner()
 
-    pages = client._run(paginate(client._state, HOLDINGS, params={"limit": "1"}, signer=signer))
+    pages = client._run(
+        paginate(client._state, HOLDINGS, params={"limit": "1"}, signed=mode(signer))
+    )
 
     assert pages == [1, 2]
     assert [c.path for c in signer.calls] == [
@@ -348,18 +365,24 @@ REFUSED_LINKS = [
     "/api/v1/crypto/trading/holdings/?cursor=c2",
     "https://synthetic-user:synthetic-pass@trading.robinhood.com/api/v1/crypto/trading/holdings/",
     "https://synthetic-user@trading.robinhood.com/api/v1/crypto/trading/holdings/",
+    # The official host, outside the /api/ prefix: plainly, after httpx2 removes a dot
+    # segment, and through a percent-encoded dot segment a server may resolve.
+    "https://trading.robinhood.com/other/v1/crypto/trading/holdings/?cursor=c2",
+    "https://trading.robinhood.com/api/../other/v1/crypto/trading/holdings/?cursor=c2",
+    "https://trading.robinhood.com/api/%2e%2e/other/v1/crypto/trading/holdings/?cursor=c2",
+    "https://trading.robinhood.com/apiv1/crypto/trading/holdings/?cursor=c2",
 ]
 
 
 @pytest.mark.parametrize("link", REFUSED_LINKS)
-def test_a_signed_reads_next_off_the_official_host_is_refused_before_another_request(
+def test_a_signed_next_link_off_the_host_or_prefix_is_refused_before_another_request(
     client: Client, http: HttpMock, link: str
 ):
     http.get(HOLDINGS, json={"results": [1], "next": link})
     signer = RecordingSigner()
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        client._run(paginate(client._state, HOLDINGS, signer=signer))
+        client._run(paginate(client._state, HOLDINGS, signed=mode(signer)))
 
     assert "next link" in str(raised.value)
     assert "synthetic-" not in str(raised.value)
@@ -396,7 +419,7 @@ def test_a_redirect_on_a_signed_request_raises_with_no_hop_sent(
 
     def make(state: ClientState) -> Routine[JSONValue | None]:
         body = ORDER if method == "POST" else None
-        return request(state, method, ORDERS, json=body, signer=signer)
+        return sending(state, method, ORDERS, signer, json=body)
 
     with pytest.raises(RequestRefusedError) as raised:
         run(build, client, harness_run.kind, make)
@@ -473,8 +496,8 @@ def test_the_signed_headers_values_are_in_no_record_or_exception(
 
     def make() -> Routine[object]:
         if case == "next-refused":
-            return paginate(state, ACCOUNTS, signer=signer)
-        return request(state, "GET", ACCOUNTS, signer=signer)
+            return paginate(state, ACCOUNTS, signed=mode(signer))
+        return sending(state, "GET", ACCOUNTS, signer)
 
     with leak_check(PLANTED_API_KEY, PLANTED_SIGNATURE, *PLANTED) as check:
         if raises is None:
@@ -564,6 +587,12 @@ def test_the_flag_without_a_signer_also_takes_a_200_text_answer_as_none(
 ):
     http.post(CANCEL, body=SUBMITTED)
 
-    assert client._run(request(client._state, "POST", CANCEL, plain_text_ok=True)) is None
+    answer = client._run(
+        exchange(
+            client._state, "POST", CANCEL, params=None, json=None, data=None, plain_text_ok=True
+        )
+    )
+
+    assert answer.value is None
 
     assert len(http.calls) == 1

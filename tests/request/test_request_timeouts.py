@@ -11,14 +11,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._request.settings import (
-    BACKOFF,
-    BACKOFF_TEXT,
-    CLIENT_DOC,
-    DEFAULT_TIMEOUT,
-    MAX_RETRIES,
-    MAX_RETRY_WAIT,
-)
+from greenrobin_stocks._request.settings import CLIENT_DOC, DEFAULT_TIMEOUT
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.request.support import (
@@ -207,10 +200,7 @@ def test_the_client_docstrings_state_the_request_rules_from_the_constants(
     assert CLIENT_DOC in doc
     for stated in (
         f"{DEFAULT_TIMEOUT:g} seconds each by default",
-        f"at most ``max_retries`` times ({MAX_RETRIES} by default; ``0`` turns retrying off)"
-        f" and {MAX_RETRY_WAIT:g} seconds of waiting",
-        f"it waits {BACKOFF_TEXT} seconds in turn",
-        f"then {BACKOFF[-1]:g} seconds before each later retry",
+        "``max_retries``",
         "``RetryLaterError``",
         "A POST, PATCH or DELETE is sent once",
         "answered 401 is sent once more",

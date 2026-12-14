@@ -91,8 +91,9 @@ class SyncMethods(SyncCore):
                 accepting the transfer, and an answer to the first POST that asks for an action
                 or can't be used, raise it before the transfer's create request is sent: the
                 error's ``url`` names the request. A reply to the second POST without a usable
-                transfer id raises it with the reply as ``body``, and its message, not a note,
-                says the transfer may have been made.
+                transfer id, or whose ``source`` or ``sink`` names an account other than the one
+                asked for (letter case ignored), raises it with the reply as ``body``, and its
+                message, not a note, says the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or has an
                 ``account_number`` that isn't a string, or an account's entry holds a value its
                 model can't read; only the listing was read.
@@ -178,8 +179,9 @@ class AsyncMethods(AsyncCore):
                 accepting the transfer, and an answer to the first POST that asks for an action
                 or can't be used, raise it before the transfer's create request is sent: the
                 error's ``url`` names the request. A reply to the second POST without a usable
-                transfer id raises it with the reply as ``body``, and its message, not a note,
-                says the transfer may have been made.
+                transfer id, or whose ``source`` or ``sink`` names an account other than the one
+                asked for (letter case ignored), raises it with the reply as ``body``, and its
+                message, not a note, says the transfer may have been made.
             UnreadableFieldError: A listed entry isn't a JSON object, or has an
                 ``account_number`` that isn't a string, or an account's entry holds a value its
                 model can't read; only the listing was read.

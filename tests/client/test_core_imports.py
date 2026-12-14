@@ -54,13 +54,34 @@ def test_core_imports_only_the_stdlib_httpx2_httpcore2_and_itself(path: Path):
     assert [name for name in imported(path) if not is_core_allowed(name)] == []
 
 
+# entries.py's POST-reply reader catches a builder's UnreadableFieldError. That module is a
+# leaf importing only _core (test below), so it opens no path to a public module.
+MODELS_ERRORS = "greenrobin_stocks._models.errors"
+
+
 def is_request_allowed(name: str) -> bool:
-    return is_core_allowed(name) or within(name, "greenrobin_stocks._request")
+    return (
+        is_core_allowed(name) or within(name, "greenrobin_stocks._request") or name == MODELS_ERRORS
+    )
 
 
 @pytest.mark.parametrize("path", files("_request"), ids=lambda p: p.name)
 def test_request_slot_imports_only_the_stdlib_httpx2_core_and_itself(path: Path):
     assert [name for name in imported(path) if not is_request_allowed(name)] == []
+
+
+def test_the_request_slot_may_import_only_the_model_errors_leaf():
+    assert is_request_allowed(MODELS_ERRORS)
+    assert not is_request_allowed("greenrobin_stocks._models")
+    assert not is_request_allowed("greenrobin_stocks._models.base")
+    assert not is_request_allowed(f"{MODELS_ERRORS}.sub")
+
+
+def test_the_model_errors_module_imports_only_core():
+    names = list(imported(PACKAGE / "_models" / "errors.py"))
+
+    assert names
+    assert [name for name in names if not within(name, "greenrobin_stocks._core")] == []
 
 
 def test_the_request_slot_may_import_httpx2_and_its_submodules():

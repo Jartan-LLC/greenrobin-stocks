@@ -134,6 +134,9 @@ class Client(
     ) -> None:
         """Build a client, not logged in.
 
+        The class docstring states the session settings, from ``session_path`` to
+        ``keep_alive_age``: each one's type, default and the values it refuses.
+
         Args:
             http_client: An ``httpx2.Client`` you built, for proxies, event hooks or a
                 custom transport, used as given and never reconfigured. By default the
@@ -146,6 +149,15 @@ class Client(
             expires_in: The token lifetime asked for, in seconds.
             scope: The token scope asked for.
             keep_alive_age: The keep-alive age, in seconds.
+
+        Raises:
+            TypeError: ``http_client`` is not an ``httpx2.Client``, or ``timeout``,
+                ``max_retries`` or a session setting has a type it doesn't accept; the
+                message names it.
+            ValueError: ``timeout`` or ``max_retries`` is outside the range its entry above
+                states, or a session setting outside the range the class docstring states;
+                the message names it.
+            RuntimeError: ``session_path`` names no directory and there is no home directory.
         """
         self._state = new_sync_state(http_client)
         try:
@@ -215,6 +227,9 @@ class AsyncClient(
     ) -> None:
         """Build a client, not logged in.
 
+        The class docstring states the session settings, from ``session_path`` to
+        ``keep_alive_age``: each one's type, default and the values it refuses.
+
         Args:
             http_client: An ``httpx2.AsyncClient`` you built, for proxies, event hooks or a
                 custom transport, used as given and never reconfigured. By default the
@@ -227,6 +242,15 @@ class AsyncClient(
             expires_in: The token lifetime asked for, in seconds.
             scope: The token scope asked for.
             keep_alive_age: The keep-alive age, in seconds.
+
+        Raises:
+            TypeError: ``http_client`` is not an ``httpx2.AsyncClient``, or ``timeout``,
+                ``max_retries`` or a session setting has a type it doesn't accept; the
+                message names it.
+            ValueError: ``timeout`` or ``max_retries`` is outside the range its entry above
+                states, or a session setting outside the range the class docstring states;
+                the message names it.
+            RuntimeError: ``session_path`` names no directory and there is no home directory.
         """
         # An own httpx2.AsyncClient has opened no connection yet, so a failing hook leaves
         # nothing to close (and close() is a coroutine this constructor can't await).

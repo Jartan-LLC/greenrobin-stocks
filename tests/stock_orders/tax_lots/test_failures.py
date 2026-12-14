@@ -220,8 +220,7 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
         client.order_sell_tax_lot(SYMBOL, **arguments)
 
     error = raised.value
-    body = "" if reply is None else reply
-    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, body)
+    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error).endswith(
         "; the order may have been placed, so read the open orders and the recent order history "
         "before placing it again"

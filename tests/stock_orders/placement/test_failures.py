@@ -24,10 +24,8 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._crypto.placement import PLACED_NOTE_OUTCOME
 from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._stock_orders._history import ORDERS_URL
-from greenrobin_stocks._stock_orders._placement import pipeline
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.leak_check import leak_check
@@ -77,15 +75,21 @@ def order_with_unreadable_quantity() -> dict[str, Any]:
     return order
 
 
+NOT_AN_OBJECT = "StockOrder: expected a JSON object"
+NO_ID = "it has no id"
 # Each is a success reply that holds no order with an id: the body the reply carries, or
-# None for no body.
+# None for no body, and the reason its error's message gives.
 UNREADABLE_REPLIES = [
-    pytest.param(order_with_unreadable_quantity(), id="unreadable-field"),
-    pytest.param([], id="list"),
-    pytest.param("synthetic", id="string"),
-    pytest.param(None, id="no-body"),
-    pytest.param({"detail": "synthetic"}, id="object-without-id"),
-    pytest.param(order_without_id(), id="order-without-id"),
+    pytest.param(
+        order_with_unreadable_quantity(),
+        "StockOrder.quantity: expected a decimal number",
+        id="unreadable-field",
+    ),
+    pytest.param([], NOT_AN_OBJECT, id="list"),
+    pytest.param("synthetic", NOT_AN_OBJECT, id="string"),
+    pytest.param(None, "it has no body", id="no-body"),
+    pytest.param({"detail": "synthetic"}, NO_ID, id="object-without-id"),
+    pytest.param(order_without_id(), NO_ID, id="order-without-id"),
 ]
 PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
@@ -200,10 +204,10 @@ def test_a_retry_later_on_the_post_raises_at_once_after_one_post(
     assert harness_run.clock.waits == []
 
 
-@pytest.mark.parametrize("reply", UNREADABLE_REPLIES)
+@pytest.mark.parametrize(("reply", "reason"), UNREADABLE_REPLIES)
 @pytest.mark.parametrize("call", CALLS, ids=call_ids)
-def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after_one_post(
-    client: Client, http: HttpMock, harness_run: HarnessRun, call: Call, reply: object
+def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client, http: HttpMock, harness_run: HarnessRun, call: Call, reply: object, reason: str
 ):
     answer_reads(http)
     answer_post(http, status=201, **({"body": ""} if reply is None else {"json": reply}))
@@ -212,12 +216,11 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
         place(client, call)
 
     error = raised.value
-    body = "" if reply is None else reply
-    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, body)
-    assert str(error).startswith(
-        f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order ("
+    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
+    assert str(error) == (
+        f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
+        f"({reason}); {PLACED_OUTCOME}"
     )
-    assert str(error).endswith(f"; {PLACED_OUTCOME}")
     assert requests(http) == PLACEMENT_REQUESTS
     assert harness_run.clock.waits == []
 
@@ -240,10 +243,6 @@ def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_place
     assert type(raised.value) is kind
     assert notes(raised.value) == [PLACED_NOTE]
     assert requests(http) == PLACEMENT_REQUESTS
-
-
-def test_the_placed_order_note_is_the_crypto_order_note():
-    assert pipeline._PLACED_OUTCOME == PLACED_NOTE_OUTCOME
 
 
 @pytest.mark.parametrize(("reply", "kind"), NOT_PLACED)

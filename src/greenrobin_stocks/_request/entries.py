@@ -1,19 +1,21 @@
 """The routines an area's methods send their requests through: one attempt, then the judge."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import TypeVar
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._models.errors import UnreadableFieldError
 from greenrobin_stocks._request.attempt import attempt
-from greenrobin_stocks._request.errors import RequestFailedError, unsent
+from greenrobin_stocks._request.errors import RequestFailedError, UnexpectedResponseError, unsent
 from greenrobin_stocks._request.judge import document_result, json_result
 from greenrobin_stocks._request.redaction import redacted_url
-from greenrobin_stocks._request.signing import Signer
+from greenrobin_stocks._request.signing import SignedMode
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
 
 _T = TypeVar("_T")
+_R = TypeVar("_R")
 
 # A request timeout or a conflict may answer a POST Robinhood had already taken.
 _MAY_HAVE_ACTED_4XX = (HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.CONFLICT)
@@ -35,13 +37,16 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     params: QueryParams | None,
     json: JSONValue | None,
     data: FormData | None,
-    hooked: bool,
+    hooked: bool = True,
     headers: Mapping[str, str] | None = None,
-    signer: Signer | None = None,
+    signed: SignedMode | None = None,
     authorized: bool = True,
     plain_text_ok: bool = False,
 ) -> Routine[Answer]:
     """Do what ``request`` does, keeping the final status beside the value.
+
+    With ``signed``, the request is sent in the signed mode, for the official Crypto Trading
+    API, as ``signing.py`` states it; ``SigningInput`` says what the mode's signer is given.
 
     Args:
         state: The client's state.
@@ -50,14 +55,22 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         params: Query parameters, each replacing a key of the URL's own query.
         json: A body sent as JSON.
         data: A body sent as a form; not with ``json``.
-        hooked: Whether the session hook runs around this request.
+        hooked: Whether the session hook runs around this request; a signed request calls
+            none, whatever this says.
         headers: This request's own headers, as ``request`` takes them.
-        signer: Signs each send, as ``request`` takes it.
+        signed: The signed mode; ``None``, the default, sends the request unsigned, with the
+            client's login unless ``authorized`` is False.
         authorized: Whether the request carries ``Authorization``, as ``request`` takes it.
-        plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON as ``None``, as
-            ``request`` takes it.
+            A signed request carries none, whatever ``authorized`` is.
+        plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON, an empty one
+            included, as success and return ``None`` as the value; any other body that isn't
+            JSON still raises ``UnexpectedResponseError``.
 
     Raises:
+        RequestRefusedError: As ``request`` raises it, a signed request's 401, 403 and
+            redirect included.
+        UnexpectedResponseError: As ``request`` raises it, except for a 2xx ``text/plain``
+            body when ``plain_text_ok``.
         ValueError: As ``request`` raises it; nothing is sent.
     """
     response = yield from attempt(
@@ -69,13 +82,102 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         data=data,
         hooked=hooked,
         headers=headers,
-        signer=signer,
+        signed=signed,
         authorized=authorized,
     )
     value = json_result(
         response, method=method, url=url, empty_ok=method != "GET", plain_text_ok=plain_text_ok
     )
     return Answer(response.status_code, value)
+
+
+# Each outcome is a lowercase clause with no full stop: ``noting_outcome`` capitalises it and
+# adds one for its note, and ``unreadable_reply`` puts it after a semicolon. Each order call
+# draws a new ref_id, so placing an order again without reading could place a second one.
+PLACED_OUTCOME = (
+    "the order may have been placed, so read the open orders and the recent order history "
+    "before placing it again"
+)
+CANCEL_OUTCOME = (
+    "the cancel may have been accepted, so read the order back before cancelling it again"
+)
+
+
+def unreadable_reply(
+    answer: Answer, *, url: str, record: str, reason: str, outcome: str | None
+) -> UnexpectedResponseError:
+    """Return the error for a POST's success reply that can't be read as ``record``.
+
+    Args:
+        answer: The POST's judged answer; ``status`` and ``body`` are its status and value.
+        url: The URL the POST was sent to.
+        record: What the reply should hold, with its article, such as ``"an order"``.
+        reason: Why it can't be read.
+        outcome: What Robinhood may have done and what to read before trying again, ending
+            the message; ``None`` ends it at the reason.
+
+    Returns:
+        An ``UnexpectedResponseError`` whose detail is ``the reply can't be read as <record>
+        (<reason>); <outcome>``.
+    """
+    detail = f"the reply can't be read as {record} ({reason})"
+    return UnexpectedResponseError(
+        method="POST",
+        url=url,
+        status=answer.status,
+        body=answer.value,
+        detail=detail if outcome is None else f"{detail}; {outcome}",
+    )
+
+
+def reply_record(  # noqa: PLR0913 -- the reply, how to read it, and the error's three parts
+    answer: Answer,
+    builder: Callable[[JSONValue | None], _R],
+    record_id: Callable[[_R], str | None],
+    *,
+    url: str,
+    record: str,
+    outcome: str | None,
+) -> _R:
+    """Read a POST's success reply as a record with an id.
+
+    Robinhood may have acted on the POST, so a reply that isn't one is a request failure,
+    which a caller handling ``RequestFailedError`` already checks before trying again, not an
+    ``UnreadableFieldError``. A JSON object with no id, such as an error message sent with a
+    success status, would build a record of ``None`` fields; it isn't one, so it is refused
+    too. A caller that returns ``None`` for a reply with no body decides that first.
+
+    Args:
+        answer: The POST's judged answer.
+        builder: Builds the record from the reply's value.
+        record_id: The built record's id.
+        url: The URL the POST was sent to.
+        record: What the reply should hold, with its article, such as ``"an order"``.
+        outcome: As ``unreadable_reply`` takes it.
+
+    Returns:
+        The record ``builder`` built.
+
+    Raises:
+        UnexpectedResponseError: The reply has no body, ``builder`` refuses it (chained from
+            its ``UnreadableFieldError``), or the record's id is ``None`` or empty; ``body`` is
+            the reply as received.
+    """
+    if answer.value is None:
+        raise unreadable_reply(
+            answer, url=url, record=record, reason="it has no body", outcome=outcome
+        )
+    try:
+        built = builder(answer.value)
+    except UnreadableFieldError as error:
+        raise unreadable_reply(
+            answer, url=url, record=record, reason=str(error), outcome=outcome
+        ) from error
+    if not record_id(built):
+        raise unreadable_reply(
+            answer, url=url, record=record, reason="it has no id", outcome=outcome
+        )
+    return built
 
 
 def noting_outcome(routine: Routine[_T], url: str, outcome: str) -> Routine[_T]:
@@ -159,14 +261,9 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
     data: FormData | None = None,
     hooked: bool = True,
     headers: Mapping[str, str] | None = None,
-    signer: Signer | None = None,
     authorized: bool = True,
-    plain_text_ok: bool = False,
 ) -> Routine[JSONValue | None]:
     """Send a GET, POST, PATCH or DELETE and return the decoded JSON answer.
-
-    With ``signer``, the request is sent in the signed mode, for the official Crypto Trading
-    API, as ``signing.py`` states it; ``SigningInput`` says what the signer is given.
 
     Args:
         state: The client's state.
@@ -179,32 +276,24 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         headers: This request's own headers, sent on each of its sends beside the package
             headers, each replacing a package header of that name; not ``Authorization``
             or ``User-Agent``, in any letter case.
-        signer: Signs each send, for the signed mode; ``None``, the default, sends it
-            unsigned, with the client's login unless ``authorized`` is False.
         authorized: Whether the request carries ``Authorization``; ``False`` sends none,
-            neither the client's login nor a default header of its httpx2 client. A signed
-            request carries none, whatever ``authorized`` is.
-        plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON, an empty one
-            included, as success and return ``None``; any other body that isn't JSON still
-            raises ``UnexpectedResponseError``.
+            neither the client's login nor a default header of its httpx2 client.
 
     Returns:
-        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body, or
-        as ``plain_text_ok`` says.
+        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body.
 
     Raises:
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
-        RequestRefusedError: The final status is outside 200 to 299, a signed request's
-            401, 403 and redirect included; ``body`` is the decoded JSON, else the text.
-        UnexpectedResponseError: A body that isn't JSON, an empty body to a GET included,
-            unless it is ``text/plain`` and ``plain_text_ok``; or a content encoding httpx2
-            can't decode.
+        RequestRefusedError: The final status is outside 200 to 299, an unfollowed redirect
+            included; ``body`` is the decoded JSON, else the text.
+        UnexpectedResponseError: A body that isn't JSON, an empty body to a GET included, or
+            a content encoding httpx2 can't decode.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
         ValueError: Both ``json`` and ``data`` are given, ``headers`` names ``Authorization``
             or ``User-Agent`` in any letter case, or ``authorized`` is False on a hooked
-            request without ``signer``; nothing is sent.
+            request; nothing is sent.
     """
     answer = yield from exchange(
         state,
@@ -215,9 +304,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         data=data,
         hooked=hooked,
         headers=headers,
-        signer=signer,
         authorized=authorized,
-        plain_text_ok=plain_text_ok,
     )
     return answer.value
 

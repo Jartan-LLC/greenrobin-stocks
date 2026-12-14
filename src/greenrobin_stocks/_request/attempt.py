@@ -1,13 +1,21 @@
 """One logical request: the session hook, the sends, the 401 resend and the 429/503 retry.
 
 Each pass of ``attempt_with`` calls the hook, builds the request anew from the same inputs
-and runs the send step through ``send_attempt``. ``attempt`` is that loop with
-``send_following`` as its step; the quote stream's upgrade gives it a step that opens a
-WebSocket, whose answer is a connection or a response. ``build_request`` is the only place a
-request is built, and so the only place a signed request is signed. ``attempt`` ends at the
-final response; judging it is the caller's.
+and runs the send step through ``send_attempt``; then the 401 resend (``ResendStep``) and the
+429/503 retry (``RetryStep``), each a step of its own with its own state, may ask for one
+more pass. ``attempt`` is that loop with
+``send_following`` as its step, or ``send_once`` for a signed request; the quote stream's
+upgrade gives it a step that opens a WebSocket, whose answer is a connection or a response.
+``build_request`` is the only place a request is built, and so the only place a signed request
+is signed. ``attempt`` ends at the final response; judging it is the caller's.
 
-With ``signer=`` a request is sent in the signed mode, which ``signing.py`` states.
+An unsigned request's redirects are followed here, hop by hop, whatever the httpx2 client's
+own setting, so each hop is checked before it is sent: a 307 or 308 that would carry a POST,
+PATCH or DELETE body to a URL ``is_robinhood_url`` rejects is the final response, and nothing
+is sent to that URL.
+
+With ``signed=`` (a ``SignedMode``) a request is sent in the signed mode, which ``signing.py``
+states.
 
 Records go to this module's logger, ``greenrobin_stocks._request.attempt``: one DEBUG per
 send with the method, the redacted URL the routine asked for and the final status or the
@@ -18,6 +26,7 @@ exceptions the path lets through get none, and nothing is logged above INFO: fai
 
 import logging
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import TypeVar
 
 import httpx2
@@ -31,12 +40,14 @@ from greenrobin_stocks._request.errors import (
     UnexpectedResponseError,
     mark_unsent,
 )
+from greenrobin_stocks._request.hooks import SessionHook
+from greenrobin_stocks._request.hosts import is_robinhood_url
 from greenrobin_stocks._request.judge import response_body
 from greenrobin_stocks._request.recordfilter import send_gated
 from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
 from greenrobin_stocks._request.settings import RequestSettings, request_timeout
-from greenrobin_stocks._request.signing import Signer, SigningInput
+from greenrobin_stocks._request.signing import SignedMode, SigningInput
 from greenrobin_stocks._request.useragent import USER_AGENT
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
 
@@ -49,8 +60,14 @@ SEND_FAILED = "Sent %s %s: %s"
 RESENDING = "Sending %s %s once more after the session hook"
 RETRYING = "Retrying %s %s after status %d: waiting %g s before send %d"
 
-# httpx2's own bound when its client follows redirects, so both paths give up alike.
+# The hops followed for a client that leaves redirects to its caller: httpx2's default
+# ``max_redirects``, so both kinds of client give up alike.
 MAX_HOPS = 20
+
+# The answers that send a request on with its method and body, and the methods whose body
+# such a hop may carry only to a Robinhood URL.
+_BODY_KEEPING_STATUSES = frozenset({307, 308})
+_BODY_METHODS = frozenset({"POST", "PATCH", "DELETE"})
 
 UNAUTHORIZED = 401
 RETRY_STATUSES = frozenset({429, 503})
@@ -84,10 +101,10 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     json: JSONValue | None,
     data: FormData | None,
     headers: Mapping[str, str] | None = None,
-    signer: Signer | None = None,
+    signed: SignedMode | None = None,
     authorized: bool = True,
 ) -> httpx2.Request:
-    """Build one request on the state's httpx2 client, and sign it when ``signer`` is given.
+    """Build one request on the state's httpx2 client, and sign it when ``signed`` is given.
 
     The query is the URL's own with each key of ``params`` replacing it, passed whole as
     ``params`` so a caller-built client's default params can't take its place. The headers
@@ -96,8 +113,8 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     carries its bound (``request_timeout``), so a redirect hop keeps it.
 
     A signed request carries no ``Authorization`` and no ``Cookie``, whatever the httpx2
-    client would add, as ``signing.py`` describes, and gets the signer's headers over the
-    others.
+    client would add, as ``signing.py`` describes, and gets the mode's signer's headers over
+    the others.
 
     Args:
         state: The client's state.
@@ -109,8 +126,8 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         headers: This request's own headers, each replacing a package header of that name;
             not ``Authorization`` or ``User-Agent``, in any letter case, which ``attempt``
             refuses.
-        signer: Signs the built request, for the signed mode; ``None``, the default, signs
-            nothing.
+        signed: The signed mode, whose signer signs the built request; ``None``, the default,
+            signs nothing.
         authorized: Whether the request carries ``Authorization``, as ``request`` takes it.
     """
     sent = state.headers()
@@ -126,44 +143,78 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         headers=sent,
         timeout=request_timeout(state.get(RequestSettings), state.http),
     )
-    if not authorized or signer is not None:
-        built.headers.pop("Authorization", None)
-    if signer is not None:
-        built.headers.pop("Cookie", None)
-        signing = SigningInput(
-            method=built.method,
-            path=built.url.raw_path.decode("ascii"),
-            body=built.content,
-            now=state.clock.now(),
-        )
-        built.headers.update(signer(signing))
+    if signed is None:
+        if not authorized:
+            built.headers.pop("Authorization", None)
+        return built
+    built.headers.pop("Authorization", None)
+    built.headers.pop("Cookie", None)
+    signing = SigningInput(
+        method=built.method,
+        path=built.url.raw_path.decode("ascii"),
+        body=built.content,
+        now=state.clock.now(),
+    )
+    built.headers.update(signed.signer(signing))
     return built
 
 
-def send_following(request: httpx2.Request, *, signed: bool = False) -> Routine[httpx2.Response]:
-    """Send ``request``, then each redirect the httpx2 client left for its caller to follow.
+def send_once(request: httpx2.Request) -> Routine[httpx2.Response]:
+    """Send ``request`` once, for the signed mode, whatever the httpx2 client's settings.
 
-    httpx2 sets ``next_request`` only when its client doesn't follow redirects itself; that
-    request carries httpx2's own method change, body and ``Authorization`` handling.
+    It goes with redirects and the httpx2 client's own ``auth`` off, so a redirect is the
+    response and no hop is sent.
+    """
+    return send_gated(request, follow_redirects=False, client_auth=False)
 
-    With ``signed=True`` the request is sent once, with redirects and the httpx2 client's own
-    ``auth`` off whatever the client's settings, so a redirect is the response and no hop is
-    sent.
+
+def send_following(
+    request: httpx2.Request,
+    *,
+    client_follows: bool = False,
+    client_max_redirects: int = MAX_HOPS,
+) -> Routine[httpx2.Response]:
+    """Send ``request``, then follow each redirect here, checking every hop before it is sent.
+
+    Each send goes with redirects off, so httpx2 returns a redirect with ``next_request`` set:
+    the hop, carrying httpx2's own method change, body and ``Authorization`` handling. A 307
+    or 308 whose hop would carry a POST, PATCH or DELETE body to a URL ``is_robinhood_url``
+    rejects is returned as the response and its hop isn't sent, so the judge refuses it as
+    any redirect left unfollowed. Any other hop is sent as the httpx2 client would send it:
+    without the client's own ``auth`` when the client follows redirects itself (httpx2 runs
+    it only for the first request), with it otherwise; and at most ``client_max_redirects``
+    hops when the client follows redirects itself, ``MAX_HOPS`` otherwise.
+
+    Args:
+        request: The request to send.
+        client_follows: The httpx2 client's ``follow_redirects``.
+        client_max_redirects: The httpx2 client's ``max_redirects``.
 
     Raises:
-        httpx2.TooManyRedirects: The response after ``MAX_HOPS`` redirects is one more.
+        httpx2.TooManyRedirects: The response after the last hop allowed is one more redirect.
     """
-    if signed:
-        return (yield from send_gated(request, follow_redirects=False, client_auth=False))
-    response = yield from send_gated(request)
-    for _ in range(MAX_HOPS):
-        if response.next_request is None:
+    max_hops = client_max_redirects if client_follows else MAX_HOPS
+    response = yield from send_gated(request, follow_redirects=False)
+    for _ in range(max_hops):
+        hop = response.next_request
+        if hop is None or _carries_a_body_off_robinhood(response, hop):
             return response
-        response = yield from send_gated(response.next_request)
+        response = yield from send_gated(
+            hop, follow_redirects=False, client_auth=not client_follows
+        )
     if response.next_request is not None:
-        msg = f"exceeded the maximum of {MAX_HOPS} redirects"
+        msg = f"exceeded the maximum of {max_hops} redirects"
         raise httpx2.TooManyRedirects(msg, request=response.next_request)
     return response
+
+
+def _carries_a_body_off_robinhood(response: httpx2.Response, hop: httpx2.Request) -> bool:
+    """Say whether ``hop`` would carry a POST, PATCH or DELETE body to a URL off Robinhood."""
+    return (
+        response.status_code in _BODY_KEEPING_STATUSES
+        and hop.method in _BODY_METHODS
+        and not is_robinhood_url(hop.url)
+    )
 
 
 def send_attempt(
@@ -236,20 +287,25 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     data: FormData | None,
     hooked: bool,
     headers: Mapping[str, str] | None = None,
-    signer: Signer | None = None,
+    signed: SignedMode | None = None,
     authorized: bool = True,
 ) -> Routine[httpx2.Response]:
     """Send one logical request and return its final response, unless a 429 or 503 is left.
 
     A hooked request calls the client's session hook (read once, at the start) before each
     send. A 401 to a hooked request gets the hook's 401 call and is sent once more; a GET
-    answered 429 or 503 waits and is sent again within the retry limits. The resend and the
-    retries count apart, and no other answer or failure is sent again. Each send is built
-    from the same parts, ``headers`` included.
+    answered 429 or 503 is sent again as the clients' ``max_retries`` entry states. The
+    resend and the retries count apart, and no other answer or failure is sent again. Each
+    send is built from the same parts, ``headers`` included.
 
-    A signed request (``signer`` given) calls no hook, whatever ``hooked`` says, so a 401 is
-    final; it is signed anew for each send, and sent with redirects and the httpx2 client's
-    own ``auth`` off, so a redirect is final too and no hop is sent.
+    An unsigned request's redirects are followed by ``send_following``, which reads the
+    httpx2 client's redirect settings once, at the start: a 307 or 308 that would carry a
+    POST, PATCH or DELETE body to a URL ``is_robinhood_url`` rejects is the final response,
+    which the caller's judge refuses, and nothing is sent to that URL.
+
+    A signed request (``signed`` given) calls no hook, whatever ``hooked`` says, so a 401 is
+    final; it is signed anew for each send, and sent by ``send_once``, so a redirect is final
+    too and no hop is sent.
 
     Args:
         state: The client's state.
@@ -260,14 +316,14 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         data: A body sent as a form; not with ``json``.
         hooked: Whether the session hook runs around this request.
         headers: This request's own headers, as ``build_request`` takes them.
-        signer: Signs each send, as ``build_request`` takes it; ``None`` for an unsigned
+        signed: The signed mode, as ``build_request`` takes it; ``None`` for an unsigned
             request.
         authorized: Whether the request carries ``Authorization``, as ``build_request`` takes it.
 
     Raises:
         ValueError: Both ``json`` and ``data`` are given, ``headers`` names ``Authorization``
             or ``User-Agent`` in any letter case, or ``authorized`` is False on a hooked
-            request without ``signer``; neither the hook nor a send runs.
+            unsigned request; neither the hook nor a send runs.
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
@@ -281,7 +337,7 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         # Names only: a value may be a token.
         msg = f"a request's headers= may not set {', '.join(refused)}"
         raise ValueError(msg)
-    if not authorized and hooked and signer is None:
+    if not authorized and hooked and signed is None:
         # The hook's 401 call matches the refused request to the session by its Authorization.
         msg = "a request sent with authorized=False needs hooked=False"
         raise ValueError(msg)
@@ -295,16 +351,22 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
             json=json,
             data=data,
             headers=headers,
-            signer=signer,
+            signed=signed,
             authorized=authorized,
         )
 
+    client_follows, client_max_redirects = state.http.follow_redirects, state.http.max_redirects
+
     def send(request: httpx2.Request) -> Routine[httpx2.Response]:
-        return send_following(request, signed=signer is not None)
+        if signed is not None:
+            return send_once(request)
+        return send_following(
+            request, client_follows=client_follows, client_max_redirects=client_max_redirects
+        )
 
     return (
         yield from attempt_with(
-            state, method, url, hooked=hooked and signer is None, build=build, send=send
+            state, method, url, hooked=hooked and signed is None, build=build, send=send
         )
     )
 
@@ -322,8 +384,9 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
 
     Each pass calls the hook, builds the request with ``build`` and runs ``send`` on it
     through ``send_attempt``. An answer that isn't an ``httpx2.Response``, such as a
-    connection the step opened, is returned at once; a response is resent or retried as
-    ``attempt`` says.
+    connection the step opened, is returned at once. A response goes to the resend step,
+    then to the retry step, as ``attempt`` says; either may ask for one more pass, and a
+    response neither takes is returned.
 
     Args:
         state: The client's state.
@@ -339,7 +402,9 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
     """
     settings = state.get(RequestSettings)
     hook = settings.session_hook if hooked else None
-    retries, waited, resent, sends = 0, 0.0, False, 0
+    resend = ResendStep(hook)
+    retry = RetryStep(settings.max_retries)
+    sends = 0
     while True:
         # The hook's calls stay outside every handler, so its exceptions pass unchained.
         if hook is not None:
@@ -349,23 +414,116 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
         sends += 1
         if not isinstance(answer, httpx2.Response):
             return answer
-        if answer.status_code == UNAUTHORIZED and hook is not None and not resent:
-            yield from hook.after_unauthorized(state, sent)
-            resent = True
-            logger.info(RESENDING, method, redacted_url(url))
+        if (yield from resend(state, answer, sent, method=method, url=url)):
             continue
+        if (yield from retry(state, answer, method=method, url=url, next_send=sends + 1)):
+            continue
+        return answer
+
+
+@dataclass
+class ResendStep:
+    """The 401 resend of one logical request: once, after the session hook's 401 call.
+
+    Attributes:
+        hook: The session hook of a hooked request; ``None`` for an unhooked one, whose 401
+            is final.
+        used: Whether this logical request has had its resend.
+    """
+
+    hook: SessionHook | None
+    used: bool = field(default=False, init=False)
+
+    def __call__(
+        self,
+        state: ClientState,
+        answer: httpx2.Response,
+        sent: httpx2.Request,
+        *,
+        method: Method,
+        url: str,
+    ) -> Routine[bool]:
+        """Say whether ``answer`` is sent once more, calling the hook's 401 call when it is.
+
+        A 401 to a hooked request that hasn't had its resend gets ``after_unauthorized``
+        with the refused request, then the ``RESENDING`` record. Any other answer gets no
+        call and no record.
+
+        Args:
+            state: The client's state.
+            answer: The response to this pass's send.
+            sent: The request this pass built, as the hook's 401 call takes it.
+            method: The HTTP method, for the record.
+            url: The URL the routine asked for, for the record.
+
+        Returns:
+            ``True`` to send once more, ``False`` otherwise.
+        """
+        if answer.status_code != UNAUTHORIZED or self.hook is None or self.used:
+            return False
+        # Called outside any handler, so its exceptions pass unchained.
+        yield from self.hook.after_unauthorized(state, sent)
+        self.used = True
+        logger.info(RESENDING, method, redacted_url(url))
+        return True
+
+
+@dataclass
+class RetryStep:
+    """The 429/503 retries of one logical request, within the client's retry budget.
+
+    The budget is per logical request: the 401 resend doesn't reset it.
+
+    Attributes:
+        max_retries: The client's retry limit.
+        retries: The retries this logical request has used.
+        waited: The seconds it has waited before them.
+    """
+
+    max_retries: int
+    retries: int = field(default=0, init=False)
+    waited: float = field(default=0.0, init=False)
+
+    def __call__(
+        self,
+        state: ClientState,
+        answer: httpx2.Response,
+        *,
+        method: Method,
+        url: str,
+        next_send: int,
+    ) -> Routine[bool]:
+        """Say whether ``answer`` is sent again, waiting first when it is.
+
+        A 429 or 503 is retried after the wait ``retry_wait`` gives for ``Retry-After``'s
+        first line, logged first as ``RETRYING`` with ``next_send``; with no wait left in
+        the budget it raises. Any other answer gets no record and no wait.
+
+        Args:
+            state: The client's state, whose clock reads ``Retry-After`` and waits.
+            answer: The response to this pass's send.
+            method: The HTTP method, for the retry policy and the record.
+            url: The URL the routine asked for, for the record and the failure.
+            next_send: The number the next send would have in this logical request.
+
+        Returns:
+            ``True`` to send again, ``False`` otherwise.
+
+        Raises:
+            RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
+        """
         if answer.status_code not in RETRY_STATUSES:
-            return answer
+            return False
         # The first line only: an HTTP date holds a comma, so values aren't split on one.
         asked = retry_after_seconds(
             next(iter(answer.headers.get_list("Retry-After")), None), now=state.clock.now()
         )
         pause = retry_wait(
             method=method,
-            retries=retries,
-            waited=waited,
+            retries=self.retries,
+            waited=self.waited,
             asked=asked,
-            max_retries=settings.max_retries,
+            max_retries=self.max_retries,
         )
         if pause is None:
             raise RetryLaterError(
@@ -375,8 +533,9 @@ def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build
                 body=response_body(answer),
                 retry_after=asked,
             )
-        logger.info(RETRYING, method, redacted_url(url), answer.status_code, pause, sends + 1)
+        logger.info(RETRYING, method, redacted_url(url), answer.status_code, pause, next_send)
         if pause > 0:
             yield from wait(pause)
-        waited += pause
-        retries += 1
+        self.waited += pause
+        self.retries += 1
+        return True

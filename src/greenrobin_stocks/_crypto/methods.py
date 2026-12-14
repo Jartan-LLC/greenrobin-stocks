@@ -921,9 +921,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol``, ``side``, ``amount_in`` or ``time_in_force`` isn't a ``str``,
+                or a number is a ``bool``, a ``float`` or any type other than ``Decimal``, ``str``
+                or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, ``time_in_force`` is anything but ``"gtc"``, or ``side`` or
                 ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
@@ -1991,9 +1991,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, or a number is a ``bool``,
-                a ``float`` or any type other than ``Decimal``, ``str`` or an integral type such as
-                ``int``; nothing is sent.
+            TypeError: ``symbol``, ``side``, ``amount_in`` or ``time_in_force`` isn't a ``str``,
+                or a number is a ``bool``, a ``float`` or any type other than ``Decimal``, ``str``
+                or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
                 once trimmed, ``time_in_force`` is anything but ``"gtc"``, or ``side`` or
                 ``amount_in`` is outside its values; nothing is sent. A price or quantity off the

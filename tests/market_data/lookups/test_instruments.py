@@ -7,6 +7,8 @@ fixtures and synthetic variants of them, and asserts the exact requests sent.
 import datetime
 import inspect
 import logging
+import math
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -26,6 +28,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
 )
 from greenrobin_stocks._market_data import _lookups
+from greenrobin_stocks._market_data._lookups.instruments import INSTRUMENT_SYMBOLS_BATCH
 from greenrobin_stocks._models.base import UnreadableFieldError, build, declared_fields
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -36,6 +39,7 @@ from tests.market_data.lookups.fixtures import (
     API,
     EMPTY_PAGE,
     INSTRUMENTS,
+    MSFT_ID,
     MSFT_URL,
     aapl,
     instrument_page,
@@ -66,6 +70,8 @@ REFUSED_URLS = [
     pytest.param(f"{AAPL_URL}?symbol=AAPL", id="query"),
     pytest.param(42, id="not-a-str"),
 ]
+# Robinhood's report when every symbol sent is inactive, with synthetic ids.
+INACTIVE: dict[str, Any] = {"inactive_instruments": [AAPL_ID, MSFT_ID]}
 
 
 def symbol_request(symbol: str) -> tuple[str, str, dict[str, str]]:
@@ -74,6 +80,21 @@ def symbol_request(symbol: str) -> tuple[str, str, dict[str, str]]:
 
 def answer_symbol(http: HttpMock, symbol: str, **reply: Any) -> None:
     http.get(INSTRUMENTS, query={"symbol": symbol}, **reply)
+
+
+def symbols_request(symbols: list[str]) -> tuple[str, str, dict[str, str]]:
+    return ("GET", INSTRUMENTS, {"symbols": ",".join(symbols)})
+
+
+def answer_symbols(http: HttpMock, symbols: list[str], **reply: Any) -> None:
+    http.get(INSTRUMENTS, query={"symbols": ",".join(symbols)}, **reply)
+
+
+def record(symbol: str) -> dict[str, Any]:
+    """A synthetic instrument record for ``symbol``."""
+    item = aapl()
+    item["symbol"] = symbol
+    return item
 
 
 def call(client: Client, method: str, *args: object) -> object:
@@ -85,7 +106,7 @@ def call(client: Client, method: str, *args: object) -> object:
 
 def test_one_symbol_reads_one_instrument_model_with_its_kinds(client: Client, http: HttpMock):
     fixture = instrument_page()
-    answer_symbol(http, "AAPL", json=fixture)
+    answer_symbols(http, ["AAPL"], json=fixture)
 
     [instrument] = client.get_instruments_by_symbols(["aapl"])
 
@@ -109,13 +130,13 @@ def test_one_symbol_reads_one_instrument_model_with_its_kinds(client: Client, ht
     assert instrument.bloomberg_unique == record["bloomberg_unique"]
     assert instrument.raw["otc_market_tier"] == record["otc_market_tier"]
     assert not hasattr(instrument, "otc_market_tier")
-    assert sent(http) == [symbol_request("AAPL")]
+    assert sent(http) == [symbols_request(["AAPL"])]
 
 
 def test_a_set_min_tick_size_reads_its_written_digits(client: Client, http: HttpMock):
     fixture = instrument_page()
     fixture["results"][0]["min_tick_size"] = "0.0100"
-    answer_symbol(http, "AAPL", json=fixture)
+    answer_symbols(http, ["AAPL"], json=fixture)
 
     [instrument] = client.get_instruments_by_symbols("AAPL")
 
@@ -124,16 +145,41 @@ def test_a_set_min_tick_size_reads_its_written_digits(client: Client, http: Http
     assert str(instrument.min_tick_size) == "0.0100"
 
 
-# One request per symbol, the unknown one marked in place
+# Batched by ``?symbols=``, the unknown one marked in place
+
+SYMBOLS = ["AAPL", "MSFT", "GOOG", "NVDA", "AMZN"]
 
 
-def test_an_unknown_symbol_among_several_is_marked_in_place_with_one_request_each(
+@pytest.mark.parametrize("count", [1, 2, 3, 5])
+def test_symbols_go_out_in_batches_of_the_constant_in_the_order_asked(
+    client: Client, http: HttpMock, count: int
+):
+    # GIVEN each batch answered with its items in reverse order
+    asked = SYMBOLS[:count]
+    batches = [
+        asked[start : start + INSTRUMENT_SYMBOLS_BATCH]
+        for start in range(0, count, INSTRUMENT_SYMBOLS_BATCH)
+    ]
+    for batch in batches:
+        answer_symbols(http, batch, json=page(*[record(symbol) for symbol in reversed(batch)]))
+
+    entries = client.get_instruments_by_symbols(asked)
+
+    # THEN ceil(N / B) requests of at most B symbols, and one entry per symbol in order
+    assert len(sent(http)) == math.ceil(count / INSTRUMENT_SYMBOLS_BATCH)
+    assert sent(http) == [symbols_request(batch) for batch in batches]
+    assert all(len(batch) <= INSTRUMENT_SYMBOLS_BATCH for batch in batches)
+    assert [
+        entry.symbol if isinstance(entry, StockInstrument) else entry for entry in entries
+    ] == asked
+
+
+def test_an_unknown_symbol_among_several_is_marked_in_place(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
 ):
     caplog.set_level(logging.DEBUG)
-    answer_symbol(http, "AAPL", json=instrument_page())
-    answer_symbol(http, "ZZZZ", json=EMPTY_PAGE)
-    answer_symbol(http, "MSFT", json=page(msft()))
+    answer_symbols(http, ["AAPL", "ZZZZ"], json=page(aapl(), None))
+    answer_symbols(http, ["MSFT"], json=page(msft()))
 
     entries = client.get_instruments_by_symbols(["AAPL", "ZZZZ", "MSFT"])
 
@@ -144,9 +190,39 @@ def test_an_unknown_symbol_among_several_is_marked_in_place_with_one_request_eac
     assert second == UnknownSymbol("ZZZZ")
     assert isinstance(third, StockInstrument)
     assert third.url == MSFT_URL
-    assert sent(http) == [symbol_request("AAPL"), symbol_request("ZZZZ"), symbol_request("MSFT")]
+    assert sent(http) == [symbols_request(["AAPL", "ZZZZ"]), symbols_request(["MSFT"])]
     assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
     assert [r for r in caplog.records if r.name.startswith("greenrobin_stocks._market_data")] == []
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [page(aapl(), None), page(None, aapl()), page(aapl())],
+    ids=["null", "null-first", "omitted"],
+)
+def test_an_unknown_symbol_answered_null_or_omitted_is_marked(
+    client: Client, http: HttpMock, answer: dict[str, Any]
+):
+    answer_symbols(http, ["AAPL", "ZZZZ"], json=answer)
+
+    entries = client.get_instruments_by_symbols(["AAPL", "ZZZZ"])
+
+    first, second = entries
+    assert isinstance(first, StockInstrument)
+    assert first.symbol == "AAPL"
+    assert second == UnknownSymbol("ZZZZ")
+    assert sent(http) == [symbols_request(["AAPL", "ZZZZ"])]
+
+
+def test_an_all_inactive_batch_marks_each_of_its_symbols(client: Client, http: HttpMock):
+    answer_symbols(http, ["ZZZZ", "YYYY"], status=400, json=INACTIVE)
+    answer_symbols(http, ["AAPL"], json=page(aapl()))
+
+    entries = client.get_instruments_by_symbols(["ZZZZ", "YYYY", "AAPL"])
+
+    assert entries[:2] == [UnknownSymbol("ZZZZ"), UnknownSymbol("YYYY")]
+    assert isinstance(entries[2], StockInstrument)
+    assert sent(http) == [symbols_request(["ZZZZ", "YYYY"]), symbols_request(["AAPL"])]
 
 
 # Every symbol unknown
@@ -160,25 +236,24 @@ def test_an_unknown_symbol_among_several_is_marked_in_place_with_one_request_eac
 def test_only_unknown_symbols_give_only_markers(
     client: Client, http: HttpMock, given: object, expected: list[str]
 ):
-    for symbol in expected:
-        answer_symbol(http, symbol, json=EMPTY_PAGE)
+    answer_symbols(http, expected, json=EMPTY_PAGE)
 
     entries = client.get_instruments_by_symbols(given)  # pyright: ignore[reportArgumentType] -- str or list
 
     assert entries == [UnknownSymbol(symbol) for symbol in expected]
-    assert sent(http) == [symbol_request(symbol) for symbol in expected]
+    assert sent(http) == [symbols_request(expected)]
 
 
 # Normalized and taken once; no symbol, no request
 
 
 def test_repeated_symbols_are_looked_up_once(client: Client, http: HttpMock):
-    answer_symbol(http, "AAPL", json=instrument_page())
+    answer_symbols(http, ["AAPL"], json=instrument_page())
 
     entries = client.get_instruments_by_symbols(["aapl", " AAPL "])
 
     assert len(entries) == 1
-    assert sent(http) == [symbol_request("AAPL")]
+    assert sent(http) == [symbols_request(["AAPL"])]
 
 
 def test_no_symbols_send_nothing(client: Client, http: HttpMock):
@@ -217,14 +292,58 @@ def test_a_bad_symbol_is_refused_before_any_request(
 def test_a_failed_request_raises_for_the_whole_call(
     client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
 ):
-    answer_symbol(http, "AAPL", json=instrument_page())
-    answer_symbol(http, "MSFT", **reply)
+    answer_symbols(http, ["AAPL", "MSFT"], **reply)
 
     with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
         client.get_instruments_by_symbols(["AAPL", "MSFT"])
 
     assert type(raised.value) is error
-    assert sent(http) == [symbol_request("AAPL"), symbol_request("MSFT")]
+    assert sent(http) == [symbols_request(["AAPL", "MSFT"])]
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        (
+            page(aapl(), link=f"{INSTRUMENTS}?cursor=c2&symbols=AAPL,MSFT"),
+            "an answer with a next link",
+        ),
+        (page(aapl(), msft(), record("GOOG")), "results don't match the values sent one to one"),
+        (page(aapl(), record("NVDA")), "a result's symbol matches no value sent"),
+        (page(aapl(), aapl()), "two results have the same symbol"),
+    ],
+    ids=["next-link", "extra-item", "unsent-symbol", "repeated-symbol"],
+)
+def test_a_batch_answer_that_doesnt_match_its_symbols_raises_and_no_later_batch_goes_out(
+    client: Client, http: HttpMock, answer: dict[str, Any], reason: str
+):
+    # GIVEN three symbols, the first batch's answer refused; the second batch is answerable
+    answer_symbols(http, ["AAPL", "MSFT"], json=answer)
+    answer_symbols(http, ["NVDA"], json=page(record("NVDA")))
+
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=rf"^Unexpected answer: GET https://api\.robinhood\.com/instruments/: {reason}$",
+    ) as raised:
+        client.get_instruments_by_symbols(["AAPL", "MSFT", "NVDA"])
+
+    assert (raised.value.status, raised.value.body) == (None, answer)
+    assert sent(http) == [symbols_request(["AAPL", "MSFT"])]
+
+
+@pytest.mark.parametrize("answer", [{"next": None}, {"results": None}, []], ids=repr)
+def test_a_batch_answer_without_a_results_list_is_refused(
+    client: Client, http: HttpMock, answer: object
+):
+    answer_symbols(http, ["AAPL"], json=answer)
+
+    with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
+        client.get_instruments_by_symbols("AAPL")
+
+    assert (raised.value.status, raised.value.body) == (None, answer)
+
+
+# The one-symbol lookup's refusals, through ``get_name_by_symbol``
 
 
 def test_more_than_one_instrument_for_a_symbol_is_refused(client: Client, http: HttpMock):
@@ -236,7 +355,7 @@ def test_more_than_one_instrument_for_a_symbol_is_refused(client: Client, http: 
         match=r"^Unexpected answer: GET https://api\.robinhood\.com/instruments/: "
         r"more than one instrument$",
     ) as raised:
-        client.get_instruments_by_symbols("AAPL")
+        client.get_name_by_symbol("AAPL")
 
     assert (raised.value.status, raised.value.body) == (None, answer)
 
@@ -248,7 +367,7 @@ def test_an_answer_without_a_results_list_is_refused(
     answer_symbol(http, "AAPL", json=answer)
 
     with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
-        client.get_instruments_by_symbols("AAPL")
+        client.get_name_by_symbol("AAPL")
 
     assert (raised.value.status, raised.value.body) == (None, answer)
 
@@ -259,7 +378,7 @@ def test_a_result_that_isnt_an_object_is_refused(client: Client, http: HttpMock,
     answer_symbol(http, "AAPL", json=answer)
 
     with pytest.raises(UnexpectedResponseError, match=r": a result isn't an object$") as raised:
-        client.get_instruments_by_symbols("AAPL")
+        client.get_name_by_symbol("AAPL")
 
     assert (raised.value.status, raised.value.body) == (None, answer)
 
@@ -490,9 +609,9 @@ def test_a_failing_later_page_raises(client: Client, http: HttpMock):
 def test_each_call_asks_again_after_an_unknown_a_failure_and_a_success(
     client: Client, http: HttpMock
 ):
-    answer_symbol(http, "AAPL", json=EMPTY_PAGE)
-    answer_symbol(http, "AAPL", status=500, json={})
-    answer_symbol(http, "AAPL", json=instrument_page())
+    answer_symbols(http, ["AAPL"], json=EMPTY_PAGE)
+    answer_symbols(http, ["AAPL"], status=500, json={})
+    answer_symbols(http, ["AAPL"], json=instrument_page())
 
     assert client.get_instruments_by_symbols("AAPL") == [UnknownSymbol("AAPL")]
     with pytest.raises(RequestRefusedError):
@@ -503,7 +622,7 @@ def test_each_call_asks_again_after_an_unknown_a_failure_and_a_success(
     assert isinstance(first, StockInstrument)
     assert isinstance(again, StockInstrument)
     assert first is not again
-    assert sent(http) == [symbol_request("AAPL")] * 4
+    assert sent(http) == [symbols_request(["AAPL"])] * 4
 
 
 def test_the_name_by_symbol_asks_again_after_an_unknown_symbol(client: Client, http: HttpMock):
@@ -557,6 +676,18 @@ def test_the_batched_lookup_is_annotated_with_its_marker():
         signature = inspect.signature(client_class.get_instruments_by_symbols)
         assert signature.return_annotation == list[StockInstrument | UnknownSymbol]
         assert list(signature.parameters) == ["self", "input_symbols"]
+
+
+@pytest.mark.parametrize("client_class", [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient])
+def test_the_instrument_docstrings_state_the_symbols_batch(
+    client_class: type[Client] | type[greenrobin_stocks.AsyncClient],
+):
+    doc = " ".join((inspect.getdoc(client_class.get_instruments_by_symbols) or "").split())
+
+    assert "?symbols=" in doc
+    stated = re.findall(r"at most (\d+) symbols", doc)
+    assert stated
+    assert set(stated) == {str(INSTRUMENT_SYMBOLS_BATCH)}
 
 
 def test_the_classes_are_exported_and_documented():

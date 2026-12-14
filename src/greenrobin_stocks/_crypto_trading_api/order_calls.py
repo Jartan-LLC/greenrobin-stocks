@@ -29,7 +29,6 @@ from typing import cast
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
-from greenrobin_stocks._crypto.reads import checked_path_id, is_path_segment
 from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positive
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
 from greenrobin_stocks._crypto_trading_api.order_errors import (
@@ -53,6 +52,7 @@ from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbol
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._models.time_input import check_instant
+from greenrobin_stocks._orders.ids import check_order_id, is_order_id
 from greenrobin_stocks._request import (
     CancelAllError,
     JSONValue,
@@ -60,7 +60,7 @@ from greenrobin_stocks._request import (
     RequestRefusedError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._request.entries import Answer
+from greenrobin_stocks._request.entries import Answer, reply_record
 from greenrobin_stocks._request.errors import uncancelled_text
 
 # Placement stays on v1 until one of these: v2 stops reading or cancelling an order by the id
@@ -230,29 +230,22 @@ def _placed_order(answer: Answer) -> CryptoApiOrder:
     The one place that decides what a success answer that isn't an order raises; ``_send``
     maps it to the subclass that says the order may have been placed.
 
+    It reads it with ``reply_record``, with no outcome: the subclass adds it.
+
     Raises:
-        UnexpectedResponseError: The answer can't be read as an order (chained from the
-            ``UnreadableFieldError``), or reads as one with no ``id``, as ``{}`` or a
+        UnexpectedResponseError: The answer has no body, can't be read as an order (chained
+            from the ``UnreadableFieldError``), or reads as one with no ``id``, as ``{}`` or a
             gateway's ``{"detail": ...}`` does; ``status`` and ``body`` hold it.
     """
-    try:
-        order = build(CryptoApiOrder, answer.value)
-    except UnreadableFieldError as error:
-        raise _not_an_order(answer, f"the answer can't be read as an order: {error}") from error
-    # An id the cancels refuse (``is_path_segment``) is still accepted here: the order was
+    # An id the cancels refuse (``is_order_id``) is still accepted here: the order was
     # placed, so its record is returned rather than raised as one that may have been placed.
-    if not order.id:
-        raise _not_an_order(answer, "the answer has no order id")
-    return order
-
-
-def _not_an_order(answer: Answer, detail: str) -> UnexpectedResponseError:
-    return UnexpectedResponseError(
-        method="POST",
+    return reply_record(
+        answer,
+        lambda value: build(CryptoApiOrder, value),
+        lambda order: order.id,
         url=OFFICIAL_HOST + PLACEMENT_PATH,
-        status=answer.status,
-        body=answer.value,
-        detail=detail,
+        record="an order",
+        outcome=None,
     )
 
 
@@ -413,17 +406,6 @@ def _stop_limit(  # noqa: PLR0913 -- the method's arguments, passed on
     )
 
 
-def _checked_order_id(order_id: object) -> str:
-    """Return ``order_id`` unchanged when it can name one order in a path, as app crypto checks it.
-
-    Raises:
-        TypeError: ``order_id`` isn't a ``str``.
-        ValueError: ``order_id`` is empty or holds a character other than an ASCII letter, a
-            digit or ``-``.
-    """
-    return checked_path_id(order_id, "order_id", "order")
-
-
 def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
     """Return the list's query for the filters given, each checked, in signature order.
 
@@ -505,7 +487,7 @@ def _read_order_answer(state: ClientState, checked: str) -> Routine[JSONValue | 
 
 
 def _order_info(state: ClientState, order_id: object) -> Routine[CryptoApiOrder]:
-    checked = _checked_order_id(order_id)
+    checked = check_order_id(order_id)
     answer = yield from _read_order_answer(state, checked)
     return build(CryptoApiOrder, answer)
 
@@ -583,7 +565,7 @@ def _cancel(state: ClientState, order_id: object) -> Routine[CryptoApiOrder | No
     v2 answers 404 for an id it doesn't know, and that refusal raises before any cancel is
     sent. The order read isn't built, so a value the model can't read doesn't stop the cancel.
     """
-    checked = _checked_order_id(order_id)
+    checked = check_order_id(order_id)
     yield from _read_order_answer(state, checked)
     return (yield from _send_cancel(state, checked))
 
@@ -640,7 +622,7 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
         except UnreadableFieldError:
             uncancelled += 1
             continue
-        if order.id is None or not is_path_segment(order.id):
+        if order.id is None or not is_order_id(order.id):
             uncancelled += 1
             continue
         unique.setdefault(order.id, order)

@@ -126,6 +126,12 @@ NOT_DEFAULT = [pytest.param(OTHER, id="unmarked"), pytest.param(NAMED, id="marke
 STEP_NAME = "$1 deposit"
 XSP_NAME = "XSP buy limit"
 WITHDRAWAL_NAME = "$1 withdrawal"
+ELSEWHERE_REFUSED = (
+    "unconfirmed, UnexpectedResponseError, status 200, the reply can't be read as a BankTransfer "
+    "(it names an account other than the one asked for); the transfer may have been made: read "
+    f"the bank transfers before trying again; {CHECK_HISTORY}"
+)
+"""The deposit's line when the library refuses a record naming another account."""
 PRODUCT_NAME = "product order"
 APPROVE = f"{APPROVAL_WORD}\n"
 NO_QUOTE = (None, None)
@@ -342,9 +348,7 @@ def test_an_approved_deposit_sends_one_post_to_the_gate_account_as_its_screen_sh
     ("reply", "outcome"),
     [
         pytest.param({}, ACCOUNT_MATCHES, id="matches"),
-        pytest.param(
-            {"account_id": NAMED.number}, f"{ACCOUNT_DIFFERS}; {CHECK_HISTORY}", id="differs"
-        ),
+        pytest.param({"account_id": NAMED.number}, ELSEWHERE_REFUSED, id="differs"),
         pytest.param({"account_id": None}, f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}", id="null"),
         pytest.param("", f"{NO_RECORD}; {CHECK_HISTORY}", id="empty-body"),
     ],
@@ -1004,7 +1008,7 @@ def test_a_default_account_deposit_recorded_against_another_account_stops_the_ru
     )
 
     assert ran.outside[-2:] == [
-        f"{DEFAULT_ROW}: {ACCOUNT_DIFFERS}; {CHECK_HISTORY}",
+        f"{DEFAULT_ROW}: {ELSEWHERE_REFUSED}",
         f"stopped at {DEFAULT_ROW}: {DEPOSITED_ELSEWHERE}",
     ]
     assert ran.outcome(WITHDRAWAL_NAME) is None
@@ -1165,7 +1169,30 @@ def test_a_default_gate_accounts_deposit_recorded_against_another_account_stops_
     )
 
     assert ran.outside[-2:] == [
-        f"{STEP_NAME}: {ACCOUNT_DIFFERS}; {CHECK_HISTORY}",
+        f"{STEP_NAME}: {ELSEWHERE_REFUSED}",
+        f"stopped at {STEP_NAME}: {DEPOSITED_ELSEWHERE}",
+    ]
+    assert ran.outcome(WITHDRAWAL_NAME) is None
+    assert len(deposits(http)) == 1
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_deposit_whose_account_url_names_another_account_stops_the_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN a record whose account_id is the gate account's and whose account URL names another
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        monkeypatch,
+        deposit_reply={"account": f"{API}/accounts/{OTHER.number}/"},
+    )
+
+    assert ran.outside[-2:] == [
+        f"{STEP_NAME}: {ELSEWHERE_REFUSED}",
         f"stopped at {STEP_NAME}: {DEPOSITED_ELSEWHERE}",
     ]
     assert ran.outcome(WITHDRAWAL_NAME) is None

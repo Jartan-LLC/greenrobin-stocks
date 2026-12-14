@@ -112,7 +112,8 @@ or below the user's value threshold without asking. Its default time in force is
 - An order by option id that opens a position on an option that isn't active is refused before
   it is sent. A close on such an option is sent, for Robinhood to accept or refuse.
 - The stock tick check is skipped when the instrument has no `min_tick_size`.
-- A 307 or 308 redirect sends an order POST on, with its body, to the URL the redirect names.
+- A 307 or 308 redirect sends an order POST on, with its body, only to an `https` Robinhood host;
+  one to any other URL is refused before anything is sent there.
 - No live read has confirmed the tax-lot sell's fee fields.
 
 ## Not compared

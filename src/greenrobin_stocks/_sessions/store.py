@@ -344,8 +344,9 @@ def locked(path: Path) -> Routine[LockHandle]:
         A handle whose ``release()`` frees both locks at once; release it in ``finally``.
     """
     yield from blocking(functools.partial(make_private_dirs, path.parent))
-    # Built before the named lock: nothing may run between taking that lock and the ``try``
-    # that releases it, or a Ctrl-C there would leave it held.
+    # Built before the named lock: on ``AsyncClient`` only the ``try`` below releases it, so
+    # nothing may raise between taking it and that ``try``. (``Client``'s driver releases a
+    # named lock its routine never released, however the run ends.)
     holder = AttemptHolder()
     named = yield from lock(lock_name(path))
     try:

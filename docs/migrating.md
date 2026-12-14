@@ -519,6 +519,9 @@ orders = rh.find_stock_orders(symbol="AAPL", quantity="1")
 - **URLs.** `get_instrument_by_url`, `get_name_by_url` and `get_symbol_by_url` take only an https
   instrument URL on a Robinhood host, and `download_document` only an https URL on
   `robinhood.com` or a subdomain.
+- **Choices.** A choice argument of an order method, such as `side`, `time_in_force`,
+  `market_hours` or `amount_in`, that isn't a `str` raises `TypeError`; a `str` the method doesn't
+  take raises `ValueError`, which lists the values it takes.
 
 ### Pass options by keyword
 
@@ -765,6 +768,14 @@ except (
 - A crypto order-placement method returns `None` when Robinhood accepted the order with an empty
   reply: the order is placed, so read its id from the open orders, or from the order history once
   filled, and don't place it again.
+- A 307 or 308 redirect that would send an order's or transfer's POST, PATCH or DELETE, with its
+  body, to a URL other than an `https` Robinhood host raises `RequestRefusedError` with the
+  redirect's status, and nothing is sent to that URL. Robinhood got the request first, so the
+  order or transfer may have been made: look as above before sending it again.
+- A bank deposit, bank withdrawal or internal transfer whose success reply names an account other
+  than the one asked for raises `UnexpectedResponseError`, and the transfer may have been made:
+  read the bank transfers, or `get_unified_transfers()` for an internal transfer, before sending
+  it again.
 
 ### Pass gtc to keep an order open after the close
 

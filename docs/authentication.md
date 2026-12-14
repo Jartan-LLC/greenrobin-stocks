@@ -190,13 +190,8 @@ rh = greenrobin_stocks.Client(
 )
 ```
 
-| Setting | Default | What it sets |
-|---|---|---|
-| `session_path` | `None`: `~/.tokens` in your home directory | The file's directory. A relative directory is resolved against the working directory when the client is built; `~` is not expanded. Where there is no home directory, pass it: without it, building the client raises `RuntimeError`. |
-| `session_name` | `""` | Added to the file's name, to keep several sessions apart, such as one for each account. |
-| `store_session` | `True` | Whether a login uses and writes the session file. |
-| `expires_in` | `86400` | The token lifetime a login asks for, in seconds. |
-| `scope` | `"internal"` | The scope a login asks for. |
+The [`Client`](project:#greenrobin_stocks.Client) reference states each of these settings:
+its type, its default and the values it refuses.
 
 **Warning:** choose a `session_path` only you can write to. The library uses the session file
 it finds there without checking who owns it, so in a directory other users can write to, such

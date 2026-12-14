@@ -69,8 +69,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
-                ``lots`` entry that isn't a mapping; nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number, a
+                ``lots`` entry that isn't a mapping, or a choice such as ``time_in_force`` that
+                isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty ``lots``, an
                 ``open_lot_id`` in two entries, a fractional lot quantity on a limit sell,
                 ``time_in_force`` ``"gtc"`` or a session other than ``"regular_hours"`` without
@@ -165,8 +166,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
-                ``lots`` entry that isn't a mapping; nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number, a
+                ``lots`` entry that isn't a mapping, or a choice such as ``time_in_force`` that
+                isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty ``lots``, an
                 ``open_lot_id`` in two entries, a fractional lot quantity on a limit sell,
                 ``time_in_force`` ``"gtc"`` or a session other than ``"regular_hours"`` without

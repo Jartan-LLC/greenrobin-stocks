@@ -26,7 +26,7 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._crypto.placement import PLACED_NOTE_OUTCOME
+from greenrobin_stocks._request.entries import PLACED_OUTCOME
 from tests.conftest import API, NUMMUS, HttpMock
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -285,7 +285,7 @@ def assert_not_logged_instead(caplog: pytest.LogCaptureFixture) -> None:
 ORDERS_URL = f"{NUMMUS}/orders/"
 # The note a failed order POST carries and every order docstring quotes, built from the
 # library's clause as post_noting_outcome writes it, so no copy can drift from it.
-PLACED_NOTE = f"{PLACED_NOTE_OUTCOME[:1].upper()}{PLACED_NOTE_OUTCOME[1:]}."
+PLACED_NOTE = f"{PLACED_OUTCOME[:1].upper()}{PLACED_OUTCOME[1:]}."
 # A synthetic DOGE pair's increments, as Robinhood writes them, chosen so a
 # sub-$1 quote of 0.05555555 is off the price increment and a by-dollar quantity rounds.
 PRICE_INCREMENT = "0.000001000000000000"

@@ -242,6 +242,46 @@ def _price_or_marker(
     return picked
 
 
+def price_or_no_price(
+    quote: StockQuote,
+    *,
+    price_type: PriceType | None = None,
+    include_extended_hours: bool = True,
+) -> Decimal | NoPrice:
+    """Pick a quote's latest price as ``select_price`` does, marking a missing one instead.
+
+    Where ``select_price`` raises ``IncompleteResponseError`` naming a field, this returns a
+    ``NoPrice`` naming that field. A quote with no ``symbol`` gives a ``NoPrice`` whose
+    ``symbol`` is ``""``.
+
+    Example:
+        >>> from greenrobin_stocks import StockQuote
+        >>> from greenrobin_stocks._market_data import price_or_no_price
+        >>> from greenrobin_stocks._models.base import build
+        >>> quote = build(StockQuote, {"symbol": "AAPL", "last_trade_price": "1.20"})
+        >>> price_or_no_price(quote)
+        Decimal('1.20')
+        >>> price_or_no_price(quote, price_type="bid_price")
+        NoPrice(symbol='AAPL', field='bid_price')
+
+    Args:
+        quote: The quote.
+        price_type: ``"ask_price"`` or ``"bid_price"`` for that price; ``None`` for the
+            latest trade.
+        include_extended_hours: Whether a trade outside regular hours counts.
+
+    Returns:
+        The price, or a ``NoPrice`` naming the asked field, or ``last_trade_price`` when no
+        trade price is present.
+
+    Raises:
+        ValueError: ``price_type`` is none of ``"ask_price"``, ``"bid_price"`` and ``None``.
+    """
+    return _price_or_marker(
+        quote.symbol or "", quote, _check_price_type(price_type), include_extended_hours
+    )
+
+
 def latest_prices(
     state: ClientState,
     input_symbols: object,

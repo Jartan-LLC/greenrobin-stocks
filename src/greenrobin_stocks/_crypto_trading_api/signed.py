@@ -1,7 +1,8 @@
 """Signed requests to the official Crypto Trading API: what the reads and orders send through.
 
 ``signed_exchange``, ``signed_request`` and ``signed_pages`` send through the request path's
-signed mode, which ``_request/signing.py`` states. The signer here adds the headers the
+signed mode, which ``_request/signing.py`` states: each call builds one ``SignedMode`` holding
+its signer, ``SIGNED_PAGE_HOST`` and ``SIGNED_PATH_PREFIX``. The signer adds the headers the
 official API requires: ``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's
 ``now``) and ``x-signature`` (the standard base64 of the Ed25519 signature over the API key,
 the timestamp, the path with its query, the method and the body bytes, joined with no
@@ -30,11 +31,13 @@ from greenrobin_stocks._crypto_trading_api.routes import CheckedUrl, checked_pat
 from greenrobin_stocks._request import (
     JSONValue,
     RequestRefusedError,
+    SignedMode,
     Signer,
     SigningInput,
     paginate,
 )
 from greenrobin_stocks._request.entries import Answer, exchange, noting_outcome
+from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST, SIGNED_PATH_PREFIX
 from greenrobin_stocks._request.values import Method, QueryParams
 
 _T = TypeVar("_T")
@@ -54,6 +57,15 @@ def _signer(state: ClientState) -> Signer:
     if keys is None:
         raise CryptoApiKeysMissingError
     return lambda signing: _signed_headers(keys, signing)
+
+
+def _signed_mode(state: ClientState) -> SignedMode:
+    """Return this call's signed mode: the client's signer, the official host and prefix.
+
+    Raises:
+        CryptoApiKeysMissingError: The client holds no keys.
+    """
+    return SignedMode(signer=_signer(state), host=SIGNED_PAGE_HOST, path_prefix=SIGNED_PATH_PREFIX)
 
 
 def sign_caller_request(
@@ -199,7 +211,7 @@ def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it b
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestFailedError: As ``signed_exchange`` raises it.
     """
-    signer = _signer(state)
+    signed = _signed_mode(state)
     sent = exchange(
         state,
         method,
@@ -207,8 +219,7 @@ def _signed_send(  # noqa: PLR0913 -- signed_exchange's parts, with the URL it b
         params=params,
         json=json,
         data=None,
-        hooked=False,
-        signer=signer,
+        signed=signed,
         plain_text_ok=plain_text_ok,
     )
     return (yield from _keys_checked(sent))
@@ -261,8 +272,8 @@ def signed_pages(
         ConnectionFailedError: As ``paginate`` raises it.
     """
     url = checked_url(path)
-    signer = _signer(state)
-    pages = paginate(state, url, params=params, hooked=False, signer=signer)
+    signed = _signed_mode(state)
+    pages = paginate(state, url, params=params, signed=signed)
     return (yield from _keys_checked(pages))
 
 

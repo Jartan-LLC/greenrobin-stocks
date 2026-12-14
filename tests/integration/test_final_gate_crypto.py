@@ -862,8 +862,9 @@ def test_a_crypto_order_reply_with_an_unreadable_field_names_its_path_and_no_val
     )
 
     kind = (
-        "UnexpectedResponseError, status 200, the order may have been placed, but its reply "
-        "can't be read: CryptoOrder.price: expected a decimal number"
+        "UnexpectedResponseError, status 200, the reply can't be read as an order "
+        "(CryptoOrder.price: expected a decimal number); the order may have been placed, so read "
+        "the open orders and the recent order history before placing it again"
     )
     assert ran.outside[-3:] == [
         f"{LIMIT}: rejected, {kind}",

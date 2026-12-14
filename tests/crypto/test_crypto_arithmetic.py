@@ -20,6 +20,7 @@ from greenrobin_stocks._crypto.arithmetic import (
     round_up,
     shortest,
 )
+from greenrobin_stocks._orders import increments
 
 pytestmark = pytest.mark.unit
 
@@ -229,7 +230,7 @@ def test_undersized_precision_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     def undersized(*operands: Decimal) -> int:
         return 3
 
-    monkeypatch.setattr(arithmetic, "_precision", undersized)
+    monkeypatch.setattr(increments, "_precision", undersized)
     step = Decimal("0.000001000000000000")
 
     with pytest.raises(ArithmeticError):
@@ -325,10 +326,12 @@ def test_imports_stdlib_only() -> None:
         elif isinstance(node, ast.ImportFrom):
             assert node.level == 0
             assert node.module is not None
-            imported.append(node.module)
+            imported.extend(f"{node.module}.{alias.name}" for alias in node.names)
 
     assert imported
+    # The one exception: the exact increments every order area shares.
+    shared = [module for module in imported if module.startswith("greenrobin_stocks")]
+    assert shared == ["greenrobin_stocks._orders.increments"]
     for module in imported:
-        top = module.split(".")[0]
-        assert top in sys.stdlib_module_names, module
-        assert top != "greenrobin_stocks"
+        if module not in shared:
+            assert module.split(".")[0] in sys.stdlib_module_names, module

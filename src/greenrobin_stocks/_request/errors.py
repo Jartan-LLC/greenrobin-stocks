@@ -197,8 +197,8 @@ class RetryLaterError(RequestRefusedError):
     """Robinhood answered 429 or 503 (too many requests, or unavailable) and asks to wait.
 
     Raised for a GET when the client's retries or the total wait are used up, or
-    ``Retry-After`` asks for longer than the wait left; the client's docstring gives the
-    limits. A POST, PATCH or DELETE answered 429 or 503 raises it at once and is never sent
+    ``Retry-After`` asks for longer than the wait left; the client's ``max_retries`` entry
+    gives the limits. A POST, PATCH or DELETE answered 429 or 503 raises it at once and is never sent
     again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
 
     A session renewal held off after such an answer, as the authentication guide describes,

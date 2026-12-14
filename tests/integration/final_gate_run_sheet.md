@@ -289,8 +289,9 @@ only when no order of the run is still open and every round trip is sold back.
 
 - account reads — the gate account's type, options level and recent day-trade count, read
   before any order.
-  - Purpose: the account type and the day-trade count (equity and option day trades together)
-    decide the round trips, and the type and options level the spread steps.
+  - Purpose: the library reads the gate account's type, options level and recent day-trade
+    count, which decide the steps after it: the type and the day-trade count (equity and option
+    day trades together) the round trips, and the type and options level the spread steps.
   - Safeguard: the run stops before any order on an account or day-trade read that fails, a
     type that is neither `cash` nor `margin`, an `--account` the listing doesn't hold, or no
     single default account. In a full run it also stops on an `--xsp-option-id` contract that
@@ -324,7 +325,7 @@ only when no order of the run is still open and every round trip is sold back.
       answer.
     - `skipped, no stored session to renew`: the session has no refresh or device token.
 - limit buy — one share of `--stock`, a buy limit far below the market.
-  - Purpose: a resting limit buy.
+  - Purpose: Robinhood rests a stock limit buy far below the market and confirms its cancel.
   - Safeguard: the limit is at most half the bid, on the stock's tick; settled cash covers it;
     cancelled at once.
   - Session: none (good for the day, the library's default; outside regular hours the order
@@ -341,7 +342,8 @@ only when no order of the run is still open and every round trip is sold back.
     `limit buy with trailing zeros: rejected, RequestRefusedError, status <n>` and its reason
     line, after which the run goes on. Record which; nothing is retried.
 - limit sell — one whole share of a held position, a sell limit far above the market.
-  - Purpose: a resting limit sell, the gate buying nothing for it.
+  - Purpose: Robinhood rests a stock limit sell far above the market and confirms its cancel,
+    the gate buying nothing for it.
   - Safeguard: the limit is at least one and a half times the ask read in this step; it sells
     the first held position [Before you start](#before-you-start) item 4 describes; cancelled
     at once.
@@ -349,21 +351,23 @@ only when no order of the run is still open and every round trip is sold back.
   - Expected answer: `limit sell: rested, cancel confirmed`, or `limit sell: skipped, no held
     position fits (<n> with a whole share available for sells, none kept)`.
 - stop-loss sell — one whole share of a held position, a stop far below the market.
-  - Purpose: a resting stop-loss sell, the gate buying nothing for it.
+  - Purpose: Robinhood rests a stop-loss sell far below the market and confirms its cancel,
+    the gate buying nothing for it.
   - Safeguard: the stop is at most half the bid read in this step; it sells the position the
     limit sell's safeguard describes; cancelled at once.
   - Session: none.
   - Expected answer: `stop-loss sell: rested, cancel confirmed`, or `stop-loss sell: skipped,
     no held position fits (<n> with a whole share available for sells, none kept)`.
 - stop-limit buy — one share of `--stock`, its stop and limit equal, far above the market.
-  - Purpose: #47's fix. Under 3.4.16 the stop-limit buy was rejected ("Invalid limit order.")
-    because the library added the market-buy collar.
+  - Purpose: Robinhood rests a stop-limit buy whose stop and limit are equal, far above the
+    market, and confirms its cancel. This is #47's fix: under 3.4.16 the stop-limit buy was
+    rejected ("Invalid limit order.") because the library added the market-buy collar.
   - Safeguard: the stop is at least one and a half times the ask; settled cash covers the
     limit; cancelled at once.
   - Session: none.
   - Expected answer: `stop-limit buy: rested, cancel confirmed`.
 - trailing-stop sell — one whole share of a held position, a 50% trailing stop.
-  - Purpose: a resting trailing stop.
+  - Purpose: Robinhood rests a 50% trailing-stop sell and confirms its cancel.
   - Safeguard: the trail is 50%; it sells the position the limit sell's safeguard describes;
     cancelled at once.
   - Session: none.
@@ -371,15 +375,17 @@ only when no order of the run is still open and every round trip is sold back.
     skipped, no held position fits (<n> with a whole share available for sells, none kept)`.
 - extended-hours limit buy — one share of `--stock`, a buy limit far below the market, for
   extended hours.
-  - Purpose: #46's fix. Under 3.4.16 the extended-hours limit buy was rejected ("Extended hours
-    and market hours mismatch.").
+  - Purpose: Robinhood rests a limit buy sent for extended hours and confirms its cancel. This
+    is #46's fix: under 3.4.16 the extended-hours limit buy was rejected ("Extended hours and
+    market hours mismatch.").
   - Safeguard: the limit is at most half the bid; settled cash covers it; cancelled at once.
   - Session: extended hours.
   - Expected answer: `extended-hours limit buy: rested, cancel confirmed`; outside the
     extended session, `extended-hours limit buy: skipped, outside its session`.
 - tax-lot limit sell — one open lot of a held position, through `order_sell_tax_lot`.
-  - Purpose: the live proof of #73, selling the open lots chosen. It is not a round trip and
-    adds no day trade.
+  - Purpose: Robinhood rests a limit sell of a chosen open lot and confirms its cancel: the
+    live proof of #73, selling the open lots chosen. It is not a round trip and adds no day
+    trade.
   - Safeguard: the limit is at least one and a half times the ask read in this step; it sells
     a lot of the first position the limit sell's safeguard describes that has an open lot whose
     quantity is no more than the shares available for sells, so the gate buys nothing for it;
@@ -389,8 +395,8 @@ only when no order of the run is still open and every round trip is sold back.
     `tax-lot limit sell: skipped, no open lot (the chosen-lot sell of #73 stays proven offline)`.
 - option market data batches — every XSP option of the `--xsp-option-id` contract's
   expiration and type, with its market data, through `find_options_by_expiration`.
-  - Purpose: the library reads option market data in batches of at most `MARKET_DATA_BATCH`
-    options; more options than one batch holds make Robinhood answer batched reads live.
+  - Purpose: Robinhood answers the library's batched option market data reads, at most
+    `MARKET_DATA_BATCH` options a request, for more options than one batch holds.
   - Safeguard: read-only, GETs only. The line holds counts only.
   - Session: none.
   - Expected answer: `option market data batches: <n> options in <b> market-data requests`,
@@ -401,7 +407,7 @@ only when no order of the run is still open and every round trip is sold back.
     `failed, <exception type>, status <n>` and the run goes on.
 - option finder by strike and type — the XSP options of the contract's strike and type,
   through `find_options_by_strike`.
-  - Purpose: checks that every option the finder returns has the strike and type asked.
+  - Purpose: every option the finder returns has the strike and type asked.
   - Safeguard: read-only, GETs only. The line holds counts only.
   - Session: none.
   - Expected answer: `option finder by strike and type: <n> options, 0 off the strike or type`.
@@ -409,7 +415,8 @@ only when no order of the run is still open and every round trip is sold back.
     `failed, <exception type>, status <n>` and the run goes on.
 - index chain — the XSP chain, through `get_chains("XSP")`, which reads the index's
   `indexes/` record and then each chain it lists.
-  - Purpose: one live index chain lookup.
+  - Purpose: the library looks up an index's option chain live: `get_chains("XSP")` answers
+    with the XSP chain and its expiration dates.
   - Safeguard: read-only, GETs only. The line holds the chain's symbol and a count only.
   - Session: none.
   - Expected answer: `index chain: XSP chain, <n> expiration dates`. A read that fails prints
@@ -432,7 +439,8 @@ only when no order of the run is still open and every round trip is sold back.
     its place, a part that failed otherwise `<exception type>, <status>`, and with one
     account the second part reads `skipped, fewer than two accounts`.
 - equity option limit buy — one contract of `--option-id`, a buy limit far below the market.
-  - Purpose: the one resting option limit order.
+  - Purpose: Robinhood rests an equity option limit buy far below the market and confirms its
+    cancel.
   - Safeguard: the limit is at most half the bid, on the contract's tick; the limit times the
     multiplier (100 when Robinhood reports none), from quotes read again just before the order,
     is at most $100 (`COST_CAP`), else `skipped, costs more than $100`, and settled cash covers
@@ -444,7 +452,8 @@ only when no order of the run is still open and every round trip is sold back.
     `skipped, no usable contract: <reason>`, as each XSP step and read-only option check
     that needs the XSP option is.
 - penny round trip — a market buy of one share of `--stock`, then a market sell of what filled.
-  - Purpose: the first filled round trip.
+  - Purpose: Robinhood fills a market buy of one share and the market sell of what filled: the
+    first filled round trip.
   - Safeguard: settled cash covers the market-buy collar; the buy must fill within its wait;
     the sell sells exactly the filled quantity; on a margin account with 3 or more recent day
     trades it is held.
@@ -452,9 +461,10 @@ only when no order of the run is still open and every round trip is sold back.
   - Expected answer: `penny round trip: filled`, or `penny round trip: held`.
 - fractional round trip — a $1 buy of `--fractional-stock` by dollar amount, then a sell of
   the quantity it filled.
-  - Purpose: #44's fix: a by-dollar buy is never under the amount asked. Under 3.4.16 the $1
-    fractional buy was rejected ("Fractional orders must be at least $1.") because the quantity
-    was rounded down.
+  - Purpose: Robinhood fills a $1 buy by dollar amount, which the library never sends under
+    the amount asked, and the sell of the quantity it filled. This is #44's fix: under 3.4.16
+    the $1 fractional buy was rejected ("Fractional orders must be at least $1.") because the
+    quantity was rounded down.
   - Safeguard: settled cash covers $1 plus one quantity step; the buy must fill within its
     wait; the sell sells exactly the filled quantity; on a margin account with 2 or more recent
     day trades it is held.
@@ -477,7 +487,8 @@ only when no order of the run is still open and every round trip is sold back.
     `no crypto account check: skipped, crypto account not read, <exception type>, status <n>`,
     and both crypto orders skip with the same reason.
 - crypto limit buy — a crypto limit buy of `--crypto-pair`, far below the market.
-  - Purpose: the resting crypto limit order.
+  - Purpose: Robinhood rests a crypto limit buy far below the market and confirms its
+    cancel.
   - Safeguard: the limit is at most half the bid; settled cash of the gate account covers it;
     cancelled at once. Without a crypto account nothing is sent.
   - Session: none.
@@ -486,7 +497,7 @@ only when no order of the run is still open and every round trip is sold back.
     no crypto account check's reason.
 - crypto round trip — a $1 crypto buy of `--crypto-pair` by price, then a sale of the quantity
   it filled.
-  - Purpose: the $1 crypto round trip.
+  - Purpose: Robinhood fills a $1 crypto buy by price and the sale of the quantity it filled.
   - Safeguard: settled cash covers $1 plus one quantity step; the buy must fill within its
     wait; the sale sells exactly the filled quantity. Without a crypto account nothing is sent.
   - Session: none.
@@ -496,8 +507,8 @@ only when no order of the run is still open and every round trip is sold back.
 - crypto API limit buy — `order_crypto_api_limit`: a v1 limit buy of the pair's
   `min_order_size`, the pair being `--crypto-pair` quoted in USD, sent with no
   `time_in_force`. This step loads the key file from beside the stored session.
-  - Purpose: that v1 takes a limit order with no `time_in_force` and its numbers as decimal
-    strings, and which `time_in_force` its answer reports by default.
+  - Purpose: v1 takes a limit order sent with no `time_in_force` and its numbers as decimal
+    strings, and the step settles which `time_in_force` its answer reports by default.
   - Safeguard: the limit is at most half the bid (the bid with the sell spread), on the pair's
     `quote_increment`; the crypto account's buying power covers the most it can cost; its
     approval screen shows the POST and its body, and says the order rests until the `crypto
@@ -550,7 +561,8 @@ only when no order of the run is still open and every round trip is sold back.
     answered; a read that failed reads `failed, <exception type>, status <n>`.
 - crypto API cancel — `cancel_crypto_api_order` of the resting limit buy, then reads of it
   until it is cancelled.
-  - Purpose: the shape of the cancel's reply, and the cancelled order read back.
+  - Purpose: `cancel_crypto_api_order` cancels the resting limit buy and a read finds it
+    cancelled; the line names the shape of the cancel's reply.
   - Safeguard: the order is read first and cancelled only while `open`; the cancel's reply is
     named by its content type and, for JSON, its keys, never its text.
   - Session: none.
@@ -562,7 +574,7 @@ only when no order of the run is still open and every round trip is sold back.
     `still open: crypto API limit buy`.
 - crypto API stop-loss buy gtc — `order_crypto_api_stop_loss`: a stop-loss buy of the pair's
   `min_order_size` with `time_in_force` `gtc`, cancelled at once.
-  - Purpose: that v1 takes `gtc` on a stop order.
+  - Purpose: whether v1 takes `gtc` on a stop order.
   - Safeguard: the stop is at least one and a half times the ask (the ask with the buy spread),
     on the pair's `quote_increment`; the crypto account's buying power covers the order at its
     stop. Triggered, it would be a market buy, so its approval screen shows no most it can
@@ -571,19 +583,19 @@ only when no order of the run is still open and every round trip is sold back.
   - Expected answer: `crypto API stop-loss buy gtc: rested, cancel confirmed, reply <shape>;
     time in force answered: gtc`. A refusal prints its reason line and is the answer.
 - crypto API stop-loss buy gfd — as the `gtc` stop, with `gfd`.
-  - Purpose: that v1 takes `gfd` on a stop order.
+  - Purpose: whether v1 takes `gfd` on a stop order.
   - Safeguard: as the `gtc` stop.
   - Session: none.
   - Expected answer: `crypto API stop-loss buy gfd: rested, cancel confirmed, reply <shape>;
     time in force answered: gfd`, or a refusal and its reason line.
 - crypto API stop-loss buy gfw — as the `gtc` stop, with `gfw`.
-  - Purpose: that v1 takes `gfw` on a stop order.
+  - Purpose: whether v1 takes `gfw` on a stop order.
   - Safeguard: as the `gtc` stop.
   - Session: none.
   - Expected answer: `crypto API stop-loss buy gfw: rested, cancel confirmed, reply <shape>;
     time in force answered: gfw`, or a refusal and its reason line.
 - crypto API stop-loss buy gfm — as the `gtc` stop, with `gfm`.
-  - Purpose: that v1 takes `gfm` on a stop order.
+  - Purpose: whether v1 takes `gfm` on a stop order.
   - Safeguard: as the `gtc` stop.
   - Session: none.
   - Expected answer: `crypto API stop-loss buy gfm: rested, cancel confirmed, reply <shape>;
@@ -592,8 +604,8 @@ only when no order of the run is still open and every round trip is sold back.
   `min_order_size` with `time_in_force` `gtc`, sent to `/api/v2/crypto/trading/orders/` with the
   account's `account_number` in the query, then cancelled at once through `post_crypto_api_raw`
   on v2's cancel path.
-  - Purpose: that v2 places and cancels an order sent through the library's raw POST, with its
-    numbers as decimal strings, and that the library's order reads find an order v2 placed.
+  - Purpose: v2 places and cancels an order sent through the library's raw POST, with its
+    numbers as decimal strings, and the library's order reads find an order v2 placed.
   - Safeguard: the limit is at most half the bid (the bid with the sell spread), on the pair's
     `quote_increment`; the crypto account's buying power covers the most it can cost. It rests
     alone, after the section's other orders are cancelled, so it needs no buying power beyond the
@@ -641,9 +653,9 @@ only when no order of the run is still open and every round trip is sold back.
     api.robinhood.com: yes` (or `no`): `yes` means a cookie scoped to a domain the app's host
     matches, such as `.robinhood.com`.
 - crypto API order states — the owner's whole order list, counted by `state`.
-  - Purpose: the state words the owner's orders hold, those placed in the Robinhood app
-    included, against the five the library lists (`open`, `canceled`, `partially_filled`,
-    `filled`, `failed`).
+  - Purpose: which state words the owner's orders hold, those placed in the Robinhood app
+    included, and whether any falls outside the five the library lists (`open`, `canceled`,
+    `partially_filled`, `filled`, `failed`).
   - Safeguard: a read only; prints counts and state words, nothing of any order.
   - Session: none.
   - Expected answer: `crypto API order states: canceled <n>, ...; outside the five known:
@@ -651,8 +663,8 @@ only when no order of the run is still open and every round trip is sold back.
 - watchlist create — `create_watchlist` with a made-up name, such as
   `final gate check 20261123T150000Z` (the run's UTC start time), which no list of the owner's
   has.
-  - Purpose: a watchlist write with the `user/` profile's id as its owner, and whether
-    Robinhood's reply to the create can be empty.
+  - Purpose: Robinhood creates a watchlist whose owner is the `user/` profile's id, and the
+    step settles whether Robinhood's reply to the create can be empty.
   - Safeguard: its approval screen shows the POST and its body, the owner's id included. From
     the approval on, the list counts as made, and the step stays listed still open until the
     delete answers.
@@ -675,7 +687,7 @@ only when no order of the run is still open and every round trip is sold back.
     watchlist create, watchlist duplicate create`: delete both lists in the app.
 - watchlist rename — `rename_watchlist` from the made-up name to the same name followed by a
   space and `renamed`.
-  - Purpose: a watchlist rename.
+  - Purpose: Robinhood renames the run's watchlist.
   - Safeguard: its approval screen shows the PATCH of the list's id; skipped without a list,
     or when two lists may share the name.
   - Session: none.
@@ -683,7 +695,8 @@ only when no order of the run is still open and every round trip is sold back.
     a refusal prints its reason line, and the delete then deletes the list by its first name.
 - watchlist delete — `delete_watchlist` of the list, by each name it may have, the renamed
   one first.
-  - Purpose: a watchlist delete, which leaves the account as the run found it.
+  - Purpose: Robinhood deletes the run's watchlist, which leaves the account as the run found
+    it.
   - Safeguard: its approval screen shows the DELETE of the list's id; skipped as the rename
     is.
   - Session: none.
@@ -693,12 +706,12 @@ only when no order of the run is still open and every round trip is sold back.
     `final gate check <time>` (or `... renamed`) in the app.
 - product order — conditional: one futures or event-contract order per product the account
   has enabled by the final gate.
-  - Purpose: a live order only for a product enabled by then, at the smallest size, a resting
-    buy limit far from the market cancelled at once. Each product's step is a module under
-    `tests/integration/gate_products/`, and `--product-contract PRODUCT=ID` names its
-    contract. While the library places no futures or event-contract order, that directory
-    holds no module, so this step always skips: enabling a product on the account changes
-    nothing at the gate.
+  - Purpose: for each product enabled by then, and only for those, Robinhood rests a buy
+    limit at the smallest size, far from the market, and confirms its cancel. Each product's
+    step is a module under `tests/integration/gate_products/`, and `--product-contract
+    PRODUCT=ID` names its contract. While the library places no futures or event-contract
+    order, that directory holds no module, so this step always skips: enabling a product on the
+    account changes nothing at the gate.
   - Safeguard: the limit is at most half the bid, on the product's tick; the most it can cost,
     as the product's module gives it, is at most $100 (`COST_CAP`), else `skipped, costs more
     than $100`, and settled cash covers it; cancelled at once. If it fills, the tool stops and
@@ -900,8 +913,9 @@ only when no order of the run is still open and every round trip is sold back.
       pre_create was approved.
 - XSP buy limit — one contract of `--xsp-option-id`, a buy limit by option id through
   `order_buy_option_limit_by_id`, far below the market, the first XSP order.
-  - Purpose: the live proof of #83, orders on index options such as XSP, here by option id.
-    It is not a round trip and adds no day trade.
+  - Purpose: Robinhood rests a buy limit on an index option, XSP, sent by option id, and
+    confirms its cancel: the live proof of #83, orders on index options. It is not a round trip
+    and adds no day trade.
   - Safeguard: the limit is at most half the bid; the screen shows the most it can cost,
     multiplier included, a few dollars at most; settled cash covers it; cancelled at once. It is
     placed only when no order of the run is still open and every round trip is sold back.
@@ -923,8 +937,9 @@ only when no order of the run is still open and every round trip is sold back.
       round trip unfinished.
 - XSP buy limit by contract — one contract of the `--xsp-option-id` contract, named by its
   symbol, expiration, strike and type through `order_buy_option_limit`, far below the market.
-  - Purpose: the by-contract path of #83's index option orders: the lookup through the index's
-    `indexes/` record and chains.
+  - Purpose: the library finds an index option by its contract, through the index's
+    `indexes/` record and chains, and Robinhood rests the buy limit and confirms its cancel:
+    the by-contract path of #83's index option orders.
   - Safeguard: as the XSP buy limit's, the limit on the contract's tick.
   - Session: regular hours.
   - Expected answer: `XSP buy limit by contract: rested (state <word>), cancel confirmed`, read
@@ -942,8 +957,8 @@ only when no order of the run is still open and every round trip is sold back.
     line, after which the run goes on. Record which; nothing is retried.
 - XSP stop-limit buy — one contract of the `--xsp-option-id` contract through
   `order_buy_option_stop_limit`, its stop and limit equal, far above the market.
-  - Purpose: an option stop-limit order, both prices on the option's tick. The buy side needs
-    no held option.
+  - Purpose: Robinhood rests an option stop-limit buy, both prices on the option's tick, and
+    confirms its cancel. The buy side needs no held option.
   - Safeguard: the stop is at least one and a half times the ask and at least 5 ticks above
     it, ceiled to the contract's tick, so it can't trigger; the limit times the multiplier is
     at most $100 (`COST_CAP`), and settled cash covers it; cancelled at once.
@@ -971,8 +986,9 @@ only when no order of the run is still open and every round trip is sold back.
   confirmation screen's `SPX spread bought leg` and `sold leg`), sent under the `SPX`
   symbol, at the off-tick spread's net price floored to the largest of the legs' and the
   multi-leg tick at that price, so it is on every tick.
-  - Purpose: the control for the off-tick spread: it shows that Robinhood takes an SPX spread on
-    these legs and keeps its price, so the off-tick spread's line speaks for the tick alone.
+  - Purpose: Robinhood takes an SPX spread on these legs, its price on every tick, and keeps
+    its price. It is the control for the off-tick spread, whose line then speaks for the tick
+    alone.
   - Safeguard: as the XSP debit spread's; the net price is at least five cents, far below the
     spread's bid. It needs no XSP option.
   - Session: regular hours.

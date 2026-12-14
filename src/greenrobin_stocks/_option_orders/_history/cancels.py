@@ -1,8 +1,10 @@
 """The open option orders, the cancel and the cancel-all routines.
 
 Robinhood's ``cancel_url`` is only read, never requested: every cancel is a POST to
-``OPTION_ORDERS_URL`` plus the order's checked id. ``Client.cancel_all_option_orders`` states
-cancel-all's rules.
+``OPTION_ORDERS_URL`` plus the order's checked id. The single cancel's POST runs inside
+``noting_outcome``, so a failure Robinhood may have acted on carries the cancel note;
+cancel-all's cancels are sent bare, since its failures are counted, not noted.
+``Client.cancel_all_option_orders`` states cancel-all's rules.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -30,10 +32,13 @@ from greenrobin_stocks._request import (
     RequestFailedError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._request.entries import exchange
+from greenrobin_stocks._request.entries import (
+    CANCEL_OUTCOME,
+    Answer,
+    exchange,
+    noting_outcome,
+)
 from greenrobin_stocks._request.errors import uncancelled_text
-
-_CANCELLED_OUTCOME = "the cancel may have been accepted"
 
 
 def list_open_option_orders(
@@ -85,7 +90,10 @@ def _shown_closed(item: JSONValue) -> bool:
 
 
 def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder | None]:
-    """Check an option order's id, then cancel it with :func:`send_cancel`.
+    """Check an option order's id, then cancel it with one body-less POST and read its reply.
+
+    The POST runs inside ``noting_outcome``; its reply is read outside it, so an unreadable
+    reply, whose message already ends with the outcome, gets no second, duplicate note.
 
     Args:
         state: The client's state.
@@ -93,9 +101,21 @@ def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[Option
 
     Returns:
         ``None`` when Robinhood answers with no body or ``{}``; otherwise the order it sent.
+
+    Raises:
+        RequestFailedError: The cancel failed; only a 401 resends it. Once the POST was sent,
+            a failure other than a 4xx refusal (a 408 and a 409 included) carries the note that
+            the cancel may have been accepted.
+        UnexpectedResponseError: As :func:`send_cancel` raises it.
     """
     checked = check_order_id(order_id)
-    return (yield from send_cancel(state, checked))
+    url = _cancel_url(checked)
+    answer = yield from noting_outcome(
+        exchange(state, "POST", url, params=None, json=None, data=None, hooked=True),
+        url,
+        CANCEL_OUTCOME,
+    )
+    return _cancel_reply(answer, url)
 
 
 def send_cancel(state: ClientState, order_id: str) -> Routine[OptionOrder | None]:
@@ -117,9 +137,14 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[OptionOrder | None
     """
     url = _cancel_url(order_id)
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
+    return _cancel_reply(answer, url)
+
+
+def _cancel_reply(answer: Answer, url: str) -> OptionOrder | None:
+    """Read a cancel's success reply: ``None`` for no body or ``{}``, else the order it holds."""
     if answer.value is None or answer.value == {}:
         return None
-    return order_of_reply(answer, url=url, outcome=_CANCELLED_OUTCOME)
+    return order_of_reply(answer, url=url, outcome=CANCEL_OUTCOME)
 
 
 def cancel_open_option_orders(

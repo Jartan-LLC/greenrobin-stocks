@@ -26,7 +26,7 @@ from greenrobin_stocks._request import (
     RequestFailedError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._request.entries import exchange
+from greenrobin_stocks._request.entries import CANCEL_OUTCOME, exchange
 from greenrobin_stocks._request.errors import uncancelled_text
 from greenrobin_stocks._stock_orders._cancels.window import window_start
 from greenrobin_stocks._stock_orders._history import (
@@ -39,8 +39,6 @@ from greenrobin_stocks._stock_orders._history import (
     order_account_of_read,
     order_of_reply,
 )
-
-_CANCELLED_OUTCOME = "the cancel may have been accepted"
 
 
 def open_orders(state: ClientState, account_number: object) -> Routine[list[StockOrder]]:
@@ -131,7 +129,7 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
     if answer.value is None or answer.value == {}:
         return None
-    return order_of_reply(answer, url=url, outcome=_CANCELLED_OUTCOME)
+    return order_of_reply(answer, url=url, outcome=CANCEL_OUTCOME)
 
 
 def cancel_all(state: ClientState, account_number: object) -> Routine[list[StockOrder]]:

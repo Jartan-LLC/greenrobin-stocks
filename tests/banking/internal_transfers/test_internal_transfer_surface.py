@@ -106,8 +106,9 @@ NOTE_CARVE_OUT = (
     "``UnexpectedResponseError``."
 )
 CREATE_REPLY_MESSAGE = (
-    "A reply to the second POST without a usable transfer id raises it with the reply as "
-    "``body``, and its message, not a note, says the transfer may have been made."
+    "A reply to the second POST without a usable transfer id, or whose ``source`` or ``sink`` "
+    "names an account other than the one asked for (letter case ignored), raises it with the "
+    "reply as ``body``, and its message, not a note, says the transfer may have been made."
 )
 
 

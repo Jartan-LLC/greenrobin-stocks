@@ -5,7 +5,7 @@ import pytest
 
 from greenrobin_stocks import _request
 from greenrobin_stocks._market_data._lookups import checks
-from greenrobin_stocks._request import is_robinhood_url, pagination, parsed_url
+from greenrobin_stocks._request import attempt, hosts, is_robinhood_url, pagination, parsed_url
 
 pytestmark = pytest.mark.unit
 
@@ -16,11 +16,15 @@ REFUSED_HOSTS = [
     "https://robinhood.com.example.com/",
     "https://evilrobinhood.com/",
     "https://api.robinhood.com@example.com/",
+    "https://api.robinhood.com:8443/",
+    "https://api.robinhood.com:80/",
 ]
 ACCEPTED_HOSTS = [
     "https://robinhood.com/",
     "https://api.robinhood.com/",
     "https://nummus.robinhood.com/",
+    # https's default port, which httpx2 reads as no port.
+    "https://api.robinhood.com:443/",
 ]
 
 
@@ -34,9 +38,11 @@ def test_a_link_on_robinhoods_https_hosts_is_accepted(origin: str):
     assert is_robinhood_url(httpx2.URL(f"{origin}path/?cursor=c"))
 
 
-def test_the_url_checks_and_pagination_share_one_host_rule():
-    assert vars(checks)["is_robinhood_url"] is pagination.is_robinhood_url
-    assert _request.is_robinhood_url is pagination.is_robinhood_url
+def test_the_url_checks_pagination_and_the_redirect_hops_share_one_host_rule():
+    assert vars(checks)["is_robinhood_url"] is hosts.is_robinhood_url
+    assert _request.is_robinhood_url is hosts.is_robinhood_url
+    assert vars(pagination)["is_robinhood_url"] is hosts.is_robinhood_url
+    assert vars(attempt)["is_robinhood_url"] is hosts.is_robinhood_url
 
 
 @pytest.mark.parametrize("origin", ACCEPTED_HOSTS)

@@ -56,8 +56,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
@@ -127,8 +127,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
@@ -200,8 +200,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
                 ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
                 sent. ``account_number`` isn't one of the listed accounts, or matches two of them
@@ -275,7 +275,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, or a price off its increment or the instrument's tick; no order is sent.
                 ``account_number`` isn't one of the listed accounts, or matches two of them only
@@ -354,7 +354,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent. ``account_number`` isn't one of the
@@ -436,7 +436,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent. ``account_number`` isn't one of the
@@ -520,7 +520,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, or a rounded stop price not above the last trade
                 price, as a trail under one increment can make it; no order is sent.
@@ -593,8 +593,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
@@ -659,8 +659,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
@@ -730,8 +730,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
                 ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
                 sent. ``account_number`` isn't one of the listed accounts, or matches two of them
@@ -809,7 +809,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, or a price off its increment or the instrument's tick; no order is sent.
                 ``account_number`` isn't one of the listed accounts, or matches two of them only
@@ -888,7 +888,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent. ``account_number`` isn't one of the
@@ -970,7 +970,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent. ``account_number`` isn't one of the
@@ -1053,7 +1053,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, a stop price at or below zero, or a rounded stop
                 price not below the last trade price, as a trail under one increment can make it; no
@@ -1140,7 +1140,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, a sell's stop price at or below zero, or a rounded
                 stop price not below the last trade price for a sell or above it for a buy, as a
@@ -1235,8 +1235,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity on any kind
                 but a market order, a price off its increment or the instrument's tick,
                 ``time_in_force`` ``"gtc"`` on a market order, or a session other than
@@ -1318,8 +1318,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
@@ -1389,8 +1389,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
@@ -1462,8 +1462,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
                 ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
                 sent. ``account_number`` isn't one of the listed accounts, or matches two of them
@@ -1537,7 +1537,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, or a price off its increment or the instrument's tick; no order is sent.
                 ``account_number`` isn't one of the listed accounts, or matches two of them only
@@ -1616,7 +1616,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent. ``account_number`` isn't one of the
@@ -1698,7 +1698,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent. ``account_number`` isn't one of the
@@ -1782,7 +1782,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, or a rounded stop price not above the last trade
                 price, as a trail under one increment can make it; no order is sent.
@@ -1855,8 +1855,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
@@ -1921,8 +1921,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a quantity with
                 more than 6 decimal places, ``time_in_force`` ``"gtc"``, or a session other than
                 ``"regular_hours"``; nothing is sent. ``account_number`` isn't one of the listed
@@ -1992,8 +1992,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, an amount under $1,
                 ``time_in_force`` ``"gtc"``, or a session other than ``"regular_hours"``; nothing is
                 sent. ``account_number`` isn't one of the listed accounts, or matches two of them
@@ -2071,7 +2071,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, or a price off its increment or the instrument's tick; no order is sent.
                 ``account_number`` isn't one of the listed accounts, or matches two of them only
@@ -2150,7 +2150,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent. ``account_number`` isn't one of the
@@ -2232,7 +2232,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as an empty symbol, a fractional
                 quantity, a price off its increment or the instrument's tick, or a session other
                 than ``"regular_hours"``; no order is sent. ``account_number`` isn't one of the
@@ -2315,7 +2315,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, a stop price at or below zero, or a rounded stop
                 price not below the last trade price, as a trail under one increment can make it; no
@@ -2402,7 +2402,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type, such as a ``None``, ``float`` or ``bool``
-                number; nothing is sent.
+                number or a choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity, a session
                 other than ``"regular_hours"``, a sell's stop price at or below zero, or a rounded
                 stop price not below the last trade price for a sell or above it for a buy, as a
@@ -2497,8 +2497,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number;
-                nothing is sent.
+            TypeError: An argument has the wrong type, such as a ``float`` or ``bool`` number or a
+                choice such as ``time_in_force`` that isn't a ``str``; nothing is sent.
             ValueError: An argument's value is refused, such as a fractional quantity on any kind
                 but a market order, a price off its increment or the instrument's tick,
                 ``time_in_force`` ``"gtc"`` on a market order, or a session other than

@@ -5,8 +5,8 @@ The orders list is read two ways: ``list_stock_orders`` builds every order, and
 caller that builds only some. A caller that builds orders checks and groups them with
 ``by_account_asked``.
 
-The order-id check is the tax-lot reads' own, imported from the accounts slot, so a stock
-order id and a tax-lot order id are refused by one rule. Cancels, placement and tax-lot sells
+The order-id check is the order areas' shared one (``_orders.ids``), imported from the
+accounts slot, so every area refuses an order id by one rule. Cancels, placement and tax-lot sells
 call these. The routines check their inputs before their first request, keep nothing, and let
 every request and page failure propagate as the request path raised it. ``order_of_reply``
 reads the reply to an order's or a cancel's POST, so placement and both cancels judge a reply
@@ -25,10 +25,10 @@ from greenrobin_stocks._accounts import (
     read_accounts_asked,
 )
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.time_input import check_instant
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate, request
-from greenrobin_stocks._request.entries import Answer
+from greenrobin_stocks._request import JSONValue, paginate, request
+from greenrobin_stocks._request.entries import Answer, reply_record
 from greenrobin_stocks._stock_orders._history.models import StockOrder
 
 ORDERS_URL: Final = "https://api.robinhood.com/orders/"
@@ -55,11 +55,7 @@ def build_stock_order(payload: object) -> StockOrder:
 def order_of_reply(answer: Answer, *, url: str, outcome: str) -> StockOrder:
     """Read the success reply to an order's or a cancel's POST as an order with an id.
 
-    Robinhood may have acted on the POST, so a reply that isn't one is a request failure,
-    which a caller handling ``RequestFailedError`` already checks before trying again, and
-    not an ``UnreadableFieldError``. A JSON object with no id, such as an error message sent
-    with a success status, reads as an order whose fields are all ``None``; it isn't one, so
-    it is refused too.
+    It reads it with ``reply_record``, whose docstring gives the rule.
 
     Args:
         answer: The POST's judged answer.
@@ -73,26 +69,15 @@ def order_of_reply(answer: Answer, *, url: str, outcome: str) -> StockOrder:
     Raises:
         UnexpectedResponseError: The reply has no body, isn't a JSON object, holds a value a
             field can't read, or has no order id; ``status`` and ``body`` are the reply's,
-            ``body`` ``""`` for no body.
+            ``body`` as received.
     """
-    try:
-        order = build_stock_order(answer.value)
-    except UnreadableFieldError as error:
-        raise _unreadable_reply(answer, url, outcome, str(error)) from error
-    if order.id is None:
-        raise _unreadable_reply(answer, url, outcome, "it has no order id")
-    return order
-
-
-def _unreadable_reply(
-    answer: Answer, url: str, outcome: str, reason: str
-) -> UnexpectedResponseError:
-    return UnexpectedResponseError(
-        method="POST",
+    return reply_record(
+        answer,
+        build_stock_order,
+        lambda order: order.id,
         url=url,
-        status=answer.status,
-        body="" if answer.value is None else answer.value,
-        detail=f"the reply can't be read as an order ({reason}); {outcome}",
+        record="an order",
+        outcome=outcome,
     )
 
 

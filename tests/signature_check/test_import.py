@@ -78,3 +78,32 @@ def test_each_module_imports_the_standard_library_and_its_own_package_only(
         if name.split(".")[0] not in sys.stdlib_module_names and not name.startswith(f"{PACKAGE}.")
     }
     assert outside == set()
+
+
+def private_imports(text: str) -> set[str]:
+    """The modules and imported names, at any depth in ``text``, with a ``_``-prefixed segment."""
+    named: list[str] = []
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.Import):
+            named += [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            named += [*filter(None, [node.module]), *(alias.name for alias in node.names)]
+    return {name for name in named if any(part.startswith("_") for part in name.split("."))}
+
+
+def test_the_rule_imports_no_private_module() -> None:
+    path = Path(importlib.import_module(f"{PACKAGE}.rule").__file__ or "")
+
+    assert private_imports(path.read_text(encoding="utf-8")) == set()
+
+
+def test_a_private_import_is_found_at_module_level_and_inside_a_function() -> None:
+    text = (
+        "from greenrobin_stocks._models.model import Model\n"
+        "\n"
+        "\n"
+        "def read() -> None:\n"
+        "    from tests.signature_check import _private\n"
+    )
+
+    assert private_imports(text) == {"greenrobin_stocks._models.model", "_private"}

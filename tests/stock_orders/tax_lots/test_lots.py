@@ -277,7 +277,7 @@ def test_gtc_with_a_limit_price_is_accepted():
     assert sale(WHOLE_LOTS, limit_price="0.3773", time_in_force="gtc").spec.time_in_force == "gtc"
 
 
-@pytest.mark.parametrize("value", ["day", "GFD", None])
+@pytest.mark.parametrize("value", ["day", "GFD"])
 def test_a_time_in_force_outside_gtc_and_gfd_is_refused_listing_them(value: object):
     with pytest.raises(ValueError, match=r"^time_in_force") as raised:
         sale(time_in_force=value)
@@ -295,7 +295,7 @@ def test_a_session_without_a_limit_price_is_refused(session: str):
     )
 
 
-@pytest.mark.parametrize("value", ["night", "Regular_Hours", 1])
+@pytest.mark.parametrize("value", ["night", "Regular_Hours"])
 def test_a_market_hours_outside_the_three_sessions_is_refused_listing_them(value: object):
     with pytest.raises(ValueError, match=r"^market_hours") as raised:
         sale(WHOLE_LOTS, limit_price="0.3773", market_hours=value)
@@ -304,6 +304,19 @@ def test_a_market_hours_outside_the_three_sessions_is_refused_listing_them(value
         "market_hours must be one of 'regular_hours', 'extended_hours', 'all_day_hours', "
         f"not {value!r}"
     )
+
+
+@pytest.mark.parametrize(
+    ("argument", "value", "type_name"),
+    [("time_in_force", None, "NoneType"), ("market_hours", 1, "int")],
+)
+def test_a_choice_that_isnt_a_str_raises_type_error_naming_its_type(
+    argument: str, value: object, type_name: str
+):
+    with pytest.raises(TypeError, match=rf"^{argument}") as raised:
+        sale(WHOLE_LOTS, limit_price="0.3773", **{argument: value})
+
+    assert str(raised.value) == f"{argument} must be a str, not {type_name}"
 
 
 # The symbol

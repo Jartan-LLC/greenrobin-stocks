@@ -304,10 +304,15 @@ def hold(name: str) -> Routine[object]:
     return handle
 
 
+def named_lock(handle: object) -> object:
+    """The lock behind a driver's handle: the sync driver's wraps it, the async one's is it."""
+    return handle.lock if isinstance(handle, drivers._ThreadLockHandle) else handle
+
+
 def test_the_sync_driver_hands_out_one_thread_lock_per_name_across_states():
-    first = run_sync(state_for("sync", ok), hold("drivers-sync-shared"))
-    second = run_sync(state_for("sync", ok), hold("drivers-sync-shared"))
-    other = run_sync(state_for("sync", ok), hold("drivers-sync-other"))
+    first = named_lock(run_sync(state_for("sync", ok), hold("drivers-sync-shared")))
+    second = named_lock(run_sync(state_for("sync", ok), hold("drivers-sync-shared")))
+    other = named_lock(run_sync(state_for("sync", ok), hold("drivers-sync-other")))
 
     assert isinstance(first, type(threading.Lock()))
     assert first is second
@@ -333,7 +338,7 @@ def test_the_async_driver_hands_out_one_asyncio_lock_per_name_on_a_loop_and_new_
 
 def test_a_names_thread_lock_leaves_the_registry_once_no_routine_holds_it():
     name = "drivers-sync-released"
-    held = run_sync(state_for("sync", ok), hold(name))
+    held = named_lock(run_sync(state_for("sync", ok), hold(name)))
     assert drivers._thread_locks.get(name) is held
 
     del held
@@ -360,13 +365,31 @@ def test_a_names_asyncio_lock_leaves_its_loops_registry_once_no_routine_holds_it
     assert not still_there
 
 
+class ContendedLock:
+    """A named thread lock recording that an acquire found it held, before waiting for it."""
+
+    def __init__(self) -> None:
+        self.real = threading.Lock()
+        self.contended = threading.Event()
+
+    def acquire(self) -> bool:
+        if self.real.acquire(blocking=False):
+            return True
+        self.contended.set()
+        return self.real.acquire()
+
+    def release(self) -> None:
+        self.real.release()
+
+
 def test_two_sync_states_asking_one_name_exclude_each_other():
     name = "drivers-sync-exclusion"
     order: list[str] = []
     first_holds = threading.Event()
     release_first = threading.Event()
-    second_started = threading.Event()
-    second_acquired = threading.Event()
+    # Held here, so the registry hands this lock to both states for as long as the test runs.
+    shared = ContendedLock()
+    drivers._thread_locks[name] = cast("threading.Lock", shared)
 
     def first() -> Routine[None]:
         handle = yield from lock(name)
@@ -379,22 +402,18 @@ def test_two_sync_states_asking_one_name_exclude_each_other():
             handle.release()
 
     def second() -> Routine[None]:
-        second_started.set()
         handle = yield from lock(name)
         order.append("second acquired")
-        second_acquired.set()
         handle.release()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         one = pool.submit(run_sync, state_for("sync", ok), first())
         assert first_holds.wait(5)
         two = pool.submit(run_sync, state_for("sync", ok), second())
-        assert second_started.wait(5)
 
-        # The second waits for the first's release; without the shared lock it acquires at
-        # once. A thread lock shows no waiter, so this wait is timed, and a runner that
-        # stalls the second thread for longer than this wait can let a broken lock pass.
-        assert not second_acquired.wait(0.2)
+        # The second finds the first's hold and waits on it; a lock per state never would.
+        assert shared.contended.wait(5)
+        assert order == ["first acquired"]
         release_first.set()
         # Each result re-raises the thread's exception, or fails if the thread hasn't ended.
         one.result(5)
@@ -452,6 +471,50 @@ def test_two_async_states_asking_one_name_on_one_loop_exclude_each_other():
     asyncio.run(main())
 
     assert order == ["first acquired", "first releases", "second acquired"]
+
+
+def test_a_sync_handle_released_twice_leaves_a_later_hold_of_its_name_held():
+    name = "drivers-sync-release-once"
+
+    def routine() -> Routine[bool]:
+        first = yield from lock(name)
+        first.release()
+        second = yield from lock(name)
+        try:
+            first.release()
+            return drivers._thread_locks[name].locked()
+        finally:
+            second.release()
+
+    still_held = run_sync(state_for("sync", ok), routine())
+
+    assert still_held
+    assert not drivers._thread_lock(name).locked()
+
+
+def test_a_sync_handle_the_driver_released_at_an_early_end_releases_nothing_later():
+    name = "drivers-sync-stale-handle"
+    handles: list[object] = []
+    named = drivers._thread_lock(name)
+
+    def failing() -> Routine[None]:
+        handle = yield from lock(name)
+        handles.append(handle)
+        raise ValueError("failed before its try")
+
+    def keeping() -> Routine[object]:
+        return (yield from lock(name))
+
+    with pytest.raises(ValueError, match="failed before its try"):
+        run_sync(state_for("sync", ok), failing())
+    kept = run_sync(state_for("sync", ok), keeping())
+    [stale] = handles
+    cast("drivers._ThreadLockHandle", stale).release()
+
+    # The driver freed the failing run's hold; the stale handle must not free the next one.
+    assert named.locked()
+    cast("drivers._ThreadLockHandle", kept).release()
+    assert not named.locked()
 
 
 # Failures
@@ -541,9 +604,10 @@ class Interruptible:
 
     def assert_closed_and_released(self, lock_type: type) -> None:
         [handle] = self.handles
-        assert isinstance(handle, lock_type)
+        held = named_lock(handle)
+        assert isinstance(held, lock_type)
         assert self.finished == ["finally ran"]
-        assert not cast("threading.Lock | asyncio.Lock", handle).locked()
+        assert not cast("threading.Lock | asyncio.Lock", held).locked()
 
 
 def interrupt() -> None:
@@ -567,8 +631,8 @@ def test_an_interrupt_before_the_routine_receives_its_sync_lock_releases_the_loc
 
     def in_run_sync(frame: FrameType, event: str, _: object) -> Any:
         answer = frame.f_locals.get("answer")
-        if event == "line" and isinstance(answer, type(threading.Lock())):
-            acquired.append(answer)
+        if event == "line" and isinstance(answer, drivers._ThreadLockHandle):
+            acquired.append(answer.lock)
             raise KeyboardInterrupt
         return in_run_sync
 

@@ -6,11 +6,11 @@ Run from the directory holding the ``tests`` package::
 
 With ``SOURCE``, a directory holding a ``greenrobin_stocks`` package, that directory goes
 ahead of every other import path entry and the package read must come from it; without it,
-the installed package is read. The surface is read with the API diff report's reader, plus
-the constructors of the exported exceptions and other non-model classes, read by the same
-reader's per-class function. It writes the JSON on stdout and exits 0, or
-writes the error on stderr and exits 1. Importing this module only defines names: the
-package and the reader are imported when it runs.
+the installed package is read. The surface is read with the API diff report's reader, each
+client method with its coroutine flag, plus the constructors of the exported exceptions and
+other non-model classes, read by the same reader's per-class function. It writes the JSON on
+stdout and exits 0, or writes the error on stderr and exits 1. Importing this module only
+defines names: the package and the reader are imported when it runs.
 """
 
 import sys
@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from tests.signature_check.records import (
     CONSTRUCTED_KINDS,
+    ClientMethod,
     Export,
     Param,
     Signature,
@@ -104,19 +105,24 @@ def read(source: Path | None) -> Surface:
     return Surface(
         version=version,
         exports=tuple(Export(e.name, e.kind) for e in surface.exports),
-        methods=tuple(_signature(m) for m in surface.methods),
+        methods=tuple(_client_method(m) for m in surface.methods),
         constructors=tuple(constructors),
         problems=tuple(problems),
     )
 
 
 def _signature(method: "Method") -> Signature:
-    return Signature(
-        owner=method.client,
-        name=method.name,
-        parameters=tuple(Param(p.name, p.kind, p.default, p.annotation) for p in method.parameters),
-        returns=method.returns,
+    return Signature(method.client, method.name, _parameters(method), method.returns)
+
+
+def _client_method(method: "Method") -> ClientMethod:
+    return ClientMethod(
+        method.client, method.name, _parameters(method), method.returns, method.coroutine
     )
+
+
+def _parameters(method: "Method") -> tuple[Param, ...]:
+    return tuple(Param(p.name, p.kind, p.default, p.annotation) for p in method.parameters)
 
 
 if __name__ == "__main__":
