@@ -17,9 +17,15 @@ import pytest
 import greenrobin_stocks._sessions.refresh as refresh_module
 from greenrobin_stocks import AsyncClient, Client, FullLoginRequiredError
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._sessions import renewal
 from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.refresh import refresh_session
-from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
+from greenrobin_stocks._sessions.state import (
+    RenewalOutcome,
+    Session,
+    SessionRecord,
+    SessionState,
+)
 from tests.conftest import HttpMock
 from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import (
@@ -109,16 +115,20 @@ class RenewStub:
         self.error = RuntimeError("synthetic: renew failed")
         self.calls: list[tuple[SessionRecord, str]] = []
 
-    def __call__(self, state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
+    def __call__(
+        self, state: ClientState, stale: SessionRecord, trigger: str
+    ) -> Routine[RenewalOutcome]:
         yield from ()
         self.calls.append((stale, trigger))
         if self.fail_at == len(self.calls):
             raise self.error
         self.steps[len(self.calls) - 1](state)
+        return renewal_support.outcome_left(state, stale)
 
 
 def install(monkeypatch: pytest.MonkeyPatch, stub: RenewStub) -> None:
-    monkeypatch.setattr(refresh_module, "renew", stub)
+    # ``refresh_session`` renews through ``renew_then_again``, which calls ``renewal.renew``.
+    monkeypatch.setattr(renewal, "renew", stub)
 
 
 def run_refresh(client: GuardedClient) -> None:
@@ -300,7 +310,7 @@ def test_refresh_calls_no_request_lock_or_file_routine_and_imports_only_core_and
         for alias in node.names
     }
 
-    assert "renew" in called
+    assert "renew_then_again" in called
     assert called & FORBIDDEN_CALLS == set()
     assert {
         module.split(".")[1] for module in imported if module.startswith("greenrobin_stocks.")

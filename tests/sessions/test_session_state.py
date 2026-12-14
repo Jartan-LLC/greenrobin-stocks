@@ -8,8 +8,7 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import _sessions
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks import _core, _sessions
 from greenrobin_stocks._sessions.state import (
     LoginKind,
     LoginState,
@@ -150,7 +149,7 @@ def test_login_state_and_login_kind_are_exported():
 def test_write_private_is_importable_from_the_slot_but_not_exported():
     from greenrobin_stocks._sessions import write_private  # noqa: PLC0415
 
-    assert write_private is store.write_private
+    assert write_private is _core.write_private
     assert "write_private" not in _sessions.__all__
     assert "write_private" not in greenrobin_stocks.__all__
     assert not hasattr(greenrobin_stocks, "write_private")

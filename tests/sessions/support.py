@@ -8,6 +8,8 @@ builders give the shapes 3.4.16 reads (its ``authentication.py``).
 import asyncio
 import inspect
 import json
+import logging
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
@@ -231,13 +233,14 @@ def saved_record(
 
 
 def write_session_file(path: Path, record: SessionRecord) -> None:
-    """Write ``record`` to ``path`` in the 4.0.0 format, creating the directory."""
+    """Write ``record`` to ``path`` in the 4.0.0 format, ``0600``, creating the directory."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(store.encode(record))
+    path.chmod(0o600)
 
 
 def write_legacy_session_file(path: Path) -> None:
-    """Write the planted tokens to ``path`` as a token login stores them, and nothing more."""
+    """Write the planted tokens to ``path``, ``0600``, as a token login stores them, and no more."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
@@ -250,6 +253,44 @@ def write_legacy_session_file(path: Path) -> None:
         ),
         encoding="utf-8",
     )
+    path.chmod(0o600)
+
+
+# ``read_private``'s logger, which the session and key loads warn through.
+FILES_LOGGER = "greenrobin_stocks._core.files"
+posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX file modes and owners")
+
+
+def privacy_warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """The messages of the WARNING records a load logged for a file that isn't private."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == FILES_LOGGER and record.levelno == logging.WARNING
+    ]
+
+
+def run_as_another_user(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the effective user differ from the owner of every file the test writes."""
+    other = os.geteuid() + 1
+    monkeypatch.setattr(os, "geteuid", lambda: other)
+
+
+def run_as_root_owning(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
+    """Run as root, with ``path`` reported as root's: a test can't ``chown`` a file to root."""
+    inode = path.stat().st_ino
+    real_fstat = os.fstat
+
+    def fstat(fd: int) -> os.stat_result:
+        status = real_fstat(fd)
+        if status.st_ino != inode:
+            return status
+        fields = list(status[:10])
+        fields[4] = 0  # st_uid
+        return os.stat_result(fields)
+
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    monkeypatch.setattr(os, "fstat", fstat)
 
 
 def accept_check(http: HttpMock) -> None:

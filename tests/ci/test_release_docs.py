@@ -31,7 +31,8 @@ pytestmark = pytest.mark.unit
 
 ROOT = Path(__file__).resolve().parents[2]
 RELEASING = ROOT / "RELEASING.md"
-# Its last step deletes it after the first release; its waits are checked while it exists.
+# Read on every run, so a rename or deletion fails; the step that deletes it after the first
+# release also removes this constant and every check reading it.
 GOING_PUBLIC = ROOT / "GOING_PUBLIC.md"
 SCAFFOLD = ROOT / "docs" / "scaffold.md"
 RELEASE_YML = ROOT / ".github" / "workflows" / "release.yml"
@@ -375,9 +376,8 @@ def test_every_wait_the_documents_state_is_the_release_job_s() -> None:
     documents = {
         "RELEASING.md": numbered(RELEASING),
         "docs/scaffold.md": section(numbered(SCAFFOLD), "## Publishing", "docs/scaffold.md"),
+        "GOING_PUBLIC.md": numbered(GOING_PUBLIC),
     }
-    if GOING_PUBLIC.exists():
-        documents["GOING_PUBLIC.md"] = numbered(GOING_PUBLIC)
     stated = {name: stated_waits(lines) for name, lines in documents.items()}
     assert all(stated.values())
     assert {name: {m * 60 for m in found} for name, found in stated.items()} == {

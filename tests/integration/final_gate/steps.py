@@ -26,7 +26,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
-from greenrobin_stocks._crypto_trading_api.order_calls import TIMES_IN_FORCE
+from greenrobin_stocks._crypto_trading_api.order_vocabulary import TIMES_IN_FORCE
 from tests.integration.final_gate.safeguards import (
     Session,
 )

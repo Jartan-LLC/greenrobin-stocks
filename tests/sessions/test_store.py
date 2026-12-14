@@ -22,8 +22,16 @@ from typing import Any, cast
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks._core import Routine, blocking, drivers, set_clock, wait
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._core import (
+    Routine,
+    blocking,
+    drivers,
+    make_private_dirs,
+    set_clock,
+    wait,
+    write_private,
+)
+from greenrobin_stocks._sessions import locking, store
 from greenrobin_stocks._sessions.state import SessionRecord
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun, build_client
@@ -113,7 +121,7 @@ def file_lock_free(path: Path) -> bool:
 
 def named_lock_held(path: Path) -> bool:
     """Whether any driver's lock registry holds the named lock of ``path``."""
-    name = store.lock_name(path)
+    name = locking.lock_name(path)
     thread_lock = drivers._thread_locks.get(name)
     if thread_lock is not None and thread_lock.locked():
         return True
@@ -233,7 +241,7 @@ def test_write_private_writes_the_bytes_and_replaces_the_file(tmp_path: Path):
     target = tmp_path / "robinhood.session.json"
     target.write_bytes(b"old")
 
-    store.write_private(target, b"new")
+    write_private(target, b"new")
 
     assert target.read_bytes() == b"new"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["robinhood.session.json"]
@@ -249,7 +257,7 @@ def test_write_private_leaves_the_file_0600(tmp_path: Path, mask: int, before: i
         target.chmod(before)
 
     with umask(mask):
-        store.write_private(target, b"new")
+        write_private(target, b"new")
 
     assert mode(target) == 0o600
     assert target.read_bytes() == b"new"
@@ -262,7 +270,7 @@ def test_created_directories_are_0700_and_the_existing_one_is_kept(tmp_path: Pat
     target = tmp_path / "one" / "two" / "robinhood.session.json"
 
     with umask(mask):
-        store.write_private(target, b"new")
+        write_private(target, b"new")
 
     assert mode(tmp_path / "one") == 0o700
     assert mode(tmp_path / "one" / "two") == 0o700
@@ -276,7 +284,7 @@ def test_an_existing_0755_directory_keeps_its_mode(tmp_path: Path):
     directory.mkdir()
     directory.chmod(0o755)
 
-    store.write_private(directory / "robinhood.session.json", b"new")
+    write_private(directory / "robinhood.session.json", b"new")
 
     assert mode(directory) == 0o755
 
@@ -298,7 +306,7 @@ def test_a_level_another_process_creates_meanwhile_counts_as_existing(
 
     monkeypatch.setattr(Path, "mkdir", lose_the_race)
 
-    store.make_private_dirs(target)
+    make_private_dirs(target)
 
     assert raced.is_dir()
     assert target.is_dir()
@@ -316,7 +324,7 @@ def test_a_failed_write_leaves_no_temporary_file_and_the_old_file(
     monkeypatch.setattr(os, "replace", refuse)
 
     with pytest.raises(OSError, match="synthetic replace failure"):
-        store.write_private(target, b"new")
+        write_private(target, b"new")
     assert sorted(p.name for p in tmp_path.iterdir()) == ["robinhood.session.json"]
     assert target.read_bytes() == b"old"
 
@@ -336,7 +344,7 @@ def test_write_private_puts_the_data_on_disk_before_the_replace(
 
     monkeypatch.setattr(os, "fsync", recording_fsync)
 
-    store.write_private(target, b"new data")
+    write_private(target, b"new data")
 
     # The file synced once, holding the whole new data, while the target still held the old.
     assert synced == [(len(b"new data"), b"old")]
@@ -358,7 +366,7 @@ def test_write_private_syncs_the_directory_after_the_replace(
 
     monkeypatch.setattr(os, "fsync", recording_fsync)
 
-    store.write_private(target, b"new data")
+    write_private(target, b"new data")
 
     # The file first, then its directory once the target holds the new data.
     assert synced == [(False, b"old"), (True, b"new data")]
@@ -378,7 +386,7 @@ def test_a_directory_that_refuses_the_sync_still_gets_the_new_file(
 
     monkeypatch.setattr(os, "fsync", refuse_directories)
 
-    store.write_private(target, b"new data")
+    write_private(target, b"new data")
 
     assert target.read_bytes() == b"new data"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["robinhood.session.json"]
@@ -388,18 +396,18 @@ def test_a_directory_that_refuses_the_sync_still_gets_the_new_file(
 
 
 def save_load(path: Path, record: SessionRecord) -> Routine[list[SessionRecord | None]]:
-    handle = yield from store.locked(path)
+    handle = yield from locking.locked(path)
     try:
-        absent = yield from store.load(path)
-        yield from store.save(path, record)
-        loaded = yield from store.load(path)
+        absent = yield from store.load(handle)
+        yield from store.save(handle, record)
+        loaded = yield from store.load(handle)
     finally:
         handle.release()
     return [absent, loaded]
 
 
 def under_lock(path: Path) -> Routine[bool]:
-    handle = yield from store.locked(path)
+    handle = yield from locking.locked(path)
     try:
         return not file_lock_free(path)
     finally:
@@ -422,9 +430,9 @@ def test_locked_save_load_then_release(
 
 
 def locked_save(path: Path, record: SessionRecord) -> Routine[None]:
-    handle = yield from store.locked(path)
+    handle = yield from locking.locked(path)
     try:
-        yield from store.save(path, record)
+        yield from store.save(handle, record)
     finally:
         handle.release()
 
@@ -513,7 +521,7 @@ def test_a_lock_file_planted_as_a_symlink_is_refused_and_its_target_keeps_its_mo
     lock_file(path).symlink_to(target)
 
     with pytest.raises(OSError, match="symbolic links"):
-        logged_out_client._run(store.locked(path))
+        logged_out_client._run(locking.locked(path))
 
     assert mode(target) == 0o644
     assert target.read_bytes() == b"kept"
@@ -526,11 +534,12 @@ def test_an_unusable_file_logs_once_without_its_content(
     path = tmp_path / "robinhood.session.json"
     planted = "planted-Content-7"
     path.write_text(json.dumps({"token_type": "Bearer", "access_token": 7, "x": planted}))
+    path.chmod(0o600)  # a loose file would also log read_private's WARNING
 
     def load_locked() -> Routine[SessionRecord | None]:
-        handle = yield from store.locked(path)
+        handle = yield from locking.locked(path)
         try:
-            return (yield from store.load(path))
+            return (yield from store.load(handle))
         finally:
             handle.release()
 
@@ -572,7 +581,7 @@ def test_a_held_file_lock_makes_locked_wait_then_proceed(
     finally:
         os.close(fd)
 
-    assert clock.waits == [store.LOCK_RETRY_SECONDS]
+    assert clock.waits == [locking.LOCK_RETRY_SECONDS]
     assert file_lock_free(path)
 
 
@@ -584,16 +593,16 @@ def test_a_failed_acquisition_releases_the_named_lock(
     def refuse(_: int) -> bool:
         raise OSError("synthetic lock failure")
 
-    monkeypatch.setattr(store, "_try_lock", refuse)
+    monkeypatch.setattr(locking, "_try_lock", refuse)
 
     with pytest.raises(OSError, match="synthetic lock failure"):
-        logged_out_client._run(store.locked(path))
+        logged_out_client._run(locking.locked(path))
     assert not named_lock_held(path)
     assert file_lock_free(path)
 
 
 def holding_then(path: Path, step: Routine[None]) -> Routine[None]:
-    handle = yield from store.locked(path)
+    handle = yield from locking.locked(path)
     try:
         yield from step
     finally:
@@ -658,9 +667,9 @@ def test_an_abandoned_attempt_frees_the_file_lock_once_it_completes(
 ):
     path = tmp_path / "robinhood.session.json"
     started, proceed, finished = threading.Event(), threading.Event(), threading.Event()
-    attempt = store._attempt
+    attempt = locking._attempt
 
-    def blocked_attempt(lock_path: Path, holder: store.AttemptHolder) -> int | None:
+    def blocked_attempt(lock_path: Path, holder: locking.AttemptHolder) -> int | None:
         started.set()
         proceed.wait(10)
         try:
@@ -668,11 +677,11 @@ def test_an_abandoned_attempt_frees_the_file_lock_once_it_completes(
         finally:
             finished.set()
 
-    monkeypatch.setattr(store, "_attempt", blocked_attempt)
+    monkeypatch.setattr(locking, "_attempt", blocked_attempt)
 
     async def scenario() -> None:
         client = build_client(greenrobin_stocks.AsyncClient, handler=http.handle, logged_in=False)
-        task = asyncio.create_task(client._run(store.locked(path)))
+        task = asyncio.create_task(client._run(locking.locked(path)))
         assert await asyncio.to_thread(started.wait, 10)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -692,14 +701,14 @@ def interrupted_offer(monkeypatch: pytest.MonkeyPatch, *, after_handing_over: bo
 
     Before handing over, the attempt still owns the descriptor; after, the holder does.
     """
-    offer = store.AttemptHolder.offer
+    offer = locking.AttemptHolder.offer
 
-    def interrupt_offer(holder: store.AttemptHolder, fd: int) -> bool:
+    def interrupt_offer(holder: locking.AttemptHolder, fd: int) -> bool:
         if after_handing_over:
             offer(holder, fd)
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(store.AttemptHolder, "offer", interrupt_offer)
+    monkeypatch.setattr(locking.AttemptHolder, "offer", interrupt_offer)
 
 
 @pytest.mark.parametrize("after_handing_over", [False, True], ids=["before", "after"])
@@ -715,7 +724,7 @@ def test_an_interrupted_hand_over_frees_the_file_lock_once(
 
     # WHEN the session file's locks are taken
     with pytest.raises(KeyboardInterrupt):
-        logged_out_client._run(store.locked(path))
+        logged_out_client._run(locking.locked(path))
 
     # THEN both locks are free, the descriptor released once (a second close would raise)
     assert not named_lock_held(path)
@@ -731,11 +740,11 @@ def test_an_interrupt_building_the_attempt_holder_leaves_both_locks_free(
     def interrupted_holder(*_: object) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(store.AttemptHolder, "__init__", interrupted_holder)
+    monkeypatch.setattr(locking.AttemptHolder, "__init__", interrupted_holder)
 
     # WHEN the session file's locks are taken
     with pytest.raises(KeyboardInterrupt):
-        logged_out_client._run(store.locked(path))
+        logged_out_client._run(locking.locked(path))
 
     # THEN the next lock attempt finds both locks free, so it doesn't wait
     assert not named_lock_held(path)
@@ -752,11 +761,11 @@ def test_an_interrupt_after_the_hand_over_frees_both_locks(
     def interrupted_handle(*_: object) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(store._Held, "__init__", interrupted_handle)
+    monkeypatch.setattr(locking.HeldFile, "__init__", interrupted_handle)
 
     # WHEN the session file's locks are taken
     with pytest.raises(KeyboardInterrupt):
-        logged_out_client._run(store.locked(path))
+        logged_out_client._run(locking.locked(path))
 
     # THEN the next lock attempt finds both locks free, so it doesn't wait
     assert not named_lock_held(path)

@@ -45,8 +45,8 @@ import pytest
 from greenrobin_stocks import Client
 from greenrobin_stocks._core import ClientState, Routine, SystemClock, set_clock
 from greenrobin_stocks._request import JSONValue
-from greenrobin_stocks._sessions import renewal, store, wire
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions import locking, refresh, renewal, store, wire
+from greenrobin_stocks._sessions.state import RenewalOutcome, SessionRecord, Trigger
 from tests.harness import Handler, build_client
 from tests.sessions.renewal_support import (
     ANSWER_EXPIRES_IN,
@@ -321,11 +321,11 @@ class TokenEndpoint:
 
 def locked_load(path: Path) -> Routine[SessionRecord | None]:
     """Load the session file as every user of it does: under its locks."""
-    handle = yield from store.locked(path)
+    held = yield from locking.locked(path)
     try:
-        return (yield from store.load(path))
+        return (yield from store.load(held))
     finally:
-        handle.release()
+        held.release()
 
 
 class Arriving(Protocol):
@@ -340,9 +340,13 @@ def arrive_on_renew(monkeypatch: pytest.MonkeyPatch, endpoint: Arriving) -> None
     """Make every renewal the session hook starts call ``endpoint.arrive`` as it begins."""
     renew = renewal.renew
 
-    def arriving(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
-        endpoint.arrive()
-        yield from renew(state, stale, trigger)
+    def arriving(
+        state: ClientState, stale: SessionRecord, trigger: Trigger
+    ) -> Routine[RenewalOutcome]:
+        # The public refresh's renewals go through ``renewal.renew`` too; they aren't the hook's.
+        if trigger != refresh.TRIGGER:
+            endpoint.arrive()
+        return (yield from renew(state, stale, trigger))
 
     monkeypatch.setattr(renewal, "renew", arriving)
 
@@ -490,7 +494,7 @@ def hold_lock(session_file: Path, held: Event) -> None:
     """
     client = build_client(Client, handler=sends_nothing, logged_in=False)
     set_clock(client._state, SystemClock())
-    client._run(store.locked(session_file))
+    client._run(locking.locked(session_file))
     held.set()
     time.sleep(WAIT_SECONDS)
 

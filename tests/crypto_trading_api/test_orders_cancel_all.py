@@ -413,10 +413,12 @@ def test_cancel_all_notes_the_counts_and_no_id_when_another_error_stops_it(
         keyed(client).cancel_all_crypto_api_orders()
 
     assert raised.value.__notes__ == [
-        "Cancel-all stopped during an order's cancel, which may have been accepted."
-        " Cancelled: 1. Failed: 1. Not attempted: 2. List the open orders with"
-        " get_all_open_crypto_api_orders() after a moment to see which still stand: an order"
-        " whose cancel was just taken may still read open for a few seconds."
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 1. Failed: 1. Not attempted: 2."
+        " Run cancel_all_crypto_api_orders again to cancel the rest, or read"
+        " get_all_open_crypto_api_orders for the orders that still stand."
+        " An order whose cancel was just taken may still read open for a few seconds,"
+        " so read again after a moment."
     ]
     assert methods_sent(http) == [*READ, *(cancel_path(i) for i in "ABC")]
 
@@ -432,10 +434,12 @@ def test_cancel_all_notes_none_cancelled_when_another_error_stops_the_first_canc
         keyed(client).cancel_all_crypto_api_orders()
 
     assert raised.value.__notes__ == [
-        "Cancel-all stopped during an order's cancel, which may have been accepted."
-        " Cancelled: 0. Failed: 0. Not attempted: 1. List the open orders with"
-        " get_all_open_crypto_api_orders() after a moment to see which still stand: an order"
-        " whose cancel was just taken may still read open for a few seconds."
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 0. Failed: 0. Not attempted: 1."
+        " Run cancel_all_crypto_api_orders again to cancel the rest, or read"
+        " get_all_open_crypto_api_orders for the orders that still stand."
+        " An order whose cancel was just taken may still read open for a few seconds,"
+        " so read again after a moment."
     ]
 
 
@@ -454,17 +458,18 @@ def test_cancel_all_notes_the_uncancelled_orders_too_when_another_error_stops_it
         keyed(client).cancel_all_crypto_api_orders()
 
     assert raised.value.__notes__ == [
-        "Cancel-all stopped during an order's cancel, which may have been accepted."
-        " Cancelled: 0. Failed: 0. Not attempted: 1. List the open orders with"
-        " get_all_open_crypto_api_orders() after a moment to see which still stand: an order"
-        " whose cancel was just taken may still read open for a few seconds. 2 open orders"
-        " with an id or record that can't be read weren't cancelled: cancel them in the"
-        " Robinhood app."
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 0. Failed: 0. Not attempted: 1."
+        " Run cancel_all_crypto_api_orders again to cancel the rest, or read"
+        " get_all_open_crypto_api_orders for the orders that still stand."
+        " An order whose cancel was just taken may still read open for a few seconds,"
+        " so read again after a moment. 2 open orders with an id or record that can't be read"
+        " weren't cancelled: cancel them in the Robinhood app."
     ]
     assert methods_sent(http) == [*READ, cancel_path("A")]
 
 
-def test_an_interrupt_during_a_cancel_stops_cancel_all_and_propagates_unchanged(
+def test_an_interrupt_during_a_cancel_propagates_unchanged_with_the_counting_note(
     client: Client, http: HttpMock
 ):
     serve_account(http)
@@ -476,7 +481,14 @@ def test_an_interrupt_during_a_cancel_stops_cancel_all_and_propagates_unchanged(
         keyed(client).cancel_all_crypto_api_orders()
 
     assert type(raised.value) is KeyboardInterrupt
-    assert not hasattr(raised.value, "__notes__")
+    assert raised.value.__notes__ == [
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 1. Failed: 0. Not attempted: 1."
+        " Run cancel_all_crypto_api_orders again to cancel the rest, or read"
+        " get_all_open_crypto_api_orders for the orders that still stand."
+        " An order whose cancel was just taken may still read open for a few seconds,"
+        " so read again after a moment."
+    ]
     assert methods_sent(http) == [*READ, cancel_path("A"), cancel_path("B")]
 
 

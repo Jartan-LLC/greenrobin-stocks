@@ -2,6 +2,7 @@
 
 import fnmatch
 import json
+import logging
 import os
 import re
 import tempfile
@@ -10,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, CryptoApiKeysMissingError
+from greenrobin_stocks._core import files, write_private
 from greenrobin_stocks._crypto_trading_api import keyfile
-from greenrobin_stocks._sessions import write_private
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
     FAKE_PRIVATE_KEY,
@@ -26,6 +27,11 @@ from tests.crypto_trading_api.support import (
     umask,
 )
 from tests.harness import HarnessRun
+from tests.sessions.support import (
+    privacy_warnings,
+    run_as_another_user,
+    run_as_root_owning,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -424,3 +430,87 @@ def test_the_key_file_name_is_the_session_files_with_its_suffix_replaced(
     logged_out_client: Client, harness_run: HarnessRun, key_dir: Path
 ):
     assert keyfile.key_file_path(harness_run.client._state, None) == key_dir / DEFAULT_NAME
+
+
+# Loading a key file that isn't private warns once and still loads (A-8)
+
+
+@posix_modes
+@pytest.mark.parametrize(
+    ("file_mode", "foreign", "applies"),
+    [
+        pytest.param(0o644, False, ["readable by group or others"], id="0644"),
+        pytest.param(0o640, False, ["readable by group or others"], id="0640"),
+        pytest.param(0o600, True, ["not owned by the effective user"], id="0600-other-owner"),
+    ],
+)
+def test_a_key_file_that_isnt_private_warns_once_and_loads(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    logged_out_client: Client,
+    harness_run: HarnessRun,
+    key_dir: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    file_mode: int,
+    foreign: bool,
+    applies: list[str],
+):
+    caplog.set_level(logging.WARNING)
+    target = key_dir / DEFAULT_NAME
+    write_file(target, file_of(OTHER_API_KEY, OTHER_PRIVATE_KEY))
+    target.chmod(file_mode)
+    if foreign:
+        run_as_another_user(monkeypatch)
+
+    logged_out_client.load_crypto_api_keys()
+
+    keys = held(harness_run.client)
+    assert keys is not None
+    assert (keys.api_key, keys.private_key) == (OTHER_API_KEY, OTHER_PRIVATE_KEY)
+    [warning] = privacy_warnings(caplog)
+    assert str(target) in warning
+    assert "chmod 600" in warning
+    assert all(case in warning for case in applies)
+    assert OTHER_PRIVATE_KEY not in caplog.text
+
+
+@posix_modes
+@pytest.mark.parametrize("owner", ["user", "root"])
+def test_a_private_key_file_of_the_user_logs_no_warning(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    logged_out_client: Client,
+    harness_run: HarnessRun,
+    key_dir: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    owner: str,
+):
+    caplog.set_level(logging.WARNING)
+    target = key_dir / DEFAULT_NAME
+    write_file(target, file_of(OTHER_API_KEY, OTHER_PRIVATE_KEY))
+    target.chmod(0o600)
+    if owner == "root":
+        run_as_root_owning(monkeypatch, target)
+
+    logged_out_client.load_crypto_api_keys()
+
+    assert held(harness_run.client) is not None
+    assert privacy_warnings(caplog) == []
+
+
+def test_without_posix_modes_a_loose_key_file_logs_no_warning(
+    logged_out_client: Client,
+    harness_run: HarnessRun,
+    key_dir: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    caplog.set_level(logging.WARNING)
+    monkeypatch.setattr(files, "_HAS_POSIX_MODES", False)
+    target = key_dir / DEFAULT_NAME
+    write_file(target, file_of(OTHER_API_KEY, OTHER_PRIVATE_KEY))
+    target.chmod(0o644)
+    run_as_another_user(monkeypatch)
+
+    logged_out_client.load_crypto_api_keys()
+
+    assert held(harness_run.client) is not None
+    assert privacy_warnings(caplog) == []

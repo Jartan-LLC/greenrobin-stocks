@@ -26,7 +26,7 @@ from nacl.signing import SigningKey
 from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
-from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH, PLACEMENT_PATH
+from greenrobin_stocks._crypto_trading_api.order_vocabulary import ORDERS_PATH, PLACEMENT_PATH
 from greenrobin_stocks._crypto_trading_api.reads import (
     ACCOUNT_PATH,
     BEST_BID_ASK_PATH,

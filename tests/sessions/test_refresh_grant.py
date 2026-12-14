@@ -27,7 +27,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._sessions import store, wire
 from greenrobin_stocks._sessions.renewal import renew
-from greenrobin_stocks._sessions.state import SessionRecord, SessionState
+from greenrobin_stocks._sessions.state import SessionRecord, SessionState, Trigger
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun, build_client
 from tests.sessions import renewal_support, support
@@ -296,7 +296,9 @@ def test_with_storing_off_a_renewal_uses_the_new_pair_and_writes_no_file(
     assert current is not None
     http.post(TOKEN_URL, json=refresh_answer())
 
-    support.run_on(logged_out_client, lambda state: renew(state, current.record, "test"))
+    support.run_on(
+        logged_out_client, lambda state: renew(state, current.record, Trigger.REFRESH_TOKEN)
+    )
 
     assert sent(http.calls[0])[2] == expected_refresh_body()
     assert_sample_carries(logged_out_client, http, NEW_ACCESS_TOKEN)

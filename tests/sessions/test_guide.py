@@ -253,6 +253,7 @@ def seconds(value: float) -> str:
         f"up to {seconds(verification.COMPLETION_SECONDS)}",
         f"the {seconds(verification.CODE_SECONDS)}",
         f"but at least {seconds(renewal.KEEP_ALIVE_RETRY_SECONDS)}",
+        f"at most {seconds(renewal.MAX_RENEWAL_HOLD_SECONDS)}",
         f"or {seconds(renewal.KEEP_ALIVE_RETRY_SECONDS)} when it gives none",
     ],
 )

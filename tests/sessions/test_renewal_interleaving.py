@@ -20,7 +20,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import LoginState
-from greenrobin_stocks._sessions import store, wire
+from greenrobin_stocks._sessions import locking, store, wire
 from greenrobin_stocks._sessions.state import SessionState
 from tests.harness import CLIENT_KINDS, build_client
 from tests.sessions.renewal_support import (
@@ -257,15 +257,15 @@ Outcome = BaseException | None
 
 @pytest.fixture
 def second_login_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make the store's directory step raise ``OSError`` in the second login only."""
-    make_private_dirs = store.make_private_dirs
+    """Make the locks' directory step raise ``OSError`` in the second login only."""
+    make_private_dirs = locking.make_private_dirs
 
     def failing(path: Path) -> None:
         if SECOND_LOGIN.get():
             raise OSError(errno.EACCES, "synthetic: directory refused")
         make_private_dirs(path)
 
-    monkeypatch.setattr(store, "make_private_dirs", failing)
+    monkeypatch.setattr(locking, "make_private_dirs", failing)
     refuse_prompts(monkeypatch)
 
 

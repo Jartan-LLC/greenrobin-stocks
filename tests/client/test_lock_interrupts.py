@@ -25,7 +25,7 @@ from greenrobin_stocks._core import (
     new_sync_state,
     run_sync,
 )
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import locking
 
 pytestmark = pytest.mark.unit
 
@@ -43,7 +43,7 @@ def state() -> Iterator[ClientState]:
 
 
 def take_and_release(path: Path) -> Routine[None]:
-    handle = yield from store.locked(path)
+    handle = yield from locking.locked(path)
     handle.release()
 
 
@@ -60,7 +60,7 @@ def test_an_interrupt_right_after_the_driver_acquires_the_named_lock_leaves_it_f
     state: ClientState, tmp_path: Path
 ):
     path = tmp_path / "robinhood.session.json"
-    named = drivers._thread_lock(store.lock_name(path))
+    named = drivers._thread_lock(locking.lock_name(path))
     fired: list[str] = []
 
     def in_perform(_frame: FrameType, event: str, _arg: object) -> Tracer:
@@ -88,7 +88,7 @@ def test_an_interrupt_right_after_the_routine_receives_the_named_lock_leaves_it_
     state: ClientState, tmp_path: Path
 ):
     path = tmp_path / "robinhood.session.json"
-    named = drivers._thread_lock(store.lock_name(path))
+    named = drivers._thread_lock(locking.lock_name(path))
     fired: list[str] = []
 
     # ``lock`` binds the handle, then returns it to ``locked``, whose ``try`` comes after.

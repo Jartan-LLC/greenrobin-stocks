@@ -17,8 +17,8 @@ import pytest
 
 import greenrobin_stocks._sessions.refresh as refresh_module
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions import renewal, wire
+from greenrobin_stocks._sessions.state import RenewalOutcome, SessionRecord, Trigger
 from tests.sessions.cross_process import HOLD_SECONDS, TokenEndpoint
 
 
@@ -79,26 +79,31 @@ class RenewEntries:
 
 
 def observe_renew(monkeypatch: pytest.MonkeyPatch, state: ClientState) -> RenewEntries:
-    """Wrap the refresh call's ``renew`` to record each call the client of ``state`` makes."""
+    """Wrap ``renew`` to record each call the client of ``state`` makes for the refresh call."""
     entries = RenewEntries()
-    renew = refresh_module.renew
+    renew = renewal.renew
 
-    def observed(state_: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
-        if state_ is state:
+    def observed(
+        state_: ClientState, stale: SessionRecord, trigger: Trigger
+    ) -> Routine[RenewalOutcome]:
+        if state_ is state and trigger == refresh_module.TRIGGER:
             entries.count += 1
             entries.entered.set()
-        yield from renew(state_, stale, trigger)
+        return (yield from renew(state_, stale, trigger))
 
-    monkeypatch.setattr(refresh_module, "renew", observed)
+    monkeypatch.setattr(renewal, "renew", observed)
     return entries
 
 
 def arrive_on_refresh(monkeypatch: pytest.MonkeyPatch, endpoint: TokenEndpoint) -> None:
     """Make every ``renew`` the refresh call starts call ``endpoint.arrive`` as it begins."""
-    renew = refresh_module.renew
+    renew = renewal.renew
 
-    def arriving(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
-        endpoint.arrive()
-        yield from renew(state, stale, trigger)
+    def arriving(
+        state: ClientState, stale: SessionRecord, trigger: Trigger
+    ) -> Routine[RenewalOutcome]:
+        if trigger == refresh_module.TRIGGER:
+            endpoint.arrive()
+        return (yield from renew(state, stale, trigger))
 
-    monkeypatch.setattr(refresh_module, "renew", arriving)
+    monkeypatch.setattr(renewal, "renew", arriving)

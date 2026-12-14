@@ -20,8 +20,9 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.time_input import check_instant
 from greenrobin_stocks._option_orders._history.models import OptionOrder
-from greenrobin_stocks._request import JSONValue, paginate, request
-from greenrobin_stocks._request.entries import Answer, reply_record
+from greenrobin_stocks._orders.reads import order_of_read
+from greenrobin_stocks._request import JSONValue, paginate
+from greenrobin_stocks._request.entries import Answer, exchange, reply_record
 
 OPTION_ORDERS_URL: Final = "https://api.robinhood.com/options/orders/"
 
@@ -79,8 +80,7 @@ def list_option_orders(
 ) -> Routine[list[OptionOrder]]:
     """Read every page of each asked account's option orders, each order as a model.
 
-    The arguments are checked before the account listing is read, so a refused one sends
-    nothing.
+    The arguments are checked before the account listing is read.
 
     Args:
         state: The client's state.
@@ -94,8 +94,8 @@ def list_option_orders(
 
     Raises:
         TypeError: An argument of a type ``checked_account_numbers`` or ``check_instant``
-            refuses; nothing is sent.
-        ValueError: A value either check refuses, and nothing is sent; or a number
+            refuses.
+        ValueError: A value either check refuses; or a number
             ``read_accounts_asked`` refuses after the listing read.
         DefaultAccountError: Without ``account_number``, the listing names no default.
         RequestFailedError: A request failed.
@@ -200,8 +200,10 @@ def read_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder]
             digit or ``-``.
         RequestFailedError: A request failed.
         RequestRefusedError: No order has that id (a 404).
+        UnexpectedResponseError: Robinhood answered with an object that has no order id.
         UnreadableFieldError: The order holds a field the model can't read.
     """
     checked = check_order_id(order_id)
-    value = yield from request(state, "GET", f"{OPTION_ORDERS_URL}{checked}/")
-    return build_option_order(value)
+    url = f"{OPTION_ORDERS_URL}{checked}/"
+    answer = yield from exchange(state, "GET", url, params=None, json=None, data=None)
+    return order_of_read(answer, build_option_order, url=url)

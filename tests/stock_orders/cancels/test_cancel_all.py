@@ -344,6 +344,8 @@ def test_an_error_that_stops_the_run_notes_how_many_orders_had_each_outcome(
         " Run cancel_all_stock_orders again with the same account_number to cancel the rest,"
         " or read get_all_stock_orders with the same account_number for the orders that still"
         " have a cancel URL."
+        " That read raises UnreadableFieldError if any order in the account's history can't be"
+        " read, and running cancel_all_stock_orders again still works then."
     ]
 
 
@@ -362,6 +364,8 @@ def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http:
         " Run cancel_all_stock_orders again with the same account_number to cancel the rest,"
         " or read get_all_stock_orders with the same account_number for the orders that still"
         " have a cancel URL."
+        " That read raises UnreadableFieldError if any order in the account's history can't be"
+        " read, and running cancel_all_stock_orders again still works then."
     ]
 
 
@@ -478,12 +482,11 @@ def interrupting(
     return call
 
 
-def test_an_interrupt_during_a_cancel_stops_the_run_with_no_note(
+def test_an_interrupt_raised_inside_the_routine_stops_the_run_with_the_counting_note(
     client: Client, http: HttpMock, harness_run: HarnessRun
 ):
-    # The interrupt is raised inside the routine, before the second cancel is sent, where
-    # cancel-all's handler would see it: one raised while a request is out closes the
-    # routine instead.
+    # The interrupt is raised inside the routine, before the second cancel is sent, where the
+    # run's handler sees it and lets it pass to the method's guard, which adds the note.
     interrupt = KeyboardInterrupt() if harness_run.kind == "Client" else asyncio.CancelledError()
     install_session_hook(client._state, RecordingHook(http, before=interrupting(http, interrupt)))
     first, second = open_orders(2)
@@ -496,7 +499,15 @@ def test_an_interrupt_during_a_cancel_stops_the_run_with_no_note(
         client.cancel_all_stock_orders()
 
     assert raised.value is interrupt
-    assert not hasattr(raised.value, "__notes__")
+    assert raised.value.__notes__ == [
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 1. Failed: 0. Not attempted: 0."
+        " Run cancel_all_stock_orders again with the same account_number to cancel the rest,"
+        " or read get_all_stock_orders with the same account_number for the orders that still"
+        " have a cancel URL."
+        " That read raises UnreadableFieldError if any order in the account's history can't be"
+        " read, and running cancel_all_stock_orders again still works then."
+    ]
     assert requests(http) == [LISTING_READ, full_read(), cancel(first["id"])]
 
 
@@ -699,6 +710,8 @@ def test_an_error_that_stops_the_run_notes_the_open_orders_it_couldnt_cancel(
         " Run cancel_all_stock_orders again with the same account_number to cancel the rest,"
         " or read get_all_stock_orders with the same account_number for the orders that still"
         " have a cancel URL."
+        " That read raises UnreadableFieldError if any order in the account's history can't be"
+        " read, and running cancel_all_stock_orders again still works then."
         " 1 open order with an id or record that can't be read wasn't cancelled:"
         " cancel it in the Robinhood app."
     ]

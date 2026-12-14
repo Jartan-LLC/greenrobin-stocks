@@ -33,8 +33,7 @@ from greenrobin_stocks import (
     VerificationTimeoutError,
 )
 from greenrobin_stocks._request import NO_SESSION_HOOK, RequestSettings
-from greenrobin_stocks._sessions import login as login_module
-from greenrobin_stocks._sessions import verification
+from greenrobin_stocks._sessions import hook, verification
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun, build_client
@@ -593,7 +592,7 @@ def test_a_login_installs_the_session_hook_and_logout_restores_the_default(
     assert request_settings.session_hook is NO_SESSION_HOOK
 
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
-    assert isinstance(request_settings.session_hook, login_module.SessionHookImpl)
+    assert isinstance(request_settings.session_hook, hook.SessionHookImpl)
 
     logged_out_client.logout()
     assert request_settings.session_hook is NO_SESSION_HOOK

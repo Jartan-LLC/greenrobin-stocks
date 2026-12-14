@@ -467,3 +467,9 @@ Open a pull request that adds their GitHub login to `.github/CODEOWNERS`'s `*` l
 Once 4.0.0 is out and steps 29 to 31 are done or set aside, delete this file through a pull
 request, with the paragraph at the top of RELEASING.md that points to it. None of this file's
 steps recurs.
+
+`tests/ci/test_release_docs.py` reads this file on every run, so the same pull request also
+removes its `GOING_PUBLIC` constant and every check that reads the file through it: the
+`GOING_PUBLIC.md` entry of the wait check, the `GOING_PUBLIC.md` case of the step-citation
+check, and the tests that plant a citation in a copy of this file. Without them the test
+fails on the missing file.

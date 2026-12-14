@@ -32,9 +32,14 @@ On an `AsyncClient`, `login`, `login_with_tokens`, `logout`, `get_login_state` a
 this page show the `Client` calls.
 
 Leave out `username` and `login` asks for it on the terminal; leave out `password` and it asks
-for it without echoing what you type. On an `AsyncClient`, a prompt waits in a worker thread
-that can't be interrupted: cancelling `login` while a prompt waits, with `asyncio.timeout` for
-example, takes effect only once you answer it.
+for it without echoing what you type. On an `AsyncClient`, a prompt (the username, the
+password or a verification code) waits in a worker thread, and Python can't stop a thread
+reading the terminal. Cancelling `login` while a prompt waits, with `asyncio.timeout` or
+Ctrl-C for example, takes effect only once the prompt returns: `login` waits until you answer
+it or end standard input (Ctrl-D, or Ctrl-Z then Enter on Windows), then raises the
+cancellation without asking another prompt or sending anything. For a login a time limit can
+end, pass `username` and `password`, so it asks for neither; a login that Robinhood verifies
+by a code still asks for the code.
 
 ### Approving the login in the app
 
@@ -193,13 +198,14 @@ rh = greenrobin_stocks.Client(
 The [`Client`](project:#greenrobin_stocks.Client) reference states each of these settings:
 its type, its default and the values it refuses.
 
-**Warning:** choose a `session_path` only you can write to. The library uses the session file
-it finds there without checking who owns it, so in a directory other users can write to, such
-as `/tmp`, another user can plant a session file holding their own tokens, and your calls,
-orders included, then act on their account.
+**Warning:** choose a `session_path` only you can write to. The library uses a session file
+it finds there even when another user owns it, logging only a WARNING, so in a directory other
+users can write to, such as `/tmp`, another user can plant a session file holding their own
+tokens, and your calls, orders included, then act on their account.
 
 The file is `<session_path>/robinhood<session_name>.session.json`, so by default
-`~/.tokens/robinhood.session.json`.
+`~/.tokens/robinhood.session.json`. A `session_name` holding `/` or `..` would name a file
+elsewhere, so building the client with one raises `ValueError`.
 
 ### Keeping it private
 
@@ -213,14 +219,20 @@ session file, holding the tokens, until the next save removes it.
 Every write leaves the file mode `0600`, readable and writable by you only. A directory the
 library creates for it, such as `~/.tokens`, is mode `0700`; a directory that already exists
 keeps its mode. A login from the stored session only reads the file, so a file you copied or
-restored keeps its mode: make it private yourself:
+restored keeps its mode. Reading it checks it: when group or others can read the file, or it
+isn't owned by the user the process runs as, the library logs a WARNING naming the file, which
+of the two applies, and `chmod 600`, and still uses it. Make it yours and private yourself:
 
 ```bash
 chmod 600 <directory>/robinhood.session.json
 ```
 
-On Windows, the file modes don't apply: the file relies on your user profile being private to
-you, as your home directory is by default.
+A file system that reports every file as readable by others, such as a FAT or SMB mount, gets
+the WARNING on every load, and `chmod 600` may not take there: keep `session_path` on a POSIX
+file system instead.
+
+On Windows, the file modes don't apply and loading checks nothing: the file relies on your user
+profile being private to you, as your home directory is by default.
 
 A `<session file>.lock` file beside the session file lets clients and processes that share the
 file take turns. A login or renewal waits for its turn with no time limit.
@@ -315,7 +327,8 @@ without sending anything.
 
 `RetryLaterError` means Robinhood didn't act on the refresh, and the session and its file are
 unchanged. The client then waits before it sends that session's refresh again: as long as the
-answer's Retry-After header asks but at least 60 seconds, or 60 seconds when it gives none.
+answer's Retry-After header asks but at least 60 seconds and at most 900 seconds (15 minutes),
+or 60 seconds when it gives none.
 Each call in the wait that needs a renewal raises `RetryLaterError`, with `retry_after` the time
 left, and sends no refresh. The wait ends early when the session changes. `refresh_token()` and
 `login()` don't wait.
@@ -334,6 +347,10 @@ session file: give each client the same `session_path` and `session_name`, with
 `store_session` on. When the session needs renewing, one of them renews it and saves the new
 pair, and the others pick that pair up from the file, so the pair rotates once however many
 share it.
+
+On an NFS mount, processes on different machines take turns only through the NFS server's
+locking, so the server must support locking. A mount with the NFS option local_lock keeps the
+turns to one machine; there, give each machine its own session, as the warning below says.
 
 A client logged in with a username takes from the file only a pair saved for that username:
 any other pair makes its next renewal raise `SessionUsernameMismatchError`, as
@@ -531,7 +548,9 @@ falls outside the two `.gitignore` entries above: add its own two before saving 
 The file holds the private key, which lets anyone who reads it trade crypto on your account.
 Never share it, never copy it into a repository, and never commit it. It is written as the
 session file is: on POSIX, mode `0600` after every write; on Windows, the file modes don't
-apply. Loading doesn't check its mode, so make a copied or restored file private yourself.
+apply. Loading checks it as a login checks the session file: on POSIX, a file group or others
+can read, or one you don't own, logs a WARNING naming it and `chmod 600`, and still loads, so
+make a copied or restored file private yourself.
 
 ### Errors
 

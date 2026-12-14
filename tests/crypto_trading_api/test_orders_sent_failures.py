@@ -35,7 +35,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._crypto_trading_api import order_calls
+from greenrobin_stocks._crypto_trading_api import order_placement
 from greenrobin_stocks._crypto_trading_api.order_errors import SENT_KINDS, sent_error
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
@@ -343,7 +343,7 @@ def test_a_failure_after_the_post_keeps_every_attribute_of_the_kind_raised(
         mapped.append(error)
         return sent_error(error, client_order_id)
 
-    monkeypatch.setattr(order_calls, "sent_error", recording)
+    monkeypatch.setattr(order_placement, "sent_error", recording)
 
     with pytest.raises(subclass) as raised:
         place(keyed(client))

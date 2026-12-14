@@ -36,6 +36,7 @@ from greenrobin_stocks._crypto.reads import (
     read_quote,
     read_quote_by_id,
 )
+from greenrobin_stocks._orders.cancel_all import CancelAllProgress, noting_interrupt
 
 
 class SyncMethods(SyncCore):
@@ -1031,6 +1032,7 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             RequestRefusedError: Robinhood refused the request: a 404 for an order id it doesn't
                 know.
+            UnexpectedResponseError: Robinhood answered with an object that has no order id.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_order(self._state, order_id))
@@ -1084,7 +1086,8 @@ class SyncMethods(SyncCore):
         Robinhood app. Any other exception, such as a session that can't be renewed, stops the run
         at once, with a note in ``__notes__`` saying the cancel it stopped may have been accepted
         and counting the orders cancelled, failed, not attempted and not cancellable; a
-        ``KeyboardInterrupt`` or a task cancellation carries no such note.
+        ``KeyboardInterrupt`` or a task cancellation that stops it once a cancel was sent
+        carries the same note.
 
         The orders cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is
         left.
@@ -1105,7 +1108,9 @@ class SyncMethods(SyncCore):
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login;
                 no cancel is sent.
         """
-        return self._run(cancel_open_orders(self._state))
+        progress = CancelAllProgress()
+        with noting_interrupt(progress):
+            return self._run(cancel_open_orders(self._state, progress=progress))
 
 
 class AsyncMethods(AsyncCore):
@@ -2101,6 +2106,7 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             RequestRefusedError: Robinhood refused the request: a 404 for an order id it doesn't
                 know.
+            UnexpectedResponseError: Robinhood answered with an object that has no order id.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_order(self._state, order_id))
@@ -2154,7 +2160,8 @@ class AsyncMethods(AsyncCore):
         Robinhood app. Any other exception, such as a session that can't be renewed, stops the run
         at once, with a note in ``__notes__`` saying the cancel it stopped may have been accepted
         and counting the orders cancelled, failed, not attempted and not cancellable; a
-        ``KeyboardInterrupt`` or a task cancellation carries no such note.
+        ``KeyboardInterrupt`` or a task cancellation that stops it once a cancel was sent
+        carries the same note.
 
         The orders cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is
         left.
@@ -2175,4 +2182,6 @@ class AsyncMethods(AsyncCore):
             MultipleProductAccountsError: Robinhood lists several crypto accounts for the login;
                 no cancel is sent.
         """
-        return await self._run(cancel_open_orders(self._state))
+        progress = CancelAllProgress()
+        with noting_interrupt(progress):
+            return await self._run(cancel_open_orders(self._state, progress=progress))

@@ -301,7 +301,7 @@ def test_a_token_login_that_cant_read_the_file_logs_the_save_warning_and_leaves_
     support.write_session_file(session_file, support.saved_record(username=USERNAME))
     data = session_file.read_bytes()
 
-    def refuse(path: Path) -> bytes:
+    def refuse(path: Path, *, quiet: bool) -> bytes:
         raise PermissionError(errno.EACCES, "synthetic: permission denied")
 
     monkeypatch.setattr(store, "_read", refuse)

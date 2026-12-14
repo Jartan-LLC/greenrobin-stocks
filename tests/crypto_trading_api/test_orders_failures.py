@@ -185,9 +185,11 @@ def test_a_401_on_a_cancel_alls_cancel_stops_it_with_a_note(client: Client, http
     assert raised.value.__notes__ == [
         "Cancel-all stopped when an order's cancel was answered 401, taken as Robinhood"
         " refusing the keys or the signature, so the cancels left weren't sent."
-        " Cancelled: 1. Failed: 1. Not attempted: 1. List the open orders with"
-        " get_all_open_crypto_api_orders() after a moment to see which still stand: an order"
-        " whose cancel was just taken may still read open for a few seconds."
+        " Cancelled: 1. Failed: 1. Not attempted: 1."
+        " Run cancel_all_crypto_api_orders again to cancel the rest, or read"
+        " get_all_open_crypto_api_orders for the orders that still stand."
+        " An order whose cancel was just taken may still read open for a few seconds,"
+        " so read again after a moment."
     ]
     assert [str(call.request.url) for call in http.calls] == [
         ACCOUNT_URL,

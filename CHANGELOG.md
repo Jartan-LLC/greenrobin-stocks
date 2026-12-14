@@ -50,8 +50,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `FullLoginRequiredError`, and you call `login()` again. A client logged in with a username
   raises `SessionUsernameMismatchError` instead of picking up a session saved for another
   username, or for none. When Robinhood answers a renewal 429 or 503, renewals of that session
-  wait as `Retry-After` asks, and a call that needs one meanwhile raises `RetryLaterError`. The
-  [authentication guide] gives the full rules.
+  wait as `Retry-After` asks, at least 60 seconds and at most 900 (15 minutes), and a call that
+  needs one meanwhile raises `RetryLaterError`. The [authentication guide] gives the full rules.
 - `refresh_token()` on both clients renews the session once for every sharer of its file, for
   a scheduled job that keeps a stored session alive.
 - `login_with_tokens(*, access_token=None, refresh_token=None, device_token=None,
@@ -219,6 +219,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   as a refused `next` link of any paged read does, and nothing is sent to it.
 - `max_retries` takes 0 to 10 retries; a larger value raises `ValueError` when the client is
   built. The total wait already bounded the retries; this bounds their number too.
+- A session refresh answered 429 or 503 holds that session's renewals off for at most 900
+  seconds (15 minutes), however long its `Retry-After` asks to wait.
 
 ### Changed
 
@@ -534,6 +536,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   in every order area, the stock orders and `order_crypto` included; a `str` the method doesn't
   take raises `ValueError` listing the values it takes. A choice is matched by its text: a `str`
   subclass's own equality isn't used.
+- Breaking: an order lookup (`get_stock_order_info`, `get_option_order_info`,
+  `get_crypto_order_info`, `get_crypto_api_order_info`) whose 2xx answer is an object with no
+  `id` raises `UnexpectedResponseError`, carrying the answer as `body`, instead of returning an
+  order with every field `None`.
 - Nothing is cached between calls: instrument, quote and crypto pair lookups ask Robinhood each
   time.
 - Every request carries the User-Agent `greenrobin-stocks/<version>`, and a Content-Type only
@@ -592,6 +598,20 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   reply's `source` and `sink` with the transfer accounts it sent. Letter case is ignored, and a
   value that isn't a string counts as another account; a reply naming no account returns as
   before. The message names no account.
+- Loading a session file or a Crypto Trading API key file that group or others can read, or
+  that isn't owned by the user the process runs as, logs a WARNING naming the file and the fix,
+  `chmod 600`, and still loads it. Windows, which has no POSIX file modes, gets no check.
+- A `session_name` holding `/` or `..` raises `ValueError` when the client is built, before
+  any file is touched: it is part of the session file's name, not a path.
+- The note added to an exception that stops a cancel-all now has one form in
+  `cancel_all_stock_orders`, `cancel_all_option_orders`, `cancel_all_crypto_orders` and
+  `cancel_all_crypto_api_orders`: what stopped it, the orders cancelled, failed and not attempted,
+  then to run the cancel-all again or which read shows the orders left.
+- A `KeyboardInterrupt` or a task cancellation that stops a cancel-all once a cancel was sent
+  carries that note too, and propagates unchanged.
+- The notes of `cancel_all_stock_orders` and `cancel_all_option_orders` add that
+  `get_all_stock_orders` and `get_all_option_orders` raise `UnreadableFieldError` if any order in
+  the history can't be read, and that running the cancel-all again still works then.
 
 ### Removed
 

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._crypto_trading_api import order_calls, reads
+from greenrobin_stocks._crypto_trading_api import order_vocabulary, reads
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST, checked_path
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
@@ -81,10 +81,10 @@ def test_every_internal_path_passes_the_guard():
         reads.HOLDINGS_PATH,
         reads.BEST_BID_ASK_PATH,
         reads.ESTIMATED_PRICE_PATH,
-        order_calls.PLACEMENT_PATH,
-        order_calls.ORDERS_PATH,
-        f"{order_calls.ORDERS_PATH}{ORDER_ID}/",
-        f"{order_calls.ORDERS_PATH}{ORDER_ID}/cancel/",
+        order_vocabulary.PLACEMENT_PATH,
+        order_vocabulary.ORDERS_PATH,
+        f"{order_vocabulary.ORDERS_PATH}{ORDER_ID}/",
+        f"{order_vocabulary.ORDERS_PATH}{ORDER_ID}/cancel/",
         f"{reads.BEST_BID_ASK_PATH}?{reads._symbols_query(['BTC-USD', 'ETH-USD'])}",  # pyright: ignore[reportPrivateUsage]
     ]
 

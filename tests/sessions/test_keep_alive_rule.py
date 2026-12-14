@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 
 import greenrobin_stocks._sessions.keepalive as keepalive_module
-from greenrobin_stocks._sessions.keepalive import check_keep_alive_age, keep_alive_due
+from greenrobin_stocks._sessions.keepalive import keep_alive_due
+from greenrobin_stocks._sessions.settings import check_keep_alive_age
 from tests.sessions.support import saved_record
 
 pytestmark = pytest.mark.unit

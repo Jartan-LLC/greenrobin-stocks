@@ -3,7 +3,8 @@
 The file is a UTF-8 JSON object holding a format marker, a version and both key texts, so a
 client of either kind, or a later release, can tell a file this library wrote. It is
 written through ``write_private``, as the session file is: replaced whole, ``0600``, a
-directory the library creates ``0700``.
+directory the library creates ``0700``. It is read through ``read_private``, which logs a
+WARNING for a file that isn't private to the user, as the session file's load does.
 """
 
 import functools
@@ -12,7 +13,13 @@ import os
 from pathlib import Path
 from typing import cast
 
-from greenrobin_stocks._core import ClientState, Routine, blocking
+from greenrobin_stocks._core import (
+    ClientState,
+    Routine,
+    blocking,
+    read_private,
+    write_private,
+)
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysMissingError
 from greenrobin_stocks._crypto_trading_api.keys import (
     CryptoApiKeys,
@@ -20,7 +27,6 @@ from greenrobin_stocks._crypto_trading_api.keys import (
     KeyFault,
     check_keys,
 )
-from greenrobin_stocks._sessions import write_private
 from greenrobin_stocks._sessions.settings import SESSION_FILE_SUFFIX
 from greenrobin_stocks._sessions.state import SessionState
 
@@ -89,6 +95,9 @@ def save_keys(state: ClientState, *, path: object) -> Routine[None]:
 def load_keys(state: ClientState, *, path: object) -> Routine[None]:
     """Read the key file and make its keys the client's, replacing any it held.
 
+    Where the platform has POSIX modes, a file group or others can read, or one the effective
+    user doesn't own, logs a WARNING naming it and ``chmod 600``, and still loads.
+
     Args:
         state: The client's state.
         path: The key file, as ``key_file_path`` takes it.
@@ -102,7 +111,7 @@ def load_keys(state: ClientState, *, path: object) -> Routine[None]:
             kept.
     """
     source = key_file_path(state, path)
-    data = yield from blocking(source.read_bytes)
+    data = yield from blocking(functools.partial(read_private, source))
     state.get(CryptoTradingApiState).keys = _read(source, data)
 
 

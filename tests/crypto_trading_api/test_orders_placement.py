@@ -14,7 +14,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, CryptoApiOrder
-from greenrobin_stocks._crypto_trading_api import order_calls
+from greenrobin_stocks._crypto_trading_api import order_placement
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     CLIENT_ORDER_ID,
@@ -286,7 +286,7 @@ def no_fresh_id() -> str:
 def test_a_given_client_order_id_is_sent_as_given_and_none_is_made(
     client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch, place: Place
 ):
-    monkeypatch.setattr(order_calls, "new_client_order_id", no_fresh_id)
+    monkeypatch.setattr(order_placement, "new_client_order_id", no_fresh_id)
     serve_pair(http)
     http.post(PLACEMENT_URL, status=201, json=order(client_order_id=GIVEN_ID))
 

@@ -7,6 +7,7 @@ docstrings, and nothing else, so the clients' member check finds no helper to cl
 from collections.abc import Sequence
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._orders.cancel_all import CancelAllProgress, noting_interrupt
 from greenrobin_stocks._stock_orders._cancels.routines import (
     cancel_all,
     cancel_order,
@@ -114,7 +115,8 @@ class SyncMethods(SyncCore):
         the Robinhood app.
 
         Any other exception, such as a session renewal that needs a full login, stops the run at
-        once and sends none of the rest; an ``Exception`` carries a note counting the orders of
+        once and sends none of the rest; an ``Exception``, a ``KeyboardInterrupt`` or a task
+        cancellation that stops it once a cancel was sent carries a note counting the orders of
         each outcome. The orders cancelled stay cancelled, and the cancel it stopped during may
         have been accepted: call this again with the same ``account_number`` to cancel the rest,
         or read ``get_all_stock_orders`` with the same ``account_number`` for the orders that
@@ -152,7 +154,9 @@ class SyncMethods(SyncCore):
                 which.
             RequestFailedError: A page's request failed; no cancel is sent.
         """
-        return self._run(cancel_all(self._state, account_number))
+        progress = CancelAllProgress()
+        with noting_interrupt(progress):
+            return self._run(cancel_all(self._state, account_number, progress=progress))
 
 
 class AsyncMethods(AsyncCore):
@@ -254,7 +258,8 @@ class AsyncMethods(AsyncCore):
         the Robinhood app.
 
         Any other exception, such as a session renewal that needs a full login, stops the run at
-        once and sends none of the rest; an ``Exception`` carries a note counting the orders of
+        once and sends none of the rest; an ``Exception``, a ``KeyboardInterrupt`` or a task
+        cancellation that stops it once a cancel was sent carries a note counting the orders of
         each outcome. The orders cancelled stay cancelled, and the cancel it stopped during may
         have been accepted: call this again with the same ``account_number`` to cancel the rest,
         or read ``get_all_stock_orders`` with the same ``account_number`` for the orders that
@@ -292,4 +297,6 @@ class AsyncMethods(AsyncCore):
                 which.
             RequestFailedError: A page's request failed; no cancel is sent.
         """
-        return await self._run(cancel_all(self._state, account_number))
+        progress = CancelAllProgress()
+        with noting_interrupt(progress):
+            return await self._run(cancel_all(self._state, account_number, progress=progress))

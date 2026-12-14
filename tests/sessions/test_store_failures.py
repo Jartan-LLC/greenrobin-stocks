@@ -1,8 +1,8 @@
 """A session file or lock file that can't be used raises ``OSError``, before any token is issued.
 
-Each case runs on both clients through the harness. The failure is patched into the store, in
-its read of the session file (``_read``) or in its file lock (``_try_lock``): a file the
-process may not read, or a lock that can't be taken, can't be made alike on every platform.
+Each case runs on both clients through the harness. The failure is patched into the store's
+read of the session file (``store._read``) or into the file lock (``locking._try_lock``): a file
+the process may not read, or a lock that can't be taken, can't be made alike on every platform.
 A save that fails after Robinhood issued the tokens only logs a WARNING; ``test_login_files``,
 ``test_renew`` and ``test_sharing_save_failure`` hold that side. A login with storing off uses
 neither file, so neither failure stops it. Every token is synthetic.
@@ -15,7 +15,7 @@ from typing import Any, Protocol
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import locking, store
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
@@ -90,20 +90,20 @@ class BreakStore(Protocol):
 @pytest.fixture
 def break_store(monkeypatch: pytest.MonkeyPatch, failure: str) -> BreakStore:
     def break_it(*, passing: int = 0) -> None:
-        name = "_read" if failure == "read" else "_try_lock"
-        original = getattr(store, name)
+        module, name = (store, "_read") if failure == "read" else (locking, "_try_lock")
+        original = getattr(module, name)
         uses = 0
 
-        def failing(argument: Any) -> Any:
+        def failing(argument: Any, **options: Any) -> Any:
             nonlocal uses
             uses += 1
             if uses <= passing:
-                return original(argument)
+                return original(argument, **options)
             if failure == "read":
                 raise PermissionError(errno.EACCES, "synthetic: permission denied")
             raise OSError(errno.ENOLCK, "synthetic: no locks available")
 
-        monkeypatch.setattr(store, name, failing)
+        monkeypatch.setattr(module, name, failing)
 
     return break_it
 
