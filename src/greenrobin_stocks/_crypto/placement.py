@@ -35,21 +35,17 @@ from greenrobin_stocks._crypto.order_checks import (
 )
 from greenrobin_stocks._crypto.order_errors import ROUNDS_TO_ZERO, UnusableCryptoDataError
 from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, read_quote_by_id
-from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
-from greenrobin_stocks._request.entries import Answer, post_noting_outcome
+from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request.entries import (
+    PLACED_OUTCOME,
+    Answer,
+    post_noting_outcome,
+    reply_record,
+)
 
 ORDERS_URL = "https://nummus.robinhood.com/orders/"
-# What an unreadable reply to the order's POST says Robinhood may have done, the start of
-# its error's detail.
-PLACED_OUTCOME = "the order may have been placed"
-# The note on a failure after the POST was sent, which also says what to read before trying
-# again: each order call draws a new ref_id, so placing it again could place a second order.
-PLACED_NOTE_OUTCOME = (
-    f"{PLACED_OUTCOME}, so read the open orders and the recent order history before placing "
-    "it again"
-)
 
 
 def check_caller_increments(checked: CheckedOrder, terms: PairTerms) -> None:
@@ -167,15 +163,13 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
 
     Raises:
         RequestFailedError: The POST failed. A failure that ``noting_outcome`` notes carries
-            ``PLACED_NOTE_OUTCOME`` as its note.
+            ``_request.entries``' ``PLACED_OUTCOME`` as its note.
         UnexpectedResponseError: The reply can't be read as an order, or has no order id;
             Robinhood may have placed it, and ``body`` holds the reply. It is a
             ``RequestFailedError``, so the order methods' advice for one applies: read the
             open orders and the recent order history before placing it again.
     """
-    answer = yield from post_noting_outcome(
-        state, ORDERS_URL, json=body, outcome=PLACED_NOTE_OUTCOME
-    )
+    answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=PLACED_OUTCOME)
     if answer.value is None:
         return None
     return order_of_reply(answer, url=ORDERS_URL, outcome=PLACED_OUTCOME)
@@ -184,36 +178,26 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
 def order_of_reply(answer: Answer, *, url: str, outcome: str) -> CryptoOrder:
     """Read the reply to an order's or a cancel's POST as an order with an id.
 
-    A JSON object with no id, such as ``{}`` or an error message sent with a success status,
-    reads as an order whose fields are all ``None``; it isn't one, so it is refused too.
+    It reads it with ``reply_record``, whose docstring gives the rule; a caller that returns
+    ``None`` for a reply with no body decides that first.
 
     Args:
-        answer: The POST's answer, which has a body.
+        answer: The POST's answer.
         url: The URL the POST was sent to.
-        outcome: What Robinhood may have done, the error's detail up to its reason.
+        outcome: What Robinhood may have done and what to read before trying again, ending
+            the error's message.
 
     Raises:
-        UnexpectedResponseError: The reply isn't a JSON object, holds a value a field can't
-            read, or has no order id; ``body`` holds the reply.
+        UnexpectedResponseError: The reply has no body, isn't a JSON object, holds a value a
+            field can't read, or has no order id; ``body`` holds the reply as received.
     """
-    try:
-        order = build(CryptoOrder, answer.value)
-    except UnreadableFieldError as error:
-        raise _unreadable_reply(answer, url, outcome, str(error)) from error
-    if order.id is None:
-        raise _unreadable_reply(answer, url, outcome, "it has no order id")
-    return order
-
-
-def _unreadable_reply(
-    answer: Answer, url: str, outcome: str, reason: str
-) -> UnexpectedResponseError:
-    return UnexpectedResponseError(
-        method="POST",
+    return reply_record(
+        answer,
+        lambda value: build(CryptoOrder, value),
+        lambda order: order.id,
         url=url,
-        status=answer.status,
-        body=answer.value,
-        detail=f"{outcome}, but its reply can't be read: {reason}",
+        record="an order",
+        outcome=outcome,
     )
 
 

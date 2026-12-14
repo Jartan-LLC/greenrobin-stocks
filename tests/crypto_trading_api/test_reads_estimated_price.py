@@ -141,12 +141,12 @@ def test_a_bad_quantity_raises_naming_it_and_sends_nothing(
 @pytest.mark.parametrize(
     ("side", "error", "match"),
     [
-        (1, TypeError, "^side must be a str, one of 'bid' or 'ask', not int$"),
-        (None, TypeError, "^side must be a str, one of 'bid' or 'ask', not NoneType$"),
-        ("both", ValueError, "^side must be 'bid' or 'ask', not 'both'$"),
-        ("BID", ValueError, "^side must be 'bid' or 'ask', not 'BID'$"),
-        ("", ValueError, "^side must be 'bid' or 'ask', not ''$"),
-        (" ask", ValueError, "^side must be 'bid' or 'ask', not ' ask'$"),
+        (1, TypeError, "^side must be a str, not int$"),
+        (None, TypeError, "^side must be a str, not NoneType$"),
+        ("both", ValueError, "^side must be one of 'bid', 'ask', not 'both'$"),
+        ("BID", ValueError, "^side must be one of 'bid', 'ask', not 'BID'$"),
+        ("", ValueError, "^side must be one of 'bid', 'ask', not ''$"),
+        (" ask", ValueError, "^side must be one of 'bid', 'ask', not ' ask'$"),
     ],
 )
 def test_a_bad_side_raises_listing_both_sides_and_sends_nothing(

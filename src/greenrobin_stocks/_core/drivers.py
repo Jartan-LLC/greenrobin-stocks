@@ -16,14 +16,17 @@ Failures: an ``Exception`` raised while performing an effect is thrown into the 
 its ``yield`` from outside any handler of the driver, so the driver adds no ``__context__`` or
 ``__cause__``; the routine's own exception reaches the caller unchanged. Any other
 ``BaseException`` (cancellation, ``KeyboardInterrupt``) closes the routine, so its
-``finally`` blocks run and its locks are released, and propagates. A worker thread can't be
-stopped, so a task cancelled during a blocking call waits for the call to end first: the
-routine's locks stay held while it runs.
+``finally`` blocks run and its locks are released, and propagates. Whatever ends a sync run
+early, ``run_sync`` then releases each named lock the routine took and never released, so an
+interrupt or a failure before the routine's ``try`` leaves no lock held. A worker thread
+can't be stopped, so a task cancelled during a blocking call waits for the call to end first:
+the routine's locks stay held while it runs.
 """
 
 import asyncio
 import contextlib
 import contextvars
+import itertools
 import threading
 import weakref
 from collections.abc import Callable
@@ -106,6 +109,27 @@ class _SendOptions(TypedDict, total=False):
     auth: None
 
 
+class _ThreadLockHandle:
+    """A named thread lock held for a routine, on its run's ledger until ``release``."""
+
+    def __init__(self, lock: threading.Lock, ledger: list[threading.Lock]) -> None:
+        self.lock = lock
+        self._ledger = ledger
+        self._released = False
+
+    def release(self) -> None:
+        # Once only: a second call would free a later hold of the same name in this run.
+        if self._released:
+            return
+        self._released = True
+        try:
+            self._ledger.remove(self.lock)
+        except ValueError:
+            # The run ended early, and the driver released the lock then.
+            return
+        self.lock.release()
+
+
 def _send_options(follow_redirects: bool | None, client_auth: bool) -> _SendOptions:
     """A send's overrides of the httpx2 client's settings; one left out keeps the client's."""
     options: _SendOptions = {}
@@ -117,7 +141,7 @@ def _send_options(follow_redirects: bool | None, client_auth: bool) -> _SendOpti
 
 
 def _perform_sync(
-    http: httpx2.Client, state: ClientState, effect: Effect, unsent: list[threading.Lock]
+    http: httpx2.Client, state: ClientState, effect: Effect, ledger: list[threading.Lock]
 ) -> object:
     match effect:
         case SendEffect(request, follow_redirects, client_auth):
@@ -129,9 +153,11 @@ def _perform_sync(
             return call()
         case LockEffect(name):
             held = _thread_lock(name)
-            held.acquire()
-            unsent.append(held)
-            return held
+            # One C call acquires the lock and enters it on the ledger, so no bytecode, and
+            # no signal handler raising Ctrl-C, runs between the two. An acquire that is
+            # interrupted raises without acquiring and adds nothing.
+            ledger.extend(itertools.compress((held,), iter(held.acquire, False)))
+            return _ThreadLockHandle(held, ledger)
         case OpenEffect() | ReceiveEffect() | MessageEffect() | CloseEffect():
             return _connect_sync(http, state, effect)
 
@@ -225,29 +251,28 @@ def run_sync(state: ClientState, routine: Routine[_T]) -> _T:
     http = sync_http(state)
     answer: object = None
     failure: Exception | None = None
-    # A thread lock acquired for the routine stays here until the routine is resumed with
-    # it: an interrupt in between (Ctrl-C in a REPL) finds it here and releases it, as no
-    # ``finally`` of the routine holds it yet. A signal can still leave it held in two
-    # windows: between ``acquire`` returning and the append, and between the ``clear``
-    # that hands it over and the routine's ``try``. Clearing after the resume instead would
-    # release it a second time once the routine's ``finally`` has.
-    unsent: list[threading.Lock] = []
+    # Every thread lock acquired for the routine stays here until the routine releases it
+    # through its handle. An early end (Ctrl-C in a REPL, or a failure before the routine's
+    # ``try``) can come before any ``finally`` of the routine holds a lock, so once closing
+    # the routine has run its ``finally`` blocks, the driver releases what is still here.
+    ledger: list[threading.Lock] = []
     with decode_scope():
         try:
             while True:
-                unsent.clear()
                 effect = _resume(routine, answer, failure)
                 answer, failure = None, None
                 try:
-                    answer = _perform_sync(http, state, effect, unsent)
+                    answer = _perform_sync(http, state, effect, ledger)
                 except Exception as exc:
                     failure = exc
         except StopIteration as stop:
             return cast("_T", stop.value)
         except BaseException:
-            for held in unsent:
-                held.release()
-            routine.close()
+            try:
+                routine.close()
+            finally:
+                while ledger:
+                    ledger.pop().release()
             raise
 
 

@@ -3,8 +3,8 @@
 Every check of an argument runs before the first request, so a refused argument sends
 nothing. The listing is read once for both accounts, and every check it serves runs before
 anything else is sent. Then the transfer accounts are read, for each side's ``account_id``,
-and the transfer is validated; pre-create and create follow with the same body. The routine
-logs and remembers nothing.
+and the transfer is validated; pre-create and create follow with the same body, and create's
+reply naming another account than a side sent raises. The routine logs and remembers nothing.
 """
 
 from collections.abc import Sequence
@@ -19,9 +19,14 @@ from greenrobin_stocks._accounts import (
 from greenrobin_stocks._banking._bank_records import check_amount, refuse_ira
 from greenrobin_stocks._banking._internal_transfers.models import InternalTransfer
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate, request
-from greenrobin_stocks._request.entries import Answer, post_noting_outcome
+from greenrobin_stocks._request.entries import (
+    Answer,
+    post_noting_outcome,
+    reply_record,
+    unreadable_reply,
+)
 
 TRANSFER_ACCOUNTS_URL = "https://bonfire.robinhood.com/transfer/accounts/"
 VALIDATION_URL = "https://api.robinhood.com/bff-mm/transfer/validation"
@@ -46,6 +51,8 @@ VALIDATION_DETAIL = (
 )
 ACTION_DETAIL = f"Robinhood asks for an action the library can't take; {NOT_SENT}"
 PRE_CREATE_DETAIL = f"the pre-create answer can't be used; {NOT_SENT}"
+# The reason create's reply naming another account gives; it names no account.
+ANOTHER_ACCOUNT_REASON = "it names an account other than the one asked for"
 
 # The only listing type and transfer-account type a transfer has been seen to complete with.
 INDIVIDUAL = "individual"
@@ -75,7 +82,9 @@ def transfer_between_accounts(
         UnreadableFieldError: A listed entry can't be read; only the listing was read.
         UnexpectedResponseError: A transfer account can't be read, the validation isn't
             ``isSuccess`` true, pre-create's answer asks for an action or can't be used, or
-            create's reply has no usable transfer id.
+            create's reply has no usable transfer id, or its ``source`` or ``sink`` names an
+            account other than the one sent (an ``id`` compared with letter case ignored; a
+            side that isn't an object, or an ``id`` that isn't a string, counts as another).
         RequestFailedError: A request failed. Which failures carry the note that the transfer
             may have been made is in ``transfer_funds_between_accounts``' docstring.
     """
@@ -112,7 +121,27 @@ def transfer_between_accounts(
     answer = yield from post_noting_outcome(state, PRE_CREATE_URL, json=body, outcome=OUTCOME)
     check_pre_create(answer)
     answer = yield from post_noting_outcome(state, CREATE_URL, json=body, outcome=OUTCOME)
-    return transfer_of(answer)
+    record = transfer_of(answer)
+    for key, sent in (("source", source_id), ("sink", sink_id)):
+        named: JSONValue = record.raw.get(key)
+        if named is None:
+            continue
+        if not isinstance(named, dict) or _names_another(named.get("id"), sent):
+            raise unreadable_reply(
+                answer,
+                url=CREATE_URL,
+                record="an InternalTransfer",
+                reason=ANOTHER_ACCOUNT_REASON,
+                outcome=OUTCOME,
+            )
+    return record
+
+
+def _names_another(account_id: JSONValue | None, sent: str) -> bool:
+    # The bank transfers' ``names_another_account`` rule; this sub-package imports no sibling.
+    if account_id is None:
+        return False
+    return not isinstance(account_id, str) or account_id.casefold() != sent.casefold()
 
 
 def check_individual(entries: tuple[JSONValue, ...], name: str) -> None:
@@ -232,29 +261,19 @@ def check_pre_create(answer: Answer) -> None:
 def transfer_of(answer: Answer) -> InternalTransfer:
     """Read create's reply as an ``InternalTransfer`` with a transfer id.
 
-    Robinhood may have acted on create, so an unreadable reply raises
-    ``UnexpectedResponseError``, never ``UnreadableFieldError``.
+    Robinhood may have acted on create, so it reads the reply with ``reply_record``, whose
+    docstring gives the rule; the record's id is its ``transfer_id``.
 
     Raises:
-        UnexpectedResponseError: The reply isn't a JSON object, holds a ``transfer_id`` that
-            isn't a string, or has none or an empty one; ``status`` and ``body`` are the
-            reply's, and the message says the transfer may have been made.
+        UnexpectedResponseError: The reply has no body, isn't a JSON object, holds a
+            ``transfer_id`` that isn't a string, or has none or an empty one; ``status`` and
+            ``body`` are the reply's, and the message says the transfer may have been made.
     """
-    try:
-        record = build(InternalTransfer, answer.value)
-    except UnreadableFieldError as error:
-        reason = f"the reply can't be read as an InternalTransfer ({error})"
-        raise _may_have(answer, reason) from error
-    if not record.transfer_id:
-        raise _may_have(answer, "the reply has no transfer id")
-    return record
-
-
-def _may_have(answer: Answer, reason: str) -> UnexpectedResponseError:
-    return UnexpectedResponseError(
-        method="POST",
+    return reply_record(
+        answer,
+        lambda value: build(InternalTransfer, value),
+        lambda record: record.transfer_id,
         url=CREATE_URL,
-        status=answer.status,
-        body=answer.value,
-        detail=f"{reason}; {OUTCOME}",
+        record="an InternalTransfer",
+        outcome=OUTCOME,
     )

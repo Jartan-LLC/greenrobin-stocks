@@ -171,16 +171,19 @@ def test_the_send_step_posts_once_and_returns_the_order(
     assert requests(http) == [order_post(BODY, number)]
 
 
+NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
+
+
 @pytest.mark.parametrize(
-    ("reply", "status", "body"),
+    ("reply", "status", "body", "reason"),
     [
-        pytest.param({"status": 204, "body": b""}, 204, "", id="empty-2xx"),
-        pytest.param({"json": []}, 200, [], id="non-object"),
-        pytest.param({"json": "placed"}, 200, "placed", id="string"),
+        pytest.param({"status": 204, "body": b""}, 204, None, "it has no body", id="empty-2xx"),
+        pytest.param({"json": []}, 200, [], NOT_AN_OBJECT, id="non-object"),
+        pytest.param({"json": "placed"}, 200, "placed", NOT_AN_OBJECT, id="string"),
     ],
 )
-def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(
-    client: Client, http: HttpMock, reply: dict[str, Any], status: int, body: object
+def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client, http: HttpMock, reply: dict[str, Any], status: int, body: object, reason: str
 ):
     answer_post(http, **reply)
 
@@ -190,11 +193,12 @@ def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(
     error = raised.value
     assert (error.method, error.status, error.body) == ("POST", status, body)
     assert str(error).endswith(
-        "the reply can't be read as an order (OptionOrder: expected a JSON object); the order may "
-        "have been placed, so read the open orders and the recent order history before placing "
-        "it again"
+        f"the reply can't be read as an order ({reason}); the order may have been placed, so read "
+        "the open orders and the recent order history before placing it again"
     )
-    assert type(error.__cause__) is UnreadableFieldError
+    # A reply with no body is refused before any build, so nothing chains to it.
+    expected_cause = None if body is None else UnreadableFieldError
+    assert (None if error.__cause__ is None else type(error.__cause__)) is expected_cause
     assert requests(http) == [order_post(BODY)]
 
 

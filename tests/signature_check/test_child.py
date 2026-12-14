@@ -4,6 +4,7 @@ Each source is a made-up ``greenrobin_stocks`` under ``tmp_path``; one test read
 installed package to show the child reads it as the API diff report's reader does.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ import pytest
 from tests.api_diff.surface import read_surface
 from tests.signature_check.baseline import ReadFailure, launch_child
 from tests.signature_check.child import main
-from tests.signature_check.conftest import SOURCE_BODY, param, sig, write_source
+from tests.signature_check.conftest import SOURCE_BODY, method, param, sig, write_source
 from tests.signature_check.records import Export
 
 pytestmark = pytest.mark.unit
@@ -71,10 +72,10 @@ def test_a_written_source_reads_with_its_exports_methods_and_constructors(
     )
     init = (param("timeout", "keyword-only", "10.0", "float"),)
     assert read.methods == (
-        sig("Client", "__init__", *init, returns="None"),
-        sig("Client", "get_thing", *get_thing, returns="Thing"),
-        sig("AsyncClient", "__init__", *init, returns="None"),
-        sig("AsyncClient", "get_thing", *get_thing, returns="Thing"),
+        method("Client", "__init__", *init, returns="None"),
+        method("Client", "get_thing", *get_thing, returns="Thing"),
+        method("AsyncClient", "__init__", *init, returns="None"),
+        method("AsyncClient", "get_thing", *get_thing, returns="Thing", coroutine=True),
     )
     assert read.constructors == (
         sig(
@@ -148,7 +149,7 @@ def test_a_source_without_the_package_fails_rather_than_read_the_installed_one(
         launch_child(tmp_path)
 
 
-def test_a_coroutine_turned_plain_reads_the_same(tmp_path: Path) -> None:
+def test_a_coroutine_turned_plain_reads_with_its_flag_cleared(tmp_path: Path) -> None:
     plain = SOURCE_BODY.replace("    async def get_thing", "    def get_thing")
     assert plain != SOURCE_BODY
 
@@ -156,7 +157,15 @@ def test_a_coroutine_turned_plain_reads_the_same(tmp_path: Path) -> None:
         write_source(tmp_path / name, body) for name, body in (("a", SOURCE_BODY), ("b", plain))
     ]
 
-    assert launch_child(sources[0]) == launch_child(sources[1])
+    coroutine, cleared = launch_child(sources[0]), launch_child(sources[1])
+    assert cleared == replace(
+        coroutine,
+        methods=tuple(
+            replace(m, coroutine=False) if m.label == "AsyncClient.get_thing" else m
+            for m in coroutine.methods
+        ),
+    )
+    assert cleared != coroutine
 
 
 def test_the_installed_surface_is_the_one_the_diff_report_reader_reads() -> None:
@@ -171,6 +180,7 @@ def test_the_installed_surface_is_the_one_the_diff_report_reader_reads() -> None
             m.name,
             [(p.name, p.kind, p.default, p.annotation) for p in m.parameters],
             m.returns,
+            m.coroutine,
         )
         for m in read.methods
     ] == [
@@ -179,6 +189,7 @@ def test_the_installed_surface_is_the_one_the_diff_report_reader_reads() -> None
             m.name,
             [(p.name, p.kind, p.default, p.annotation) for p in m.parameters],
             m.returns,
+            m.coroutine,
         )
         for m in expected.methods
     ]

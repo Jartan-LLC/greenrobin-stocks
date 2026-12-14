@@ -472,4 +472,7 @@ def test_increments_imports_nothing_of_the_sub_package() -> None:
         for node in ast.walk(_source_tree(increments))
         if isinstance(node, ast.ImportFrom) and node.module is not None
     }
-    assert not {name for name in imported if name.startswith("greenrobin_stocks")}
+    assert not {name for name in imported if name.startswith("greenrobin_stocks._stock_orders")}
+    assert {name for name in imported if name.startswith("greenrobin_stocks")} == {
+        "greenrobin_stocks._orders.increments"
+    }

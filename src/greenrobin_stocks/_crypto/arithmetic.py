@@ -6,10 +6,10 @@ on the pair's price increment (:func:`round_up`, :func:`round_down`), a by-dolla
 on its quantity step (:func:`by_dollar_quantity`) and the shortest form a computed value
 is sent in (:func:`shortest`). Each result is exact.
 
-Every call runs in a decimal context of its own, sized from its operands' digits and
-trapping ``Inexact`` and ``InvalidOperation``, never the caller's: whatever the caller's
-precision, rounding or traps, the result is the same, and a step that couldn't be exact
-raises an ``ArithmeticError`` instead of rounding.
+Every call runs in a decimal context of its own from ``_orders.increments``, sized from its
+operands' digits and trapping ``Inexact`` and ``InvalidOperation``, never the caller's:
+whatever the caller's precision, rounding or traps, the result is the same, and a step that
+couldn't be exact raises an ``ArithmeticError`` instead of rounding.
 
 Each operand is a ``Decimal`` and must be finite; ``step`` and ``reference`` must be
 greater than zero, and ``value`` and ``amount`` zero or greater. Anything else raises the
@@ -17,19 +17,9 @@ built-in ``ValueError`` naming the argument. Order code passes only checked posi
 values, so the refusal marks a library defect.
 """
 
-from decimal import (
-    MAX_EMAX,
-    MIN_EMIN,
-    ROUND_HALF_EVEN,
-    Context,
-    Decimal,
-    DivisionByZero,
-    Inexact,
-    InvalidOperation,
-    Overflow,
-    localcontext,
-)
-from typing import cast
+from decimal import Decimal, localcontext
+
+from greenrobin_stocks._orders import increments
 
 
 def is_multiple(value: Decimal, step: Decimal) -> bool:
@@ -47,8 +37,7 @@ def is_multiple(value: Decimal, step: Decimal) -> bool:
     """
     _check_value("value", value)
     _check_positive("step", step)
-    with localcontext(_context(value, step)):
-        return not value % step
+    return increments.is_multiple(value, step)
 
 
 def round_up(value: Decimal, step: Decimal) -> Decimal:
@@ -69,7 +58,7 @@ def round_up(value: Decimal, step: Decimal) -> Decimal:
     """
     _check_value("value", value)
     _check_positive("step", step)
-    with localcontext(_context(value, step)):
+    with localcontext(increments.sized_context(value, step)):
         quotient, remainder = divmod(value, step)
         return (quotient + (1 if remainder else 0)) * step
 
@@ -92,7 +81,7 @@ def round_down(value: Decimal, step: Decimal) -> Decimal:
     """
     _check_value("value", value)
     _check_positive("step", step)
-    with localcontext(_context(value, step)):
+    with localcontext(increments.sized_context(value, step)):
         quotient, _ = divmod(value, step)
         return quotient * step
 
@@ -122,7 +111,7 @@ def by_dollar_quantity(amount: Decimal, reference: Decimal, step: Decimal) -> De
     _check_value("amount", amount)
     _check_positive("reference", reference)
     _check_positive("step", step)
-    with localcontext(_context(amount, reference, step)):
+    with localcontext(increments.sized_context(amount, reference, step)):
         quotient, remainder = divmod(amount, step * reference)
         quantity = (quotient + (1 if remainder else 0)) * step
         if not (quantity * reference >= amount > (quantity - step) * reference):
@@ -149,7 +138,7 @@ def shortest(value: Decimal) -> Decimal:
     '20'
     """
     _check_value("value", value)
-    with localcontext(_context(value)):
+    with localcontext(increments.sized_context(value)):
         return value.normalize()
 
 
@@ -168,31 +157,3 @@ def _check_positive(name: str, operand: Decimal) -> None:
     _check_finite(name, operand)
     if operand <= 0:
         raise ValueError(f"{name} must be greater than zero; got {operand}")
-
-
-def _precision(*operands: Decimal) -> int:
-    # Every operand is a multiple of 10**-places below 10**top, so every quotient,
-    # remainder and product these functions form has at most 2 * digits + 1 digits.
-    # The margin over that bound means a slip in that count still gives the exact result
-    # rather than raising Inexact, and extra digits change no exact result.
-    # Ceiling: the precision grows with the spread of the operands' exponents, so an
-    # absurd exponent costs memory in proportion; a digit cap waits for a report of it.
-    top = max(0, *(operand.adjusted() for operand in operands)) + 1
-    # Finite operands only (checked first), whose exponent is an int.
-    lowest = min(cast(int, operand.as_tuple().exponent) for operand in operands)
-    digits = top + max(-lowest, 0)
-    return 2 * digits + 4
-
-
-def _context(*operands: Decimal) -> Context:
-    # Every field is set, so neither the caller's context nor DefaultContext reaches it.
-    return Context(
-        prec=_precision(*operands),
-        rounding=ROUND_HALF_EVEN,
-        Emin=MIN_EMIN,
-        Emax=MAX_EMAX,
-        capitals=1,
-        clamp=0,
-        flags=[],
-        traps=[Inexact, InvalidOperation, DivisionByZero, Overflow],
-    )

@@ -1119,7 +1119,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "return ACCOUNT_MATCHES if shown == account_number else ACCOUNT_DIFFERS",
         "return ACCOUNT_MATCHES",
         (
-            "test_final_gate_deposit.py::test_the_deposit_record_gives_its_outcome[differs]",
+            "test_final_gate_deposit.py::test_a_default_gate_accounts_deposit_recorded_against_another_account_stops_the_run",
             "test_final_gate_deposit.py::test_deposit_outcome_reads_account_id_from_the_record",
         ),
     ),

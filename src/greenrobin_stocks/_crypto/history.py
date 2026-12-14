@@ -1,4 +1,4 @@
-"""The crypto order history, open-order, details and cancel routines, and the id check.
+"""The crypto order history, open-order, details and cancel routines.
 
 Each read or cancel is a routine over a client's ``ClientState``, composed with
 ``yield from``. :func:`read_orders` reads the whole history; an order's
@@ -17,8 +17,9 @@ several crypto accounts.
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.placement import ORDERS_URL, order_of_reply
-from greenrobin_stocks._crypto.reads import checked_path_id, is_path_segment, read_account_entries
+from greenrobin_stocks._crypto.reads import is_path_segment, read_account_entries
 from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._request import (
     CancelAllError,
     JSONValue,
@@ -27,12 +28,8 @@ from greenrobin_stocks._request import (
     paginate,
     request,
 )
-from greenrobin_stocks._request.entries import exchange
+from greenrobin_stocks._request.entries import CANCEL_OUTCOME, exchange
 from greenrobin_stocks._request.errors import uncancelled_text
-
-# What an unreadable reply to a cancel's POST says Robinhood may have done, the start of
-# its error's detail.
-CANCELLED_OUTCOME = "the cancel may have been accepted"
 
 
 def order_url(order_id: str) -> str:
@@ -43,17 +40,6 @@ def order_url(order_id: str) -> str:
 def order_cancel_url(order_id: str) -> str:
     """Return the URL that cancels the order ``order_id``."""
     return f"{ORDERS_URL}{order_id}/cancel/"
-
-
-def checked_order_id(order_id: object) -> str:
-    """Return ``order_id`` unchanged when it can name one order.
-
-    Raises:
-        TypeError: ``order_id`` isn't a ``str``.
-        ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
-            a digit or ``-``.
-    """
-    return checked_path_id(order_id, "order_id", "order")
 
 
 def read_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
@@ -87,7 +73,7 @@ def _may_be_open(item: JSONValue) -> bool:
 
 def read_order(state: ClientState, order_id: object) -> Routine[CryptoOrder]:
     """Read one order by its id, checked before the request."""
-    checked = checked_order_id(order_id)
+    checked = check_order_id(order_id)
     answer = yield from request(state, "GET", order_url(checked))
     return build(CryptoOrder, answer)
 
@@ -107,12 +93,12 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[CryptoOrder | None
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
     if answer.value is None or answer.value == {}:
         return None
-    return order_of_reply(answer, url=url, outcome=CANCELLED_OUTCOME)
+    return order_of_reply(answer, url=url, outcome=CANCEL_OUTCOME)
 
 
 def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | None]:
     """Cancel one order by its id, checked before the request, as ``send_cancel`` does."""
-    return (yield from send_cancel(state, checked_order_id(order_id)))
+    return (yield from send_cancel(state, check_order_id(order_id)))
 
 
 def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:

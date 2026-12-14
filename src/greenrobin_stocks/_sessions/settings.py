@@ -1,8 +1,7 @@
 """The session settings but ``keep_alive_age``, validated and resolved when a client is built.
 
-The session file's path is fixed for the client's life: a relative ``session_path`` is joined
-to the working directory and the home directory is read here, so a later change of either
-moves nothing.
+The sessions package's ``CLIENT_DOC`` states the settings and how the session file's path is
+resolved; this module applies those rules.
 """
 
 import os
@@ -45,8 +44,9 @@ def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
 
     Raises:
         TypeError: A setting has a type it doesn't accept; the message names it.
-        ValueError: ``expires_in`` is below 1; the message names it.
-        RuntimeError: ``session_path`` is unset and there is no home directory.
+        ValueError: A setting is outside the range ``CLIENT_DOC`` states; the message names
+            it.
+        RuntimeError: ``session_path`` names no directory and there is no home directory.
     """
     session_file = _directory(settings["session_path"]) / _file_name(settings["session_name"])
     return SessionSettings(

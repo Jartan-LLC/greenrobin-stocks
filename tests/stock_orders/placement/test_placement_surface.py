@@ -252,6 +252,8 @@ ALLOWED_PACKAGES = (
     "greenrobin_stocks._accounts",
     "greenrobin_stocks._stock_orders._history",
     "greenrobin_stocks._stock_orders._placement",
+    # The order machinery every order area shares.
+    "greenrobin_stocks._orders",
 )
 
 

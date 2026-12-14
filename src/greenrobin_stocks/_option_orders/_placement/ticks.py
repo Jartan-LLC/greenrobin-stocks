@@ -7,10 +7,10 @@ only when the two are equal, since the band is then unknown; a tick absent, zero
 negative counts as absent. Where no tick applies, the price needs only whole cents, which
 ``checks.check_price`` checks before any request.
 
-``places`` and ``is_multiple`` are the stock orders' ``places`` and ``on_tick``, so the
-exactness rules live in one place: each remainder runs in a decimal context of its own,
-sized from its operands and trapping ``Inexact``, and the caller's precision, rounding,
-traps and flags are neither read nor changed. Each argument is a finite ``Decimal``: the
+``places`` and ``is_multiple`` are the order areas' shared ``_orders.increments``
+functions, so the exactness rules live in one place: each remainder runs in a decimal
+context of its own, sized from its operands and trapping ``Inexact``, and the caller's
+precision, rounding, traps and flags are neither read nor changed. Each argument is a finite ``Decimal``: the
 price is the one ``checks.check_price`` returned and the ticks come from the option model,
 which reads only finite numbers. A comparison of two finite values reads no context.
 
@@ -24,8 +24,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._options import OptionTickSchedule
-from greenrobin_stocks._stock_orders._placement.increments import on_tick as is_multiple
-from greenrobin_stocks._stock_orders._placement.increments import places
+from greenrobin_stocks._orders.increments import is_multiple, places
 
 __all__ = ["band_tick", "check_tick", "is_multiple", "places"]
 

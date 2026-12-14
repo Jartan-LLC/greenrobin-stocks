@@ -31,12 +31,17 @@ class Matching(Generic[_T, _M]):
         read: Reads that field's value as the value it names, or ``None`` when it names none.
         build: Turns a value sent and the item matched to it into its record.
         missing: Makes the marker for a value no item matches.
+        omitted_is_missing: Whether an answer may leave a value out, as it may answer it
+            ``null``: fewer items than values sent are then read with ``missing`` for each
+            value no item names, and a batched read refuses an answer with a ``next`` link,
+            which may have been cut short. Otherwise the items match the values one to one.
     """
 
     field: str
     read: Callable[[object], str | None]
     build: Callable[[str, Mapping[str, Any]], _T]
     missing: Callable[[str], _M]
+    omitted_is_missing: bool = False
 
     def key(self, item: Mapping[str, Any]) -> str | None:
         """Return the value ``item`` answers, read from its ``field``; ``None`` if it names none.
@@ -78,7 +83,8 @@ def assemble(
     Args:
         sent: The distinct values sent, normalized: symbols upper-cased, ids lower-cased.
         results: The answer's ``results``, one item per value sent; a ``None`` item is
-            Robinhood's report of a value it has no record for.
+            Robinhood's report of a value it has no record for, as is a value no item
+            names when ``matching.omitted_is_missing`` is set.
         matching: The field each item is keyed by, its reader, the record builder and the
             marker for a value no item matches.
         url: The URL ``results`` was read from with a GET, for the error.
@@ -88,14 +94,16 @@ def assemble(
         One entry per value sent, in order: its record, or its marker.
 
     Raises:
-        UnexpectedResponseError: ``results`` isn't a list as long as ``sent``; or an item
+        UnexpectedResponseError: ``results`` isn't a list as long as ``sent`` (or, with
+            ``matching.omitted_is_missing``, a list no longer than ``sent``); or an item
             isn't an object, or its ``matching.field`` names no value, a value not sent or
             one already matched. Its ``body`` is ``body`` and its ``status`` ``None``; its
             message holds no value from the answer.
     """
     if not isinstance(results, list):
         raise _mismatch(url, body, "no results list")
-    if len(cast("list[object]", results)) != len(sent):
+    count = len(cast("list[object]", results))
+    if count > len(sent) or (count < len(sent) and not matching.omitted_is_missing):
         raise _mismatch(url, body, "results don't match the values sent one to one")
     wanted = set(sent)
     matched: dict[str, Mapping[str, Any]] = {}
@@ -129,7 +137,8 @@ def read_by_symbols(
     batch that fails. Each answer is matched to its own batch's symbols by ``matching``,
     never by position. Robinhood answers a ``results`` list with a ``null`` item for a symbol
     it has no record of, or, when every symbol of a request is inactive, a 400 whose body is
-    exactly ``{"inactive_instruments": [...]}``; both are read as ``UnknownSymbol`` entries.
+    exactly ``{"inactive_instruments": [...]}``; both are read as ``UnknownSymbol`` entries,
+    as is a symbol the answer leaves out when ``matching.omitted_is_missing`` is set.
 
     Args:
         state: The client's state.
@@ -143,8 +152,9 @@ def read_by_symbols(
 
     Raises:
         UnexpectedResponseError: An answer isn't an object, or its ``results`` don't match
-            its batch's symbols one to one; its ``body`` is that answer and its ``status``
-            ``None``.
+            its batch's symbols one to one (with ``matching.omitted_is_missing``: has a
+            ``next`` link, or holds more items than its batch's symbols); its ``body`` is that
+            answer and its ``status`` ``None``.
         RequestFailedError: Any other request failure, a 400 with another body included,
             for the whole call.
     """
@@ -173,6 +183,9 @@ def _read_batch(
         if not _reports_inactive(error):
             raise
         return [UnknownSymbol(symbol) for symbol in symbols]
+    if matching.omitted_is_missing and isinstance(answer, dict) and answer.get("next") is not None:
+        # A paged answer may stop short of a symbol, which would then read as unknown.
+        raise _mismatch(endpoint.url, answer, "an answer with a next link")
     results = answer.get("results") if isinstance(answer, dict) else None
     return assemble(symbols, results, matching, url=endpoint.url, body=answer)
 

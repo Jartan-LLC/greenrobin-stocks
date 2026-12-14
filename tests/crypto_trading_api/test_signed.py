@@ -43,10 +43,11 @@ from tests.request.support import RecordingHook
 pytestmark = pytest.mark.unit
 
 ACCOUNTS_PATH = "/api/v1/crypto/trading/accounts/"
-HOLDINGS_PATH = "/api/v1/crypto/trading/holdings/"
+# A paged v1 path the signing tests read, not the library's holdings read (v2).
+PAGED_PATH = "/api/v1/crypto/trading/holdings/"
 ORDERS_PATH = "/api/v1/crypto/trading/orders/"
 ACCOUNTS = OFFICIAL_HOST + ACCOUNTS_PATH
-HOLDINGS = OFFICIAL_HOST + HOLDINGS_PATH
+PAGED = OFFICIAL_HOST + PAGED_PATH
 ORDERS = OFFICIAL_HOST + ORDERS_PATH
 ORDER: dict[str, JSONValue] = {"symbol": "BTC-USD", "side": "buy", "quantity": "0.0001"}
 DATA: dict[str, JSONValue] = {"account_number": "synthetic-1", "status": "active"}
@@ -144,11 +145,11 @@ def test_each_retry_is_signed_with_its_own_timestamp(
 def test_each_page_is_signed_over_its_own_path_and_query(
     client: Client, harness_run: HarnessRun, http: HttpMock
 ):
-    later = f"{HOLDINGS}?cursor=c2&limit=1"
-    http.get(HOLDINGS, query={"limit": "1"}, json={"results": [1], "next": later})
+    later = f"{PAGED}?cursor=c2&limit=1"
+    http.get(PAGED, query={"limit": "1"}, json={"results": [1], "next": later})
     http.get(later, json={"results": [2], "next": None})
 
-    assert pages(keyed(client), HOLDINGS_PATH, params={"limit": "1"}) == [1, 2]
+    assert pages(keyed(client), PAGED_PATH, params={"limit": "1"}) == [1, 2]
 
     assert [c.request.url.raw_path for c in http.calls] == [
         b"/api/v1/crypto/trading/holdings/?limit=1",
@@ -173,10 +174,10 @@ def test_each_page_is_signed_over_its_own_path_and_query(
 def test_a_next_link_off_the_official_host_raises_before_it_is_sent(
     client: Client, http: HttpMock, link: str
 ):
-    http.get(HOLDINGS, json={"results": [1], "next": link})
+    http.get(PAGED, json={"results": [1], "next": link})
 
     with pytest.raises(UnexpectedResponseError, match="next link"):
-        pages(keyed(client), HOLDINGS_PATH)
+        pages(keyed(client), PAGED_PATH)
 
     assert len(http.calls) == 1
 
@@ -184,15 +185,15 @@ def test_a_next_link_off_the_official_host_raises_before_it_is_sent(
 def test_a_next_link_back_to_a_page_already_read_raises_before_it_is_sent(
     client: Client, http: HttpMock
 ):
-    later = f"{HOLDINGS}?cursor=c2&limit=1"
-    back = {"results": [2], "next": f"{HOLDINGS}?limit=1"}
-    http.get(HOLDINGS, query={"limit": "1"}, json={"results": [1], "next": later})
+    later = f"{PAGED}?cursor=c2&limit=1"
+    back = {"results": [2], "next": f"{PAGED}?limit=1"}
+    http.get(PAGED, query={"limit": "1"}, json={"results": [1], "next": later})
     # A read that follows the link back gets a 404 there instead of looping forever.
-    http.get(HOLDINGS, query={"limit": "1"}, status=404, json={})
+    http.get(PAGED, query={"limit": "1"}, status=404, json={})
     http.get(later, json=back)
 
     with pytest.raises(UnexpectedResponseError) as raised:
-        pages(keyed(client), HOLDINGS_PATH, params={"limit": "1"})
+        pages(keyed(client), PAGED_PATH, params={"limit": "1"})
 
     assert str(raised.value).endswith(", status 200: next link repeats a page")
     assert raised.value.body == back
@@ -255,10 +256,10 @@ def test_a_401_raises_the_keys_refused_error_with_status_and_body(
 
 
 def test_a_401_on_a_page_raises_the_keys_refused_error(client: Client, http: HttpMock):
-    http.get(HOLDINGS, status=401, body=REFUSED_TEXT)
+    http.get(PAGED, status=401, body=REFUSED_TEXT)
 
     with pytest.raises(CryptoApiKeysRefusedError) as excinfo:
-        pages(keyed(client), HOLDINGS_PATH)
+        pages(keyed(client), PAGED_PATH)
 
     assert (excinfo.value.status, excinfo.value.body) == (401, REFUSED_TEXT)
     assert excinfo.value.__context__ is None
@@ -274,7 +275,7 @@ def test_without_keys_the_missing_error_is_raised_and_nothing_is_sent(
     with pytest.raises(CryptoApiKeysMissingError):
         send(client, "GET", ACCOUNTS_PATH)
     with pytest.raises(CryptoApiKeysMissingError):
-        pages(client, HOLDINGS_PATH)
+        pages(client, PAGED_PATH)
 
     assert http.calls == []
 

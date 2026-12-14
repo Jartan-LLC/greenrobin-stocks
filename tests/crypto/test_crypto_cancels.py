@@ -73,6 +73,10 @@ def one_crypto_account(http: HttpMock) -> None:
 REFUSAL = {"detail": "Order cannot be cancelled."}
 # The request path names a URL with every id segment redacted.
 REDACTED_CANCEL_URL = f"{NUMMUS}/orders/{{id}}/cancel/"
+# The outcome an unreadable cancel reply's message ends with.
+CANCEL_OUTCOME = (
+    "the cancel may have been accepted, so read the order back before cancelling it again"
+)
 
 
 def posts(http: HttpMock) -> list[str]:
@@ -216,9 +220,7 @@ def test_an_unreadable_cancel_reply_is_a_request_failure(
         201,
         reply,
     )
-    assert str(error).endswith(
-        f"the cancel may have been accepted, but its reply can't be read: {field}"
-    )
+    assert str(error).endswith(f"the reply can't be read as an order ({field}); {CANCEL_OUTCOME}")
     assert type(error.__cause__) is UnreadableFieldError
     assert sent_requests(http) == [("POST", order_cancel_url(ORDER_ID_A))]
     assert_not_logged_instead(caplog)
@@ -254,7 +256,7 @@ def test_a_cancel_reply_with_no_order_id_is_a_request_failure(
         reply,
     )
     assert str(error).endswith(
-        "the cancel may have been accepted, but its reply can't be read: it has no order id"
+        f"the reply can't be read as an order (it has no id); {CANCEL_OUTCOME}"
     )
     assert sent_requests(http) == [("POST", order_cancel_url(ORDER_ID_A))]
     assert_not_logged_instead(caplog)
@@ -527,11 +529,11 @@ def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client
 @pytest.mark.parametrize(
     ("reply", "reason"),
     [
-        pytest.param({"detail": "gateway"}, "it has no order id", id="detail"),
+        pytest.param({"detail": "gateway"}, "it has no id", id="detail"),
         pytest.param([], "CryptoOrder: expected a JSON object", id="list"),
         pytest.param(
             history_order(ORDER_ID_B, state="canceled", id=REMOVED),
-            "it has no order id",
+            "it has no id",
             id="order-without-id",
         ),
         pytest.param(
@@ -562,9 +564,7 @@ def test_cancel_all_counts_an_unreadable_cancel_answer_as_failed(
         200,
         reply,
     )
-    assert str(cause).endswith(
-        f"the cancel may have been accepted, but its reply can't be read: {reason}"
-    )
+    assert str(cause).endswith(f"the reply can't be read as an order ({reason}); {CANCEL_OUTCOME}")
     assert posts(http) == [
         order_cancel_url(ORDER_ID_A),
         order_cancel_url(ORDER_ID_B),

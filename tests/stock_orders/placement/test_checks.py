@@ -125,9 +125,6 @@ REFUSED_CHOICES: list[object] = [
     "BUY",
     " buy",
     "short",
-    None,
-    1,
-    True,
     "GTC",
     "day",
     "percent",
@@ -155,6 +152,16 @@ def test_any_other_choice_value_is_refused_listing_the_accepted_ones(
     with _raises_exactly(ValueError, f"{name} must be one of {listed}, not {value!r}") as caught:
         check_choice(value, name, accepted)
     assert type(caught.value) is ValueError
+
+
+@pytest.mark.parametrize(("value", "type_name"), [(None, "NoneType"), (1, "int"), (True, "bool")])
+@pytest.mark.parametrize(("name", "accepted", "listed"), CHOICES)
+def test_a_choice_that_isnt_a_str_raises_type_error_naming_its_type(
+    name: str, accepted: tuple[str, ...], listed: str, value: object, type_name: str
+) -> None:
+    with _raises_exactly(TypeError, f"{name} must be a str, not {type_name}") as caught:
+        check_choice(value, name, accepted)
+    assert type(caught.value) is TypeError
 
 
 def test_a_str_subclass_cant_pass_a_choice_by_its_own_equality() -> None:

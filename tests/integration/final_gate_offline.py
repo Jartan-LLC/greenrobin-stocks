@@ -915,13 +915,12 @@ def _final_gate_symbols(
             "state": "active",
             **(fields or {}),
         }
-        http.get(
-            f"{API}/instruments/",
-            query={"symbol": symbol},
-            json={"results": [] if fields is None else [instrument]},
-        )
+        found: dict[str, object] = {"results": [] if fields is None else [instrument]}
+        http.get(f"{API}/instruments/", query={"symbols": symbol}, json=found)
+        # Without a quote, the one-symbol lookup of the quote and order paths finds nothing.
+        one: dict[str, object] = {"results": []} if answer is None else found
+        http.get(f"{API}/instruments/", query={"symbol": symbol}, json=one)
         if answer is None:
-            http.get(f"{API}/instruments/", query={"symbol": symbol}, json={"results": []})
             continue
         if isinstance(answer, FinalGateRefusal):
             _final_gate_reply(http, "GET", f"{API}/quotes/?symbols={symbol}", answer)

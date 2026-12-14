@@ -11,8 +11,6 @@ only a hyphenated UUID reaches the quote or historicals URL. No routine catches 
 exception, logs, retries or remembers an answer.
 """
 
-import re
-
 from greenrobin_stocks._accounts import MultipleProductAccountsError
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
@@ -25,6 +23,7 @@ from greenrobin_stocks._crypto.models import (
     CurrencyPair,
 )
 from greenrobin_stocks._models.base import build, set_at_construction
+from greenrobin_stocks._orders.ids import is_order_id
 from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,
@@ -43,11 +42,6 @@ SPANS = ("hour", "day", "week", "month", "3month", "year", "5year")
 BOUNDS = ("24_7", "extended", "regular", "trading")
 DAY_ONLY_BOUNDS = ("extended", "trading")
 
-# The characters of Robinhood's ids, which are UUIDs. Anything else could end the id's path
-# segment (``/``, ``?``, ``#``), be resolved by httpx2 (``.`` and ``..``), be read as a
-# separator by a server (``\``, or ``%2f`` decoded) or make httpx2 raise (control characters).
-_ID = re.compile(r"[A-Za-z0-9-]+")
-
 
 def quote_url(crypto_id: str) -> str:
     """Return the URL of the quote of the pair ``crypto_id``."""
@@ -62,9 +56,10 @@ def historicals_url(crypto_id: str) -> str:
 def is_path_segment(value: str) -> bool:
     """Tell whether ``value`` is made only of ASCII letters, digits and ``-``, and isn't empty.
 
-    Such a value names one resource in a URL path, as given.
+    Such a value names one resource in a URL path, as given: the order-id rule of
+    ``_orders.ids``.
     """
-    return _ID.fullmatch(value) is not None
+    return is_order_id(value)
 
 
 def checked_path_id(value: object, name: str, noun: str) -> str:

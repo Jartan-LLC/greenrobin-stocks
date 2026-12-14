@@ -7,6 +7,7 @@ Limits come from ``settings.py``, never literals.
 
 import asyncio
 import inspect
+import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -20,8 +21,10 @@ from greenrobin_stocks._request.retry import retry_wait
 from greenrobin_stocks._request.settings import (
     BACKOFF,
     BACKOFF_TEXT,
+    CLIENT_DOC,
     MAX_RETRIES,
     MAX_RETRIES_DOC,
+    MAX_RETRIES_LIMIT,
     MAX_RETRY_WAIT,
     RequestSettings,
 )
@@ -144,6 +147,7 @@ def test_each_client_stores_its_max_retries_in_its_request_settings(
 
 
 # Refused when built, as timeout is: TypeError for a non-int (a bool included), ValueError below 0
+# or above MAX_RETRIES_LIMIT
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -167,6 +171,29 @@ def test_a_negative_max_retries_raises_value_error_naming_it(
 
     assert str(raised.value) == f"{MESSAGE_START}, not -1"
     assert http.calls == []
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_max_retries_above_the_limit_is_refused(cls: type[Client | AsyncClient], http: HttpMock):
+    above = MAX_RETRIES_LIMIT + 1
+
+    with pytest.raises(ValueError, match="max_retries") as raised:
+        cls(max_retries=above)
+
+    assert str(raised.value) == f"max_retries must be at most {MAX_RETRIES_LIMIT}, not {above}"
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_max_retries_at_the_limit_is_accepted(cls: type[Client | AsyncClient]):
+    assert MAX_RETRIES_LIMIT == 10  # the goal's value, revisable
+
+    client = cls(max_retries=MAX_RETRIES_LIMIT)
+
+    try:
+        assert client._state.get(RequestSettings).max_retries == MAX_RETRIES_LIMIT
+    finally:
+        close(client)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -224,10 +251,11 @@ def test_a_get_answered_on_its_fourth_send_returns_the_answer(kind: str, http: H
 def test_many_retries_stop_at_the_total_wait(kind: str, http: HttpMock):
     http.get(URL, status=503, json=REFUSAL)
 
-    outcome = run_one(kind, http, GET, max_retries=20)
+    outcome = run_one(kind, http, GET, max_retries=MAX_RETRIES_LIMIT)
 
     waits = outcome.clock.waits
     fitting_last_steps = int((MAX_RETRY_WAIT - sum(BACKOFF)) // LAST_STEP)
+    assert len(waits) < MAX_RETRIES_LIMIT
     assert outcome.raised is not None
     assert waits == [*BACKOFF, *[LAST_STEP] * fitting_last_steps]
     assert outcome.sends == len(waits) + 1
@@ -293,34 +321,27 @@ def test_retry_wait_repeats_the_last_step_up_to_max_retries():
     assert step(6) is None
 
 
-# The docs state the setting from the constants
+# The docs: the fragment states the retry rule from the constants, and the rest point to it
 
 
-def flat(text: str | None) -> str:
-    return " ".join((text or "").split())
+def numbers(text: str) -> set[str]:
+    return set(re.findall(r"\d+(?:\.\d+)?", text))
 
 
-RETRY_RULE = (
-    f"at most ``max_retries`` times ({MAX_RETRIES} by default; ``0`` turns retrying off)"
-    f" and {MAX_RETRY_WAIT:g} seconds of waiting in all"
-)
-STEP_RULE = (
-    f"it waits {BACKOFF_TEXT} seconds in turn, then {LAST_STEP:g} seconds before each later retry"
-)
-
-
-def test_the_max_retries_fragment_states_the_constants():
+def test_the_max_retries_fragment_states_the_rule_from_the_constants():
     assert MAX_RETRIES_DOC.startswith(" ")
     assert "\n" not in MAX_RETRIES_DOC
-    for stated in (
-        "A GET answered 429 or 503 is sent again at most this many times,",
-        f"{MAX_RETRIES} by default; ``0`` sends it once.",
-        "It must be a whole number, 0 or more.",
-        f"The waits stay within {MAX_RETRY_WAIT:g} seconds in all, whatever the number.",
-        "A ``Retry-After`` of 0 asks for no wait, so this number alone bounds those retries.",
-    ):
-        assert stated in MAX_RETRIES_DOC, stated
     assert "{" not in MAX_RETRIES_DOC
+    stated = numbers(MAX_RETRIES_DOC)
+    for constant in (*RETRIED, MAX_RETRIES, MAX_RETRIES_LIMIT, MAX_RETRY_WAIT, *BACKOFF):
+        assert f"{constant:g}" in stated, constant
+    assert "``Retry-After``" in MAX_RETRIES_DOC
+    assert "GET" in MAX_RETRIES_DOC
+
+
+def test_the_backoff_is_stated_in_the_fragment_only():
+    assert BACKOFF_TEXT in MAX_RETRIES_DOC
+    assert BACKOFF_TEXT not in " ".join(CLIENT_DOC.split())
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -332,8 +353,9 @@ def test_the_constructors_document_max_retries(cls: type[Client | AsyncClient]):
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_client_docstrings_state_the_retry_limit(cls: type[Client | AsyncClient]):
-    doc = flat(inspect.getdoc(cls))
+def test_the_client_docstrings_point_to_max_retries(cls: type[Client | AsyncClient]):
+    doc = inspect.getdoc(cls) or ""
 
-    assert RETRY_RULE in doc
-    assert STEP_RULE in doc
+    assert CLIENT_DOC in doc
+    assert "``max_retries``" in CLIENT_DOC
+    assert "``RetryLaterError``" in CLIENT_DOC

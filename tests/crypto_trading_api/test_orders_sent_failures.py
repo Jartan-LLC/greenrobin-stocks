@@ -296,7 +296,9 @@ def test_a_success_answer_that_cant_be_read_as_an_order_keeps_its_status_and_bod
     assert CLIENT_ORDER_ID not in str(error)
     assert str(error).endswith("; the order may have been placed")
     assert "synthetic" not in str(error)
-    assert isinstance(error.__cause__, UnreadableFieldError)
+    # A reply with no body is refused before any build, so nothing chains to it.
+    expected_cause = UnreadableFieldError if "json" in reply else None
+    assert (None if error.__cause__ is None else type(error.__cause__)) is expected_cause
     assert error.__context__ is None
     assert posts_sent(http) == 1
 
@@ -464,8 +466,8 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
 
     assert str(raised.value) == (
         "Unexpected answer: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
-        "status 201: the answer can't be read as an order: CryptoApiOrder.average_price: "
-        "expected a decimal number; the order may have been placed"
+        "status 201: the reply can't be read as an order (CryptoApiOrder.average_price: "
+        "expected a decimal number); the order may have been placed"
     )
     assert "synthetic" not in str(raised.value)
 
@@ -498,7 +500,8 @@ def test_a_success_answer_with_no_order_id_says_the_order_may_have_been_placed(
 
     assert str(raised.value) == (
         "Unexpected answer: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
-        "status 201: the answer has no order id; the order may have been placed"
+        "status 201: the reply can't be read as an order (it has no id); the order may have "
+        "been placed"
     )
     assert posts_sent(http) == 1
 

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from tests.signature_check.baseline import GitResult
 from tests.signature_check.records import (
+    ClientMethod,
     Export,
     ExportKind,
     Param,
@@ -84,15 +85,26 @@ def param(
 
 
 def sig(owner: str, name: str, *parameters: Param, returns: str | None = None) -> Signature:
-    """One signature record."""
+    """One constructor record."""
     return Signature(owner, name, parameters, returns)
+
+
+def method(
+    owner: str,
+    name: str,
+    *parameters: Param,
+    returns: str | None = None,
+    coroutine: bool = False,
+) -> ClientMethod:
+    """One client method record, a plain function unless ``coroutine``."""
+    return ClientMethod(owner, name, parameters, returns, coroutine)
 
 
 def surface(
     *,
     version: str = "4.0.0",
     exports: Mapping[str, ExportKind] | None = None,
-    methods: tuple[Signature, ...] = (),
+    methods: tuple[ClientMethod, ...] = (),
     constructors: tuple[Signature, ...] = (),
     problems: tuple[str, ...] = (),
 ) -> Surface:

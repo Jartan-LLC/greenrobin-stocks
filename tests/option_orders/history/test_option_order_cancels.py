@@ -143,7 +143,9 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
         f"Unexpected answer: POST {REDACTED_CANCEL_URL}, status 200: "
         "the reply can't be read as an order ("
     )
-    assert str(error).endswith("; the cancel may have been accepted")
+    assert str(error).endswith(
+        "; the cancel may have been accepted, so read the order back before cancelling it again"
+    )
     assert ORDER_ID not in str(error)
     assert requests(http) == [cancel_request(ORDER_ID)]
 
@@ -548,7 +550,9 @@ def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
         200,
         reply,
     )
-    assert str(cause).endswith("; the cancel may have been accepted")
+    assert str(cause).endswith(
+        "; the cancel may have been accepted, so read the order back before cancelling it again"
+    )
     assert requests(http) == [
         LISTING_REQUEST,
         WHOLE_READ,

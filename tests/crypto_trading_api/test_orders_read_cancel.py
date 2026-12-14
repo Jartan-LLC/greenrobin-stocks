@@ -371,11 +371,11 @@ def cancel(client: Client, order_id: object) -> object:
 
 CALLS = [read, cancel]
 REFUSALS = [
-    pytest.param((5, TypeError, "order_id must be a str, not int"), id="int"),
-    pytest.param((None, TypeError, "order_id must be a str, not NoneType"), id="none"),
+    pytest.param((5, TypeError, "order_id must be a string"), id="int"),
+    pytest.param((None, TypeError, "order_id must be a string"), id="none"),
     *[
         pytest.param(
-            (order_id, ValueError, f"order_id must be a Robinhood order id, not {order_id!r}"),
+            (order_id, ValueError, "order_id must be one or more ASCII letters, digits or '-'"),
             id=label,
         )
         for label, order_id in (

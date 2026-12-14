@@ -265,7 +265,7 @@ def test_a_limit_method_refuses_none_as_its_limit_price(
 # Side and amount_in outside their values; the 3.4.16 argument order
 
 
-@pytest.mark.parametrize("side", ["BUY", "hold", "", 1, None])
+@pytest.mark.parametrize("side", ["BUY", "hold", ""])
 def test_a_side_outside_buy_and_sell_is_refused(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, side: Any
 ):
@@ -274,11 +274,11 @@ def test_a_side_outside_buy_and_sell_is_refused(
         caplog,
         lambda: client.order_crypto("DOGE", "10", side),
         ValueError,
-        rf"^side must be 'buy' or 'sell'; got {re.escape(repr(side))}$",
+        rf"^side must be one of 'buy', 'sell', not {re.escape(repr(side))}$",
     )
 
 
-@pytest.mark.parametrize("amount_in", ["dollars", "Price", 1, None])
+@pytest.mark.parametrize("amount_in", ["dollars", "Price"])
 def test_an_amount_in_outside_quantity_and_price_is_refused(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, amount_in: Any
 ):
@@ -287,7 +287,32 @@ def test_an_amount_in_outside_quantity_and_price_is_refused(
         caplog,
         lambda: client.order_crypto("DOGE", "10", "buy", amount_in=amount_in),
         ValueError,
-        r"^amount_in must be 'quantity' or 'price'; got ",
+        rf"^amount_in must be one of 'quantity', 'price', not {re.escape(repr(amount_in))}$",
+    )
+
+
+@pytest.mark.parametrize(
+    ("argument", "value"),
+    [
+        ("side", 1),
+        ("side", None),
+        ("amount_in", 1),
+        ("amount_in", None),
+        ("time_in_force", 7),
+        ("time_in_force", None),
+    ],
+)
+def test_order_crypto_refuses_a_choice_that_isnt_a_str_with_type_error(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, argument: str, value: Any
+):
+    choices: dict[str, Any] = {"side": "buy", "amount_in": "quantity", "time_in_force": "gtc"}
+    choices[argument] = value
+    refused(
+        http,
+        caplog,
+        lambda: client.order_crypto("DOGE", "10", **choices),
+        TypeError,
+        rf"^{argument} must be a str, not {type(value).__name__}$",
     )
 
 

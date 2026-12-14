@@ -1,6 +1,7 @@
 """The retry policy for a 429 or 503: how long ``Retry-After`` asks, and whether to retry.
 
-Pure functions: no effect, no state.
+The rule this applies is stated once, in the clients' ``max_retries`` entry
+(``MAX_RETRIES_DOC`` in ``settings.py``). Pure functions: no effect, no state.
 """
 
 import email.utils

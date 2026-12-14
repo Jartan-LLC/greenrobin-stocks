@@ -1570,7 +1570,7 @@ def test_the_listing_is_read_at_each_sell_and_a_symbol_is_looked_up_once(
 
     sells = (*RESTING_SELLS, "tax-lot limit sell")
     assert calls_to(http, "/positions/", account_number=GATE.number) == len(sells)
-    assert calls_to(http, "/instruments/", symbol=DELISTED) == 1
+    assert calls_to(http, "/instruments/", symbols=DELISTED) == 1
     assert ran.code == 0
 
 
@@ -1673,7 +1673,7 @@ def test_a_failed_instrument_lookup_skips_the_sell_as_not_read(
     http: HttpMock,
 ) -> None:
     # GIVEN the held stock's first instrument lookup refused; the scenario's answer comes after
-    http.get(f"{API}/instruments/", query={"symbol": GATE.held}, status=500, body="planted")
+    http.get(f"{API}/instruments/", query={"symbols": GATE.held}, status=500, body="planted")
     ran = start(final_gate_setup, final_gate_scenario)
 
     kind = "RequestRefusedError, status 500"

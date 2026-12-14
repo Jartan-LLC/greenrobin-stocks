@@ -8,9 +8,11 @@ the account's number, so the holdings read first reads the account the keys belo
 number alone (``read_account_number``).
 
 A paginated read follows every ``next`` link and returns every page's results, or raises. Several
-symbols go in the path's query, the ``symbol`` key repeated once per symbol, and come back matched
-by their ``symbol`` field, in the order asked, one the answer leaves out marked ``UnknownSymbol``
-in its place. Robinhood refuses the whole request for a symbol it doesn't list, and best bid/ask
+symbols go in requests of at most ``SYMBOLS_PER_REQUEST``, one after another, the ``symbol`` key
+repeated once per symbol in each path's query. Each request's results come back matched by their
+``symbol`` field against the symbols it sent, and the call returns them in the order asked, one
+an answer leaves out marked ``UnknownSymbol`` in its place; a failure of any request raises for
+the whole call. Robinhood refuses the whole request for a symbol it doesn't list, and best bid/ask
 also for one it doesn't quote, rather than leave it out; the mark is there in case an answer
 leaves a symbol out anyway.
 
@@ -26,7 +28,7 @@ account answer itself, without a model, and checks its number, as its docstring 
 import, are in no ``__all__``.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from decimal import Decimal
 from typing import TypeVar
 from urllib.parse import urlencode
@@ -57,9 +59,9 @@ _M = TypeVar("_M", bound=Model)
 ACCOUNT_PATH = "/api/v1/crypto/trading/accounts/"
 TRADING_PAIRS_PATH = "/api/v1/crypto/trading/trading_pairs/"
 HOLDINGS_PATH = "/api/v2/crypto/trading/holdings/"
-# Robinhood refuses more than 100 symbols in one best bid/ask request, and every symbol asked
-# goes in one request. Once the pairs read lists more than 100 tradable pairs, asking for all
-# of them is refused whole: split the request into requests of at most 100 then.
+# Robinhood refuses more than 100 symbols in one best bid/ask request (400, "Too many symbols
+# requested"), so both symbol reads send at most this many a request.
+SYMBOLS_PER_REQUEST = 100
 BEST_BID_ASK_PATH = "/api/v1/crypto/marketdata/best_bid_ask/"
 ESTIMATED_PRICE_PATH = "/api/v1/crypto/marketdata/estimated_price/"
 
@@ -69,6 +71,12 @@ ESTIMATE_SIDES = ("bid", "ask")
 
 def _symbols_query(symbols: Iterable[str]) -> str:
     return urlencode([("symbol", symbol) for symbol in symbols])
+
+
+def _chunks(symbols: Sequence[str]) -> Iterator[Sequence[str]]:
+    """Yield ``symbols`` in consecutive slices of at most ``SYMBOLS_PER_REQUEST``, in order."""
+    for start in range(0, len(symbols), SYMBOLS_PER_REQUEST):
+        yield symbols[start : start + SYMBOLS_PER_REQUEST]
 
 
 def _unexpected(path: str, body: object, detail: str) -> UnexpectedResponseError:
@@ -117,7 +125,10 @@ def trading_pairs_for_normalized_symbols(
 ) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
     """Read the v1 trading pairs of symbols already normalized, matched in their order.
 
-    Raises what ``signed_pages`` raises, and the errors below.
+    The symbols go in requests of at most ``SYMBOLS_PER_REQUEST``, one after another, each
+    with its pages read before the next is sent; each request's results are matched against
+    the symbols it sent. Raises what ``signed_pages`` raises, and the errors below; a failure
+    of any request raises for the whole call.
 
     Args:
         state: The client's state.
@@ -128,14 +139,16 @@ def trading_pairs_for_normalized_symbols(
         leaves it out. ``[]``, with nothing sent, for no symbols.
 
     Raises:
-        UnexpectedResponseError: A result isn't an object, or names no symbol, one not
-            asked, or one twice.
+        UnexpectedResponseError: A result isn't an object, or names no symbol, one its
+            request didn't send, or one twice.
         UnreadableFieldError: A pair holds a value its model can't read.
     """
-    if not symbols:
-        return []
-    items = yield from signed_pages(state, f"{TRADING_PAIRS_PATH}?{_symbols_query(symbols)}")
-    return _by_symbol(symbols, items, CryptoApiTradingPair, path=TRADING_PAIRS_PATH, body=items)
+    pairs: list[CryptoApiTradingPair | UnknownSymbol] = []
+    for chunk in _chunks(symbols):
+        path = f"{TRADING_PAIRS_PATH}?{_symbols_query(chunk)}"
+        items = yield from signed_pages(state, path)
+        pairs += _by_symbol(chunk, items, CryptoApiTradingPair, path=TRADING_PAIRS_PATH, body=items)
+    return pairs
 
 
 def _account(state: ClientState) -> Routine[CryptoApiAccount]:
@@ -189,14 +202,13 @@ def _holdings(state: ClientState) -> Routine[list[CryptoApiHolding]]:
 def _best_bid_ask(
     state: ClientState, input_symbols: object
 ) -> Routine[list[CryptoApiBidAsk | UnknownSymbol]]:
-    symbols = normalize_symbols(input_symbols)
-    if not symbols:
-        return []
-    answer = yield from signed_request(
-        state, "GET", f"{BEST_BID_ASK_PATH}?{_symbols_query(symbols)}"
-    )
-    results = _results(answer, BEST_BID_ASK_PATH)
-    return _by_symbol(symbols, results, CryptoApiBidAsk, path=BEST_BID_ASK_PATH, body=answer)
+    quotes: list[CryptoApiBidAsk | UnknownSymbol] = []
+    for chunk in _chunks(normalize_symbols(input_symbols)):
+        path = f"{BEST_BID_ASK_PATH}?{_symbols_query(chunk)}"
+        answer = yield from signed_request(state, "GET", path)
+        results = _results(answer, BEST_BID_ASK_PATH)
+        quotes += _by_symbol(chunk, results, CryptoApiBidAsk, path=BEST_BID_ASK_PATH, body=answer)
+    return quotes
 
 
 def _same_quantity(estimate: CryptoApiEstimatedPrice, quantity: Decimal) -> bool:
@@ -294,7 +306,9 @@ class SyncMethods(SyncCore):
     ) -> list[CryptoApiTradingPair | UnknownSymbol]:
         """Read the trading pairs of the symbols you name, such as ``"BTC-USD"``.
 
-        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol.
+        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol. The
+        symbols go in requests of at most 100, one after another, each with all its pages,
+        and the pairs come back in the order asked.
 
         Args:
             input_symbols: One pair symbol, or an iterable of them.
@@ -313,7 +327,7 @@ class SyncMethods(SyncCore):
                 symbol it doesn't list.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host or repeats a page; or a result isn't
-                an object, or names no symbol, one not asked, or one twice.
+                an object, or names no symbol, one its request didn't send, or one twice.
             UnreadableFieldError: A pair holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -352,7 +366,9 @@ class SyncMethods(SyncCore):
     ) -> list[CryptoApiBidAsk | UnknownSymbol]:
         """Read the best bid and ask, with Robinhood's spreads, of the pairs you name.
 
-        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol.
+        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol. The
+        symbols go in requests of at most 100, one after another, and the prices come back in
+        the order asked.
 
         Args:
             input_symbols: One pair symbol, such as ``"BTC-USD"``, or an iterable of them.
@@ -367,15 +383,14 @@ class SyncMethods(SyncCore):
             ValueError: A symbol is empty after trimming.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the request with another status, such as 400
-                for a symbol it doesn't list or won't quote, or for more than 100 distinct
-                symbols.
-            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
-                result isn't an object, or names no symbol, one not asked, or one twice;
-                ``status`` is ``None`` unless the answer isn't JSON.
+            RequestRefusedError: Robinhood refused a request with another status, such as 400
+                for a symbol it doesn't list or won't quote.
+            UnexpectedResponseError: An answer isn't JSON or has no ``results`` list, or a
+                result isn't an object, or names no symbol, one its request didn't send, or
+                one twice; ``status`` is ``None`` unless the answer isn't JSON.
             UnreadableFieldError: A result holds a value its model can't read.
-            RequestTimeoutError: No answer came in time.
-            ConnectionFailedError: The request couldn't reach Robinhood.
+            RequestTimeoutError: A request got no answer in time.
+            ConnectionFailedError: A request couldn't reach Robinhood.
         """
         return self._run(_best_bid_ask(self._state, input_symbols))
 
@@ -468,7 +483,9 @@ class AsyncMethods(AsyncCore):
     ) -> list[CryptoApiTradingPair | UnknownSymbol]:
         """Read the trading pairs of the symbols you name, such as ``"BTC-USD"``.
 
-        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol.
+        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol. The
+        symbols go in requests of at most 100, one after another, each with all its pages,
+        and the pairs come back in the order asked.
 
         Args:
             input_symbols: One pair symbol, or an iterable of them.
@@ -487,7 +504,7 @@ class AsyncMethods(AsyncCore):
                 symbol it doesn't list.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host or repeats a page; or a result isn't
-                an object, or names no symbol, one not asked, or one twice.
+                an object, or names no symbol, one its request didn't send, or one twice.
             UnreadableFieldError: A pair holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -526,7 +543,9 @@ class AsyncMethods(AsyncCore):
     ) -> list[CryptoApiBidAsk | UnknownSymbol]:
         """Read the best bid and ask, with Robinhood's spreads, of the pairs you name.
 
-        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol.
+        Each symbol is trimmed, upper-cased and sent once; a single ``str`` is one symbol. The
+        symbols go in requests of at most 100, one after another, and the prices come back in
+        the order asked.
 
         Args:
             input_symbols: One pair symbol, such as ``"BTC-USD"``, or an iterable of them.
@@ -541,15 +560,14 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming.
             CryptoApiKeysMissingError: The client holds no keys.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the request with another status, such as 400
-                for a symbol it doesn't list or won't quote, or for more than 100 distinct
-                symbols.
-            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
-                result isn't an object, or names no symbol, one not asked, or one twice;
-                ``status`` is ``None`` unless the answer isn't JSON.
+            RequestRefusedError: Robinhood refused a request with another status, such as 400
+                for a symbol it doesn't list or won't quote.
+            UnexpectedResponseError: An answer isn't JSON or has no ``results`` list, or a
+                result isn't an object, or names no symbol, one its request didn't send, or
+                one twice; ``status`` is ``None`` unless the answer isn't JSON.
             UnreadableFieldError: A result holds a value its model can't read.
-            RequestTimeoutError: No answer came in time.
-            ConnectionFailedError: The request couldn't reach Robinhood.
+            RequestTimeoutError: A request got no answer in time.
+            ConnectionFailedError: A request couldn't reach Robinhood.
         """
         return await self._run(_best_bid_ask(self._state, input_symbols))
 

@@ -295,6 +295,11 @@ def test_gets_and_the_token_request_pass_disarmed(
 ) -> None:
     setup = final_gate_setup()
     stock_reads(http)
+    http.get(
+        f"{API}/instruments/",
+        query={"symbols": SYMBOL},
+        json={"results": [{"id": INSTRUMENT_ID, "url": INSTRUMENT_URL, "symbol": SYMBOL}]},
+    )
 
     assert len(setup.client.get_instruments_by_symbols(SYMBOL)) == 1
     setup.gate.check(httpx2.Request("POST", TOKEN_URL, json={"grant_type": "refresh_token"}))

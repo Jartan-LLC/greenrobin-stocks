@@ -50,6 +50,28 @@ class SyncMethods(SyncCore):
         page with its ``next`` link; to read the next page, split the link with
         ``urllib.parse.urlsplit`` and pass its path and query.
 
+        It is also the way to the fields only v2 answers, which no typed field holds. Each is named
+        here with the v2 path that answers it, as Robinhood's published reference gives them; none
+        is checked live:
+
+        - On an account of ``/api/v2/crypto/trading/accounts/``: ``account_type``,
+          ``is_api_tradable`` and ``fee_tier_status``, an object of ``fee_ratio``,
+          ``thirty_day_volume``, ``next_fee_tier_ratio`` and ``next_fee_tier_threshold``.
+        - On a pair of ``/api/v2/crypto/trading/trading_pairs/?symbol=BTC-USD``:
+          ``min_order_amount`` and ``is_api_tradable``.
+        - On a result of ``/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD``: ``bid`` and
+          ``ask``.
+        - The fee estimates, on a result of
+          ``/api/v2/crypto/trading/estimated_price/?symbol=BTC-USD&side=ask&quantity=0.1``:
+          ``bid``, ``ask``, ``fee_ratio``, ``est_fee``, ``est_total_cost`` and
+          ``est_total_credit``.
+        - On an order of ``/api/v2/crypto/trading/orders/``, with the account's number as its
+          ``account_number`` query parameter: ``fee_charged`` and ``estimated_fee_remaining``,
+          which the typed order reads, being v2 reads, also carry in ``CryptoApiOrder.raw``; and
+          an order's entered amount and book gain or loss, ``entered_amount`` and
+          ``book_gain_loss``, which the app's crypto orders carry: whether v2's orders carry
+          them is unchecked.
+
         Args:
             path: The official API's path with its query, such as
                 ``"/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD"``. It must start
@@ -226,6 +248,28 @@ class AsyncMethods(AsyncCore):
         retried within the client's limits, each send signed again. A paged answer comes back as one
         page with its ``next`` link; to read the next page, split the link with
         ``urllib.parse.urlsplit`` and pass its path and query.
+
+        It is also the way to the fields only v2 answers, which no typed field holds. Each is named
+        here with the v2 path that answers it, as Robinhood's published reference gives them; none
+        is checked live:
+
+        - On an account of ``/api/v2/crypto/trading/accounts/``: ``account_type``,
+          ``is_api_tradable`` and ``fee_tier_status``, an object of ``fee_ratio``,
+          ``thirty_day_volume``, ``next_fee_tier_ratio`` and ``next_fee_tier_threshold``.
+        - On a pair of ``/api/v2/crypto/trading/trading_pairs/?symbol=BTC-USD``:
+          ``min_order_amount`` and ``is_api_tradable``.
+        - On a result of ``/api/v2/crypto/marketdata/best_bid_ask/?symbol=BTC-USD``: ``bid`` and
+          ``ask``.
+        - The fee estimates, on a result of
+          ``/api/v2/crypto/trading/estimated_price/?symbol=BTC-USD&side=ask&quantity=0.1``:
+          ``bid``, ``ask``, ``fee_ratio``, ``est_fee``, ``est_total_cost`` and
+          ``est_total_credit``.
+        - On an order of ``/api/v2/crypto/trading/orders/``, with the account's number as its
+          ``account_number`` query parameter: ``fee_charged`` and ``estimated_fee_remaining``,
+          which the typed order reads, being v2 reads, also carry in ``CryptoApiOrder.raw``; and
+          an order's entered amount and book gain or loss, ``entered_amount`` and
+          ``book_gain_loss``, which the app's crypto orders carry: whether v2's orders carry
+          them is unchecked.
 
         Args:
             path: The official API's path with its query, such as

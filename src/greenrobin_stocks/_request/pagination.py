@@ -1,14 +1,16 @@
 """Paginated reads: every page's items, or an exception, never a partial list."""
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 import httpx2
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.errors import UnexpectedResponseError
+from greenrobin_stocks._request.hosts import is_robinhood_url, parsed_url
 from greenrobin_stocks._request.redaction import link_origin
-from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST, Signer
+from greenrobin_stocks._request.signing import SignedMode
 from greenrobin_stocks._request.values import JSONValue, QueryParams
 
 
@@ -20,16 +22,18 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     hooked: bool = True,
     headers: Mapping[str, str] | None = None,
     cursor_param: str | None = None,
-    signer: Signer | None = None,
+    signed: SignedMode | None = None,
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``url`` on, following each page's ``next`` as a link or a cursor.
 
-    As a link (the default), ``next`` is followed only to ``https`` on ``robinhood.com`` or
-    one of its subdomains, or to ``SIGNED_PAGE_HOST`` alone for a signed read, and never back
-    to a page already read, whatever the order of its query. As a cursor (``cursor_param``
-    given), each later request goes to ``url`` again with ``params`` and ``cursor_param`` set
-    to the previous page's ``next``. A signed read (``signer`` given) signs each page's
-    request over its own path and query. Raises what ``request`` raises, for any page.
+    As a link (the default), ``next`` is followed only to a URL ``is_robinhood_url`` accepts
+    (``https`` on ``robinhood.com`` or one of its subdomains, on the default port), for a
+    signed read only to one on the mode's host under its path prefix, with no ``.`` or ``..``
+    segment and no userinfo, and never back to a page already read, whatever the order of its
+    query. As a cursor (``cursor_param`` given), each later request goes to ``url`` again with
+    ``params`` and ``cursor_param`` set to the previous page's ``next``. A signed read
+    (``signed`` given) signs each page's request over its own path and query. Raises what
+    ``exchange`` raises, for any page.
 
     Args:
         state: The client's state.
@@ -39,8 +43,8 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
         headers: Each page's request's own headers, as ``request`` takes them.
         cursor_param: The query parameter that sends ``next`` back, for cursor mode; the
             default ``None`` follows ``next`` as a link.
-        signer: Signs each page's request, as ``request`` takes it; ``None``, the default,
-            reads with the client's login.
+        signed: The signed mode of each page's request, as ``exchange`` takes it; ``None``,
+            the default, reads with the client's login.
 
     Returns:
         Every page's ``results`` items, in page order.
@@ -53,9 +57,10 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     """
     items: list[JSONValue] = []
     read: set[httpx2.URL] = set()
-    page_url: str | None = url
-    page_params = params
-    while page_url is not None:
+    first: httpx2.URL | None = None
+    following: _Page | None = None
+    page_url, page_params = url, params
+    while True:
         answer = yield from exchange(
             state,
             "GET",
@@ -65,41 +70,55 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
             data=None,
             hooked=hooked,
             headers=headers,
-            signer=signer,
+            signed=signed,
         )
-        read.add(_page(page_url, page_params))
-        results, after = _read_page(answer, page_url)
+        if first is None:
+            # Parsed once its page is answered: a URL httpx2 can't parse has raised in exchange.
+            first = httpx2.URL(url)
+        page = _Page(url, params, _key(first, params)) if following is None else following
+        read.add(page.key)
+        results, after = _read_page(answer, page.url)
         items.extend(results)
         if cursor_param is None:
             kind = "link"
-            following = _next_link(after, answer, page_url, signed=signer is not None)
-            following_params = None
+            following = _next_link(after, answer, page.url, signed=signed)
         else:
             kind = "cursor"
-            cursor = _next_cursor(after, answer, page_url)
-            following = None if cursor is None else url
-            following_params = None if cursor is None else {**(params or {}), cursor_param: cursor}
-        if following is not None and _page(following, following_params) in read:
+            cursor = _next_cursor(after, answer, page.url)
+            following = None
+            if cursor is not None:
+                cursor_params = {**(params or {}), cursor_param: cursor}
+                following = _Page(url, cursor_params, _key(first, cursor_params))
+        if following is None:
+            return items
+        if following.key in read:
             raise UnexpectedResponseError(
                 method="GET",
-                url=page_url,
+                url=page.url,
                 status=answer.status,
                 body=answer.value,
                 detail=f"next {kind} repeats a page",
             )
-        page_url = following
-        page_params = following_params
-    return items
+        page_url, page_params = following.url, following.params
 
 
-def _page(url: str, params: QueryParams | None) -> httpx2.URL:
+@dataclass(frozen=True)
+class _Page:
+    """A page to read: the URL sent as given, its params, and the page they name (``_key``)."""
+
+    url: str
+    params: QueryParams | None
+    key: httpx2.URL
+
+
+def _key(url: httpx2.URL, params: QueryParams | None) -> httpx2.URL:
     """Return ``url`` with ``params`` merged, its query sorted by name and no fragment.
 
     That is the page a request to ``url`` with ``params`` names: a reordered query or a
     fragment, which is never sent, leaves the page the same. The sort is stable: values given
     under one name keep their order, which may matter.
     """
-    merged = httpx2.URL(url).copy_merge_params(params or {})
+    merged = url.copy_merge_params(params or {})
     return merged.copy_with(
         params=sorted(merged.params.multi_items(), key=lambda item: item[0]), fragment=None
     )
@@ -119,18 +138,26 @@ def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], JSONValue]:
     return results, page.get("next")
 
 
-def _next_link(link: JSONValue, answer: Answer, url: str, *, signed: bool) -> str | None:
-    """Return the ``next`` link to follow, if any, refusing one off Robinhood.
+def _next_link(
+    link: JSONValue, answer: Answer, url: str, *, signed: SignedMode | None
+) -> _Page | None:
+    """Return the page the ``next`` link names, if any, refusing one off Robinhood.
 
-    A signed read's link is refused unless it is on the official API's host.
+    A signed read's link is refused unless it is on the mode's host under its path prefix.
+    The link is parsed once, for the rule, the refusal's origin and the page's key; the page
+    is sent to the link as given.
     """
     if link is None or link == "":
         return None
-    allowed = _is_signed_page_host if signed else is_robinhood_link
-    if isinstance(link, str) and allowed(link):
-        return link
+    parsed = parsed_url(link) if isinstance(link, str) else None
+    if (
+        isinstance(link, str)
+        and parsed is not None
+        and (is_robinhood_url(parsed) if signed is None else _is_signed_page(parsed, signed))
+    ):
+        return _Page(link, None, _key(parsed, None))
     raise UnexpectedResponseError(
-        method="GET", url=url, status=answer.status, body=answer.value, detail=_refusal(link)
+        method="GET", url=url, status=answer.status, body=answer.value, detail=_refusal(parsed)
     )
 
 
@@ -143,64 +170,23 @@ def _next_cursor(cursor: JSONValue, answer: Answer, url: str) -> str | None:
     )
 
 
-def parsed_url(value: str) -> httpx2.URL | None:
-    """Parse ``value`` as httpx2 does, for ``is_robinhood_url`` to check.
-
-    Args:
-        value: The URL as a string.
-
-    Returns:
-        The parsed URL, or ``None`` when httpx2 can't parse it.
-    """
-    try:
-        return httpx2.URL(value)
-    except httpx2.InvalidURL:
-        return None
-
-
-def is_robinhood_url(url: httpx2.URL) -> bool:
-    """Say whether ``url`` is ``https`` on ``robinhood.com`` or one of its subdomains.
-
-    The one rule for where the session's ``Authorization`` header may go: the ``next``
-    links followed here and the URLs areas take from a caller are both checked by it.
-
-    Args:
-        url: The URL, as httpx2 parses it.
-
-    Returns:
-        Whether the URL may be sent the session's headers.
-    """
-    return url.scheme == "https" and (
-        url.host == "robinhood.com" or url.host.endswith(".robinhood.com")
-    )
-
-
-def is_robinhood_link(link: str) -> bool:
-    """Say whether ``link``, parsed as httpx2 parses it, is a URL ``is_robinhood_url`` accepts.
-
-    Args:
-        link: The URL as a string.
-
-    Returns:
-        Whether httpx2 can parse it and it may be sent the session's headers.
-    """
-    parsed = parsed_url(link)
-    return parsed is not None and is_robinhood_url(parsed)
-
-
-def _is_signed_page_host(link: str) -> bool:
-    parsed = parsed_url(link)
+def _is_signed_page(parsed: httpx2.URL, signed: SignedMode) -> bool:
     return (
-        parsed is not None
-        and parsed.scheme == "https"
-        and parsed.host == SIGNED_PAGE_HOST
-        and parsed.port is None
+        is_robinhood_url(parsed)
+        and parsed.host == signed.host
+        # httpx2 removes literal dot segments; one left was percent-encoded, which a server
+        # may still resolve out of the prefix.
+        and parsed.path.startswith(signed.path_prefix)
+        and not {".", ".."} & set(parsed.path.split("/"))
         # httpx2 turns a URL's userinfo into an Authorization header when auth is off.
         and not parsed.userinfo
     )
 
 
-def _refusal(link: JSONValue) -> str:
-    parsed = parsed_url(link) if isinstance(link, str) else None
+def _refusal(parsed: httpx2.URL | None) -> str:
     origin = None if parsed is None else link_origin(parsed)
-    return "next link refused" if origin is None else f"next link to {origin} refused"
+    if origin is None:
+        return "next link refused"
+    # A port link is named with its port, so it doesn't read as the plain host refused.
+    port = "" if parsed is None or parsed.port is None else f":{parsed.port}"
+    return f"next link to {origin}{port} refused"

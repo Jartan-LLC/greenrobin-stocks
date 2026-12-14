@@ -24,10 +24,11 @@ The tick rule needs the instrument record, so it runs after that read
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, Literal, TypeVar
+from typing import Final, Literal
 
 from greenrobin_stocks._market_data import normalize_symbol
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._orders import choices
 from greenrobin_stocks._stock_orders._placement.increments import (
     BELOW_ONE_PLACES,
     QUANTITY_PLACES,
@@ -49,7 +50,8 @@ TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd")
 SESSIONS: Final[tuple[Session, ...]] = ("regular_hours", "extended_hours", "all_day_hours")
 TRAIL_TYPES: Final[tuple[TrailType, ...]] = ("amount", "percentage")
 
-_Choice = TypeVar("_Choice", bound=str)
+check_choice = choices.check_choice
+"""The choice check every order area shares, bound here as one of this stage's names."""
 
 _KIND_WORDS: Final[dict[OrderKind, str]] = {
     "market": "market",
@@ -123,32 +125,6 @@ def check_positive(value: object, name: str) -> Decimal:
         msg = f"{name} must be greater than zero, not {plain_decimal(number)}"
         raise ValueError(msg)
     return number
-
-
-def check_choice(value: object, name: str, accepted: tuple[_Choice, ...]) -> _Choice:
-    """Check that a choice is exactly one of the accepted values.
-
-    Case and spacing are not normalized.
-
-    Args:
-        value: The caller's value.
-        name: The argument's name, shown in the message.
-        accepted: The accepted values, in the order the message lists them.
-
-    Returns:
-        The member of ``accepted`` equal to ``value``.
-
-    Raises:
-        ValueError: ``value`` isn't a ``str`` equal to one of ``accepted``.
-    """
-    if isinstance(value, str):
-        for member in accepted:
-            # The base comparison, so a subclass's own equality can't pass a choice.
-            if str.__eq__(value, member):
-                return member
-    listed = ", ".join(repr(member) for member in accepted)
-    msg = f"{name} must be one of {listed}, not {value!r}"
-    raise ValueError(msg)
 
 
 def check_quantity(value: Decimal, name: str, *, kind: OrderKind, market_hours: Session) -> None:

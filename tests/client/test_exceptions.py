@@ -82,7 +82,7 @@ class SampleOffBaseError(Exception):
 def test_every_exception_class_of_the_package_derives_from_the_base():
     modules = package_modules()
 
-    assert "greenrobin_stocks._core.client" in {module.__name__ for module in modules}
+    assert "greenrobin_stocks._core.errors" in {module.__name__ for module in modules}
     assert_on_base(modules)
 
 

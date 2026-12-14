@@ -20,12 +20,13 @@ Decimal('2')
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final, Literal, TypeVar
+from typing import Final, Literal
 
 from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._models.time_input import check_day, day_text
 from greenrobin_stocks._option_orders._placement.ticks import places
+from greenrobin_stocks._orders import choices
 
 Side = Literal["buy", "sell"]
 """Which way a leg trades."""
@@ -48,6 +49,9 @@ OPTION_TYPES: Final[tuple[str, ...]] = ("call", "put")
 TIMES_IN_FORCE: Final[tuple[str, ...]] = ("gtc", "gfd", "ioc", "opg")
 """The accepted ``time_in_force`` values."""
 
+check_choice = choices.check_choice
+"""The choice check every order area shares, bound here as one of this stage's names."""
+
 _CENT_PLACES: Final = 2
 # Per kind: whether a limit price and a stop price are given, and the refusal's words.
 _PRICES_PER_KIND: Final[dict[OrderKind, tuple[tuple[bool, bool], str]]] = {
@@ -55,8 +59,6 @@ _PRICES_PER_KIND: Final[dict[OrderKind, tuple[tuple[bool, bool], str]]] = {
     "stop_limit": ((True, True), "a limit price and a stop price"),
     "market": ((False, False), "no price"),
 }
-
-_C = TypeVar("_C", bound=str)
 
 
 def check_whole_quantity(value: object, name: str) -> Decimal:
@@ -105,32 +107,6 @@ def check_price(value: object, name: str) -> Decimal:
         )
         raise ValueError(msg)
     return number
-
-
-def check_choice(value: object, name: str, accepted: tuple[_C, ...]) -> _C:
-    """Check a choice: exactly one of the accepted values.
-
-    Args:
-        value: The caller's value.
-        name: The caller's label for it, shown verbatim.
-        accepted: The accepted values.
-
-    Returns:
-        The member of ``accepted`` equal to ``value``.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` isn't exactly one of ``accepted``; the message lists them.
-    """
-    if not isinstance(value, str):
-        msg = f"{name} must be a str, not {type(value).__name__}"
-        raise TypeError(msg)
-    for member in accepted:
-        if member == value:
-            return member
-    listed = ", ".join(repr(member) for member in accepted)
-    msg = f"{name} must be one of {listed}, not {value!r}"
-    raise ValueError(msg)
 
 
 def check_direction_for_side(direction: str, side: Side, name: str) -> None:

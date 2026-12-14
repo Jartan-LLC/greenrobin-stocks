@@ -54,6 +54,12 @@ from tests.crypto.support import (
 from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
+# The outcome an unreadable reply's message ends with: PLACED_NOTE's clause.
+PLACED_OUTCOME = (
+    "the order may have been placed, so read the open orders and the recent order history "
+    "before placing it again"
+)
+
 pytestmark = pytest.mark.unit
 
 
@@ -235,8 +241,9 @@ def test_an_unreadable_reply_to_the_post_is_a_request_failure(  # noqa: PLR0913,
 
     error = caught.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
-    assert str(error).endswith(
-        f"the order may have been placed, but its reply can't be read: {field}"
+    assert str(error) == (
+        f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
+        f"({field}); {PLACED_OUTCOME}"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
@@ -269,8 +276,9 @@ def test_a_reply_to_the_post_with_no_order_id_is_a_request_failure(
 
     error = caught.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
-    assert str(error).endswith(
-        "the order may have been placed, but its reply can't be read: it has no order id"
+    assert str(error) == (
+        f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
+        f"(it has no id); {PLACED_OUTCOME}"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)

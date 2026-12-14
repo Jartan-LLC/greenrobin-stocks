@@ -286,8 +286,8 @@ def test_a_create_reply_with_no_transfer_id_says_the_transfer_may_have_been_made
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", CREATE_URL, 200, reply)
     assert str(error) == (
-        f"Unexpected answer: POST {CREATE_URL}, status 200: the reply has no transfer id; "
-        f"{MAY_HAVE}"
+        f"Unexpected answer: POST {CREATE_URL}, status 200: the reply can't be read as an "
+        f"InternalTransfer (it has no id); {MAY_HAVE}"
     )
     assert error.__cause__ is None
     assert requests_sent(http) == ALL_FIVE

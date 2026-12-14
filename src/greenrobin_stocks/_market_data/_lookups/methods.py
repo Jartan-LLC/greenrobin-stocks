@@ -30,10 +30,13 @@ class SyncMethods(SyncCore):
     def get_instruments_by_symbols(
         self, input_symbols: Symbols
     ) -> list[StockInstrument | UnknownSymbol]:
-        """Read the instrument of each symbol, with one request per distinct symbol.
+        """Read the instrument of each symbol, with ``?symbols=`` requests of at most 2 symbols.
 
-        Each symbol is trimmed and upper-cased, and asked once. Nothing is remembered:
-        every call asks Robinhood.
+        Each symbol is trimmed and upper-cased, and sent once. The symbols go out in
+        ``instruments/?symbols=`` requests of at most 2 symbols each, one after another, and
+        none follows a request that fails. That number is raised once a live check measures
+        how many symbols Robinhood answers in full. Nothing is remembered: every call asks
+        Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -45,9 +48,11 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
-            UnexpectedResponseError: An answer has no ``results`` list, more than one
-                instrument for a symbol, or a result that isn't an object.
-            RequestFailedError: A request failed.
+            UnexpectedResponseError: An answer isn't an object or has no ``results`` list,
+                has a ``next`` link, holds more items than its request's symbols, an item
+                that isn't an object, or one naming a symbol its request didn't send or one
+                already named; its ``body`` is that answer.
+            RequestFailedError: Any other request failure, a 400 with another body included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(instruments_by_symbols(self._state, input_symbols))
@@ -316,10 +321,13 @@ class AsyncMethods(AsyncCore):
     async def get_instruments_by_symbols(
         self, input_symbols: Symbols
     ) -> list[StockInstrument | UnknownSymbol]:
-        """Read the instrument of each symbol, with one request per distinct symbol.
+        """Read the instrument of each symbol, with ``?symbols=`` requests of at most 2 symbols.
 
-        Each symbol is trimmed and upper-cased, and asked once. Nothing is remembered:
-        every call asks Robinhood.
+        Each symbol is trimmed and upper-cased, and sent once. The symbols go out in
+        ``instruments/?symbols=`` requests of at most 2 symbols each, one after another, and
+        none follows a request that fails. That number is raised once a live check measures
+        how many symbols Robinhood answers in full. Nothing is remembered: every call asks
+        Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -331,9 +339,11 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``.
             ValueError: A symbol is empty after trimming or holds a comma.
-            UnexpectedResponseError: An answer has no ``results`` list, more than one
-                instrument for a symbol, or a result that isn't an object.
-            RequestFailedError: A request failed.
+            UnexpectedResponseError: An answer isn't an object or has no ``results`` list,
+                has a ``next`` link, holds more items than its request's symbols, an item
+                that isn't an object, or one naming a symbol its request didn't send or one
+                already named; its ``body`` is that answer.
+            RequestFailedError: Any other request failure, a 400 with another body included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(instruments_by_symbols(self._state, input_symbols))

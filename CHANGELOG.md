@@ -214,6 +214,11 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - `SECURITY.md` states a first response to a private report within 7 days, and which versions
   get security fixes.
 - `pyproject.toml` pins the build backend and every package it installs to an exact version.
+- A paged read of the official Crypto Trading API follows a `next` link only under
+  `https://trading.robinhood.com/api/`; any other `next` link raises `UnexpectedResponseError`,
+  as a refused `next` link of any paged read does, and nothing is sent to it.
+- `max_retries` takes 0 to 10 retries; a larger value raises `ValueError` when the client is
+  built. The total wait already bounded the retries; this bounds their number too.
 
 ### Changed
 
@@ -524,6 +529,11 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `password`, and so are `expiration_date`, `strike` and `option_type` of the single-leg option
   order methods, `trail_type` of the trailing stops and `spread` of the spread methods. A
   positional call raises `TypeError`: pass these by name.
+- Breaking: a choice argument of an order method (`side`, `time_in_force`, `market_hours`,
+  `trail_type`, `amount_in` and the like) that isn't a `str`, `None` included, raises `TypeError`
+  in every order area, the stock orders and `order_crypto` included; a `str` the method doesn't
+  take raises `ValueError` listing the values it takes. A choice is matched by its text: a `str`
+  subclass's own equality isn't used.
 - Nothing is cached between calls: instrument, quote and crypto pair lookups ask Robinhood each
   time.
 - Every request carries the User-Agent `greenrobin-stocks/<version>`, and a Content-Type only
@@ -546,6 +556,42 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - `UnreadableFieldError` means only that Robinhood sent a value the library can't read. A bug
   in the library's own reading of a value raises the exception it hit, such as
   `AttributeError` or `KeyError`, unchanged.
+- `get_instruments_by_symbols` sends its symbols in `instruments/?symbols=` requests of at most
+  2 symbols, one after another, instead of one `instruments/?symbol=` request per symbol; its
+  results are unchanged. The batch size is raised once Robinhood's limit is measured.
+- A 307 or 308 redirect that would carry a POST, PATCH or DELETE body to a URL other than an
+  `https` Robinhood host raises `RequestRefusedError` with the redirect's status, and nothing is
+  sent to that URL. Every other redirect is followed as before.
+- `get_crypto_api_best_bid_ask` and `get_crypto_api_trading_pairs_by_symbols` send their symbols
+  in requests of at most 100, one after another, instead of all in one request (Robinhood refuses
+  a best bid/ask request for more than 100); the results still come back in the order asked, one
+  entry per symbol.
+- A malformed order id raises the same two messages in tax lots, stock orders, option orders,
+  app crypto orders and the official Crypto Trading API's order calls: `TypeError` "order_id
+  must be a string" and `ValueError` "order_id must be one or more ASCII letters, digits or
+  '-'". Neither holds the id. Futures orders keep their own order-id messages.
+- A Robinhood URL naming a port other than https's default (`:443`, or none) is refused wherever
+  a Robinhood URL is required, as a URL off Robinhood is, so nothing is sent to it: a paged
+  read's `next` link to one raises `UnexpectedResponseError`.
+- A success reply to a stock, option or crypto order's POST, a cancel's, a bank transfer's, an
+  unlink's or an internal transfer's that can't be read as its record raises
+  `UnexpectedResponseError` with one message form in every area: `the reply can't be read as
+  <record> (<reason>); <what may have happened>`. Its `body` is the reply as received, `None`
+  for a reply with no body (stock and option orders gave `""`). The official Crypto Trading
+  API's order placement uses the same form before its "; the order may have been placed". An
+  unreadable cancel reply now also says to read the order back before cancelling it again.
+- `cancel_option_order`'s `RequestFailedError` for a POST Robinhood may have acted on (a 5xx, a
+  timeout, a connection dropped after sending, a 408 or a 409) carries a note that the cancel may
+  have been accepted, so read the order back before cancelling it again, as an order placement's
+  failure carries its own. A refusal, or a failure before the POST was sent, carries none.
+- A bank deposit, bank withdrawal or internal transfer whose success reply names an account other
+  than the one asked for raises `UnexpectedResponseError`, saying in its message that the
+  transfer may have been made, so money that moved through an unexpected account can't go
+  unnoticed. A deposit or withdrawal compares the reply's `account_id` and the number in its
+  `account` URL with the default account's number; an internal transfer compares the `id` of the
+  reply's `source` and `sink` with the transfer accounts it sent. Letter case is ignored, and a
+  value that isn't a string counts as another account; a reply naming no account returns as
+  before. The message names no account.
 
 ### Removed
 

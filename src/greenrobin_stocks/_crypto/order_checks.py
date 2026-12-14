@@ -22,6 +22,7 @@ from greenrobin_stocks._crypto.order_errors import (
 )
 from greenrobin_stocks._crypto.reads import checked_symbol
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._orders.choices import check_choice
 
 Side: TypeAlias = Literal["buy", "sell"]
 AmountKind: TypeAlias = Literal["quantity", "price"]
@@ -98,9 +99,10 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
 
     Raises:
         TypeError: A number ``check_number`` refuses by type, ``None`` for a required limit
-            price included; a ``symbol`` or ``time_in_force`` that isn't a ``str``.
+            price included; a ``side``, ``amount_in``, ``symbol`` or ``time_in_force`` that
+            isn't a ``str``.
         ValueError: A malformed or non-finite number, a number zero or below, a ``side``
-            or ``amount_in`` outside its values, a ``symbol`` empty once trimmed, or a
+            or ``amount_in`` ``str`` outside its values, a ``symbol`` empty once trimmed, or a
             ``time_in_force`` other than ``"gtc"``.
     """
     checked_amount = check_number(amount, amount_name)
@@ -110,12 +112,8 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     _check_positive(amount_name, checked_amount)
     if checked_limit is not None:
         _check_positive("limit_price", checked_limit)
-    if side not in SIDES:
-        msg = f"side must be 'buy' or 'sell'; got {side!r}"
-        raise ValueError(msg)
-    if amount_in not in AMOUNT_KINDS:
-        msg = f"amount_in must be 'quantity' or 'price'; got {amount_in!r}"
-        raise ValueError(msg)
+    checked_side = check_choice(side, "side", SIDES)
+    checked_amount_in = check_choice(amount_in, "amount_in", AMOUNT_KINDS)
     checked_symbol(symbol)
     if not isinstance(time_in_force, str):
         msg = f"time_in_force must be a str, not {type(time_in_force).__name__}"
@@ -129,8 +127,8 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     return CheckedOrder(
         # checked_symbol refused anything but a str.
         symbol=str(symbol),
-        side=side,
-        amount_in=amount_in,
+        side=checked_side,
+        amount_in=checked_amount_in,
         amount=checked_amount,
         amount_name=amount_name,
         limit_price=checked_limit,

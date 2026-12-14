@@ -3,11 +3,11 @@
 A single-leg placement sends, in this order, the lookup's reads, the account read and one POST, and
 nothing else. A price off the found option's tick stops it after the lookup, with no account read
 and no POST. Any exception raised after the POST may follow an order Robinhood accepted; the order
-methods' docstrings and ``_PLACED_OUTCOME`` say what a caller does then. The send step posts with
-``post_noting_outcome``, so a failure of the POST that ``noting_outcome`` notes carries
-``_PLACED_OUTCOME`` as its note. It reads the reply with history's ``order_of_reply``, which raises
-a reply that holds no order with an id as ``UnexpectedResponseError``, a ``RequestFailedError``, so
-that advice applies to it too.
+methods' docstrings and ``_request.entries``' ``PLACED_OUTCOME`` say what a caller does then. The
+send step posts with ``post_noting_outcome``, so a failure of the POST that ``noting_outcome``
+notes carries ``PLACED_OUTCOME`` as its note. It reads the reply with history's ``order_of_reply``,
+which raises a reply that holds no order with an id as ``UnexpectedResponseError``, a
+``RequestFailedError``, so that advice applies to it too.
 """
 
 from typing import cast
@@ -32,14 +32,7 @@ from greenrobin_stocks._options import (
     option_for_order_by_id,
 )
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
-from greenrobin_stocks._request.entries import post_noting_outcome
-
-# A copy of the stock pipeline's _PLACED_OUTCOME, whose comment gives the reason; a change
-# to the text belongs in both.
-_PLACED_OUTCOME = (
-    "the order may have been placed, so read the open orders and the recent order history "
-    "before placing it again"
-)
+from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
 
 
 def find_option(
@@ -93,13 +86,13 @@ def send_option_order(
             order, and ``body`` holds the reply. It is a ``RequestFailedError``, as every
             ``UnexpectedResponseError`` is.
         RequestFailedError: The POST failed; only a 401 resends it. A failure that
-            ``noting_outcome`` notes carries ``_PLACED_OUTCOME`` as its note.
+            ``noting_outcome`` notes carries ``PLACED_OUTCOME`` as its note.
     """
     params = None if account_number is None else {"account_numbers": account_number}
     answer = yield from post_noting_outcome(
-        state, OPTION_ORDERS_URL, params=params, json=body, outcome=_PLACED_OUTCOME
+        state, OPTION_ORDERS_URL, params=params, json=body, outcome=PLACED_OUTCOME
     )
-    return order_of_reply(answer, url=OPTION_ORDERS_URL, outcome=_PLACED_OUTCOME)
+    return order_of_reply(answer, url=OPTION_ORDERS_URL, outcome=PLACED_OUTCOME)
 
 
 def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionOrder]:

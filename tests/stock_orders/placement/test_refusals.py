@@ -138,7 +138,7 @@ def test_zero_or_a_negative_number_raises_giving_the_value(  # noqa: PLR0913, PL
 # Choices
 
 
-@pytest.mark.parametrize(("name", "value"), cases("side", ["BUY", " buy", "short", None, 1]))
+@pytest.mark.parametrize(("name", "value"), cases("side", ["BUY", " buy", "short"]))
 def test_a_side_outside_buy_and_sell_is_refused_listing_them(
     client: Client, http: HttpMock, name: str, value: object
 ):
@@ -149,7 +149,7 @@ def test_a_side_outside_buy_and_sell_is_refused_listing_them(
     assert str(raised.value) == expected
 
 
-@pytest.mark.parametrize(("name", "value"), cases("time_in_force", ["GTC", "day", None, "ioc"]))
+@pytest.mark.parametrize(("name", "value"), cases("time_in_force", ["GTC", "day", "ioc"]))
 def test_a_time_in_force_outside_gtc_and_gfd_is_refused_listing_them(
     client: Client, http: HttpMock, name: str, value: object
 ):
@@ -158,7 +158,7 @@ def test_a_time_in_force_outside_gtc_and_gfd_is_refused_listing_them(
     assert str(raised.value) == f"time_in_force must be one of 'gtc', 'gfd', not {value!r}"
 
 
-@pytest.mark.parametrize(("name", "value"), cases("trail_type", ["percent", "Amount", None]))
+@pytest.mark.parametrize(("name", "value"), cases("trail_type", ["percent", "Amount"]))
 def test_a_trail_type_outside_its_values_is_refused_listing_them(
     client: Client, http: HttpMock, name: str, value: object
 ):
@@ -167,7 +167,7 @@ def test_a_trail_type_outside_its_values_is_refused_listing_them(
     assert str(raised.value) == f"trail_type must be one of 'amount', 'percentage', not {value!r}"
 
 
-@pytest.mark.parametrize(("name", "value"), cases("market_hours", ["extended", "24h", True]))
+@pytest.mark.parametrize(("name", "value"), cases("market_hours", ["extended", "24h"]))
 def test_a_market_hours_outside_the_three_sessions_is_refused_listing_them(
     client: Client, http: HttpMock, name: str, value: object
 ):
@@ -177,6 +177,27 @@ def test_a_market_hours_outside_the_three_sessions_is_refused_listing_them(
         "market_hours must be one of 'regular_hours', 'extended_hours', 'all_day_hours', "
         f"not {value!r}"
     )
+
+
+@pytest.mark.parametrize(
+    ("name", "argument", "value"),
+    [
+        pytest.param(name, argument, value, id=f"{name}-{argument}-{value!r}")
+        for argument, values in (
+            ("side", [None, 1]),
+            ("time_in_force", [None, 7]),
+            ("trail_type", [None]),
+            ("market_hours", [True]),
+        )
+        for name, value in (param.values for param in cases(argument, values))
+    ],
+)
+def test_a_choice_that_isnt_a_str_raises_type_error_naming_its_type(
+    client: Client, http: HttpMock, name: str, argument: str, value: object
+):
+    raised = refuse(client, http, name, TypeError, f"^{argument}", **{argument: value})
+
+    assert str(raised.value) == f"{argument} must be a str, not {type(value).__name__}"
 
 
 # Whole shares

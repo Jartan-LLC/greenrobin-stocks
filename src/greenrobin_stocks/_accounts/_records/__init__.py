@@ -8,9 +8,9 @@ summary and the tax lots, and their models. It reads symbols through the stock l
 which imports this package.
 
 It also binds, package-private, the routines and helpers ``_holdings`` builds holdings
-with; ``_holdings`` imports them from here. It also binds ``check_order_id``, the order-id
-check of the tax-lot reads, which the slot re-imports for other slots. Only the classes in
-``__all__`` are exported from the package.
+with; ``_holdings`` imports them from here. It also binds ``check_order_id``, the order
+areas' shared order-id check (``_orders.ids``), which the tax-lot reads use and the slot
+re-imports for other slots. Only the classes in ``__all__`` are exported from the package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401

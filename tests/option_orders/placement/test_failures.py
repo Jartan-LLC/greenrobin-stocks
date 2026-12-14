@@ -226,11 +226,12 @@ def order_without_id() -> dict[str, Any]:
 
 
 NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
-NO_ID = "it has no order id"
-# Each: the reply as served, the body the error carries ("" for no body), and the reason
+NO_ID = "it has no id"
+NO_BODY = "it has no body"
+# Each: the reply as served, the body the error carries (None for no body), and the reason
 # its message gives.
 UNREADABLE_REPLIES = [
-    pytest.param({"body": b""}, "", NOT_AN_OBJECT, id="no-body"),
+    pytest.param({"body": b""}, None, NO_BODY, id="no-body"),
     pytest.param({"json": []}, [], NOT_AN_OBJECT, id="list"),
     pytest.param({"json": "an order"}, "an order", NOT_AN_OBJECT, id="string"),
     pytest.param(
@@ -261,8 +262,11 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_after_one_post
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, body)
-    assert str(error).endswith(f"the reply can't be read as an order ({reason}); {PLACED_OUTCOME}")
-    if reason != NO_ID:
+    assert str(error) == (
+        f"Unexpected answer: POST {ORDERS_URL}, status 201: the reply can't be read as an order "
+        f"({reason}); {PLACED_OUTCOME}"
+    )
+    if reason not in {NO_ID, NO_BODY}:
         assert type(error.__cause__) is UnreadableFieldError
     one_post(http, name)
 

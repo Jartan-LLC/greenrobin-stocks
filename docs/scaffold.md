@@ -101,6 +101,14 @@ credential:
 - Runs go one at a time, in push order: a tag's run waits until the previous tag's run
   finishes.
 
+The sdist ships these `docs/` files, which its own test suite reads:
+
+- `docs/api-convention.md`
+
+`pyproject.toml`'s `[tool.hatch.build.targets.sdist]` `include` names the same files, and
+`tests/ci/test_sdist_docs.py` fails when a file that suite reads is missing from either. A
+change that makes the suite read another `docs/` file adds it to both.
+
 ## Syncing template updates
 
 `.scaffold-sync` holds the newest scaffold commit this repository has ported or skipped.

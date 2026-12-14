@@ -407,10 +407,10 @@ def test_a_clients_unmocked_request_is_listed_and_fails_naming_it(build: Build, 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
 def test_the_request_hook_records_timeout_as_given(cls: type[Client | AsyncClient]):
-    def timeout_of(client: Client | AsyncClient) -> float:
+    def timeout_of(client: Client | AsyncClient) -> float | None:
         return client._state.get(RequestSettings).timeout
 
-    assert timeout_of(cls()) is OMITTED
+    assert timeout_of(cls()) is None
     assert timeout_of(cls(timeout=5)) == 5
 
 

@@ -22,10 +22,10 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
-from greenrobin_stocks._crypto.placement import PLACED_OUTCOME, order_of_reply
+from greenrobin_stocks._crypto.placement import order_of_reply
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import JSONValue
-from greenrobin_stocks._request.entries import Answer
+from greenrobin_stocks._request.entries import PLACED_OUTCOME, Answer
 from tests.integration.final_gate.output import (
     DECLINED,
     FILLED,
@@ -451,14 +451,14 @@ PLANTED_PRICE = "PLANTED-9.87"
         ),
         pytest.param(
             crypto_reply_error({"id": "0a0000ff-0000-4000-8000-0000000000ff", "price": []}),
-            "UnexpectedResponseError, status 201, the order may have been placed, but its reply "
-            "can't be read: CryptoOrder.price: expected a decimal number",
+            "UnexpectedResponseError, status 201, the reply can't be read as an order "
+            f"(CryptoOrder.price: expected a decimal number); {PLACED_OUTCOME}",
             id="b-a-field-unreadable",
         ),
         pytest.param(
             crypto_reply_error({"state": "unconfirmed"}),
-            "UnexpectedResponseError, status 201, the order may have been placed, but its reply "
-            "can't be read: it has no order id",
+            f"UnexpectedResponseError, status 201, the reply can't be read as an order "
+            f"(it has no id); {PLACED_OUTCOME}",
             id="c-no-order-id",
         ),
         pytest.param(

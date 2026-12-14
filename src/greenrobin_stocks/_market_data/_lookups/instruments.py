@@ -17,11 +17,14 @@ from greenrobin_stocks._market_data._lookups.urls import INSTRUMENTS
 from greenrobin_stocks._market_data._shared import (
     Matching,
     NotFound,
+    SymbolsEndpoint,
     UnknownSymbol,
     UnknownSymbolError,
     assemble,
     normalize_symbol,
     normalize_symbols,
+    read_by_symbols,
+    record_symbol,
 )
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
@@ -34,6 +37,12 @@ from greenrobin_stocks._request import (
 # The most ids one ``instruments/?ids=`` request carries. Robinhood caps the count, not the
 # URL's length: measured 2026-11-22, 75 accepted, 81 refused (400), a URL of only 3.2 KB.
 INSTRUMENTS_BATCH = 75
+
+# The most symbols one ``instruments/?symbols=`` request carries: the largest list seen
+# answered in full (``?symbols=AAPL,MSFT``, 2026-11-23 and 2026-12-01: exactly the two asked,
+# no ``next``). A larger list is unproven, and one cut short by an unknown cap would read as
+# unknown symbols. Raised once the live check B-7 measures the cap.
+INSTRUMENT_SYMBOLS_BATCH = 2
 
 
 def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrument | None]:
@@ -58,7 +67,7 @@ def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrum
     return build(StockInstrument, record)
 
 
-def _build_instrument(_instrument_id: str, item: Mapping[str, Any]) -> StockInstrument:
+def _build_instrument(_sent: str, item: Mapping[str, Any]) -> StockInstrument:
     return build(StockInstrument, item)
 
 
@@ -68,6 +77,15 @@ def _read_id(value: object) -> str | None:
 
 
 _BY_ID = Matching(field="id", read=_read_id, build=_build_instrument, missing=NotFound)
+# Robinhood may leave an unknown symbol out of a ``?symbols=`` answer as well as answer it
+# ``null``; either reads as unknown.
+_BY_SYMBOL = Matching(
+    field="symbol",
+    read=record_symbol,
+    build=_build_instrument,
+    missing=UnknownSymbol,
+    omitted_is_missing=True,
+)
 
 
 def _name(instrument: StockInstrument, subject: str) -> str:
@@ -168,12 +186,10 @@ def instruments_for_ids(
 def instruments_by_symbols(
     state: ClientState, input_symbols: object
 ) -> Routine[list[StockInstrument | UnknownSymbol]]:
-    """``get_instruments_by_symbols``: one request per distinct symbol, unknowns marked."""
-    entries: list[StockInstrument | UnknownSymbol] = []
-    for symbol in normalize_symbols(input_symbols):
-        instrument = yield from _instrument_or_none(state, symbol)
-        entries.append(UnknownSymbol(symbol) if instrument is None else instrument)
-    return entries
+    """``get_instruments_by_symbols``: ``?symbols=`` batches of ``INSTRUMENT_SYMBOLS_BATCH``."""
+    symbols = normalize_symbols(input_symbols)
+    endpoint = SymbolsEndpoint(INSTRUMENTS, INSTRUMENT_SYMBOLS_BATCH)
+    return (yield from read_by_symbols(state, endpoint, symbols, _BY_SYMBOL))
 
 
 def instrument_by_url(state: ClientState, url: str) -> Routine[StockInstrument]:
