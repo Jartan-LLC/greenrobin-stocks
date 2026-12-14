@@ -15,12 +15,12 @@ from typing import Any
 import pytest
 
 from tests.conftest import HttpMock
+from tests.market_data.lookups.fixtures import QUOTES, Request
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 API = "https://api.robinhood.com"
 INSTRUMENTS = f"{API}/instruments/"
-QUOTES = f"{API}/quotes/"
 FUNDAMENTALS = f"{API}/fundamentals/"
 HISTORICALS = f"{API}/quotes/historicals/"
 EARNINGS = f"{API}/marketdata/earnings/"
@@ -35,8 +35,6 @@ IDS = {"AAPL": AAPL_ID, "MSFT": MSFT_ID, "TSLA": TSLA_ID}
 URLS = {"AAPL": AAPL_URL, "MSFT": MSFT_URL, "TSLA": TSLA_URL}
 
 EMPTY_PAGE: dict[str, Any] = {"next": None, "previous": None, "results": []}
-
-Request = tuple[str, str, dict[str, str]]
 
 
 def load(name: str, n: int = 1) -> Any:
@@ -109,28 +107,8 @@ def answer_instrument(http: HttpMock, symbol: str = "AAPL", **reply: Any) -> Non
     http.get(INSTRUMENTS, query={"symbol": symbol}, **reply)
 
 
-def answer_quotes(http: HttpMock, symbols: str, **reply: Any) -> None:
-    http.get(QUOTES, query={"symbols": symbols}, **reply)
-
-
-def sent(http: HttpMock) -> list[Request]:
-    """Each request as (method, URL without its query, query parameters)."""
-    return [
-        (
-            call.request.method,
-            str(call.request.url.copy_with(query=None)),
-            dict(call.request.url.params),
-        )
-        for call in http.calls
-    ]
-
-
 def lookup_request(symbol: str = "AAPL") -> Request:
     return ("GET", INSTRUMENTS, {"symbol": symbol})
-
-
-def quotes_request(symbols: str) -> Request:
-    return ("GET", QUOTES, {"symbols": symbols})
 
 
 def fundamentals_request(symbols: str) -> Request:

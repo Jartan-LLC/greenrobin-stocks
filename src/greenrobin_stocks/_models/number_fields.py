@@ -4,14 +4,16 @@ A number reads every digit Robinhood wrote, whatever the caller's decimal contex
 conversion here rounds, traps or signals under it, and a value that isn't finite is refused.
 
 A response string must use ASCII digits, with no whitespace or underscores, since anything
-else means the response isn't what the library expects. A response float is read, since
-JSON numbers arrive as floats. Numbers a caller sends follow their own rule, in
-:mod:`greenrobin_stocks._models.numeric_input`.
+else means the response isn't what the library expects. A response float is read: inside a
+client call, a float the answer decode paired with its exact twin reads as that twin, every
+digit as written; any other float reads by its shortest repr. Numbers a caller sends follow
+their own rule, in :mod:`greenrobin_stocks._models.numeric_input`.
 """
 
 import re
 from decimal import Context, Decimal, InvalidOperation, localcontext
 
+from greenrobin_stocks._core.decode_scope import twin_of
 from greenrobin_stocks._models.model import FieldKind, kind_field
 
 # ASCII digits only: Decimal alone also reads "1_000", " 5 " and non-ASCII digits.
@@ -38,8 +40,12 @@ def _read_number(value: object) -> Decimal:
     elif isinstance(value, int):
         number = Decimal(value)
     elif isinstance(value, float):
+        # A float the answer decode paired reads as its exact twin. Ceiling: a float a routine
+        # computes before build is unpaired and reads by its shortest repr, today's precision;
+        # a field found reading one moves that routine to pass the decoded leaf.
+        twin = twin_of(value)
         # The float's shortest repr is the number as written, not its binary value.
-        number = Decimal(repr(value))
+        number = Decimal(repr(value)) if twin is None else twin
     elif isinstance(value, str):
         if _NUMBER_PATTERN.fullmatch(value) is None:
             raise ValueError

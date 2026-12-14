@@ -1,34 +1,77 @@
 """Batched assembly: a list answer matched to the values sent, one entry per value.
 
-Also the batched symbol read: ``?symbols=`` requests of at most the size each caller gives,
+Also the batched symbol read: ``?symbols=`` requests of at most the size its endpoint gives,
 each answer assembled so.
 """
 
+import dataclasses
 from collections.abc import Callable, Mapping
-from types import MappingProxyType
-from typing import Any, TypeVar, cast
+from dataclasses import dataclass
+from typing import Any, Generic, TypeVar, cast
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._lookups.vocabulary import UnknownSymbol
+from greenrobin_stocks._market_data._shared.vocabulary import UnknownSymbol
 from greenrobin_stocks._request import RequestRefusedError, UnexpectedResponseError, request
 
 _T = TypeVar("_T")
 _M = TypeVar("_M")
 
 _BAD_REQUEST = 400
-_NO_PARAMS: Mapping[str, str] = MappingProxyType({})
 
 
-def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, the error, the field
+@dataclass(frozen=True)
+class Matching(Generic[_T, _M]):
+    """How a batched answer's items match the values sent, and what each value becomes.
+
+    An item's key is read from ``field`` only, so the field the errors name is the one
+    matched.
+
+    Attributes:
+        field: The item field naming the value an item answers.
+        read: Reads that field's value as the value it names, or ``None`` when it names none.
+        build: Turns a value sent and the item matched to it into its record.
+        missing: Makes the marker for a value no item matches.
+    """
+
+    field: str
+    read: Callable[[object], str | None]
+    build: Callable[[str, Mapping[str, Any]], _T]
+    missing: Callable[[str], _M]
+
+    def key(self, item: Mapping[str, Any]) -> str | None:
+        """Return the value ``item`` answers, read from its ``field``; ``None`` if it names none.
+
+        Args:
+            item: A result item.
+
+        Returns:
+            The value the item names, or ``None``.
+        """
+        return self.read(item.get(self.field))
+
+
+@dataclass(frozen=True)
+class SymbolsEndpoint:
+    """Where a batched symbol read goes, and how many symbols one request carries.
+
+    Attributes:
+        url: The batched endpoint.
+        batch: The most symbols one request carries.
+        params: Query entries sent beside ``symbols``, with every batch.
+    """
+
+    url: str
+    batch: int
+    params: Mapping[str, str] = dataclasses.field(default_factory=dict[str, str])
+
+
+def assemble(
     sent: list[str],
     results: object,
+    matching: Matching[_T, _M],
     *,
-    key: Callable[[Mapping[str, Any]], str | None],
-    build: Callable[[str, Mapping[str, Any]], _T],
-    missing: Callable[[str], _M],
     url: str,
     body: object,
-    field: str = "symbol",
 ) -> list[_T | _M]:
     """Match ``results`` to the distinct values sent, by key, never by position.
 
@@ -36,20 +79,18 @@ def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, 
         sent: The distinct values sent, normalized: symbols upper-cased, ids lower-cased.
         results: The answer's ``results``, one item per value sent; a ``None`` item is
             Robinhood's report of a value it has no record for.
-        key: Maps an item to the value it answers, or ``None`` when it names none.
-        build: Turns a value sent and the item matched to it into its record.
-        missing: Makes the marker for a value no item matches.
+        matching: The field each item is keyed by, its reader, the record builder and the
+            marker for a value no item matches.
         url: The URL ``results`` was read from with a GET, for the error.
         body: What the error's ``body`` holds: the answer, or the records read from it.
-        field: The item field ``key`` reads, named when an item doesn't match.
 
     Returns:
         One entry per value sent, in order: its record, or its marker.
 
     Raises:
         UnexpectedResponseError: ``results`` isn't a list as long as ``sent``; or an item
-            isn't an object, or its ``field`` names no value, a value not sent or one
-            already matched. Its ``body`` is ``body`` and its ``status`` ``None``; its
+            isn't an object, or its ``matching.field`` names no value, a value not sent or
+            one already matched. Its ``body`` is ``body`` and its ``status`` ``None``; its
             message holds no value from the answer.
     """
     if not isinstance(results, list):
@@ -64,43 +105,37 @@ def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, 
         if not isinstance(item, Mapping):
             raise _mismatch(url, body, "a result isn't an object")
         record = cast("Mapping[str, Any]", item)
-        value = key(record)
+        value = matching.key(record)
         if value is None or value not in wanted:
-            raise _mismatch(url, body, f"a result's {field} matches no value sent")
+            raise _mismatch(url, body, f"a result's {matching.field} matches no value sent")
         if value in matched:
-            raise _mismatch(url, body, f"two results have the same {field}")
+            raise _mismatch(url, body, f"two results have the same {matching.field}")
         matched[value] = record
-    return [build(value, matched[value]) if value in matched else missing(value) for value in sent]
+    return [
+        matching.build(value, matched[value]) if value in matched else matching.missing(value)
+        for value in sent
+    ]
 
 
-def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbacks and field, params
+def read_by_symbols(
     state: ClientState,
-    url: str,
+    endpoint: SymbolsEndpoint,
     symbols: list[str],
-    *,
-    batch: int,
-    key: Callable[[Mapping[str, Any]], str | None],
-    build: Callable[[str, Mapping[str, Any]], _T],
-    field: str = "symbol",
-    params: Mapping[str, str] = _NO_PARAMS,
+    matching: Matching[_T, UnknownSymbol],
 ) -> Routine[list[_T | UnknownSymbol]]:
-    """Read several symbols with ``GET <url>?symbols=``, at most ``batch`` per request.
+    """Read several symbols with ``GET <url>?symbols=``, at most the endpoint's batch per request.
 
     The batches go out one after another, in the order of ``symbols``, and none follows a
-    batch that fails. Each answer is matched to its own batch's symbols by ``key``, never by
-    position. Robinhood answers a ``results`` list with a ``null`` item for a symbol it has
-    no record of, or, when every symbol of a request is inactive, a 400 whose body is
+    batch that fails. Each answer is matched to its own batch's symbols by ``matching``,
+    never by position. Robinhood answers a ``results`` list with a ``null`` item for a symbol
+    it has no record of, or, when every symbol of a request is inactive, a 400 whose body is
     exactly ``{"inactive_instruments": [...]}``; both are read as ``UnknownSymbol`` entries.
 
     Args:
         state: The client's state.
-        url: The batched endpoint.
+        endpoint: The batched endpoint, its batch size and the params sent with every batch.
         symbols: The distinct symbols to send, normalized.
-        batch: The most symbols one request carries.
-        key: Maps a result item to the symbol it answers, or ``None`` when it names none.
-        build: Turns a value sent and the item matched to it into its record.
-        field: The item field ``key`` reads, named when an item doesn't match.
-        params: Query entries sent beside ``symbols``, with every batch.
+        matching: How each answer's items are keyed and built.
 
     Returns:
         One entry per symbol, in order: its record, or ``UnknownSymbol``. ``[]`` with no
@@ -116,58 +151,45 @@ def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbac
     if not symbols:
         return []
     entries: list[_T | UnknownSymbol] = []
-    for start in range(0, len(symbols), batch):
+    for start in range(0, len(symbols), endpoint.batch):
         found = yield from _read_batch(
-            state,
-            url,
-            symbols[start : start + batch],
-            key=key,
-            build=build,
-            field=field,
-            params=params,
+            state, endpoint, symbols[start : start + endpoint.batch], matching
         )
         entries.extend(found)
     return entries
 
 
-def _read_batch(  # noqa: PLR0913 -- read_by_symbols' arguments, for one batch
+def _read_batch(
     state: ClientState,
-    url: str,
+    endpoint: SymbolsEndpoint,
     symbols: list[str],
-    *,
-    key: Callable[[Mapping[str, Any]], str | None],
-    build: Callable[[str, Mapping[str, Any]], _T],
-    field: str,
-    params: Mapping[str, str],
+    matching: Matching[_T, UnknownSymbol],
 ) -> Routine[list[_T | UnknownSymbol]]:
     try:
         answer = yield from request(
-            state, "GET", url, params={"symbols": ",".join(symbols), **params}
+            state, "GET", endpoint.url, params={"symbols": ",".join(symbols), **endpoint.params}
         )
     except RequestRefusedError as error:
         if not _reports_inactive(error):
             raise
         return [UnknownSymbol(symbol) for symbol in symbols]
     results = answer.get("results") if isinstance(answer, dict) else None
-    return assemble(
-        symbols,
-        results,
-        key=key,
-        build=build,
-        missing=UnknownSymbol,
-        url=url,
-        body=answer,
-        field=field,
-    )
+    return assemble(symbols, results, matching, url=endpoint.url, body=answer)
 
 
 def _mismatch(url: str, body: object, reason: str) -> UnexpectedResponseError:
     return UnexpectedResponseError(method="GET", url=url, body=body, detail=reason)
 
 
-def record_symbol(item: Mapping[str, Any]) -> str | None:
-    """Read a result item's ``symbol``: the ``key`` of a batched read answered by symbol."""
-    value = item.get("symbol")
+def record_symbol(value: object) -> str | None:
+    """Read a symbol field's value: the ``Matching.read`` of a batched read answered by symbol.
+
+    Args:
+        value: The item's value for the field.
+
+    Returns:
+        The value when it is a ``str``, else ``None``.
+    """
     return value if isinstance(value, str) else None
 
 

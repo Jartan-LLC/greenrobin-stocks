@@ -1,30 +1,21 @@
-"""The futures read routines, their URLs and the account.
+"""The futures read routines and their URLs, over the login's account.
 
 Each read is a routine over a client's ``ClientState``, so the futures methods and the
-futures order routines compose them with ``yield from``. Every futures request carries
-``Rh-Contract-Protected: true``: each routine, and the cancel, passes ``headers=HEADERS``
-itself, since binding ``request``, ``paginate`` and ``exchange`` to the header would wrap
-the request path for one keyword. The argument checks run at the top of each routine, before
-its first request. No routine logs, remembers an answer or adds a retry of its own.
+futures order routines compose them with ``yield from``. Every futures request goes through
+``futures_requests``' entry points, which attach ``Rh-Contract-Protected: true``. The
+argument checks run at the top of each routine, before its first request. No routine logs,
+remembers an answer or adds a retry of its own.
 """
 
-from collections.abc import Mapping
-from types import MappingProxyType
-from typing import Final
-
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._futures._reads.accounts import ACCOUNTS_URL, account_url, product_account
+from greenrobin_stocks._futures._reads.accounts import account_url
 from greenrobin_stocks._futures._reads.checks import (
     ContractIds,
     checked_contract_id,
     checked_contract_ids,
     checked_symbol,
 )
-from greenrobin_stocks._futures._reads.errors import (
-    Product,
-    UnknownContract,
-    UnknownContractError,
-)
+from greenrobin_stocks._futures._reads.errors import UnknownContract, UnknownContractError
 from greenrobin_stocks._futures._reads.futures_models import (
     FuturesAccount,
     FuturesContract,
@@ -33,6 +24,12 @@ from greenrobin_stocks._futures._reads.futures_models import (
     FuturesPosition,
     FuturesQuote,
 )
+from greenrobin_stocks._futures._reads.futures_requests import (
+    PRODUCT,
+    futures_get,
+    futures_pages,
+    resolve_futures_account,
+)
 from greenrobin_stocks._futures._reads.quotes import (
     matched_by_id,
     quote_payloads,
@@ -40,16 +37,8 @@ from greenrobin_stocks._futures._reads.quotes import (
     unknown_on_not_found,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import (
-    IncompleteResponseError,
-    JSONValue,
-    UnexpectedResponseError,
-    paginate,
-    request,
-)
+from greenrobin_stocks._request import IncompleteResponseError, JSONValue, UnexpectedResponseError
 
-PRODUCT: Product = "futures"
-HEADERS: Final[Mapping[str, str]] = MappingProxyType({"Rh-Contract-Protected": "true"})
 CONTRACTS_URL = "https://api.robinhood.com/arsenal/v1/futures/contracts"
 QUOTES_URL = "https://api.robinhood.com/marketdata/futures/quotes/v1/"
 
@@ -66,7 +55,7 @@ def contract_by_id_url(contract_id: str) -> str:
 
 def _lookup(state: ClientState, url: str, error: UnknownContractError) -> Routine[JSONValue]:
     """Send one lookup GET; a 404 raises ``error``, chained from the refusal."""
-    return (yield from unknown_on_not_found(request(state, "GET", url, headers=HEADERS), error))
+    return (yield from unknown_on_not_found(futures_get(state, url), error))
 
 
 def _contract(
@@ -150,7 +139,7 @@ def read_futures_contracts(
     if not ids:
         return []
     params = {key: ",".join(ids)}
-    items = yield from paginate(state, CONTRACTS_URL, params=params, headers=HEADERS)
+    items = yield from futures_pages(state, CONTRACTS_URL, params=params)
     return [build(FuturesContract, item) for item in items]
 
 
@@ -159,7 +148,7 @@ def _read_quotes(
 ) -> Routine[list[FuturesQuote | UnknownContract]]:
     """Read the quotes of ``ids`` in one request, matched to them by id."""
     params = {"ids": ",".join(ids)}
-    answer = yield from request(state, "GET", QUOTES_URL, params=params, headers=HEADERS)
+    answer = yield from futures_get(state, QUOTES_URL, params=params)
     quotes = [build(FuturesQuote, p) for p in quote_payloads(answer, url=QUOTES_URL)]
     return matched_by_id(
         ids,
@@ -225,23 +214,6 @@ def read_futures_quotes_by_id(
     return (yield from _read_quotes(state, ids))
 
 
-def resolve_futures_account(state: ClientState) -> Routine[FuturesAccount | None]:
-    """Resolve the login's futures account.
-
-    It reads every page of the Ceres accounts list. The one ``FUTURES`` entry is the login's.
-    ``None`` when there is no such entry: an empty list, or one without it, is how Robinhood
-    answers a login without a futures account.
-
-    Raises:
-        UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
-            raises it.
-        MultipleProductAccountsError: The list holds more than one ``FUTURES`` entry.
-    """
-    entries = yield from paginate(state, ACCOUNTS_URL, headers=HEADERS)
-    entry = product_account(entries, product=PRODUCT)
-    return None if entry is None else build(FuturesAccount, entry)
-
-
 def read_futures_positions(
     state: ClientState, account: FuturesAccount
 ) -> Routine[list[FuturesPosition]]:
@@ -254,7 +226,7 @@ def read_futures_positions(
         UnexpectedResponseError: As ``paginate`` raises it.
     """
     url = account_url(account.id, "positions/", product=PRODUCT)
-    items = yield from paginate(state, url, headers=HEADERS)
+    items = yield from futures_pages(state, url)
     return [build(FuturesPosition, item) for item in items]
 
 
@@ -271,8 +243,8 @@ def read_futures_orders(state: ClientState, account: FuturesAccount) -> Routine[
             ``paginate`` raises it.
     """
     url = account_url(account.id, "orders", product=PRODUCT)
-    items = yield from paginate(
-        state, url, params={"contractType": "OUTRIGHT"}, headers=HEADERS, cursor_param="cursor"
+    items = yield from futures_pages(
+        state, url, params={"contractType": "OUTRIGHT"}, cursor_param="cursor"
     )
     return [build(FuturesOrder, item) for item in items]
 
@@ -286,7 +258,7 @@ def read_futures_pnl(state: ClientState, account: FuturesAccount) -> Routine[Fut
         UnreadableFieldError: The answer isn't an object.
     """
     url = account_url(account.id, "pnl_cost_basis", product=PRODUCT)
-    answer = yield from request(state, "GET", url, headers=HEADERS)
+    answer = yield from futures_get(state, url)
     return build(FuturesPnl, answer)
 
 

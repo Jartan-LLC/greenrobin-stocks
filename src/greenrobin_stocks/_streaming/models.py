@@ -11,6 +11,7 @@ from greenrobin_stocks._models.base import (
     converted_field,
     count_field,
     number_field,
+    set_at_construction,
     text_field,
 )
 
@@ -121,5 +122,5 @@ def update_from_event(event: Mapping[str, Any]) -> StockQuoteUpdate:
         for name, key in _EVENT_KEYS.items()
     }
     update = build(StockQuoteUpdate, fields)
-    object.__setattr__(update, "_payload", event)
+    set_at_construction(update, raw=event)
     return update

@@ -138,9 +138,6 @@ def test_the_market_is_checked_before_the_date(
     )
 
 
-# A bad direction
-
-
 @pytest.mark.parametrize(("direction", "error", "message"), BAD_DIRECTIONS)
 def test_a_bad_direction_is_refused_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     client: Client,

@@ -99,3 +99,49 @@ def test_the_constructors_differ_only_in_their_httpx2_class():
 
 def test_each_listed_difference_is_a_public_method():
     assert set(ASYNC_DIFFERENCES) <= set(METHODS)
+
+
+# The number of shared paragraphs before each method's AsyncClient-only paragraph, the one
+# its ``ASYNC_DIFFERENCES`` entry lists for AsyncClient alone.
+ASYNC_ONLY_AT = {"login": 2}
+
+
+def async_only_at(sync_doc: str, async_doc: str, opening: str, index: int) -> bool:
+    """Whether ``async_doc`` is ``sync_doc`` with one paragraph, opening ``opening``, at ``index``."""
+    async_paragraphs = async_doc.split("\n\n")
+    found = [i for i, paragraph in enumerate(async_paragraphs) if paragraph.startswith(opening)]
+    if found != [index]:
+        return False
+    del async_paragraphs[index]
+    return async_paragraphs == sync_doc.split("\n\n")
+
+
+def _async_only_opening(name: str) -> str:
+    sync_openings, async_openings = ASYNC_DIFFERENCES[name]
+    return async_openings[len(sync_openings)]
+
+
+@pytest.mark.parametrize("name", list(ASYNC_ONLY_AT))
+def test_each_async_only_paragraph_keeps_its_place(name: str):
+    sync_doc = inspect.getdoc(getattr(Client, name)) or ""
+    async_doc = inspect.getdoc(getattr(AsyncClient, name)) or ""
+
+    assert async_only_at(sync_doc, async_doc, _async_only_opening(name), ASYNC_ONLY_AT[name])
+
+
+@pytest.mark.parametrize(
+    "to",
+    [
+        pytest.param(1, id="ahead-of-the-paragraph-before-it"),
+        pytest.param(None, id="after-raises"),
+    ],
+)
+def test_the_position_check_fails_on_a_moved_paragraph(to: int | None):
+    sync_doc = inspect.getdoc(Client.login) or ""
+    paragraphs = (inspect.getdoc(AsyncClient.login) or "").split("\n\n")
+    at = ASYNC_ONLY_AT["login"]
+    moved = list(paragraphs)
+    moved.insert(len(moved) if to is None else to, moved.pop(at))
+
+    assert moved != paragraphs
+    assert not async_only_at(sync_doc, "\n\n".join(moved), _async_only_opening("login"), at)

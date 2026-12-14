@@ -1,8 +1,8 @@
 """The order models, read from the order shape v1 places and v2 lists.
 
 Decimal strings keep every digit and trailing zero; the order's JSON-number fields
-(``average_price``, ``filled_asset_quantity``) keep at most 15 significant digits here and
-are compared by value, since a JSON number decodes as a float.
+(``average_price``, ``filled_asset_quantity``) are written here from Python floats, so they
+keep at most 15 significant digits and are compared by value.
 """
 
 from datetime import UTC, datetime, timedelta, timezone

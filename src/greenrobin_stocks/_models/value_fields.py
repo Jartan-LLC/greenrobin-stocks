@@ -127,7 +127,10 @@ def state_field(states: type[_S]) -> _S | None:
     def read_state(value: object) -> _S:
         if not isinstance(value, str):
             raise TypeError
-        return members[value]
+        member = members.get(value)
+        if member is None:
+            raise ValueError
+        return member
 
     name = getattr(states, "__name__", repr(states))
     return kind_field(FieldKind(f"one of the {name} values", read_state, error))
@@ -251,11 +254,12 @@ def converted_field(convert: Callable[[Any], _T]) -> _T | None:
     """Declare a field read by the area's own conversion, for a value no other kind reads.
 
     ``convert`` takes the present value as received and returns the field's value, or
-    raises any ``Exception`` for a value it can't read; a missing, ``null`` or ``""`` value
-    reads ``None`` without calling it. A value it can't read raises
-    ``UnreadableFieldError`` (``expected a value <callable> accepts``). A bug in
-    ``convert``, such as an ``AttributeError``, is reported the same way, so test the
-    callable on its own.
+    refuses a value it can't read by raising ``TypeError``, ``ValueError`` or
+    ``ArithmeticError`` (the ``UnreadableFieldError`` of a ``build`` it calls counts too);
+    a missing, ``null`` or ``""`` value reads ``None`` without calling it. A refused value
+    raises ``UnreadableFieldError`` (``expected a value <callable> accepts``). Any other
+    exception, such as an ``AttributeError`` from a bug in ``convert``, leaves ``build`` as
+    raised.
 
     Args:
         convert: The area's conversion. Its ``__qualname__``, else its type's, names it in

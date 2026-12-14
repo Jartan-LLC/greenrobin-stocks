@@ -27,16 +27,13 @@ from tests.market_data.company.fixtures import (
     AAPL_ID,
     AAPL_URL,
     HISTORICALS,
-    Request,
-    answer_quotes,
     load,
     no_log_records,
     quote,
-    quotes_request,
     results,
-    sent,
     series,
 )
+from tests.market_data.lookups.fixtures import Request, answer_quotes, quotes_request, sent
 
 pytestmark = pytest.mark.unit
 

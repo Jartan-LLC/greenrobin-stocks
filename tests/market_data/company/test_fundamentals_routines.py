@@ -34,14 +34,12 @@ from tests.market_data.company.fixtures import (
     MSFT_URL,
     TSLA_ID,
     TSLA_URL,
-    answer_quotes,
     fundamentals,
     fundamentals_request,
     quote,
-    quotes_request,
     results,
-    sent,
 )
+from tests.market_data.lookups.fixtures import answer_quotes, quotes_request, sent
 
 pytestmark = pytest.mark.unit
 

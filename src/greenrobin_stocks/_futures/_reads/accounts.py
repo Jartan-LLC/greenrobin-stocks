@@ -50,7 +50,7 @@ def product_account(entries: Iterable[JSONValue], *, product: Product) -> JSONVa
     return found[0] if found else None
 
 
-def usable_account_id(account_id: str | None, *, product: Product) -> str:
+def required_account_id(account_id: str | None, *, product: Product) -> str:
     """Return a resolved account's id, as a URL path or a request body takes it.
 
     The account models read ``id`` as a hyphenated UUID, so an id that is present holds
@@ -68,6 +68,6 @@ def account_url(account_id: str | None, tail: str, *, product: Product) -> str:
     """Return the URL ``tail`` names under an account; an unusable id raises, sending nothing.
 
     Raises:
-        IncompleteResponseError: As ``usable_account_id`` raises it.
+        IncompleteResponseError: As ``required_account_id`` raises it.
     """
-    return f"{ACCOUNTS_URL}{usable_account_id(account_id, product=product)}/{tail}"
+    return f"{ACCOUNTS_URL}{required_account_id(account_id, product=product)}/{tail}"

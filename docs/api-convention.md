@@ -1,3 +1,8 @@
+---
+myst:
+  enable_extensions: ["colon_fence", "deflist", "tasklist", "attrs_inline"]
+---
+
 # Public API convention
 
 The rules the public API of greenrobin-stocks 4.0.0 follows: the methods of `Client` and
@@ -12,8 +17,9 @@ Other pages cover the rest:
 - [Migration guide](migrating.md): moving code from robin_stocks 3.4.0 to 4.0.0.
 - [Error handling](error-handling.md): the exception classes, and which one a failure raises.
 - [Authentication](authentication.md): the session and login settings.
-- [API reference](reference.md): the models and their number types, and which account a call
-  acts on when `account_number` is left out.
+- [API reference](reference.md): the models and their number types,
+  [the numbers a method accepts](reference.md#numbers-a-method-accepts), and which account a
+  call acts on when `account_number` is left out.
 
 ## How to read a rule
 
@@ -344,7 +350,7 @@ The method, not its arguments, fixes what a call returns:
 - A call that reads a collection, or takes several tickers, returns a flat `list` of models, or
   of values where each entry is one value (`get_latest_price`): one entry per record, never a
   list of lists, and a list for one item as for several. An entry may stand for a symbol
-  Robinhood doesn't know, or for a price its quote lacks (R-6). Where 3.4.16 returned a
+  Robinhood doesn't know, or for a price its quote lacks (R-8). Where 3.4.16 returned a
   dictionary keyed by symbol (`build_holdings`), the call returns a `dict` of models keyed the
   same way.
 - A call whose results arrive over time, such as a subscription to updates, returns a stream
@@ -354,14 +360,14 @@ The method, not its arguments, fixes what a call returns:
 - A call that places, changes or cancels something returns the model of the record Robinhood
   sends back for it. Where its return type includes `None`, it returns `None` when Robinhood's
   response has no body or, for a cancel, is an empty JSON object, `{}`; a call that always
-  returns the record raises `UnexpectedResponseError` instead (R-6). R-6 lists the further
+  returns the record raises `UnexpectedResponseError` instead (R-9). R-9 lists the further
   replies for which the official Crypto Trading API's cancel returns `None`.
 - The official Crypto Trading API's raw methods return what their endpoint sends: the decoded
   JSON (`get_crypto_api_raw`, `post_crypto_api_raw`) or the signature headers
   (`sign_crypto_api_request`), not a model.
   [Raw requests to the official Crypto Trading API](#raw-requests-to-the-official-crypto-trading-api)
   says why.
-- Otherwise, `None` means only that there is no such record (R-6).
+- Otherwise, `None` means only that there is no such record (R-10).
 
 Models carry `.raw`, the original payload. Model fields and number types are in the
 [API reference](reference.md).
@@ -389,7 +395,7 @@ returns, and `Any` would hide it.
 A method with a parameter named `input_symbols` returns a `list`: its return annotation is
 `list[...]`. A call whose result arrives over time returns a stream instead (R-7).
 
-Where the list holds one entry per symbol (R-6), the entry type includes `UnknownSymbol`, as in
+Where the list holds one entry per symbol (R-8), the entry type includes `UnknownSymbol`, as in
 `get_quotes`'s `list[StockQuote | UnknownSymbol]`, and for `get_latest_price` also `NoPrice`:
 `list[Decimal | UnknownSymbol | NoPrice]`. The checker confirms only that the return annotation
 is a `list[...]`; a reviewer checks the entry type.
@@ -428,95 +434,34 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
 
 **Mark:** Checked — constrains parameter name
 
-### R-6 A failure raises; an empty result is empty
+### R-6 A failure raises
 
-A failure raises, an empty result means there is nothing, and no call returns `None`, `[]` or a
-partial result to signal a failure. The one failure that doesn't raise is a local step after
-Robinhood has acted.
+A failure raises. The one failure that doesn't raise is a local step after Robinhood has acted.
+A name that matches nothing is R-8's, the reply to a POST that may have acted R-9's, and an
+empty result R-10's.
 
 - **A failed request.** A request that fails (no response, a timeout, or a failure status from
   Robinhood) raises an exception that carries the status and the response body when there is
   one. A collection read raises when any of its pages fails; it never returns the pages it got.
-- **An input checked before sending.** An input the library can check, such as a number of a
-  type it doesn't accept or a price off the increment Robinhood accepts, raises before anything
-  is sent.
+- **An input checked before sending.** An input the library can check, such as
+  [a number of a type it doesn't accept](reference.md#numbers-a-method-accepts) or a price off
+  the increment Robinhood accepts, raises before anything is sent.
 - **A local step after Robinhood has acted.** Once Robinhood has acted on a call (placed an
   order, issued tokens), a local step that fails afterwards, such as saving the session or
   writing a file, is logged and doesn't raise: the call returns what Robinhood answered. No other
   failure is logged instead of raised.
-- **A name that matches nothing.** A call that resolves each thing the caller names to its
-  record (a symbol to its instrument, an order ID to its order, an option's symbol, expiration
-  date, strike and type to the option) raises when one of them matches nothing. For a symbol:
-  - A method that takes a single `symbol` raises for one Robinhood doesn't know, naming it.
-  - A method that takes `input_symbols` (instruments, quotes, fundamentals and the like) instead
-    returns one entry per symbol, in the order asked, even for one ticker. For a symbol Robinhood
-    doesn't know, that entry is an `UnknownSymbol` naming the symbol, so none goes missing
-    silently. The official Crypto Trading API's symbol reads are an exception: Robinhood refuses
-    the whole request for a symbol it doesn't list, so `get_crypto_api_trading_pairs_by_symbols`
-    and `get_crypto_api_best_bid_ask` raise `RequestRefusedError` rather than give an
-    `UnknownSymbol` entry, and `get_crypto_api_estimated_price` raises `RequestRefusedError`
-    naming no symbol.
-  - `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
-    place of a symbol Robinhood knows whose quote has no value for the price it reads.
-  - Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
-    response) still raises for the whole call.
-  - A call whose result arrives over time raises for an unknown symbol before the stream is
-    opened (R-7).
 - **A response the library can't read.** A response value the library can't convert raises an
   exception that names the field. A record missing a field the call needs, in a response
   otherwise of the shape the call expects (an instrument or a crypto pair with no id), raises
   `IncompleteResponseError`, which names the field, unless the call puts a `NoPrice` entry in
   its place. `IncompleteResponseError` is a `GreenrobinStocksError`, not a `RequestFailedError`:
   it has no status to carry, and `except RequestFailedError` doesn't catch it.
-- **The reply to a POST that may have acted.** Robinhood may have acted on a POST that places or
-  cancels an order, makes a deposit, a withdrawal or a transfer between accounts, or unlinks a
-  bank account, so its reply is handled apart:
-  - A reply with a body that can't be read as the order, the transfer or the bank account, or
-    has no ID, raises `UnexpectedResponseError`, a `RequestFailedError`, never
-    `UnreadableFieldError`. Its `body` is the reply, and its message says the order may have
-    been placed, the cancel accepted, the transfer made or the account unlinked.
-  - Where the method's return type includes `None`, a reply with no body returns `None`, and so
-    does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the record
-    raises the same `UnexpectedResponseError` for such a reply instead. The official Crypto
-    Trading API's cancel also returns `None` for a 2xx `text/plain` body and a 2xx JSON string: v2
-    answers a cancel it took with a JSON string.
-    `post_crypto_api_raw` reads no reply as a record: it returns the decoded JSON, and `None` for
-    an empty or 2xx `text/plain` reply.
-  - The POST is sent once, and sent again only after a 401 that renews the session (the official
-    API's POSTs, `post_crypto_api_raw` included, are never resent).
-  - When the POST that places an order fails after it may have reached Robinhood, such as on a 5xx,
-    a read or write timeout or a connection dropped after sending, the exception carries the note
-    "The order may have been placed, so read the open orders and the recent order history before
-    placing it again." A bank transfer's POST carries "The transfer may have been made: read the
-    bank transfers before trying again." A transfer between accounts carries "The transfer may have
-    been made: read get_unified_transfers() before trying again." A POST sent with
-    `post_crypto_api_raw` carries "Robinhood may have acted on this request: before sending it
-    again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders(),
-    or a cancelled order's state through get_crypto_api_order_info(); whether those reads see an
-    order placed through v2 is unchecked live, as the Limitations page says, so look in the
-    Robinhood app too." Each of these POSTs, and the one that unlinks a
-    bank account, carries its note on a 408 or 409 too, since such an answer may come to a request
-    Robinhood took; any other 4xx refusal and a POST never sent carry no note.
-  - `transfer_funds_between_accounts`' docstring and the error guide say which of its
-    `UnexpectedResponseError`s were raised before the transfer's create request was sent.
-  - After a timeout or one of these failures, a caller reads the open orders and the recent
-    order history before placing the order again, the bank transfers before making the
-    transfer again, `get_unified_transfers()` before making a transfer between accounts again,
-    or the linked bank accounts before unlinking again.
-- **An empty result.**
-  - A call that filters a collection by criteria, such as
-    `find_options_by_expiration_and_strike`, returns `[]` when nothing matches.
-  - A collection read that finds no record, such as the positions of an empty account, returns
-    `[]`.
-  - A call for one record the caller doesn't name, such as the login's crypto account, returns
-    `None` when there is none, and its return annotation includes `None`.
 
 **Applies to:** every public method.
 
-**Reason:** a caller has to tell "nothing there" from "the request failed", and a wrong symbol
-from an empty result. Raising before a request costs nothing, but raising after Robinhood has
-acted would hide what it did, so the caller would lose tokens Robinhood issued or retry an order
-it already placed.
+**Reason:** a caller has to tell a result from a failed request. Raising before a request costs
+nothing, but raising after Robinhood has acted would hide what it did, so the caller would lose
+tokens Robinhood issued.
 
 **Mark:** Review
 
@@ -555,7 +500,7 @@ closes when they are done.
 - **Failures (R-6).** The loop ends normally only after the caller stops the stream. Every other
   end raises from the loop: a refused message, a stream that Robinhood ends or whose connection
   is lost, a stream silent for longer than the method's documented bound. An unknown symbol
-  raises, naming it, before the stream is opened; R-6's one-entry-per-symbol exception doesn't
+  raises, naming it, before the stream is opened; R-8's one-entry-per-symbol exception doesn't
   apply. A symbol the lookup knows but the stream answers under another spelling isn't caught:
   its events don't match the symbol sent, and the stream doesn't update.
 - **Waiting.** On `Client`, the calling thread waits for each update. On `AsyncClient`, every
@@ -582,6 +527,102 @@ couldn't tell from a quiet market.
 
 **Mark:** Checked — constrains return annotation
 
+### R-8 A name that matches nothing raises, or gets an entry naming it
+
+A call that resolves each thing the caller names to its record (a symbol to its instrument, an
+order ID to its order, an option's symbol, expiration date, strike and type to the option)
+raises when one of them matches nothing. For a symbol:
+
+- A method that takes a single `symbol` raises for one Robinhood doesn't know, naming it.
+- A method that takes `input_symbols` (instruments, quotes, fundamentals and the like) instead
+  returns one entry per symbol, in the order asked, even for one ticker. For a symbol Robinhood
+  doesn't know, that entry is an `UnknownSymbol` naming the symbol, so none goes missing
+  silently. The official Crypto Trading API's symbol reads are an exception: Robinhood refuses
+  the whole request for a symbol it doesn't list, so `get_crypto_api_trading_pairs_by_symbols`
+  and `get_crypto_api_best_bid_ask` raise `RequestRefusedError` rather than give an
+  `UnknownSymbol` entry, and `get_crypto_api_estimated_price` raises `RequestRefusedError`
+  naming no symbol.
+- `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
+  place of a symbol Robinhood knows whose quote has no value for the price it reads.
+- Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
+  response) still raises for the whole call (R-6).
+- A call whose result arrives over time raises for an unknown symbol before the stream is
+  opened (R-7).
+
+**Applies to:** every public method that resolves a symbol, an order ID or an option the
+caller names to its record.
+
+**Reason:** a caller has to tell a wrong symbol from an empty result.
+
+**Mark:** Review
+
+### R-9 The reply to a POST that may have acted is read apart
+
+Robinhood may have acted on a POST that places or cancels an order, makes a deposit, a
+withdrawal or a transfer between accounts, or unlinks a bank account, so its reply is handled
+apart:
+
+- A reply with a body that can't be read as the order, the transfer or the bank account, or
+  has no ID, raises `UnexpectedResponseError`, a `RequestFailedError`, never
+  `UnreadableFieldError`. Its `body` is the reply, and its message says the order may have
+  been placed, the cancel accepted, the transfer made or the account unlinked.
+- Where the method's return type includes `None`, a reply with no body returns `None`, and so
+  does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the record
+  raises the same `UnexpectedResponseError` for such a reply instead. The official Crypto
+  Trading API's cancel also returns `None` for a 2xx `text/plain` body and a 2xx JSON string: v2
+  answers a cancel it took with a JSON string.
+  `post_crypto_api_raw` reads no reply as a record: it returns the decoded JSON, and `None` for
+  an empty or 2xx `text/plain` reply.
+- The POST is sent once, and sent again only after a 401 that renews the session (the official
+  API's POSTs, `post_crypto_api_raw` included, are never resent).
+- When the POST that places an order fails after it may have reached Robinhood, such as on a 5xx,
+  a read or write timeout or a connection dropped after sending, the exception carries the note
+  "The order may have been placed, so read the open orders and the recent order history before
+  placing it again." A bank transfer's POST carries "The transfer may have been made: read the
+  bank transfers before trying again." A transfer between accounts carries "The transfer may have
+  been made: read get_unified_transfers() before trying again." A POST sent with
+  `post_crypto_api_raw` carries "Robinhood may have acted on this request: before sending it
+  again, look for what it did, such as an order's client_order_id in get_all_crypto_api_orders(),
+  or a cancelled order's state through get_crypto_api_order_info(); whether those reads see an
+  order placed through v2 is unchecked live, as the Limitations page says, so look in the
+  Robinhood app too." Each of these POSTs, and the one that unlinks a
+  bank account, carries its note on a 408 or 409 too, since such an answer may come to a request
+  Robinhood took; any other 4xx refusal and a POST never sent carry no note.
+- `transfer_funds_between_accounts`' docstring and the error guide say which of its
+  `UnexpectedResponseError`s were raised before the transfer's create request was sent.
+- After a timeout or one of these failures, a caller reads the open orders and the recent
+  order history before placing the order again, the bank transfers before making the
+  transfer again, `get_unified_transfers()` before making a transfer between accounts again,
+  or the linked bank accounts before unlinking again.
+
+**Applies to:** every public method that sends a POST that may act: one that places or
+cancels an order, makes a deposit, a withdrawal or a transfer between accounts, or unlinks a
+bank account, and `post_crypto_api_raw`.
+
+**Reason:** Robinhood may have acted on such a POST, so a caller who took its failure for
+nothing done would retry an order it already placed.
+
+**Mark:** Review
+
+### R-10 An empty result is empty
+
+An empty result means there is nothing, and no call returns `None`, `[]` or a partial result to
+signal a failure: a failure raises (R-6).
+
+- A call that filters a collection by criteria, such as
+  `find_options_by_expiration_and_strike`, returns `[]` when nothing matches.
+- A collection read that finds no record, such as the positions of an empty account, returns
+  `[]`.
+- A call for one record the caller doesn't name, such as the login's crypto account, returns
+  `None` when there is none, and its return annotation includes `None`.
+
+**Applies to:** every public method that returns a collection, or a record the caller doesn't
+name.
+
+**Reason:** a caller has to tell "nothing there" from "the request failed".
+
+**Mark:** Review
+
 ## Decisions
 
 What these rules settle for public names
@@ -599,21 +640,21 @@ function outside the exports is removed, or private where 4.0.0 keeps it, whethe
 
 | 3.4.16 name | 4.0.0 | Rule | Reason |
 |---|---|---|---|
-| `withdrawl_funds_to_bank_account` | Renamed `withdraw_funds_to_bank_account`, with no alias | N-3 | Misspelled. 4.0.0 renames without deprecated aliases; the support contract's deprecation rule applies from 4.0.0 on |
-| `refresh_token` | Public method | N-7 | Renews the session's tokens: the call a scheduled job makes to keep a session alive |
-| `order_trailing_stop` | Public method | N-7, A-4 | The trailing-stop order that takes `side`, as `order` does for the other stock orders |
-| `get_crypto_id` | Public method | N-7 | Returns the ID that `get_crypto_quote_from_id` takes |
-| `get_unified_transfers` | Public method | N-7 | A transfer read like `get_bank_transfers`, which 3.4.16 exports |
-| `request_get` | Removed | N-7 | It takes a raw URL and returns raw payloads, so publishing it would freeze the request path under semantic versioning. Callers used it to see failed requests; every failed request now raises with Robinhood's status and body (R-6) |
-| `request_post` | Removed | N-7 | As `request_get`. A rejected order or transfer raises with the status and body (R-6) |
-| `request_delete` | Removed | N-7 | As `request_get` |
-| `request_document` | Removed | N-7 | As `request_get`, and it returns an HTTP library's response type, which the public API never exposes. The document methods download documents |
-| `update_session` | Removed | N-7 | It edits the headers of the one shared session. Each client holds its own session, and `http_client=` (A-3) gives callers their own headers, proxies and hooks |
-| `filter_data` | Removed | N-7, R-4 | It implements `info=`, which 4.0.0 drops (#27 below) |
-| the `jsonify_data` parameter | Removed, with the request helpers | N-7, R-5 | It switches a request helper's result to the raw response; failures raise instead (R-6) |
-| `login_required` | Removed | N-7 | A decorator for module-level functions, which 4.0.0 doesn't have; client methods check their own login state |
-| `round_price` | Removed | N-7 | 4.0.0 refuses a caller's price off the increment Robinhood accepts (R-6) and rounds only the prices it computes, so a public rounding helper would publish a rule the library doesn't apply |
-| `generate_device_token` | Removed | N-7 | A step of the login flow. The device token is a credential, which callers don't handle |
+| `withdrawl_funds_to_bank_account`{#name-withdrawl-funds-to-bank-account} | Renamed `withdraw_funds_to_bank_account`, with no alias | N-3 | Misspelled. 4.0.0 renames without deprecated aliases; the support contract's deprecation rule applies from 4.0.0 on |
+| `refresh_token`{#name-refresh-token} | Public method | N-7 | Renews the session's tokens: the call a scheduled job makes to keep a session alive |
+| `order_trailing_stop`{#name-order-trailing-stop} | Public method | N-7, A-4 | The trailing-stop order that takes `side`, as `order` does for the other stock orders |
+| `get_crypto_id`{#name-get-crypto-id} | Public method | N-7 | Returns the ID that `get_crypto_quote_from_id` takes |
+| `get_unified_transfers`{#name-get-unified-transfers} | Public method | N-7 | A transfer read like `get_bank_transfers`, which 3.4.16 exports |
+| `request_get`{#name-request-get} | Removed | N-7 | It takes a raw URL and returns raw payloads, so publishing it would freeze the request path under semantic versioning. Callers used it to see failed requests; every failed request now raises with Robinhood's status and body (R-6) |
+| `request_post`{#name-request-post} | Removed | N-7 | As `request_get`. A rejected order or transfer raises with the status and body (R-6) |
+| `request_delete`{#name-request-delete} | Removed | N-7 | As `request_get` |
+| `request_document`{#name-request-document} | Removed | N-7 | As `request_get`, and it returns an HTTP library's response type, which the public API never exposes. The document methods download documents |
+| `update_session`{#name-update-session} | Removed | N-7 | It edits the headers of the one shared session. Each client holds its own session, and `http_client=` (A-3) gives callers their own headers, proxies and hooks |
+| `filter_data`{#name-filter-data} | Removed | N-7, R-4 | It implements `info=`, which 4.0.0 drops (#27 below) |
+| the `jsonify_data`{#name-jsonify-data} parameter | Removed, with the request helpers | N-7, R-5 | It switches a request helper's result to the raw response; failures raise instead (R-6) |
+| `login_required`{#name-login-required} | Removed | N-7 | A decorator for module-level functions, which 4.0.0 doesn't have; client methods check their own login state |
+| `round_price`{#name-round-price} | Removed | N-7 | 4.0.0 refuses a caller's price off the increment Robinhood accepts (R-6) and rounds only the prices it computes, so a public rounding helper would publish a rule the library doesn't apply |
+| `generate_device_token`{#name-generate-device-token} | Removed | N-7 | A step of the login flow. The device token is a credential, which callers don't handle |
 
 ### Order arguments (#59)
 
@@ -692,4 +733,4 @@ request the caller sends.
 | What do they return? | The two send methods return the decoded JSON; `sign_crypto_api_request` returns a `dict` of the three signature headers. The library has no model for an endpoint it doesn't wrap. Despite "raw" in two of the names, none of the three returns the raw HTTP response that R-4 names (3.4.16's `jsonify=False`) | R-1 |
 | Why does `sign_crypto_api_request` take `method` before `path`? | It follows the HTTP request line and Robinhood's own sample client, `get_authorization_header(method, path, body, timestamp)`. The send methods carry the method in their names and take `path` first | A-1 |
 | Why are they public when #60 removed `request_get`? | `request_get` took any URL and returned the private API's payloads, so publishing it would have frozen the private request path. These take only a path under `/api/` on the official API's one host and send it through the checks the `crypto_api` methods use: a failure raises with the same exception types (R-6). Semantic versioning freezes that contract and the endpoints Robinhood publishes, not the request path | N-7 |
-| Why a GET and a POST method, not one? | The verb that can place an order is in the name, a GET takes no body, and each docstring states its own failure contract: the POST is sent once, and a failure after it may have reached Robinhood carries a note | R-6 |
+| Why a GET and a POST method, not one? | The verb that can place an order is in the name, a GET takes no body, and each docstring states its own failure contract: the POST is sent once, and a failure after it may have reached Robinhood carries a note | R-9 |

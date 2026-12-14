@@ -9,10 +9,17 @@ on disk, into a fresh temporary directory outside the checkout, then writes a se
 from the first with every time shifted by ``TIME_SHIFT_NS``. It builds the first copy with
 ``uv build``, and the second at least ``BUILD_GAP_SECONDS`` after the first build started,
 each into its own fresh output directory, with the environment as inherited. When both
-builds hold the same one wheel and one sdist, byte for byte, it copies the first build's pair
-into ``dist/`` for ``twine check`` and exits 0. Otherwise it names every difference, or the
-step that failed, on stderr and exits 1; only a failure while copying into ``dist/`` can
-leave a file of this run there. Importing this module only defines names.
+builds hold the same one wheel and one sdist, byte for byte, it places the first build's pair
+in ``dist/`` for ``twine check`` and exits 0. Otherwise it names every difference, or the
+step that failed, on stderr and exits 1. It places the pair all or nothing: it copies both
+files into ``dist/`` under ``.``-prefixed names of its own, then moves each into place,
+keeping an earlier file of the same name aside until both moves succeed. A failure while
+placing the pair leaves ``dist/`` as it was, neither new file there and an earlier file of
+the same name kept. A failure undoing the placing is reported with the first and can leave a
+name unrestored, its earlier file kept under a ``.``-prefixed name. Otherwise only a process
+killed mid-step, or a failure removing the earlier files once both moves succeeded, can leave
+a ``.``-prefixed file of this run there, which ``dist/*`` doesn't match. Importing this module
+only defines names.
 """
 
 import contextlib
@@ -169,11 +176,61 @@ def _check(
         if differences:
             raise _CheckFailedError(differences)
         with _step("dist"):
-            dist = root / "dist"
-            dist.mkdir(exist_ok=True)
-            for name in names:
-                shutil.copy2(outputs[0] / name, dist / name)
+            _place_pair(outputs[0], root / "dist", names)
         return names
+
+
+def _place_pair(source: Path, dist: Path, names: list[str]) -> None:
+    created = not dist.exists()
+    dist.mkdir(exist_ok=True)
+    # Each run-owned file in dist/ not yet under a final name, mapped to the name it serves.
+    temporaries: dict[Path, str] = {}
+    kept: dict[str, Path] = {}
+    placed: list[str] = []
+
+    def temporary(name: str) -> Path:
+        handle, path = tempfile.mkstemp(dir=dist, prefix=f".{name}.")
+        os.close(handle)
+        temporaries[Path(path)] = name
+        return Path(path)
+
+    try:
+        staged = {name: temporary(name) for name in names}
+        for name in names:
+            shutil.copy2(source / name, staged[name])
+        for name in names:
+            target = dist / name
+            if os.path.lexists(target):
+                aside = temporary(name)
+                target.replace(aside)
+                del temporaries[aside]
+                kept[name] = aside
+            staged[name].replace(target)
+            del temporaries[staged[name]]
+            placed.append(name)
+    except OSError as error:
+        undo_errors: list[str] = []
+
+        def undo(name: str, action: Callable[..., object], *args: Path) -> None:
+            try:
+                action(*args)
+            except OSError as undo_error:
+                undo_errors.append(f"dist: could not restore {name}: {undo_error}")
+
+        for name in reversed(names):
+            if name in kept:
+                undo(name, kept[name].replace, dist / name)
+            elif name in placed:
+                undo(name, (dist / name).unlink)
+        for path, name in temporaries.items():
+            undo(name, path.unlink)
+        if created and not undo_errors:
+            undo("dist/", dist.rmdir)
+        if undo_errors:
+            raise _CheckFailedError([f"dist: {error}", *undo_errors]) from error
+        raise
+    for aside in kept.values():
+        aside.unlink()
 
 
 def _make_shifted_copies(

@@ -27,7 +27,7 @@ takes four steps:
 4. It places a limit order to buy one share and prints the order's id and state. Optional
    arguments, such as `time_in_force`, are keyword-only.
 
-```python
+```python first-program-client
 import logging
 
 import greenrobin_stocks
@@ -50,7 +50,7 @@ with greenrobin_stocks.Client() as rh:
 call inside a coroutine and run it with `asyncio.run`. Used with `async with`, the client closes
 its connections when the block ends. This program also places a real order.
 
-```python
+```python first-program-async
 import asyncio
 import logging
 

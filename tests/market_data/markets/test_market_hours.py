@@ -153,9 +153,6 @@ def assert_copied_hours(answer: MarketHours, raw: dict[str, Any]) -> None:
     assert answer.fx_next_open_hours == COPIED_TIME
 
 
-# The hours on a date
-
-
 def test_the_hours_on_a_date_read_every_field_with_its_kind(client: Client, http: HttpMock):
     fixture = load("get_market_hours")
     http.get(hours_url("XNAS"), json=fixture)
@@ -187,9 +184,6 @@ def test_a_key_the_hours_dont_declare_stays_in_raw():
 
     assert answer.raw["synthetic_undeclared"] == "synthetic"
     assert not hasattr(answer, "synthetic_undeclared")
-
-
-# Null and absent times read absent
 
 
 def test_null_and_absent_times_read_absent(client: Client, http: HttpMock):
@@ -433,9 +427,6 @@ def test_a_listed_item_that_isnt_an_object_raises_wherever_it_is_listed(
     assert sent(http) == [FIRST_PAGE]
 
 
-# An unknown MIC
-
-
 @pytest.mark.parametrize("method", ["get_market_today_hours", "get_market_next_open_hours"])
 @pytest.mark.parametrize("pages", [1, 2])
 def test_an_unknown_mic_raises_unknown_market_error_with_no_hours_request(
@@ -511,9 +502,6 @@ def test_the_next_open_hours_after_a_date_given_as_a_date_are_sent_as_yyyy_mm_dd
         get(hours_url("XNAS", "2026-01-02")),
         get(hours_url("XNAS", NEXT_DATE)),
     ]
-
-
-# The next open hours after a date
 
 
 def test_the_next_open_hours_after_a_date_take_two_requests(client: Client, http: HttpMock):

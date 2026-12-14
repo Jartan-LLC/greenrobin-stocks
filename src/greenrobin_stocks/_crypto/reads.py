@@ -24,7 +24,7 @@ from greenrobin_stocks._crypto.models import (
     CryptoQuote,
     CurrencyPair,
 )
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import build, set_at_construction
 from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,
@@ -293,11 +293,10 @@ def _set_series_symbol(series: CryptoHistoricalSeries) -> list[CryptoHistoricalB
     """Set the series' symbol on each of its bars, in place, and return them as a new list."""
     bars = list(series.data_points or ())
     for bar in bars:
-        # A bar's .raw stays the data point as received, so the symbol is set past the
-        # model's freeze; the option price history sets its bars' symbol the same way.
-        # Ceiling: one declared field per bar model; once the model base can supply a field
-        # from outside the payload, these move to it.
-        object.__setattr__(bar, "symbol", series.symbol)
+        # A bar's .raw stays the data point as received, so the symbol is set through the
+        # model base's construction setter; the option price history sets its bars' symbol
+        # the same way.
+        set_at_construction(bar, symbol=series.symbol)
     return bars
 
 

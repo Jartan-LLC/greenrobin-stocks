@@ -78,7 +78,7 @@ The library logs on the `greenrobin_stocks` logger and its children, and adds no
 own ([Loggers](project:logging.md#loggers)). Configure a handler and choose a level, as the
 program below does at DEBUG, to see each request sent and its outcome:
 
-```python
+```python logging-debug
 import logging
 
 import greenrobin_stocks

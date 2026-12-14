@@ -3,13 +3,15 @@
 ``docs/api-convention.md`` marks a rule Checked when a signature alone decides it, read with
 whether the callable is a coroutine function.
 :func:`assert_follows_convention` takes a function or method, plain or ``async``, and fails
-naming every Checked rule its signature breaks, with the part that breaks it. It judges what a
-caller sees: the signature behind any ``functools.wraps`` decorator, without ``self`` or
-``cls``.
+naming every Checked rule its signature breaks, with the subject that breaks it: the method
+name, a parameter or the return annotation. It judges what a caller sees: the signature behind
+any ``functools.wraps`` decorator, without ``self`` or ``cls``.
 
-A string annotation is evaluated in the defining module's globals, and on Python 3.14 every
-annotation is, so there a name defined only in a class body doesn't resolve. What the checker
-can't resolve or judge fails rather than passes:
+An annotation is read where it was written, so it may name something defined only in the
+owning class body. A quoted one, and every one under ``from __future__ import annotations``,
+is the exception: its text is evaluated in the defining module's globals, on every version, so
+a quoted name defined only in a class body doesn't resolve. What the checker can't resolve or
+judge fails rather than passes:
 
 >>> assert_follows_convention(42)
 Traceback (most recent call last):
@@ -17,22 +19,56 @@ Traceback (most recent call last):
 AssertionError: 42 is not a function or method
 """
 
+import enum
 import inspect
+import itertools
 import re
 import sys
 import types
 import typing
-from collections.abc import AsyncIterable, AsyncIterator, Callable, Iterator, Mapping, Sequence
+from collections.abc import (
+    AsyncIterable,
+    AsyncIterator,
+    Callable,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from dataclasses import dataclass
 from typing import Any
 
 if sys.version_info >= (3, 14):
     import annotationlib
 
-# (part, detail): the part spelled as the message spells it.
-_Violation = tuple[str, str]
 
-_RETURN_ANNOTATION = "return annotation"
+class _Part(enum.Enum):
+    """What a method changes to follow a rule, spelled as the page's Mark lines spell it."""
+
+    METHOD_NAME = "method name"
+    PARAMETER_NAME = "parameter name"
+    PARAMETER_KIND = "parameter kind"
+    PARAMETER_DEFAULT = "parameter default"
+    PARAMETER_ANNOTATION = "parameter annotation"
+    RETURN_ANNOTATION = "return annotation"
+
+
+_ANNOTATION_PARTS = frozenset({_Part.PARAMETER_ANNOTATION, _Part.RETURN_ANNOTATION})
+
+
+@dataclass(frozen=True)
+class _Violation:
+    """One breach of a rule: the part it concerns, the parameter for a parameter part, why."""
+
+    part: _Part
+    parameter: str | None
+    detail: str
+
+
+def _subject(part: _Part, parameter: str | None) -> str:
+    """What a message line names before its detail: a parameter, or the part itself."""
+    return part.value if parameter is None else f"parameter '{parameter}'"
+
 
 _SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
 
@@ -43,9 +79,10 @@ class _Judged:
 
     ``parameters`` exclude the receiver and hold resolved annotations. A parameter whose
     annotation didn't resolve keeps its place, so positional rules see the real positions, and
-    ``unresolved`` maps its part spelling to the message line that says why. Only the lines of
-    rules that read an annotation are withheld for such a part. ``is_coroutine`` is what R-7
-    reads: whether the callable itself is a coroutine function.
+    ``unresolved`` maps its subject (the parameter's name, or ``None`` for the return
+    annotation) to the message line that says why. Only violations of an annotation part are
+    withheld for such a subject. ``is_coroutine`` is what R-7 reads: whether the callable
+    itself is a coroutine function.
     """
 
     qualname: str
@@ -53,7 +90,7 @@ class _Judged:
     is_coroutine: bool
     parameters: tuple[inspect.Parameter, ...]
     return_annotation: object
-    unresolved: Mapping[str, str]
+    unresolved: Mapping[str | None, str]
 
 
 @dataclass(frozen=True)
@@ -62,7 +99,7 @@ class _Rule:
 
     id: str
     title: str
-    parts: tuple[str, ...]
+    parts: tuple[_Part, ...]
     applies: Callable[[_Judged], bool]
     check: Callable[[_Judged], Iterator[_Violation]]
 
@@ -75,34 +112,30 @@ def _is_public_or_init(judged: _Judged) -> bool:
     return _is_public(judged) or judged.name == "__init__"
 
 
-def _parameter_part(name: str) -> str:
-    return f"parameter '{name}'"
-
-
 def _check_method_name(judged: _Judged) -> Iterator[_Violation]:
     if not _SNAKE_CASE.fullmatch(judged.name):
-        yield "method name", f"{judged.name!r} is not snake_case"
+        yield _Violation(_Part.METHOD_NAME, None, f"{judged.name!r} is not snake_case")
 
 
 def _check_parameter_names(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
         if not _SNAKE_CASE.fullmatch(parameter.name):
-            yield _parameter_part(parameter.name), "is not snake_case"
+            yield _Violation(_Part.PARAMETER_NAME, parameter.name, "is not snake_case")
 
 
 def _check_options_keyword_only(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
-        part = _parameter_part(parameter.name)
+        name = parameter.name
         if parameter.kind is inspect.Parameter.POSITIONAL_ONLY:
-            yield part, "is positional-only"
+            yield _Violation(_Part.PARAMETER_KIND, name, "is positional-only")
         elif parameter.kind is inspect.Parameter.VAR_POSITIONAL:
-            yield part, "is a *args parameter"
+            yield _Violation(_Part.PARAMETER_KIND, name, "is a *args parameter")
         elif (
             parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
             and parameter.default is not inspect.Parameter.empty
             and not _is_login_credential(judged, parameter)
         ):
-            yield part, "has a default but is not keyword-only"
+            yield _Violation(_Part.PARAMETER_KIND, name, "has a default but is not keyword-only")
 
 
 def _is_login_credential(judged: _Judged, parameter: inspect.Parameter) -> bool:
@@ -120,17 +153,17 @@ def _is_client_init(judged: _Judged) -> bool:
 
 def _check_constructor_settings(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
-        part = _parameter_part(parameter.name)
+        name = parameter.name
         if parameter.kind is inspect.Parameter.VAR_KEYWORD:
-            yield part, "is a ** parameter"
+            yield _Violation(_Part.PARAMETER_KIND, name, "is a ** parameter")
             continue
         if parameter.kind is inspect.Parameter.VAR_POSITIONAL:
-            yield part, "is a *args parameter"
+            yield _Violation(_Part.PARAMETER_KIND, name, "is a *args parameter")
             continue
         if parameter.kind is not inspect.Parameter.KEYWORD_ONLY:
-            yield part, "is not keyword-only"
+            yield _Violation(_Part.PARAMETER_KIND, name, "is not keyword-only")
         if parameter.default is inspect.Parameter.empty:
-            yield part, "has no default"
+            yield _Violation(_Part.PARAMETER_DEFAULT, name, "has no default")
 
 
 # The collection methods: the one list a new method that takes several accounts must join.
@@ -169,24 +202,22 @@ def _is_account_method(judged: _Judged) -> bool:
 
 
 def _check_account_number(judged: _Judged) -> Iterator[_Violation]:
-    part = _parameter_part("account_number")
-    parameter = next((p for p in judged.parameters if p.name == "account_number"), None)
+    name = "account_number"
+    parameter = next((p for p in judged.parameters if p.name == name), None)
     if parameter is None:
-        yield part, "is missing: it must be keyword-only, with default None"
+        missing = "is missing: it must be keyword-only, with default None"
+        yield _Violation(_Part.PARAMETER_NAME, name, missing)
         return
     if parameter.kind is not inspect.Parameter.KEYWORD_ONLY:
-        yield part, "is not keyword-only"
+        yield _Violation(_Part.PARAMETER_KIND, name, "is not keyword-only")
     if parameter.default is not None:
-        yield part, "does not default to None"
-    # _violation_lines skips only the return annotation's unresolved part; this rule reads a
-    # parameter annotation, so it skips its own.
-    if part in judged.unresolved:
-        return
+        yield _Violation(_Part.PARAMETER_DEFAULT, name, "does not default to None")
     if judged.name in _ACCOUNT_COLLECTIONS:
         if parameter.annotation != str | Sequence[str] | None:
-            yield part, "is not annotated str | Sequence[str] | None"
+            detail = "is not annotated str | Sequence[str] | None"
+            yield _Violation(_Part.PARAMETER_ANNOTATION, name, detail)
     elif parameter.annotation != str | None:
-        yield part, "is not annotated str | None"
+        yield _Violation(_Part.PARAMETER_ANNOTATION, name, "is not annotated str | None")
 
 
 def _without_metadata(annotation: object) -> object:
@@ -200,8 +231,7 @@ def _type_arguments(annotation: object) -> tuple[object, ...]:
     """The types among ``annotation``'s arguments.
 
     A ``Literal``'s values are not types, and an ``Annotated`` type's only type is its first
-    argument. An alias made with the ``type`` statement is not unwrapped, so an ``Any`` inside
-    one passes R-2.
+    argument.
     """
     # A Callable's parameter list arrives as a list among its arguments.
     if isinstance(annotation, list):
@@ -214,15 +244,60 @@ def _type_arguments(annotation: object) -> tuple[object, ...]:
     return typing.get_args(annotation)
 
 
+@dataclass(frozen=True)
+class _UnevaluableAlias:
+    """Where the value of a type alias would be: the alias's value raised when read."""
+
+    name: str
+    error: Exception
+
+
+def _types_within(annotation: object) -> Iterator[object]:
+    """``annotation``, then every type within it, read through each type alias.
+
+    A type alias made with the ``type`` statement, bare or subscripted, is followed into its
+    value once, so a cyclic alias ends the walk. An alias whose value raises gives an
+    :class:`_UnevaluableAlias` in its value's place. R-3 and R-7 don't use this walk: they read
+    an annotation as written.
+    """
+    entered: set[object] = set()
+
+    def walk(node: object) -> Iterator[object]:
+        yield node
+        for argument in _type_arguments(node):
+            yield from walk(argument)
+        aliased = _alias_value(node)
+        if aliased is not None and aliased[0] not in entered:
+            entered.add(aliased[0])
+            yield from walk(aliased[1])
+
+    return walk(annotation)
+
+
+def _alias_value(annotation: object) -> tuple[object, object] | None:
+    """The ``type``-statement alias ``annotation`` is or subscripts, and its value; else ``None``."""
+    if sys.version_info < (3, 12):
+        return None
+    alias = typing.get_origin(annotation) or annotation
+    if not isinstance(alias, typing.TypeAliasType):
+        return None
+    try:
+        return alias, alias.__value__
+    except Exception as exc:
+        return alias, _UnevaluableAlias(alias.__name__, exc)
+
+
 def _mentions_any(annotation: object) -> bool:
-    return annotation is Any or any(_mentions_any(arg) for arg in _type_arguments(annotation))
+    # An alias whose value can't be read ends its branch: its subject is unresolved, so a line
+    # judging it is withheld.
+    return any(node is Any for node in _types_within(annotation))
 
 
 def _check_return_type(judged: _Judged) -> Iterator[_Violation]:
     if judged.return_annotation is inspect.Signature.empty:
-        yield _RETURN_ANNOTATION, "is missing"
+        yield _Violation(_Part.RETURN_ANNOTATION, None, "is missing")
     elif _mentions_any(judged.return_annotation):
-        yield _RETURN_ANNOTATION, "mentions typing.Any"
+        yield _Violation(_Part.RETURN_ANNOTATION, None, "mentions typing.Any")
 
 
 def _takes_input_symbols(judged: _Judged) -> bool:
@@ -236,7 +311,7 @@ def _takes_input_symbols(judged: _Judged) -> bool:
 
 def _check_returns_list(judged: _Judged) -> Iterator[_Violation]:
     if typing.get_origin(_without_metadata(judged.return_annotation)) is not list:
-        yield _RETURN_ANNOTATION, "is not list[...]"
+        yield _Violation(_Part.RETURN_ANNOTATION, None, "is not list[...]")
 
 
 def _stream_class(judged: _Judged) -> type | None:
@@ -266,9 +341,11 @@ def _check_stream(judged: _Judged) -> Iterator[_Violation]:
     method = "a coroutine function" if judged.is_coroutine else "not a coroutine function"
     missing = [f"{member}()" for member in members if not callable(getattr(stream, member, None))]
     if not issubclass(stream, kind):
-        yield _RETURN_ANNOTATION, f"is not {spelling}, and the method is {method}"
+        detail = f"is not {spelling}, and the method is {method}"
+        yield _Violation(_Part.RETURN_ANNOTATION, None, detail)
     elif missing:
-        yield _RETURN_ANNOTATION, f"is a stream without {', '.join(missing)}"
+        detail = f"is a stream without {', '.join(missing)}"
+        yield _Violation(_Part.RETURN_ANNOTATION, None, detail)
 
 
 _RETURN_TYPE_SWITCHES = frozenset({"info", "jsonify", "jsonify_data"})
@@ -277,7 +354,7 @@ _RETURN_TYPE_SWITCHES = frozenset({"info", "jsonify", "jsonify_data"})
 def _check_no_return_type_switch(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
         if parameter.name in _RETURN_TYPE_SWITCHES:
-            yield _parameter_part(parameter.name), "is not allowed"
+            yield _Violation(_Part.PARAMETER_NAME, parameter.name, "is not allowed")
 
 
 # Transcribed from docs/api-convention.md: every rule it marks Checked, in page order.
@@ -288,63 +365,68 @@ _RULES: tuple[_Rule, ...] = (
     _Rule(
         id="N-1",
         title="Method names are snake_case",
-        parts=("method name",),
+        parts=(_Part.METHOD_NAME,),
         applies=_is_public,
         check=_check_method_name,
     ),
     _Rule(
         id="N-2",
         title="Parameter names are snake_case",
-        parts=("parameter name",),
+        parts=(_Part.PARAMETER_NAME,),
         applies=_is_public_or_init,
         check=_check_parameter_names,
     ),
     _Rule(
         id="A-2",
         title="Options are keyword-only",
-        parts=("parameter kind",),
+        parts=(_Part.PARAMETER_KIND,),
         applies=_is_public_or_init,
         check=_check_options_keyword_only,
     ),
     _Rule(
         id="A-3",
         title="Constructors take keyword-only settings",
-        parts=("parameter kind", "parameter default"),
+        parts=(_Part.PARAMETER_KIND, _Part.PARAMETER_DEFAULT),
         applies=_is_client_init,
         check=_check_constructor_settings,
     ),
     _Rule(
         id="A-4",
         title="Every account method takes account_number, and no account_number means the default",
-        parts=("parameter name", "parameter kind", "parameter default", "parameter annotation"),
+        parts=(
+            _Part.PARAMETER_NAME,
+            _Part.PARAMETER_KIND,
+            _Part.PARAMETER_DEFAULT,
+            _Part.PARAMETER_ANNOTATION,
+        ),
         applies=_is_account_method,
         check=_check_account_number,
     ),
     _Rule(
         id="R-2",
         title="Every method declares a concrete return type",
-        parts=(_RETURN_ANNOTATION,),
+        parts=(_Part.RETURN_ANNOTATION,),
         applies=_is_public,
         check=_check_return_type,
     ),
     _Rule(
         id="R-3",
         title="Several tickers give a list",
-        parts=(_RETURN_ANNOTATION,),
+        parts=(_Part.RETURN_ANNOTATION,),
         applies=_takes_input_symbols,
         check=_check_returns_list,
     ),
     _Rule(
         id="R-5",
         title="No info, jsonify or jsonify_data parameter",
-        parts=("parameter name",),
+        parts=(_Part.PARAMETER_NAME,),
         applies=_is_public_or_init,
         check=_check_no_return_type_switch,
     ),
     _Rule(
         id="R-7",
         title="A result that arrives over time is a stream the caller closes",
-        parts=(_RETURN_ANNOTATION,),
+        parts=(_Part.RETURN_ANNOTATION,),
         applies=_returns_over_time,
         check=_check_stream,
     ),
@@ -360,7 +442,9 @@ def assert_follows_convention(obj: object) -> None:
     Raises:
         AssertionError: ``obj`` breaks a Checked rule, has an annotation that doesn't resolve,
             or can't be judged. For a function or method, the first line of the message is the
-            judged qualname; each broken rule then gets a line ``<ID> <title>: <part>: <detail>``.
+            judged qualname; each broken rule then gets a line
+            ``<ID> <title>: <subject>: <detail>``, the subject being ``method name``,
+            ``parameter '<name>'`` or ``return annotation``.
     """
     judged = _judge(obj)
     lines = [*judged.unresolved.values(), *_violation_lines(judged)]
@@ -376,14 +460,15 @@ def _violation_lines(judged: _Judged) -> Iterator[str]:
     for rule in _RULES:
         if not rule.applies(judged):
             continue
-        # rule.parts holds the page's Mark categories, which match a printed part only for the
-        # return annotation: a Checked rule that reads a parameter annotation skips its own
-        # unresolved part, as A-4 does.
-        reads_annotation = _RETURN_ANNOTATION in rule.parts
-        for part, detail in rule.check(judged):
-            # A line judging an annotation that didn't resolve would judge its text.
-            if not (reads_annotation and part in judged.unresolved):
-                yield f"{rule.id} {rule.title}: {part}: {detail}"
+        for violation in rule.check(judged):
+            if not _is_withheld(violation, judged):
+                subject = _subject(violation.part, violation.parameter)
+                yield f"{rule.id} {rule.title}: {subject}: {violation.detail}"
+
+
+def _is_withheld(violation: _Violation, judged: _Judged) -> bool:
+    # A line judging an annotation that didn't resolve would judge its text.
+    return violation.part in _ANNOTATION_PARTS and violation.parameter in judged.unresolved
 
 
 def _judge(obj: object) -> _Judged:
@@ -411,17 +496,20 @@ def _judge(obj: object) -> _Judged:
     if drops_receiver:
         parameters = parameters[1:]
 
-    annotations = {_parameter_part(p.name): p.annotation for p in parameters}
-    annotations[_RETURN_ANNOTATION] = signature.return_annotation
-    resolved, unresolved = _resolve_parts(annotations, globalns)
+    annotations = _by_subject(parameters, signature.return_annotation)
+    undefined = _undefined_names(annotations)
+    if undefined:
+        # Evaluated as a quoted annotation's text is, it fails with the line a quoted one gives.
+        text = _signature(obj, as_text=True)
+        written = _by_subject(text.parameters.values(), text.return_annotation)
+        annotations |= {subject: written[subject] for subject in undefined}
+    resolved, unresolved = _resolve_subjects(annotations, globalns, undefined)
     return _Judged(
         qualname=qualname,
         name=obj.__name__,
         is_coroutine=inspect.iscoroutinefunction(obj),
-        parameters=tuple(
-            p.replace(annotation=resolved[_parameter_part(p.name)]) for p in parameters
-        ),
-        return_annotation=resolved[_RETURN_ANNOTATION],
+        parameters=tuple(p.replace(annotation=resolved[p.name]) for p in parameters),
+        return_annotation=resolved[None],
         unresolved=unresolved,
     )
 
@@ -454,28 +542,68 @@ def _takes_receiver(func: types.FunctionType) -> bool:
     return not isinstance(attribute, staticmethod)
 
 
-def _signature(obj: Callable[..., object]) -> inspect.Signature:
+def _signature(obj: Callable[..., object], *, as_text: bool = False) -> inspect.Signature:
+    """``obj``'s signature; on Python 3.14, with each annotation as text if ``as_text``."""
     if sys.version_info >= (3, 14):
-        # 3.14 evaluates annotations by default and raises on the first undefined name.
-        return inspect.signature(obj, annotation_format=annotationlib.Format.STRING)
+        # FORWARDREF evaluates each annotation in its own scope, a class body included, and
+        # leaves a name it can't find a ForwardRef where the default format would raise.
+        form = annotationlib.Format.STRING if as_text else annotationlib.Format.FORWARDREF
+        return inspect.signature(obj, annotation_format=form)
     return inspect.signature(obj)
 
 
-def _resolve_parts(
-    annotations: dict[str, object], globalns: dict[str, Any]
-) -> tuple[dict[str, object], dict[str, str]]:
-    """Resolve the annotation of each part.
+def _by_subject(
+    parameters: Iterable[inspect.Parameter], return_annotation: object
+) -> dict[str | None, object]:
+    """Each subject's annotation: a parameter's under its name, the return's under ``None``."""
+    annotations: dict[str | None, object] = {p.name: p.annotation for p in parameters}
+    annotations[None] = return_annotation
+    return annotations
+
+
+def _undefined_names(annotations: Mapping[str | None, object]) -> dict[str | None, str]:
+    """On Python 3.14, the first ``ForwardRef``'s name in each subject's annotation holding one.
+
+    There annotations are read in FORWARDREF format, which leaves a ``ForwardRef`` for a name
+    it can't find (and for a quoted name inside a ``typing`` generic). Before 3.14 a
+    ``ForwardRef`` is a quoted name, which :func:`_resolve` reports.
+    """
+    if sys.version_info < (3, 14):
+        return {}
+    undefined: dict[str | None, str] = {}
+    for subject, annotation in annotations.items():
+        for node in _types_within(annotation):
+            if isinstance(node, typing.ForwardRef):
+                undefined[subject] = node.__forward_arg__
+                break
+    return undefined
+
+
+def _resolve_subjects(
+    annotations: dict[str | None, object],
+    globalns: dict[str, Any],
+    undefined: Mapping[str | None, str],
+) -> tuple[dict[str | None, object], dict[str | None, str]]:
+    """Resolve the annotation of each subject: a parameter's name, or ``None`` for the return.
+
+    ``undefined`` maps each subject whose annotation, read where it was written, names
+    something undefined to that name; such a subject doesn't resolve even if its text does.
 
     Returns:
-        Each part's annotation, resolved where it resolves and as written where it doesn't, and
-        for each part that doesn't, the message line that says why.
+        Each subject's annotation, resolved where it resolves and as written where it doesn't,
+        and for each subject that doesn't, the message line that says why.
     """
-    resolved: dict[str, object] = {}
-    unresolved: dict[str, str] = {}
-    for part, annotation in annotations.items():
-        resolved[part], reason = _resolve(annotation, globalns)
+    resolved: dict[str | None, object] = {}
+    unresolved: dict[str | None, str] = {}
+    for parameter, annotation in annotations.items():
+        resolved[parameter], reason = _resolve(annotation, globalns)
+        if reason is None and parameter in undefined:
+            resolved[parameter] = annotation
+            reason = f"the name {undefined[parameter]!r} in it is not defined"
         if reason is not None:
-            unresolved[part] = f"{part}: cannot resolve annotation {annotation!r}: {reason}"
+            part = _Part.RETURN_ANNOTATION if parameter is None else _Part.PARAMETER_ANNOTATION
+            subject = _subject(part, parameter)
+            unresolved[parameter] = f"{subject}: cannot resolve annotation {annotation!r}: {reason}"
     return resolved, unresolved
 
 
@@ -484,7 +612,8 @@ def _resolve(annotation: object, globalns: dict[str, Any]) -> tuple[object, str 
 
     Returns:
         The resolved annotation and ``None``, or ``annotation`` as written and why it doesn't
-        resolve. An annotation with a quoted name inside it doesn't resolve either.
+        resolve. An annotation with a quoted name, or a type alias whose value can't be
+        evaluated, inside it doesn't resolve either.
     """
     resolved = annotation
     if isinstance(annotation, str):
@@ -496,24 +625,25 @@ def _resolve(annotation: object, globalns: dict[str, Any]) -> tuple[object, str 
                 resolved = eval(resolved, globalns)  # noqa: S307
         except Exception as exc:
             return annotation, f"{type(exc).__name__}: {exc}"
-    nested = _nested_forward_reference(resolved)
-    if nested is not None:
-        return annotation, f"the quoted name {nested!r} inside it is not evaluated"
+    reason = _unevaluated_inside(resolved)
+    if reason is not None:
+        return annotation, reason
     return resolved, None
 
 
-def _nested_forward_reference(annotation: object) -> str | None:
-    """The first quoted name among ``annotation``'s arguments, or ``None``.
+def _unevaluated_inside(annotation: object) -> str | None:
+    """Why a type within ``annotation`` is left unevaluated, or ``None``.
 
     Evaluating an annotation leaves a quoted name inside it unevaluated, as a string or a
-    ``ForwardRef`` (``list["Quote"]``), and left so it would hide an ``Any`` from R-2.
+    ``ForwardRef`` (``list["Quote"]``), and left so it would hide an ``Any`` from R-2; so would
+    a type alias whose value can't be evaluated.
     """
-    for argument in _type_arguments(annotation):
-        if isinstance(argument, str):
-            return argument
-        if isinstance(argument, typing.ForwardRef):
-            return argument.__forward_arg__
-        nested = _nested_forward_reference(argument)
-        if nested is not None:
-            return nested
+    for node in itertools.islice(_types_within(annotation), 1, None):
+        if isinstance(node, str):
+            return f"the quoted name {node!r} inside it is not evaluated"
+        if isinstance(node, typing.ForwardRef):
+            return f"the quoted name {node.__forward_arg__!r} inside it is not evaluated"
+        if isinstance(node, _UnevaluableAlias):
+            error = f"{type(node.error).__name__}: {node.error}"
+            return f"the type alias {node.name!r} inside it cannot be evaluated: {error}"
     return None

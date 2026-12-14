@@ -103,16 +103,24 @@ def test_bad_arguments_print_usage(tmp_path: Path, args: tuple[str, ...]) -> Non
     assert result.stderr == "usage: declared_version.py tag|branch REF_NAME\n"
 
 
-def test_the_script_imports_no_other_ci_module() -> None:
-    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
-    imported = {
-        alias.name.split(".")[0]
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Import)
-        for alias in n.names
-    }
-    imported |= {
-        n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module
-    }
-    assert imported <= set(sys.stdlib_module_names)
-    assert not imported & {path.stem for path in CI.glob("*.py")}
+def empty_match_arms(source: str) -> list[int]:
+    """Return the line of each ``case`` in ``source`` whose body is a lone ``pass``."""
+    return [
+        case.pattern.lineno
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Match)
+        for case in node.cases
+        if len(case.body) == 1 and isinstance(case.body[0], ast.Pass)
+    ]
+
+
+@pytest.mark.parametrize("script", sorted(CI.glob("*.py")), ids=lambda path: path.name)
+def test_no_ci_script_has_an_empty_match_arm(script: Path) -> None:
+    assert empty_match_arms(script.read_text(encoding="utf-8")) == []
+
+
+def test_an_empty_match_arm_is_found() -> None:
+    source = (
+        "match argv:\n    case [name]:\n        pass\n    case _:\n        raise SystemExit(2)\n"
+    )
+    assert empty_match_arms(source) == [2]

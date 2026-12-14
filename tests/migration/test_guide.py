@@ -50,11 +50,13 @@ pytestmark = [
 CLIENTS = [Client, AsyncClient]
 ENTRY_KINDS = {"renamed function", "removed function", "renamed argument", "removed argument"}
 
-FUNCTION = re.compile(r"`(?P<old>\w+)`: (?:renamed to `(?P<new>\w+)`\.|removed; .+)")
+# The link to a Public names row an entry may end with, as the authoring comment gives it.
+ROW_LINK = r"(?: \[Reason\]\(api-convention\.md#name-[a-z0-9-]+\)\.)?"
+FUNCTION = re.compile(rf"`(?P<old>\w+)`: (?:renamed to `(?P<new>\w+)`\.{ROW_LINK}|removed; .+)")
 ARGUMENT = re.compile(
     r"`(?P<function>\w+)`, argument `(?P<old>\w+)`: (?:"
     r"renamed to `(?P<new>\w+)`(?P<keyword_only>, keyword-only)?(?: and (?P<now_required>now"
-    r" required): .+|\.)"
+    rf" required): .+|\.{ROW_LINK})"
     r"|removed; .+"
     r"|(?P<required>now required); .+)"
 )

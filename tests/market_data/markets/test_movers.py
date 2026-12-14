@@ -81,9 +81,6 @@ def test_a_negative_movement_reads_as_a_negative_decimal(client: Client, http: H
     assert mover.price_movement.market_hours_last_movement_pct == Decimal("-1.55")
 
 
-# The direction trimmed and lower-cased
-
-
 def test_the_direction_is_sent_trimmed_and_lower_cased(client: Client, http: HttpMock):
     http.get(MOVERS, query={"direction": "down"}, json=page())
 

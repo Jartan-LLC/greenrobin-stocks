@@ -15,6 +15,7 @@ from greenrobin_stocks._futures._reads.futures_models import (
     FuturesPosition,
     FuturesQuote,
 )
+from greenrobin_stocks._futures._reads.futures_requests import resolve_futures_account
 from greenrobin_stocks._futures._reads.futures_routines import (
     read_futures_contract,
     read_futures_contract_by_id,
@@ -25,7 +26,6 @@ from greenrobin_stocks._futures._reads.futures_routines import (
     read_login_futures_orders,
     read_login_futures_pnl,
     read_login_futures_positions,
-    resolve_futures_account,
 )
 
 

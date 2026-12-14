@@ -1,7 +1,8 @@
 """The one import path of the model base for the areas.
 
-An area imports the base class, the field specifiers, the id form ``ID_REGEX``, ``build``
-and the conversion exception from here, whichever module of ``_models`` defines them.
+An area imports the base class, the field specifiers, the id form ``ID_REGEX``, ``build``,
+the construction setter and the conversion exception from here, whichever module of
+``_models`` defines them.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
@@ -14,6 +15,7 @@ from greenrobin_stocks._models.model import build as build
 from greenrobin_stocks._models.model import declared_fields as declared_fields
 from greenrobin_stocks._models.model import model_field as model_field
 from greenrobin_stocks._models.model import model_list_field as model_list_field
+from greenrobin_stocks._models.model import set_at_construction as set_at_construction
 from greenrobin_stocks._models.number_fields import count_field as count_field
 from greenrobin_stocks._models.number_fields import number_field as number_field
 from greenrobin_stocks._models.value_fields import ID_REGEX as ID_REGEX

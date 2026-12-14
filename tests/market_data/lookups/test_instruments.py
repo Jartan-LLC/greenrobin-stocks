@@ -42,6 +42,7 @@ from tests.market_data.lookups.fixtures import (
     load,
     msft,
     page,
+    sent,
 )
 
 pytestmark = pytest.mark.unit
@@ -65,18 +66,6 @@ REFUSED_URLS = [
     pytest.param(f"{AAPL_URL}?symbol=AAPL", id="query"),
     pytest.param(42, id="not-a-str"),
 ]
-
-
-def sent(http: HttpMock) -> list[tuple[str, str, dict[str, str]]]:
-    """Each request as (method, URL without its query, query parameters)."""
-    return [
-        (
-            call.request.method,
-            str(call.request.url.copy_with(query=None)),
-            dict(call.request.url.params),
-        )
-        for call in http.calls
-    ]
 
 
 def symbol_request(symbol: str) -> tuple[str, str, dict[str, str]]:
@@ -197,9 +186,6 @@ def test_no_symbols_send_nothing(client: Client, http: HttpMock):
     assert http.calls == []
 
 
-# Refused before any request
-
-
 @pytest.mark.parametrize(
     ("given", "error", "message"),
     [
@@ -276,9 +262,6 @@ def test_a_result_that_isnt_an_object_is_refused(client: Client, http: HttpMock,
         client.get_instruments_by_symbols("AAPL")
 
     assert (raised.value.status, raised.value.body) == (None, answer)
-
-
-# The name by symbol
 
 
 def test_the_name_by_symbol_is_the_simple_name(client: Client, http: HttpMock):
@@ -408,9 +391,6 @@ def test_a_failure_status_by_url_raises_with_its_status(
     assert type(raised.value) is RequestRefusedError
     assert raised.value.status == status
     assert len(http.calls) == 1
-
-
-# Refused before any request
 
 
 @pytest.mark.parametrize("method", URL_METHODS)

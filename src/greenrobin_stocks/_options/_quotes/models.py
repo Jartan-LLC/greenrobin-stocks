@@ -13,6 +13,7 @@ from greenrobin_stocks._models.base import (
     date_field,
     id_field,
     number_field,
+    set_at_construction,
     text_field,
     timestamp_field,
 )
@@ -117,7 +118,7 @@ class QuotedOption:
     def __post_init__(self) -> None:
         """Merge the two payloads into the read-only ``.raw``, once."""
         quoted: Mapping[str, Any] = {} if self.quote is None else self.quote.raw
-        object.__setattr__(self, "_raw", MappingProxyType({**self.option.raw, **quoted}))
+        set_at_construction(self, _raw=MappingProxyType({**self.option.raw, **quoted}))
 
     @property
     def raw(self) -> Mapping[str, Any]:

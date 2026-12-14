@@ -28,8 +28,8 @@ class NoContractAccountError(GreenrobinStocksError):
         'this login has no futures account: open one in Robinhood before trading futures'
 
     Attributes:
-        product: The product whose account is missing: ``"futures"`` from
-            ``cancel_futures_order``.
+        product: The product whose account is missing. Its type names both products, but
+            only ``"futures"`` is raised today, by ``cancel_futures_order``.
     """
 
     def __init__(self, *, product: Product) -> None:

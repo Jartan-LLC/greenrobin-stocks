@@ -1,4 +1,4 @@
-"""Shared checks for the futures read tests: how a request fails, and what was sent."""
+"""Shared checks for the futures tests: how a request fails, what was sent, what is raised."""
 
 import logging
 from collections.abc import Callable
@@ -16,6 +16,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from tests.conftest import HttpMock
+from tests.docstring_raises import raised
 
 # How a request can fail: an HTTP error, a timeout, a transport error or a
 # malformed body. No status the request path retries.
@@ -52,6 +53,22 @@ def sent_query(http: HttpMock, index: int = -1) -> dict[str, str]:
 def sent_header(http: HttpMock, name: str) -> list[str | None]:
     """The value of the header ``name`` on every request sent, ``None`` where absent."""
     return [call.request.headers.get(name) for call in http.calls]
+
+
+def check_raises_exactly(
+    function: Callable[..., object], expected: set[type[BaseException]]
+) -> None:
+    """Fail unless ``function``'s ``Raises:`` section names exactly the ``expected`` exceptions.
+
+    Raises:
+        AssertionError: The section names an exception not expected, or leaves one out; the
+            message names the function and each differing exception.
+    """
+    found = raised(function)
+    extra = sorted(error.__name__ for error in found - expected)
+    missing = sorted(error.__name__ for error in expected - found)
+    message = f"{function.__qualname__} Raises: extra {extra}, missing {missing}"
+    assert (extra, missing) == ([], []), message
 
 
 def watch_logs(caplog: pytest.LogCaptureFixture) -> None:

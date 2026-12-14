@@ -19,7 +19,7 @@ computes a holding from the position, its instrument, its quote and its account'
 `.raw` holds only the holding's own fields ([`Holding`](project:#greenrobin_stocks.Holding) lists
 them).
 
-```python
+```python holdings-client
 from greenrobin_stocks import Client
 
 with Client() as rh:
@@ -28,7 +28,7 @@ with Client() as rh:
         print(symbol, holding.quantity, holding.equity)
 ```
 
-```python
+```python holdings-async
 import asyncio
 
 from greenrobin_stocks import AsyncClient
@@ -52,7 +52,7 @@ symbol, in the order asked. A symbol Robinhood doesn't know gets an
 `last_trade_price_source` is a field [`StockQuote`](project:#greenrobin_stocks.StockQuote)
 doesn't name, read through [`.raw`](project:#greenrobin_stocks.StockQuote.raw).
 
-```python
+```python quotes-client
 from greenrobin_stocks import Client, StockQuote
 
 with Client() as rh:
@@ -64,7 +64,7 @@ with Client() as rh:
             print(quote.symbol, "is unknown")
 ```
 
-```python
+```python quotes-async
 import asyncio
 
 from greenrobin_stocks import AsyncClient, StockQuote
@@ -83,6 +83,49 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+## Stream quotes
+
+`stream_quotes` looks the symbols up, subscribes them on Robinhood's quote stream and returns the
+stream; iterating it gives one
+[`StockQuoteUpdate`](project:#greenrobin_stocks.StockQuoteUpdate) per update, as it arrives. An
+update holds only the fields its message carries, so a field it doesn't carry reads `None`. The
+loop below stops after three updates; leaving the `with` block closes the stream, which must
+happen before the client closes. A share-class symbol such as `BRK.B` may get no update
+([Limitations](project:limitations.md#quote-streams)).
+
+```python stream-quotes-client
+from greenrobin_stocks import Client
+
+with Client() as rh:
+    rh.login("username", "password")
+    with rh.stream_quotes(["AAPL", "MSFT"]) as quotes:
+        for count, update in enumerate(quotes, start=1):
+            print(update.symbol, update.bid_price, update.ask_price)
+            if count == 3:
+                break
+```
+
+```python stream-quotes-async
+import asyncio
+
+from greenrobin_stocks import AsyncClient
+
+
+async def main() -> None:
+    async with AsyncClient() as rh:
+        await rh.login("username", "password")
+        async with await rh.stream_quotes(["AAPL", "MSFT"]) as quotes:
+            count = 0
+            async for update in quotes:
+                print(update.symbol, update.bid_price, update.ask_price)
+                count += 1
+                if count == 3:
+                    break
+
+
+asyncio.run(main())
+```
+
 ## Place a limit buy
 
 The order is real: it is placed in your account and buys the share if it fills. Pass the price
@@ -92,7 +135,7 @@ refused before anything is sent
 as a [`StockOrder`](project:#greenrobin_stocks.StockOrder); keep its `id` to look it up or cancel
 it later.
 
-```python
+```python limit-buy-client
 from greenrobin_stocks import Client
 
 with Client() as rh:
@@ -101,7 +144,7 @@ with Client() as rh:
     print(order.id, order.state, order.order_form_version)
 ```
 
-```python
+```python limit-buy-async
 import asyncio
 
 from greenrobin_stocks import AsyncClient
@@ -124,7 +167,7 @@ asyncio.run(main())
 `"unconfirmed"`, `"filled"` or `"cancelled"`, and `cumulative_quantity` how many shares have
 filled so far ([`get_stock_order_info`](project:#greenrobin_stocks.Client.get_stock_order_info)).
 
-```python
+```python order-lookup-client
 from greenrobin_stocks import Client
 
 with Client() as rh:
@@ -133,7 +176,7 @@ with Client() as rh:
     print(order.state, order.cumulative_quantity, order.is_editable)
 ```
 
-```python
+```python order-lookup-async
 import asyncio
 
 from greenrobin_stocks import AsyncClient
@@ -156,7 +199,7 @@ The cancel is real: it cancels the order in your account. Replace the placeholde
 Robinhood sends back, when Robinhood accepts it; look the order up afterwards to read its state
 ([`cancel_stock_order`](project:#greenrobin_stocks.Client.cancel_stock_order)).
 
-```python
+```python cancel-client
 from greenrobin_stocks import Client
 
 with Client() as rh:
@@ -164,7 +207,7 @@ with Client() as rh:
     print(rh.cancel_stock_order("00000000-0000-4000-8000-000000000001"))
 ```
 
-```python
+```python cancel-async
 import asyncio
 
 from greenrobin_stocks import AsyncClient
@@ -192,7 +235,7 @@ it again: look it up before placing it again, as
 [When an order may have been placed](project:error-handling.md#when-an-order-may-have-been-placed)
 says.
 
-```python
+```python refusal-client
 from greenrobin_stocks import Client, RequestRefusedError
 
 with Client() as rh:
@@ -203,7 +246,7 @@ with Client() as rh:
         print("Refused or may have been placed:", error.status, error.body)
 ```
 
-```python
+```python refusal-async
 import asyncio
 
 from greenrobin_stocks import AsyncClient, RequestRefusedError
@@ -232,7 +275,7 @@ A paged answer comes back one page at a time: pass the path and query of its `ne
 the next page. The method's return type covers any JSON, so the code below casts each page to the
 object this endpoint answers.
 
-```python
+```python crypto-api-raw-client
 from collections.abc import Mapping
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -251,7 +294,7 @@ with Client() as rh:
         path = f"{link.path}?{link.query}" if link else ""
 ```
 
-```python
+```python crypto-api-raw-async
 import asyncio
 from collections.abc import Mapping
 from typing import Any, cast
@@ -286,7 +329,7 @@ can place or cancel a real order, and the library sees none of its failure: send
 any failure look for what it did before sending it again, as
 [`post_crypto_api_raw`](project:#greenrobin_stocks.Client.post_crypto_api_raw) says.
 
-```python
+```python signed-request-client
 import httpx2
 
 from greenrobin_stocks import Client
@@ -304,7 +347,7 @@ with Client() as rh, httpx2.Client() as http:
     print(http.send(request).json())
 ```
 
-```python
+```python signed-request-async
 import asyncio
 
 import httpx2

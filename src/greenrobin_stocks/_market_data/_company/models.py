@@ -21,6 +21,7 @@ from greenrobin_stocks._models.base import (
     model_field,
     model_list_field,
     number_field,
+    set_at_construction,
     text_field,
     timestamp_field,
 )
@@ -46,7 +47,8 @@ class Fundamentals(Model):
         high_52_weeks_date: The day of the 52-week high.
         low_52_weeks: The 52-week low.
         low_52_weeks_date: The day of the 52-week low.
-        dividend_yield: The dividend yield, in percent.
+        dividend_yield: The dividend yield, as Robinhood sends it; whether it is a percent or a
+            fraction is unchecked.
         float: The number of shares in public hands.
         market_cap: The market capitalization, in dollars.
         pb_ratio: The price-to-book ratio.
@@ -141,7 +143,7 @@ def fundamentals_with_symbol(payload: Mapping[str, Any], symbol: str) -> Fundame
         UnreadableFieldError: A field's value can't be read as its kind.
     """
     model = build(Fundamentals, payload)
-    object.__setattr__(model, "_asked_symbol", symbol)
+    set_at_construction(model, _asked_symbol=symbol)
     return model
 
 

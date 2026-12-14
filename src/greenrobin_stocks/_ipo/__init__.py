@@ -1,4 +1,4 @@
-"""The IPO package: IPO access, which has no methods yet.
+"""The IPO package: IPO access, with no methods.
 
 IPO access adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the five names every slot has, which the composition

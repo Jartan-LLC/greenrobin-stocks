@@ -200,7 +200,8 @@ def _best_bid_ask(
 
 
 def _same_quantity(estimate: CryptoApiEstimatedPrice, quantity: Decimal) -> bool:
-    # A JSON number arrives as a float, so a longer quantity matches at the float's precision.
+    # The model reads the echoed quantity exactly; an echo written to a float's precision,
+    # shorter than the quantity sent, still matches as floats.
     answered = estimate.raw.get("quantity")
     return estimate.quantity == quantity or (
         isinstance(answered, float) and answered == float(quantity)
