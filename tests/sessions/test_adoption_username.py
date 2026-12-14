@@ -28,7 +28,8 @@ from greenrobin_stocks import (
     SessionUsernameMismatchError,
 )
 from greenrobin_stocks._sessions import store
-from greenrobin_stocks._sessions.state import SessionRecord, SessionState
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.sessions import renewal_support, support

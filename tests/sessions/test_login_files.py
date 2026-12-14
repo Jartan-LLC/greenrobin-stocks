@@ -20,8 +20,8 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState, RequestRefusedError
+from greenrobin_stocks._sessions import codec, store
 from greenrobin_stocks._sessions import login as login_module
-from greenrobin_stocks._sessions import store
 from tests.conftest import HttpMock, sent
 from tests.sessions import support
 from tests.sessions.renewal_support import OTHER_ACCESS_TOKEN, OTHER_REFRESH_TOKEN, refresh_answer
@@ -191,7 +191,7 @@ def test_the_login_writes_the_session_file_on_every_os(
 ) -> None:
     log_in(logged_out_client, http)
 
-    record = store.decode(session_file.read_bytes())
+    record = codec.decode(session_file.read_bytes())
     assert record is not None
     assert record.access_token == PLANTED_ACCESS_TOKEN
 
@@ -315,7 +315,7 @@ def test_an_unusable_file_is_logged_and_replaced_by_the_login_s_write(
     assert [r.levelno for r in unusable] == [logging.INFO]
     assert str(session_file) in unusable[0].getMessage()
     assert sent(http.calls[0])[2]["device_token"] != PLANTED_DEVICE_TOKEN
-    record = store.decode(session_file.read_bytes())
+    record = codec.decode(session_file.read_bytes())
     assert record is not None
     assert record.access_token == PLANTED_ACCESS_TOKEN
 

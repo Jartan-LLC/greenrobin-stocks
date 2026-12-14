@@ -221,7 +221,7 @@ def test_each_lookup_failure_reaches_the_caller_as_its_own_class(
     answer, error = FAILURES[failure]
     answer(http)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.get_option_instrument_data("SPX", *CONTRACT)
 
     assert type(raised.value) is error

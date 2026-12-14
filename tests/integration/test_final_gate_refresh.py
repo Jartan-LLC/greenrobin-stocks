@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks._accounts._records.urls import USER
-from greenrobin_stocks._sessions import store, wire
+from greenrobin_stocks._sessions import codec, wire
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -63,7 +63,7 @@ class Ran(FinalGateRun):
         return None if current is None else current.record.access_token
 
     def saved_access_token(self) -> str | None:
-        saved = store.decode((self.session_dir / "robinhood.session.json").read_bytes())
+        saved = codec.decode((self.session_dir / "robinhood.session.json").read_bytes())
         return None if saved is None else saved.access_token
 
 

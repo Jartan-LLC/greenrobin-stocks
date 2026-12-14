@@ -2,7 +2,6 @@
 
 import inspect
 import logging
-import re
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -48,7 +47,6 @@ CALLS = [
 ]
 CANCELS_DIR = Path(_cancels.__file__).parent
 OWN_MODULES = sorted(CANCELS_DIR.rglob("*.py"))
-SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 CANCEL_RAISES: set[type[BaseException]] = {
     LoginRequiredError,
@@ -161,12 +159,6 @@ def test_cancel_takes_order_id_by_position_or_keyword():
     assert parameter.default is inspect.Parameter.empty
     assert parameter.annotation is str
     assert signature.return_annotation == StockOrder | None
-
-
-def test_no_function_of_cancels_silences_a_size_rule():
-    assert OWN_MODULES
-    for path in OWN_MODULES:
-        assert not SIZE_RULE_NOQA.search(path.read_text(encoding="utf-8")), path
 
 
 # The docstrings

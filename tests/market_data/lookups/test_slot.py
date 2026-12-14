@@ -41,8 +41,16 @@ def names_other_areas_import() -> tuple[str, ...]:
 # The package-private names other areas import from the slot root, read from those importers
 # rather than from the root's own imports, so a name the root stops providing fails here.
 PRIVATE_NAMES = names_other_areas_import()
-# The ``_company`` names other areas import from the slot root.
-COMPANY_NAMES = ("Fundamentals", "fundamentals_for_refs")
+# The ``_company`` names other areas import from the slot root, the historicals alias, its
+# intervals and check among them.
+COMPANY_NAMES = (
+    "Fundamentals",
+    "fundamentals_for_refs",
+    "Interval",
+    "INTERVALS",
+    "HistoricalsRule",
+    "check_historicals_arguments",
+)
 EXPORTS = (
     "StockInstrument",
     "StockInstrumentTradability",
@@ -93,7 +101,7 @@ def test_the_private_names_hold_one_that_other_areas_import():
 
 @pytest.mark.parametrize("name", PRIVATE_NAMES)
 def test_each_private_name_is_one_object_on_both_import_paths_and_never_exported(name: str):
-    held = [getattr(sub, name) for sub in SUBPACKAGES if hasattr(sub, name)]
+    held = [getattr(sub, name) for sub in (*SUBPACKAGES, _shared) if hasattr(sub, name)]
     assert held
     assert all(obj is getattr(_market_data, name) for obj in held)
     for namespace in (_market_data, _lookups, _company, _markets, greenrobin_stocks):
@@ -244,20 +252,8 @@ def test_company_and_markets_never_import_the_slot_itself(sub: str):
 # The shared layer below the three sub-packages
 
 SHARED = "greenrobin_stocks._market_data._shared"
-# The names ``_lookups`` re-imports from the shared layer.
-SHARED_NAMES = (
-    "InstrumentRef",
-    "NoPrice",
-    "NotFound",
-    "Symbols",
-    "UnknownSymbol",
-    "UnknownSymbolError",
-    "normalize_symbol",
-    "normalize_symbols",
-    "assemble",
-    "read_by_symbols",
-    "record_symbol",
-)
+# The classes ``_lookups`` re-imports from the shared layer, for the slot's exports.
+SHARED_NAMES = ("NoPrice", "UnknownSymbol", "UnknownSymbolError")
 
 
 def names_imported_from(path: Path) -> dict[str, set[str]]:

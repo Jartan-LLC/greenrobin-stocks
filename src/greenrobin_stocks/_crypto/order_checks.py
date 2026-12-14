@@ -21,7 +21,7 @@ from greenrobin_stocks._crypto.order_errors import (
     UnusableCryptoDataError,
 )
 from greenrobin_stocks._crypto.reads import checked_symbol
-from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._orders.choices import check_choice
 
 Side: TypeAlias = Literal["buy", "sell"]

@@ -39,11 +39,18 @@ class SessionHook(Protocol):
 class NoSessionHook:
     """The default hook: both calls do nothing, so a 401 is sent once more as it was."""
 
-    def before_request(self, state: ClientState) -> Routine[None]:  # noqa: ARG002 -- the protocol's parameter
+    def before_request(
+        self,
+        state: ClientState,  # noqa: ARG002 -- the protocol's parameter
+    ) -> Routine[None]:
         """Do nothing."""
         yield from ()
 
-    def after_unauthorized(self, state: ClientState, request: httpx2.Request) -> Routine[None]:  # noqa: ARG002 -- the protocol's parameters
+    def after_unauthorized(
+        self,
+        state: ClientState,  # noqa: ARG002 -- the protocol's parameter
+        request: httpx2.Request,  # noqa: ARG002 -- the protocol's parameter
+    ) -> Routine[None]:
         """Do nothing."""
         yield from ()
 

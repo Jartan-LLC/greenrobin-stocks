@@ -6,13 +6,11 @@ This sub-package holds the open-order and cancel methods of ``SyncMethods`` and
 which imports this package. It exports nothing: its methods return history's ``StockOrder``.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._stock_orders._cancels.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._stock_orders._cancels.methods import SyncMethods as SyncMethods
 
 __all__: list[str] = []
 
-# Added to both clients' docstrings, through the slot.
 CLIENT_DOC = ""

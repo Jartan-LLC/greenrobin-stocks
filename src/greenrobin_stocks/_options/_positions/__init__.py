@@ -11,8 +11,7 @@ operation here is re-imported for other slots; only the classes in ``__all__`` r
 package.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._options._positions.history import (
     OptionHistoricalsKeywords as OptionHistoricalsKeywords,

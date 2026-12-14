@@ -19,8 +19,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._core import set_clock
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import codec
 from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS
 from tests.harness import FakeClock, Handler, build_client
 from tests.sessions import support
@@ -115,7 +114,7 @@ def make_client(
 
 
 def file_pair(session_file: Path) -> tuple[str | None, str | None]:
-    record = store.decode(session_file.read_bytes())
+    record = codec.decode(session_file.read_bytes())
     assert record is not None
     return record.access_token, record.refresh_token
 
@@ -140,7 +139,7 @@ async def async_clients(
         for _ in range(2)
     )
     for client in clients:
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         await client.login()
     return clients[0], clients[1]
 
@@ -294,7 +293,7 @@ def test_other_tasks_run_while_an_async_keep_alive_refresh_waits_on_the_token_en
             return endpoint.handle(request)
 
         client = async_guarded_client(gated, session_path=session_dir, keep_alive_age=AGE)
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         try:
             await client.login()
 
@@ -410,7 +409,7 @@ def test_tasks_waiting_behind_a_keep_alive_refresh_answered_429_send_no_refresh(
 
     async def main() -> list[object]:
         client = async_guarded_client(handler, session_path=session_dir, keep_alive_age=AGE)
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         try:
             await client.login()
             arrive_on_renew(monkeypatch, arrivals)

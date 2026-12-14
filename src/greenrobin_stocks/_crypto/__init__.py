@@ -1,18 +1,8 @@
 """The crypto package: crypto data and crypto orders.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
-fills the five names every slot has, which the composition (``_clients.py``) and the package
-root read the same way in each slot:
-
-- ``SyncMethods``: ``Client``'s methods from this slot.
-- ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
-  parameters of its ``SyncMethods`` twin.
-- ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
-  exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state, to set up this slot's part.
-- ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
-
-``greenrobin_stocks._core.seam`` states the rules each name follows.
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
+the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
+by the contract ``greenrobin_stocks._core.seam`` states.
 
 Nothing in this package logs, retries or remembers an answer, or catches a request's exception
 (the cancel-all run that counts a failed cancel is ``_orders.cancel_all``'s). Only the request
@@ -36,8 +26,7 @@ from greenrobin_stocks._crypto.models import (
 )
 from greenrobin_stocks._crypto.order_errors import NoCryptoAccountError, UnusableCryptoDataError
 
-# Package-private names the export reads, re-imported with a redundant alias (the form type
-# checkers and ruff's F401 read as an explicit re-export) and kept out of __all__.
+# Package-private names the export reads, kept out of __all__.
 from greenrobin_stocks._crypto.orders import ORDERS_URL as ORDERS_URL
 from greenrobin_stocks._crypto.reads import CURRENCY_PAIRS_URL as CURRENCY_PAIRS_URL
 from greenrobin_stocks._crypto.reads import read_account_entries as read_account_entries
@@ -56,7 +45,6 @@ __all__: list[str] = [
     "UnusableCryptoDataError",
 ]
 
-# Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
 
 

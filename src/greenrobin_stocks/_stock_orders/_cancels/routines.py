@@ -27,7 +27,7 @@ from greenrobin_stocks._orders.cancel_all import (
     run,
     sort_open_orders,
 )
-from greenrobin_stocks._orders.ids import is_order_id
+from greenrobin_stocks._orders.ids import check_order_id, is_order_id
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import CANCEL_OUTCOME, exchange
 from greenrobin_stocks._stock_orders._cancels.window import window_start
@@ -36,7 +36,6 @@ from greenrobin_stocks._stock_orders._history import (
     StockOrder,
     build_stock_order,
     by_account_asked,
-    check_order_id,
     list_order_items,
     order_of_reply,
 )

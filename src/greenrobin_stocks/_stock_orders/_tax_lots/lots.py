@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from decimal import Decimal, Inexact, InvalidOperation, Overflow, Rounded
 from typing import Final, cast
 
-from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._orders.increments import exact_context, finite_exponent
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders._placement import (

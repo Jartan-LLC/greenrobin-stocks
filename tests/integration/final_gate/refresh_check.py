@@ -19,7 +19,7 @@ from collections.abc import Callable
 from typing import Final
 
 from greenrobin_stocks import Client, FullLoginRequiredError, RequestRefusedError
-from greenrobin_stocks._sessions.state import SessionState, make_current, replace_current
+from greenrobin_stocks._sessions.state import SessionState
 from tests.integration.final_gate.attempt import attempt
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.orders import OrderDesk
@@ -114,14 +114,14 @@ def check_refresh(
         current.record, access_token=BROKEN_ACCESS_TOKEN, issued_at=state.clock.now()
     )
     broken = dataclasses.replace(current, record=record)
-    make_current(state, broken)
+    state.get(SessionState).make_current(state, broken)
 
     def renewed() -> None:
         with gate.refusing():
             client.load_user_profile()
 
     def not_renewed(exc: Exception) -> StepEnd:
-        replace_current(state, broken, current)
+        state.get(SessionState).replace_current(state, broken, current)
         return StepEnd(Outcome(failed(exc)), then=GoesOn.FAILS_RUN)
 
     refused = attempt(renewed, not_renewed)
@@ -129,7 +129,7 @@ def check_refresh(
         return refused
     after = sessions.current
     if after is None or after.record.access_token == BROKEN_ACCESS_TOKEN:
-        replace_current(state, broken, current)
+        state.get(SessionState).replace_current(state, broken, current)
         return StepEnd(Outcome(NOT_RENEWED), then=GoesOn.FAILS_RUN)
     rotated = after.record.refresh_token != current.record.refresh_token
     return StepEnd(Outcome(RENEWED_ROTATED if rotated else RENEWED_KEPT))

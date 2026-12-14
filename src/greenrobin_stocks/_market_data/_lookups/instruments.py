@@ -45,25 +45,23 @@ INSTRUMENTS_BATCH = 75
 INSTRUMENT_SYMBOLS_BATCH = 2
 
 
+def _unexpected_instruments(answer: object, detail: str) -> UnexpectedResponseError:
+    return UnexpectedResponseError(method="GET", url=INSTRUMENTS, body=answer, detail=detail)
+
+
 def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrument | None]:
     """Read ``symbol``'s instrument with one ``instruments/?symbol=`` request; ``None`` if none."""
     answer = yield from request(state, "GET", INSTRUMENTS, params={"symbol": symbol})
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise UnexpectedResponseError(
-            method="GET", url=INSTRUMENTS, body=answer, detail="no results list"
-        )
+        raise _unexpected_instruments(answer, "no results list")
     if len(results) > 1:
-        raise UnexpectedResponseError(
-            method="GET", url=INSTRUMENTS, body=answer, detail="more than one instrument"
-        )
+        raise _unexpected_instruments(answer, "more than one instrument")
     if not results:
         return None
     record = results[0]
     if not isinstance(record, dict):
-        raise UnexpectedResponseError(
-            method="GET", url=INSTRUMENTS, body=answer, detail="a result isn't an object"
-        )
+        raise _unexpected_instruments(answer, "a result isn't an object")
     return build(StockInstrument, record)
 
 

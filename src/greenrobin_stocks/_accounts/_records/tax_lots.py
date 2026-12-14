@@ -28,9 +28,7 @@ from greenrobin_stocks._models.base import (
     number_field,
     text_field,
 )
-from greenrobin_stocks._orders.ids import (
-    check_order_id as check_order_id,  # noqa: PLC0414 -- re-exported, the tax-lot path kept
-)
+from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._request import paginate
 
 

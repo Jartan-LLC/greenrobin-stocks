@@ -558,7 +558,6 @@ _INNER_HEADER = """
 import httpx2
 import pytest
 
-from greenrobin_stocks._core import set_logged_in
 from tests.client import sample_package
 from tests.client.sample_area import SampleQuote
 
@@ -660,7 +659,7 @@ def test_first_changes_everything(client, http, harness_run):
     http.get(QUOTE_URL, json={"symbol": "AAPL", "price": "150.00"})
     client.get_sample_quote("AAPL")
     harness_run.client._state.set_header("X-Leak", "1")
-    set_logged_in(harness_run.client._state, False)
+    harness_run.client._state.set_logged_in(False)
     EARLIER[harness_run.kind] = harness_run.client
 
 

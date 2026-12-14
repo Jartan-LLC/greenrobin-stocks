@@ -1,7 +1,7 @@
 """Price and quantity increments for stock orders, in exact arithmetic.
 
-A caller's price or quantity is never rounded here: :func:`places`, :func:`on_band` and
-:func:`on_tick` only tell whether it is on an increment Robinhood accepts. Values the library
+A caller's price or quantity is never rounded here: ``_orders.increments.places``,
+:func:`on_band` and :func:`on_tick` only tell whether it is on an increment Robinhood accepts. Values the library
 computes itself (the market-buy collar, a trailing stop's prices, the quote fields, a
 by-dollar quantity) are put on an increment by :func:`shape_price` and
 :func:`dollar_quantity`, in the direction each order states.
@@ -33,19 +33,7 @@ import math
 from decimal import Decimal, localcontext
 from typing import Final, Literal
 
-from greenrobin_stocks._orders.increments import (
-    exact_context as exact_context,  # noqa: PLC0414 -- re-exported, the stock path kept
-)
-from greenrobin_stocks._orders.increments import (
-    finite_exponent as finite_exponent,  # noqa: PLC0414 -- re-exported, the stock path kept
-)
-from greenrobin_stocks._orders.increments import (
-    is_multiple,
-    sized_context,
-)
-from greenrobin_stocks._orders.increments import (
-    places as places,  # noqa: PLC0414 -- re-exported, the stock path kept
-)
+from greenrobin_stocks._orders.increments import is_multiple, places, sized_context
 
 Rounding = Literal["up", "down", "half_up"]
 """The direction a computed price moves to reach its increment: up, down, or the nearest,

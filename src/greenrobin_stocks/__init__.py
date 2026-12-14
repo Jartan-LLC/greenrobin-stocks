@@ -49,8 +49,7 @@ from greenrobin_stocks._streaming import *  # noqa: F403
 # Ordered, not sorted: the clients, the exceptions, then each slot's exports in slot order.
 __all__: list[str] = ["Client", "AsyncClient", "GreenrobinStocksError", "LoginRequiredError"]  # noqa: RUF022
 _own = tuple(__all__)
-# Each slot's exports, through the star imports above (F403) and these merges: static
-# forms a type checker reads. Each slot's ``__all__`` bounds what its star import binds.
+# Each slot's exports, in the form greenrobin_stocks._core.seam describes.
 __all__ += _request.__all__
 __all__ += _models.__all__
 __all__ += _sessions.__all__

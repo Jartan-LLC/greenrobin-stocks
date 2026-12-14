@@ -18,5 +18,4 @@ from greenrobin_stocks._stock_orders._tax_lots.methods import (
 
 __all__: list[str] = []
 
-# Added to both clients' docstrings, through the slot.
 CLIENT_DOC = ""

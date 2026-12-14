@@ -23,9 +23,8 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._core import set_clock
-from greenrobin_stocks._sessions import store
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions import codec
+from greenrobin_stocks._sessions.record import SessionRecord
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, build_client
 from tests.integration import live_login, setup_session
@@ -166,13 +165,13 @@ def stored_session_client(http: HttpMock, record: SessionRecord) -> Client:
         raise RuntimeError(msg)
     session_file = setup_session.default_session_file()
     session_file.parent.mkdir(parents=True, exist_ok=True)
-    session_file.write_bytes(store.encode(record))
+    session_file.write_bytes(codec.encode(record))
     client = Client(
         http_client=httpx2.Client(
             transport=httpx2.MockTransport(http.handle), follow_redirects=True, timeout=None
         )
     )
-    set_clock(client._state, FakeClock())
+    client._state.set_clock(FakeClock())
     try:
         live_login.log_in(client)
     except BaseException:

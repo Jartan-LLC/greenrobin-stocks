@@ -44,7 +44,6 @@ from greenrobin_stocks._core import (
     run_async,
     run_sync,
     send_message,
-    set_clock,
 )
 from greenrobin_stocks._core import connection as connection_module
 from greenrobin_stocks._request.attempt import build_request
@@ -281,7 +280,7 @@ def peer(
 
     client = build_client(Client if kind == "sync" else AsyncClient, handler=handler)
     if clock is not None:
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
     return Peer(client._state, stream, sent)
 
 

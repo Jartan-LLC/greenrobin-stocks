@@ -27,9 +27,10 @@ from greenrobin_stocks import (
     RequestTimeoutError,
 )
 from greenrobin_stocks._request import RequestSettings
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import codec, store
 from greenrobin_stocks._sessions.hook import SessionHookImpl
-from greenrobin_stocks._sessions.state import SessionRecord, SessionState
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun, build_client
 from tests.sessions import support
@@ -226,7 +227,7 @@ def test_a_check_refused_401_runs_the_full_login_with_the_file_s_device_token(  
     # The refused point dropped the stored authorization before the full login.
     assert "Authorization" not in http.calls[2].request.headers
     assert sent(http.calls[2])[2]["device_token"] == device_token
-    saved = store.decode(session_file.read_bytes())
+    saved = codec.decode(session_file.read_bytes())
     assert saved is not None
     assert (saved.access_token, saved.device_token) == (NEW_ACCESS_TOKEN, device_token)
     assert logged_out_client.get_login_state() == LoginState(
@@ -248,7 +249,7 @@ def test_a_refresh_only_file_runs_the_full_login_with_its_device_token_and_no_ch
     assert requests_sent(http) == [("POST", TOKEN_URL), ("POST", TOKEN_URL)]
     assert sent(http.calls[0])[2]["grant_type"] == "refresh_token"
     assert sent(http.calls[1])[2]["device_token"] == PLANTED_DEVICE_TOKEN
-    saved = store.decode(session_file.read_bytes())
+    saved = codec.decode(session_file.read_bytes())
     assert saved is not None
     assert saved.access_token == NEW_ACCESS_TOKEN
     assert logged_out_client.get_login_state().kind is LoginKind.FULL
@@ -289,7 +290,7 @@ def test_an_unusable_file_is_logged_without_content_and_replaced_by_a_full_login
         assert PLANTED_DEVICE_TOKEN not in record.getMessage()
     assert requests_sent(http) == [("POST", TOKEN_URL)]
     assert sent(http.calls[0])[2]["device_token"] != PLANTED_DEVICE_TOKEN
-    saved = store.decode(session_file.read_bytes())
+    saved = codec.decode(session_file.read_bytes())
     assert saved is not None
     assert saved.access_token == NEW_ACCESS_TOKEN
 

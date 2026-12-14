@@ -34,7 +34,7 @@ from typing import TypeVar
 from urllib.parse import urlencode
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
-from greenrobin_stocks._crypto_trading_api.checks import choice, positive
+from greenrobin_stocks._crypto_trading_api.checks import positive
 from greenrobin_stocks._crypto_trading_api.read_models import (
     CryptoApiAccount,
     CryptoApiBidAsk,
@@ -44,6 +44,7 @@ from greenrobin_stocks._crypto_trading_api.read_models import (
 )
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import signed_pages, signed_request
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._market_data import (
     Symbols,
     UnknownSymbol,
@@ -51,7 +52,7 @@ from greenrobin_stocks._market_data import (
     normalize_symbols,
 )
 from greenrobin_stocks._models.base import Model, build
-from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._orders.choices import check_choice
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue, UnexpectedResponseError
 
 _M = TypeVar("_M", bound=Model)
@@ -225,7 +226,7 @@ def _estimated_price(
 ) -> Routine[CryptoApiEstimatedPrice]:
     checked_symbol = normalize_symbol(symbol)
     checked_quantity = positive(quantity, "quantity")
-    checked_side = choice(side, "side", ESTIMATE_SIDES)
+    checked_side = check_choice(side, "side", ESTIMATE_SIDES)
     query = urlencode(
         [
             ("symbol", checked_symbol),

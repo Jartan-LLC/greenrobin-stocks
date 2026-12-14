@@ -1,7 +1,7 @@
 """How an area adds to the clients and the package, and the checks the result passes at import.
 
 Each area owns one slot package, ``greenrobin_stocks._<slot>``, and writes only that package
-and its ``tests/<slot>/`` tree. A slot fills the same five names, which the composition
+and its ``tests/<slot>/`` tree. A slot fills the same names, which the composition
 (``_clients.py``) and the package root read the same way in every slot:
 
 - ``SyncMethods``: a mixin deriving from ``SyncCore``. ``Client`` derives from every slot's,
@@ -28,6 +28,14 @@ and its ``tests/<slot>/`` tree. A slot fills the same five names, which the comp
 
 A slot imports ``_core``, its own submodules and other slots' private routines; never
 ``_clients`` or the package root.
+
+A package binds the names it takes from its own modules in one of two forms, which type
+checkers and ruff's F401 read as an explicit re-export. A single name is re-imported with a
+redundant alias, ``from module import name as name``. A package composed from parts, a slot
+from its sub-packages or the package root from the slots, takes each part's exports through a
+star import (``# noqa: F403``) and merges the part's ``__all__`` into its own
+(``__all__ += part.__all__``), so each ``__all__`` bounds what its star import binds. A module
+using either form points here rather than restating it.
 
 At import, ``check_members`` refuses a name two mixins of one client define, or a mixin and
 the core base or the client itself, and ``check_exports`` refuses a name exported twice, a

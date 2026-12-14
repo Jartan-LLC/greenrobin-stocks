@@ -11,14 +11,12 @@ opening rule, and the account, body and send step, are placement's, the definiti
 leg calls. Nothing is exported from the package.
 """
 
-# Re-imported with a redundant alias, the form type checkers and ruff's F401 read as an
-# explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 from greenrobin_stocks._option_orders._spreads.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._option_orders._spreads.methods import SyncMethods as SyncMethods
 
 __all__: list[str] = []
 
-# Added to both clients' docstrings, through the slot.
 CLIENT_DOC = """\
 A spread, placed with ``order_option_spread``, ``order_option_credit_spread`` or
 ``order_option_debit_spread``, is two or more option legs at one net price, sent in the order

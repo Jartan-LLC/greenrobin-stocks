@@ -294,7 +294,7 @@ def test_no_module_level_name_is_a_removed_3_4_16_name(path: Path):
 
 ALLOWED_PACKAGES = (
     "greenrobin_stocks._core",
-    "greenrobin_stocks._models.numeric_input",
+    "greenrobin_stocks._inputs.numeric_input",
     "greenrobin_stocks._orders.increments",
     "greenrobin_stocks._stock_orders._placement",
     "greenrobin_stocks._stock_orders._history",

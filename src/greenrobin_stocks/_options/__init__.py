@@ -1,18 +1,8 @@
 """The options package: option chains, instruments, market data, positions, events and history.
 
-The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the names every slot has, which the composition (``_clients.py``) and the
-package root read the same way in each slot:
-
-- ``SyncMethods``: ``Client``'s methods from this slot.
-- ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
-  parameters of its ``SyncMethods`` twin.
-- ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
-  exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state, to set up this slot's part.
-- ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
-
-``greenrobin_stocks._core.seam`` states the rules each name follows.
+The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
+fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
 
 The slot is composed from sub-packages, each with its own mixins and ``__all__``:
 ``_lookups`` (option chain and option lookups and the shared vocabulary), ``_quotes``
@@ -42,13 +32,7 @@ from greenrobin_stocks._core import (
     check_members,
 )
 from greenrobin_stocks._options import _lookups, _positions, _quotes
-
-# Each sub-package's exports, through these star imports (F403) and the merges below:
-# static forms a type checker reads.
 from greenrobin_stocks._options._lookups import *  # noqa: F403
-
-# The operations are re-imported with a redundant alias, the form type checkers and ruff's
-# F401 read as an explicit re-export.
 from greenrobin_stocks._options._lookups import (
     INDEX_SYMBOLS as INDEX_SYMBOLS,
 )
@@ -93,7 +77,6 @@ __all__ += _lookups.__all__
 __all__ += _quotes.__all__
 __all__ += _positions.__all__
 
-# Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
 
 

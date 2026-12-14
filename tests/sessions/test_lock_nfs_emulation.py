@@ -26,7 +26,7 @@ from typing import cast
 import httpx2
 import pytest
 
-from greenrobin_stocks._core import Routine, set_clock
+from greenrobin_stocks._core import Routine
 from greenrobin_stocks._sessions import locking, wire
 from tests.harness import FakeClock, build_client
 from tests.sessions import support
@@ -139,7 +139,7 @@ def renew_on_a_guarded_call(
     async def main() -> object:
         client = async_guarded_client(handler, session_path=session_dir)
         clock = LockWaitClock(on_lock_wait)
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         try:
             await client.login()
             clock.sleep(LIFETIME + 1)

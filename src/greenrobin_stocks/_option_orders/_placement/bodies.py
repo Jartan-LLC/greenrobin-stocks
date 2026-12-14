@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
-from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._option_orders._placement.checks import Side
 from greenrobin_stocks._request import JSONValue
 

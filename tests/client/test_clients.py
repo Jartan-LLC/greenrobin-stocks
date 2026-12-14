@@ -30,7 +30,6 @@ from greenrobin_stocks._core import (
     Routine,
     requires_login,
     send,
-    set_logged_in,
 )
 from greenrobin_stocks._request import RequestSettings
 from tests.conftest import API, HttpMock, fail_on_unmatched
@@ -220,7 +219,7 @@ def test_two_clients_on_one_caller_built_client_keep_their_own_login_and_headers
     headers_before = caller.headers.copy()
     a, b = SampleClient(http_client=caller), SampleClient(http_client=caller)
 
-    set_logged_in(a._state, True)
+    a._state.set_logged_in(True)
     a._state.set_header("X-Package", "a")
     a.guarded(URL)
     b.fetch()
@@ -242,7 +241,7 @@ def test_two_clients_on_one_caller_built_client_keep_their_own_login_and_headers
 def test_a_guarded_method_runs_on_the_logged_in_client_and_raises_on_the_other(http: HttpMock):
     http.get(URL, status=204)
     a, b = SampleClient(), SampleClient()
-    set_logged_in(a._state, True)
+    a._state.set_logged_in(True)
 
     assert a.guarded(URL) == 204
     with pytest.raises(LoginRequiredError, match=r"^guarded can only be called when logged in$"):
@@ -256,7 +255,7 @@ def test_a_guarded_coroutine_runs_on_the_logged_in_client_and_raises_on_the_othe
 ):
     http.get(URL, status=204)
     a, b = AsyncSampleClient(), AsyncSampleClient()
-    set_logged_in(a._state, True)
+    a._state.set_logged_in(True)
 
     assert asyncio.run(a.guarded(URL)) == 204
     with pytest.raises(LoginRequiredError, match=r"^guarded can only be called when logged in$"):
@@ -270,7 +269,7 @@ def test_a_guarded_coroutine_checks_the_login_when_awaited_not_when_called(http:
     client = AsyncSampleClient()
 
     pending = client.guarded(URL)
-    set_logged_in(client._state, True)
+    client._state.set_logged_in(True)
 
     assert asyncio.run(pending) == 204
 

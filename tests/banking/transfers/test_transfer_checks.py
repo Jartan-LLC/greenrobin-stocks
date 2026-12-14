@@ -162,7 +162,7 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context(
     caller.traps[decimal.InvalidOperation] = False
     expected = (PLACES_MESSAGE,) if amount in TOO_PRECISE else (ZERO_MESSAGE,)
 
-    with decimal.localcontext(caller), pytest.raises(ValueError) as raised:  # noqa: PT011
+    with decimal.localcontext(caller), pytest.raises(ValueError) as raised:  # noqa: PT011 -- the args are compared whole
         transfer(client, name, RELATIONSHIP_URL, amount)
 
     assert raised.value.args == expected

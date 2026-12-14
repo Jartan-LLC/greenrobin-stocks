@@ -13,8 +13,7 @@ The futures orders (``_orders``) import the futures request base's names from th
 package, where they are re-exported; none is in ``__all__``.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, check_exports, check_members
 from greenrobin_stocks._futures._reads import (
@@ -60,7 +59,6 @@ __all__ += errors.__all__
 __all__ += futures_models.__all__
 __all__ += event_contract_models.__all__
 
-# Added to both clients' docstrings, through the slot.
 CLIENT_DOC = ""
 
 

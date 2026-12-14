@@ -434,7 +434,7 @@ def test_a_failing_request_raises_for_the_whole_call(
     else:
         answer_historicals(http, "AAPL", **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly
+    with pytest.raises(error) as raised:
         client.get_stock_historicals("AAPL")
 
     assert type(raised.value) is error

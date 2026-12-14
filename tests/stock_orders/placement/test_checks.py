@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 
 from greenrobin_stocks._market_data import normalize_symbol
+from greenrobin_stocks._orders.choices import check_choice
 from greenrobin_stocks._stock_orders._placement import checks
 from greenrobin_stocks._stock_orders._placement.checks import (
     SESSIONS,
@@ -16,7 +17,6 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     Session,
     Side,
     caller_prices,
-    check_choice,
     check_dollar_minimum,
     check_market_time_in_force,
     check_positive,

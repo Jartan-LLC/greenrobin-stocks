@@ -12,14 +12,14 @@ from typing import Final
 from greenrobin_stocks._accounts import (
     AccountsAsked,
     account_of_read,
-    check_order_id,
     checked_account_numbers,
     read_accounts_asked,
 )
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._inputs.time_input import check_instant
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._models.time_input import check_instant
 from greenrobin_stocks._option_orders._history.models import OptionOrder
+from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._orders.reads import order_of_read
 from greenrobin_stocks._request import JSONValue, paginate
 from greenrobin_stocks._request.entries import Answer, exchange, reply_record

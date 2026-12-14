@@ -25,9 +25,9 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client, SessionUsernameMismatchError
-from greenrobin_stocks._core import SystemClock, set_clock
-from greenrobin_stocks._sessions import store
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._core import SystemClock
+from greenrobin_stocks._sessions import codec
+from greenrobin_stocks._sessions.record import SessionRecord
 from tests.harness import build_client
 from tests.sessions import support
 from tests.sessions.cross_process import (
@@ -170,7 +170,7 @@ def write_session(
 
 
 def stored(session_file: Path) -> SessionRecord | None:
-    return store.decode(session_file.read_bytes())
+    return codec.decode(session_file.read_bytes())
 
 
 # Three processes, old token answered 401, one rotation
@@ -245,7 +245,7 @@ def test_loads_see_a_whole_session_while_processes_rotate_it(
         handler=forwarding_handler(endpoint),
         logged_in=False,
     )
-    set_clock(reader._state, SystemClock())
+    reader._state.set_clock(SystemClock())
     loads: list[SessionRecord | None] = []
 
     def load() -> None:
@@ -295,7 +295,7 @@ def test_a_token_login_in_another_process_makes_a_username_client_raise_at_renew
     client = build_client(
         bound_clients(session_path=session_dir)[0], handler=endpoint.handle, logged_in=False
     )
-    set_clock(client._state, SystemClock())
+    client._state.set_clock(SystemClock())
     try:
         client.login(USERNAME)
         child = multiprocessing.get_context("spawn").Process(
@@ -343,7 +343,7 @@ def test_a_process_killed_holding_the_file_lock_doesnt_block_the_next_one(
     try:
         holder.start()
         assert held.wait(WAIT_SECONDS), "the holder never took the lock"
-        set_clock(loader._state, BoundedClock(0.0))
+        loader._state.set_clock(BoundedClock(0.0))
         with pytest.raises(LockWaitExceededError):
             support.run_on(loader, lambda _: locked_load(session_file))
 
@@ -353,7 +353,7 @@ def test_a_process_killed_holding_the_file_lock_doesnt_block_the_next_one(
         assert not holder.is_alive()
 
         # THEN the parent takes the lock within the bound and finds the session whole
-        set_clock(loader._state, BoundedClock(RELEASE_SECONDS))
+        loader._state.set_clock(BoundedClock(RELEASE_SECONDS))
         loaded = support.run_on(loader, lambda _: locked_load(session_file))
     finally:
         if holder.is_alive():

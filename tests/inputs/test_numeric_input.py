@@ -18,8 +18,8 @@ import pytest
 
 import greenrobin_stocks
 import greenrobin_stocks._models as models_slot
-from greenrobin_stocks._models import numeric_input
-from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._inputs import numeric_input
+from greenrobin_stocks._inputs.numeric_input import check_number, plain_decimal
 
 pytestmark = pytest.mark.unit
 

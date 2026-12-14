@@ -13,8 +13,6 @@ from greenrobin_stocks._core import (
     SystemClock,
     new_async_state,
     new_sync_state,
-    set_clock,
-    set_logged_in,
 )
 
 pytestmark = pytest.mark.unit
@@ -165,11 +163,11 @@ def test_a_state_starts_logged_out_and_set_logged_in_changes_only_that_state():
     first, second = new_sync_state(None), new_async_state(None)
     assert not first.logged_in
 
-    set_logged_in(first, True)
+    first.set_logged_in(True)
 
     assert first.logged_in
     assert not second.logged_in
-    set_logged_in(first, False)
+    first.set_logged_in(False)
     assert not first.logged_in
 
 
@@ -178,7 +176,7 @@ def test_a_state_starts_on_the_system_clock_and_set_clock_replaces_only_its_own(
     assert isinstance(first.clock, SystemClock)
     fake = FakeClock()
 
-    set_clock(first, fake)
+    first.set_clock(fake)
 
     assert first.clock is fake
     assert isinstance(second.clock, SystemClock)

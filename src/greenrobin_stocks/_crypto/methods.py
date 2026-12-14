@@ -1085,7 +1085,8 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed. A reply to the POST that isn't an order
                 object, holds a value a field can't read, or is a non-empty object with no order
                 id, raises ``UnexpectedResponseError``, with the reply as ``body``: Robinhood may
-                have cancelled the order.
+                have cancelled the order. After any failure once the POST was sent, the cancel
+                may have been accepted: read the order before cancelling it again.
         """
         return self._run(cancel_order(self._state, order_id))
 
@@ -1125,7 +1126,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             CancelAllError: At least one cancel failed, or at least one open order couldn't be
                 named or read, after every other cancel was sent; ``uncancelled`` counts the open
-                orders not cancelled.
+                orders not cancelled. A cancel that failed once its POST was sent may have been
+                accepted, so read the open orders before cancelling it again.
             RequestFailedError: The crypto account read or the history read failed; no cancel is
                 sent.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
@@ -2183,7 +2185,8 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed. A reply to the POST that isn't an order
                 object, holds a value a field can't read, or is a non-empty object with no order
                 id, raises ``UnexpectedResponseError``, with the reply as ``body``: Robinhood may
-                have cancelled the order.
+                have cancelled the order. After any failure once the POST was sent, the cancel
+                may have been accepted: read the order before cancelling it again.
         """
         return await self._run(cancel_order(self._state, order_id))
 
@@ -2223,7 +2226,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             CancelAllError: At least one cancel failed, or at least one open order couldn't be
                 named or read, after every other cancel was sent; ``uncancelled`` counts the open
-                orders not cancelled.
+                orders not cancelled. A cancel that failed once its POST was sent may have been
+                accepted, so read the open orders before cancelling it again.
             RequestFailedError: The crypto account read or the history read failed; no cancel is
                 sent.
             UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's

@@ -38,7 +38,7 @@ from greenrobin_stocks._crypto.order_checks import (
 from greenrobin_stocks._crypto.order_errors import ROUNDS_TO_ZERO, UnusableCryptoDataError
 from greenrobin_stocks._crypto.orders import ORDERS_URL, order_of_reply
 from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, read_quote_by_id
-from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
 

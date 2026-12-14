@@ -17,6 +17,7 @@ from types import ModuleType
 
 import pytest
 
+from greenrobin_stocks._orders.increments import places
 from greenrobin_stocks._stock_orders._placement import checks, increments
 from greenrobin_stocks._stock_orders._placement.increments import (
     QUANTITY_PLACES,
@@ -25,7 +26,6 @@ from greenrobin_stocks._stock_orders._placement.increments import (
     dollar_quantity,
     on_band,
     on_tick,
-    places,
     shape_price,
     trailing_buy_limit,
     trailing_stop,

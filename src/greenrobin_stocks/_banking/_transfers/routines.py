@@ -32,8 +32,8 @@ from greenrobin_stocks._banking._bank_records import (
     refuse_ira,
 )
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._inputs.numeric_input import plain_decimal
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import (
     Answer,

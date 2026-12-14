@@ -27,7 +27,6 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._core import set_logged_in
 from greenrobin_stocks._request import request
 from tests.banking.bank_reads.support import FIXTURES as BANK_READS_FIXTURES
 from tests.banking.support import package_records
@@ -197,7 +196,7 @@ def cancel_once_sent(
 
         http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
         client = AsyncClient(http_client=http)
-        set_logged_in(client._state, True)
+        client._state.set_logged_in(True)
         client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
         try:
             task = asyncio.create_task(call(client))

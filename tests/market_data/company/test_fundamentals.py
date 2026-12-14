@@ -435,7 +435,7 @@ def test_a_failing_request_raises_for_the_whole_call(
         answer_quotes(http, "AAPL", json=results(quote()))
         answer_fundamentals(http, "AAPL", **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly
+    with pytest.raises(error) as raised:
         client.get_fundamentals("AAPL")
 
     assert type(raised.value) is error

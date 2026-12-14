@@ -17,7 +17,6 @@ import datetime
 from dataclasses import dataclass
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
-from greenrobin_stocks._crypto_trading_api.checks import choice
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api.order_vocabulary import (
     ENDED_STATES,
@@ -33,9 +32,10 @@ from greenrobin_stocks._crypto_trading_api.signed import (
     signed_pages,
     signed_request,
 )
+from greenrobin_stocks._inputs.time_input import check_instant
 from greenrobin_stocks._market_data import normalize_symbol
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._models.time_input import check_instant
+from greenrobin_stocks._orders.choices import check_choice
 from greenrobin_stocks._orders.ids import check_order_id
 from greenrobin_stocks._orders.reads import order_of_read
 from greenrobin_stocks._request import JSONValue
@@ -68,7 +68,7 @@ def _symbol(value: object) -> str | None:
 
 def _chosen(value: object, name: str, values: tuple[str, ...]) -> str | None:
     text = _text(value, name)
-    return None if text is None else choice(text, name, values)
+    return None if text is None else check_choice(text, name, values)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

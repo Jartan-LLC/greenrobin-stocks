@@ -290,31 +290,30 @@ WAITS = pytest.mark.parametrize(
 )
 
 
-def answer_the_trigger(http: HttpMock, trigger: str) -> None:
-    """Clear the mock; after a 401, answer the call 401 again."""
+def assert_held_off(client: GuardedClient, http: HttpMock, left: float) -> None:
+    """A call within the wait: retry later, ``left`` seconds of it, and nothing sent.
+
+    After a 401 too: the refused pair is stale, so the call renews before it is sent.
+    """
     http.reset()
-    if trigger == "after-401":
-        http.get(SAMPLE_URL, status=401, json={"detail": "synthetic: token refused"})
-
-
-def assert_held_off(client: GuardedClient, http: HttpMock, trigger: str, left: float) -> None:
-    """A call within the wait: retry later, ``left`` seconds of it, and no refresh sent."""
-    answer_the_trigger(http, trigger)
     with pytest.raises(RetryLaterError) as excinfo:
         client.fetch_sample()
-    assert requests_sent(http) == sends_before_the_refresh(trigger)
+    assert requests_sent(http) == []
     error = excinfo.value
     assert (error.method, error.url) == ("POST", redacted_url(TOKEN_URL))
     assert (error.status, error.body, error.retry_after) == (None, None, left)
 
 
-def assert_the_call_renews(client: GuardedClient, http: HttpMock, trigger: str) -> None:
-    """A call that sends the refresh, Robinhood accepting it, then goes out with the new token."""
-    answer_the_trigger(http, trigger)
+def assert_the_call_renews(client: GuardedClient, http: HttpMock) -> None:
+    """A call that sends the refresh first, Robinhood accepting it, then goes out with the new token.
+
+    After a 401 too: the refused pair is stale, so the call renews before it is sent.
+    """
+    http.reset()
     http.post(TOKEN_URL, json=refresh_answer())
     http.get(SAMPLE_URL, json={"ok": True})
     assert client.fetch_sample() == {"ok": True}
-    assert requests_sent(http) == [*sends_before_the_refresh(trigger), TOKEN_POST, SAMPLE_GET]
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
     assert http.calls[-1].request.headers["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"
 
 
@@ -348,16 +347,16 @@ def test_a_refresh_answered_retry_later_holds_the_pair_until_the_wait_ends(  # n
     assert_no_login_request(http)
 
     # WHEN calls are made within the wait, THEN each raises retry-later with the wait left,
-    # sending no refresh
+    # sending nothing
     harness_run.clock.sleep(10)
-    assert_held_off(logged_out_client, http, trigger, left=wait - 10)
+    assert_held_off(logged_out_client, http, left=wait - 10)
     harness_run.clock.sleep(wait - 11)
-    assert_held_off(logged_out_client, http, trigger, left=1)
+    assert_held_off(logged_out_client, http, left=1)
     assert sessions.current == before
 
-    # AND the first call after it renews as usual
+    # AND the first call after it renews before it is sent
     harness_run.clock.sleep(1)
-    assert_the_call_renews(logged_out_client, http, trigger)
+    assert_the_call_renews(logged_out_client, http)
 
 
 # The caller's own refresh and login are not held: they send the refresh, and its pair ends
@@ -384,7 +383,7 @@ def refused_in_the_wait(
     with pytest.raises(RetryLaterError):
         client.fetch_sample()
     harness_run.clock.sleep(10)
-    assert_held_off(client, http, "before-request", left=KEEP_ALIVE_RETRY_SECONDS - 10)
+    assert_held_off(client, http, left=KEEP_ALIVE_RETRY_SECONDS - 10)
 
 
 @pytest.mark.parametrize("status", [429, 503])
@@ -465,8 +464,8 @@ def test_a_refresh_that_never_connected_holds_no_renewal(  # noqa: PLR0913, PLR0
         logged_out_client.fetch_sample()
     assert requests_sent(http) == [*sends_before_the_refresh(trigger), TOKEN_POST]
 
-    # WHEN the next call is made at once, THEN it sends the refresh and renews
-    assert_the_call_renews(logged_out_client, http, trigger)
+    # WHEN the next call is made at once, THEN it sends the refresh first and renews
+    assert_the_call_renews(logged_out_client, http)
 
 
 # Later calls raise without sending until a login succeeds

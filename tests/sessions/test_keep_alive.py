@@ -30,12 +30,13 @@ from greenrobin_stocks import (
     RetryLaterError,
 )
 from greenrobin_stocks._sessions import CLIENT_DOC
+from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.renewal import (
     KEEP_ALIVE_RETRY_SECONDS,
     MAX_RENEWAL_HOLD_SECONDS,
     RENEW_MARGIN_SECONDS,
 )
-from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
+from greenrobin_stocks._sessions.state import Session, SessionState
 from tests.conftest import HttpMock, sent
 from tests.convention import assert_follows_convention
 from tests.harness import FakeClock, HarnessRun, build_client

@@ -169,7 +169,7 @@ def test_a_failed_chain_request_raises_the_request_paths_exception(
     answer_instrument(http)
     http.get(CHAIN_URL, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.get_chains("AAPL")
 
     assert type(raised.value) is error

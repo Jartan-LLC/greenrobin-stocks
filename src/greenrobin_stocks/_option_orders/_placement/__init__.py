@@ -10,8 +10,7 @@ placement tests import from this package. The single-leg order methods on both c
 the mixins of ``methods``.
 """
 
-# Each name is re-imported with a redundant alias, the form type checkers and ruff's
-# F401 read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 from greenrobin_stocks._option_orders._placement.bodies import OrderLeg as OrderLeg
 from greenrobin_stocks._option_orders._placement.bodies import build_order_body as build_order_body
 from greenrobin_stocks._option_orders._placement.checks import DIRECTIONS as DIRECTIONS
@@ -29,7 +28,6 @@ from greenrobin_stocks._option_orders._placement.checks import Side as Side
 from greenrobin_stocks._option_orders._placement.checks import SingleLegArgs as SingleLegArgs
 from greenrobin_stocks._option_orders._placement.checks import SingleLegSpec as SingleLegSpec
 from greenrobin_stocks._option_orders._placement.checks import TimeInForce as TimeInForce
-from greenrobin_stocks._option_orders._placement.checks import check_choice as check_choice
 from greenrobin_stocks._option_orders._placement.checks import (
     check_contract_target as check_contract_target,
 )
@@ -55,7 +53,6 @@ from greenrobin_stocks._option_orders._placement.ticks import (
 
 __all__: list[str] = []
 
-# Added to both clients' docstrings, through the slot.
 CLIENT_DOC = """\
 The option-order rules hold for every method that places an option order, the single-leg
 ``order_buy_option_*`` and ``order_sell_option_*`` methods and the spread methods, as each of

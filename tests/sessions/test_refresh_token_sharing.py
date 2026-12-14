@@ -19,8 +19,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, FullLoginRequiredError
-from greenrobin_stocks._core import set_clock
-from greenrobin_stocks._sessions import locking, store
+from greenrobin_stocks._sessions import codec, locking
 from tests.harness import FakeClock, Handler, build_client
 from tests.sessions import support
 from tests.sessions.cross_process import (
@@ -109,7 +108,7 @@ def make_client(
 
 
 def file_pair(session_file: Path) -> tuple[str | None, str | None]:
-    record = store.decode(session_file.read_bytes())
+    record = codec.decode(session_file.read_bytes())
     assert record is not None
     return record.access_token, record.refresh_token
 
@@ -159,7 +158,7 @@ async def async_clients(
 ) -> tuple[AsyncGuardedClient, AsyncGuardedClient]:
     clients = tuple(async_guarded_client(handler, session_path=session_dir) for _ in range(2))
     for client in clients:
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         await client.login()
     return clients[0], clients[1]
 
@@ -406,7 +405,7 @@ def test_other_tasks_run_while_an_async_refresh_waits_on_a_held_session_file(
 
     async def main() -> tuple[int, bool, object]:
         client = async_guarded_client(endpoint.handle_async, session_path=session_dir)
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         try:
             await client.login()
             clock.waits.clear()

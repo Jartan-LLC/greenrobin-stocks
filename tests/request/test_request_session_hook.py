@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, RequestRefusedError, RetryLaterError
-from greenrobin_stocks._core import ClientState, Routine, set_clock, wait
+from greenrobin_stocks._core import ClientState, Routine, wait
 from greenrobin_stocks._request import NO_SESSION_HOOK, install_session_hook, paginate, request
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
@@ -282,7 +282,7 @@ def test_a_request_sent_while_the_hook_waits_still_calls_the_hook(
     http.get(url_b, json={"request": "B"})
     clock = GatedClock()
     underlying = harness_run.client
-    set_clock(underlying._state, clock)
+    underlying._state.set_clock(clock)
     waited: list[bool] = []
 
     def wait_once(state: ClientState) -> Routine[None]:
@@ -362,7 +362,7 @@ def test_an_async_clients_waiting_hook_lets_other_tasks_run(http: HttpMock):
 
     async def scenario() -> tuple[object, list[str]]:
         async with AsyncClient() as client:
-            set_clock(client._state, clock)
+            client._state.set_clock(clock)
             install_session_hook(client._state, RecordingHook(http, before=wait_in_hook))
             order: list[str] = []
 

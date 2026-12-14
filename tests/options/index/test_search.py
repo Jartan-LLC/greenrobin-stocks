@@ -137,7 +137,7 @@ def test_a_later_page_failing_raises_with_no_list(
     http.get(OPTION_INSTRUMENTS, query=search_query(CHAIN_B, "SPXW"), json=page(*on_b, link=PAGE_2))
     http.get(PAGE_2, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.find_tradable_options("SPX")
 
     assert type(raised.value) is error

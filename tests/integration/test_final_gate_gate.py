@@ -20,8 +20,7 @@ import pytest
 
 from greenrobin_stocks import Client, GreenrobinStocksError
 from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL
-from greenrobin_stocks._core import set_clock
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import codec
 from greenrobin_stocks._sessions.wire import CHECK_URL, TOKEN_URL
 from tests.conftest import (
     ACCOUNT_NUMBER,
@@ -313,7 +312,7 @@ def test_the_librarys_own_session_refresh_passes_disarmed(http: HttpMock, tmp_pa
     gate = Gate(io.StringIO(), io.StringIO())
     session_dir = tmp_path / "tokens"
     session_dir.mkdir()
-    (session_dir / "robinhood.session.json").write_bytes(store.encode(STORED))
+    (session_dir / "robinhood.session.json").write_bytes(codec.encode(STORED))
     http.get(CHECK_URL, status=401, json={"detail": "synthetic refusal"})
     http.post(TOKEN_URL, json=RENEWED)
 
@@ -323,7 +322,7 @@ def test_the_librarys_own_session_refresh_passes_disarmed(http: HttpMock, tmp_pa
         timeout=None,
     ) as http_client:
         client = Client(session_path=session_dir, http_client=http_client)
-        set_clock(client._state, FakeClock())
+        client._state.set_clock(FakeClock())
         try:
             log_in(client)
         finally:

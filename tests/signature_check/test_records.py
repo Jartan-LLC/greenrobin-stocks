@@ -115,7 +115,7 @@ def test_text_that_is_not_a_surface_object_is_refused(text: str, named: str) -> 
     "problem",
     [
         "Oops.__init__: parameter state: annotation has no stable text: class "
-        "greenrobin_stocks._streaming.State is not exported",
+        "greenrobin_stocks._streaming.streams._Feed is not exported",
         "Client.get_quote: return: annotation has no stable text: form typing.Annotated is not "
         "listed",
     ],

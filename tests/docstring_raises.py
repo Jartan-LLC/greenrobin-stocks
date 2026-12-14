@@ -2,9 +2,10 @@
 
 ``raised`` serves the names-only structural checks; ``entries`` serves the exact pins of a
 safety sentence an entry states, such as "nothing is sent", and reads ``Args`` too;
-``text_at`` serves a pin whose sentence stands in the docstring or in one entry. The
-``PLACEMENT_`` entries are the account entries every order placement's ``Raises:`` states,
-pinned by each placement family's docstring tests.
+``text_at`` serves a pin whose sentence stands in the docstring or in one entry;
+``failure_entries`` and ``has_section`` serve the R-6 and R-9 check of
+``tests/test_failure_raises.py``. The ``PLACEMENT_`` entries are the account entries every order
+placement's ``Raises:`` states, pinned by each placement family's docstring tests.
 """
 
 import builtins
@@ -72,7 +73,28 @@ def text_at(function: Callable[..., object], where: str) -> str:
 
 def raised(function: Callable[..., object]) -> set[type[BaseException]]:
     """The exceptions ``function``'s ``Raises:`` section names, from the package or builtins."""
+    return {_named(name) for name in entries(function)}
+
+
+def failure_entries(function: Callable[..., object]) -> dict[str, str]:
+    """Each ``Raises:`` entry naming a ``RequestFailedError`` kind, by name, as ``entries`` gives.
+
+    A kind is ``RequestFailedError`` or a subclass, which ``except RequestFailedError`` catches.
+    A docstring with no ``Raises:`` section has none.
+    """
+    if not has_section(function):
+        return {}
     return {
-        getattr(greenrobin_stocks, name, None) or getattr(builtins, name)
-        for name in entries(function)
+        name: text
+        for name, text in entries(function).items()
+        if issubclass(_named(name), greenrobin_stocks.RequestFailedError)
     }
+
+
+def has_section(function: Callable[..., object], section: str = "Raises") -> bool:
+    """Whether ``function``'s docstring has ``section``, which ``entries`` requires."""
+    return f"{section}:" in (inspect.getdoc(function) or "").splitlines()
+
+
+def _named(name: str) -> type[BaseException]:
+    return getattr(greenrobin_stocks, name, None) or getattr(builtins, name)

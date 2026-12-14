@@ -66,6 +66,9 @@ SECTIONS_BY_PATH: Final[tuple[tuple[str, frozenset[GateSection]], ...]] = (
     (f"{_SRC}_request/", ORDER_SECTIONS),
     (f"{_SRC}_accounts/", ORDER_SECTIONS),
     (f"{_SRC}_models/", ORDER_SECTIONS),
+    # The checks on the numbers, days and times a caller passes, which orders and transfers
+    # run before sending.
+    (f"{_SRC}_inputs/", ORDER_SECTIONS),
     # The order machinery the stock, option, app crypto and official API orders share.
     (f"{_SRC}_orders/", _STOCK | _OPTION | frozenset({GateSection.CRYPTO}) | _API),
     (f"{_SRC}_stock_orders/", _STOCK),

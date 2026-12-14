@@ -7,6 +7,9 @@ answer is followed by one lookup to tell the two apart. Request failures reach t
 unchanged.
 """
 
+from collections.abc import Mapping
+from typing import TypeVar
+
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._company.models import (
     Earnings,
@@ -23,10 +26,12 @@ from greenrobin_stocks._market_data._company.urls import (
 from greenrobin_stocks._market_data._lookups import (
     instrument_for_symbol,
     instrument_id_for_symbol,
-    normalize_symbol,
 )
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._market_data._shared import normalize_symbol
+from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._request import paginate, request
+
+_M = TypeVar("_M", bound=Model)
 
 
 def ratings(state: ClientState, symbol: str) -> Routine[RatingOverview]:
@@ -46,18 +51,25 @@ def splits(state: ClientState, symbol: str) -> Routine[list[Split]]:
 def earnings(state: ClientState, symbol: str) -> Routine[list[Earnings]]:
     """``get_earnings``: every page; an empty answer is checked with one lookup."""
     sent = normalize_symbol(symbol)
-    items = yield from paginate(state, EARNINGS, params={"symbol": sent})
-    records = [build(Earnings, item) for item in items]
-    if not records:
-        yield from instrument_for_symbol(state, sent)
-    return records
+    return (yield from _records_or_lookup(state, sent, Earnings, EARNINGS, {"symbol": sent}))
 
 
 def news(state: ClientState, symbol: str) -> Routine[list[NewsArticle]]:
     """``get_news``: every page; an empty answer is checked with one lookup."""
     sent = normalize_symbol(symbol)
-    items = yield from paginate(state, news_url(sent))
-    records = [build(NewsArticle, item) for item in items]
+    return (yield from _records_or_lookup(state, sent, NewsArticle, news_url(sent)))
+
+
+def _records_or_lookup(
+    state: ClientState,
+    sent: str,
+    model: type[_M],
+    url: str,
+    params: Mapping[str, str] | None = None,
+) -> Routine[list[_M]]:
+    """Read every page of ``url`` as ``model``s; an empty answer looks ``sent`` up once."""
+    items = yield from paginate(state, url, params=params)
+    records = [build(model, item) for item in items]
     if not records:
         yield from instrument_for_symbol(state, sent)
     return records

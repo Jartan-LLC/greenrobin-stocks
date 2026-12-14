@@ -27,12 +27,11 @@ from greenrobin_stocks._core import (
     blocking,
     drivers,
     make_private_dirs,
-    set_clock,
     wait,
     write_private,
 )
-from greenrobin_stocks._sessions import locking, store
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions import codec, locking, store
+from greenrobin_stocks._sessions.record import SessionRecord
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun, build_client
 
@@ -132,7 +131,7 @@ def named_lock_held(path: Path) -> bool:
 
 
 def test_a_full_record_round_trips_with_its_keys_in_order():
-    data = store.encode(FULL)
+    data = codec.encode(FULL)
 
     assert list(json.loads(data.decode("utf-8"))) == [
         "token_type",
@@ -144,7 +143,7 @@ def test_a_full_record_round_trips_with_its_keys_in_order():
         "scope",
         "username",
     ]
-    assert store.decode(data) == FULL
+    assert codec.decode(data) == FULL
 
 
 def test_absent_keys_are_not_written():
@@ -159,15 +158,15 @@ def test_absent_keys_are_not_written():
         username=None,
     )
 
-    assert json.loads(store.encode(record)) == {
+    assert json.loads(codec.encode(record)) == {
         "token_type": "Bearer",
         "refresh_token": "synthetic-refresh-1",
     }
-    assert store.decode(store.encode(record)) == record
+    assert codec.decode(codec.encode(record)) == record
 
 
 def test_a_four_key_file_decodes_with_unknown_age():
-    assert store.decode(json.dumps(V3_FILE).encode()) == SessionRecord(
+    assert codec.decode(json.dumps(V3_FILE).encode()) == SessionRecord(
         token_type=BEARER,
         access_token=ACCESS,
         refresh_token=REFRESH,
@@ -182,14 +181,14 @@ def test_a_four_key_file_decodes_with_unknown_age():
 def test_unknown_keys_are_ignored_and_one_token_is_enough():
     data = json.dumps({"token_type": "Bearer", "access_token": "synthetic-access-1", "extra": 1})
 
-    record = store.decode(data.encode())
+    record = codec.decode(data.encode())
 
     assert record is not None
     assert (record.access_token, record.refresh_token) == ("synthetic-access-1", None)
 
 
 def test_an_integral_issue_time_is_kept():
-    record = store.decode(json.dumps({**V3_FILE, "issued_at": 1_700_000_000}).encode())
+    record = codec.decode(json.dumps({**V3_FILE, "issued_at": 1_700_000_000}).encode())
 
     assert record is not None
     assert record.issued_at == 1_700_000_000
@@ -231,7 +230,7 @@ UNUSABLE: list[tuple[str, bytes]] = [
 
 @pytest.mark.parametrize("data", [data for _, data in UNUSABLE], ids=[n for n, _ in UNUSABLE])
 def test_an_unusable_file_decodes_to_none(data: bytes):
-    assert store.decode(data) is None
+    assert codec.decode(data) is None
 
 
 # The private write and the directory rule
@@ -422,7 +421,7 @@ def test_locked_save_load_then_release(
     results = logged_out_client._run(save_load(path, FULL))
 
     assert results == [None, FULL]
-    assert store.decode(path.read_bytes()) == FULL
+    assert codec.decode(path.read_bytes()) == FULL
     assert lock_file(path).exists()
     assert not named_lock_held(path)
     assert file_lock_free(path)
@@ -459,7 +458,7 @@ def test_a_save_removes_a_temporary_file_a_killed_save_left_and_nothing_else(
     # THEN only the left-over new file is gone
     assert not left.exists()
     assert {p.name for p in path.parent.iterdir()} == kept | {path.name, lock_file(path).name}
-    assert store.decode(path.read_bytes()) == FULL
+    assert codec.decode(path.read_bytes()) == FULL
 
 
 def test_the_new_file_a_save_writes_is_named_as_the_next_save_removes(
@@ -573,7 +572,7 @@ def test_a_held_file_lock_makes_locked_wait_then_proceed(
     try:
         assert probe_lock(fd)
         clock = ReleasingClock(fd)
-        set_clock(harness_run.client._state, clock)
+        harness_run.client._state.set_clock(clock)
 
         assert logged_out_client._run(under_lock(path)) is True
     finally:

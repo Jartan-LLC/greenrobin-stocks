@@ -41,12 +41,12 @@ from greenrobin_stocks._option_orders._placement import (
     RawOptionId,
     Side,
     TimeInForce,
-    check_choice,
     check_contract_target,
     check_option_id,
     check_price,
     check_whole_quantity,
 )
+from greenrobin_stocks._orders.choices import check_choice
 
 LEG_KEYS: Final[tuple[str, ...]] = (
     "expiration_date",

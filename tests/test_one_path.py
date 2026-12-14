@@ -1,16 +1,19 @@
 """The package reaches Robinhood through ``Client`` and ``AsyncClient`` only.
 
 No public submodule is left, no module holds a shared HTTP client or a login flag, importing
-the package builds no client, no package file defines a public top-level function with a
-3.4.16 name, and a 3.4.16 helper that was never exported raises Python's ordinary errors.
-The submodule, state and name checks return their findings as sorted ``(where, name)`` pairs,
-and the import check the number of clients built: over the package each must find nothing, and
-over a sample written to ``tmp_path`` exactly what was planted. The state check reads each
-module's own attributes, so it misses a client held inside a dict, list or class; the import
-check counts every client built while the package imports, wherever it is held. The removed
-package-level names are read from ``REMOVED_NAMES``; the helpers 3.4.16 never exported are
-``HELPER_NAMES``, held here only. ``tests/client/test_removed_names.py`` checks the error each
-removed package-level name raises.
+the package builds no client, no package file defines a function with a 3.4.16 name outside
+the clients' own classes, and a 3.4.16 helper that was never exported raises Python's ordinary
+errors. The submodule, state and name checks return their findings as sorted ``(where, name)``
+pairs, and the import check the number of clients built: over the package each must find
+nothing, and over a sample written to ``tmp_path`` exactly what was planted. The state check
+reads each module's own attributes, so it misses a client held inside a dict, list or class;
+the import check counts every client built while the package imports, wherever it is held.
+The name check reads each file's module body and every class body in it, at any depth, and
+names a method by its qualified name (``Class.name``); it skips function bodies, since a nested
+function is no path a caller reaches, and the methods of the classes composed into ``Client``
+and ``AsyncClient``, which are the one path. The removed package-level names are read from
+``REMOVED_NAMES``; the helpers 3.4.16 never exported are ``HELPER_NAMES``, held here only.
+``tests/client/test_removed_names.py`` checks the error each removed package-level name raises.
 """
 
 import ast
@@ -19,6 +22,8 @@ import importlib.util
 import pkgutil
 import subprocess
 import sys
+from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 
@@ -26,6 +31,7 @@ import httpx2
 import pytest
 
 import greenrobin_stocks
+from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import REMOVED_NAMES, RemovedNameError
 
 pytestmark = pytest.mark.unit
@@ -70,7 +76,7 @@ HELPER_NAMES = frozenset(
 )
 
 
-def package_modules(package: ModuleType) -> list[str]:
+def import_package_modules(package: ModuleType) -> list[str]:
     prefix = f"{package.__name__}."
     names = [
         package.__name__,
@@ -102,17 +108,39 @@ def state_findings(module: ModuleType) -> list[tuple[str, str]]:
     )
 
 
-def inventory_findings(path: Path) -> list[tuple[str, str]]:
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    return sorted(
-        {
-            (str(path), node.name)
-            for node in tree.body
+def composed_classes(*clients: type) -> dict[Path, frozenset[str]]:
+    """The qualified names of the package's classes in each client's MRO, by defining file."""
+    by_file: dict[Path, set[str]] = defaultdict(set)
+    for client in clients:
+        for cls in client.__mro__:
+            if cls.__module__.partition(".")[0] != greenrobin_stocks.__name__:
+                continue
+            file = sys.modules[cls.__module__].__file__
+            assert file is not None
+            by_file[Path(file)].add(cls.__qualname__)
+    return {path: frozenset(names) for path, names in by_file.items()}
+
+
+def inventory_definitions(
+    body: list[ast.stmt], owner: str, composed: frozenset[str]
+) -> Iterator[str]:
+    for node in body:
+        if isinstance(node, ast.ClassDef):
+            qualname = f"{owner}.{node.name}" if owner else node.name
+            yield from inventory_definitions(node.body, qualname, composed)
+        elif (
+            isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
             # No inventory name starts with "_", so a private copy of one is never reported.
-            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
             and (node.name in REMOVED_NAMES or node.name in HELPER_NAMES)
-        }
-    )
+            and owner not in composed
+        ):
+            yield f"{owner}.{node.name}" if owner else node.name
+
+
+def inventory_findings(path: Path, composed: frozenset[str] = frozenset()) -> list[tuple[str, str]]:
+    """Inventory-named definitions in ``path``, skipping the classes ``composed`` names."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    return sorted({(str(path), name) for name in inventory_definitions(tree.body, "", composed)})
 
 
 # Counts client constructions from before the first package import, so a client built at
@@ -187,7 +215,7 @@ def test_the_submodule_check_reports_a_public_module(tmp_path: Path):
 def test_no_package_module_holds_a_client_or_a_login_flag():
     findings = [
         finding
-        for name in package_modules(greenrobin_stocks)
+        for name in import_package_modules(greenrobin_stocks)
         for finding in state_findings(sys.modules[name])
     ]
 
@@ -227,17 +255,32 @@ def test_the_import_check_counts_a_client_built_at_import(tmp_path: Path):
     assert clients_built("sample_builds", tmp_path) == 1
 
 
-# No package file defines a public top-level function with a 3.4.16 name
+# No package file defines a function with a 3.4.16 name outside the clients' own classes
 
 
-def test_no_package_file_defines_a_3_4_16_function():
-    findings = [
+def package_inventory_findings(*, exclude_clients: bool) -> list[tuple[str, str]]:
+    import_package_modules(greenrobin_stocks)
+    composed = composed_classes(Client, AsyncClient) if exclude_clients else {}
+    return [
         finding
         for path in sorted(PACKAGE_DIR.rglob("*.py"))
-        for finding in inventory_findings(path)
+        for finding in inventory_findings(path, composed.get(path, frozenset()))
     ]
 
-    assert findings == []
+
+def test_no_package_file_defines_a_3_4_16_function_outside_the_clients():
+    assert package_inventory_findings(exclude_clients=True) == []
+
+
+def test_the_package_walk_reaches_the_clients_methods():
+    """The exclusion is what empties the package check: without it the walk finds methods."""
+    composed = composed_classes(Client, AsyncClient)
+
+    findings = package_inventory_findings(exclude_clients=False)
+
+    assert findings
+    for path, name in findings:
+        assert name.rpartition(".")[0] in composed[Path(path)], (path, name)
 
 
 def test_the_name_check_reports_both_inventory_parts(tmp_path: Path):
@@ -250,6 +293,51 @@ def test_the_name_check_reports_both_inventory_parts(tmp_path: Path):
     )
 
     assert inventory_findings(sample) == sorted([(str(sample), exported), (str(sample), helper)])
+
+
+CLASS_SAMPLE = """
+class Sample:
+    def {exported}(self): ...
+
+    class Inner:
+        async def {helper}(self): ...
+"""
+
+
+def test_the_name_check_reports_a_class_method_and_a_nested_class_method(tmp_path: Path):
+    exported = min(REMOVED_NAMES)
+    helper = min(HELPER_NAMES)
+    sample = tmp_path / "defines_methods.py"
+    sample.write_text(CLASS_SAMPLE.format(exported=exported, helper=helper), encoding="utf-8")
+
+    assert inventory_findings(sample) == sorted(
+        [(str(sample), f"Sample.{exported}"), (str(sample), f"Sample.Inner.{helper}")]
+    )
+
+
+def test_the_name_check_skips_only_the_classes_named_as_composed(tmp_path: Path):
+    exported = min(REMOVED_NAMES)
+    helper = min(HELPER_NAMES)
+    sample = tmp_path / "defines_methods.py"
+    sample.write_text(CLASS_SAMPLE.format(exported=exported, helper=helper), encoding="utf-8")
+
+    assert inventory_findings(sample, frozenset({"Sample", "Sample.Inner"})) == []
+    assert inventory_findings(sample, frozenset({"Sample"})) == [
+        (str(sample), f"Sample.Inner.{helper}")
+    ]
+
+
+def test_the_name_check_skips_a_nested_function(tmp_path: Path):
+    exported = min(REMOVED_NAMES)
+    helper = min(HELPER_NAMES)
+    sample = tmp_path / "nests_functions.py"
+    sample.write_text(
+        f"def outer():\n    def {exported}(): ...\n\n"
+        f"class Sample:\n    def method(self):\n        async def {helper}(): ...\n",
+        encoding="utf-8",
+    )
+
+    assert inventory_findings(sample) == []
 
 
 # A helper 3.4.16 never exported raises Python's ordinary errors

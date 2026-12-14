@@ -109,10 +109,39 @@ class _SendOptions(TypedDict, total=False):
     auth: None
 
 
+class _Ledger:
+    """The named thread locks a sync run holds, each until its handle or the run releases it."""
+
+    def __init__(self) -> None:
+        self._held: list[threading.Lock] = []
+
+    def hold(self, name: str) -> "_ThreadLockHandle":
+        """Acquire ``name``'s thread lock, waiting for it, and record it as held."""
+        held = _thread_lock(name)
+        # One C call acquires the lock and enters it here, so no bytecode, and no signal
+        # handler raising Ctrl-C, runs between the two. An acquire that is interrupted raises
+        # without acquiring and adds nothing.
+        self._held.extend(itertools.compress((held,), iter(held.acquire, False)))
+        return _ThreadLockHandle(held, self)
+
+    def release(self, lock: threading.Lock) -> None:
+        """Release ``lock`` if it is still recorded; the run may have released it already."""
+        try:
+            self._held.remove(lock)
+        except ValueError:
+            return
+        lock.release()
+
+    def release_all(self) -> None:
+        """Release every lock still recorded, the latest first."""
+        while self._held:
+            self._held.pop().release()
+
+
 class _ThreadLockHandle:
     """A named thread lock held for a routine, on its run's ledger until ``release``."""
 
-    def __init__(self, lock: threading.Lock, ledger: list[threading.Lock]) -> None:
+    def __init__(self, lock: threading.Lock, ledger: _Ledger) -> None:
         self.lock = lock
         self._ledger = ledger
         self._released = False
@@ -122,12 +151,7 @@ class _ThreadLockHandle:
         if self._released:
             return
         self._released = True
-        try:
-            self._ledger.remove(self.lock)
-        except ValueError:
-            # The run ended early, and the driver released the lock then.
-            return
-        self.lock.release()
+        self._ledger.release(self.lock)
 
 
 def _send_options(follow_redirects: bool | None, client_auth: bool) -> _SendOptions:
@@ -141,7 +165,7 @@ def _send_options(follow_redirects: bool | None, client_auth: bool) -> _SendOpti
 
 
 def _perform_sync(
-    http: httpx2.Client, state: ClientState, effect: Effect, ledger: list[threading.Lock]
+    http: httpx2.Client, state: ClientState, effect: Effect, ledger: _Ledger
 ) -> object:
     match effect:
         case SendEffect(request, follow_redirects, client_auth):
@@ -152,12 +176,7 @@ def _perform_sync(
         case BlockingEffect(call):
             return call()
         case LockEffect(name):
-            held = _thread_lock(name)
-            # One C call acquires the lock and enters it on the ledger, so no bytecode, and
-            # no signal handler raising Ctrl-C, runs between the two. An acquire that is
-            # interrupted raises without acquiring and adds nothing.
-            ledger.extend(itertools.compress((held,), iter(held.acquire, False)))
-            return _ThreadLockHandle(held, ledger)
+            return ledger.hold(name)
         case OpenEffect() | ReceiveEffect() | MessageEffect() | CloseEffect():
             return _connect_sync(http, state, effect)
 
@@ -255,7 +274,7 @@ def run_sync(state: ClientState, routine: Routine[_T]) -> _T:
     # through its handle. An early end (Ctrl-C in a REPL, or a failure before the routine's
     # ``try``) can come before any ``finally`` of the routine holds a lock, so once closing
     # the routine has run its ``finally`` blocks, the driver releases what is still here.
-    ledger: list[threading.Lock] = []
+    ledger = _Ledger()
     with decode_scope():
         try:
             while True:
@@ -271,8 +290,7 @@ def run_sync(state: ClientState, routine: Routine[_T]) -> _T:
             try:
                 routine.close()
             finally:
-                while ledger:
-                    ledger.pop().release()
+                ledger.release_all()
             raise
 
 

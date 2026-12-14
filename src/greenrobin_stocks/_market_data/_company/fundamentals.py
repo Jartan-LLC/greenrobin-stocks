@@ -84,7 +84,13 @@ def fundamentals_for_refs(
         RequestFailedError: Any other request failure, for the whole call; no request
             follows a failed one.
     """
-    distinct = _checked_refs(refs)
+    return (yield from _fundamentals_of(state, _checked_refs(refs)))
+
+
+def _fundamentals_of(
+    state: ClientState, distinct: Sequence[InstrumentRef]
+) -> Routine[list[Fundamentals | UnknownSymbol]]:
+    # ``distinct`` holds refs of distinct symbols, already checked to be ``InstrumentRef``s.
     sent: dict[str, str] = {}
     for ref in distinct:
         sent.setdefault(ref.id.lower(), ref.symbol)
@@ -112,8 +118,8 @@ def fundamentals_for_symbols(
 ) -> Routine[list[Fundamentals | UnknownSymbol]]:
     """Read the fundamentals of several symbols: ``get_fundamentals``'s routine.
 
-    The quotes give each symbol's instrument, then ``fundamentals_for_refs`` reads the known
-    ones; ``get_fundamentals`` states the request counts.
+    The quotes give each symbol's instrument, then the known ones are read as
+    ``fundamentals_for_refs`` reads them; ``get_fundamentals`` states the request counts.
 
     Args:
         state: The client's state.
@@ -134,6 +140,6 @@ def fundamentals_for_symbols(
     symbols = normalize_symbols(input_symbols)
     refs = yield from instrument_refs_for_symbols(state, symbols)
     known = [ref for ref in refs if isinstance(ref, InstrumentRef)]
-    records = yield from fundamentals_for_refs(state, known)
+    records = yield from _fundamentals_of(state, known)
     found = dict(zip((ref.symbol for ref in known), records, strict=True))
     return [found[ref.symbol] if isinstance(ref, InstrumentRef) else ref for ref in refs]

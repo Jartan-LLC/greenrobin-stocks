@@ -266,23 +266,3 @@ def new_async_state(http_client: httpx2.AsyncClient | None) -> ClientState:
             raise TypeError(msg)
         return ClientStateOn(http_client, owns_http=False)
     return ClientStateOn(httpx2.AsyncClient(follow_redirects=True, timeout=None), owns_http=True)
-
-
-def set_logged_in(state: ClientState, logged_in: bool) -> None:
-    """Mark one client logged in or out, through ``state.set_logged_in``.
-
-    Args:
-        state: The client's state.
-        logged_in: Whether the client is logged in.
-    """
-    state.set_logged_in(logged_in)
-
-
-def set_clock(state: ClientState, clock: Clock) -> None:
-    """Replace one client's clock, through ``state.set_clock``.
-
-    Args:
-        state: The client's state.
-        clock: The clock the client reads "now" from and waits on from now on.
-    """
-    state.set_clock(clock)

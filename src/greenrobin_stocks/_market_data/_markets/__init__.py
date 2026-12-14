@@ -5,8 +5,7 @@ models and ``UnknownMarketError``. Only the classes in ``__all__`` are exported 
 package.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._market_data._markets.errors import UnknownMarketError as UnknownMarketError
 from greenrobin_stocks._market_data._markets.methods import AsyncMethods as AsyncMethods

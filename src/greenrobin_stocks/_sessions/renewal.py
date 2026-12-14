@@ -44,9 +44,9 @@ replaces the session or the file holds a new pair (the *Adopted* rule).
 
 A logout takes no lock, and a login takes it only to read and to save the file, so either
 may replace the session while a renewal waits for the file or for Robinhood. The renewal then
-adopts, marks and logs nothing (each change goes through ``replace_current``), so it never
-brings back a session the client has left; storing on, it still saves a pair Robinhood
-rotated to, since the file's pair no longer works.
+adopts, marks and logs nothing (each change goes through
+``SessionState.replace_current``), so it never brings back a session the client has left;
+storing on, it still saves a pair Robinhood rotated to, since the file's pair no longer works.
 
 The refresh is sent unhooked: the session hook would call ``renew``, whose named lock isn't
 re-entrant. It is sent without the session's ``Authorization``: a refresh grant needs no bearer,
@@ -59,8 +59,11 @@ the lock, so a caller decides from the value rather than reading the session aga
 public refresh each pass their rule for the pair the first renewal left.
 
 The session hook's two calls are ``before_request``, which renews a session that is stale, as
-its docstring defines it, or due for the keep-alive; and ``after_unauthorized``, which renews
-once when a request carrying the current pair is answered 401. Each reads the current session
+its docstring defines it, or due for the keep-alive; and ``after_unauthorized``, which, when a
+request carrying the current pair is answered 401, marks that pair refused
+(``SessionState.mark_refused``) and renews once. The mark makes the pair stale, so whether that
+renewal succeeds, fails or is held off, the next request renews before it is sent, under the
+*Held off* rule, rather than send a token Robinhood refused. Each call reads the current session
 once, without a lock, and ``renew`` checks it again under the lock.
 
 Records go to this module's logger; the authentication guide's "Log records" section
@@ -97,7 +100,6 @@ from greenrobin_stocks._sessions.state import (
     SessionState,
     StatusAnswered,
     Trigger,
-    replace_current,
     require_may_use,
 )
 from greenrobin_stocks._sessions.store import load, save, save_failure
@@ -129,11 +131,11 @@ KEEP_ALIVE_FAILED: Final = (
 def before_request(state: ClientState) -> Routine[None]:
     """The session hook's call before each send: renew a session that is stale or too old.
 
-    A session is stale when its pair is dead, it has no access token, or its token is within
-    ``RENEW_MARGIN_SECONDS`` of the end of its ``expires_in``; one that records no
-    ``expires_in`` is never stale by the clock. A session that isn't stale but is due by the
-    client's keep-alive age (``keep_alive_due``) is renewed for the keep-alive, and a due pair
-    that renewal adopts from the file is renewed once more.
+    A session is stale when its pair is dead or marked refused (``after_unauthorized``), it has
+    no access token, or its token is within ``RENEW_MARGIN_SECONDS`` of the end of its
+    ``expires_in``; one that records no ``expires_in`` is never stale by the clock. A session
+    that isn't stale but is due by the client's keep-alive age (``keep_alive_due``) is renewed
+    for the keep-alive, and a due pair that renewal adopts from the file is renewed once more.
 
     A keep-alive renewal whose refresh is answered 429 or 503, or never connects, doesn't stop
     the request: it goes ahead with the current access token, a WARNING names the failure and
@@ -174,10 +176,12 @@ def before_request(state: ClientState) -> Routine[None]:
 
 
 def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[None]:
-    """The session hook's call on a 401: renew the session the refused request carried.
+    """The session hook's call on a 401: mark the pair the refused request carried, and renew it.
 
-    A request that carried another ``Authorization`` than the current session gives was sent
-    with an older pair, which the client has already moved on from: nothing to renew, and the
+    The mark (``SessionState.mark_refused``) is set before the renewal, so a renewal that fails
+    or is held off leaves the pair stale for the next request's ``before_request``. A request
+    that carried another ``Authorization`` than the current session gives was sent with an
+    older pair, which the client has already moved on from: nothing to mark or renew, and the
     resend carries the current one.
 
     It raises what ``renew`` raises; ``renew``'s ``Raises:`` section is the list. What the
@@ -188,8 +192,10 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
         state: The state of the client whose request it is.
         refused: The request that was answered 401, with the ``Authorization`` it was sent with.
     """
-    current = state.get(SessionState).current
+    sessions = state.get(SessionState)
+    current = sessions.current
     if current is not None and refused.headers.get(AUTHORIZATION) == current.record.authorization():
+        sessions.mark_refused(current.record)
         yield from renew(state, current.record, Trigger.AFTER_UNAUTHORIZED)
 
 
@@ -260,6 +266,9 @@ def _pair_kept(error: RequestFailedError) -> tuple[HoldKind, float] | None:
 def _stale(state: ClientState, current: Session) -> bool:
     record = current.record
     if current.dead is not None or record.access_token is None:
+        return True
+    refused = state.get(SessionState).refused
+    if refused is not None and refused.same_pair(record):
         return True
     if record.issued_at is None or record.expires_in is None:
         return False
@@ -351,7 +360,7 @@ def _renew_locked(
         found = yield from load(held)
         if found is not None and _adoptable(found, stale, current.synced):
             require_may_use(current.record.username, found.username, settings.session_file)
-            if not replace_current(state, current, current.adopted(found)):
+            if not state.get(SessionState).replace_current(state, current, current.adopted(found)):
                 return OutcomeKind.SUPERSEDED
             logger.info(ADOPTED, trigger, settings.session_file)
             return OutcomeKind.ADOPTED
@@ -401,7 +410,7 @@ def _take_refreshed(
         ``ROTATED`` while the rotated session is still the client's, else ``SUPERSEDED``.
     """
     rotated = current.rotated(renewed)
-    kept = replace_current(state, current, rotated)
+    kept = state.get(SessionState).replace_current(state, current, rotated)
     if kept:
         logger.info(ROTATED, trigger)
     if held is not None:
@@ -409,7 +418,7 @@ def _take_refreshed(
         if reason is not None:
             logger.warning(SAVE_FAILED, held.path, reason)
         else:
-            kept = replace_current(state, rotated, rotated.saved())
+            kept = state.get(SessionState).replace_current(state, rotated, rotated.saved())
     return OutcomeKind.ROTATED if kept else OutcomeKind.SUPERSEDED
 
 
@@ -434,7 +443,7 @@ def _adoptable(found: SessionRecord, stale: SessionRecord, synced: SessionRecord
 
 
 def _mark_dead(state: ClientState, current: Session, stale: SessionRecord) -> None:
-    replace_current(state, current, current.marked_dead(stale))
+    state.get(SessionState).replace_current(state, current, current.marked_dead(stale))
 
 
 def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Routine[SessionRecord]:

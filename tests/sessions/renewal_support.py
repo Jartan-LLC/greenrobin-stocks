@@ -24,15 +24,11 @@ from greenrobin_stocks import (
     RequestFailedError,
     RequestTimeoutError,
 )
-from greenrobin_stocks._core import ClientState, requires_login, set_clock
+from greenrobin_stocks._core import ClientState, requires_login
 from greenrobin_stocks._request import JSONValue, request
 from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.state import (
-    OutcomeKind,
-    RenewalOutcome,
-    SessionRecord,
-    SessionState,
-)
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import OutcomeKind, RenewalOutcome, SessionState
 from tests.conftest import Call, sent
 from tests.harness import FakeClock
 from tests.sessions.support import (
@@ -116,7 +112,7 @@ def async_guarded_client(handler: AsyncHandler, **settings: Any) -> AsyncGuarded
     client = bound_clients(**settings)[1](
         http_client=httpx2.AsyncClient(transport=transport, follow_redirects=True, timeout=None)
     )
-    set_clock(client._state, FakeClock())
+    client._state.set_clock(FakeClock())
     return client
 
 

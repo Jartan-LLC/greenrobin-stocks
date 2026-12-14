@@ -1,15 +1,11 @@
-"""The app crypto orders endpoint's URLs, its order-id check and its reply reader.
+"""The app crypto orders endpoint's URLs and its reply reader.
 
 Placement and history share them: the URL of the orders endpoint, the URLs of one order and
-of its cancel, the check of an order id before it goes in a URL, and the reader of a reply to
-an order's or a cancel's POST.
+of its cancel, and the reader of a reply to an order's or a cancel's POST.
 """
 
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._orders.ids import (
-    check_order_id as check_order_id,  # noqa: PLC0414 -- re-exported, history's id check
-)
 from greenrobin_stocks._request.entries import Answer, reply_record
 
 ORDERS_URL = "https://nummus.robinhood.com/orders/"

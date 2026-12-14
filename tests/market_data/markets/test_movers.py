@@ -134,7 +134,7 @@ def test_a_failed_movers_request_raises_the_request_paths_error(
 ):
     answer_up(http, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.get_top_movers_sp500("up")
 
     assert type(raised.value) is error

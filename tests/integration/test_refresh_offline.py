@@ -16,8 +16,9 @@ import pytest
 
 from greenrobin_stocks import Client
 from greenrobin_stocks._accounts._records.urls import USER
-from greenrobin_stocks._sessions import store, wire
-from greenrobin_stocks._sessions.state import LoginKind, SessionRecord
+from greenrobin_stocks._sessions import codec, wire
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import LoginKind
 from tests.conftest import HttpMock
 from tests.integration import test_live
 from tests.integration.live_login import SETUP_MESSAGE
@@ -96,7 +97,7 @@ def test_the_refresh_rotates_the_pair_and_the_file_keeps_it(
     tokens = tmp_path / "home" / ".tokens"
     session_file = tokens / "robinhood.session.json"
     assert list((tmp_path / "home").rglob("*.session.json")) == [session_file]
-    saved = store.decode(session_file.read_bytes())
+    saved = codec.decode(session_file.read_bytes())
     assert saved is not None
     assert (saved.access_token, saved.refresh_token) == (
         refresh_rotates.ACCESS_TOKEN_B,

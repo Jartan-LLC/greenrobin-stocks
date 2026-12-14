@@ -17,7 +17,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import FullLoginRequiredError, LoginKind, SessionUsernameMismatchError
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions.record import SessionRecord
 from tests.harness import FakeClock, build_client
 from tests.request.leak_check import leak_check
 from tests.sessions import support

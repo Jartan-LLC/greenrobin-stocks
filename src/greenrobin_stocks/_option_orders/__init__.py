@@ -1,18 +1,8 @@
 """The option orders package: option order placement, queries and cancels.
 
-The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition (``_clients.py``) and
-the package root read the same way in each slot:
-
-- ``SyncMethods``: ``Client``'s methods from this slot.
-- ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
-  parameters of its ``SyncMethods`` twin.
-- ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
-  exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state, to set up this slot's part.
-- ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
-
-``greenrobin_stocks._core.seam`` states the rules each name follows.
+The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
+fills the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and
+``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam`` states.
 
 The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``: ``_history`` (order history, open orders, cancels and the shared
@@ -35,13 +25,7 @@ from greenrobin_stocks._core import (
     check_members,
 )
 from greenrobin_stocks._option_orders import _history, _placement, _spreads
-
-# Each sub-package's exports, through these star imports (F403) and the merges below:
-# static forms a type checker reads.
 from greenrobin_stocks._option_orders._history import *  # noqa: F403
-
-# The package-private names are re-imported with a redundant alias, the form type checkers
-# and ruff's F401 read as an explicit re-export.
 from greenrobin_stocks._option_orders._history import (
     OPTION_ORDERS_URL as OPTION_ORDERS_URL,
 )
@@ -68,7 +52,6 @@ __all__ += _history.__all__
 __all__ += _placement.__all__
 __all__ += _spreads.__all__
 
-# Added to both clients' docstrings, in slot order.
 CLIENT_DOC = "\n\n".join(
     doc for doc in (_history.CLIENT_DOC, _placement.CLIENT_DOC, _spreads.CLIENT_DOC) if doc
 )

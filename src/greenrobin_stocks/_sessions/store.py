@@ -2,9 +2,9 @@
 
 ``load`` and ``save`` are routines that do their file work through the blocking effect. Each
 takes the ``HeldFile`` that ``locking.locked`` returns, so neither runs without the file's
-locks; the caller releases them in ``finally``. The file's format is ``codec``'s, whose
-``encode`` and ``decode`` are importable from here too. ``save_failure`` is the one shape of a
-save that fails without raising: a login and a renewal each go on, and log their own WARNING.
+locks; the caller releases them in ``finally``. The file's format is ``codec``'s.
+``save_failure`` is the one shape of a save that fails without raising: a login and a
+renewal each go on, and log their own WARNING.
 """
 
 import contextlib
@@ -14,12 +14,7 @@ import re
 from pathlib import Path
 
 from greenrobin_stocks._core import Routine, blocking, read_private, write_private
-from greenrobin_stocks._sessions.codec import (
-    decode as decode,  # noqa: PLC0414 -- re-exported, the store path kept
-)
-from greenrobin_stocks._sessions.codec import (
-    encode as encode,  # noqa: PLC0414 -- re-exported, the store path kept
-)
+from greenrobin_stocks._sessions.codec import decode, encode
 from greenrobin_stocks._sessions.locking import HeldFile
 from greenrobin_stocks._sessions.record import SessionRecord
 

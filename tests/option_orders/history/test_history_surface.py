@@ -6,7 +6,6 @@ import inspect
 import logging
 import re
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -76,10 +75,6 @@ RETURNS: dict[str, object] = {
     "cancel_all_option_orders": list[OptionOrder],
 }
 EXPORTS = ["OptionOrder", "OptionOrderLeg", "OptionOrderExecution"]
-HISTORY_DIR = Path(_history.__file__).parent
-# The slot root and _history only: each sibling sub-package's own tests cover it.
-OWN_MODULES = sorted([HISTORY_DIR.parent / "__init__.py", *HISTORY_DIR.rglob("*.py")])
-SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
 
 
 def field_names(model: type[Model]) -> list[str]:
@@ -159,11 +154,6 @@ def test_an_account_passed_by_position_raises_before_sending(
         getattr(client, name)(ACCOUNT_1)
 
     assert http.calls == []
-
-
-def test_no_function_of_history_or_the_slot_root_silences_a_size_rule():
-    for path in OWN_MODULES:
-        assert not SIZE_RULE_NOQA.search(path.read_text(encoding="utf-8")), path
 
 
 # The filters, checked before anything is sent

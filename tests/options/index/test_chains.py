@@ -310,7 +310,7 @@ def test_a_failed_record_read_raises_the_request_paths_exception(
 ):
     http.get(INDEXES, query={"symbol": "SPX"}, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         METHODS[method](client, "SPX")
 
     assert type(raised.value) is error
@@ -325,7 +325,7 @@ def test_a_failed_chain_read_raises_the_request_paths_exception(
     answer_index(http, "SPX", [CHAIN_A])
     http.get(OPTION_CHAINS, query={"ids": CHAIN_A}, **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         METHODS[method](client, "SPX")
 
     assert type(raised.value) is error
@@ -340,7 +340,7 @@ def test_a_failed_index_search_raises_the_request_paths_exception(
     answer_search(http, CHAIN_A, "SPX")
     http.get(OPTION_INSTRUMENTS, query=search_query(CHAIN_B, "SPXW"), **reply)
 
-    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
+    with pytest.raises(error) as raised:
         client.find_tradable_options("SPX")
 
     assert type(raised.value) is error

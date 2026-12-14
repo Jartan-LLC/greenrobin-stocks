@@ -12,8 +12,8 @@ import re
 from collections.abc import Callable
 from typing import Any, TypeVar
 
+from greenrobin_stocks._inputs.time_input import parse_day
 from greenrobin_stocks._models.model import FieldKind, kind_field
-from greenrobin_stocks._models.time_input import parse_day
 
 _S = TypeVar("_S", bound=enum.Enum)
 _T = TypeVar("_T")

@@ -3,7 +3,8 @@
 The tool reads nothing from the run sheet, so only its ``## Steps`` section is compared, up to
 the next ``##`` heading: a section appended after it changes no step. The pick thresholds it
 gives are compared with the constants that hold them, and each step's ``Expected answer:``
-items with the outcome words its runner writes (:func:`outcome_disagreements`). The file is
+items with the outcome words its runner writes (:func:`outcome_disagreements`). The warnings it
+repeats keep their marked copies in one wording each (:func:`warning_differences`). The file is
 read inside each test, never at import.
 """
 
@@ -66,7 +67,7 @@ from tests.integration.final_gate.safeguards import (
 from tests.integration.final_gate.spread_prices import (
     SCHEDULE_HELD_PRICE,
 )
-from tests.integration.final_gate.spread_section import CONTROL_NOT_RESTED
+from tests.integration.final_gate.spread_section import CONTROL_NOT_RESTED, OPTION_LEVEL_3
 from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
@@ -155,6 +156,12 @@ PLACEHOLDER = r"<[^<>]*>"
 SEPARATOR = r"[\s,;:()\[\]]"
 """What a runner writes between its outcome words: commas, semicolons, colons, brackets, spaces."""
 
+REPEATED_WARNINGS: Final = {"rerun-transfers": 3, "xsp-open-order": 2}
+"""Each warning the run sheet repeats, by its copy markers' id, and how many copies it keeps:
+one at each point where the owner acts, since each guards a second real $1 transfer or an XSP
+order. The text is the run sheet's alone; the test compares its copies with each other."""
+COPY_MARKER = re.compile(r"<!-- (?:copy (?P<warning>\S+)|(?P<end>end copy)) -->")
+
 _REFUSAL: Final = RequestRefusedError(
     method="POST",
     url="https://api.robinhood.com/orders/",
@@ -187,39 +194,53 @@ def _skip(reason: str) -> str:
     return skipped(reason).words
 
 
-SHARED_OUTCOMES: Final = (
+HELPER_WORDS: Final = (SKIPPED, REJECTED, FAILED, STATUS, NO_STATUS)
+"""The words the tool's composing helpers write around what they name, on any step's line."""
+
+GENERAL_OUTCOMES: Final = (
     DECLINED.words,
     NOT_SENT,
-    SKIPPED,
-    REJECTED,
-    FAILED,
-    STATUS,
-    NO_STATUS,
     _skip(OUTSIDE_SESSION),
     _skip(CASH_SHORT),
     _skip(NO_QUOTE),
     _skip(TOO_NEAR),
     _skip(OVER_CAP.format(cap=COST_CAP)),
     _skip(XSP_HELD_BACK),
-    _skip(NO_USABLE_CONTRACT),
-    _skip(XSP_INCOMPLETE),
-    _skip(spread_prices.NO_TICK),
 )
-"""Outcome words many steps' runners write, from the order desk's checks and the tool's helpers.
+"""The outcomes of the approval screen, the order desk's checks and the far-price rule, which
+many steps' runners write. The Steps introduction states them for every step, so a step's entry
+holding one may find it there."""
 
-The run sheet states each once for every step it fits, so a step's items may hold them and the
-sheet as a whole must name each (:func:`test_the_run_sheet_names_every_shared_outcome`).
-"""
-
+_SCREEN = (DECLINED.words,)
+_ORDER = (DECLINED.words, NOT_SENT)
+_CASH = (_skip(CASH_SHORT),)
+_FAR = (_skip(NO_QUOTE), _skip(TOO_NEAR))
+_COST_CAP = (_skip(OVER_CAP.format(cap=COST_CAP)),)
+_SESSION = (_skip(OUTSIDE_SESSION),)
+_PICK = (_skip(NO_USABLE_CONTRACT),)
+_XSP_CONTRACT = (_skip(XSP_INCOMPLETE),)
+_STOCK_BUY = (*_ORDER, *_CASH, *_FAR, RESTED)
+_STOCK_SELL = (*_ORDER, *_FAR, RESTED)
+_ROUND_TRIP = (*_ORDER, *_CASH, _skip(NO_QUOTE), *_SESSION, FILLED, HELD.words)
+_XSP_READ = (*_PICK, *_XSP_CONTRACT, FAILED)
+_INDEX_ORDER = (*_ORDER, *_CASH, *_FAR, *_SESSION, _skip(XSP_HELD_BACK), *_PICK)
+_XSP_ORDER = (*_INDEX_ORDER, *_COST_CAP)
+_SPREAD = (*_INDEX_ORDER, OPTION_LEVEL_3, _skip(spread_prices.NO_TICK))
+_CONTROL_FIRST = (_skip(CONTROL_NOT_RESTED), REFUSED)
+_NO_CRYPTO_ACCOUNT = _skip(crypto.ACCOUNT_NOT_READ)
 _API_KEYS = (_skip(crypto_trading_api.NO_KEY_FILE), _skip(crypto_trading_api.KEY_FILE_NOT_LOADED))
 _API_ORDER = (
     *_API_KEYS,
+    *_ORDER,
+    *_FAR,
     _skip(crypto_trading_api.ORDER_NOT_SENT),
     _skip(crypto_trading_api.BUYING_POWER_SHORT),
 )
 _API_ON_RESTING = (*_API_KEYS, _skip(crypto_trading_api.NO_ORDER_RESTING))
-_WATCHLIST_WRITE = (_skip(watchlists.NOT_CREATED), watchlists.MAY_HAVE_BEEN_MADE, FAILED)
+_WATCHLIST_WRITE = (*_SCREEN, watchlists.MAY_HAVE_BEEN_MADE, FAILED)
+_WATCHLIST_AFTER_CREATE = (*_WATCHLIST_WRITE, _skip(watchlists.NOT_CREATED))
 _BANK_TRANSFER = (
+    *_SCREEN,
     bank_link.ACCOUNT_MATCHES,
     bank_link.ACCOUNT_DIFFERS,
     bank_link.ACCOUNT_NOT_SHOWN,
@@ -234,11 +255,21 @@ _BANK_TRANSFER = (
     _skip(bank_link.NO_SINGLE_DEFAULT),
     _skip(bank_link.NO_DEFAULT_NUMBER),
 )
-_CONTROL_FIRST = (_skip(CONTROL_NOT_RESTED), REFUSED)
+_NO_SECOND_ACCOUNT = tuple(
+    _skip(reason)
+    for reason in (
+        internal_transfer.GATE_NOT_INDIVIDUAL,
+        internal_transfer.NO_SINGLE_DEFAULT,
+        internal_transfer.DEFAULT_IS_GATE,
+        internal_transfer.DEFAULT_NOT_INDIVIDUAL,
+        internal_transfer.DEFAULT_DEACTIVATED,
+    )
+)
 
 STEP_OUTCOMES: Final[Mapping[Step, tuple[str, ...]]] = {
     ACCOUNT_READS: (NO_OPTIONS_LEVEL,),
     REFRESH_AFTER_401: (
+        *_SCREEN,
         refresh_check.RENEWED_ROTATED,
         refresh_check.RENEWED_KEPT,
         refresh_check.NOT_RENEWED,
@@ -248,28 +279,38 @@ STEP_OUTCOMES: Final[Mapping[Step, tuple[str, ...]]] = {
         FAILED,
         _skip(refresh_check.NO_SESSION),
     ),
-    LIMIT_BUY: (RESTED,),
-    LIMIT_BUY_TRAILING_ZEROS: (RESTED, REFUSED),
-    LIMIT_SELL: (RESTED, _skip(stock_section.NO_POSITION)),
-    STOP_LOSS_SELL: (RESTED, _skip(stock_section.NO_POSITION)),
-    STOP_LIMIT_BUY: (RESTED,),
-    TRAILING_STOP_SELL: (RESTED, _skip(stock_section.NO_POSITION)),
-    EXTENDED_HOURS_LIMIT_BUY: (RESTED,),
-    TAX_LOT_SELL: (RESTED, _skip(stock_section.NO_LOT)),
-    OPTION_MARKET_DATA: (FAILED,),
-    OPTION_FINDER: (FAILED,),
-    INDEX_CHAIN: (FAILED,),
+    LIMIT_BUY: _STOCK_BUY,
+    LIMIT_BUY_TRAILING_ZEROS: (*_STOCK_BUY, REFUSED),
+    LIMIT_SELL: (*_STOCK_SELL, _skip(stock_section.NO_POSITION)),
+    STOP_LOSS_SELL: (*_STOCK_SELL, _skip(stock_section.NO_POSITION)),
+    STOP_LIMIT_BUY: _STOCK_BUY,
+    TRAILING_STOP_SELL: (*_ORDER, RESTED, _skip(stock_section.NO_POSITION)),
+    EXTENDED_HOURS_LIMIT_BUY: (*_STOCK_BUY, *_SESSION),
+    TAX_LOT_SELL: (*_STOCK_SELL, _skip(stock_section.NO_LOT)),
+    OPTION_MARKET_DATA: (*_XSP_READ, option_reads.UNKNOWN_SYMBOL),
+    OPTION_FINDER: (*_XSP_READ, option_reads.UNKNOWN_SYMBOL),
+    INDEX_CHAIN: _XSP_READ,
     OPTION_ORDER_FILTER: (option_reads.FEWER_THAN_TWO,),
-    EQUITY_OPTION_BUY: (RESTED,),
-    PENNY_ROUND_TRIP: (FILLED, HELD.words),
-    FRACTIONAL_ROUND_TRIP: (FILLED, HELD.words),
+    EQUITY_OPTION_BUY: (*_ORDER, *_CASH, *_FAR, *_COST_CAP, *_SESSION, *_PICK, RESTED),
+    PENNY_ROUND_TRIP: _ROUND_TRIP,
+    FRACTIONAL_ROUND_TRIP: _ROUND_TRIP,
     NO_CRYPTO_ACCOUNT_CHECK: (
+        *_SCREEN,
+        *_CASH,
+        *_FAR,
         RAISED_BEFORE_SENDING,
         crypto.NOT_APPLICABLE.words,
-        _skip(crypto.ACCOUNT_NOT_READ),
+        _NO_CRYPTO_ACCOUNT,
     ),
-    CRYPTO_LIMIT_BUY: (RESTED, PARKED.words, _skip(crypto.ACCOUNT_NOT_READ)),
-    CRYPTO_ROUND_TRIP: (FILLED, PARKED.words, _skip(crypto.ACCOUNT_NOT_READ)),
+    CRYPTO_LIMIT_BUY: (*_ORDER, *_CASH, *_FAR, RESTED, PARKED.words, _NO_CRYPTO_ACCOUNT),
+    CRYPTO_ROUND_TRIP: (
+        *_ORDER,
+        *_CASH,
+        _skip(NO_QUOTE),
+        FILLED,
+        PARKED.words,
+        _NO_CRYPTO_ACCOUNT,
+    ),
     CRYPTO_API_LIMIT_BUY: _API_ORDER,
     CRYPTO_API_DUPLICATE: (*_API_ORDER, _skip(crypto_trading_api.NO_ORDER_RESTING)),
     CRYPTO_API_STATE_FILTER: (*_API_ON_RESTING, FAILED),
@@ -278,11 +319,15 @@ STEP_OUTCOMES: Final[Mapping[Step, tuple[str, ...]]] = {
     CRYPTO_API_RAW_LIMIT_BUY: (*_API_ORDER, _skip(crypto_trading_api.NO_API_ACCOUNT_NUMBER)),
     CRYPTO_API_COOKIES: _API_KEYS,
     CRYPTO_API_ORDER_STATES: (*_API_KEYS, FAILED),
-    WATCHLIST_CREATE: (watchlists.MAY_HAVE_BEEN_MADE, FAILED),
-    WATCHLIST_DUPLICATE: (*_WATCHLIST_WRITE, watchlists.DUPLICATE_ACCEPTED, REFUSED),
-    WATCHLIST_RENAME: _WATCHLIST_WRITE,
-    WATCHLIST_DELETE: (*_WATCHLIST_WRITE, watchlists.NOT_FOUND),
+    WATCHLIST_CREATE: _WATCHLIST_WRITE,
+    WATCHLIST_DUPLICATE: (*_WATCHLIST_AFTER_CREATE, watchlists.DUPLICATE_ACCEPTED, REFUSED),
+    WATCHLIST_RENAME: _WATCHLIST_AFTER_CREATE,
+    WATCHLIST_DELETE: (*_WATCHLIST_AFTER_CREATE, watchlists.NOT_FOUND),
     PRODUCT_ORDER: (
+        *_ORDER,
+        *_CASH,
+        *_FAR,
+        *_COST_CAP,
         _skip(product_section.NO_PRODUCT_STEP),
         RESTED,
         _skip(product_section.NOT_ENABLED),
@@ -297,6 +342,9 @@ STEP_OUTCOMES: Final[Mapping[Step, tuple[str, ...]]] = {
         _skip(withdrawal.CASH_NOT_READ),
     ),
     INTERNAL_TRANSFER: (
+        *_SCREEN,
+        *_CASH,
+        *_NO_SECOND_ACCOUNT,
         internal_transfer.COMPLETED,
         internal_transfer.CHECK_HISTORY,
         REFUSED,
@@ -305,31 +353,53 @@ STEP_OUTCOMES: Final[Mapping[Step, tuple[str, ...]]] = {
         internal_transfer.NOT_SENT_AFTER_PRE_CREATE,
         internal_transfer.DECLINED_AFTER_PRE_CREATE.words,
     ),
-    XSP_BUY: (),
-    XSP_CONTRACT_BUY: (),
-    XSP_QUANTITY_BUY: (REFUSED,),
-    XSP_STOP_LIMIT_BUY: (),
-    XSP_DEBIT_SPREAD: (),
-    SPX_CONTROL_SPREAD: (_skip(spread_prices.ON_TICK_NONE),),
-    SPX_OFF_TICK_SPREAD: (*_CONTROL_FIRST, _skip(spread_prices.OFF_TICK_NONE)),
+    XSP_BUY: _XSP_ORDER,
+    XSP_CONTRACT_BUY: (*_XSP_ORDER, *_XSP_CONTRACT),
+    XSP_QUANTITY_BUY: (*_XSP_ORDER, *_XSP_CONTRACT, REFUSED),
+    XSP_STOP_LIMIT_BUY: (*_XSP_ORDER, *_XSP_CONTRACT),
+    XSP_DEBIT_SPREAD: (*_SPREAD, *_COST_CAP),
+    SPX_CONTROL_SPREAD: (
+        *_SPREAD,
+        *_COST_CAP,
+        _skip(spread_prices.OFF_TICK_NONE),
+        _skip(spread_prices.ON_TICK_NONE),
+    ),
+    SPX_OFF_TICK_SPREAD: (
+        *_SPREAD,
+        *_COST_CAP,
+        *_CONTROL_FIRST,
+        _skip(spread_prices.OFF_TICK_NONE),
+        _skip(spread_prices.OFF_TICK_REFUSED),
+    ),
     SPX_SCHEDULE_SPREAD: (
+        *_SPREAD,
         *_CONTROL_FIRST,
         _skip(spread_prices.SCHEDULE_NONE),
         _skip(OVER_CAP.format(cap=SCHEDULE_COST_CAP)),
     ),
 }
-"""Each step's outcome words, as its runner writes them on its step line: tool constants, and
-the tool's helpers' words around them, never outcome text typed here.
+"""Each step's outcome words, every outcome and skip its runner can write on its step line:
+tool constants, and the tool's helpers' words around them, never outcome text typed here.
 
-Words a runner passes through from elsewhere, such as an exception's class or a pick's reason,
-are the run sheet's ``<...>`` placeholders. Stop causes, reason lines and screen notes aren't
-step-line outcomes. Each fragment must appear in one of the step's ``Expected answer:`` items, or
-in those of the step its passage defers to (:data:`DEFERS_TO`).
+Left out, since no constant holds them: words a runner passes through from elsewhere, such as
+an exception's class, a pick's reason after ``no usable contract:`` or a state Robinhood
+answered, which are the run sheet's ``<...>`` placeholders; and the read a failed read's skip
+names (``<read> not read, <error>``), written at each call, whose form the Steps introduction
+gives. Words a runner composes inline are covered item by item (:data:`INLINE_OUTCOMES`). Stop
+causes, reason lines, cancel-reply lines and screen notes aren't step-line outcomes.
+
+Each fragment must appear in one of the step's ``Expected answer:`` items, in those of a step
+its passage defers to (:data:`DEFERS_TO`), or, for :data:`GENERAL_OUTCOMES`, in the Steps
+introduction.
 """
 
-DEFERS_TO: Final[Mapping[Step, Step]] = {
-    CRYPTO_LIMIT_BUY: NO_CRYPTO_ACCOUNT_CHECK,
-    CRYPTO_ROUND_TRIP: NO_CRYPTO_ACCOUNT_CHECK,
+DEFERS_TO: Final[Mapping[Step, tuple[Step, ...]]] = {
+    **dict.fromkeys(
+        (OPTION_MARKET_DATA, OPTION_FINDER, INDEX_CHAIN, XSP_BUY, XSP_CONTRACT_BUY),
+        (EQUITY_OPTION_BUY,),
+    ),
+    **dict.fromkeys((XSP_QUANTITY_BUY, XSP_STOP_LIMIT_BUY), (EQUITY_OPTION_BUY, XSP_CONTRACT_BUY)),
+    **dict.fromkeys((CRYPTO_LIMIT_BUY, CRYPTO_ROUND_TRIP), (NO_CRYPTO_ACCOUNT_CHECK,)),
     **dict.fromkeys(
         (
             CRYPTO_API_DUPLICATE,
@@ -340,16 +410,19 @@ DEFERS_TO: Final[Mapping[Step, Step]] = {
             CRYPTO_API_COOKIES,
             CRYPTO_API_ORDER_STATES,
         ),
-        CRYPTO_API_LIMIT_BUY,
+        (CRYPTO_API_LIMIT_BUY,),
     ),
-    WATCHLIST_DUPLICATE: WATCHLIST_CREATE,
-    WATCHLIST_RENAME: WATCHLIST_CREATE,
-    WATCHLIST_DELETE: WATCHLIST_CREATE,
-    WITHDRAWAL: DEPOSIT,
+    **dict.fromkeys((WATCHLIST_DUPLICATE, WATCHLIST_RENAME, WATCHLIST_DELETE), (WATCHLIST_CREATE,)),
+    WITHDRAWAL: (DEPOSIT,),
+    **dict.fromkeys(
+        (SPX_CONTROL_SPREAD, SPX_OFF_TICK_SPREAD, SPX_SCHEDULE_SPREAD), (XSP_DEBIT_SPREAD,)
+    ),
 }
-"""A step whose passage leaves some outcomes to another's, which states them for both: the
-crypto steps to the no crypto account check's, the official API's to its limit buy's "for the
-whole section", the watchlist writes to the create's and the withdrawal to the deposit's."""
+"""Steps whose passage leaves outcomes to another's, which states them for both: the XSP steps
+and read-only option checks to the equity option's pick skip (and the later XSP orders to the
+by-contract buy's), the crypto steps to the no crypto account check's, the official API's to
+its limit buy's "for the whole section", the watchlist writes to the create's, the withdrawal
+to the deposit's and the SPX spreads to the XSP spread's."""
 
 _STOP_ITEM = "rested, cancel confirmed, reply <shape>; time in force answered: {}"
 _XSP_REST = "option_section.OptionSection._xsp_rest"
@@ -359,6 +432,7 @@ _NO_POSITION_ITEM = (
     "skipped, no held position fits (<n> with a whole share available for sells, none kept)"
 )
 _API = "crypto_trading_api.CryptoTradingApiSection"
+_SHARED_NAME_ITEM = "skipped, two lists may share the name <name>; delete both in the app"
 
 INLINE_OUTCOMES: Final[Mapping[tuple[Step, str], str]] = {
     (ACCOUNT_READS, "<type>, <options level>, <count> day trades"): "run._Run._read_account",
@@ -409,7 +483,9 @@ INLINE_OUTCOMES: Final[Mapping[tuple[Step, str], str]] = {
         "object",
     ): "watchlists.WatchlistSection._failure",
     (WATCHLIST_RENAME, "renamed, reply <shape>"): "watchlists.WatchlistSection._rename",
+    (WATCHLIST_RENAME, _SHARED_NAME_ITEM): "watchlists.WatchlistSection._check_alone",
     (WATCHLIST_DELETE, "deleted, reply <shape>"): "watchlists.WatchlistSection._delete",
+    (WATCHLIST_DELETE, _SHARED_NAME_ITEM): "watchlists.WatchlistSection._check_alone",
     (INTERNAL_TRANSFER, "sent, read back, state completed"): "internal_transfer._read_back",
     (XSP_BUY, "rested (state <word>), cancel confirmed"): _XSP_REST,
     (XSP_CONTRACT_BUY, "rested (state <word>), cancel confirmed"): _XSP_REST,
@@ -419,6 +495,10 @@ INLINE_OUTCOMES: Final[Mapping[tuple[Step, str], str]] = {
         XSP_DEBIT_SPREAD,
         "rested (state confirmed), cancel confirmed, price kept: <yes, no or unknown>",
     ): _SPREAD_END,
+    (
+        XSP_DEBIT_SPREAD,
+        "skipped, gate account not margin at option_level_3 (<type>, <options level>)",
+    ): "spread_section.SpreadSection._check_allowed",
     (
         SPX_CONTROL_SPREAD,
         "rested (state confirmed), cancel confirmed, price kept: yes",
@@ -473,6 +553,13 @@ def names_term(text: str, term: str) -> bool:
     return re.search(rf"(?<![\w-]){re.escape(term)}(?![\w-])", text) is not None
 
 
+def steps_introduction(text: str) -> str:
+    """The Steps section's text before its first step, on one line."""
+    lines = section(text, STEPS_HEADING)
+    first = next(index for index, line in enumerate(lines) if line.startswith(ITEM_PREFIX))
+    return " ".join(" ".join(lines[:first]).split())
+
+
 def expected_answer(text: str, step: Step) -> str:
     """The step's ``Expected answer:`` passage, its nested lines included, on one line."""
     nested = dict(step_items(text))[step.name]
@@ -517,33 +604,38 @@ def accounted(outcome: str, fragments: tuple[str, ...]) -> bool:
 def holds(item: str, fragment: str) -> bool:
     """Whether ``fragment`` is in ``item``, each ``<...>`` placeholder standing for any text.
 
-    The fragment must meet the item's own words, unless a placeholder is the whole item: one
-    lying wholly inside a placeholder beside other words, such as ``rested`` inside ``rested
-    (state <word>)``'s word, isn't found.
+    A fragment running into a placeholder must start or end there only where the placeholder
+    starts or ends the item, so ``skipped, <reason>`` holds any skip but ``skipped, <read> not
+    read`` holds none, and ``rested (state <word>)`` doesn't hold ``rested, ...`` in its word.
+    A placeholder that is the whole item holds anything.
     """
-    if re.fullmatch(PLACEHOLDER, item):
-        return True
     literals = re.split(PLACEHOLDER, item)
     if any(fragment in literal for literal in literals):
         return True
     return any(
-        re.fullmatch(_across(literals[first : last + 1]), fragment, re.DOTALL)
+        re.fullmatch(pattern, fragment, re.DOTALL)
         for first in range(len(literals))
         for last in range(first + 1, len(literals))
+        if (pattern := _across(literals, first, last))
     )
 
 
-def _across(literals: list[str]) -> str:
-    """A pattern for text that runs from the end of the first literal into the last one."""
-    head, *inner, tail = literals
-    ends = [re.escape(head[cut:]) for cut in range(len(head))]
-    starts = [re.escape(tail[:cut]) for cut in range(1, len(tail) + 1)]
-    middle = "".join(f".*{re.escape(literal)}" for literal in inner)
-    head_or_none, tail_or_none = f"(?:{'|'.join([*ends, ''])})", f"(?:{'|'.join(['', *starts])})"
-    if inner:
-        return f"{head_or_none}{middle}.*{tail_or_none}"
-    some_head, some_tail = f"(?:{'|'.join(ends) or '(?!)'})", f"(?:{'|'.join(starts) or '(?!)'})"
-    return f"{some_head}.*{tail_or_none}|{head_or_none}.*{some_tail}"
+def _across(literals: list[str], first: int, last: int) -> str | None:
+    """A pattern for text from the end of ``literals[first]`` into ``literals[last]``.
+
+    ``None`` when no such text can start and end where :func:`holds` allows.
+    """
+    head, tail = literals[first], literals[last]
+    heads = [head[cut:] for cut in range(len(head))] or ([""] if first == 0 else [])
+    tails = [tail[:cut] for cut in range(1, len(tail) + 1)] or (
+        [""] if last == len(literals) - 1 else []
+    )
+    if not heads or not tails:
+        return None
+    middle = "".join(f".*{re.escape(literal)}" for literal in literals[first + 1 : last])
+    starts = "|".join(re.escape(start) for start in heads)
+    ends = "|".join(re.escape(end) for end in tails)
+    return f"(?:{starts}){middle}.*(?:{ends})"
 
 
 def outcome_disagreements(text: str, step: Step) -> list[str]:
@@ -555,21 +647,25 @@ def outcome_disagreements(text: str, step: Step) -> list[str]:
 
     Returns:
         One line per disagreement: a fragment of :data:`STEP_OUTCOMES` no item of the passage
-        (or of the passage it defers to) holds; an own item whose outcome isn't wholly made of
-        the step's fragments, :data:`SHARED_OUTCOMES`, placeholders and separators, unless
+        (or of a passage it defers to, or the Steps introduction for a general outcome) holds;
+        an own item whose outcome isn't wholly made of the step's fragments,
+        :data:`HELPER_WORDS`, placeholders and separators, unless
         :data:`INLINE_OUTCOMES` exempts it; and an exemption whose item is gone or no longer
         needs it.
     """
     spans = SPAN.findall(expected_answer(text, step))
-    deferred = DEFERS_TO.get(step)
-    searched = items(text, step) + ([] if deferred is None else items(text, deferred))
+    searched = [
+        item for passage in (step, *DEFERS_TO.get(step, ())) for item in items(text, passage)
+    ]
+    introduced = SPAN.findall(steps_introduction(text))
     found = [
         f"{step.name}: no item holds {fragment!r}"
         for fragment in STEP_OUTCOMES[step]
         if not any(holds(item, fragment) for item in searched)
+        and not (fragment in GENERAL_OUTCOMES and any(holds(i, fragment) for i in introduced))
     ]
     own = own_outcomes(step, spans)
-    fragments = (*STEP_OUTCOMES[step], *SHARED_OUTCOMES)
+    fragments = (*STEP_OUTCOMES[step], *HELPER_WORDS)
     for outcome in own:
         exempt = (step, outcome) in INLINE_OUTCOMES
         if accounted(outcome, fragments) and exempt:
@@ -582,6 +678,50 @@ def outcome_disagreements(text: str, step: Step) -> list[str]:
         if exempt_step == step and outcome not in own
     )
     return found
+
+
+def warning_differences(text: str) -> list[str]:
+    """What keeps the repeated warnings' marked copies from being one wording each.
+
+    A copy is the text between ``<!-- copy <id> -->`` and ``<!-- end copy -->``, compared with
+    the first copy of its id after collapsing whitespace, so a copy may wrap and indent as its
+    list does. Reported: a copy that differs from its id's first, a count other than
+    :data:`REPEATED_WARNINGS` gives, an id the table lacks, and a marker never closed, opened
+    inside another copy, or closing none.
+    """
+    differences: list[str] = []
+    copies: dict[str, list[str]] = {}
+    open_warning: str | None = None
+    start = 0
+    for marker in COPY_MARKER.finditer(text):
+        if marker["end"] is None:
+            if open_warning is not None:
+                differences.append(f"{open_warning}: a copy opened inside it is never closed")
+            open_warning, start = marker["warning"], marker.end()
+        elif open_warning is None:
+            differences.append("an end copy marker closes no copy")
+        else:
+            copies.setdefault(open_warning, []).append(
+                " ".join(text[start : marker.start()].split())
+            )
+            open_warning = None
+    if open_warning is not None:
+        differences.append(f"{open_warning}: a copy is never closed")
+    for warning in sorted(REPEATED_WARNINGS.keys() | copies.keys()):
+        found = copies.get(warning, [])
+        if warning not in REPEATED_WARNINGS:
+            differences.append(f"{warning}: not in REPEATED_WARNINGS")
+            continue
+        if len(found) != REPEATED_WARNINGS[warning]:
+            differences.append(
+                f"{warning}: expected {REPEATED_WARNINGS[warning]} copies, found {len(found)}"
+            )
+        differences.extend(
+            f"{warning}: copy {number} differs from copy 1"
+            for number, copy in enumerate(found[1:], start=2)
+            if copy != found[0]
+        )
+    return differences
 
 
 def resolves(path: str) -> bool:
@@ -644,10 +784,12 @@ def test_each_steps_expected_answer_agrees_with_its_runners_outcome_words(step: 
     assert outcome_disagreements(read_run_sheet(), step) == []
 
 
-def test_the_run_sheet_names_every_shared_outcome() -> None:
-    spans = SPAN.findall(" ".join(read_run_sheet().split()))
+def test_a_general_outcome_missing_from_the_steps_introduction_is_reported() -> None:
+    # GIVEN the introduction without the settled-cash skip, which the limit buy leaves to it
+    cash = skipped(CASH_SHORT).words
+    text = planted(f"as `{cash}` when", "as a cash skip when")
 
-    assert [shared for shared in SHARED_OUTCOMES if not any(holds(s, shared) for s in spans)] == []
+    assert outcome_disagreements(text, LIMIT_BUY) == [f"limit buy: no item holds {cash!r}"]
 
 
 @pytest.mark.parametrize("path", sorted(set(INLINE_OUTCOMES.values())))
@@ -709,6 +851,9 @@ def test_a_fragment_found_through_a_placeholder_agrees() -> None:
         ("a <b> c <d> e", "a x c y e", True),
         ("<outcome>", RESTED, True),
         ("a <b> c", "x y", False),
+        ("skipped, <read> not read, <exception type>", skipped(CASH_SHORT).words, False),
+        ("rested, <how> later", RESTED, False),
+        ("earlier <how>, cancel confirmed", RESTED, False),
         ("rested (state <word>), cancel confirmed", RESTED, False),
         ("rested, cancelled", RESTED, False),
     ],
@@ -828,3 +973,92 @@ def test_the_crypto_gates_section_orders_the_gates_and_says_when_90_is_still_owe
     assert positions == sorted(positions)
     assert "--only crypto" in gates
     assert "still owed" in gates
+
+
+def test_each_repeated_warning_keeps_its_copies_in_one_wording() -> None:
+    assert warning_differences(read_run_sheet()) == []
+
+
+def marked(warning: str, nth: int = 1) -> re.Pattern[str]:
+    """The ``nth`` copy of ``warning``: its markers and, in group ``text``, what they enclose."""
+    before = rf"(?:<!-- copy {warning} -->.*?){{{nth - 1}}}"
+    return re.compile(
+        rf"(?P<before>{before})(?P<open><!-- copy {warning} -->)(?P<text>.*?)"
+        r"(?P<close><!-- end copy -->)",
+        re.DOTALL,
+    )
+
+
+def test_a_word_changed_in_one_copy_is_reported_by_its_warning_and_copy() -> None:
+    # GIVEN the second re-run transfer copy with its first word changed
+    copy = marked("rerun-transfers", nth=2)
+    text = copy.sub(
+        lambda found: (
+            found.expand(r"\g<before>\g<open>")
+            + re.sub(r"\S+", "changed", found["text"], count=1)
+            + found["close"]
+        ),
+        read_run_sheet(),
+        count=1,
+    )
+
+    assert warning_differences(text) == ["rerun-transfers: copy 2 differs from copy 1"]
+
+
+def test_a_copy_without_its_markers_is_reported_by_its_count() -> None:
+    # GIVEN the first XSP open-order copy left in the text with its markers removed
+    text = marked("xsp-open-order").sub(r"\g<before>\g<text>", read_run_sheet(), count=1)
+
+    assert warning_differences(text) == ["xsp-open-order: expected 2 copies, found 1"]
+
+
+def test_an_unclosed_marker_is_reported() -> None:
+    # GIVEN the run sheet without its last end marker, the last re-run transfer copy's
+    text = read_run_sheet()
+    end = text.rindex("<!-- end copy -->")
+    text = text[:end] + text[end + len("<!-- end copy -->") :]
+
+    assert warning_differences(text) == [
+        "rerun-transfers: a copy is never closed",
+        "rerun-transfers: expected 3 copies, found 2",
+    ]
+
+
+def test_a_copy_opened_inside_another_is_reported() -> None:
+    # GIVEN the first re-run transfer copy left open where the second one starts
+    text = marked("rerun-transfers").sub(r"\g<before>\g<open>\g<text>", read_run_sheet(), count=1)
+
+    assert warning_differences(text) == [
+        "rerun-transfers: a copy opened inside it is never closed",
+        "rerun-transfers: expected 3 copies, found 2",
+    ]
+
+
+def test_an_end_marker_closing_no_copy_is_reported() -> None:
+    text = f"{read_run_sheet()}\n<!-- end copy -->\n"
+
+    assert warning_differences(text) == ["an end copy marker closes no copy"]
+
+
+def test_a_warning_the_table_lacks_is_reported() -> None:
+    text = f"{read_run_sheet()}\nSee <!-- copy another -->this<!-- end copy -->.\n"
+
+    assert warning_differences(text) == ["another: not in REPEATED_WARNINGS"]
+
+
+def test_a_copy_wrapped_across_lines_and_list_indentation_compares_equal() -> None:
+    # GIVEN the first XSP open-order copy broken after every word and indented as a list item
+    text = marked("xsp-open-order").sub(
+        lambda found: (
+            found.expand(r"\g<before>\g<open>")
+            + "\n    "
+            + found["text"].replace(" ", "\n      ")
+            + "\n  "
+            + found["close"]
+        ),
+        read_run_sheet(),
+        count=1,
+    )
+
+    assert text != read_run_sheet()
+    assert warning_differences(text) == []

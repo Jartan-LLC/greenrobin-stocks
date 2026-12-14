@@ -4,8 +4,7 @@ The vocabulary is what every option-order sub-package shares to address, read an
 orders. Only the classes in ``__all__`` are exported from the package.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._option_orders._history.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._option_orders._history.methods import SyncMethods as SyncMethods
@@ -36,5 +35,4 @@ from greenrobin_stocks._option_orders._history.vocabulary import (
 # Ordered, not sorted, so the model reads before the models it nests.
 __all__: list[str] = ["OptionOrder", "OptionOrderLeg", "OptionOrderExecution"]  # noqa: RUF022
 
-# Added to both clients' docstrings, through the slot.
 CLIENT_DOC = ""

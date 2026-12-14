@@ -13,7 +13,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client, RetryLaterError
-from greenrobin_stocks._core import ClientState, Routine, run_sync, set_clock
+from greenrobin_stocks._core import ClientState, Routine, run_sync
 from greenrobin_stocks._request import attempt_with, build_request, install_session_hook
 from greenrobin_stocks._request.attempt import ResendStep, RetryStep, send_following
 from tests.conftest import HttpMock
@@ -45,7 +45,7 @@ def state(http: HttpMock, clock: FakeClock) -> Iterator[ClientState]:
     with httpx2.Client(transport=httpx2.MockTransport(http.handle)) as shared:
         client = Client(http_client=shared, max_retries=1)
         client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
-        set_clock(client._state, clock)
+        client._state.set_clock(clock)
         yield client._state
 
 

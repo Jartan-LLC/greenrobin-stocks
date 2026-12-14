@@ -1,22 +1,12 @@
 """The sessions package: login, logout and session renewal.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package only, through
-the names every slot has, which the composition (``_clients.py``) and the package root read
-the same way in each slot:
-
-- ``SyncMethods``: ``Client``'s methods from this slot.
-- ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
-  parameters of its ``SyncMethods`` twin.
-- ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
-  exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state and its session settings by
-  keyword (``construct(state, **settings)``), to set up this slot's part.
-- ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
-
-``greenrobin_stocks._core.seam`` states the rules each name follows.
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It fills
+the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
+by the contract ``greenrobin_stocks._core.seam`` states. Its ``construct`` also takes the
+client's session settings, each by keyword.
 
 Other slots that keep a private file of their own write it with ``write_private``, from
-``greenrobin_stocks._core`` (still importable from here), so every such file follows one rule:
+``greenrobin_stocks._core``, so every such file follows one rule:
 ``0600`` after every write, a directory the library creates ``0700``, an existing directory's
 mode kept.
 """
@@ -25,7 +15,6 @@ import os
 from typing import TypedDict, Unpack
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, requires_login
-from greenrobin_stocks._core import write_private as write_private
 from greenrobin_stocks._sessions.errors import (
     FullLoginRequiredError,
     SessionUsernameMismatchError,
@@ -51,7 +40,6 @@ __all__ = [
     "VerificationTimeoutError",
 ]
 
-# Added to both clients' docstrings, in slot order.
 CLIENT_DOC = """\
 The session file is ``<session_path>/robinhood<session_name>.session.json``. Its settings are
 checked when the client is built: a setting of the wrong type raises ``TypeError``, and an

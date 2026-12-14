@@ -15,7 +15,6 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._core import set_clock
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun
 from tests.option_orders.history.fixtures import (
@@ -62,7 +61,7 @@ def test_a_pinned_clock_sends_its_bound_inside_the_eastern_band(
     client: Client, harness_run: HarnessRun, http: HttpMock, case: tuple[int, str, str, str]
 ):
     now, bound, earliest, latest = case
-    set_clock(harness_run.client._state, FakeClock(float(now)))
+    harness_run.client._state.set_clock(FakeClock(float(now)))
     register_listing(http)
     http.get(OPTION_ORDERS_URL, query=account_query(**{"updated_at[gte]": bound}), json=page())
 

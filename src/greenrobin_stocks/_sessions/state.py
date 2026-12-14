@@ -3,10 +3,10 @@
 A client's current session is one immutable value, replaced by one assignment, so a reader
 on another thread sees the session before a change or after it, never a mix. Every login and
 logout installs a new value, so a renewal that read a session can tell, with
-``replace_current``, whether that session is still the client's before it acts on it.
+``SessionState.replace_current``, whether that session is still the client's before it acts on it.
 
-``SessionRecord`` and the rules a record built from JSON follows live in ``record``; the record
-is importable from here too, and ``make_current`` sets the ``Authorization`` header it gives.
+``SessionRecord`` and the rules a record built from JSON follows live in ``record``;
+``SessionState.make_current`` sets the ``Authorization`` header a record gives.
 ``same_username`` is the one comparison of usernames, and ``may_use`` the one rule for whose
 session a client may take, for the login and the renewal alike; the checks before a full login
 replaces the file are looser, as ``login``'s module docstring says. ``require_may_use`` and
@@ -14,7 +14,8 @@ replaces the file are looser, as ``login``'s module docstring says. ``require_ma
 
 ``Session``'s methods are its only changes: each sets ``synced`` by one rule, and no other
 module sets it. ``RenewalOutcome`` is what ``renewal.renew`` returns, ``Trigger`` who calls it,
-and ``RenewalHold`` the hold it sets.
+and ``RenewalHold`` the hold it sets. ``SessionState.refused`` marks the pair a request was
+answered 401 with, which ``renewal.before_request`` counts as stale.
 """
 
 import itertools
@@ -26,9 +27,7 @@ from typing import Final, TypeAlias
 
 from greenrobin_stocks._core import ClientState
 from greenrobin_stocks._sessions.errors import SessionUsernameMismatchError
-from greenrobin_stocks._sessions.record import (
-    SessionRecord as SessionRecord,  # noqa: PLC0414 -- re-exported, the state path kept
-)
+from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.settings import SessionSettings
 
 AUTHORIZATION: Final = "Authorization"
@@ -317,30 +316,6 @@ def require_no_other_username(username: str, recorded: str | None, session_file:
         raise SessionUsernameMismatchError(session_file)
 
 
-def make_current(state: ClientState, session: Session | None) -> None:
-    """Make ``session`` the client's current session, its ``Authorization`` header first.
-
-    Args:
-        state: The client's state.
-        session: The new current session, or ``None`` for none, which removes the header.
-    """
-    state.get(SessionState).make_current(state, session)
-
-
-def replace_current(state: ClientState, expected: Session, session: Session) -> bool:
-    """Make ``session`` current, as ``make_current`` does, only while ``expected`` still is.
-
-    Args:
-        state: The client's state.
-        expected: The session the caller read, which a login or logout may have replaced.
-        session: The new current session.
-
-    Returns:
-        Whether ``session`` was made current.
-    """
-    return state.get(SessionState).replace_current(state, expected, session)
-
-
 _private_lock_numbers = itertools.count()
 _private_lock_guard = threading.Lock()
 
@@ -359,8 +334,9 @@ def _private_lock_name() -> str:
 class SessionState:
     """The sessions slot's state on one client, registered when the client is built.
 
-    Every attribute is read-only; the session and the renewal hold change only through the
-    methods below, each in one assignment, so a reader on another thread sees a whole value.
+    Every attribute is read-only; the session, the renewal hold and the refused mark change
+    only through the methods below, each in one assignment, so a reader on another thread sees
+    a whole value.
     """
 
     def __init__(self, *, settings: SessionSettings) -> None:
@@ -379,6 +355,7 @@ class SessionState:
         self._guard = threading.Lock()
         self._current: Session | None = None
         self._renewal_hold: RenewalHold | None = None
+        self._refused: SessionRecord | None = None
 
     @property
     def settings(self) -> SessionSettings:
@@ -418,14 +395,35 @@ class SessionState:
         """
         self._renewal_hold = hold
 
+    @property
+    def refused(self) -> SessionRecord | None:
+        """The pair a request was last answered 401 with, or ``None``; ``mark_refused`` sets it.
+
+        The mark names a pair, so a renewal or adoption that installs another pair ends it
+        without writing to it; ``make_current`` clears it, so a login decides afresh.
+        """
+        return self._refused
+
+    def mark_refused(self, record: SessionRecord) -> None:
+        """Mark ``record``'s pair refused, in one assignment; ``after_unauthorized`` calls it.
+
+        Args:
+            record: The current record, whose ``Authorization`` a request was answered 401 with.
+        """
+        self._refused = record
+
     def make_current(self, state: ClientState, session: Session | None) -> None:
         """Make ``session`` current, its ``Authorization`` header on ``state`` first.
+
+        Every login and logout installs its session here, so the refused mark is cleared too.
 
         Args:
             state: The client's state, which holds this slot state.
             session: The new current session, or ``None`` for none, which removes the header.
         """
         with self._guard:
+            # Cleared before the install: a mark set after it is a 401 on the new pair, kept.
+            self._refused = None
             self._install(state, session)
 
     def replace_current(self, state: ClientState, expected: Session, session: Session) -> bool:

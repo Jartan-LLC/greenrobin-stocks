@@ -100,8 +100,6 @@ def item(payload: Any) -> dict[str, Any]:
     return {"status": "SUCCESS", "data": payload}
 
 
-# The account, positions, orders and P&L entries.
-
 ACCOUNTS_URL = f"{API}/ceres/v1/accounts/"
 ACCOUNT_ID = "f0f0f0f0-0000-4000-8000-0000000000c1"
 SECOND_ACCOUNT_ID = "f0f0f0f0-0000-4000-8000-0000000000c2"

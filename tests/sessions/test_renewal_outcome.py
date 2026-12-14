@@ -19,6 +19,7 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client, FullLoginRequiredError, LoginKind
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._sessions import login, renewal
+from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.refresh import refresh_session
 from greenrobin_stocks._sessions.renewal import renew
 from greenrobin_stocks._sessions.state import (
@@ -27,7 +28,6 @@ from greenrobin_stocks._sessions.state import (
     RenewalHold,
     RenewalOutcome,
     Session,
-    SessionRecord,
     SessionState,
     Trigger,
 )

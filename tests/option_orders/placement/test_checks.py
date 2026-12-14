@@ -20,12 +20,12 @@ from greenrobin_stocks._option_orders._placement.checks import (
     OrderKind,
     Side,
     SingleLegSpec,
-    check_choice,
     check_direction_for_side,
     check_price,
     check_whole_quantity,
 )
 from greenrobin_stocks._options import CheckedContract
+from greenrobin_stocks._orders.choices import check_choice
 from tests.option_orders.placement.support import OPTION_ID, exactly
 
 pytestmark = pytest.mark.unit

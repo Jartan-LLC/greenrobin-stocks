@@ -12,8 +12,8 @@ import pytest
 
 import greenrobin_stocks
 import greenrobin_stocks._models as models_slot
-from greenrobin_stocks._models import time_input
-from greenrobin_stocks._models.time_input import check_day, check_instant, day_text
+from greenrobin_stocks._inputs import time_input
+from greenrobin_stocks._inputs.time_input import check_day, check_instant, day_text
 
 pytestmark = pytest.mark.unit
 

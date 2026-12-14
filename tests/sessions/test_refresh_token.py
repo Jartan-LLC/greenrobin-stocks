@@ -25,9 +25,10 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RetryLaterError,
 )
-from greenrobin_stocks._sessions import store, wire
+from greenrobin_stocks._sessions import codec, wire
 from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
-from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import Session, SessionState
 from tests.conftest import HttpMock, sent
 from tests.convention import assert_follows_convention
 from tests.harness import HarnessRun, build_client
@@ -128,7 +129,7 @@ def log_in_from_tokens(client: GuardedClient, **tokens: str | None) -> None:
 
 
 def saved(session_file: Path) -> SessionRecord:
-    record = store.decode(session_file.read_bytes())
+    record = codec.decode(session_file.read_bytes())
     assert record is not None
     return record
 

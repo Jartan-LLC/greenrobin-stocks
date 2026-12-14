@@ -26,15 +26,10 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core import LockHandle, Routine, drivers
 from greenrobin_stocks._core import lock as core_lock
-from greenrobin_stocks._sessions import renewal, store
+from greenrobin_stocks._sessions import codec, renewal
+from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.renewal import renew
-from greenrobin_stocks._sessions.state import (
-    RenewalOutcome,
-    Session,
-    SessionRecord,
-    SessionState,
-    Trigger,
-)
+from greenrobin_stocks._sessions.state import RenewalOutcome, Session, SessionState, Trigger
 from tests.conftest import HttpMock
 from tests.harness import CLIENT_KINDS, HarnessRun, build_client
 from tests.sessions import renewal_support, support
@@ -184,7 +179,7 @@ def test_a_file_still_holding_the_pair_the_client_last_synced_is_not_adopted_and
     renewed = session(logged_out_client)
     assert renewed.record.access_token == NEW_ACCESS_TOKEN
     assert renewed.synced == renewed.record
-    repaired = store.decode(session_file.read_bytes())
+    repaired = codec.decode(session_file.read_bytes())
     assert repaired is not None
     assert repaired.access_token == NEW_ACCESS_TOKEN
 
@@ -268,7 +263,7 @@ def test_a_successful_refresh_rotates_the_pair_and_records_the_saved_one_as_sync
     )
     assert (renewed.synced, renewed.dead) == (renewed.record, None)
     assert authorization(logged_out_client) == f"Bearer {NEW_ACCESS_TOKEN}"
-    assert store.decode(session_file.read_bytes()) == renewed.record
+    assert codec.decode(session_file.read_bytes()) == renewed.record
     assert [r.levelno for r in renewal_records(caplog)] == [logging.INFO]
 
 

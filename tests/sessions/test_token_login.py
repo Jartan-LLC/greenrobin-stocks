@@ -18,9 +18,10 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState
 from greenrobin_stocks._request import RequestSettings
-from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions import codec
 from greenrobin_stocks._sessions.hook import SessionHookImpl
-from greenrobin_stocks._sessions.state import SessionRecord, SessionState
+from greenrobin_stocks._sessions.record import SessionRecord
+from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun, build_client
 from tests.sessions import support
@@ -253,7 +254,7 @@ def test_storing_on_writes_the_tokens_and_another_client_logs_in_from_them(
     )
 
     assert http.calls == []
-    assert store.decode(session_file.read_bytes()) == current_record(harness_run)
+    assert codec.decode(session_file.read_bytes()) == current_record(harness_run)
     other_http = HttpMock()
     support.accept_check(other_http)
     sync_cls, async_cls = support.clients_with(session_path=session_dir)
@@ -303,7 +304,7 @@ def test_the_token_login_s_write_is_0600(
         logged_out_client.login_with_tokens(refresh_token=PLANTED_REFRESH_TOKEN)
 
     assert stat.S_IMODE(session_file.stat().st_mode) == 0o600
-    saved = store.decode(session_file.read_bytes())
+    saved = codec.decode(session_file.read_bytes())
     assert saved is not None
     assert (saved.access_token, saved.refresh_token) == (None, PLANTED_REFRESH_TOKEN)
 

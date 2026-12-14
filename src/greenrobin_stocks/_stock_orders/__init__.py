@@ -1,18 +1,9 @@
 """The stock orders package: stock order placement, queries and cancels.
 
-This package adds stock orders to ``Client``, ``AsyncClient`` and the package exports, and
-is the only place that does. It fills the names every slot has, which the composition
-(``_clients.py``) and the package root read the same way in each slot:
-
-- ``SyncMethods``: ``Client``'s methods from this slot.
-- ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
-  parameters of its ``SyncMethods`` twin.
-- ``__all__``: the classes this slot exports from ``greenrobin_stocks`` (models,
-  exceptions deriving from ``GreenrobinStocksError``, any other class), each bound here.
-- ``construct``: called once with each new client's state, to set up this slot's part.
-- ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
-
-``greenrobin_stocks._core.seam`` states the rules each name follows.
+This package adds stock orders to ``Client``, ``AsyncClient`` and the package exports, and is
+the only place that does. It fills the slot names ``SyncMethods``, ``AsyncMethods``,
+``__all__``, ``construct`` and ``CLIENT_DOC`` by the contract ``greenrobin_stocks._core.seam``
+states.
 
 The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``. This module is their only composition: the mixins derive from the
@@ -32,14 +23,8 @@ from greenrobin_stocks._core import (
     check_members,
 )
 from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax_lots
-
-# The star imports (F403) and the merges below export each sub-package's names in forms a
-# type checker can follow.
 from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import *  # noqa: F403
-
-# The package-private names are re-imported with a redundant alias, the form type checkers
-# and ruff's F401 read as an explicit re-export.
 from greenrobin_stocks._stock_orders._history import ORDERS_URL as ORDERS_URL
 from greenrobin_stocks._stock_orders._history import (
     list_order_items as list_order_items,
@@ -53,7 +38,6 @@ __all__ += _cancels.__all__
 __all__ += _placement.__all__
 __all__ += _tax_lots.__all__
 
-# Added to both clients' docstrings, in slot order.
 CLIENT_DOC = "\n\n".join(
     doc
     for doc in (

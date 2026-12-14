@@ -18,12 +18,9 @@ import inspect
 import io
 import os
 import pathlib
-import re
 import types
 import typing
-from collections.abc import Callable, Iterable
-from collections.abc import Set as AbstractSet
-from dataclasses import dataclass
+from collections.abc import Callable
 from fractions import Fraction
 from pathlib import Path
 from typing import Annotated, Literal, NoReturn, TypedDict, TypeVar, Unpack
@@ -34,12 +31,21 @@ from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import REMOVED_NAMES
 from tests.api_diff import surface
 from tests.api_diff.surface import (
+    EXPORTS,
+    FAILURE_HEADER,
+    NAMES,
+    TABLE_HEADER,
+    TABLE_SEPARATOR,
+    TITLE,
     Export,
     Method,
     Parameter,
     Surface,
+    check_report,
+    compare_report,
     export_kind,
     read_methods,
+    read_report,
     read_surface,
     render,
 )
@@ -47,314 +53,6 @@ from tests.api_diff.surface import (
 pytestmark = pytest.mark.unit
 
 REPORT = Path(__file__).with_name("report.md")
-
-TITLE = "# API changes from 3.4.16 to 4.0.0"
-NAMES = "## 3.4.16 names"
-EXPORTS = "## 4.0.0 exports"
-CLIENTS = ("Client", "AsyncClient")
-HEADINGS = (NAMES, EXPORTS, *(f"## {client}" for client in CLIENTS))
-TABLE_HEADER = "| 3.4.16 name | Fate | 4.0.0 method | Reason | Issue or decision |"
-TABLE_SEPARATOR = "| --- | --- | --- | --- | --- |"
-FAILURE_HEADER = "tests/api_diff/report.md differs from the package:"
-
-_HEADING = re.compile(r"^#{1,2}\s")
-_CODE_SPAN = re.compile(r"`[^`]*`")
-_REFERENCE_DEFINITION = re.compile(r"^\s*\[[^\]]+\]:")
-_LINK_MARKS = ("](", "<http", "http://", "https://")
-_ROW_NAME = re.compile(r"^`([A-Za-z_]\w*)`$")
-_ROW_METHODS = re.compile(r"^`\w+`(, `\w+`)*$")
-_EXPORT = re.compile(r"^- `([A-Za-z_]\w*)`: (client|model|exception|type)$")
-_METHOD = re.compile(r"^- `(async )?(Client|AsyncClient)\.(\w+)\([^`]*`$")
-
-
-def read_report(path: Path) -> str:
-    """The report's text; a missing file fails, it never skips."""
-    if not path.is_file():
-        msg = f"add, file {path}: missing"
-        raise AssertionError(msg)
-    return path.read_text(encoding="utf-8")
-
-
-@dataclass(frozen=True)
-class _Row:
-    name: str
-    fate: str
-    methods: tuple[str, ...]
-    line: int
-
-
-@dataclass(frozen=True)
-class _Listed:
-    """An export or method entry: its key, its value (kind or whole line) and line."""
-
-    key: str
-    value: str
-    line: int
-
-
-@dataclass
-class _Parsed:
-    line_findings: list[tuple[int, str]]
-    heading_lines: dict[str, int]
-    table_lines: int
-    rows: list[_Row]
-    exports: list[_Listed]
-    methods: dict[str, list[_Listed]]
-
-
-def _parse_row(line: str) -> tuple[str, str, tuple[str, ...]] | None:
-    stripped = line.strip()
-    closed = stripped.endswith("|") and len(stripped) >= 2
-    cells = [cell.strip() for cell in stripped[1:-1].split("|")] if closed else []
-    if len(cells) != 5:
-        return None
-    name_cell, fate, methods, reason, issue = cells
-    name = _ROW_NAME.match(name_cell)
-    well_formed = {
-        "kept": not methods,
-        "renamed": bool(_ROW_METHODS.match(methods) and reason and issue),
-        "removed": not methods and bool(reason and issue),
-    }
-    if name is None or not well_formed.get(fate, False):
-        return None
-    renamed_to = tuple(method.strip("`") for method in methods.split(", ")) if methods else ()
-    return name.group(1), fate, renamed_to
-
-
-def _parse(text: str) -> _Parsed:
-    parsed = _Parsed([], {}, 0, [], [], {client: [] for client in CLIENTS})
-    findings = parsed.line_findings
-    section: str | None = None
-    for number, line in enumerate(text.splitlines(), start=1):
-        if _REFERENCE_DEFINITION.match(line) or any(
-            mark in _CODE_SPAN.sub("", line) for mark in _LINK_MARKS
-        ):
-            findings.append((number, f"remove, line {number}: the report holds no link"))
-        if number == 1:
-            continue
-        if _HEADING.match(line):
-            if line in HEADINGS:
-                if line in parsed.heading_lines:
-                    first = parsed.heading_lines[line]
-                    findings.append(
-                        (
-                            number,
-                            f'remove, line {number}: heading "{line}" repeated (first at line {first})',
-                        )
-                    )
-                else:
-                    parsed.heading_lines[line] = number
-                section = line
-            else:
-                findings.append(
-                    (number, f'remove, line {number}: heading "{line}" is not a report section')
-                )
-            continue
-        if section == NAMES and line.startswith("|"):
-            _parse_table_line(parsed, number, line)
-        elif section == EXPORTS and line.startswith("- "):
-            _parse_export(parsed, number, line)
-        elif section is not None and section != NAMES and line.startswith("- "):
-            _parse_method(parsed, number, line, section.removeprefix("## "))
-    return parsed
-
-
-def _malformed(number: int, line: str, grammar: str) -> tuple[int, str]:
-    return number, f'correct, line {number}: "{line}" does not match the {grammar} grammar'
-
-
-def _duplicate(number: int, entry: str, first: int) -> tuple[int, str]:
-    return number, f"remove, line {number}: duplicate {entry} (first at line {first})"
-
-
-def _parse_table_line(parsed: _Parsed, number: int, line: str) -> None:
-    parsed.table_lines += 1
-    if parsed.table_lines <= 2:
-        expected, grammar = (
-            (TABLE_HEADER, "table header")
-            if parsed.table_lines == 1
-            else (TABLE_SEPARATOR, "table separator")
-        )
-        if line != expected:
-            parsed.line_findings.append(_malformed(number, line, grammar))
-        return
-    row = _parse_row(line)
-    if row is None:
-        parsed.line_findings.append(_malformed(number, line, "3.4.16 name row"))
-        return
-    first = next((r.line for r in parsed.rows if r.name == row[0]), None)
-    if first is not None:
-        parsed.line_findings.append(_duplicate(number, f"row for `{row[0]}`", first))
-        return
-    parsed.rows.append(_Row(*row, line=number))
-
-
-def _parse_export(parsed: _Parsed, number: int, line: str) -> None:
-    match = _EXPORT.match(line)
-    if match is None:
-        parsed.line_findings.append(_malformed(number, line, "export"))
-        return
-    name, kind = match.groups()
-    first = next((e.line for e in parsed.exports if e.key == name), None)
-    if first is not None:
-        parsed.line_findings.append(_duplicate(number, f"export `{name}`", first))
-        return
-    parsed.exports.append(_Listed(name, kind, number))
-
-
-def _parse_method(parsed: _Parsed, number: int, line: str, client: str) -> None:
-    match = _METHOD.match(line)
-    if match is None or match.group(2) != client:
-        parsed.line_findings.append(_malformed(number, line, f"{client} method"))
-        return
-    name = match.group(3)
-    listed = parsed.methods[client]
-    first = next((m.line for m in listed if m.key == name), None)
-    if first is not None:
-        parsed.line_findings.append(_duplicate(number, f"{client}.{name}", first))
-        return
-    listed.append(_Listed(name, line, number))
-
-
-def _structure(text: str, parsed: _Parsed) -> list[str]:
-    lines = text.splitlines()
-    found: list[str] = []
-    if not lines or lines[0] != TITLE:
-        found.append(f'correct, line 1: the title must be "{TITLE}"')
-    if len(lines) < 2 or lines[1].strip():
-        found.append("correct, line 2: must be blank")
-    for heading in HEADINGS:
-        if heading not in parsed.heading_lines:
-            found.append(f'add, heading "{heading}": missing')
-        elif heading == NAMES and parsed.table_lines < 2:
-            found.append(f'add, heading "{NAMES}": the table header and separator rows')
-    highest = 0
-    for heading in HEADINGS:
-        number = parsed.heading_lines.get(heading)
-        if number is None:
-            continue
-        if number < highest:
-            parsed.line_findings.append(
-                (number, f'correct, line {number}: heading "{heading}" out of order')
-            )
-        highest = max(highest, number)
-    return found
-
-
-def _clients_text(clients: Iterable[str]) -> str:
-    return " and ".join(clients)
-
-
-def _fates(parsed: _Parsed, surface: Surface, removed: AbstractSet[str]) -> list[str]:
-    methods = {
-        client: {m.name for m in surface.methods if m.client == client} for client in CLIENTS
-    }
-
-    def lacking(name: str) -> list[str]:
-        return [client for client in CLIENTS if name not in methods[client]]
-
-    named = {row.name for row in parsed.rows}
-    found = [f"add, 3.4.16 name `{name}`: no row" for name in sorted(removed - named)]
-    found += [
-        f"remove, 3.4.16 name `{row.name}`: not a 3.4.16 name"
-        for row in parsed.rows
-        if row.name not in removed
-    ]
-    for row in parsed.rows:
-        prefix = f"correct, 3.4.16 name `{row.name}`"
-        if row.fate == "kept" and (missing := lacking(row.name)):
-            found.append(
-                f"{prefix}: kept, but `{row.name}` is not a public method of {_clients_text(missing)}"
-            )
-        for method in row.methods:
-            if missing := lacking(method):
-                found.append(
-                    f"{prefix}: renamed to `{method}`, but `{method}` is not a public method"
-                    f" of {_clients_text(missing)}"
-                )
-        if row.fate == "removed":
-            having = [client for client in CLIENTS if row.name in methods[client]]
-            if having:
-                found.append(
-                    f"{prefix}: removed, but `{row.name}` is a public method of {_clients_text(having)}"
-                )
-    return found
-
-
-def _exports(parsed: _Parsed, surface: Surface) -> list[str]:
-    listed = {entry.key: entry.value for entry in parsed.exports}
-    package = {export.name for export in surface.exports}
-    found = [
-        f"add, export `{export.name}`: {render(export)}"
-        for export in surface.exports
-        if export.name not in listed
-    ]
-    found += [
-        f"remove, export `{entry.key}`: not in greenrobin_stocks.__all__"
-        for entry in parsed.exports
-        if entry.key not in package
-    ]
-    found += [
-        f"correct, export `{export.name}`: listed {listed[export.name]}, package {export.kind}"
-        for export in surface.exports
-        if export.name in listed and listed[export.name] != export.kind
-    ]
-    return found
-
-
-def _methods(parsed: _Parsed, surface: Surface) -> list[str]:
-    found: list[str] = []
-    for client in CLIENTS:
-        listed = {entry.key: entry.value for entry in parsed.methods[client]}
-        package = [m for m in surface.methods if m.client == client]
-        names = {m.name for m in package}
-        found += [f"add, {client}.{m.name}: {render(m)}" for m in package if m.name not in listed]
-        found += [
-            f"remove, {client}.{entry.key}: not a public method of {client}"
-            for entry in parsed.methods[client]
-            if entry.key not in names
-        ]
-        found += [
-            f"correct, {client}.{m.name}: listed {listed[m.name]}, package {render(m)}"
-            for m in package
-            if m.name in listed and listed[m.name] != render(m)
-        ]
-    return found
-
-
-def compare_report(text: str, surface: Surface, removed: AbstractSet[str]) -> list[str]:
-    """Every discrepancy between the report's text and the package, in a fixed order.
-
-    Args:
-        text: The report's text.
-        surface: The package's surface, as ``read_surface`` reads it.
-        removed: The 3.4.16 names, as ``REMOVED_NAMES`` holds them.
-
-    Returns:
-        One line per discrepancy, each starting ``add``, ``remove`` or ``correct``; empty
-        when the report matches.
-    """
-    parsed = _parse(text)
-    found = _structure(text, parsed)
-    found += [finding for _, finding in sorted(parsed.line_findings, key=lambda f: f[0])]
-    found += _fates(parsed, surface, removed)
-    found += _exports(parsed, surface)
-    found += _methods(parsed, surface)
-    found += [f"correct, {problem}" for problem in surface.problems]
-    return found
-
-
-def check_report(text: str, surface: Surface, removed: AbstractSet[str]) -> None:
-    """Fail once, listing every discrepancy ``compare_report`` finds.
-
-    Raises:
-        AssertionError: Headed ``tests/api_diff/report.md differs from the package:``,
-            then one discrepancy per line.
-    """
-    found = compare_report(text, surface, removed)
-    if found:
-        raise AssertionError("\n".join([FAILURE_HEADER, *found]))
-
 
 # The live check
 

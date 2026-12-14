@@ -89,8 +89,6 @@ from greenrobin_stocks._core.state import (
     ClientState,
     new_async_state,
     new_sync_state,
-    set_clock,
-    set_logged_in,
 )
 
 __all__ = [
@@ -142,8 +140,6 @@ __all__ = [
     "run_sync",
     "send",
     "send_message",
-    "set_clock",
-    "set_logged_in",
     "wait",
     "write_private",
 ]

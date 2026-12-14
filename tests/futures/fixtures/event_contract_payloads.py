@@ -29,8 +29,6 @@ def quotes_answer(*items: Any) -> dict[str, Any]:
     return {"data": list(items)}
 
 
-# The account, positions and orders entries.
-
 API = "https://api.robinhood.com"
 ACCOUNTS_URL = f"{API}/ceres/v1/accounts/"
 ACCOUNT_ID = "e0e0e0e0-0000-4000-8000-0000000000c1"

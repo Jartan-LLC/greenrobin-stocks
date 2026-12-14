@@ -8,8 +8,7 @@ models it returns, which it exports. It imports the account selection from
 which imports this package. No other package imports from it.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Re-exported in the form greenrobin_stocks._core.seam describes.
 
 from greenrobin_stocks._accounts._history.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._accounts._history.methods import SyncMethods as SyncMethods
