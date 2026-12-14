@@ -49,14 +49,13 @@ from tests.integration.final_gate.output import (
     skipped,
 )
 from tests.integration.final_gate.sending import NotSent
+from tests.integration.final_gate.step_end import StepEnd, Stops
 from tests.integration.final_gate.steps import Step
 from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
     TRANSFER_NOT_SENT,
     FailedSend,
-    Stops,
     TransferContext,
-    Transferred,
     TransferSkip,
     failed_send,
 )
@@ -130,7 +129,7 @@ def account_number_in(url: object) -> str | None:
             return None
 
 
-def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
+def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -> StepEnd:
     """Give how a bank transfer ended whose call raised, by ``failed_send``'s rule.
 
     Args:
@@ -148,19 +147,19 @@ def transfer_error(exc: Exception, window: Armed | None, account: GateAccount) -
     match failed_send(exc, window):
         case FailedSend.REFUSED:
             outcome = Outcome(rejected(exc), Ran.UNANSWERED)
-            return Transferred(outcome, reason_line(exc, account))
+            return StepEnd(outcome, reason_line(exc, account))
         case FailedSend.NOT_SENT:
-            return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
+            return StepEnd(skipped(f"{TRANSFER_NOT_SENT}, {error_kind(exc)}"))
         case FailedSend.NOT_SENT_AFTER_EARLIER | FailedSend.POSSIBLY_SENT:
             # A bank transfer sends one request, so nothing went out before the failed one.
             words = f"unconfirmed, {error_kind(exc)}; {CHECK_HISTORY}"
-            return Transferred(Outcome(words, Ran.UNCONFIRMED), reason_line(exc, account))
+            return StepEnd(Outcome(words, Ran.UNCONFIRMED), reason_line(exc, account))
 
 
-def not_sent(failed: NotSent, account: GateAccount) -> Transferred:
+def not_sent(failed: NotSent, account: GateAccount) -> StepEnd:
     """Give how a bank transfer ended that gave no answer: declined, or by :func:`transfer_error`."""
     if failed.error is None:
-        return Transferred(DECLINED)
+        return StepEnd(DECLINED)
     return transfer_error(failed.error, failed.window, account)
 
 
@@ -280,7 +279,7 @@ class TransferCall:
         return self.send(link, self.amount, account_number=account_number)
 
 
-def refusal_check(step: Step, context: TransferContext, call: TransferCall) -> Transferred:
+def refusal_check(step: Step, context: TransferContext, call: TransferCall) -> StepEnd:
     """Check that the library refuses a transfer naming a gate account other than the default.
 
     The screen shows the call, the account number as ``{id}``, and asks for approval as an
@@ -306,24 +305,24 @@ def refusal_check(step: Step, context: TransferContext, call: TransferCall) -> T
     """
     link = transfer_link(context.client)
     if isinstance(link, TransferSkip):
-        return Transferred(skipped(link.reason))
+        return StepEnd(skipped(link.reason))
     account, gate = context.account, context.gate
     context.check_terminal()
     if not gate.ask(note_screen([call.shown(link), NO_REQUEST_NOTE], account.screen(step.name))):
-        return Transferred(DECLINED)
+        return StepEnd(DECLINED)
     try:
         with gate.refusing():
             call.make(link, account.number)
     except FullLoginRequiredError:
         raise
     except DefaultAccountError:
-        return Transferred(skipped(NO_SINGLE_DEFAULT))
+        return StepEnd(skipped(NO_SINGLE_DEFAULT))
     except Exception as exc:
         if type(exc) is ValueError and exc.args == (NOT_DEFAULT_MESSAGE,):
-            return Transferred(Outcome(RAISED_BEFORE_SENDING))
-        return Transferred(
+            return StepEnd(Outcome(RAISED_BEFORE_SENDING))
+        return StepEnd(
             Outcome(rejected(exc), Ran.UNANSWERED),
             reason_line(exc, account),
             then=Stops(error_kind(exc)),
         )
-    return Transferred(Outcome(ANSWERED, Ran.UNANSWERED), then=Stops(NOT_DEFAULT_ANSWERED))
+    return StepEnd(Outcome(ANSWERED, Ran.UNANSWERED), then=Stops(NOT_DEFAULT_ANSWERED))

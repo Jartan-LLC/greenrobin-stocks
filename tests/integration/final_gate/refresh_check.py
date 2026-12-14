@@ -16,7 +16,6 @@ fails the step. The outcome names no token or value.
 
 import dataclasses
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Final
 
 from greenrobin_stocks import Client, FullLoginRequiredError, RequestRefusedError
@@ -35,6 +34,7 @@ from tests.integration.final_gate.output import (
     skipped,
     step_line,
 )
+from tests.integration.final_gate.step_end import GoesOn, StepEnd
 from tests.integration.final_gate.steps import REFRESH_AFTER_401, Step
 
 BROKEN_ACCESS_TOKEN: Final = "final-gate-made-up-access-token"  # noqa: S105 -- made up, so Robinhood refuses it
@@ -76,19 +76,6 @@ def refused_outcome(error: FullLoginRequiredError) -> str:
     return f"{REFRESH_REFUSED}, {error_kind(cause)}" + ("" if keys is None else f", {keys}")
 
 
-@dataclass(frozen=True)
-class RefreshChecked:
-    """The step's outcome, and whether it fails the run.
-
-    Attributes:
-        outcome: What its step line says after the step's name.
-        failed: Whether the run fails on it: the read failed, or no renewal answered it.
-    """
-
-    outcome: Outcome
-    failed: bool = False
-
-
 def check_refresh(
     step: Step,
     *,
@@ -96,7 +83,7 @@ def check_refresh(
     gate: Gate,
     account: GateAccount,
     check_terminal: Callable[[], None],
-) -> RefreshChecked:
+) -> StepEnd:
     """Run the refresh after a real 401 on ``client``'s stored session.
 
     Args:
@@ -109,7 +96,8 @@ def check_refresh(
     Returns:
         The outcome: skipped, with nothing sent, without a session that has a refresh and a
         device token; declined; renewed, the pair rotated or its refresh token kept; or a
-        failure, the session put back as it was.
+        failure, the session put back as it was, which fails the run
+        (:attr:`~tests.integration.final_gate.step_end.GoesOn.FAILS_RUN`).
 
     Raises:
         FullLoginRequiredError: Robinhood refused the refresh; the session can't be renewed.
@@ -118,10 +106,10 @@ def check_refresh(
     sessions = state.get(SessionState)
     current = sessions.current
     if current is None or not current.record.refresh_token or not current.record.device_token:
-        return RefreshChecked(skipped(NO_SESSION))
+        return StepEnd(skipped(NO_SESSION))
     check_terminal()
     if not gate.ask(note_screen(SCREEN_LINES, account.screen(step.name))):
-        return RefreshChecked(DECLINED)
+        return StepEnd(DECLINED)
     record = dataclasses.replace(
         current.record, access_token=BROKEN_ACCESS_TOKEN, issued_at=state.clock.now()
     )
@@ -132,9 +120,9 @@ def check_refresh(
         with gate.refusing():
             client.load_user_profile()
 
-    def not_renewed(exc: Exception) -> RefreshChecked:
+    def not_renewed(exc: Exception) -> StepEnd:
         replace_current(state, broken, current)
-        return RefreshChecked(Outcome(failed(exc)), failed=True)
+        return StepEnd(Outcome(failed(exc)), then=GoesOn.FAILS_RUN)
 
     refused = attempt(renewed, not_renewed)
     if refused is not None:
@@ -142,9 +130,9 @@ def check_refresh(
     after = sessions.current
     if after is None or after.record.access_token == BROKEN_ACCESS_TOKEN:
         replace_current(state, broken, current)
-        return RefreshChecked(Outcome(NOT_RENEWED), failed=True)
+        return StepEnd(Outcome(NOT_RENEWED), then=GoesOn.FAILS_RUN)
     rotated = after.record.refresh_token != current.record.refresh_token
-    return RefreshChecked(Outcome(RENEWED_ROTATED if rotated else RENEWED_KEPT))
+    return StepEnd(Outcome(RENEWED_ROTATED if rotated else RENEWED_KEPT))
 
 
 class RefreshSection:
@@ -178,6 +166,6 @@ class RefreshSection:
         except FullLoginRequiredError as error:
             self._desk.write([step_line(step.name, refused_outcome(error))])
             raise
-        if checked.failed:
+        if checked.then is GoesOn.FAILS_RUN:
             self._desk.fail(step)
         return checked.outcome

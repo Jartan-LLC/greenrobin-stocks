@@ -205,12 +205,22 @@ price with more is refused with `ValueError`, never rounded
 
 ### Option spread prices
 
-A spread's net price is checked only to be a positive whole number of cents, with no leg tick
-applied. Whether Robinhood takes a net price that is off the tick its legs' `min_ticks` give is
-unknown ([#151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)); if it doesn't, the
-order raises
+A spread's net price must be a positive whole number of cents. Below $3.00 it must also be a
+multiple of the coarsest tick its legs give at that price: each leg's tick is the one its
+`min_ticks` gives for the net price, and the largest of them holds. Robinhood refused an SPX
+spread off that tick in a live check on 2026-12-08 with "Price does not satisfy the min tick
+value" ([#151](https://github.com/Jartan-LLC/greenrobin-stocks/issues/151)), and below $3.00 the
+legs' ticks and the chain's multi-leg tick both give 0.05 on SPX. The library refuses such a
+price with `ValueError` after the legs' lookups, before the account read, so no order is sent.
+
+A leg whose `min_ticks` gives no tick at the net price (the field is absent, a tick is zero or
+negative, or there is no cutoff and the two ticks differ) is left out of the coarsest tick, as a
+single-leg order on such an option needs only whole cents; with no leg giving a tick, whole cents
+is the whole rule.
+
+At or above $3.00 only whole cents is checked. Which tick Robinhood holds such a net price to,
+the legs' or the chain's multi-leg one, is unconfirmed; if it refuses one, the order raises
 [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError) after the POST.
-Meanwhile, price a spread on its legs' tick.
 
 ### Option spread orders
 
@@ -232,7 +242,10 @@ POST.
 ### A close on an option that isn't active
 
 Whether Robinhood accepts an order that closes a position on an option whose `state` isn't
-`"active"` is unknown. The library sends such a close when the order names the option by its id.
+`"active"`, or whose `tradability` isn't `"tradable"`, is unknown. The library sends such a close
+when the order names the option by its id, and a close by contract on an active option whatever
+its `tradability`. A close by contract on an option that isn't active raises
+`OptionNotFoundError` and sends no order: the contract search finds active options only.
 
 ### Stock and option orders
 

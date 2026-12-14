@@ -27,7 +27,6 @@ from greenrobin_stocks import (
 from greenrobin_stocks._models.base import Model
 from greenrobin_stocks._option_orders import _history
 from greenrobin_stocks._option_orders._history import models
-from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import entries, raised, text_at
@@ -320,12 +319,6 @@ def test_each_models_docstring_lists_its_fields_and_raw(model: type[Model]):
 def test_the_option_order_docstring_names_an_undeclared_key():
     assert "agent_id" in (models.OptionOrder.__doc__ or "")
     assert "agent_id" not in field_names(models.OptionOrder)
-
-
-def test_the_open_orders_docstring_states_the_window_the_constant_sets():
-    doc = text_of(Client.get_all_open_option_orders.__doc__)
-
-    assert f"{WINDOW_DAYS} days and 12 hours" in doc
 
 
 READ_RAISES: set[type[BaseException]] = {

@@ -43,10 +43,11 @@ from tests.integration.final_gate.spread_prices import (
 from tests.integration.final_gate.spreads import SPREAD_RULES
 from tests.integration.final_gate.steps import (
     EQUITY_OPTION_BUY,
+    INDEX_OPTION_STEPS,
+    OPTION_READ_STEPS,
     STEPS,
     XSP_BUY,
     XSP_DEBIT_SPREAD,
-    Section,
 )
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
@@ -175,7 +176,7 @@ def read_checks_requests(http: HttpMock) -> list[httpx2.Request]:
 
 
 def test_the_read_only_checks_come_after_the_tax_lot_sell_right_before_the_equity_option() -> None:
-    reads = [step for step in STEPS if step.section is Section.OPTION_READS]
+    reads = [step for step in STEPS if step in OPTION_READ_STEPS]
     names = [step.name for step in STEPS]
 
     assert tuple(step.name for step in reads) == READS
@@ -189,7 +190,7 @@ def test_the_later_xsp_orders_follow_the_xsp_buy_limit_in_regular_hours_and_end_
 
     assert names[names.index(XSP_BUY.name) :] == [XSP_BUY.name, *FINAL_GATE_XSP_KEYS]
     later = [step for step in STEPS if step.name in FINAL_GATE_XSP_KEYS]
-    assert all(step.section is Section.INDEX_OPTIONS for step in later)
+    assert all(step in INDEX_OPTION_STEPS for step in later)
     assert all(step.session is Session.REGULAR for step in later)
 
 
@@ -325,7 +326,9 @@ def test_the_later_xsp_orders_each_rest_through_its_screen_and_are_cancelled_at_
         note = HELD_NOTE if name == SPREAD else "it is cancelled at once after it rests"
         assert note in screen, name
         assert len(sent[name]) == 1, name
-    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
+    # The off-tick spread prices below 3.00, which the library refuses before sending it
+    sent_keys = [key for key in FINAL_GATE_XSP_KEYS if key != "SPX debit spread off the tick"]
+    ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *sent_keys)]
     assert cancelled_ids(http)[-len(ids) :] == ids
     assert ran.code == 0
 

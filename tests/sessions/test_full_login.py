@@ -425,8 +425,8 @@ def test_a_token_answer_without_a_needed_field_raises_naming_it(
     with pytest.raises(UnexpectedResponseError) as excinfo:
         logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
-    # The URL is redacted: ``oauth2`` holds a digit.
-    redacted = "https://api.robinhood.com/{id}/token/"
+    # ``oauth2`` is a fixed endpoint word, so the redacted URL keeps it.
+    redacted = "https://api.robinhood.com/oauth2/token/"
     assert str(excinfo.value) == f"Unexpected answer: POST {redacted}, status 200: no {field}"
     assert excinfo.value.body is None
     assert excinfo.value.__context__ is None

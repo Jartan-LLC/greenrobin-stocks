@@ -76,7 +76,6 @@ from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.sending import send_once
 from tests.integration.final_gate.spreads import SPREAD_RULES, SpreadRule
 from tests.integration.final_gate.steps import (
-    GATE_SECTIONS,
     PRODUCT_ORDER,
     STEPS,
     GateSection,
@@ -326,14 +325,6 @@ TARGETS: tuple[Target, ...] = (
     resting("XSP debit spread", (f"{XSP_RESTED[0]}, price kept: ",)),
     resting("SPX debit spread on the tick", (f"{XSP_RESTED[0]}, price kept: yes",)),
     resting(
-        "SPX debit spread off the tick",
-        (
-            f"{XSP_RESTED[0]}, price kept: yes",
-            f"{XSP_RESTED[0]}, price kept: no",
-            "placed, then rejected",
-        ),
-    ),
-    resting(
         "SPX debit spread at $3.05",
         (f"{XSP_RESTED[0]}, price kept: yes", f"{XSP_RESTED[0]}, price kept: no"),
     ),
@@ -445,6 +436,13 @@ NO_MONEY: Mapping[str, Reviewed] = {
         "skipped, no product step",
         "the rows of each product module are money and must be targets "
         "(test_every_product_module_has_its_matrix_rows); with none, the step only skips",
+    ),
+    "SPX debit spread off the tick": Reviewed(
+        0,
+        0,
+        "skipped, the library refuses a net price below 3.00",
+        "its price is off its legs' tick and within the $100 cap, so below 3.00, where the "
+        "library refuses it before sending: the step only skips",
     ),
 }
 """Each step of the table that places no order and moves no money, with why: reviewed, so a new
@@ -682,7 +680,7 @@ def run_cell(  # noqa: PLR0913 -- the fixtures a cell's run is built from
     prompts = Prompts(target, fault, setup.stdout.getvalue)
     injector.prompts = prompts
     monkeypatch.setattr(setup.stdin, "readline", prompts.readline)
-    selection = selecting({GATE_SECTIONS[step.section]}, "--only")
+    selection = selecting({step.section}, "--only")
     arguments = dataclasses.replace(scenario.arguments, selection=selection)
     try:
         ended = run_ended(
@@ -995,7 +993,6 @@ COSTS: tuple[Cost, ...] = (
     ),
     Cost(by_request("XSP debit spread"), schedules=(CENT_SCHEDULE,) * 3),
     Cost(by_request("SPX debit spread on the tick"), schedules=SPX_SCHEDULES),
-    Cost(by_request("SPX debit spread off the tick"), schedules=SPX_SCHEDULES),
     Cost(by_request("SPX debit spread at $3.05"), schedules=SPX_SCHEDULES),
     Cost(by_request("limit 1"), Decimal(1), read=api_limit, funds=Funds.BUYING_POWER),
     *(
@@ -1196,7 +1193,7 @@ SEND_CAPS: tuple[SendCap, ...] = (
         "100.0000",
         "100.0100",
     ),
-    # Held at 0.05, 0.10 and 3.10 after a re-price, the SPX spreads reach their caps at these
+    # Held at 0.05 and 3.10 after a re-price, the SPX spreads reach their caps at these
     # multipliers, set only at the send since the pick checks them at 100
     SendCap(
         by_request("SPX debit spread on the tick"),
@@ -1205,15 +1202,6 @@ SEND_CAPS: tuple[SendCap, ...] = (
         FINAL_GATE_SPX_IDS,
         "2000",
         "2000.2",
-        at_send=True,
-    ),
-    SendCap(
-        by_request("SPX debit spread off the tick"),
-        Decimal(100),
-        {},
-        FINAL_GATE_SPX_IDS,
-        "1000",
-        "1000.1",
         at_send=True,
     ),
     SendCap(
@@ -1380,7 +1368,6 @@ NEAR_MARKET: Mapping[str, Callable[[pytest.MonkeyPatch, str], None]] = {
         (
             "XSP debit spread",
             "SPX debit spread on the tick",
-            "SPX debit spread off the tick",
             "SPX debit spread at $3.05",
         ),
         spread_priced_near,
@@ -1548,7 +1535,7 @@ def test_a_step_reviewed_as_moving_no_money_sends_no_money_request(  # noqa: PLR
 ) -> None:
     # GIVEN the step's section run with every screen approved, on the scenario that runs it
     step = next(step for step in STEPS if step.name == name)
-    section = GATE_SECTIONS[step.section]
+    section = step.section
     family = SECTION_FAMILIES.get(section, Family.ORDERS)
     overrides: dict[str, Any] = {}
     if section is GateSection.SESSION:

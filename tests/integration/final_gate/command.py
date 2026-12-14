@@ -151,8 +151,7 @@ def launch(  # noqa: PLR0913 -- the run's collaborators, each replaced offline
     try:
         login(client)
     except (SessionStop, FullLoginRequiredError):
-        gate.stdout.write(f"{SETUP_MESSAGE}\n")
-        gate.stdout.flush()
+        gate.show([SETUP_MESSAGE])
         return FAILED_EXIT
     selection = read_selection(arguments.only, git)
     ended = run_ended(
@@ -163,6 +162,5 @@ def launch(  # noqa: PLR0913 -- the run's collaborators, each replaced offline
         product_steps=collect_product_steps(),
     )
     if ended.code == 0:
-        gate.stdout.write(f"{record_pass(selection, git, not_run=ended.not_run)}\n")
-        gate.stdout.flush()
+        gate.show([record_pass(selection, git, not_run=ended.not_run)])
     return ended.code

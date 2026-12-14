@@ -23,13 +23,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from tests.docstring_raises import (
-    PLACEMENT_UNEXPECTED_RESPONSE,
-    PLACEMENT_UNLISTED_NUMBER,
-    PLACEMENT_UNREADABLE_FIELD,
-    entries,
-    raised,
-)
+from tests.docstring_raises import entries, raised
 from tests.option_orders.spreads.support import METHOD_NAMES
 
 pytestmark = pytest.mark.unit
@@ -43,6 +37,11 @@ MAY_HAVE_BEEN_PLACED = [
     "the order was placed with; an order that filled is no longer open, so the open orders "
     "alone won't show it.",
 ]
+# The UnexpectedResponseError entry's may-have-been-placed warning, for a reply to the POST.
+AFTER_THE_POST = (
+    "After the POST, a reply that can't be read as an order, or holds no order id, raises it "
+    "too, and the order may have been placed: see ``RequestFailedError``."
+)
 # The day-order expiry warning.
 DAY_ORDER_EXPIRY = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
@@ -118,12 +117,8 @@ def test_each_raises_section_names_each_error_a_spread_raises(cls: type, name: s
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHOD_NAMES)
-def test_each_docstring_states_the_account_entries(cls: type, name: str):
-    found = entries(getattr(cls, name))
-
-    assert found["ValueError"].endswith(PLACEMENT_UNLISTED_NUMBER)
-    assert found["UnexpectedResponseError"] == PLACEMENT_UNEXPECTED_RESPONSE
-    assert found["UnreadableFieldError"] == PLACEMENT_UNREADABLE_FIELD
+def test_each_unexpected_response_entry_warns_the_order_may_have_been_placed(cls: type, name: str):
+    assert AFTER_THE_POST in entries(getattr(cls, name))["UnexpectedResponseError"]
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

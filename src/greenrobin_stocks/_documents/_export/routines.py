@@ -15,6 +15,7 @@ Which orders are written is decided by ``rows.py``'s rules on each record before
 """
 
 from pathlib import Path
+from typing import Final
 
 from greenrobin_stocks._accounts import (
     AccountsAsked,
@@ -24,15 +25,15 @@ from greenrobin_stocks._accounts import (
     read_accounts_asked,
 )
 from greenrobin_stocks._core import ClientState, Routine, blocking
-from greenrobin_stocks._crypto import CryptoOrder, CurrencyPair, UnknownCryptoPairError
-from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
-from greenrobin_stocks._crypto.reads import CURRENCY_PAIRS_URL, read_account_entries
-from greenrobin_stocks._documents._export.files import (
-    check_file_name,
-    csv_locator,
-    csv_name,
-    csv_saver,
+from greenrobin_stocks._crypto import (
+    CURRENCY_PAIRS_URL,
+    CryptoOrder,
+    CurrencyPair,
+    UnknownCryptoPairError,
+    read_account_entries,
 )
+from greenrobin_stocks._crypto import ORDERS_URL as CRYPTO_ORDERS_URL
+from greenrobin_stocks._documents._export.files import csv_locator, csv_name, csv_saver
 from greenrobin_stocks._documents._export.rows import (
     CRYPTO_COLUMNS,
     OPTION_COLUMNS,
@@ -46,7 +47,7 @@ from greenrobin_stocks._documents._export.rows import (
     stock_rows,
 )
 from greenrobin_stocks._documents._keys import read_key
-from greenrobin_stocks._documents._paths import check_directory
+from greenrobin_stocks._documents._paths import check_directory, check_file_name
 from greenrobin_stocks._market_data import (
     StockInstrument,
     instruments_for_ids,
@@ -61,6 +62,9 @@ from greenrobin_stocks._option_orders import (
 from greenrobin_stocks._request import IncompleteResponseError, paginate
 from greenrobin_stocks._stock_orders import ORDERS_URL as STOCK_ORDERS_URL
 from greenrobin_stocks._stock_orders import StockOrder, list_order_items
+
+# The crypto export takes no account_number, so its opening checks none.
+_NO_ACCOUNTS: Final = object()
 
 
 def stock_export(
@@ -86,10 +90,7 @@ def stock_export(
         UnexpectedResponseError: As ``_asked_place`` raises it for a written order, besides
             the reads' own cases.
     """
-    directory = check_directory("dir_path", dir_path)
-    name = csv_name("stock", check_file_name(file_name), state.clock.now())
-    numbers = checked_account_numbers(account_number)
-    target = yield from blocking(csv_locator(directory, name))
+    target, numbers = yield from _opening(state, "stock", dir_path, file_name, account_number)
     accounts = yield from read_accounts_asked(state, numbers)
     items = yield from list_order_items(state, accounts.asked)
     kept: list[tuple[tuple[str, ...], StockOrder, StockKind]] = [
@@ -142,10 +143,7 @@ def option_export(
         UnexpectedResponseError: As ``_asked_place`` raises it for a written order, besides
             the reads' own cases.
     """
-    directory = check_directory("dir_path", dir_path)
-    name = csv_name("option", check_file_name(file_name), state.clock.now())
-    numbers = checked_account_numbers(account_number)
-    target = yield from blocking(csv_locator(directory, name))
+    target, numbers = yield from _opening(state, "option", dir_path, file_name, account_number)
     accounts = yield from read_accounts_asked(state, numbers)
     items = yield from list_option_order_items(state, accounts.asked)
     orders = [
@@ -171,15 +169,38 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
             has no name to put ``.csv`` on, such as one ending in a separator; nothing is sent.
         FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
     """
-    directory = check_directory("dir_path", dir_path)
-    name = csv_name("crypto", check_file_name(file_name), state.clock.now())
-    target = yield from blocking(csv_locator(directory, name))
+    target, _ = yield from _opening(state, "crypto", dir_path, file_name)
     yield from read_account_entries(state)
     items = yield from paginate(state, CRYPTO_ORDERS_URL)
     written = [build(CryptoOrder, item) for item in items if is_written_crypto(item)]
     symbols = yield from _pair_symbols(state, written)
     rows = [crypto_row(order, symbol) for order, symbol in zip(written, symbols, strict=True)]
     return (yield from blocking(csv_saver(target, CRYPTO_COLUMNS, rows)))
+
+
+def _opening(
+    state: ClientState,
+    kind: str,
+    dir_path: object,
+    file_name: object,
+    account_number: object = _NO_ACCOUNTS,
+) -> Routine[tuple[Path, str | tuple[str, ...] | None]]:
+    """Check an export's inputs, then locate its CSV: the opening every export shares.
+
+    The checks run in one order, ``dir_path``, ``file_name``, then ``account_number`` for an
+    export that takes it, all before any effect; the CSV's location, with its folder's check,
+    follows, before any request. So a bad input raises its own error even when the folder is
+    missing too.
+
+    Returns:
+        The CSV's absolute path, and the checked account numbers, as
+        ``checked_account_numbers`` returns them, or ``None`` for an export that takes none.
+    """
+    directory = check_directory("dir_path", dir_path)
+    name = csv_name(kind, check_file_name(file_name), state.clock.now())
+    numbers = None if account_number is _NO_ACCOUNTS else checked_account_numbers(account_number)
+    target = yield from blocking(csv_locator(directory, name))
+    return target, numbers
 
 
 def _asked_place(

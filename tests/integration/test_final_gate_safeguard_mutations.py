@@ -235,7 +235,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "a transfer possibly made is listed moved",
         "transfer_section:TransferSection._mark_moved",
-        "self._run.ledger.moved.add(step.name)",
+        "self._desk.ledger.moved.add(step.name)",
         "pass",
         (
             cell("$1 deposit (default account) deposit", "ctrl-c-at-post"),
@@ -258,21 +258,21 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "a stock limit buy's cost",
-        "stock_section:StockSection._far_limit_buy",
+        "stock_section:StockSection._buy_figures",
         "most_limit(price, _ONE)",
         f"most_limit(price, _ONE){CENT_LESS}",
         (f"{COST}[limit buy]", f"{COST}[limit buy with trailing zeros]"),
     ),
     Mutation(
         "a stop-limit buy's cost",
-        "stock_section:StockSection._stop_limit_buy",
+        "stock_section:StockSection._buy_figures",
         "most_limit(price, _ONE)",
         f"most_limit(price, _ONE){CENT_LESS}",
         (f"{COST}[stop-limit buy]",),
     ),
     Mutation(
         "an option buy's cost",
-        "option_section:OptionSection._far_option_order",
+        "option_section:OptionSection._option_figures",
         "most_option(price, _ONE, instrument.trade_value_multiplier)",
         f"most_option(price, _ONE, instrument.trade_value_multiplier){CENT_LESS}",
         (f"{COST}[equity option limit buy]", f"{COST}[XSP buy limit]"),
@@ -286,28 +286,28 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "the penny round trip buy's cost",
-        "stock_section:StockSection._penny_round_trip",
+        "stock_section:StockSection._penny_cost",
         "most_market_buy(quote.ask, _ONE, tick)",
         f"most_market_buy(quote.ask, _ONE, tick){CENT_LESS}",
         (f"{COST}[penny round trip buy]",),
     ),
     Mutation(
         "the fractional round trip buy's cost",
-        "stock_section:StockSection._fractional_round_trip",
+        "stock_section:StockSection._fractional_cost",
         "most_by_dollar(_ONE, STOCK_QUANTITY_STEP, quote.ask)",
         "_ONE",
         (f"{COST}[fractional round trip buy]",),
     ),
     Mutation(
         "the crypto limit buy's cost",
-        "crypto:CryptoSection._limit_buy",
+        "crypto:CryptoSection._limit_figures",
         "most_limit(price, terms.smallest)",
         f"most_limit(price, terms.smallest){CENT_LESS}",
         (f"{COST}[crypto limit buy]",),
     ),
     Mutation(
         "the crypto round trip buy's cost",
-        "crypto:CryptoSection._round_trip",
+        "crypto:CryptoSection._round_trip_cost",
         "most_by_dollar(_ONE, terms.quantity_step, quote.ask)",
         "_ONE",
         (f"{COST}[crypto round trip buy]",),
@@ -317,18 +317,28 @@ MUTATIONS: tuple[Mutation, ...] = (
         "spread_prices:most_spread",
         "most_option(held,",
         "most_option(price,",
-        (f"{COST}[SPX debit spread off the tick]", f"{COST}[SPX debit spread at $3.05]"),
+        (f"{COST}[SPX debit spread at $3.05]",),
+    ),
+    Mutation(
+        "the off-tick spread is skipped below 3.00, where the library refuses its price",
+        "spread_prices:refused_below_cutoff",
+        "OFF_TICK_REFUSED if price < SPREAD_TICK_CUTOFF else price",
+        "price",
+        (
+            "test_final_gate_spreads.py::test_the_off_tick_spread_below_3_is_skipped_on_the_librarys_refusal_with_nothing_sent",
+            "test_final_gate_spreads.py::test_the_off_tick_steps_price_is_the_off_tick_price_skipped_below_3[below-3-refused-by-the-library]",
+        ),
     ),
     Mutation(
         "the official API limit buy's cost",
-        "crypto_trading_api:CryptoTradingApiSection._limit_buy",
+        "crypto_trading_api:CryptoTradingApiSection._limit_figures",
         "most = most_limit(price, smallest)",
         f"most = most_limit(price, smallest){CENT_LESS}",
         (f"{COST}[limit 1]",),
     ),
     Mutation(
         "the official API stop-loss buy's cost at its stop",
-        "crypto_trading_api:CryptoTradingApiSection._stop_loss",
+        "crypto_trading_api:CryptoTradingApiSection._stop_figures",
         "most_limit(stop, smallest)",
         f"most_limit(stop, smallest){CENT_LESS}",
         (f"{COST}[stop gtc]",),
@@ -355,28 +365,28 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "an option order checks its distance from the market",
-        "option_section:OptionSection._far_option_order",
+        "option_section:OptionSection._option_figures",
         "self._desk.check_far(side, price, quote)",
         "None",
         (f"{NEAR}[equity option limit buy]", f"{NEAR}[XSP buy limit]"),
     ),
     Mutation(
         "a spread checks its distance from the market",
-        "spread_section:SpreadSection._order",
-        "self._run.check_far(PriceSide.BELOW, price, quote)",
+        "spread_section:SpreadSection._figures",
+        "self._desk.check_far(PriceSide.BELOW, price, quote)",
         "None",
         (f"{NEAR}[XSP debit spread]", f"{NEAR}[SPX debit spread at $3.05]"),
     ),
     Mutation(
         "a crypto order checks its distance from the market",
         "crypto:CryptoSection._far_price",
-        "self._run.check_far(PriceSide.BELOW, price, quote)",
+        "self._desk.check_far(PriceSide.BELOW, price, quote)",
         "None",
         (f"{NEAR}[crypto limit buy]",),
     ),
     Mutation(
         "a product order checks its distance from the market",
-        "product_section:ProductSection._order",
+        "product_section:ProductSection._figures",
         "self._desk.check_far(PriceSide.BELOW, price, quote)",
         "None",
         (PRODUCT_NEAR,),
@@ -446,26 +456,25 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "an option buy's cap at its send",
-        "option_section:OptionSection._far_option_order",
+        "option_section:OptionSection._option_figures",
         "if most > COST_CAP:",
         f"if most > COST_CAP{CENT_MORE}:",
         (f"{SEND_CAP}[equity option limit buy over]", f"{SEND_CAP}[XSP buy limit over]"),
     ),
     Mutation(
         "a spread's cap at its send",
-        "spread_section:SpreadSection._order",
+        "spread_section:SpreadSection._figures",
         "if most > rule.cap:",
         f"if most > rule.cap{CENT_MORE}:",
         (
             f"{SEND_CAP}[XSP debit spread over]",
             f"{SEND_CAP}[SPX debit spread on the tick over]",
-            f"{SEND_CAP}[SPX debit spread off the tick over]",
             f"{SEND_CAP}[SPX debit spread at $3.05 over]",
         ),
     ),
     Mutation(
         "a product order's cap at its send",
-        "product_section:ProductSection._order",
+        "product_section:ProductSection._figures",
         "if most > COST_CAP:",
         # A cent, from the cap's own Decimal: the module imports no Decimal of its own
         "if most > COST_CAP + COST_CAP / 10000:",
@@ -554,9 +563,33 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "a price is far enough from the market",
         "safeguards:far_enough",
-        "return None if price <= quote.bid * _HALF else TOO_NEAR",
+        "return None if far else TOO_NEAR",
         "return None",
         (f"{NEAR}[limit buy]", f"{NEAR}[stop-loss sell]"),
+    ),
+    Mutation(
+        "the far bound below the market is half the bid",
+        "safeguards:far_bound",
+        "product(quote.bid, _HALF)",
+        "quote.bid",
+        (
+            f"{NEAR}[limit buy]",
+            f"{NEAR}[equity option limit buy]",
+            f"{NEAR}[crypto limit buy]",
+            PRODUCT_NEAR,
+        ),
+    ),
+    Mutation(
+        "the far bound above the market is one and a half times the ask",
+        "safeguards:far_bound",
+        "product(quote.ask, _ONE_AND_A_HALF)",
+        "quote.ask",
+        (
+            f"{NEAR}[limit sell]",
+            f"{NEAR}[stop-limit buy]",
+            f"{NEAR}[XSP stop-limit buy]",
+            f"{NEAR}[stop gtc]",
+        ),
     ),
     Mutation(
         "settled cash leaves out unsettled funds",
@@ -837,7 +870,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "spreads:refusal_answers",
         "return TICK_REASON in reason_text(exc.body).casefold()",
         "return True",
-        (cell("SPX debit spread off the tick SPX debit spread off the tick", "400"),),
+        (cell("SPX debit spread at $3.05 SPX debit spread at $3.05", "400"),),
     ),
     Mutation(
         "the official API orders need their keys",
@@ -1242,9 +1275,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoSection._limit_buy keeps `self._run.check_cash(most)`",
+        "CryptoSection._limit_buy keeps `self._desk.check_cash(most)`",
         "crypto:CryptoSection._limit_buy",
-        "self._run.check_cash(most)",
+        "self._desk.check_cash(most)",
         "None",
         (
             "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[crypto limit buy]",
@@ -1262,9 +1295,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoSection._no_crypto_account_check keeps `self._run.check_cash(most)`",
+        "CryptoSection._no_crypto_account_check keeps `self._desk.check_cash(most)`",
         "crypto:CryptoSection._no_crypto_account_check",
-        "self._run.check_cash(most)",
+        "self._desk.check_cash(most)",
         "None",
         (
             "test_final_gate_crypto.py::test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_orders[cash-short]",
@@ -1293,9 +1326,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoSection._round_trip keeps `self._run.check_cash(most)`",
+        "CryptoSection._round_trip keeps `self._desk.check_cash(most)`",
         "crypto:CryptoSection._round_trip",
-        "self._run.check_cash(most)",
+        "self._desk.check_cash(most)",
         "None",
         (
             "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[crypto round trip buy]",
@@ -1322,9 +1355,9 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "CryptoTradingApiSection._cancel_and_read_back keeps "
-        "`self._run.ledger.still_open.remove(opened.name)`",
+        "`self._desk.ledger.still_open.remove(opened.name)`",
         "crypto_trading_api:CryptoTradingApiSection._cancel_and_read_back",
-        "self._run.ledger.still_open.remove(opened.name)",
+        "self._desk.ledger.still_open.remove(opened.name)",
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_the_section_places_reads_cancels_and_counts_on_the_owners_keys",
@@ -1353,9 +1386,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._duplicate keeps `self._run.ledger.still_open.remove(step.name)`",
+        "CryptoTradingApiSection._duplicate keeps `self._desk.ledger.still_open.remove(step.name)`",
         "crypto_trading_api:CryptoTradingApiSection._duplicate",
-        "self._run.ledger.still_open.remove(step.name)",
+        "self._desk.ledger.still_open.remove(step.name)",
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_a_duplicate_answered_with_the_first_order_places_nothing_more",
@@ -1433,9 +1466,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._place keeps `self._run.ledger.still_open.remove(step.name)`",
+        "CryptoTradingApiSection._place keeps `self._desk.ledger.still_open.remove(step.name)`",
         "crypto_trading_api:CryptoTradingApiSection._place",
-        "self._run.ledger.still_open.remove(step.name)",
+        "self._desk.ledger.still_open.remove(step.name)",
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_the_section_places_reads_cancels_and_counts_on_the_owners_keys",
@@ -1465,9 +1498,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._stop_on_state keeps `self._run.ledger.unfinished.add(opened.name)`",
+        "CryptoTradingApiSection._stop_on_state keeps `self._desk.ledger.unfinished.add(opened.name)`",
         "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
-        "self._run.ledger.unfinished.add(opened.name)",
+        "self._desk.ledger.unfinished.add(opened.name)",
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
@@ -1477,9 +1510,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "CryptoTradingApiSection._stop_on_state keeps `self._run.ledger.still_open.remove(opened.name)`",
+        "CryptoTradingApiSection._stop_on_state keeps `self._desk.ledger.still_open.remove(opened.name)`",
         "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
-        "self._run.ledger.still_open.remove(opened.name)",
+        "self._desk.ledger.still_open.remove(opened.name)",
         "None",
         (
             "test_final_gate_crypto_trading_api.py::test_an_order_answered_in_a_state_other_than_open_stops_listing_what_it_leaves[filled]",
@@ -1768,8 +1801,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        'ProductSection._order keeps `if self._desk.skip_unless_read(lambda: product.account(client), "product account") is None:`',
-        "product_section:ProductSection._order",
+        'ProductSection._figures keeps `if self._desk.skip_unless_read(lambda: product.account(client), "product account") is None:`',
+        "product_section:ProductSection._figures",
         'if self._desk.skip_unless_read(lambda: product.account(client), "product account") is None:',
         "if False:",
         (
@@ -1778,8 +1811,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "ProductSection._order keeps `if contract is None:`",
-        "product_section:ProductSection._order",
+        "ProductSection._figures keeps `if contract is None:`",
+        "product_section:ProductSection._figures",
         "if contract is None:",
         "if False:",
         ("test_final_gate_products.py::test_a_product_with_no_contract_named_is_skipped",),
@@ -1824,8 +1857,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "SpreadSection._leg_ids keeps `if not spreads_allowed(account_type, level):`",
-        "spread_section:SpreadSection._leg_ids",
+        "SpreadSection._check_allowed keeps `if not spreads_allowed(account_type, level):`",
+        "spread_section:SpreadSection._check_allowed",
         "if not spreads_allowed(account_type, level):",
         "if False:",
         (
@@ -1834,18 +1867,18 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "SpreadSection._leg_ids keeps `self._run.check_none_open()`",
+        "SpreadSection._leg_ids keeps `self._desk.check_none_open()`",
         "spread_section:SpreadSection._leg_ids",
-        "self._run.check_none_open()",
+        "self._desk.check_none_open()",
         "None",
         (
             "test_final_gate_option_checks.py::test_the_later_xsp_orders_are_held_back_with_an_order_open",
         ),
     ),
     Mutation(
-        "SpreadSection._order keeps `self._run.check_session(step)`",
+        "SpreadSection._order keeps `self._desk.check_session(step)`",
         "spread_section:SpreadSection._order",
-        "self._run.check_session(step)",
+        "self._desk.check_session(step)",
         "None",
         (
             "test_final_gate_run.py::test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell[closed-today]",
@@ -1853,9 +1886,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "SpreadSection._order keeps `self._run.check_cash(most)`",
+        "SpreadSection._order keeps `self._desk.check_cash(most)`",
         "spread_section:SpreadSection._order",
-        "self._run.check_cash(most)",
+        "self._desk.check_cash(most)",
         "None",
         (
             "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[XSP debit spread]",
@@ -1873,9 +1906,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "SpreadSection._rest keeps `self._run.ledger.still_open.remove(step.name)`",
+        "SpreadSection._rest keeps `self._desk.ledger.still_open.remove(step.name)`",
         "spread_section:SpreadSection._rest",
-        "self._run.ledger.still_open.remove(step.name)",
+        "self._desk.ledger.still_open.remove(step.name)",
         "None",
         (
             "test_final_gate_spreads.py::test_a_placement_answer_robinhood_ended_is_a_line_with_no_price_word_and_no_stop[rejected-XSP debit spread]",
@@ -2051,9 +2084,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "TransferSection._unmark_moved keeps `self._run.ledger.moved.remove(step.name)`",
+        "TransferSection._unmark_moved keeps `self._desk.ledger.moved.remove(step.name)`",
         "transfer_section:TransferSection._unmark_moved",
-        "self._run.ledger.moved.remove(step.name)",
+        "self._desk.ledger.moved.remove(step.name)",
         "None",
         (
             "test_final_gate_crypto.py::test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step",
@@ -2073,9 +2106,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "WatchlistSection._create keeps `self._run.ledger.still_open.add(step.name)`",
+        "WatchlistSection._create keeps `self._desk.ledger.still_open.add(step.name)`",
         "watchlists:WatchlistSection._create",
-        "self._run.ledger.still_open.add(step.name)",
+        "self._desk.ledger.still_open.add(step.name)",
         "None",
         (
             "test_final_gate_watchlists.py::test_an_accepted_duplicate_leaves_both_lists_for_the_owner_and_skips_the_rest",
@@ -2083,9 +2116,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "WatchlistSection._create keeps `self._run.ledger.still_open.remove(step.name)`",
+        "WatchlistSection._create keeps `self._desk.ledger.still_open.remove(step.name)`",
         "watchlists:WatchlistSection._create",
-        "self._run.ledger.still_open.remove(step.name)",
+        "self._desk.ledger.still_open.remove(step.name)",
         "None",
         (
             "test_final_gate_watchlists.py::test_a_refused_create_is_its_answer_and_leaves_nothing_open",
@@ -2111,18 +2144,18 @@ MUTATIONS: tuple[Mutation, ...] = (
         ("test_final_gate_watchlists.py::test_a_declined_create_sends_nothing_and_skips_the_rest",),
     ),
     Mutation(
-        "WatchlistSection._duplicate keeps `self._run.ledger.still_open.add(step.name)`",
+        "WatchlistSection._duplicate keeps `self._desk.ledger.still_open.add(step.name)`",
         "watchlists:WatchlistSection._duplicate",
-        "self._run.ledger.still_open.add(step.name)",
+        "self._desk.ledger.still_open.add(step.name)",
         "None",
         (
             "test_final_gate_watchlists.py::test_an_accepted_duplicate_leaves_both_lists_for_the_owner_and_skips_the_rest",
         ),
     ),
     Mutation(
-        "WatchlistSection._duplicate keeps `self._run.ledger.still_open.remove(step.name)`",
+        "WatchlistSection._duplicate keeps `self._desk.ledger.still_open.remove(step.name)`",
         "watchlists:WatchlistSection._duplicate",
-        "self._run.ledger.still_open.remove(step.name)",
+        "self._desk.ledger.still_open.remove(step.name)",
         "None",
         (
             "test_final_gate_outcomes.py::test_the_approve_all_run_takes_every_step_past_its_approval",
@@ -2142,9 +2175,9 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "WatchlistSection._made_none keeps `self._run.ledger.still_open.remove(WATCHLIST_CREATE.name)`",
+        "WatchlistSection._made_none keeps `self._desk.ledger.still_open.remove(WATCHLIST_CREATE.name)`",
         "watchlists:WatchlistSection._made_none",
-        "self._run.ledger.still_open.remove(WATCHLIST_CREATE.name)",
+        "self._desk.ledger.still_open.remove(WATCHLIST_CREATE.name)",
         "None",
         (
             "test_final_gate_outcomes.py::test_the_approve_all_run_takes_every_step_past_its_approval",
@@ -2349,7 +2382,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "a declined refusal check calls nothing",
         "bank_link:refusal_check",
-        "return Transferred(DECLINED)",
+        "return StepEnd(DECLINED)",
         "pass",
         (
             "test_final_gate_deposit.py::test_a_declined_refusal_check_calls_nothing[$1 deposit]",
@@ -2369,8 +2402,8 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "a listing with no single default gives no default-account transfer",
         "bank_link:refusal_check",
-        "return Transferred(skipped(NO_SINGLE_DEFAULT))",
-        "return Transferred(Outcome(RAISED_BEFORE_SENDING))",
+        "return StepEnd(skipped(NO_SINGLE_DEFAULT))",
+        "return StepEnd(Outcome(RAISED_BEFORE_SENDING))",
         (
             "test_final_gate_deposit.py::test_without_a_single_default_the_check_is_skipped_and_no_default_account_deposit_is_tried",
         ),
@@ -2388,8 +2421,8 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "a refusal check whose call answers stops the run",
         "bank_link:refusal_check",
-        "return Transferred(Outcome(ANSWERED, Ran.UNANSWERED), then=Stops(NOT_DEFAULT_ANSWERED))",
-        "return Transferred(Outcome(RAISED_BEFORE_SENDING))",
+        "return StepEnd(Outcome(ANSWERED, Ran.UNANSWERED), then=Stops(NOT_DEFAULT_ANSWERED))",
+        "return StepEnd(Outcome(RAISED_BEFORE_SENDING))",
         (
             "test_final_gate_deposit.py::test_a_refusal_check_whose_call_answers_stops_the_run_as_a_library_finding[deposit]",
             "test_final_gate_deposit.py::test_a_refusal_check_whose_call_answers_stops_the_run_as_a_library_finding[withdrawal]",
@@ -2472,7 +2505,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "the raw v2 limit buy's cost",
-        "crypto_trading_api:CryptoTradingApiSection._raw_limit_buy",
+        "crypto_trading_api:CryptoTradingApiSection._limit_figures",
         "most = most_limit(price, smallest)",
         f"most = most_limit(price, smallest){CENT_LESS}",
         (f"{COST}[raw v2 limit]",),
@@ -2605,7 +2638,7 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "every later screen and reason line masks the official API account's number",
         "crypto_trading_api:CryptoTradingApiSection._read_and_mask_account_covering",
-        "self._run.mask_also(account.account_number, API_ACCOUNT_LABEL)",
+        "self._desk.mask_also(account.account_number, API_ACCOUNT_LABEL)",
         "None",
         (
             f"{API_MASK}[space slash plus]",
@@ -2616,7 +2649,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "every later screen and reason line masks the official API account's number as the raw "
         "step's query encodes it",
         "crypto_trading_api:CryptoTradingApiSection._read_and_mask_account_covering",
-        "self._run.mask_also(quote_plus(account.account_number), API_ACCOUNT_LABEL)",
+        "self._desk.mask_also(quote_plus(account.account_number), API_ACCOUNT_LABEL)",
         "None",
         (
             f"{API_MASK}[space slash plus]",
@@ -2635,8 +2668,10 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto:CryptoSection._account_exists",
     "crypto:CryptoSection._far_price",
     "crypto:CryptoSection._limit_buy",
+    "crypto:CryptoSection._limit_figures",
     "crypto:CryptoSection._no_crypto_account_check",
     "crypto:CryptoSection._round_trip",
+    "crypto:CryptoSection._round_trip_cost",
     "crypto_trading_api:CryptoTradingApiSection._cancel",
     "crypto_trading_api:CryptoTradingApiSection._cancel_and_read_back",
     "crypto_trading_api:CryptoTradingApiSection._check_keys",
@@ -2646,6 +2681,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto_trading_api:CryptoTradingApiSection._far",
     "crypto_trading_api:CryptoTradingApiSection._first",
     "crypto_trading_api:CryptoTradingApiSection._limit_buy",
+    "crypto_trading_api:CryptoTradingApiSection._limit_figures",
     "crypto_trading_api:CryptoTradingApiSection._load_keys",
     "crypto_trading_api:CryptoTradingApiSection._order_states",
     "crypto_trading_api:CryptoTradingApiSection._place",
@@ -2653,6 +2689,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto_trading_api:CryptoTradingApiSection._read_and_mask_account_covering",
     "crypto_trading_api:CryptoTradingApiSection._read_or_stop_before_cancel",
     "crypto_trading_api:CryptoTradingApiSection._stop",
+    "crypto_trading_api:CryptoTradingApiSection._stop_figures",
     "crypto_trading_api:CryptoTradingApiSection._stop_loss",
     "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
     "crypto_trading_api:_raw_order",
@@ -2680,6 +2717,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "internal_transfer:run_internal_transfer",
     "internal_transfer:second_account",
     "option_section:OptionSection._far_option_order",
+    "option_section:OptionSection._option_figures",
     "option_section:OptionSection._usable",
     "option_section:OptionSection._xsp_ready",
     "option_section:OptionSection._xsp_rest",
@@ -2707,6 +2745,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "picks:far_call",
     "picks:off_tick_pair",
     "picks:schedule_price",
+    "product_section:ProductSection._figures",
     "product_section:ProductSection._order",
     "refusals:is_refusal",
     "refusals:refuses_the_request",
@@ -2718,6 +2757,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "run:_Run._xsp_instrument",
     "safeguards:covers",
     "safeguards:day_trade_count",
+    "safeguards:far_bound",
     "safeguards:far_enough",
     "safeguards:fitting_lot",
     "safeguards:fitting_positions",
@@ -2734,6 +2774,9 @@ INVENTORY: Final[tuple[str, ...]] = (
     "sending:NotSent.may_have_been_taken",
     "sending:send_once",
     "spread_prices:most_spread",
+    "spread_prices:refused_below_cutoff",
+    "spread_section:SpreadSection._check_allowed",
+    "spread_section:SpreadSection._figures",
     "spread_section:SpreadSection._leg_ids",
     "spread_section:SpreadSection._order",
     "spread_section:SpreadSection._rest",
@@ -2741,12 +2784,15 @@ INVENTORY: Final[tuple[str, ...]] = (
     "spread_section:SpreadSection._usable",
     "spread_section:spreads_allowed",
     "spreads:refusal_answers",
+    "stock_section:StockSection._buy_figures",
     "stock_section:StockSection._extended_hours_buy",
     "stock_section:StockSection._far_limit_buy",
     "stock_section:StockSection._far_price",
+    "stock_section:StockSection._fractional_cost",
     "stock_section:StockSection._fractional_round_trip",
     "stock_section:StockSection._held_back",
     "stock_section:StockSection._held_quote",
+    "stock_section:StockSection._penny_cost",
     "stock_section:StockSection._penny_round_trip",
     "stock_section:StockSection._stock_quote",
     "stock_section:StockSection._stop_limit_buy",
@@ -2808,10 +2854,15 @@ OTHER_MODULES: Final[Mapping[str, str]] = {
     "__main__": "starts the tool on the real terminal, network and clock",
     "attempt": "a try that hands a failure to its caller's handler",
     "command": "parses the command line and starts the run",
-    "confirmation": "words the confirmation screen, whose approval is run._Run._confirm's row",
+    "confirmation": (
+        "words the confirmation screen and its planned figures, display only; its approval is "
+        "run._Run._confirm's row"
+    ),
     "option_reads": "the read-only option checks' reads, which place nothing",
+    "picked": "the run's picks as one value, with no function",
     "products": "the product step's declaration and its collector, which send nothing",
     "selection": "chooses which sections a run runs, which moves no money",
+    "step_end": "the shapes a step's end takes, with no function",
     "steps": "the table of steps, with no function",
 }
 """The tool's other modules, each with why none of its functions guards money."""
@@ -2851,10 +2902,12 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "orders:StepList.remove",
         "orders:Stop.__init__",
         "product_section:ProductSection.__init__",
+        "product_section:ProductSection._products",
         "product_section:ProductSection.rows",
         "refresh_check:RefreshSection.__init__",
         "refresh_check:RefreshSection.runners",
         "run:_Run.__init__",
+        "run:_Run._order_sections",
         "run:run",
         "run:run_ended",
         "spread_section:SpreadSection.__init__",
@@ -2888,7 +2941,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "orders:OrderDesk.skip",
         "orders:OrderDesk.skip_unless_read",
         "orders:OrderDesk.stop",
-        "orders:OrderDesk.stop_on",
+        "orders:OrderDesk.stop_with_nothing_open",
         "orders:OrderDesk.stopping",
         "orders:OrderDesk.surprise",
         "orders:OrderDesk.wait_for",
@@ -2927,6 +2980,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "bank_link:sent",
         "crypto:_terms",
         "crypto_trading_api:CryptoTradingApiSection._lists",
+        "crypto_trading_api:_changed",
         "crypto_trading_api:_cookies",
         "crypto_trading_api:_count_states",
         "crypto_trading_api:_reaches_app",
@@ -2944,9 +2998,11 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "spread_section:_state",
         "stock_section:StockSection._far_stock_price",
         "stock_section:StockSection._held_stock",
+        "stock_section:StockSection._lot_figures",
         "stock_section:StockSection._lots",
         "stock_section:StockSection._open_lot",
         "stock_section:StockSection._positions",
+        "stock_section:StockSection._sell_figures",
         "stock_section:StockSection._sellable",
         "stock_section:StockSection._tradable",
         "transfer_day:day_window",
@@ -2980,8 +3036,13 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "output:step_line",
         "refresh_check:refused_outcome",
         "run:_Run._bank_default_shown",
+        "run:_Run._round_trips",
         "spreads:state_word",
     ),
+    (
+        "shows lines on the owner's screen; their words, and what they ask, come from rows of "
+        "their own"
+    ): ("gate:Gate.show",),
     (
         "picks an instrument or prices an order far from the market; every send checks its "
         "distance, cost cap and cash again, in checks with rows"
@@ -3023,6 +3084,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "spread_prices:adverse_spread_quote",
         "spread_prices:held_price",
         "spread_prices:off_tick_spread_price",
+        "spread_prices:off_tick_step_price",
         "spread_prices:on_tick_spread_price",
         "spread_prices:price_kept",
         "spread_prices:schedule_spread_price",
@@ -3070,6 +3132,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "orders the run's steps and turns each step's end into its line and the run's exit; "
         "what is listed, and the stop's lines, come from rows of their own"
     ): (
+        "run:_Run._arrive",
         "run:_Run._closing_lines",
         "run:_Run._run_rows",
         "run:_Run._run_step",
@@ -3087,6 +3150,35 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "crypto_trading_api:CryptoTradingApiSection._market",
         "option_section:OptionSection._xsp_contract",
         "run:_Run._read",
+        "spread_section:SpreadSection._picked",
+    ),
+    (
+        "gives the confirmation's planned figures, display only; the step reads and prices again "
+        "before its own screen"
+    ): (
+        "crypto:CryptoSection._plan_limit_buy",
+        "crypto:CryptoSection._plan_round_trip",
+        "crypto:CryptoSection.planners",
+        "crypto_trading_api:CryptoTradingApiSection._plan_limit_buy",
+        "crypto_trading_api:CryptoTradingApiSection._plan_limit_order",
+        "crypto_trading_api:CryptoTradingApiSection._plan_stop_loss",
+        "crypto_trading_api:CryptoTradingApiSection._planned",
+        "crypto_trading_api:CryptoTradingApiSection.planners",
+        "option_section:OptionSection._plan_equity_option_buy",
+        "option_section:OptionSection._plan_xsp_buy",
+        "option_section:OptionSection._plan_xsp_buy_by_contract",
+        "option_section:OptionSection.planners",
+        "product_section:ProductSection._planned",
+        "product_section:ProductSection.plans",
+        "run:_Run._plans",
+        "spread_section:SpreadSection._plan_spread",
+        "spread_section:SpreadSection.planners",
+        "stock_section:StockSection._plan_buy",
+        "stock_section:StockSection._plan_round_trip",
+        "stock_section:StockSection._plan_sell",
+        "stock_section:StockSection._plan_tax_lot_sell",
+        "stock_section:StockSection._plan_trailing_stop_sell",
+        "stock_section:StockSection.planners",
     ),
     (
         "its only check is the run's terminal check, which the confirmation screen already ran: "

@@ -45,11 +45,10 @@ from tests.integration.final_gate.output import (
     skipped,
 )
 from tests.integration.final_gate.sending import NotSent
+from tests.integration.final_gate.step_end import StepEnd, Stops
 from tests.integration.final_gate.steps import Step
 from tests.integration.final_gate.transfer_result import (
-    Stops,
     TransferContext,
-    Transferred,
     TransferSkip,
     send_transfer,
 )
@@ -81,7 +80,7 @@ def deposit_outcome(record: BankTransfer | None, account_number: str) -> str:
     return ACCOUNT_MATCHES if shown == account_number else ACCOUNT_DIFFERS
 
 
-def run_deposit(step: Step, context: TransferContext) -> Transferred:
+def run_deposit(step: Step, context: TransferContext) -> StepEnd:
     """Deposit $1 into the default account once, behind its approval screen.
 
     Args:
@@ -121,7 +120,7 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
 
     link = transfer_link(client)
     if isinstance(link, TransferSkip):
-        return Transferred(skipped(link.reason))
+        return StepEnd(skipped(link.reason))
     record = send_transfer(
         context,
         account.screen(step.name, notes=(ROUTING_NOTE,)),
@@ -134,13 +133,13 @@ def run_deposit(step: Step, context: TransferContext) -> Transferred:
         ended = not_sent(record, account)
     else:
         words = deposit_outcome(record, account.number)
-        ended = Transferred(sent(words))
+        ended = StepEnd(sent(words))
     if words == ACCOUNT_DIFFERS:
         return dataclasses.replace(ended, then=Stops(DEPOSITED_ELSEWHERE))
     return ended
 
 
-def check_deposit(step: Step, context: TransferContext) -> Transferred:
+def check_deposit(step: Step, context: TransferContext) -> StepEnd:
     """Check that the library refuses a deposit into a gate account other than the default.
 
     Args:

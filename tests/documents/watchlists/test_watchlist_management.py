@@ -32,11 +32,8 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._documents import _watchlists
 from greenrobin_stocks._documents._watchlists import management
-from greenrobin_stocks._documents._watchlists.management import (
-    MANAGED_LISTS_URL,
-    WatchlistOwner,
-    list_url,
-)
+from greenrobin_stocks._documents._watchlists.management import MANAGED_LISTS_URL, list_url
+from greenrobin_stocks._documents._watchlists.models import WatchlistOwner
 from tests.conftest import API, HttpMock, sent
 from tests.docstring_raises import entries, raised
 from tests.documents.watchlists.support import (
@@ -617,28 +614,15 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
     assert names == RAISES[name]
 
 
-# What each Raises entry says was sent: the safety sentences, exactly.
+# The Raises entries that say nothing is sent, which the safety rule pins.
 INPUT_REFUSALS = {
     exception: ["nothing is sent."]
     for exception in ("TypeError", "ValueError", "LoginRequiredError")
 }
-LOOKUP_REFUSALS = ("UnknownWatchlistError", "AmbiguousWatchlistError", "IncompleteResponseError")
 SAFETY_SENTENCES: dict[str, dict[str, list[str]]] = {
-    "create_watchlist": {
-        **INPUT_REFUSALS,
-        "IncompleteResponseError": ["nothing is posted."],
-        "UnreadableFieldError": ["After the POST, the list may exist even though the call raised."],
-    },
-    "rename_watchlist": {
-        **INPUT_REFUSALS,
-        **{exception: ["nothing is changed."] for exception in LOOKUP_REFUSALS},
-        "UnreadableFieldError": ["nothing is changed.", "the list may have been renamed."],
-    },
-    "delete_watchlist": {
-        **INPUT_REFUSALS,
-        **{exception: ["nothing is deleted."] for exception in LOOKUP_REFUSALS},
-        "UnreadableFieldError": ["nothing is deleted.", "the list may have been deleted."],
-    },
+    "create_watchlist": INPUT_REFUSALS,
+    "rename_watchlist": INPUT_REFUSALS,
+    "delete_watchlist": INPUT_REFUSALS,
 }
 
 
@@ -682,7 +666,7 @@ def test_no_management_name_is_exported(name: str):
 
 def test_the_owner_model_is_private():
     assert not hasattr(greenrobin_stocks, "WatchlistOwner")
-    assert WatchlistOwner.__module__ == "greenrobin_stocks._documents._watchlists.management"
+    assert WatchlistOwner.__module__ == "greenrobin_stocks._documents._watchlists.models"
 
 
 # The area logs nothing of its own

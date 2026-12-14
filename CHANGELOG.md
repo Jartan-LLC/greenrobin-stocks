@@ -671,6 +671,19 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   open for you to close; closing it yourself, without the client's `close()`, can leave a
   `QuoteStream` read blocked. A `stream_quotes` call whose opening the client's close stops
   raises `ConnectionFailedError`.
+- Breaking: a CSV export needs permission to create a file in its folder, since it writes the
+  new file beside the old one and renames it over it. A CSV you can write, in a folder that
+  refuses new files, raises `PermissionError` and keeps its previous content, where 3.4.0
+  rewrote it. A hard link to the old file keeps the old content, and the new file belongs to
+  the user writing it: only the old file's permission bits are copied.
+- A request exception's `url` and message, and the URLs the library logs, keep the library's
+  fixed endpoint words `v1`, `v2`, `sp500` and `oauth2` instead of showing them as `{id}`; an
+  ID or account number is still `{id}`.
+- An option order or spread leg that opens a position, by contract or by id, raises `ValueError`
+  when its option's `tradability` isn't `"tradable"`, after the option's lookup and before the
+  account read and the POST, so no order is sent; a record with no `tradability` raises
+  `IncompleteResponseError`. A closing order is never refused on its option's tradability. The
+  close-by-contract methods' `Raises` name `OptionNotFoundError` for an option that isn't active.
 
 ### Removed
 
@@ -776,6 +789,17 @@ what to change.
 - Closing a `Client` while one of its quote streams is open ends the stream, and the process
   exits. Before, a read blocked on another thread waited until the stream's next keepalive, and
   the process hung at exit (#193)
+- `export_completed_stock_orders`, `export_completed_option_orders` and
+  `export_completed_crypto_orders` replace their file whole: a write that fails, on a full disk
+  or by an interrupt, leaves the previous file as it was, or no file. A file already there keeps
+  its permission bits, and a new one gets the default mode for a new file. Before, the file was
+  emptied when opened, so a failed write left it empty or partial
+- A spread whose net price is below $3.00 and off the coarsest tick its legs give at that price
+  raises `ValueError` after the legs' lookups, with no account read and no order sent; a leg
+  whose `min_ticks` gives no tick is left out, and with none giving one whole cents is the whole
+  rule. Before, a spread's net price was checked for whole cents only, and Robinhood refused an
+  off-tick SPX spread at the POST. At or above $3.00 only whole cents is still checked, since
+  the tick Robinhood holds such a price to is unconfirmed (#151)
 
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main
 [migration guide]: https://jartan-llc.github.io/greenrobin-stocks/migrating.html

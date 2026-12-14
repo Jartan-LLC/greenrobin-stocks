@@ -3,9 +3,11 @@
 ``run`` takes its collaborators (the client, the approval gate, which carries the owner's
 input and the output stream, and a clock) and returns the exit code, so the offline tests
 drive it on the harness client through the real gate. It reads the gate account and its day
-trades first, then picks the instrument of each role the owner didn't name (``picks.py``) and
-shows one confirmation screen (``confirmation.py``): any answer but the approval word stops the
-run with nothing sent. Then it runs each step of the table in order, the read-only checks and
+trades first, then picks the instrument of each role the owner didn't name (``picks.py``),
+builds the stock, option, spread, crypto, official API and product sections and asks each chosen
+order step's planner, or each product row's, for its planned figures, then shows one confirmation screen (``confirmation.py``): any answer but the
+approval word stops the run with nothing sent. The planners make reads only, which the gate lets
+out before any approval. Then it runs each step of the table in order, the read-only checks and
 the steps of the sections its selection chose (``selection.py``), each by its section's runner:
 ``refresh_check.RefreshSection``, ``stock_section.StockSection``,
 ``option_section.OptionSection``, ``product_section.ProductSection``, and the spread, crypto,
@@ -58,6 +60,7 @@ from tests.integration.final_gate.confirmation import (
     DEFAULT_ACCOUNT,
     NO_OPTIONS_LEVEL,
     Confirmation,
+    Plan,
     confirmation_screen,
     todays_transfers,
 )
@@ -88,6 +91,7 @@ from tests.integration.final_gate.output import (
     step_line,
     stop_lines,
 )
+from tests.integration.final_gate.picked import Picks
 from tests.integration.final_gate.picks import (
     DEFAULT_CRYPTO_PAIR,
     DEFAULT_STOCK,
@@ -96,6 +100,7 @@ from tests.integration.final_gate.picks import (
     STOCK_WHY,
     XSP_SYMBOL,
     Pick,
+    SpxLegs,
     chain_multileg,
     default,
     given,
@@ -119,11 +124,9 @@ from tests.integration.final_gate.spreads import (
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
     CONFIRMATION,
-    GATE_SECTIONS,
     STEPS,
     XSP_BUY,
     GateSection,
-    Section,
     Step,
 )
 from tests.integration.final_gate.stock_section import StockSection
@@ -162,6 +165,19 @@ SPREAD_ROLE: Final = "XSP spread option"
 SPX_ROLES: Final = ("SPX spread bought leg", "SPX spread sold leg")
 SCHEDULE_ROLES: Final = ("SPX $3.05 spread bought leg", "SPX $3.05 spread sold leg")
 PAIR_ROLE: Final = "crypto pair"
+
+
+@dataclass(frozen=True)
+class _OrderSections:
+    """The sections built before the confirmation, whose order steps' plans it shows."""
+
+    stepped: tuple[
+        StockSection, OptionSection, SpreadSection, CryptoSection, CryptoTradingApiSection
+    ]
+    """The sections giving one planner and one runner per order step."""
+    products: ProductSection
+    """The product section, planning and running one row per product of its step."""
+
 
 _SENT_NOTHING: Final = frozenset({Ran.SKIPPED, Ran.RULED_OUT})
 """The steps that count toward a chosen section that sent nothing; a decline is the owner's
@@ -340,22 +356,16 @@ class _Run:
         self._desk = OrderDesk(client=client, gate=gate, clock=clock)
         # None when the transfers section doesn't run.
         self._history: _HistoryRecords | _HistoryNotRead | None = None
-        self._stock = arguments.stock or DEFAULT_STOCK
-        self._fractional = arguments.fractional_stock or DEFAULT_STOCK
-        self._pair = arguments.crypto_pair or DEFAULT_CRYPTO_PAIR
-        self._option = unusable(OPTION_ROLE, NOT_PICKED)
-        self._xsp_pick = unusable(XSP_ROLE, NOT_PICKED)
-        self._xsp: OptionInstrument | None = None
         self._sections = arguments.selection.sections
-        self._at = ACCOUNT_READS.name
+        # The step a Ctrl-C's stop lines name; set only by _arrive.
+        self._at: str
+        self._arrive(ACCOUNT_READS)
         self._reached = 0
         # The row the run is at: the step reached, or a row a section runs of it on its own,
         # such as a bank transfer's on the default account, so a stop there is a stop at that row.
         self._row: Step | None = None
         self._stopped = False
         self._account: AccountRead | None = None
-        self._spread_legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
-        self._multilegs: dict[SpreadLegs, OptionTickSchedule | None] = {}
 
     @property
     def _read(self) -> AccountRead:
@@ -369,8 +379,10 @@ class _Run:
             account_line = self._read_account()
             self._read_transfers()
             self._desk.write([account_line])
-            self._confirm(self._pick())
-            self._run_steps()
+            picks = self._pick()
+            orders = self._order_sections(picks)
+            self._confirm(picks, self._plans(orders))
+            self._run_steps(orders)
         except Stop as stop:
             self._stopped = True
             self._desk.write(self._stop_report(stop.step, stop.cause))
@@ -414,7 +426,7 @@ class _Run:
             found = [
                 (step, outcome)
                 for step, outcome in self._desk.ledger.outcomes
-                if GATE_SECTIONS[step.section] is section
+                if step.section is section
             ]
             if found and all(outcome.ran in _SENT_NOTHING for _, outcome in found):
                 reasons = "; ".join(step_line(step.name, outcome) for step, outcome in found)
@@ -430,23 +442,24 @@ class _Run:
             unrun.append(self._row)
         unrun += STEPS[self._reached :]
         chosen = self._arguments.selection.chosen
-        return tuple(step.name for step in unrun if GATE_SECTIONS[step.section] in chosen)
+        return tuple(step.name for step in unrun if step.section in chosen)
 
-    def _run_steps(self) -> None:
-        # Every section is built here, once the account reads and the picks are in, each on the
-        # desk. Each gives its steps' runners, except the transfers: a transfer's end writes its
-        # reason line after the step line and may stop or fail the run, which an outcome a
-        # runner returns can't carry.
+    def _order_sections(self, picks: Picks) -> _OrderSections:
+        """Build the sections whose order steps plan before the confirmation, from the picks.
+
+        Their constructors only keep their arguments (the official API's also draws its limit
+        buy's client order id), so building them before the approval acts on nothing; the step
+        loop runs the same objects.
+        """
         desk, client, gate, clock = self._desk, self._client, self._gate, self._clock
         read = self._read
-        sections = (
-            RefreshSection(desk, client=client, gate=gate),
+        stepped = (
             StockSection(
                 desk,
                 client=client,
                 number=read.number,
-                stock=self._stock,
-                fractional=self._fractional,
+                stock=picks.stock,
+                fractional=picks.fractional,
                 trips_allowed=read.trips_allowed,
             ),
             OptionSection(
@@ -455,15 +468,53 @@ class _Run:
                 clock=clock,
                 number=read.number,
                 numbers=read.numbers,
-                option=self._option,
-                xsp_pick=self._xsp_pick,
-                xsp=self._xsp,
+                option=picks.option,
+                xsp_pick=picks.xsp_pick,
+                xsp=picks.xsp,
             ),
             SpreadSection(
-                desk, client=client, clock=clock, legs=self._spread_legs, multilegs=self._multilegs
+                desk, client=client, clock=clock, legs=picks.spread_legs, multilegs=picks.multilegs
             ),
-            CryptoSection(desk, client=client, gate=gate, pair=self._pair),
-            CryptoTradingApiSection(desk, client=client, gate=gate, clock=clock, pair=self._pair),
+            CryptoSection(desk, client=client, gate=gate, pair=picks.pair),
+            CryptoTradingApiSection(desk, client=client, gate=gate, clock=clock, pair=picks.pair),
+        )
+        products = ProductSection(
+            desk,
+            client=client,
+            number=read.number,
+            steps=self._product_steps,
+            contracts=self._arguments.product_contracts,
+        )
+        return _OrderSections(stepped, products)
+
+    def _plans(self, orders: _OrderSections) -> list[Plan]:
+        """Each chosen order step's plan, and each product row's, in table order.
+
+        A section not chosen makes no read.
+        """
+        planners: dict[Step, Callable[[Step], Plan]] = {}
+        for section in orders.stepped:
+            planners.update(section.planners())
+        plans: list[Plan] = []
+        for step in STEPS:
+            if step.section not in self._sections:
+                continue
+            if step.section is GateSection.PRODUCTS:
+                plans += orders.products.plans(step)
+            elif step in planners:
+                plans.append(planners[step](step))
+        return plans
+
+    def _run_steps(self, orders: _OrderSections) -> None:
+        # The other sections are built here, once the approval is typed, each on the desk. Each
+        # gives its steps' runners, except the transfers: a transfer's end writes its reason line
+        # after the step line and may stop or fail the run, which an outcome a runner returns
+        # can't carry. The watchlist section stamps its list's name with the time it is built.
+        desk, client, gate, clock = self._desk, self._client, self._gate, self._clock
+        read = self._read
+        sections = (
+            RefreshSection(desk, client=client, gate=gate),
+            *orders.stepped,
             WatchlistSection(desk, client=client, gate=gate, now=clock.now()),
         )
         runners: dict[Step, Callable[[Step], Outcome]] = {}
@@ -478,31 +529,28 @@ class _Run:
             bank=read.bank,
             on_row=self._reach_row,
         )
-        products = ProductSection(
-            desk,
-            client=client,
-            number=read.number,
-            steps=self._product_steps,
-            contracts=self._arguments.product_contracts,
-        )
         for index, step in enumerate(STEPS):
             self._reached = index + 1
             self._row = step
-            if step is ACCOUNT_READS or GATE_SECTIONS[step.section] not in self._sections:
+            if step is ACCOUNT_READS or step.section not in self._sections:
                 continue
-            self._at = step.name
-            if step.section is Section.PRODUCT:
-                if not self._run_rows(step, products.rows(step)):
+            self._arrive(step)
+            if step.section is GateSection.PRODUCTS:
+                if not self._run_rows(step, orders.products.rows(step)):
                     return
             elif transfers.runs(step):
                 transfers.run_step(step)
             elif not self._run_step(step, runners[step]):
                 return
 
+    def _arrive(self, step: Step) -> None:
+        """Note that the run is at ``step``, which a Ctrl-C's stop lines then name."""
+        self._at = step.name
+
     def _reach_row(self, row: Step) -> None:
         """Note that the run is at ``row``, a row a section runs of the step reached."""
         self._row = row
-        self._at = row.name
+        self._arrive(row)
 
     def _run_rows(self, step: Step, rows: Sequence[tuple[Step, Callable[[Step], Outcome]]]) -> bool:
         """Run each row of ``step`` until one ends the order section; write its line if it has none.
@@ -516,7 +564,7 @@ class _Run:
 
     def _run_step(self, step: Step, runner: Callable[[Step], Outcome]) -> bool:
         """Run one step and write its line; ``False`` when the order section ended."""
-        self._at = step.name
+        self._arrive(step)
         try:
             found = runner(step)
         except Skip as skip:
@@ -610,71 +658,91 @@ class _Run:
             raise Stop(ACCOUNT_READS.name, cause)
         return found[0]
 
-    def _pick(self) -> list[Pick]:
+    def _pick(self) -> Picks:
         arguments, sections = self._arguments, self._sections
+        stock = arguments.stock or DEFAULT_STOCK
+        fractional = arguments.fractional_stock or DEFAULT_STOCK
+        pair = arguments.crypto_pair or DEFAULT_CRYPTO_PAIR
         # The UTC date is never behind the market's, so the days-out floor holds there too.
         today = self._utc_today()
-        picks: list[Pick] = []
+        shown: list[Pick] = []
         if GateSection.STOCK_ORDERS in sections:
-            picks += [
-                self._named_or(STOCK_ROLE, arguments.stock, "--stock", self._stock, STOCK_WHY),
+            shown += [
+                self._named_or(STOCK_ROLE, arguments.stock, "--stock", stock, STOCK_WHY),
                 self._named_or(
                     FRACTIONAL_ROLE,
                     arguments.fractional_stock,
                     "--fractional-stock",
-                    self._fractional,
+                    fractional,
                     STOCK_WHY,
                 ),
             ]
         options = GateSection.OPTION_ORDERS in sections
+        option = unusable(OPTION_ROLE, NOT_PICKED)
         if options:
             if arguments.option_id:
-                self._option = given(OPTION_ROLE, arguments.option_id, "--option-id")
+                option = given(OPTION_ROLE, arguments.option_id, "--option-id")
             else:
-                self._option = pick_call(self._client, OPTION_ROLE, self._stock, today)
-            picks.append(self._option)
+                option = pick_call(self._client, OPTION_ROLE, stock, today)
+            shown.append(option)
+        xsp: OptionInstrument | None
         if arguments.xsp_option_id:
-            self._xsp = self._xsp_instrument(XSP_ROLE, arguments.xsp_option_id)
-            self._xsp_pick = given(XSP_ROLE, arguments.xsp_option_id, "--xsp-option-id")
+            xsp = self._xsp_instrument(XSP_ROLE, arguments.xsp_option_id)
+            xsp_pick = given(XSP_ROLE, arguments.xsp_option_id, "--xsp-option-id")
         else:
-            self._xsp_pick = pick_call(self._client, XSP_ROLE, XSP_SYMBOL, today)
-            self._xsp = self._xsp_pick.option
-        picks.append(self._xsp_pick)
+            xsp_pick = pick_call(self._client, XSP_ROLE, XSP_SYMBOL, today)
+            xsp = xsp_pick.option
+        shown.append(xsp_pick)
+        spread_legs: dict[SpreadLegs, tuple[Pick, Pick]] = {}
+        multilegs: dict[SpreadLegs, OptionTickSchedule | None] = {}
         if options and spreads_allowed(self._read.type, self._read.level):
-            picks += [self._pick_spread(), *self._pick_spx(today)]
+            spread, xsp_multileg = self._pick_spread(xsp)
+            spread_legs[SpreadLegs.XSP] = (xsp_pick, spread)
+            if spread.value is not None:
+                multilegs[SpreadLegs.XSP] = xsp_multileg
+            spx = self._pick_spx(today)
+            spread_legs[SpreadLegs.SPX] = spx.pair
+            spread_legs[SpreadLegs.SCHEDULE] = spx.schedule
+            multilegs[SpreadLegs.SPX] = spx.multileg
+            multilegs[SpreadLegs.SCHEDULE] = spx.multileg
+            shown += [spread, *spx.pair, *spx.schedule]
         if sections & {GateSection.CRYPTO, GateSection.CRYPTO_TRADING_API}:
-            pair = arguments.crypto_pair
-            picks.append(self._named_or(PAIR_ROLE, pair, "--crypto-pair", self._pair, PAIR_WHY))
-        return picks
+            named = arguments.crypto_pair
+            shown.append(self._named_or(PAIR_ROLE, named, "--crypto-pair", pair, PAIR_WHY))
+        return Picks(
+            stock=stock,
+            fractional=fractional,
+            pair=pair,
+            option=option,
+            xsp_pick=xsp_pick,
+            xsp=xsp,
+            spread_legs=spread_legs,
+            multilegs=multilegs,
+            shown=tuple(shown),
+        )
 
-    def _pick_spread(self) -> Pick:
+    def _pick_spread(self, xsp: OptionInstrument | None) -> tuple[Pick, OptionTickSchedule | None]:
+        """Pick the XSP spread's sold leg; with it, XSP's multi-leg schedule when it has a value."""
         named = self._arguments.xsp_spread_option_id
         if named:
             self._xsp_instrument(SPREAD_ROLE, named)
             spread = given(SPREAD_ROLE, named, "--xsp-spread-option-id")
-        elif self._xsp is None:
+        elif xsp is None:
             spread = unusable(SPREAD_ROLE, NO_XSP_OPTION)
         else:
-            spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
-        self._spread_legs[SpreadLegs.XSP] = (self._xsp_pick, spread)
-        if spread.value is not None:
-            multileg = chain_multileg(self._client, XSP_SYMBOL)
-            self._multilegs[SpreadLegs.XSP] = multileg
-        return spread
+            spread = pick_leg(self._client, SPREAD_ROLE, xsp)
+        if spread.value is None:
+            return spread, None
+        return spread, chain_multileg(self._client, XSP_SYMBOL)
 
-    def _pick_spx(self, today: datetime.date) -> list[Pick]:
-        legs = pick_spx_legs(self._client, SPX_ROLES, SCHEDULE_ROLES, today)
-        self._spread_legs[SpreadLegs.SPX] = legs.pair
-        self._spread_legs[SpreadLegs.SCHEDULE] = legs.schedule
-        self._multilegs[SpreadLegs.SPX] = legs.multileg
-        self._multilegs[SpreadLegs.SCHEDULE] = legs.multileg
-        return [*legs.pair, *legs.schedule]
+    def _pick_spx(self, today: datetime.date) -> SpxLegs:
+        return pick_spx_legs(self._client, SPX_ROLES, SCHEDULE_ROLES, today)
 
     @staticmethod
     def _named_or(role: str, named: str | None, flag: str, value: str, why: str) -> Pick:
         return given(role, named, flag) if named else default(role, value, why)
 
-    def _confirm(self, picks: Sequence[Pick]) -> None:
+    def _confirm(self, picks: Picks, plans: Sequence[Plan]) -> None:
         history = self._history
         transfers = None if history is None else self._todays_transfers(history)
         transfers_run = GateSection.TRANSFERS in self._sections
@@ -687,10 +755,12 @@ class _Run:
                 account_named=self._arguments.account_number is not None,
                 day_trades=self._read.day_trades,
                 selection=self._arguments.selection,
-                picks=picks,
+                picks=picks.shown,
                 transfers=transfers,
                 internal_to=internal_to,
                 bank_default=bank_line,
+                round_trips=self._round_trips(),
+                plans=plans,
             )
         )
         self._desk.check_terminal(CONFIRMATION)
@@ -701,6 +771,10 @@ class _Run:
             raise Stop(CONFIRMATION.name, str(error)) from None
         if not approved:
             raise Stop(CONFIRMATION.name, CONFIRMATION_DECLINED)
+
+    def _round_trips(self) -> int | None:
+        """The round-trip budget the screen shows; ``None`` when the stock orders don't run."""
+        return self._read.trips_allowed if GateSection.STOCK_ORDERS in self._sections else None
 
     def _utc_today(self) -> datetime.date:
         return datetime.datetime.fromtimestamp(self._clock.now(), datetime.UTC).date()

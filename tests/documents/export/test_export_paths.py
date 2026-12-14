@@ -6,7 +6,6 @@ Each case runs every export over an empty history, so the file holds the header 
 import datetime
 import os
 import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -187,18 +186,15 @@ UNSET_NAMES = [
 ]
 
 
+def utc_minus_five(seconds: float) -> time.struct_time:
+    """Return the calendar time at ``seconds`` five hours behind UTC."""
+    return time.gmtime(seconds - 5 * 3600)
+
+
 @pytest.fixture
-def five_hours_behind_utc() -> Iterator[None]:
-    """Set the process's local zone to UTC-5, so the local date differs from UTC's."""
-    if not hasattr(time, "tzset"):
-        pytest.skip("time.tzset is POSIX-only")
-    try:
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setenv("TZ", "EST5")
-            time.tzset()
-            yield
-    finally:
-        time.tzset()
+def five_hours_behind_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the exports' local time UTC-5, so the local date differs from UTC's."""
+    monkeypatch.setattr("greenrobin_stocks._documents._export.files.localtime", utc_minus_five)
 
 
 @pytest.mark.parametrize("kind", EXPORTS)

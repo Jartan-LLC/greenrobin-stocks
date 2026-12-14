@@ -20,7 +20,7 @@ from greenrobin_stocks import Client, CryptoOrder, RequestRefusedError
 from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, PRE_CREATE_URL
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
-from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
+from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED, PLANNED_PREFIX
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import (
     APPROVAL_PROMPT,
@@ -42,11 +42,10 @@ from tests.integration.final_gate.safeguards import (
 )
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
 from tests.integration.final_gate.steps import (
-    GATE_SECTIONS,
     INTERNAL_TRANSFER,
+    OPTION_READ_STEPS,
     STEPS,
     GateSection,
-    Section,
 )
 from tests.integration.final_gate.transfer_section import DEFAULT_ROW
 from tests.integration.final_gate_offline import (
@@ -183,9 +182,9 @@ def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_offici
         "crypto API limit buy",
     ]
     rows = STEPS[first : first + 3]
-    assert all(step.section is Section.CRYPTO for step in rows)
+    assert all(step.section is GateSection.CRYPTO for step in rows)
     assert all(step.session is Session.NONE for step in rows)
-    assert [step.name for step in STEPS if step.section is Section.CRYPTO] == list(CRYPTO_ROWS)
+    assert [step.name for step in STEPS if step.section is GateSection.CRYPTO] == list(CRYPTO_ROWS)
 
 
 # #90's check: no crypto account.
@@ -635,7 +634,7 @@ def test_only_crypto_runs_the_reads_and_the_crypto_section_and_needs_no_instrume
 
     # THEN the lines are the account reads', the read-only checks' and the crypto rows' only
     ran = Ran(setup, code, scenario)
-    reads = [step.name for step in STEPS if step.section is Section.OPTION_READS]
+    reads = [step.name for step in STEPS if step in OPTION_READ_STEPS]
     names = [line.split(": ", 1)[0] for line in ran.outside]
     rows: list[str] = list(CRYPTO_ROWS)
     if has_account:
@@ -724,7 +723,7 @@ def expected_full_run() -> list[str]:
     lines: list[str] = []
     for step in STEPS:
         # The scenario chooses none of these sections; their own tests run them.
-        if GATE_SECTIONS[step.section] in {
+        if step.section in {
             GateSection.SESSION,
             GateSection.CRYPTO_TRADING_API,
             GateSection.WATCHLISTS,
@@ -873,3 +872,53 @@ def test_a_crypto_order_reply_with_an_unreadable_field_names_its_path_and_no_val
     ]
     assert planted not in ran.setup.stdout.getvalue()
     assert ran.code == FAILED_EXIT
+
+
+# The planned figures on the confirmation screen.
+
+
+def planned(ran: FinalGateRun) -> list[str]:
+    return [line for line in ran.confirmation if line.startswith(PLANNED_PREFIX)]
+
+
+@pytest.mark.parametrize("crypto_account", [False, True], ids=["no-account", "account"])
+def test_the_screen_plans_the_crypto_limit_buy_and_round_trip_from_the_pairs_quote(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    crypto_account: bool,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, APPROVE * 3, crypto_account=crypto_account)
+
+    # THEN each order planned with the figures its own screen shows, and the check unplanned
+    assert planned(ran) == [
+        f"planned {LIMIT}: price {FAR_PRICE}, cash need {CHECK_MOST}",
+        f"planned {TRIP}: price none, cash need {TRIP_MOST}",
+    ]
+    # AND the account read at the step still decides whether each order runs
+    assert ran.outcome(LIMIT) == (RESTED if crypto_account else PARKED)
+
+
+def test_the_scenarios_quote_without_a_bid_or_ask_plans_each_crypto_order_as_no_quote(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, crypto_quote=(None, None))
+
+    assert planned(ran) == [f"planned {LIMIT}: no quote", f"planned {TRIP}: no quote"]
+
+
+def test_a_run_declined_at_the_screen_plans_the_crypto_orders_and_sends_nothing(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    scenario = final_gate_scenario(crypto_quote=FINAL_GATE_CRYPTO_QUOTE, crypto_account=True)
+    setup = final_gate_setup(APPROVE, confirm="no")
+    arguments = dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY)
+
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    ran = Ran(setup, code, scenario)
+    assert len(planned(ran)) == 2
+    assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
+    assert non_gets(http) == []

@@ -84,8 +84,9 @@ from tests.integration.final_gate.safeguards import (
     Session,
 )
 from tests.integration.final_gate.selection import selecting
-from tests.integration.final_gate.steps import STEPS, GateSection, Section
-from tests.integration.final_gate.transfer_result import CHECK_HISTORY, Transferred, TransferSkip
+from tests.integration.final_gate.step_end import StepEnd
+from tests.integration.final_gate.steps import STEPS, GateSection
+from tests.integration.final_gate.transfer_result import CHECK_HISTORY, TransferSkip
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_ID,
@@ -561,7 +562,7 @@ def test_steps_hold_the_deposit_row_once_then_the_withdrawal_and_the_internal_tr
 
     assert names.count(STEP_NAME) == 1
     row = STEPS[names.index(STEP_NAME)]
-    assert (row.section, row.session) == (Section.TRANSFERS, Session.NONE)
+    assert (row.section, row.session) == (GateSection.TRANSFERS, Session.NONE)
     assert names.index("$1 withdrawal") == names.index(STEP_NAME) + 1
     assert names.index("$1 internal transfer") == names.index(STEP_NAME) + 2
     assert names.index(XSP_NAME) == names.index(STEP_NAME) + 3
@@ -1117,8 +1118,8 @@ def test_an_unexpected_refusal_check_outcome_runs_no_default_account_transfer(
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def unexpected(*_args: Any, **_kwargs: Any) -> Transferred:
-        return Transferred(Outcome("planted", Answered.UNANSWERED))
+    def unexpected(*_args: Any, **_kwargs: Any) -> StepEnd:
+        return StepEnd(Outcome("planted", Answered.UNANSWERED))
 
     monkeypatch.setattr(transfer_section, "check_deposit", unexpected)
 

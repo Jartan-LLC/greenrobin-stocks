@@ -39,7 +39,7 @@ from tests.integration.final_gate.safeguards import (
 from tests.integration.final_gate.spread_prices import (
     PriceKept,
     SpreadTicks,
-    off_tick_spread_price,
+    off_tick_step_price,
     on_tick_spread_price,
     price_kept,
     schedule_spread_price,
@@ -139,7 +139,7 @@ SPREAD_RULES: Final[Mapping[Step, SpreadRule]] = {
     SPX_OFF_TICK_SPREAD: SpreadRule(
         SPX_SYMBOL,
         SpreadLegs.SPX,
-        off_tick_spread_price,
+        off_tick_step_price,
         COST_CAP,
         rest_answers=_PRICED_REST,
         rejection_answers=True,

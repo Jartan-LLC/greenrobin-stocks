@@ -21,7 +21,7 @@ from greenrobin_stocks import (
     OptionInstrument,
     OptionTickSchedule,
 )
-from greenrobin_stocks._option_orders._placement.ticks import band_tick
+from greenrobin_stocks._option_orders._placement.ticks import SPREAD_TICK_CUTOFF, band_tick
 from tests.integration.final_gate.exact import exact_context, off_step, on_step
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
@@ -55,6 +55,11 @@ meets or crosses its ask."""
 OFF_TICK_NONE: Final = "no whole-cent price off and above the legs' and the multi-leg tick"
 ON_TICK_NONE: Final = "no price on every tick below the off-tick one"
 SCHEDULE_NONE: Final = "3.05 isn't on the multi-leg tick and off each leg's tick"
+OFF_TICK_REFUSED: Final = (
+    "the library refuses a net price below 3.00 off its legs' coarsest tick before sending it, "
+    "so nothing would be sent"
+)
+"""Why the off-tick spread is skipped below 3.00: the order would never reach Robinhood."""
 NO_TICK: Final = "no tick at the net price to count a re-price by"
 """Why a spread is skipped when a schedule gives no tick at its net price, so the most it may
 cost after a re-price isn't known."""
@@ -224,8 +229,9 @@ def ticked_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
 def off_tick_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
     """Choose a debit spread's far net price in whole cents, off and above every tick.
 
-    The library holds a spread's net price to whole cents only; this price asks whether
-    Robinhood holds it to a tick. It is off the tick each leg's schedule gives at that price
+    It asks whether Robinhood holds a spread's net price to a tick. Below 3.00 the library
+    refuses such a price before sending it, so the off-tick step takes its price through
+    :func:`off_tick_step_price`. It is off the tick each leg's schedule gives at that price
     and off the chain's multi-leg tick there, and above the largest of them, so it is never a
     cent or two under a five-cent tick.
 
@@ -250,6 +256,40 @@ def off_tick_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
         if all(off_step(price, tick) for tick in found.every) and price > found.largest:
             return price
     return OFF_TICK_NONE
+
+
+def off_tick_step_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:
+    """Give the off-tick step its price: :func:`off_tick_spread_price`'s, skipped below 3.00.
+
+    Below 3.00 the library refuses a net price off its legs' coarsest tick before any order
+    is sent, and that price is off every leg's tick, so the step would ask Robinhood nothing.
+
+    Args:
+        quote: The spread's own market, from :func:`spread_quote`.
+        ticks: The spread's tick schedules.
+
+    Returns:
+        :func:`off_tick_spread_price`'s price at or above 3.00; :data:`OFF_TICK_REFUSED` below
+        it; that function's refusal.
+    """
+    return refused_below_cutoff(off_tick_spread_price(quote, ticks))
+
+
+def refused_below_cutoff(price: Decimal | str) -> Decimal | str:
+    """Skip an off-tick net price below 3.00, which the library refuses before sending it.
+
+    Apart from :func:`off_tick_step_price`, which the spread rules hold, so the safeguard
+    mutations can weaken it.
+
+    Args:
+        price: :func:`off_tick_spread_price`'s price or refusal.
+
+    Returns:
+        :data:`OFF_TICK_REFUSED` for a price below 3.00; ``price`` otherwise.
+    """
+    if isinstance(price, str):
+        return price
+    return OFF_TICK_REFUSED if price < SPREAD_TICK_CUTOFF else price
 
 
 def on_tick_spread_price(quote: Quote, ticks: SpreadTicks) -> Decimal | str:

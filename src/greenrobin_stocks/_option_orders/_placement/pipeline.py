@@ -3,15 +3,16 @@
 Both pipelines, ``place_single_leg`` here and the spreads' ``place_spread``, call the same
 steps: :func:`find_option` finds an order's or leg's option and applies the opening rule
 (:func:`check_opening`) to an opening one, and :func:`place_order` reads the account, writes
-the body and sends it. A single-leg placement sends, in this order, the lookup's reads, the
-account read and one POST, and nothing else. A price off the found option's tick stops it after
-the lookup, with no account read and no POST. Any exception raised after the POST may follow an
-order Robinhood accepted; the order methods' docstrings and ``_request.entries``'
-``PLACED_OUTCOME`` say what a caller does then. The send step posts with
-``post_noting_outcome``, so a failure of the POST that ``noting_outcome`` notes carries
-``PLACED_OUTCOME`` as its note. It reads the reply with history's ``order_of_reply``, which
-raises a reply that holds no order with an id as ``UnexpectedResponseError``, a
-``RequestFailedError``, so that advice applies to it too.
+the body and sends it. The tick steps are ``ticks``': ``check_tick`` on a single leg's found
+option, ``check_spread_tick`` on a spread's legs. A single-leg placement sends, in this order,
+the lookup's reads, the account read and one POST, and nothing else. An opening order on an option that isn't active and
+tradable, or a price off the found option's tick, stops it after the lookup, with no account read
+and no POST. Any exception raised after the POST may follow an order Robinhood accepted; the order
+methods' docstrings and ``_request.entries``' ``PLACED_OUTCOME`` say what a caller does then.
+The send step posts with ``post_noting_outcome``, so a failure of the POST that
+``noting_outcome`` notes carries ``PLACED_OUTCOME`` as its note. It reads the reply with
+history's ``order_of_reply``, which raises a reply that holds no order with an id as
+``UnexpectedResponseError``, a ``RequestFailedError``, so that advice applies to it too.
 """
 
 from collections.abc import Sequence
@@ -64,6 +65,7 @@ def find_option(
         OptionNotFoundError: The lookup raises it; every lookup error passes unchanged.
         IncompleteResponseError: As :func:`check_opening`, when opening.
         InactiveOptionError: As :func:`check_opening`, when opening.
+        ValueError: As :func:`check_opening`, when opening.
     """
     if isinstance(target, IdTarget):
         found = yield from option_for_order_by_id(state, target.option_id)
@@ -75,19 +77,22 @@ def find_option(
 
 
 def check_opening(target: ContractTarget | IdTarget, found: FoundOption) -> None:
-    """Refuse an opening order or leg on an option that isn't active: the opening rule's home.
+    """Refuse an opening order or leg on an option not active and tradable: the opening rule.
 
-    A close skips it, for Robinhood to decide. An option found by contract always passes, since
-    the contract search keeps only active options. The refusal names the option by the id sent
-    for it, or, found by contract, by the found option's ``id``.
+    A close skips it, for Robinhood to decide. An option found by contract always passes the
+    ``state`` half, since the contract search keeps only active options. The ``tradability`` must
+    be exactly ``"tradable"``, the one word recorded on an option; no other word is matched. The
+    refusal names the option by the id sent for it, or, found by contract, by the found option's
+    ``id``.
 
     Args:
         target: The option, as the order or leg names it.
         found: The option its lookup found.
 
     Raises:
-        IncompleteResponseError: The option has no ``state``.
+        IncompleteResponseError: The option has no ``state``, or no ``tradability``.
         InactiveOptionError: The option's ``state`` isn't ``"active"``.
+        ValueError: The option is active and its ``tradability`` isn't ``"tradable"``.
     """
     subject = target.option_id if isinstance(target, IdTarget) else found.id
     option = found.option
@@ -95,6 +100,14 @@ def check_opening(target: ContractTarget | IdTarget, found: FoundOption) -> None
         raise IncompleteResponseError("state", subject=subject)
     if not is_active(option):
         raise InactiveOptionError(subject, option.state)
+    if option.tradability is None:
+        raise IncompleteResponseError("tradability", subject=subject)
+    if option.tradability != "tradable":
+        msg = (
+            f"option {subject!r} has tradability {option.tradability!r}, not 'tradable'; "
+            "an opening order on it is refused"
+        )
+        raise ValueError(msg)
 
 
 def place_order(  # noqa: PLR0913 -- the account asked for, then one argument per order body field
@@ -192,7 +205,8 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
         The order Robinhood sends back, with ``.raw``.
 
     Raises:
-        ValueError: A price is off the found option's tick; nothing more is sent.
+        ValueError: An opening order's option isn't tradable, or a price is off the found
+            option's tick; nothing more is sent.
         DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
             and marks none or several as the default.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.

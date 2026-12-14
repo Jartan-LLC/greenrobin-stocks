@@ -93,8 +93,11 @@ Account numbers appear only redacted, in a record's URL or an exception message.
 drops a URL's user name and password, query string and fragment, and shows each path segment
 holding a digit as `{id}`, so `https://api.robinhood.com/accounts/5QR00000/?nonzero=true` is
 logged as `https://api.robinhood.com/accounts/{id}/`. Order, challenge and machine IDs hold
-digits too, so they are redacted the same way. A URL that can't be split into its parts is
-logged as `<unparsable URL>`.
+digits too, so they are redacted the same way. The library's own URLs hold four words with a
+digit, `v1`, `v2`, `sp500` and `oauth2`: fixed endpoint names, never identifiers, so a segment
+equal to one of them, letter case included, is shown as it is, and any ID or account number
+beside it is still `{id}`. A URL that can't be split into its parts is logged as
+`<unparsable URL>`.
 
 A request exception's message names the kind of failure, the method, the redacted URL and the
 status. The body Robinhood sent stays on the exception as its `body` attribute, for you to

@@ -34,8 +34,9 @@ def resolve_spread_legs(
     Raises:
         OptionNotFoundError: A leg's lookup raises it; every lookup error passes unchanged
             and stops the later legs' requests.
-        IncompleteResponseError: An opening leg's option has no ``state``.
+        IncompleteResponseError: An opening leg's option has no ``state`` or ``tradability``.
         InactiveOptionError: An opening leg's option, read by id, isn't active.
+        ValueError: An opening leg's option isn't tradable.
     """
     found: list[FoundOption] = []
     for leg in legs:

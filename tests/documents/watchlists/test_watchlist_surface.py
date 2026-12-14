@@ -106,31 +106,15 @@ RAISES = {
     },
 }
 
-# What each Raises entry of a symbol edit says was sent: the safety sentences, exactly.
+# The Raises entries of a symbol edit that say nothing is sent, which the safety rule pins.
 EDIT_SENTENCES: dict[str, list[str]] = {
     "TypeError": ["nothing is sent."],
     "ValueError": ["nothing is sent."],
     "LoginRequiredError": ["nothing is sent."],
-    "UnknownWatchlistError": ["nothing is posted."],
-    "AmbiguousWatchlistError": ["nothing is posted."],
-    "WatchlistKindError": ["nothing is posted."],
-    "UnknownSymbolsError": ["nothing is posted, not even for the symbols it knows."],
-    "IncompleteResponseError": ["nothing is posted."],
-    "UnreadableFieldError": ["nothing is posted.", "that symbol was sent, and no later one is."],
 }
 SAFETY_SENTENCES: dict[str, dict[str, list[str]]] = {
-    "post_symbols_to_watchlist": {
-        **EDIT_SENTENCES,
-        "RequestFailedError": [
-            "no later symbol is sent, and the symbols already added stay added."
-        ],
-    },
-    "delete_symbols_from_watchlist": {
-        **EDIT_SENTENCES,
-        "RequestFailedError": [
-            "no later symbol is sent, and the symbols already removed stay removed."
-        ],
-    },
+    "post_symbols_to_watchlist": EDIT_SENTENCES,
+    "delete_symbols_from_watchlist": EDIT_SENTENCES,
 }
 
 

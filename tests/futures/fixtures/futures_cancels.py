@@ -11,8 +11,8 @@ from typing import Any
 
 from tests.futures.fixtures.futures_payloads import API, ORDER_ID, order
 
-# The request path names a URL with every segment holding a digit redacted, ``v1`` too.
-REDACTED_CANCEL_URL = f"{API}/ceres/{{id}}/orders/{{id}}/cancel/"
+# The request path names a URL with the order id redacted and the endpoint word ``v1`` kept.
+REDACTED_CANCEL_URL = f"{API}/ceres/v1/orders/{{id}}/cancel/"
 
 # A refusal's body: no known answer shows one, so this is a made-up shape.
 REFUSAL: dict[str, Any] = {"detail": "Synthetic: this order can't be cancelled."}

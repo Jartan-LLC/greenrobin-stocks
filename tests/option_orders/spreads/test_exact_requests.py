@@ -4,6 +4,7 @@ The whole request list is asserted by equality, never a prefix; each POST body i
 whole after its ``ref_id`` is checked as a UUID4 and set apart.
 """
 
+import re
 import uuid
 from typing import Any
 
@@ -229,17 +230,20 @@ def test_mixed_legs_send_a_contract_lookup_then_a_by_id_read_and_the_same_body(
     ]
 
 
-# The net price takes no leg tick
+# A net price below 3.00 off the legs' tick
 
 
 @pytest.mark.parametrize("price", ["0.37", "0.370"])
-def test_a_net_price_off_the_legs_tick_is_sent_as_given(client: Client, http: HttpMock, price: str):
+def test_a_net_price_off_the_legs_tick_is_refused_after_the_lookups(
+    client: Client, http: HttpMock, price: str
+):
     answer_spread(http)
 
-    client.order_option_credit_spread("aapl", 2, price, spread=contract_legs())
+    refusal = f"price is {price}, not a multiple of the legs' coarsest tick 0.05 for net prices below 3.00"
+    with pytest.raises(ValueError, match=f"^{re.escape(refusal)}$"):
+        client.order_option_credit_spread("aapl", 2, price, spread=contract_legs())
 
-    sent, _ = set_apart(requests(http))
-    assert sent[-1] == order_post(expected_body(direction="credit", price=price))
+    assert requests(http) == CONTRACT_LOOKUPS
 
 
 def test_no_request_or_leg_is_the_bare_instruments_list_or_holds_none(

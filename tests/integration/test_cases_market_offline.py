@@ -15,7 +15,7 @@ import pytest
 
 from greenrobin_stocks import Client, OptionChain, OptionInstrument, StockInstrument, UnknownSymbol
 from greenrobin_stocks._models.model import build
-from tests.integration.cases import market_data, options
+from tests.integration.cases import given, market_data, options
 from tests.integration.registry import CaseContext, ReadCase
 
 pytestmark = pytest.mark.unit
@@ -200,17 +200,42 @@ def test_tradable_options_refuse_a_chain_without_an_expiration_date(tmp_path: Pa
     assert client.method_calls == []
 
 
-def test_an_absent_field_of_the_source_reaches_the_method(tmp_path: Path) -> None:
+def test_an_absent_field_of_the_source_is_refused_before_the_method(tmp_path: Path) -> None:
     # GIVEN a first option with only its id, so its contract fields are absent
     client = _stand_in()
     bare = build(OptionInstrument, {"id": _OPTION_ID})
     case = next(c for c in options.CASES if c.method == "get_option_historicals")
 
-    # WHEN the case is called
-    case.call(_context(client, [bare], tmp_path))
+    # WHEN / THEN the case raises TypeError and sends nothing
+    with pytest.raises(TypeError, match="the source"):
+        case.call(_context(client, [bare], tmp_path))
+    assert client.method_calls == []
 
-    # THEN the absent fields are passed as None, for the method's own check to refuse
-    assert client.method_calls[0][1] == (None, None, None, None)
+
+def test_profitability_refuses_an_option_without_an_expiration_date(tmp_path: Path) -> None:
+    # GIVEN a first option lacking only its expiration date, which as None would drop the
+    # method's expiration filter and widen the read to every expiration
+    client = _stand_in()
+    option = build(
+        OptionInstrument,
+        {"id": _OPTION_ID, "chain_symbol": "XYZQ", "strike_price": "12.5000", "type": "put"},
+    )
+    case = next(c for c in options.CASES if c.method == "find_options_by_specific_profitability")
+
+    # WHEN / THEN the case raises TypeError and sends nothing
+    with pytest.raises(TypeError, match="the source"):
+        case.call(_context(client, [option], tmp_path))
+    assert client.method_calls == []
+
+
+def test_given_refuses_none() -> None:
+    with pytest.raises(TypeError, match="the source"):
+        given(None)
+
+
+@pytest.mark.parametrize("value", [0, "", Decimal("12.5000"), "XYZQ", [None]], ids=repr)
+def test_given_returns_any_other_value_as_the_same_object(value: object) -> None:
+    assert given(value) is value
 
 
 @pytest.mark.parametrize("module", _MODULES, ids=lambda m: m.__name__)

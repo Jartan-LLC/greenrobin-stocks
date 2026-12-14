@@ -9,7 +9,6 @@ event loop.
 """
 
 import csv
-import datetime
 import errno
 import io
 import os
@@ -17,26 +16,14 @@ import stat
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import cast
+from time import localtime
 
 from greenrobin_stocks._core.files import replace_whole
-from greenrobin_stocks._documents._paths import check_file_end, check_inside, path_text
+from greenrobin_stocks._documents._paths import check_file_end, check_inside
 
 # 3.4.16's month names under the default C locale; strftime's %b follows the process's locale.
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _EXISTING_FILE = os.O_WRONLY | (os.O_BINARY if sys.platform == "win32" else 0)
-
-
-def check_file_name(value: object) -> str | os.PathLike[str] | None:
-    """Return ``value`` when it is ``None``, a ``str`` or an ``os.PathLike`` of one.
-
-    Raises:
-        TypeError: It is anything else, an ``os.PathLike`` of ``bytes`` included.
-    """
-    if value is not None and path_text(value) is None:
-        msg = f"file_name must be a str, an os.PathLike of str or None, not {type(value).__name__}"
-        raise TypeError(msg)
-    return cast("str | os.PathLike[str] | None", value)
 
 
 def csv_name(kind: str, file_name: str | os.PathLike[str] | None, now: float) -> Path:
@@ -54,8 +41,8 @@ def csv_name(kind: str, file_name: str | os.PathLike[str] | None, now: float) ->
             one ending in ``.csv`` alone, which would be named ``.csv.csv``.
     """
     if file_name is None or file_name == "":
-        local = datetime.datetime.fromtimestamp(now, tz=datetime.UTC).astimezone()
-        date = f"{_MONTHS[local.month - 1]}-{local.day:02d}-{local.year}"
+        local = localtime(now)
+        date = f"{_MONTHS[local.tm_mon - 1]}-{local.tm_mday:02d}-{local.tm_year}"
         return Path(f"{kind}_orders_{date}.csv")
     check_file_end("file_name", os.fspath(file_name), ".csv")
     name = Path(file_name)

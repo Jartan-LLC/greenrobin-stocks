@@ -8,8 +8,8 @@ request path, which raises every failure. None catches, logs or remembers anythi
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._documents._paths import check_text
 from greenrobin_stocks._documents._watchlists.lists import resolve_list_id
-from greenrobin_stocks._documents._watchlists.models import Watchlist
-from greenrobin_stocks._models.base import Model, build, id_field
+from greenrobin_stocks._documents._watchlists.models import Watchlist, WatchlistOwner
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,
@@ -27,21 +27,6 @@ def list_url(list_id: str) -> str:
     'https://api.robinhood.com/midlands/lists/1157a000-0000-4000-8000-000000000001/'
     """
     return f"{MANAGED_LISTS_URL}{list_id}/"
-
-
-class WatchlistOwner(Model):
-    """The user's profile, read only for its id, which is sent as a new list's owner.
-
-    Not exported.
-
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
-    listed here stay reachable through ``.raw``.
-
-    Attributes:
-        id: The user's id.
-    """
-
-    id: str | None = id_field()
 
 
 def read_owner_id(state: ClientState) -> Routine[str]:

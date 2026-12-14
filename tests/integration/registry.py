@@ -9,19 +9,15 @@ Error messages name methods and modules only, never a value.
 """
 
 import importlib
-import pkgutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from types import ModuleType
-from typing import TypeVar, cast
 
 from greenrobin_stocks import Client
+from tests.integration.plugins import declared, package_modules
 
 CASES_PACKAGE = "tests.integration.cases"
-
-_T = TypeVar("_T")
 
 
 class Kind(Enum):
@@ -150,20 +146,10 @@ def collect(package: str = CASES_PACKAGE) -> Registry:
     """
     cases: list[ReadCase] = []
     never_call: list[NeverCall] = []
-    root = importlib.import_module(package)
-    for name in sorted(info.name for info in pkgutil.iter_modules(root.__path__)):
-        module = importlib.import_module(f"{package}.{name}")
-        cases.extend(_declared(module, "CASES", ReadCase))
-        never_call.extend(_declared(module, "NEVER_CALL", NeverCall))
+    for module in package_modules(importlib.import_module(package)):
+        cases.extend(declared(module, "CASES", ReadCase, RegistryError))
+        never_call.extend(declared(module, "NEVER_CALL", NeverCall, RegistryError))
     return Registry(tuple(cases), tuple(never_call))
-
-
-def _declared(module: ModuleType, name: str, kind: type[_T]) -> tuple[_T, ...]:
-    value: object = getattr(module, name, None)
-    items = cast("tuple[object, ...]", value) if isinstance(value, tuple) else None
-    if items is None or not all(isinstance(item, kind) for item in items):
-        raise RegistryError(f"{module.__name__} declares no {name} tuple of {kind.__name__}")
-    return cast("tuple[_T, ...]", items)
 
 
 def uncovered(client_cls: type[object], registry: Registry) -> list[str]:

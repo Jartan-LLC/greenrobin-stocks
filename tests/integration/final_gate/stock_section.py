@@ -5,9 +5,13 @@ increment the library accepts, and placed through the order desk, which takes it
 rests it and cancels it. A sell takes the first held position whose instrument is tradable and
 whose quote has a bid and an ask. A round trip buys at the market and sells back what filled,
 and runs only while the account's day trades leave room for it.
+
+Each step's price and cost come from one pricing half, which its runner calls where it prices
+the step, after its session check and before its cash check and its send, and its planner calls
+for the confirmation screen (:meth:`StockSection.planners`).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from decimal import Decimal
 from typing import Final, NamedTuple
 
@@ -19,6 +23,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
 )
 from tests.integration.final_gate.attempt import attempt
+from tests.integration.final_gate.confirmation import Figures, Plan, Unplanned, plan_of
 from tests.integration.final_gate.orders import (
     OnRefusal,
     OrderDesk,
@@ -64,6 +69,16 @@ NO_POSITION: Final = "no held position fits"
 NO_LOT: Final = "no open lot (the chosen-lot sell of #73 stays proven offline)"
 _ONE: Final = Decimal(1)
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
+_SIDES: Final[Mapping[Step, PriceSide]] = {
+    LIMIT_BUY: PriceSide.BELOW,
+    LIMIT_BUY_TRAILING_ZEROS: PriceSide.BELOW,
+    LIMIT_SELL: PriceSide.ABOVE,
+    STOP_LOSS_SELL: PriceSide.BELOW,
+    STOP_LIMIT_BUY: PriceSide.ABOVE,
+    EXTENDED_HOURS_LIMIT_BUY: PriceSide.BELOW,
+    TAX_LOT_SELL: PriceSide.ABOVE,
+}
+"""The side of the quote each priced step's price is set far from, for its runner and planner."""
 
 
 class HeldStock(NamedTuple):
@@ -72,6 +87,21 @@ class HeldStock(NamedTuple):
     symbol: str
     quote: Quote
     tick: Decimal | None
+
+
+class Sale(NamedTuple):
+    """What a sell step sends: the held stock's symbol and the price set far from its quote."""
+
+    symbol: str
+    price: Decimal
+
+
+class LotSale(NamedTuple):
+    """What the tax-lot sell sends: the held stock's symbol, its open lot and the price."""
+
+    symbol: str
+    lot: TaxLot
+    price: Decimal
 
 
 class StockSection:
@@ -121,6 +151,49 @@ class StockSection:
             FRACTIONAL_ROUND_TRIP: self._fractional_round_trip,
         }
 
+    def planners(self) -> dict[Step, Callable[[Step], Plan]]:
+        """Each step's planner, for the confirmation screen.
+
+        A planner calls the pricing half its step's runner calls, on reads made now, and leaves
+        the checks of the run's state (the session, the settled cash) to the step.
+        """
+        return {
+            LIMIT_BUY: self._plan_buy,
+            LIMIT_BUY_TRAILING_ZEROS: self._plan_buy,
+            LIMIT_SELL: self._plan_sell,
+            STOP_LOSS_SELL: self._plan_sell,
+            STOP_LIMIT_BUY: self._plan_buy,
+            TRAILING_STOP_SELL: self._plan_trailing_stop_sell,
+            EXTENDED_HOURS_LIMIT_BUY: self._plan_buy,
+            TAX_LOT_SELL: self._plan_tax_lot_sell,
+            PENNY_ROUND_TRIP: self._plan_round_trip,
+            FRACTIONAL_ROUND_TRIP: self._plan_round_trip,
+        }
+
+    def _plan_buy(self, step: Step) -> Plan:
+        return plan_of(step, lambda: self._buy_figures(step))
+
+    def _plan_sell(self, step: Step) -> Plan:
+        return plan_of(step, lambda: (self._sell_figures(step).price, None))
+
+    def _plan_trailing_stop_sell(self, step: Step) -> Plan:
+        def figures() -> Figures:
+            # The order carries no price, its trail following the market from the send; the
+            # held share it sells is read as its runner reads it.
+            self._held_stock()
+            return None, None
+
+        return plan_of(step, figures)
+
+    def _plan_tax_lot_sell(self, step: Step) -> Plan:
+        return plan_of(step, lambda: (self._lot_figures(step).price, None))
+
+    def _plan_round_trip(self, step: Step) -> Plan:
+        if self._held_back(step):
+            return Unplanned(step, HELD.words)
+        cost = self._penny_cost if step is PENNY_ROUND_TRIP else self._fractional_cost
+        return plan_of(step, lambda: (None, cost()))
+
     def _limit_buy(self, step: Step) -> Outcome:
         return self._far_limit_buy(step, lambda price: price)
 
@@ -135,8 +208,7 @@ class StockSection:
         on_refusal: OnRefusal = OnRefusal.STOPS,
     ) -> Outcome:
         symbol = self._stock
-        price = self._far_stock_price(PriceSide.BELOW, symbol)
-        most = most_limit(price, _ONE)
+        price, most = self._buy_figures(step)
         self._desk.check_cash(most)
         sent = written(price)
         return self._desk.rest_order(
@@ -148,8 +220,7 @@ class StockSection:
         )
 
     def _limit_sell(self, step: Step) -> Outcome:
-        symbol, quote, tick = self._held_stock()
-        price = self._far_price(PriceSide.ABOVE, quote, tick)
+        symbol, price = self._sell_figures(step)
         return self._desk.rest_order(
             step,
             None,
@@ -158,8 +229,7 @@ class StockSection:
         )
 
     def _stop_loss_sell(self, step: Step) -> Outcome:
-        symbol, quote, tick = self._held_stock()
-        price = self._far_price(PriceSide.BELOW, quote, tick)
+        symbol, price = self._sell_figures(step)
         return self._desk.rest_order(
             step,
             None,
@@ -171,8 +241,7 @@ class StockSection:
 
     def _stop_limit_buy(self, step: Step) -> Outcome:
         symbol = self._stock
-        price = self._far_stock_price(PriceSide.ABOVE, symbol)
-        most = most_limit(price, _ONE)
+        price, most = self._buy_figures(step)
         self._desk.check_cash(most)
         return self._desk.rest_order(
             step,
@@ -197,8 +266,7 @@ class StockSection:
     def _extended_hours_buy(self, step: Step) -> Outcome:
         symbol = self._stock
         self._desk.check_session(step)
-        price = self._far_stock_price(PriceSide.BELOW, symbol)
-        most = most_limit(price, _ONE)
+        price, most = self._buy_figures(step)
         self._desk.check_cash(most)
         return self._desk.rest_order(
             step,
@@ -210,9 +278,8 @@ class StockSection:
         )
 
     def _tax_lot_sell(self, step: Step) -> Outcome:
-        symbol, lot, quote, tick = self._open_lot()
+        symbol, lot, price = self._lot_figures(step)
         chosen = [{"open_lot_id": lot.open_lot_id, "quantity": lot.quantity_available}]
-        price = self._far_price(PriceSide.ABOVE, quote, tick)
         return self._desk.rest_order(
             step,
             None,
@@ -221,6 +288,21 @@ class StockSection:
             ),
             self._stock_orders,
         )
+
+    def _buy_figures(self, step: Step) -> tuple[Decimal, Decimal]:
+        """A resting buy's pricing half: its price far from the stock's quote, and its cost."""
+        price = self._far_stock_price(_SIDES[step], self._stock)
+        return price, most_limit(price, _ONE)
+
+    def _sell_figures(self, step: Step) -> Sale:
+        """A resting sell's pricing half: the held stock it sells and its price."""
+        symbol, quote, tick = self._held_stock()
+        return Sale(symbol, self._far_price(_SIDES[step], quote, tick))
+
+    def _lot_figures(self, step: Step) -> LotSale:
+        """The tax-lot sell's pricing half: the held stock, its open lot and its price."""
+        symbol, lot, quote, tick = self._open_lot()
+        return LotSale(symbol, lot, self._far_price(_SIDES[step], quote, tick))
 
     def _open_lot(self) -> tuple[str, TaxLot, Quote, Decimal | None]:
         for held in fitting_positions(self._positions()):
@@ -246,10 +328,7 @@ class StockSection:
             return HELD
         symbol = self._stock
         self._desk.check_session(step)
-        quote, tick = self._stock_quote(symbol)
-        if quote.ask is None:
-            raise Skip(NO_QUOTE)
-        most = most_market_buy(quote.ask, _ONE, tick)
+        most = self._penny_cost()
         self._desk.check_cash(most)
         return self._desk.round_trip(
             step,
@@ -266,10 +345,7 @@ class StockSection:
             return HELD
         symbol = self._fractional
         self._desk.check_session(step)
-        quote, _ = self._stock_quote(symbol)
-        if quote.ask is None:
-            raise Skip(NO_QUOTE)
-        most = most_by_dollar(_ONE, STOCK_QUANTITY_STEP, quote.ask)
+        most = self._fractional_cost()
         self._desk.check_cash(most)
         return self._desk.round_trip(
             step,
@@ -282,6 +358,20 @@ class StockSection:
             ),
             self._client.get_stock_order_info,
         )
+
+    def _penny_cost(self) -> Decimal:
+        """The penny round trip's pricing half: the most its market buy may cost."""
+        quote, tick = self._stock_quote(self._stock)
+        if quote.ask is None:
+            raise Skip(NO_QUOTE)
+        return most_market_buy(quote.ask, _ONE, tick)
+
+    def _fractional_cost(self) -> Decimal:
+        """The fractional round trip's pricing half: the most its dollar buy may cost."""
+        quote, _ = self._stock_quote(self._fractional)
+        if quote.ask is None:
+            raise Skip(NO_QUOTE)
+        return most_by_dollar(_ONE, STOCK_QUANTITY_STEP, quote.ask)
 
     def _stock_quote(self, symbol: str) -> tuple[Quote, Decimal | None]:
         found = self._desk.skip_unless_read(

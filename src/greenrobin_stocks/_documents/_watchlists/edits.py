@@ -50,10 +50,15 @@ def edit_symbols(
     if is_option_watchlist(match):
         raise WatchlistKindError(list_name, options=True)
     refs = yield from instrument_refs_for_symbols(state, symbols)
-    unknown = [ref.symbol for ref in refs if isinstance(ref, UnknownSymbol)]
+    unknown: list[str] = []
+    known: list[InstrumentRef] = []
+    for ref in refs:
+        if isinstance(ref, UnknownSymbol):
+            unknown.append(ref.symbol)
+        else:
+            known.append(ref)
     if unknown:
         raise UnknownSymbolsError(unknown)
-    known = [ref for ref in refs if isinstance(ref, InstrumentRef)]
     edits: list[WatchlistEdit | None] = []
     for ref in known:
         body: JSONValue = {

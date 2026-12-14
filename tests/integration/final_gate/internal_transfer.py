@@ -42,16 +42,13 @@ from tests.integration.final_gate.output import (
     skipped,
 )
 from tests.integration.final_gate.sending import NotSent
+from tests.integration.final_gate.step_end import GoesOn, NeedsFullLogin, StepEnd, Stops
 from tests.integration.final_gate.steps import POLL_SECONDS, Step
 from tests.integration.final_gate.transfer_result import (
     CHECK_HISTORY,
     TRANSFER_NOT_SENT,
     FailedSend,
-    GoesOn,
-    NeedsFullLogin,
-    Stops,
     TransferContext,
-    Transferred,
     TransferSkip,
     failed_send,
     send_transfer,
@@ -150,7 +147,7 @@ def second_account(accounts: Sequence[Account], gate_number: str) -> SecondAccou
 
 def run_internal_transfer(
     step: Step, context: TransferContext, *, to: SecondAccount | TransferSkip
-) -> Transferred:
+) -> StepEnd:
     """Run the internal transfer step: $1 to the second account, then its record read back.
 
     Args:
@@ -169,10 +166,10 @@ def run_internal_transfer(
     """
     client, account = context.client, context.account
     if isinstance(to, TransferSkip):
-        return Transferred(skipped(to.reason))
+        return StepEnd(skipped(to.reason))
     short = context.cash_short(AMOUNT)
     if short is not None:
-        return Transferred(skipped(short))
+        return StepEnd(skipped(short))
     made = send_transfer(
         context,
         account.screen(step.name, notes=(f"to: {to.described}",)),
@@ -184,7 +181,7 @@ def run_internal_transfer(
     if isinstance(made, NotSent):
         if made.error is not None:
             return _failed(made.error, made.window, account)
-        return Transferred(DECLINED_AFTER_PRE_CREATE if window_approved(made.window) else DECLINED)
+        return StepEnd(DECLINED_AFTER_PRE_CREATE if window_approved(made.window) else DECLINED)
     try:
         return _read_back(
             client,
@@ -194,7 +191,7 @@ def run_internal_transfer(
             clock=context.clock,
         )
     except FullLoginRequiredError as exc:
-        return Transferred(_unproven(_not_read_back(exc)), then=NeedsFullLogin(exc))
+        return StepEnd(_unproven(_not_read_back(exc)), then=NeedsFullLogin(exc))
 
 
 def failed_transfer(exc: Exception, window: Armed | None) -> FailedSend:
@@ -222,25 +219,25 @@ def failed_transfer(exc: Exception, window: Armed | None) -> FailedSend:
     )
 
 
-def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> Transferred:
+def _failed(exc: Exception, window: Armed | None, account: GateAccount) -> StepEnd:
     """How the step ended when the transfer call raised ``exc`` in or after ``window``."""
     named = error_with_body_keys(exc)
     match failed_transfer(exc, window):
         case FailedSend.REFUSED:
             outcome = Outcome(f"rejected, {named}", Ran.UNANSWERED)
-            return Transferred(outcome, reason_line(exc, account))
+            return StepEnd(outcome, reason_line(exc, account))
         case FailedSend.NOT_SENT:
-            return Transferred(skipped(f"{TRANSFER_NOT_SENT}, {named}"))
+            return StepEnd(skipped(f"{TRANSFER_NOT_SENT}, {named}"))
         case FailedSend.NOT_SENT_AFTER_EARLIER:
             # pre_create went out and leaves no record; the request that moves the money didn't.
-            return Transferred(Outcome(f"{NOT_SENT_AFTER_PRE_CREATE}, {named}", Ran.SKIPPED))
+            return StepEnd(Outcome(f"{NOT_SENT_AFTER_PRE_CREATE}, {named}", Ran.SKIPPED))
         case FailedSend.POSSIBLY_SENT:
-            return Transferred(Outcome(f"unconfirmed, {named}; {CHECK_HISTORY}", Ran.UNCONFIRMED))
+            return StepEnd(Outcome(f"unconfirmed, {named}; {CHECK_HISTORY}", Ran.UNCONFIRMED))
 
 
 def _read_back(
     client: Client, transfer_id: str, *, sender: str, receiver: str, clock: Clock
-) -> Transferred:
+) -> StepEnd:
     """Read the transfer's record back by its id, again while it is ``pending``.
 
     Each read is checked in this order, the first that holds deciding: a history not read
@@ -256,29 +253,27 @@ def _read_back(
     deadline = clock.now() + READ_BACK_SECONDS
     while True:
         records = attempt(client.get_unified_transfers, _history_not_read)
-        if isinstance(records, Transferred):
+        if isinstance(records, StepEnd):
             return records
         record = _with_id(records, transfer_id)
         if record is None:
-            return Transferred(
-                _unproven(f"sent, no record; {CHECK_HISTORY}"), then=GoesOn.FAILS_RUN
-            )
+            return StepEnd(_unproven(f"sent, no record; {CHECK_HISTORY}"), then=GoesOn.FAILS_RUN)
         mismatch = _mismatch(record, sender=sender, receiver=receiver)
         if mismatch is not None:
             return mismatch
         if record.state != PENDING or clock.now() >= deadline:
             words = f"sent, read back, state {record.state or 'none'}"
             if record.state == COMPLETED:
-                return Transferred(Outcome(words))
-            return Transferred(_unproven(f"{words}; {CHECK_HISTORY}"))
+                return StepEnd(Outcome(words))
+            return StepEnd(_unproven(f"{words}; {CHECK_HISTORY}"))
         clock.sleep(POLL_SECONDS)
 
 
-def _history_not_read(exc: Exception) -> Transferred:
+def _history_not_read(exc: Exception) -> StepEnd:
     """How the step ends when the history read after the transfer raised ``exc``."""
     unreadable = isinstance(exc, UnreadableFieldError)
     then = Stops(HISTORY_UNREADABLE) if unreadable else GoesOn.FAILS_RUN
-    return Transferred(_unproven(_not_read_back(exc)), then=then)
+    return StepEnd(_unproven(_not_read_back(exc)), then=then)
 
 
 def _unproven(words: str) -> Outcome:
@@ -291,17 +286,17 @@ def _not_read_back(exc: Exception) -> str:
     return f"sent, not read back, {error_with_body_keys(exc)}; {CHECK_HISTORY}"
 
 
-def _mismatch(record: UnifiedTransfer, *, sender: str, receiver: str) -> Transferred | None:
+def _mismatch(record: UnifiedTransfer, *, sender: str, receiver: str) -> StepEnd | None:
     """How the step ends on a record that doesn't show the $1 sent; ``None`` when it does."""
     if record.originating_account_id != sender or record.receiving_account_id != receiver:
-        return Transferred(
+        return StepEnd(
             _unproven(f"sent, accounts differ; {CHECK_HISTORY}"), then=Stops(NOT_GATE_TO_SECOND)
         )
     # The record's currency isn't checked: no read has recorded the value an internal
     # transfer's record carries there, and a wrong guess would stop a live run after the money
     # moved.
     if record.amount != AMOUNT:
-        return Transferred(
+        return StepEnd(
             _unproven(f"sent, amount differs; {CHECK_HISTORY}"), then=Stops(NOT_ONE_DOLLAR)
         )
     return None

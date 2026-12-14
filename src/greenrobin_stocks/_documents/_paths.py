@@ -30,14 +30,20 @@ def check_text(parameter: str, value: object) -> str:
 
 
 def check_optional_text(parameter: str, value: object) -> str | None:
-    """Return ``value`` when it is a ``str`` or ``None``.
+    """Return ``value`` when it is ``None`` or a non-empty ``str``; it isn't trimmed.
 
     Raises:
-        TypeError: ``value`` is neither.
+        TypeError: ``value`` is neither ``None`` nor a ``str``.
+        ValueError: ``value`` is empty.
     """
-    if value is not None and not isinstance(value, str):
+    if value is None:
+        return None
+    if not isinstance(value, str):
         msg = f"{parameter} must be a str or None, not {type(value).__name__}"
         raise TypeError(msg)
+    if not value:
+        msg = f"{parameter} must not be empty"
+        raise ValueError(msg)
     return value
 
 
@@ -67,6 +73,18 @@ def check_directory(parameter: str, value: object) -> str | os.PathLike[str]:
         msg = f"{parameter} must not be empty"
         raise ValueError(msg)
     return cast("str | os.PathLike[str]", value)
+
+
+def check_file_name(value: object) -> str | os.PathLike[str] | None:
+    """Return ``value`` when it is ``None``, a ``str`` or an ``os.PathLike`` of one.
+
+    Raises:
+        TypeError: It is anything else, an ``os.PathLike`` of ``bytes`` included.
+    """
+    if value is not None and path_text(value) is None:
+        msg = f"file_name must be a str, an os.PathLike of str or None, not {type(value).__name__}"
+        raise TypeError(msg)
+    return cast("str | os.PathLike[str] | None", value)
 
 
 def is_inside(name: PurePath) -> bool:

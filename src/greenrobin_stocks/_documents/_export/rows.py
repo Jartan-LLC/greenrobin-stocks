@@ -55,13 +55,13 @@ CRYPTO_COLUMNS = ("symbol", "date", "order_type", "side", "fees", "quantity", "a
 MISSING_CRYPTO_FEES = "0.0"
 
 
-def cell(value: object) -> str:
+def _cell(value: object) -> str:
     """Return the text ``csv.writer`` writes for ``value``: ``""`` for ``None``."""
     return "" if value is None else str(value)
 
 
 def _cells(raw: Mapping[str, Any], *keys: str) -> list[str]:
-    return [cell(raw.get(key)) for key in keys]
+    return [_cell(raw.get(key)) for key in keys]
 
 
 # How the stock export writes an order: one row, or one per fill.
@@ -121,7 +121,7 @@ def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:
         ]
     return [
         [
-            cell(execution.raw.get("timestamp")),
+            _cell(execution.raw.get("timestamp")),
             *_cells(raw, "type", "side", "fees"),
             *_cells(execution.raw, "quantity", "price"),
         ]
@@ -137,7 +137,7 @@ def option_rows(order: OptionOrder) -> list[list[str]]:
     raw = order.raw
     return [
         [
-            cell(raw.get("chain_symbol")),
+            _cell(raw.get("chain_symbol")),
             *_cells(leg.raw, "expiration_date", "strike_price", "option_type", "side"),
             *_cells(
                 raw,
@@ -158,7 +158,7 @@ def option_rows(order: OptionOrder) -> list[list[str]]:
 def crypto_row(order: CryptoOrder, symbol: str) -> list[str]:
     """Return a written crypto order's row; its fees are ``0.0`` when the payload has no fees key."""
     raw = order.raw
-    fees = cell(raw["fees"]) if "fees" in raw else MISSING_CRYPTO_FEES
+    fees = _cell(raw["fees"]) if "fees" in raw else MISSING_CRYPTO_FEES
     return [
         symbol,
         *_cells(raw, "last_transaction_at", "type", "side"),

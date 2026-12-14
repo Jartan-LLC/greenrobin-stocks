@@ -37,6 +37,7 @@ from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
 from tests.harness import FakeClock, build_client
 from tests.integration.final_gate.command import launch
+from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED, PLANNED_PREFIX
 from tests.integration.final_gate.crypto_trading_api import restamp_signed
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE
@@ -83,6 +84,17 @@ LIMIT_PRICE = "30000.01"
 STOP_PRICE = "90150.03"
 """One and a half times the ask, ceiled to the pair's quote increment."""
 SMALLEST = "0.00001"
+LIMIT_MOST = "0.3000001"
+"""The limit price times the smallest order."""
+STOP_MOST = "0.9015003"
+"""The stop price times the smallest order, which the buying power must cover."""
+PLANNED = [
+    f"planned {LIMIT}: price {LIMIT_PRICE}, cash need {LIMIT_MOST}",
+    f"planned {DUPLICATE}: price {LIMIT_PRICE}, cash need {LIMIT_MOST}",
+    *(f"planned {stop}: price {STOP_PRICE}, cash need {STOP_MOST}" for stop in STOPS),
+    f"planned {RAW}: price {LIMIT_PRICE}, cash need {LIMIT_MOST}",
+]
+"""The section's planned lines, in table order: the duplicate resends the limit buy's order."""
 CANCELLED_REPLY = "cancelled, reply application/json, status 200; read back canceled"
 RESTED = "rested, cancel confirmed, reply application/json, status 200; time in force answered: {}"
 REFUSED = "rejected, CryptoApiOrderRefusedError, status 400"
@@ -124,7 +136,7 @@ class OfficialApi:
     (the order with an id that isn't a UUID), ``"other client id"`` and ``"no client id"`` (the
     order naming another client order id, or none) or ``"html"`` (a 201 in HTML).
     ``account_number`` is the official API account's number, which v2's reads and placement
-    must name.
+    must name. ``cookie`` is set on every reply, or on the first ``cookie_replies`` only.
     """
 
     http: HttpMock
@@ -139,6 +151,7 @@ class OfficialApi:
         default_factory=dict[str, FinalGateRefusal]
     )
     cookie: str | None = None
+    cookie_replies: int | None = None
     buying_power: str = "100.00"
     placed_state: str = "open"
     placed_states: list[str] = field(default_factory=list[str])
@@ -155,6 +168,7 @@ class OfficialApi:
     """Orders of the owner's the run didn't place, listed before the run's own."""
     orders: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
     _handle: Any = None
+    _replied: int = 0
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> "OfficialApi":
         """Answer the suite mock's requests through the stand-in; call before the setup."""
@@ -176,7 +190,9 @@ class OfficialApi:
     def _reply(
         self, request: httpx2.Request, content_type: str | None = None, **reply: Any
     ) -> None:
-        headers = {"Set-Cookie": self.cookie} if self.cookie else {}
+        self._replied += 1
+        cookied = self.cookie_replies is None or self._replied <= self.cookie_replies
+        headers = {"Set-Cookie": self.cookie} if self.cookie and cookied else {}
         if content_type is not None:
             headers["Content-Type"] = content_type
         self.http.add(request.method, str(request.url), headers=headers, **reply)
@@ -1979,3 +1995,72 @@ def test_a_raw_v2_limit_buy_whose_account_read_holds_no_number_skips_unsent(
     assert ran.outcome(RAW) == "skipped, crypto API account number not read"
     assert ran.raw_posted() == []
     assert not any(block[0] == f"step: {RAW}" for block in ran.screens)
+
+
+# The planned figures on the confirmation screen.
+
+
+def planned(ran: FinalGateRun) -> list[str]:
+    return [line for line in ran.confirmation if line.startswith(PLANNED_PREFIX)]
+
+
+def test_the_screen_plans_each_order_with_the_figures_its_own_screen_then_takes(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    ran = run_section()
+
+    assert planned(ran) == PLANNED
+    assert ran.posted()[0]["limit_order_config"]["limit_price"] == LIMIT_PRICE
+    assert ran.outcome(LIMIT) == "resting, time in force answered: gtc"
+    assert ran.code == 0
+    assert_nothing_secret_printed(ran, api)
+
+
+def test_without_a_key_file_each_order_plans_as_its_skip_reason(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    ran = run_section(keys=False)
+
+    assert planned(ran) == [f"planned {step}: no key file" for step in WRITES]
+    assert ran.official() == []
+
+
+def test_a_run_declined_at_the_screen_plans_the_orders_and_sends_nothing(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+    api: OfficialApi,
+) -> None:
+    write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL, confirm="no")
+    arguments = dataclasses.replace(scenario.arguments, selection=selecting(API_SECTION, "--only"))
+
+    code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    ran = Ran(setup, code, http)
+    assert planned(ran) == PLANNED
+    assert ran.official()
+    assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
+    assert non_gets(http) == []
+
+
+def test_a_cookie_the_official_api_sets_only_on_a_planned_read_is_named_by_the_cookie_check(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    # GIVEN a cookie on the first official reply only, which answers the limit buy's plan
+    api.cookie = f"rh_trading={COOKIE_VALUE}; Path=/"
+    api.cookie_replies = 1
+
+    ran = run_section()
+
+    assert planned(ran)[0] == PLANNED[0]
+    assert (
+        ran.outcome(COOKIES)
+        == "set: trading.robinhood.com rh_trading; reaches api.robinhood.com: no"
+    )
+    assert_nothing_secret_printed(ran, api)
