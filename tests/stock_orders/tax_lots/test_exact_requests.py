@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client
-from greenrobin_stocks._stock_orders._placement import bodies
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.stock_orders.tax_lots.support import (
@@ -32,14 +31,10 @@ from tests.stock_orders.tax_lots.support import (
 
 pytestmark = pytest.mark.unit
 
-REF_ID = "synthetic-ref-id-0073"
-# Stands for the bid_ask_timestamp the run's fake clock gives.
+# Stand for the ref_id the POST carried, a new one per order, and the bid_ask_timestamp the
+# run's fake clock gives.
+REF_ID = "<the POST's ref_id>"
 STAMP = "<the run's clock>"
-
-
-@pytest.fixture(autouse=True)
-def fixed_ref_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(bodies, "new_ref_id", lambda: REF_ID)
 
 
 Branch = tuple[str, dict[str, Any], dict[str, Any]]
@@ -126,9 +121,12 @@ LIMIT_BRANCHES = [
 ]
 
 
-def with_timestamp(body: dict[str, Any], run: HarnessRun) -> dict[str, Any]:
-    stamp = expected_timestamp(run.clock)
-    return {field: stamp if value == STAMP else value for field, value in body.items()}
+def as_sent(body: dict[str, Any], run: HarnessRun, ref_id: object) -> dict[str, Any]:
+    stand_ins = {STAMP: expected_timestamp(run.clock), REF_ID: ref_id}
+    return {
+        field: stand_ins[value] if isinstance(value, str) and value in stand_ins else value
+        for field, value in body.items()
+    }
 
 
 def test_the_matrix_has_the_four_branches():
@@ -150,7 +148,8 @@ def test_each_branch_sends_the_reads_then_one_post_with_exactly_this_body(
     client.order_sell_tax_lot(SYMBOL, **arguments)
 
     assert requests(http) == SALE_REQUESTS
-    assert posted(http) == with_timestamp(body, harness_run)
+    sent = posted(http)
+    assert sent == as_sent(body, harness_run, sent["ref_id"])
 
 
 @pytest.mark.parametrize("arguments", LIMIT_BRANCHES)

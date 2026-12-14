@@ -29,6 +29,7 @@ from greenrobin_stocks._stock_orders._placement.increments import (
     shape_price,
     trailing_buy_limit,
     trailing_stop,
+    usable_tick,
 )
 
 pytestmark = pytest.mark.unit
@@ -94,6 +95,23 @@ def test_on_band(text: str, expected: bool) -> None:
 )
 def test_on_tick_is_an_exact_remainder(value: str, tick: str, expected: bool) -> None:
     assert on_tick(Decimal(value), Decimal(tick)) is expected
+
+
+@pytest.mark.parametrize(
+    ("tick", "expected"),
+    [
+        ("0.01", True),
+        ("0.0001", True),
+        ("0", False),
+        ("-0", False),
+        ("-0.05", False),
+        ("NaN", False),
+        ("Infinity", False),
+        ("-Infinity", False),
+    ],
+)
+def test_usable_tick_is_finite_and_greater_than_zero(tick: str, expected: bool) -> None:
+    assert usable_tick(Decimal(tick)) is expected
 
 
 @pytest.mark.parametrize("tick", ["0", "-0.05", "NaN"])

@@ -150,7 +150,14 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
         """
         return self._run(
-            option_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
+            option_for_contract(
+                self._state,
+                symbol,
+                expiration_date,
+                strike_price,
+                option_type,
+                method="get_option_instrument_data",
+            )
         ).option
 
     def get_option_instrument_data_by_id(self, option_id: str) -> OptionInstrument:
@@ -313,7 +320,14 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
         """
         found = await self._run(
-            option_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
+            option_for_contract(
+                self._state,
+                symbol,
+                expiration_date,
+                strike_price,
+                option_type,
+                method="get_option_instrument_data",
+            )
         )
         return found.option
 

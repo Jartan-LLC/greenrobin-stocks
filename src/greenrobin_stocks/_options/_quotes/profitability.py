@@ -52,6 +52,7 @@ _PROFIT_DEFAULTS: dict[str, object] = {
     "profit_floor": 0,
     "profit_ceiling": 1,
 }
+_METHOD = "find_options_by_specific_profitability"
 _KEYWORDS = ("expiration_date", "strike_price", "option_type", *_PROFIT_DEFAULTS)
 _CHANCES: dict[str, Callable[[OptionQuote], Decimal | None]] = {
     "chance_of_profit_short": lambda quote: quote.chance_of_profit_short,
@@ -135,16 +136,14 @@ def options_by_profitability(
     """
     unknown = [name for name in keywords if name not in _KEYWORDS]
     if unknown:
-        msg = (
-            "find_options_by_specific_profitability() got an unexpected keyword argument "
-            f"{unknown[0]!r}"
-        )
+        msg = f"{_METHOD}() got an unexpected keyword argument {unknown[0]!r}"
         raise TypeError(msg)
     symbols = normalize_symbols(input_symbols)
     filters = check_filters(
         expiration_date=keywords.get("expiration_date"),
         strike_price=keywords.get("strike_price"),
         option_type=keywords.get("option_type"),
+        method=_METHOD,
     )
     rule = check_profitability(keywords)
     return (yield from find_quoted(state, symbols, filters, keep=rule.keeps))

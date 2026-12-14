@@ -166,7 +166,7 @@ def _in_account(
     ``number`` is the account's, already checked by ``account_number_of``.
     """
     portfolio = yield from read_portfolio(state, number)
-    records = AccountRecords(number=number, account=account, portfolio=portfolio)
+    records = AccountRecords(account=account, portfolio=portfolio)
     return [
         AccountPosition(position=one.position, instrument_id=one.instrument_id, records=records)
         for one in positions
@@ -207,7 +207,7 @@ def _assembled(
     dividends: dict[str, list[Dividend]] | None = None
     if with_dividends:
         dividends = {}
-        for number in dict.fromkeys(one.records.number for one in placed):
+        for number in dict.fromkeys(account_number_of(one.records.account) for one in placed):
             asked = AccountsAsked(asked=(number,), listed=listed)
             dividends[number] = yield from read_dividends_of(state, asked)
     return [

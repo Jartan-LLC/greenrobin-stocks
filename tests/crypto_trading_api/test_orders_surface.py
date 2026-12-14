@@ -192,7 +192,7 @@ def test_each_method_follows_the_convention(cls: type[Client] | type[AsyncClient
 
 def test_a_client_never_logged_in_places_with_keys(logged_out_client: Client, http: HttpMock):
     serve_pair(http)
-    http.post(PLACEMENT_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=None))
 
     placed = keyed(logged_out_client).order_crypto_api_limit(SYMBOL, "100", "buy", "0.123400")
 
@@ -273,6 +273,7 @@ def test_each_post_send_exception_is_its_kind_and_the_sent_error(
         "order_models",
         "order_errors",
         "order_vocabulary",
+        "order_echo",
         "order_placement",
         "order_reads",
         "order_cancels",

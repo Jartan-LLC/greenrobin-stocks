@@ -665,6 +665,10 @@ buying_power = rh.load_account_profile().buying_power
 - `get_dividends_by_instrument(instrument, dividend_data)` takes the `Dividend` models
   `rh.get_dividends()` returns and sends no request.
 - The investment profile's net-worth and income ranges are text, as Robinhood sends them.
+- `rh.load_phoenix_account()` reads Robinhood's bonfire host instead of phoenix.robinhood.com,
+  which no longer answers, and returns one account's `UnifiedAccount` (the default account's, or
+  `account_number=`'s) instead of the answer's dictionaries; amounts are `UnifiedAccountMoney`
+  models whose `amount` is text as Robinhood sends it.
 
 ### Read the portfolio history from its points
 
@@ -1087,7 +1091,8 @@ strikes = [found.option.strike_price for found in options if isinstance(found, Q
   ahead of its issue date: check it before reading its prices.
   `find_options_by_specific_profitability` leaves such an option out, and
   `get_option_market_data` and `get_option_market_data_by_id` raise `OptionNotFoundError` for it.
-- `.raw` is the option record updated with its market data.
+- `.raw` holds the two payloads under their own keys: `.raw["option"]` is the option record
+  and `.raw["quote"]` its market data, or `None` when `.quote` is `None`.
 
 ### Pass side after the amount to order_crypto
 
@@ -1294,10 +1299,6 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 - `get_top_movers`: removed; nothing replaces it. Robinhood's midlands/tags endpoint it read
   answers 404; `rh.get_top_movers_sp500(direction)` reads other data: the S&P 500 movers.
 - `get_wire_transfers`: removed; nothing replaces it. Its endpoint answers 404.
-- `load_phoenix_account`: removed; use `rh.load_account_profile()` and
-  `rh.load_portfolio_profile()` instead, for buying power, cash and equity, as `Account` and
-  `Portfolio` models with their own field names. Its host, phoenix.robinhood.com, no longer
-  answers.
 - `request_delete`: removed; nothing public replaces it. Call the client method for what you
   deleted; a failed request raises with Robinhood's status and body.
   [Reason](api-convention.md#name-request-delete).
@@ -1554,6 +1555,10 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   `CryptoAccount` it returns.
 - `load_investment_profile`, argument `info`: removed; read the field as an attribute of the
   `InvestmentProfile` it returns, except `interested_in_options`, which is only in its `.raw`.
+- `load_phoenix_account`, argument `info`: removed; read the field as an attribute of the
+  `UnifiedAccount` it returns, except `advisory_account_variant`,
+  `buying_power_display_currency` and `off_intraday_account_buying_power`, which are only in its
+  `.raw`.
 - `load_portfolio_profile`, argument `info`: removed; read the field as an attribute of the
   `Portfolio` it returns, except `intraday_excess_maintenance`, `is_primary_account` and
   `non_usd_currency_equity`, which are only in its `.raw`, when the answer holds them.

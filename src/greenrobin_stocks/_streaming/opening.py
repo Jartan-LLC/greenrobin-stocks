@@ -12,28 +12,29 @@ doesn't go through ``send_gated``, so httpx2's own ``HTTP Request:`` record of i
 URL as httpx2 writes it: the stream's fixed address, which has no query. Nothing here logs
 a token, a header or a message body.
 
-From the upgrade on, every failure closes the connection before it is raised.
+From the upgrade on, the stream's owner (``owner``) holds the connection: the upgrade's
+step hands it over as it receives it, and every later failure closes it before it is raised.
+
+Each upgrade attempt counts as in flight on the client's state from just before it is sent
+until its connection is held or the attempt ends without one, so the client's close can
+wait for it; an attempt the closing client refuses raises ``ConnectionFailedError`` before
+sending. A handshake whose connection the client's close stops raises it too.
 """
 
 import uuid
 from dataclasses import dataclass, field
-from typing import Final, TypeVar, cast
+from typing import Final, NoReturn, cast
 
 import httpx2
 from httpx2.websockets import HTTPXWSException, WebSocketNetworkError
-
-# httpx2 raises wsproto's error unwrapped for a send on a connection that has ended.
-from wsproto.utilities import LocalProtocolError
 
 from greenrobin_stocks._core import (
     ClientState,
     Connection,
     Quiet,
     Routine,
-    close_connection,
     open_connection,
     receive_message,
-    send_message,
 )
 from greenrobin_stocks._market_data import (
     UnknownSymbol,
@@ -56,13 +57,13 @@ from greenrobin_stocks._request import (
 )
 from greenrobin_stocks._streaming import protocol
 from greenrobin_stocks._streaming.errors import UnknownQuoteSymbolsError
+from greenrobin_stocks._streaming.owner import StreamOwner, try_send
 from greenrobin_stocks._streaming.protocol import Kind
-
-_T = TypeVar("_T")
 
 EMPTY_SET: Final = "stream_quotes needs at least one symbol; the set is empty"
 NOT_SWITCHED: Final = "the server didn't switch to a WebSocket"
 NO_HANDSHAKE: Final = "the stream didn't open within the read bound"
+CLIENT_CLOSED: Final = "the client was closed during the stream's opening"
 _TOKEN_PATH: Final = ("data", "data", "token")
 _TOKEN_FIELD: Final = ".".join(_TOKEN_PATH)
 
@@ -72,7 +73,7 @@ class Subscription:
     """An open subscription, as the opening hands it to a stream.
 
     Attributes:
-        connection: The open connection.
+        owner: The stream's owner, holding the open connection.
         symbols: The subscribed symbols, normalized, in the order first asked.
         access_token: The access token the connection was opened with; not in the repr.
         stream_token: The token the stream was authorized with; not in the repr.
@@ -80,7 +81,7 @@ class Subscription:
             clock.
     """
 
-    connection: Connection
+    owner: StreamOwner
     symbols: tuple[str, ...]
     access_token: str = field(repr=False)
     stream_token: str = field(repr=False)
@@ -132,12 +133,12 @@ def read_stream_token(state: ClientState) -> Routine[str]:
     return value
 
 
-def upgrade(state: ClientState, opened: list[Connection]) -> Routine[tuple[Connection, str]]:
+def upgrade(state: ClientState, owner: StreamOwner) -> Routine[tuple[Connection, str]]:
     """Open the stream's WebSocket at its fixed address, under the request path's policy.
 
     Args:
         state: The client's state.
-        opened: Gets the connection appended as soon as it is open.
+        owner: The stream's owner, which holds the connection from the step that opens it.
 
     Returns:
         The open connection, and the access token it was opened with.
@@ -149,7 +150,8 @@ def upgrade(state: ClientState, opened: list[Connection]) -> Routine[tuple[Conne
         UnexpectedResponseError: A success status other than 101, or an answer httpx2
             couldn't decode.
         RequestTimeoutError: httpx2 timed out.
-        ConnectionFailedError: Any other transport failure.
+        ConnectionFailedError: Any other transport failure, or the client is closing, in
+            which case nothing is sent.
     """
     url = protocol.STREAM_URL
 
@@ -158,11 +160,20 @@ def upgrade(state: ClientState, opened: list[Connection]) -> Routine[tuple[Conne
 
     def open_built(built: httpx2.Request) -> Routine[tuple[Connection, str] | httpx2.Response]:
         token = _access_token(built)
-        answer = yield from open_connection(built, (protocol.BEARER, token))
-        if isinstance(answer, httpx2.Response):
-            return answer
-        opened.append(answer)
-        return answer, token
+        if not state.begin_upgrade():
+            raise ConnectionFailedError(method="GET", url=url, detail=CLIENT_CLOSED)
+        held = False
+        try:
+            answer = yield from open_connection(built, (protocol.BEARER, token))
+            if isinstance(answer, httpx2.Response):
+                return answer
+            # The hold ends the attempt as it records the connection, in one step.
+            owner.hold(answer)
+            held = True
+            return answer, token
+        finally:
+            if not held:
+                state.end_upgrade()
 
     answer = yield from attempt_with(state, "GET", url, hooked=True, build=build, send=open_built)
     if not isinstance(answer, httpx2.Response):
@@ -175,17 +186,12 @@ def upgrade(state: ClientState, opened: list[Connection]) -> Routine[tuple[Conne
     )
 
 
-def try_send(connection: Connection, message: str) -> Routine[bool]:
-    """Send ``message``; ``False`` if the connection had already ended, so it can't be sent.
+@dataclass(frozen=True)
+class _Step:
+    """One step of the handshake: the messages sent in order, then the reply awaited, if any."""
 
-    A send after Robinhood closed the connection, or after it was lost, fails; the next
-    wait then raises how it ended, so the failed send itself is not the end reported.
-    """
-    try:
-        yield from send_message(connection, message)
-    except (WebSocketNetworkError, LocalProtocolError):
-        return False
-    return True
+    messages: tuple[str, ...]
+    reply: Kind | None
 
 
 def _handshake(
@@ -201,8 +207,8 @@ def _handshake(
     # request_timeout's read bound limits the whole handshake: every wait shares one deadline.
     read = cast("float", request_timeout(state.get(RequestSettings), state.http).read)
     deadline = state.clock.now() + read
-    steps: tuple[tuple[tuple[str, ...], Kind | None], ...] = (
-        (
+    steps = (
+        _Step(
             (
                 protocol.setup_message(),
                 protocol.auth_message(stream_token),
@@ -210,8 +216,8 @@ def _handshake(
             ),
             Kind.AUTHORIZED,
         ),
-        ((protocol.channel_request_message(),), Kind.OPENED),
-        (
+        _Step((protocol.channel_request_message(),), Kind.OPENED),
+        _Step(
             (
                 protocol.aggregation_message(),
                 protocol.event_fields_message(),
@@ -220,87 +226,78 @@ def _handshake(
             None,
         ),
     )
-    for messages, reply in steps:
-        for message in messages:
+    for step in steps:
+        for message in step.messages:
             if not (yield from try_send(connection, message)):
-                # Waits for the end the failed send met; no message is the one wanted.
-                yield from _await_kind(state, connection, None, deadline, secrets)
-        if reply is not None:
-            yield from _await_kind(state, connection, reply, deadline, secrets)
+                yield from _await_end(state, connection, deadline, secrets)
+        if step.reply is not None:
+            yield from _await_kind(state, connection, step.reply, deadline, secrets)
+
+
+def _next_kind(
+    state: ClientState, connection: Connection, deadline: float, secrets: tuple[str, ...]
+) -> Routine[Kind]:
+    """Wait for the next message and return its kind, raising the end it means.
+
+    ``UNAUTHORIZED`` is the server's initial state, returned like any other sign of life;
+    the ends raise.
+
+    Raises:
+        QuoteStreamEndedError: Robinhood closed the connection or the channel, refused a
+            message or sent one the library can't read.
+        ConnectionFailedError: The connection was lost, or the client's close stopped it:
+            the opening isn't complete.
+        RequestTimeoutError: ``deadline`` passed on the client's clock.
+    """
+    try:
+        received = yield from receive_message(connection, deadline - state.clock.now())
+    except HTTPXWSException as exc:
+        failure = exc
+    else:
+        if received is Quiet.STOPPED:
+            raise ConnectionFailedError(method="GET", url=protocol.STREAM_URL, detail=CLIENT_CLOSED)
+        if isinstance(received, Quiet):
+            raise RequestTimeoutError(method="GET", url=protocol.STREAM_URL, detail=NO_HANDSHAKE)
+        kind, _ = protocol.classify(received, secrets)
+        return kind
+    # Raised after the handler, so it doesn't chain httpx2's exception.
+    end = protocol.failed_receive(failure, secrets)
+    if end is None:
+        raise ConnectionFailedError(
+            method="GET", url=protocol.STREAM_URL, detail=WebSocketNetworkError.__name__
+        )
+    raise end
 
 
 def _await_kind(
     state: ClientState,
     connection: Connection,
-    wanted: Kind | None,
+    wanted: Kind,
     deadline: float,
     secrets: tuple[str, ...],
 ) -> Routine[None]:
-    """Wait for a message of ``wanted`` kind, raising on an end; ``None`` for none.
+    """Wait for a message of ``wanted`` kind, passing over others; raises as ``_next_kind``."""
+    while (yield from _next_kind(state, connection, deadline, secrets)) is not wanted:
+        pass
 
-    ``UNAUTHORIZED`` is the server's initial state, waited past like any other sign of
-    life; the ends raise.
 
-    Raises:
-        QuoteStreamEndedError: Robinhood closed the connection or the channel, refused a
-            message or sent one the library can't read.
-        ConnectionFailedError: The connection was lost: the opening isn't complete.
-        RequestTimeoutError: ``deadline`` passed on the client's clock.
-    """
+def _await_end(
+    state: ClientState, connection: Connection, deadline: float, secrets: tuple[str, ...]
+) -> Routine[NoReturn]:
+    """Wait for the end a failed send met, passing over every message; raises as ``_next_kind``."""
     while True:
-        try:
-            received = yield from receive_message(connection, deadline - state.clock.now())
-        except HTTPXWSException as exc:
-            failure = exc
-        else:
-            if isinstance(received, Quiet):
-                raise RequestTimeoutError(
-                    method="GET", url=protocol.STREAM_URL, detail=NO_HANDSHAKE
-                )
-            message = protocol.read_message(received)
-            kind = protocol.kind_of(message)
-            if kind is wanted:
-                return
-            end = protocol.ended_by(kind, message, secrets)
-            if end is not None:
-                raise end
-            continue
-        # Raised after the handler, so it doesn't chain httpx2's exception.
-        end = protocol.failed_receive(failure, secrets)
-        if end is None:
-            raise ConnectionFailedError(
-                method="GET", url=protocol.STREAM_URL, detail=WebSocketNetworkError.__name__
-            )
-        raise end
-
-
-def closing(connection: Connection, routine: Routine[_T]) -> Routine[_T]:
-    """Run ``routine``; if it raises, close ``connection`` first, then raise the same exception.
-
-    Only an ``Exception`` is caught, because a routine that a cancellation or an interrupt
-    closes may yield no further effect. Such a ``BaseException`` passes through without
-    closing the connection here: the connection's own ``receive`` and ``send`` close on one
-    raised during an effect, and ``Client.stream_quotes`` and ``QuoteStream.__next__``
-    close after one raised between effects.
-    """
-    try:
-        return (yield from routine)
-    except Exception as exc:
-        failure = exc
-    yield from close_connection(connection)
-    raise failure
+        yield from _next_kind(state, connection, deadline, secrets)
 
 
 def open_subscription(
-    state: ClientState, input_symbols: object, opened: list[Connection]
+    state: ClientState, input_symbols: object, owner: StreamOwner
 ) -> Routine[Subscription]:
     """Check and look up the symbols, open the stream and subscribe: ``stream_quotes``' opening.
 
     Args:
         state: The client's state.
         input_symbols: One symbol, or an iterable of symbols, as ``get_quotes`` takes them.
-        opened: Gets the connection appended as soon as it is open, so the caller can close
-            it after an interrupt the opening's own code raised between two effects.
+        owner: The stream's owner, which holds the connection from the upgrade on.
 
     Returns:
         The open subscription.
@@ -326,10 +323,9 @@ def open_subscription(
     if unknown:
         raise UnknownQuoteSymbolsError(unknown)
     stream_token = yield from read_stream_token(state)
-    connection, access_token = yield from upgrade(state, opened)
+    connection, access_token = yield from upgrade(state, owner)
     subscribed = tuple(symbols)
-    handshake = _handshake(
+    yield from _handshake(
         state, connection, subscribed, access_token=access_token, stream_token=stream_token
     )
-    yield from closing(connection, handshake)
-    return Subscription(connection, subscribed, access_token, stream_token, state.clock.now())
+    return Subscription(owner, subscribed, access_token, stream_token, state.clock.now())

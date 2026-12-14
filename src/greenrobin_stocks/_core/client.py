@@ -1,4 +1,4 @@
-"""The core bases of ``Client`` and ``AsyncClient``, and the login guard for their methods."""
+"""The core bases of ``Client`` and ``AsyncClient``, the login guard and the tracked stream close."""
 
 import functools
 import inspect
@@ -6,8 +6,9 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Any, Concatenate, ParamSpec, Self, TypeVar, cast
 
+from greenrobin_stocks._core.connection import Connection
 from greenrobin_stocks._core.drivers import run_async, run_sync
-from greenrobin_stocks._core.effects import Routine
+from greenrobin_stocks._core.effects import Routine, close_connection
 from greenrobin_stocks._core.errors import LoginRequiredError
 from greenrobin_stocks._core.state import ClientState, async_http, sync_http
 
@@ -28,9 +29,42 @@ class SyncCore:
         return run_sync(self._state, routine)
 
     def close(self) -> None:
-        """Close the httpx2 client this client built; one passed in by its caller stays open."""
-        if self._state.owns_http:
-            sync_http(self._state).close()
+        """Close every stream the client opened, then the httpx2 client it built.
+
+        Each open stream's connection is closed, in the order the streams opened, as the
+        stream's own close does: a wait for its next update ends with no update, and
+        Robinhood gets close frame 1000. A stream still opening is closed too, once its
+        connection is open, and its ``stream_quotes`` call raises ``ConnectionFailedError``;
+        one that would begin opening during the close raises it before anything is sent.
+        The streams are closed also when the caller passed ``http_client``, which stays open
+        for the caller to close; closing such an ``http_client`` directly, without this
+        close, is outside the library's control and can leave a ``Client`` stream's read
+        blocked. A stream already closing elsewhere is waited for. Closing again closes
+        nothing new.
+
+        When a close raises, the others are still attempted, and the first exception is
+        raised after them. An interrupt or a cancellation propagates at once, leaving the
+        rest for a later close.
+        """
+        state = self._state
+        state.mark_closing()
+        failure: Exception | None = None
+        try:
+            state.wait_no_upgrades()
+            for connection in state.open_streams():
+                try:
+                    close_stream_sync(state, connection)
+                except Exception as exc:
+                    failure = failure or exc
+            if state.owns_http:
+                try:
+                    sync_http(state).close()
+                except Exception as exc:
+                    failure = failure or exc
+        finally:
+            state.clear_closing()
+        if failure is not None:
+            raise failure
 
     def __enter__(self) -> Self:
         """Return the client, to be closed when the ``with`` block exits."""
@@ -58,9 +92,42 @@ class AsyncCore:
         return await run_async(self._state, routine)
 
     async def close(self) -> None:
-        """Close the httpx2 client this client built; one passed in by its caller stays open."""
-        if self._state.owns_http:
-            await async_http(self._state).aclose()
+        """Close every stream the client opened, then the httpx2 client it built.
+
+        Each open stream's connection is closed, in the order the streams opened, as the
+        stream's own close does: a wait for its next update ends with no update, and
+        Robinhood gets close frame 1000. A stream still opening is closed too, once its
+        connection is open, and its ``stream_quotes`` call raises ``ConnectionFailedError``;
+        one that would begin opening during the close raises it before anything is sent.
+        The streams are closed also when the caller passed ``http_client``, which stays open
+        for the caller to close; closing such an ``http_client`` directly, without this
+        close, is outside the library's control and can leave a ``Client`` stream's read
+        blocked. A stream already closing elsewhere is waited for. Closing again closes
+        nothing new.
+
+        When a close raises, the others are still attempted, and the first exception is
+        raised after them. An interrupt or a cancellation propagates at once, leaving the
+        rest for a later close.
+        """
+        state = self._state
+        state.mark_closing()
+        failure: Exception | None = None
+        try:
+            await state.await_no_upgrades()
+            for connection in state.open_streams():
+                try:
+                    await close_stream_async(state, connection)
+                except Exception as exc:
+                    failure = failure or exc
+            if state.owns_http:
+                try:
+                    await async_http(state).aclose()
+                except Exception as exc:
+                    failure = failure or exc
+        finally:
+            state.clear_closing()
+        if failure is not None:
+            raise failure
 
     async def __aenter__(self) -> Self:
         """Return the client, to be closed when the ``async with`` block exits."""
@@ -74,6 +141,35 @@ class AsyncCore:
     ) -> None:
         """Close the client, also when the block raised."""
         await self.close()
+
+
+def close_stream_sync(state: ClientState, connection: Connection) -> None:
+    """Close a stream connection of a ``Client`` with code 1000, then forget it.
+
+    Returns once the connection is released, also when another thread was already closing
+    it. The state forgets it whether the close returns or raises.
+
+    Args:
+        state: The client's state, on an ``httpx2.Client``.
+        connection: A connection the client opened.
+    """
+    try:
+        run_sync(state, close_connection(connection))
+    finally:
+        state.remove_stream(connection)
+
+
+async def close_stream_async(state: ClientState, connection: Connection) -> None:
+    """Close a stream connection of an ``AsyncClient``, as ``close_stream_sync`` does.
+
+    Args:
+        state: The client's state, on an ``httpx2.AsyncClient``.
+        connection: A connection the client opened.
+    """
+    try:
+        await run_async(state, close_connection(connection))
+    finally:
+        state.remove_stream(connection)
 
 
 _Core = TypeVar("_Core", bound=SyncCore | AsyncCore)

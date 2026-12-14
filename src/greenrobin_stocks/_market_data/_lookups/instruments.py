@@ -112,6 +112,7 @@ def instrument_for_symbol(state: ClientState, symbol: str) -> Routine[StockInstr
         UnexpectedResponseError: The answer has no ``results`` list, more than one
             instrument, or a result that isn't an object; its ``body`` is the answer and its
             ``status`` ``None``.
+        UnreadableFieldError: The instrument can't be read.
         RequestFailedError: Any other request failure.
     """
     sent = normalize_symbol(symbol)

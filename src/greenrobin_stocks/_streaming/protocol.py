@@ -289,6 +289,27 @@ def ended_by(
     return QuoteStreamEndedError("refused", reason=masked(reason, secrets), error=error)
 
 
+def classify(text: str, secrets: Iterable[str]) -> tuple[Kind, Mapping[str, Any] | None]:
+    """Read a received text, say what it is, and raise the end it means at any time.
+
+    Args:
+        text: The received text.
+        secrets: The tokens to mask in an end's reason.
+
+    Returns:
+        The message's kind, and the message, ``None`` if unreadable.
+
+    Raises:
+        QuoteStreamEndedError: The message ends the stream, as ``ended_by`` says.
+    """
+    message = read_message(text)
+    kind = kind_of(message)
+    end = ended_by(kind, message, secrets)
+    if end is not None:
+        raise end
+    return kind, message
+
+
 def failed_receive(
     failure: HTTPXWSException, secrets: Iterable[str]
 ) -> QuoteStreamEndedError | None:

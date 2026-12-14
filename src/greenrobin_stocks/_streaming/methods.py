@@ -1,14 +1,9 @@
 """``stream_quotes`` on both clients: the opening run through the client, the stream wrapped."""
 
-from greenrobin_stocks._core import (
-    AsyncCore,
-    Connection,
-    SyncCore,
-    close_connection,
-    requires_login,
-)
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._market_data import Symbols
 from greenrobin_stocks._streaming.opening import open_subscription
+from greenrobin_stocks._streaming.owner import StreamOwner
 from greenrobin_stocks._streaming.streams import AsyncQuoteStream, QuoteStream
 
 
@@ -46,9 +41,11 @@ class SyncMethods(SyncCore):
         reconnects: subscribe again.
 
         Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block that
-        holds it. A ``for`` loop left with ``break`` or an exception doesn't close it, and an
-        open stream keeps the process from exiting. Closing the client doesn't close its
-        streams: close each stream before the client.
+        holds it. Closing the client, or leaving its ``with`` block, stops it the same way, also
+        when you passed ``http_client``; closing that ``http_client`` yourself, without the
+        client's ``close()``, is outside the library's control and can leave a read blocked. A
+        ``for`` loop left with ``break`` or an exception doesn't close it, and a stream left
+        open, with its client, keeps the process from exiting.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -70,21 +67,13 @@ class SyncMethods(SyncCore):
                 match the symbols one to one, or the stream's address answered a success
                 status but opened no stream.
             RequestFailedError: A request or the stream's opening failed, timed out or was
-                refused.
+                refused; ``ConnectionFailedError`` when the client's close stopped the opening.
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
                 one the library can't read, before the subscription was sent.
         """
-        opened: list[Connection] = []
-        try:
-            return QuoteStream(
-                self._state, self._run(open_subscription(self._state, input_symbols, opened))
-            )
-        except BaseException:
-            # An interrupt raised in the opening's own code, between two effects, skips
-            # ``closing``; closing an already closed connection does nothing.
-            for connection in opened:
-                self._run(close_connection(connection))
-            raise
+        owner = StreamOwner(self._state)
+        subscription = owner.run(open_subscription(self._state, input_symbols, owner))
+        return QuoteStream(self._state, subscription)
 
 
 class AsyncMethods(AsyncCore):
@@ -123,9 +112,11 @@ class AsyncMethods(AsyncCore):
 
         Stop the stream with ``aclose()``, from any task, or by leaving the ``async with`` block
         that holds it; cancelling the task awaiting the next update also closes it, and the
-        cancellation propagates. An ``async for`` loop left early doesn't close it. Closing the
-        client cuts the connection of a stream still open, which then raises
-        ``QuoteStreamEndedError``: close each stream before the client.
+        cancellation propagates. Closing the client, or leaving its ``async with`` block, stops
+        it the same way, also when you passed ``http_client``; closing that ``http_client``
+        yourself, without the client's ``close()``, is outside the library's control and cuts
+        the connection, so the stream raises ``QuoteStreamEndedError``. An ``async for`` loop
+        left early doesn't close it.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -147,12 +138,10 @@ class AsyncMethods(AsyncCore):
                 match the symbols one to one, or the stream's address answered a success
                 status but opened no stream.
             RequestFailedError: A request or the stream's opening failed, timed out or was
-                refused.
+                refused; ``ConnectionFailedError`` when the client's close stopped the opening.
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
                 one the library can't read, before the subscription was sent.
         """
-        # No ``opened`` list to close: here an interrupt arrives as a cancellation at an
-        # await, and every await after the connection opens is a connection effect, which
-        # closes it on one.
-        subscription = await self._run(open_subscription(self._state, input_symbols, []))
+        owner = StreamOwner(self._state)
+        subscription = await owner.arun(open_subscription(self._state, input_symbols, owner))
         return AsyncQuoteStream(self._state, subscription)

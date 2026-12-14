@@ -232,7 +232,10 @@ def test_no_chain_or_an_unknown_symbol_raises_after_one_request(
             (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
         ),
         (("AAPL", "2026-01-02", "1", "both"), (ValueError, r"^option_type")),
-        (("AAPL", "2026-01-02", "1", None), (TypeError, r"^option_type")),
+        (
+            ("AAPL", "2026-01-02", "1", None),
+            (TypeError, r"^get_option_instrument_data\(\): option_type must be a str"),
+        ),
     ],
     ids=[
         "float",

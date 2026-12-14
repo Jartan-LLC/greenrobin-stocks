@@ -81,8 +81,9 @@ def choose_account(state: ClientState, account_number: str | None = None) -> Rou
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
         UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
-            ``account_number`` isn't a string; without one, an entry's ``is_default`` can't
-            be read; or the account's entry holds a value its model can't read.
+            ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
+            ``true``, ``false``, ``null`` or ``""``; or the account's entry holds a value its model
+            can't read.
     """
     return build(Account, (yield from listed_account_entry(state, account_number)))
 
@@ -160,8 +161,9 @@ def listed_account_number(state: ClientState, account_number: object = None) -> 
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
         UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
-            ``account_number`` isn't a string; without one, an entry's ``is_default`` can't
-            be read, or the default has no number or one that isn't ASCII letters and digits.
+            ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
+            ``true``, ``false``, ``null`` or ``""``, or the default has no number or one that isn't
+            ASCII letters and digits.
     """
     return entry_number((yield from listed_account_entry(state, account_number)))
 
@@ -191,8 +193,8 @@ def listed_account_entry(state: ClientState, account_number: object = None) -> R
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
         UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
-            ``account_number`` isn't a string; without one, an entry's ``is_default`` can't
-            be read.
+            ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
+            ``true``, ``false``, ``null`` or ``""``.
     """
     _, entry = yield from _listing_and_entry(state, account_number)
     return entry
@@ -235,9 +237,9 @@ def read_accounts_asked(
         UnexpectedResponseError: A page of the account listing isn't a page of results,
             or links off Robinhood's hosts.
         UnreadableFieldError: A listing entry isn't an object; with a number, an entry's
-            ``account_number`` isn't a string; without one, an entry's ``is_default`` can't
-            be read, or the default account has no number or one that isn't ASCII letters
-            and digits.
+            ``account_number`` isn't a string; without one, an entry's ``is_default`` isn't
+            ``true``, ``false``, ``null`` or ``""``, or the default account has no number or one
+            that isn't ASCII letters and digits.
     """
     entries = yield from list_account_entries(state)
     listed = listed_numbers(entries)

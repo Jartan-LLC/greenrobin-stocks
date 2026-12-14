@@ -112,7 +112,7 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `load_basic_profile` | kept |  |  |  |
 | `load_crypto_profile` | kept |  |  |  |
 | `load_investment_profile` | kept |  |  |  |
-| `load_phoenix_account` | removed |  | its host no longer answers; `load_account_profile` and `load_portfolio_profile` give buying power, cash and equity | #51 |
+| `load_phoenix_account` | kept |  |  | #51 |
 | `load_portfolio_profile` | kept |  |  |  |
 | `load_security_profile` | kept |  |  |  |
 | `load_user_profile` | kept |  |  |  |
@@ -230,6 +230,11 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `TaxLot`: model
 - `SelectedTaxLot`: model
 - `ClosedTaxLot`: model
+- `UnifiedAccount`: model
+- `UnifiedAccountEquities`: model
+- `UnifiedAccountCrypto`: model
+- `UnifiedAccountMarginHealth`: model
+- `UnifiedAccountMoney`: model
 - `Holding`: model
 - `PortfolioHistoricalSeries`: model
 - `PortfolioHistoricalPoint`: model
@@ -478,6 +483,7 @@ Each public method of `Client`, its constructor included.
 - `Client.load_event_contract_profile() -> EventContractAccount | None`
 - `Client.load_futures_profile() -> FuturesAccount | None`
 - `Client.load_investment_profile() -> InvestmentProfile`
+- `Client.load_phoenix_account(*, account_number: str | None = None) -> UnifiedAccount`
 - `Client.load_portfolio_profile(*, account_number: str | None = None) -> Portfolio`
 - `Client.load_security_profile() -> SecurityProfile`
 - `Client.load_user_profile() -> UserProfile`
@@ -685,6 +691,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.load_event_contract_profile() -> EventContractAccount | None`
 - `async AsyncClient.load_futures_profile() -> FuturesAccount | None`
 - `async AsyncClient.load_investment_profile() -> InvestmentProfile`
+- `async AsyncClient.load_phoenix_account(*, account_number: str | None = None) -> UnifiedAccount`
 - `async AsyncClient.load_portfolio_profile(*, account_number: str | None = None) -> Portfolio`
 - `async AsyncClient.load_security_profile() -> SecurityProfile`
 - `async AsyncClient.load_user_profile() -> UserProfile`

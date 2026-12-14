@@ -1,7 +1,7 @@
-"""No 4.0.0 code reaches the unified-account hosts.
+"""No 4.0.0 code reaches phoenix's dead host.
 
-Phoenix's host is dead. Bonfire's ``accounts/unified`` endpoint is its reported
-replacement (issue 51), which nobody has captured and this package doesn't use yet.
+Phoenix's host is dead. Bonfire's ``accounts/unified`` endpoint, its replacement (issue 51),
+is what ``load_phoenix_account`` reads, so it isn't listed here.
 
 The scan reads every ``.py`` file under the package whose first path component below it
 starts with ``_``: the package root, ``_clients.py`` and every slot.
@@ -15,12 +15,11 @@ import greenrobin_stocks
 
 pytestmark = pytest.mark.unit
 
-# The bonfire entry goes when a read is ported onto that endpoint, after a live capture of it.
-DEAD_HOSTS = ("phoenix.robinhood.com", "bonfire.robinhood.com/accounts/unified")
+DEAD_HOSTS = ("phoenix.robinhood.com",)
 
 
 def dead_host_files(root: Path) -> list[Path]:
-    """Every 4.0.0 source file under ``root`` that names a unified-account host, sorted."""
+    """Every 4.0.0 source file under ``root`` that names a dead host, sorted."""
     return sorted(
         path
         for path in root.rglob("*.py")
@@ -37,7 +36,6 @@ def test_the_scan_flags_a_dead_host_in_slot_files_only(tmp_path: Path):
     files = {
         "__init__.py": "",
         "_slot/reads.py": 'URL = "https://phoenix.robinhood.com/accounts/unified"\n',
-        "_other.py": 'URL = "https://bonfire.robinhood.com/accounts/unified/"\n',
         "_slot/clean.py": 'URL = "https://api.robinhood.com/accounts/"\n',
         "account.py": 'URL = "https://phoenix.robinhood.com/accounts/unified"\n',
         "_banking/transfers.py": (
@@ -49,4 +47,4 @@ def test_the_scan_flags_a_dead_host_in_slot_files_only(tmp_path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
-    assert dead_host_files(tmp_path) == [tmp_path / "_other.py", tmp_path / "_slot/reads.py"]
+    assert dead_host_files(tmp_path) == [tmp_path / "_slot/reads.py"]

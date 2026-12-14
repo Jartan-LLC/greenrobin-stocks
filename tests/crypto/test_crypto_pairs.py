@@ -229,9 +229,9 @@ def test_an_unknown_symbol_raises(
 
     error = raised.value
     assert isinstance(error, GreenrobinStocksError)
-    assert error.symbol == " nope "
+    assert error.symbol == "NOPE"
     assert error.crypto_id is None
-    assert str(error) == "no crypto pair has asset code ' nope '"
+    assert str(error) == "no crypto pair has asset code 'NOPE'"
 
 
 def test_a_pair_without_an_asset_currency_matches_no_symbol(client: Client, http: HttpMock):

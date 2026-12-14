@@ -11,6 +11,8 @@ only a hyphenated UUID reaches the quote or historicals URL. The package docstri
 routine does.
 """
 
+from typing import cast
+
 from greenrobin_stocks._accounts import MultipleProductAccountsError
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
@@ -23,6 +25,7 @@ from greenrobin_stocks._crypto.models import (
     CurrencyPair,
 )
 from greenrobin_stocks._models.base import build, set_at_construction
+from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._orders.ids import is_order_id
 from greenrobin_stocks._request import (
     IncompleteResponseError,
@@ -165,7 +168,8 @@ def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CurrencyP
     match is built, so another pair's other fields don't stop the lookup.
 
     Raises:
-        UnknownCryptoPairError: No pair has that asset code.
+        UnknownCryptoPairError: No pair has that asset code; it names the code, trimmed and
+            upper-cased.
         UnreadableFieldError: A listed item's asset code can't be read, or the pair found
             holds a value a field can't read.
     """
@@ -173,8 +177,7 @@ def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CurrencyP
     items = yield from paginate(state, CURRENCY_PAIRS_URL)
     matches = [item for item in items if _listed_code(item) == normalized]
     if not matches:
-        # checked_symbol has refused anything but a str.
-        raise UnknownCryptoPairError(symbol=str(symbol))
+        raise UnknownCryptoPairError(symbol=normalized)
     return build(CurrencyPair, matches[0])
 
 
@@ -182,12 +185,13 @@ def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
     """Read the id of the pair ``read_pair_by_symbol`` finds.
 
     Raises:
-        IncompleteResponseError: The pair found has no id.
+        IncompleteResponseError: The pair found has no id; its subject is the asset code,
+            trimmed and upper-cased.
     """
-    pair = yield from read_pair_by_symbol(state, symbol)
+    code = checked_symbol(symbol)
+    pair = yield from read_pair_by_symbol(state, code)
     if pair.id is None:
-        # read_pair_by_symbol has refused anything but a str.
-        raise IncompleteResponseError("id", subject=str(symbol))
+        raise IncompleteResponseError("id", subject=code)
     return pair.id
 
 
@@ -213,10 +217,11 @@ def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CurrencyPa
     return build(CurrencyPair, matches[0])
 
 
-# The two readers below build only the match key, so a malformed key raises the
-# UnreadableFieldError a full build would, wherever the item is listed: a pair skipped for a
-# malformed key could make the pair asked for read as unknown. An absent, null or "" key
-# reads None, which matches no symbol or id. The item's other fields aren't read.
+# The two readers below read only the match key, through the model base's one-field reader,
+# so a malformed key raises the UnreadableFieldError a full build would, wherever the item is
+# listed: a pair skipped for a malformed key could make the pair asked for read as unknown.
+# An absent, null or "" key reads None, which matches no symbol or id. The item's other
+# fields aren't read.
 
 
 def _listed_code(item: JSONValue) -> str | None:
@@ -226,14 +231,7 @@ def _listed_code(item: JSONValue) -> str | None:
         UnreadableFieldError: The item isn't an object, its ``asset_currency`` isn't an
             object, or the code isn't a string.
     """
-    payload = item
-    if isinstance(item, dict):
-        asset = item.get("asset_currency")
-        payload = {
-            "asset_currency": {"code": asset.get("code")} if isinstance(asset, dict) else asset
-        }
-    currency = build(CurrencyPair, payload).asset_currency
-    return None if currency is None else currency.code
+    return cast("str | None", read_field(CurrencyPair, item, "asset_currency", "code"))
 
 
 def _listed_id(item: JSONValue) -> str | None:
@@ -242,8 +240,7 @@ def _listed_id(item: JSONValue) -> str | None:
     Raises:
         UnreadableFieldError: The item isn't an object, or the id isn't a hyphenated UUID.
     """
-    payload = {"id": item.get("id")} if isinstance(item, dict) else item
-    return build(CurrencyPair, payload).id
+    return cast("str | None", read_field(CurrencyPair, item, "id"))
 
 
 def read_quote_by_id(state: ClientState, crypto_id: str) -> Routine[CryptoQuote]:

@@ -273,6 +273,82 @@ def build(model: type[_M], payload: object) -> _M:
     return _build(model, payload, model.__name__)
 
 
+def read_field(model: type[Model], payload: object, *names: str) -> object:
+    """Read one field of ``payload`` as ``build(model, payload)`` would, and nothing else.
+
+    The field is named by its path of declared names: each name before the last is a
+    ``model_field`` whose model declares the next name. The payload's other fields are
+    never read, so a value they hold that can't be read doesn't stop the read.
+
+    Args:
+        model: The model class.
+        payload: The response, as parsed from JSON.
+        *names: The field's path from ``model``, such as ``"asset_currency", "code"``.
+
+    Returns:
+        The field's value as its kind reads it (a nested model built by ``build``'s rules
+        when the last name is a ``model_field``), or ``None`` when the field, or a step
+        before it, is missing, ``null`` or ``""``.
+
+    Raises:
+        TypeError: ``names`` is empty, names a field its model doesn't declare, or steps
+            through a field that isn't a ``model_field``; the message starts with
+            ``<Class>.<path>:`` and the payload isn't read.
+        UnreadableFieldError: The message ``build`` raises at that step: ``payload`` or a
+            step's value isn't a ``Mapping``, or the field holds a value its kind can't
+            read.
+
+    Example:
+        A pair's asset code, read while its id can't be:
+
+        >>> from greenrobin_stocks._models.base import Model, id_field, model_field, text_field
+        >>> class Currency(Model):
+        ...     code: str | None = text_field()
+        >>> class Pair(Model):
+        ...     id: str | None = id_field()
+        ...     asset: Currency | None = model_field(Currency)
+        >>> item = {"id": "not-a-uuid", "asset": {"code": "DOGE"}}
+        >>> read_field(Pair, item, "asset", "code")
+        'DOGE'
+        >>> try:
+        ...     build(Pair, item)
+        ... except UnreadableFieldError as error:
+        ...     print(error)
+        Pair.id: expected a hyphenated UUID
+    """
+    # The path is resolved before the payload is read: a bad path is the caller's defect.
+    where = model.__name__
+    kinds = dict(_KINDS.get(model, ()))
+    kind: FieldKind | _NestedKind | None = None
+    for name in names:
+        if kind is not None:
+            if not isinstance(kind, _NestedKind) or kind.many:
+                msg = f"{where}: not a model_field, so the path can't go on to {name!r}"
+                raise TypeError(msg)
+            kinds = dict(_KINDS[kind.model])
+        where = f"{where}.{name}"
+        kind = kinds.get(name)
+        if kind is None:
+            msg = f"{where}: not a field its model declares"
+            raise TypeError(msg)
+    if kind is None:
+        msg = f"{where}: name the field to read"
+        raise TypeError(msg)
+    # Each step repeats _build's object check and _read's absent rule; the field itself is
+    # read by _read, so its kind, absent rule and message are build's.
+    value = payload
+    path = model.__name__
+    for name in names:
+        if not isinstance(value, Mapping):
+            msg = f"{path}: expected {_OBJECT}"
+            raise UnreadableFieldError(msg)
+        value = cast("Mapping[str, Any]", value).get(name)
+        path = f"{path}.{name}"
+        if value is None or (isinstance(value, str) and not value):
+            return None
+    return _read(kind, value, path)
+
+
 def set_at_construction(instance: object, /, **values: object) -> None:
     """Set values past the frozen guard of an object still being constructed, in place.
 

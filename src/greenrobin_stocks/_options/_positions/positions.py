@@ -58,8 +58,8 @@ def account_positions(
         DefaultAccountError: Without ``account_number``, Robinhood lists no account, or
             lists several and marks none or several as the default.
         UnreadableFieldError: A listing entry or an entry can't be read.
-        UnexpectedResponseError: As ``position_list`` raises it, or a page of the account
-            listing isn't a page of results.
+        UnexpectedResponseError: As ``position_list``; or a page of the account listing isn't
+            a page of results.
         RequestFailedError: A request failed; no partial list is returned.
     """
     numbers = checked_account_numbers(account_number)

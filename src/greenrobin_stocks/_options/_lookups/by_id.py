@@ -75,15 +75,15 @@ def option_for_order_by_id(
         The found option, as ``option_for_id`` returns it.
 
     Raises:
-        TypeError: As ``option_for_id`` raises it.
-        ValueError: As ``option_for_id`` raises it.
-        OptionNotFoundError: As ``option_for_id`` raises it.
-        UnexpectedResponseError: As ``option_for_id`` raises it.
-        IncompleteResponseError: As ``option_for_id`` raises it, or, when opening, the
-            record has no ``state``.
+        TypeError: As ``option_for_id``.
+        ValueError: As ``option_for_id``.
+        OptionNotFoundError: As ``option_for_id``.
+        UnexpectedResponseError: As ``option_for_id``.
+        IncompleteResponseError: As ``option_for_id``; or, when opening, the record has no
+            ``state``.
         InactiveOptionError: When opening, the option's ``state`` isn't ``"active"``.
-        UnreadableFieldError: As ``option_for_id`` raises it.
-        RequestFailedError: As ``option_for_id`` raises it.
+        UnreadableFieldError: As ``option_for_id``.
+        RequestFailedError: As ``option_for_id``.
     """
     sent = check_instrument_id(option_id, argument="option_id")
     found = yield from _option_for_checked_id(state, sent)

@@ -126,7 +126,7 @@ def test_an_option_without_its_entry_fails_the_whole_call(
         read(client, [first, second, third])
 
     assert raised.value.option_id == second
-    assert str(raised.value) == f"no option or no market data for option_id='{second}'"
+    assert str(raised.value) == f"no market-data entry for option_id='{second}'"
 
 
 # A null entry: Robinhood has no market data for the option yet

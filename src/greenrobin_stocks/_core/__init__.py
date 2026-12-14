@@ -20,18 +20,28 @@ message (``receive_message``, bounded on the client's clock), sends one
 (``send_message``) or closes it (``close_connection``). ``Client`` runs each step blocking
 in the calling thread and ``AsyncClient`` awaits it in the calling task; the caller holds
 the connection between steps. ``Connection.stop`` from another thread (``Client``) or task
-(``AsyncClient``) ends a pending wait with no message, and cancelling the task awaiting a
-wait closes the connection.
+(``AsyncClient``) ends a pending wait with no message. A wait or a send never closes the
+connection: the holder closes it, through ``close_stream_sync`` or ``close_stream_async``,
+which also drop it from the state's open stream connections.
 
 Concurrency: one ``Client`` may be used from several threads at once, so its state must
 tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,
 hands out headers as one snapshot, and changes the login flag (``set_logged_in``) and the
-clock (``set_clock``) each by one assignment in its own method. Every slot's
-own state class must hold to the same rule: no read-modify-write of shared state outside a
-lock; an idempotent cache fill is allowed.
+clock (``set_clock``) each by one assignment in its own method, and records each open stream
+connection (``add_stream``, ``remove_stream``, ``open_streams``), each upgrade in flight
+(``begin_upgrade``, ``end_upgrade``) and the closing mark (``mark_closing``,
+``clear_closing``) in one step under its lock.
+Every slot's own state class must hold to the same rule: no read-modify-write of shared state
+outside a lock; an idempotent cache fill is allowed.
 """
 
-from greenrobin_stocks._core.client import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._core.client import (
+    AsyncCore,
+    SyncCore,
+    close_stream_async,
+    close_stream_sync,
+    requires_login,
+)
 from greenrobin_stocks._core.clock import Clock, SystemClock
 from greenrobin_stocks._core.connection import (
     MAX_MESSAGE_BYTES,
@@ -117,6 +127,8 @@ __all__ = [
     "check_exports",
     "check_members",
     "close_connection",
+    "close_stream_async",
+    "close_stream_sync",
     "closed_over_bound",
     "lock",
     "make_private_dirs",

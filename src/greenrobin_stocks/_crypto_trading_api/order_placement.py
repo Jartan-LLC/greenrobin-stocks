@@ -9,7 +9,8 @@ data, before any request; then, after the pair's read, each quantity and price a
 pair's increment, exactly, never rounding. Each order kind has its spec, holding exactly its
 method's arguments, whose ``checked`` runs the first stage; ``place`` takes one spec and runs the
 rest. The POST carries the caller's client order id, or a fresh one, and goes out once; every
-failure after it carries that id (``order_errors``).
+failure after it carries that id (``order_errors``). Its 2xx answer is read as the order placed
+only when it agrees with the body sent on every field both hold (``order_echo``).
 """
 
 import uuid
@@ -21,6 +22,7 @@ from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
 from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positive
+from greenrobin_stocks._crypto_trading_api.order_echo import differing_field
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
     CryptoApiPairUnusableError,
@@ -41,7 +43,7 @@ from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbol
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import JSONValue, RequestRefusedError
-from greenrobin_stocks._request.entries import Answer, reply_record
+from greenrobin_stocks._request.entries import Answer, reply_record, unreadable_reply
 
 AMOUNT_FORMS = ("quantity", "price")
 _BAD_REQUEST = 400
@@ -178,41 +180,57 @@ def _read_pair(
     raise UnknownCryptoPairError(symbol=str(symbol)) from refused
 
 
-def _placed_order(answer: Answer) -> CryptoApiOrder:
-    """Read the POST's 2xx answer as the order placed.
+def _placed_order(answer: Answer, sent: dict[str, JSONValue]) -> CryptoApiOrder:
+    """Read the POST's 2xx answer as the order placed, the one ``sent``.
 
-    The one place that decides what a success answer that isn't an order raises; ``_send``
-    maps it to the subclass that says the order may have been placed.
+    The one place that decides what a success answer that isn't the order sent raises;
+    ``_send`` maps it to the subclass that says the order may have been placed.
 
-    It reads it with ``reply_record``, with no outcome: the subclass adds it.
+    It reads it with ``reply_record``, with no outcome: the subclass adds it. The order read is
+    then compared with ``sent`` by ``differing_field``, on every field both hold.
 
     Raises:
         UnexpectedResponseError: The answer has no body, can't be read as an order (chained
-            from the ``UnreadableFieldError``), or reads as one with no ``id``, as ``{}`` or a
-            gateway's ``{"detail": ...}`` does; ``status`` and ``body`` hold it.
+            from the ``UnreadableFieldError``), reads as one with no ``id``, as ``{}`` or a
+            gateway's ``{"detail": ...}`` does, or names on a field ``sent`` holds a value
+            other than the one sent, its message naming the field's path and neither value;
+            ``status`` and ``body`` hold it.
     """
+    url = OFFICIAL_HOST + PLACEMENT_PATH
     # An id the cancels refuse (``is_order_id``) is still accepted here: the order was
     # placed, so its record is returned rather than raised as one that may have been placed.
-    return reply_record(
+    order = reply_record(
         answer,
         lambda value: build(CryptoApiOrder, value),
         lambda order: order.id,
-        url=OFFICIAL_HOST + PLACEMENT_PATH,
+        url=url,
         record="an order",
         outcome=None,
     )
+    path = differing_field(order, sent)
+    if path is not None:
+        raise unreadable_reply(
+            answer,
+            url=url,
+            record="an order",
+            reason=f"its {path} isn't the one sent",
+            outcome=None,
+        )
+    return order
 
 
-def _send(state: ClientState, body: JSONValue, client_order_id: str) -> Routine[CryptoApiOrder]:
+def _send(
+    state: ClientState, body: dict[str, JSONValue], client_order_id: str
+) -> Routine[CryptoApiOrder]:
     """Send the order's POST once and read its answer, mapping failures to carry the id.
 
     Raises:
         CryptoApiOrderSentError: The POST or reading its answer failed, or the answer is no
-            order, as the subclass of the kind raised.
+            order, or not the order ``body`` sent, as the subclass of the kind raised.
     """
     try:
         answer = yield from signed_exchange(state, "POST", PLACEMENT_PATH, json=body)
-        return _placed_order(answer)
+        return _placed_order(answer, body)
     except SENT_KINDS as error:
         sent = sent_error(error, client_order_id)
         read_error = error.__cause__ if isinstance(error.__cause__, UnreadableFieldError) else None
@@ -470,7 +488,8 @@ class SyncMethods(SyncCore):
                 sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed, with the client order id it carried.
+            The order Robinhood placed, as its reply reads, which agrees with every value
+            sent that the reply holds.
 
         Raises:
             TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
@@ -491,7 +510,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
-                answer that isn't a readable order raises
+                answer that isn't a readable order, or that names on a field the request
+                sent a value other than the one sent (an id or a word in another letter
+                case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
@@ -541,7 +562,8 @@ class SyncMethods(SyncCore):
                 sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed, with the client order id it carried.
+            The order Robinhood placed, as its reply reads, which agrees with every value
+            sent that the reply holds.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -560,7 +582,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
-                answer that isn't a readable order raises
+                answer that isn't a readable order, or that names on a field the request
+                sent a value other than the one sent (an id or a word in another letter
+                case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
@@ -618,7 +642,8 @@ class SyncMethods(SyncCore):
                 sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed, with the client order id it carried.
+            The order Robinhood placed, as its reply reads, which agrees with every value
+            sent that the reply holds.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -638,7 +663,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
-                answer that isn't a readable order raises
+                answer that isn't a readable order, or that names on a field the request
+                sent a value other than the one sent (an id or a word in another letter
+                case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
@@ -701,7 +728,8 @@ class SyncMethods(SyncCore):
                 sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed, with the client order id it carried.
+            The order Robinhood placed, as its reply reads, which agrees with every value
+            sent that the reply holds.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -721,7 +749,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
-                answer that isn't a readable order raises
+                answer that isn't a readable order, or that names on a field the request
+                sent a value other than the one sent (an id or a word in another letter
+                case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
@@ -773,7 +803,8 @@ class AsyncMethods(AsyncCore):
                 sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed, with the client order id it carried.
+            The order Robinhood placed, as its reply reads, which agrees with every value
+            sent that the reply holds.
 
         Raises:
             TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
@@ -794,7 +825,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
-                answer that isn't a readable order raises
+                answer that isn't a readable order, or that names on a field the request
+                sent a value other than the one sent (an id or a word in another letter
+                case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
@@ -844,7 +877,8 @@ class AsyncMethods(AsyncCore):
                 sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed, with the client order id it carried.
+            The order Robinhood placed, as its reply reads, which agrees with every value
+            sent that the reply holds.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -863,7 +897,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
-                answer that isn't a readable order raises
+                answer that isn't a readable order, or that names on a field the request
+                sent a value other than the one sent (an id or a word in another letter
+                case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
@@ -921,7 +957,8 @@ class AsyncMethods(AsyncCore):
                 sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed, with the client order id it carried.
+            The order Robinhood placed, as its reply reads, which agrees with every value
+            sent that the reply holds.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -941,7 +978,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
-                answer that isn't a readable order raises
+                answer that isn't a readable order, or that names on a field the request
+                sent a value other than the one sent (an id or a word in another letter
+                case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
@@ -1004,7 +1043,8 @@ class AsyncMethods(AsyncCore):
                 sends a fresh UUID4.
 
         Returns:
-            The order Robinhood placed, with the client order id it carried.
+            The order Robinhood placed, as its reply reads, which agrees with every value
+            sent that the reply holds.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
@@ -1024,7 +1064,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
                 that failure's kind, and carries the ``client_order_id`` sent. A success
-                answer that isn't a readable order raises
+                answer that isn't a readable order, or that names on a field the request
+                sent a value other than the one sent (an id or a word in another letter
+                case, or a number with other trailing zeros, is the same value), raises
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(

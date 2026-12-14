@@ -5,37 +5,17 @@ The result of these reads is the quote itself, so an option whose market-data en
 such an option with no quote instead.
 """
 
-from typing import TypeVar
-
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import (
-    UnknownSymbol,
-    UnknownSymbolError,
-    check_instrument_id,
-    normalize_symbols,
-)
+from greenrobin_stocks._market_data import UnknownSymbol, check_instrument_id, normalize_symbols
 from greenrobin_stocks._options._lookups import (
     FoundOption,
-    OptionNotFoundError,
     check_contract,
     find_contract,
+    marker_if_unknown,
+    no_market_data,
 )
-from greenrobin_stocks._options._quotes.batch import quotes_for_options
+from greenrobin_stocks._options._quotes.batch import quotes_by_ticker, quotes_for_options
 from greenrobin_stocks._options._quotes.models import OptionQuote
-
-_Found = TypeVar("_Found")
-
-
-def marker_if_unknown(symbol: str, lookup: Routine[_Found]) -> Routine[_Found | UnknownSymbol]:
-    """Run one ticker's lookup, giving the ticker's marker instead when it is unknown."""
-    try:
-        found = yield from lookup
-    except UnknownSymbolError:
-        pass
-    else:
-        return found
-    # Built outside the handler, so no later exception carries the lookup's as context.
-    return UnknownSymbol(symbol)
 
 
 def market_data_by_id(state: ClientState, option_id: object) -> Routine[OptionQuote]:
@@ -52,7 +32,7 @@ def market_data_by_id(state: ClientState, option_id: object) -> Routine[OptionQu
         TypeError: ``option_id`` isn't a ``str``; nothing is sent.
         ValueError: ``option_id`` isn't an id; nothing is sent.
         OptionNotFoundError: The answer has no entry for the option, or a ``null`` one.
-        UnexpectedResponseError: As ``quotes_for_options`` raises it.
+        UnexpectedResponseError: As ``quotes_for_options``.
         UnreadableFieldError: The entry can't be read.
         RequestFailedError: The request failed.
     """
@@ -97,19 +77,26 @@ def market_data_for_contract(
         RequestFailedError: A request failed.
     """
     symbols = normalize_symbols(input_symbols)
-    contract = check_contract(expiration_date, strike_price, option_type)
-    found: list[FoundOption | UnknownSymbol] = []
+    contract = check_contract(
+        expiration_date, strike_price, option_type, method="get_option_market_data"
+    )
+    groups: list[list[tuple[FoundOption, str]] | UnknownSymbol] = []
     for symbol in symbols:
         entry = yield from marker_if_unknown(symbol, find_contract(state, symbol, contract))
-        found.append(entry)
-    option_ids = [entry.id for entry in found if isinstance(entry, FoundOption)]
-    read = yield from quotes_for_options(state, option_ids)
-    quotes = iter([_required(i, q) for i, q in zip(option_ids, read, strict=True)])
-    return [next(quotes) if isinstance(entry, FoundOption) else entry for entry in found]
+        groups.append(entry if isinstance(entry, UnknownSymbol) else [(entry, entry.id)])
+    grouped = yield from quotes_by_ticker(state, groups)
+    quotes: list[OptionQuote | UnknownSymbol] = []
+    for group in grouped:
+        if isinstance(group, UnknownSymbol):
+            quotes.append(group)
+            continue
+        [(found, quote)] = group
+        quotes.append(_required(found.id, quote))
+    return quotes
 
 
 def _required(option_id: str, quote: OptionQuote | None) -> OptionQuote:
     """``quote``, or ``OptionNotFoundError`` naming ``option_id`` for a ``null`` entry."""
     if quote is None:
-        raise OptionNotFoundError(option_id=option_id.lower())
+        raise no_market_data(option_id.lower(), null_entry=True)
     return quote

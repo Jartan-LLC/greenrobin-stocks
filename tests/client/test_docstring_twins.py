@@ -27,7 +27,8 @@ ASYNC_DIFFERENCES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     # A terminal prompt waits in a worker thread, which cancelling the coroutine can't stop.
     "login": ((), ("A terminal prompt",)),
     # The async stream is read with ``async for`` and closed with ``aclose()`` from any task,
-    # and closing the client cuts it; the sync stream blocks its thread and outlives the client.
+    # and a caller's httpx2 client closed directly cuts it; the sync stream blocks its thread,
+    # and its read can stay blocked then.
     "stream_quotes": (
         ("Iterating the stream", "Stop the stream"),
         ("Awaiting the call", "Stop the stream"),

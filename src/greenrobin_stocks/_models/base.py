@@ -1,8 +1,9 @@
-"""The one import path of the model base for the areas.
+"""The import path of the model base for the areas.
 
 An area imports the base class, the field specifiers, the id form ``ID_REGEX``, ``build``,
 the construction setter and the conversion exception from here, whichever module of
-``_models`` defines them.
+``_models`` defines them. The one-field reader is the exception: an area imports it from
+``_models.model``, where it is defined.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401

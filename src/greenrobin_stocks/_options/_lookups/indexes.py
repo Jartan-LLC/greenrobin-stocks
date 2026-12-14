@@ -137,6 +137,7 @@ def listed_chains(
             doesn't hold exactly one chain of that id, its ``body`` then the page's records.
         IncompleteResponseError: A listed chain has no ``symbol``.
         UnreadableFieldError: A listed chain's ``symbol`` isn't a string.
+        RequestFailedError: A request failed.
     """
     asked = normalize_symbol(symbol)
     chain_ids = yield from index_chain_ids(state, asked)
@@ -167,6 +168,7 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
 
     Raises:
         UnreadableFieldError: A chain can't be read, raised once every chain is read.
+        RequestFailedError: A request failed.
     """
     listed = yield from listed_chains(state, symbol)
     return [replace(ref, record=build(OptionChain, record)) for ref, record in listed]

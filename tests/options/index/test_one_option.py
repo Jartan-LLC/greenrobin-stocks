@@ -60,7 +60,7 @@ ID_CALLS: dict[str, Callable[[Client], str]] = {
         client.get_option_instrument_data("SPX", *CONTRACT).id
     ),
     "option_for_contract": lambda client: str(
-        client._run(option_for_contract(client._state, "SPX", *CONTRACT)).id
+        client._run(option_for_contract(client._state, "SPX", *CONTRACT, method=None)).id
     ),
 }
 

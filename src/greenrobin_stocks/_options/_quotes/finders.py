@@ -13,24 +13,13 @@ from greenrobin_stocks._options._lookups import (
     OptionFilters,
     OptionInstrument,
     check_filters,
+    marker_if_unknown,
+    refuse_none,
     search_symbol,
 )
-from greenrobin_stocks._options._quotes.batch import quotes_for_options
-from greenrobin_stocks._options._quotes.market_data import marker_if_unknown
+from greenrobin_stocks._options._quotes.batch import quotes_by_ticker
 from greenrobin_stocks._options._quotes.models import QuotedOption
 from greenrobin_stocks._request import IncompleteResponseError
-
-
-def refuse_none(value: object, argument: str) -> object:
-    """Return ``value``, refusing ``None`` for an argument a finder requires.
-
-    Raises:
-        TypeError: ``value`` is ``None``; the message names ``argument``.
-    """
-    if value is None:
-        msg = f"{argument} is required, not None"
-        raise TypeError(msg)
-    return value
 
 
 def find_quoted(
@@ -60,7 +49,7 @@ def find_quoted(
         UnexpectedResponseError: An answer isn't the shape the call reads, such as a
             market-data answer without a ``results`` list.
         IncompleteResponseError: An option that fits the filters has no ``id``; also as
-            ``search_symbol`` raises it.
+            ``search_symbol``.
         OptionNotFoundError: A market-data answer has no entry for an option asked.
         UnreadableFieldError: A record can't be read.
         RequestFailedError: A request failed.
@@ -69,18 +58,13 @@ def find_quoted(
     for symbol in symbols:
         found = yield from _search(state, symbol, filters)
         searched.append(found)
-    option_ids = [
-        option_id for entry in searched if isinstance(entry, list) for _, option_id in entry
-    ]
-    # One iterator, not zip: the quotes are regrouped per ticker, with the unknown ticker's
-    # marker between groups.
-    quotes = iter((yield from quotes_for_options(state, option_ids)))
+    grouped = yield from quotes_by_ticker(state, searched)
     results: list[QuotedOption | UnknownSymbol] = []
-    for entry in searched:
-        if isinstance(entry, UnknownSymbol):
-            results.append(entry)
+    for group in grouped:
+        if isinstance(group, UnknownSymbol):
+            results.append(group)
             continue
-        quoted = [QuotedOption(option, next(quotes)) for option, _ in entry]
+        quoted = [QuotedOption(option, quote) for option, quote in group]
         results += [result for result in quoted if keep is None or keep(result)]
     return results
 
@@ -121,8 +105,11 @@ def options_by_expiration(
         ValueError: An argument its rule can't read; nothing is sent.
     """
     symbols = normalize_symbols(input_symbols)
+    method = "find_options_by_expiration"
     filters = check_filters(
-        expiration_date=refuse_none(expiration_date, "expiration_date"), option_type=option_type
+        expiration_date=refuse_none(expiration_date, "expiration_date", method=method),
+        option_type=option_type,
+        method=method,
     )
     return (yield from find_quoted(state, symbols, filters))
 
@@ -149,8 +136,11 @@ def options_by_strike(
         ValueError: An argument its rule can't read; nothing is sent.
     """
     symbols = normalize_symbols(input_symbols)
+    method = "find_options_by_strike"
     filters = check_filters(
-        strike_price=refuse_none(strike_price, "strike_price"), option_type=option_type
+        strike_price=refuse_none(strike_price, "strike_price", method=method),
+        option_type=option_type,
+        method=method,
     )
     return (yield from find_quoted(state, symbols, filters))
 
@@ -181,9 +171,11 @@ def options_by_expiration_and_strike(
         ValueError: An argument its rule can't read; nothing is sent.
     """
     symbols = normalize_symbols(input_symbols)
+    method = "find_options_by_expiration_and_strike"
     filters = check_filters(
-        expiration_date=refuse_none(expiration_date, "expiration_date"),
-        strike_price=refuse_none(strike_price, "strike_price"),
+        expiration_date=refuse_none(expiration_date, "expiration_date", method=method),
+        strike_price=refuse_none(strike_price, "strike_price", method=method),
         option_type=option_type,
+        method=method,
     )
     return (yield from find_quoted(state, symbols, filters))

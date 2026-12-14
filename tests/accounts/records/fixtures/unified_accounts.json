@@ -1,0 +1,363 @@
+{
+  "results": [
+    {
+      "account_buying_power": {
+        "amount": "111.01",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "account_number": "800000001",
+      "advisory_account_variant": null,
+      "agentic_allowed": true,
+      "agentic_audience": "audience_a",
+      "brokerage_account_type": "individual",
+      "buying_power_display_currency": null,
+      "cash_available_from_instant_deposits": {
+        "amount": "222.02",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_currency_orders": {
+        "amount": "333.03",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_dividends": {
+        "amount": "444.04",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_equity_orders": {
+        "amount": "555.05",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_options_collateral": {
+        "amount": "666.06",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_orders": {
+        "amount": "777.07",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_restrictions": {
+        "amount": "888.08",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "created_at": "2020-01-02T03:04:05.123456Z",
+      "crypto": {
+        "equity": {
+          "amount": "999.09",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        },
+        "market_value": {
+          "amount": "1110.10",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        },
+        "opened_at": "2021-02-03T04:05:06+00:00"
+      },
+      "crypto_buying_power": {
+        "amount": "1221.11",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "equities": {
+        "active_subscription_id": "6f1c0b9e-0d4a-4c51-9b55-2a7e8d1c3f40",
+        "apex_account_number": null,
+        "available_margin": null,
+        "equity": {
+          "amount": "1332.12",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        },
+        "margin_maintenance": {
+          "amount": "1443.13",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        },
+        "market_value": {
+          "amount": "1554.14",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        },
+        "opened_at": "2020-01-02T03:04:06.500000+00:00",
+        "rhs_account_number": "500000001",
+        "total_margin": {
+          "amount": "1665.15",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        }
+      },
+      "extended_hours_portfolio_equity": {
+        "amount": "1776.16",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "has_futures_account": false,
+      "instant_allocated": {
+        "amount": "1887.17",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "is_original": true,
+      "levered_amount": {
+        "amount": "1998.18",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "management_type": "self_directed",
+      "margin_health": {
+        "margin_buffer": "0.7500",
+        "margin_buffer_amount": null,
+        "margin_health_state": "healthy"
+      },
+      "near_margin_call": false,
+      "nickname": "Main",
+      "off_intraday_account_buying_power": null,
+      "options_buying_power": {
+        "amount": "2109.19",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "portfolio_equity": {
+        "amount": "2220.20",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "portfolio_previous_close": {
+        "amount": "2331.21",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "previous_close": {
+        "amount": "2442.22",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "regular_hours_portfolio_equity": {
+        "amount": "2553.23",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "rhs_account_number": "500000001",
+      "sbloc_enabled": true,
+      "total_absolute_market_value": {
+        "amount": "2664.24",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_equity": {
+        "amount": "2775.25",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_extended_hours_equity": {
+        "amount": "2886.26",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_extended_hours_market_value": {
+        "amount": "2997.27",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_market_value": {
+        "amount": "3108.28",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_regular_hours_equity": {
+        "amount": "3219.29",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_regular_hours_market_value": {
+        "amount": "3330.30",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "uninvested_cash": {
+        "amount": "3441.31",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "withdrawable_cash": {
+        "amount": "3552.32",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      }
+    },
+    {
+      "account_buying_power": {
+        "amount": "3663.33",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "account_number": "800000002",
+      "advisory_account_variant": null,
+      "agentic_allowed": false,
+      "agentic_audience": "audience_b",
+      "brokerage_account_type": "ira_roth",
+      "buying_power_display_currency": null,
+      "cash_available_from_instant_deposits": {
+        "amount": "3774.34",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_currency_orders": {
+        "amount": "3885.35",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_dividends": {
+        "amount": "3996.36",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_equity_orders": {
+        "amount": "4107.37",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_options_collateral": {
+        "amount": "4218.38",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_orders": {
+        "amount": "4329.39",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "cash_held_for_restrictions": {
+        "amount": "4440.40",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "created_at": "2021-05-06T07:08:09Z",
+      "crypto": null,
+      "crypto_buying_power": {
+        "amount": "4551.41",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "equities": {
+        "active_subscription_id": "0a2b4c6d-8e0f-4a1b-9c3d-5e7f9a1b3c5d",
+        "apex_account_number": null,
+        "available_margin": null,
+        "equity": {
+          "amount": "4662.42",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        },
+        "margin_maintenance": {
+          "amount": "4773.43",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        },
+        "market_value": {
+          "amount": "4884.44",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        },
+        "opened_at": "2021-05-06T07:08:10Z",
+        "rhs_account_number": "500000002",
+        "total_margin": {
+          "amount": "4995.45",
+          "currency_code": "USD",
+          "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+        }
+      },
+      "extended_hours_portfolio_equity": null,
+      "has_futures_account": true,
+      "instant_allocated": {
+        "amount": "5106.46",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "is_original": false,
+      "levered_amount": {
+        "amount": "5217.47",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "management_type": "managed",
+      "margin_health": {
+        "margin_buffer": "1.0000",
+        "margin_buffer_amount": null,
+        "margin_health_state": "watch"
+      },
+      "near_margin_call": true,
+      "nickname": "Retirement",
+      "off_intraday_account_buying_power": null,
+      "options_buying_power": {
+        "amount": "5328.48",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "portfolio_equity": {
+        "amount": "5439.49",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "portfolio_previous_close": {
+        "amount": "5550.50",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "previous_close": {
+        "amount": "5661.51",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "regular_hours_portfolio_equity": {
+        "amount": "5772.52",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "rhs_account_number": "500000002",
+      "total_absolute_market_value": {
+        "amount": "5883.53",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_equity": {
+        "amount": "5994.54",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_extended_hours_equity": null,
+      "total_extended_hours_market_value": null,
+      "total_market_value": {
+        "amount": "6105.55",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_regular_hours_equity": {
+        "amount": "6216.56",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "total_regular_hours_market_value": {
+        "amount": "6327.57",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "uninvested_cash": {
+        "amount": "6438.58",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      },
+      "withdrawable_cash": {
+        "amount": "6549.59",
+        "currency_code": "USD",
+        "currency_id": "1072fc76-1862-41ab-82c2-485837590762"
+      }
+    }
+  ]
+}

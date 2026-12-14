@@ -41,10 +41,10 @@ def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
         UnknownSymbolError: Robinhood has no instrument, or no index record, for the symbol.
         NoTradableChainError: The instrument or index record has no tradable chain; no
             chain request is sent.
-        UnexpectedResponseError: As ``instrument_for_symbol`` or ``index_chains`` raises it.
-        IncompleteResponseError: As ``index_chains`` raises it.
-        UnreadableFieldError: The instrument can't be read; also as ``index_chains``
-            raises it.
+        UnexpectedResponseError: As ``instrument_for_symbol`` or ``index_chains``.
+        IncompleteResponseError: As ``index_chains``.
+        UnreadableFieldError: The instrument can't be read; also as ``index_chains``.
+        RequestFailedError: A request failed.
     """
     if is_index_symbol(symbol):
         return (yield from index_chains(state, symbol))
@@ -100,10 +100,11 @@ def resolve_chain(state: ClientState, symbol: str) -> Routine[ChainRef]:
             chain request is sent.
         AmbiguousOptionError: An index lists several chains and not exactly one carries the
             symbol, naming each chain.
-        UnexpectedResponseError: As ``instrument_for_symbol`` or ``listed_chains`` raises it.
-        IncompleteResponseError: As ``listed_chains`` raises it.
+        UnexpectedResponseError: As ``instrument_for_symbol`` or ``listed_chains``.
+        IncompleteResponseError: As ``listed_chains``.
         UnreadableFieldError: The instrument or the picked chain can't be read; also as
-            ``listed_chains`` raises it.
+            ``listed_chains``.
+        RequestFailedError: A request failed.
     """
     if not is_index_symbol(symbol):
         refs = yield from resolve_chains(state, symbol)
@@ -128,15 +129,17 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
     Raises:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is empty after trimming; nothing is sent.
-        UnknownSymbolError: Robinhood has no instrument for the symbol.
-        NoTradableChainError: The symbol has no tradable chain, after one request.
+        UnknownSymbolError: Robinhood has no instrument for the symbol, or, for an index, no
+            index record.
+        NoTradableChainError: The symbol has no tradable chain, after one request: the
+            instrument's, or, for an index, its record's.
         UnexpectedResponseError: The chain answer is the record of another chain; also as
-            ``resolve_chain`` raises it.
-        IncompleteResponseError: The chain has no ``id``; also as ``resolve_chain``
-            raises it.
+            ``resolve_chain``.
+        IncompleteResponseError: The chain has no ``id``; also as ``resolve_chain``.
         UnreadableFieldError: The chain answer isn't an object, or a field can't be read;
-            also as ``resolve_chain`` raises it.
-        AmbiguousOptionError: As ``resolve_chain`` raises it.
+            also as ``resolve_chain``.
+        AmbiguousOptionError: As ``resolve_chain``.
+        RequestFailedError: A request failed.
     """
     sent = normalize_symbol(symbol)
     ref = yield from resolve_chain(state, sent)

@@ -90,6 +90,7 @@ TOPIC_ROUTINES: dict[str, tuple[str, str]] = {
     "get_tax_lots": ("tax_lots", "read_open_lots"),
     "get_selected_tax_lots": ("tax_lots", "read_order_lots"),
     "get_closed_tax_lots": ("tax_lots", "read_order_lots"),
+    "load_phoenix_account": ("unified_account", "read_unified_account"),
 }
 TOPICS = list(dict.fromkeys(topic for topic, _ in TOPIC_ROUTINES.values()))
 # Each method's call with its required arguments, for the login guard.
@@ -129,7 +130,7 @@ def test_the_mixins_compose_the_topics_in_order_and_define_no_member_of_their_ow
 
 
 @pytest.mark.parametrize("composed", [_records.SyncMethods, _records.AsyncMethods])
-def test_the_topics_define_the_fifteen_methods_in_todays_order(composed: type):
+def test_the_topics_define_their_methods_in_todays_order(composed: type):
     assert [name for mixin in composed.__bases__ for name in own_methods(mixin)] == list(
         TOPIC_ROUTINES
     )
@@ -260,7 +261,8 @@ COLLECTION_TEXTS = (
     "DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists "
     "several and marks none or several as the default.",
     "a listed entry isn't a JSON object, or, without ``account_number``, has an ``is_default`` "
-    "that can't be read, or, given ``account_number``, has an ``account_number`` that isn't a "
+    'other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an '
+    "``account_number`` that isn't a "
     "string; or, without ``account_number``, the default account has no number or one that "
     "isn't ASCII letters and digits",
     "UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's hosts",

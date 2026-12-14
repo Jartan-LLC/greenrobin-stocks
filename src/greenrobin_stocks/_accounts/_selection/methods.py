@@ -56,9 +56,9 @@ class SyncMethods(SyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
                 the listed accounts, or matches two of them only when letter case is ignored.
             UnreadableFieldError: A listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or the
-                account's entry holds a value its model can't read.
+                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
+                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
+                string; or the account's entry holds a value its model can't read.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -83,9 +83,9 @@ class SyncMethods(SyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
                 the listed accounts, or matches two of them only when letter case is ignored.
             UnreadableFieldError: The portfolio holds a value its model can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` that can't be read, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the
+                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
+                other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``,
+                has an ``account_number`` that isn't a string; or, without ``account_number``, the
                 default account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts.
@@ -139,9 +139,9 @@ class AsyncMethods(AsyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
                 the listed accounts, or matches two of them only when letter case is ignored.
             UnreadableFieldError: A listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or the
-                account's entry holds a value its model can't read.
+                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
+                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
+                string; or the account's entry holds a value its model can't read.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -166,9 +166,9 @@ class AsyncMethods(AsyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
                 the listed accounts, or matches two of them only when letter case is ignored.
             UnreadableFieldError: The portfolio holds a value its model can't read; or a listed
-                entry isn't a JSON object, or, without ``account_number``, has an
-                ``is_default`` that can't be read, or, given ``account_number``, has an
-                ``account_number`` that isn't a string; or, without ``account_number``, the
+                entry isn't a JSON object, or, without ``account_number``, has an ``is_default``
+                other than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``,
+                has an ``account_number`` that isn't a string; or, without ``account_number``, the
                 default account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page of the account listing isn't a page of results,
                 or links off Robinhood's hosts.

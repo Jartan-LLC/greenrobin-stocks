@@ -62,7 +62,9 @@ def _check_target(target: ContractTarget | IdTarget) -> _CheckedTarget:
     if isinstance(target, IdTarget):
         return check_instrument_id(target.option_id, argument="option_id")
     symbol = normalize_symbol(target.symbol)
-    return symbol, check_contract(target.expiration_date, target.strike, target.option_type)
+    return symbol, check_contract(
+        target.expiration_date, target.strike, target.option_type, method=None
+    )
 
 
 def check_distinct_options(legs: Sequence[SpreadLeg], options: Sequence[FoundOption]) -> None:

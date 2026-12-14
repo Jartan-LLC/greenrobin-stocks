@@ -67,7 +67,9 @@ SEARCH = ("GET", OPTION_INSTRUMENTS, CONTRACT_QUERY)
 SYMBOL_OPERATIONS: dict[str, Callable[[ClientState, Any], Routine[Any]]] = {
     "chain_for_symbol": chain_for_symbol,
     "tradable_options": tradable_options,
-    "option_for_contract": lambda state, symbol: option_for_contract(state, symbol, *CONTRACT),
+    "option_for_contract": lambda state, symbol: option_for_contract(
+        state, symbol, *CONTRACT, method=None
+    ),
 }
 
 
@@ -121,7 +123,7 @@ def test_option_for_contract(logged_out_client: Client, http: HttpMock):
     answer_instrument(http)
     http.get(OPTION_INSTRUMENTS, query=CONTRACT_QUERY, json=option_page())
 
-    found = run(logged_out_client, option_for_contract, "AAPL", *CONTRACT)
+    found = run(logged_out_client, option_for_contract, "AAPL", *CONTRACT, method=None)
 
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
     assert sent(http) == [INSTRUMENT_REQUEST, SEARCH]
@@ -136,7 +138,7 @@ def test_option_for_contract_over_two_pages(logged_out_client: Client, http: Htt
     )
     http.get(PAGE_2, json=option_page())
 
-    found = run(logged_out_client, option_for_contract, "AAPL", *CONTRACT)
+    found = run(logged_out_client, option_for_contract, "AAPL", *CONTRACT, method=None)
 
     assert found.id == OPTION_ID
     assert len(http.calls) == 3
@@ -167,11 +169,11 @@ def answer_by_id(http: HttpMock) -> None:
 FOUND_LOOKUPS: dict[str, tuple[Callable[[HttpMock], None], Operation]] = {
     "option_for_contract": (
         answer_search,
-        lambda state: option_for_contract(state, "AAPL", *CONTRACT),
+        lambda state: option_for_contract(state, "AAPL", *CONTRACT, method=None),
     ),
     "find_contract": (
         answer_search,
-        lambda state: find_contract(state, "AAPL", check_contract(*CONTRACT)),
+        lambda state: find_contract(state, "AAPL", check_contract(*CONTRACT, method=None)),
     ),
     "option_for_id": (answer_by_id, lambda state: option_for_id(state, OPTION_ID)),
     "order-opening": (
@@ -244,7 +246,7 @@ def test_no_match_is_not_found(logged_out_client: Client, http: HttpMock):
     http.get(OPTION_INSTRUMENTS, json=page(other_option(type="put")))
 
     with pytest.raises(OptionNotFoundError):
-        run(logged_out_client, option_for_contract, "AAPL", *CONTRACT)
+        run(logged_out_client, option_for_contract, "AAPL", *CONTRACT, method=None)
     assert len(http.calls) == 2
 
 
@@ -253,7 +255,7 @@ def test_two_matches_are_ambiguous(logged_out_client: Client, http: HttpMock):
     http.get(OPTION_INSTRUMENTS, json=page(option(), other_option()))
 
     with pytest.raises(AmbiguousOptionError):
-        run(logged_out_client, option_for_contract, "AAPL", *CONTRACT)
+        run(logged_out_client, option_for_contract, "AAPL", *CONTRACT, method=None)
     assert len(http.calls) == 2
 
 
@@ -419,11 +421,11 @@ REFUSED: dict[str, tuple[Operation, str]] = {
         "option_type",
     ),
     "contract-strike": (
-        lambda state: option_for_contract(state, "AAPL", "2026-01-02", 1.5, "call"),
+        lambda state: option_for_contract(state, "AAPL", "2026-01-02", 1.5, "call", method=None),
         "strike_price",
     ),
     "contract-date": (
-        lambda state: option_for_contract(state, "AAPL", "x", "1", "call"),
+        lambda state: option_for_contract(state, "AAPL", "x", "1", "call", method=None),
         "expiration_date",
     ),
     "id": (lambda state: option_for_id(state, "not-an-id"), "option_id"),

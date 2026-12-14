@@ -221,6 +221,11 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   built. The total wait already bounded the retries; this bounds their number too.
 - A session refresh answered 429 or 503 holds that session's renewals off for at most 900
   seconds (15 minutes), however long its `Retry-After` asks to wait.
+- `load_phoenix_account(account_number=...)` on both clients (#51) reads Robinhood's bonfire
+  `accounts/unified/` and returns one account's `UnifiedAccount`, the default account's when no
+  number is given, with its money figures as `UnifiedAccountMoney` models whose `amount` is the
+  text Robinhood sends, and its `equities`, `crypto` and `margin_health` as
+  `UnifiedAccountEquities`, `UnifiedAccountCrypto` and `UnifiedAccountMarginHealth`.
 
 ### Changed
 
@@ -629,13 +634,36 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   reads at the default page size.
 - `CryptoApiPairUnusableError.field` is typed `Literal["asset_increment", "quote_increment"]`, the
   two pair fields it can name, instead of `str`.
+- Breaking: a `find_options_*` result's `QuotedOption.raw` holds the two payloads under their
+  own keys instead of merging the market data over the option record: `raw["option"]` is the
+  option record (`.option.raw`) and `raw["quote"]` its market-data entry (`.quote.raw`), or
+  `None` with no quote, so a key both carry, such as `state`, keeps each value. Read
+  `raw["quote"]["ask_price"]` where you read `raw["ask_price"]`.
+- `OptionNotFoundError`'s message names which cause applied: "no option matches" for an option
+  that doesn't exist, "no market-data entry for" when a market-data answer leaves the option out,
+  and "a null market-data entry for" when it holds `null` for it. Its attributes are unchanged.
+- The options methods' `TypeError` for an `option_type` that isn't a `str`, and for `None`
+  given as a finder's required `expiration_date` or `strike_price`, leads with the method's name,
+  such as `find_options_by_strike(): strike_price is required, not None`.
+- App crypto's pair lookups name the asset code they matched, the symbol trimmed and
+  upper-cased, not the symbol as passed: `UnknownCryptoPairError`'s `symbol` and message for
+  `get_crypto_info`, `get_crypto_id`, `get_crypto_quote`, `get_crypto_historicals` and the
+  crypto order methods, and the subject of the "has no id" `IncompleteResponseError`
+  (`" btc "` now gives `"BTC"`). The Crypto Trading API's `order_crypto_api_` methods still
+  name the symbol as the caller gave it.
+- `order_crypto_api_market`, `order_crypto_api_limit`, `order_crypto_api_stop_loss` and
+  `order_crypto_api_stop_limit` raise `CryptoApiOrderUnexpectedResponseError`, the order may have
+  been placed, when Robinhood's reply names, on a field the request sent, a value other than the
+  one sent; the message names the field, not the values. A field the reply leaves out isn't
+  compared, ids and words compare without regard to letter case, and numbers by value, so
+  `"0.10"` and `0.1` are the same price.
 
 ### Removed
 
 - Breaking: functions removed: `filter_data`, `get_all_stocks_from_market_tag`,
   `get_currency_pairs`, `get_latest_notification`, `get_market_options`, `get_output`,
-  `get_top_100`, `get_top_movers`, `get_wire_transfers`, `load_phoenix_account` (#51),
-  `request_delete`, `request_document`, `request_get`, `request_post`, `set_output` and
+  `get_top_100`, `get_top_movers`, `get_wire_transfers`, `request_delete`, `request_document`,
+  `request_get`, `request_post`, `set_output` and
   `update_session`. The migration guide's [renamed and removed names] give what to use instead
   of each.
 - Breaking: the `robin_stocks.robinhood` submodules (`account`, `authentication`, `crypto`,

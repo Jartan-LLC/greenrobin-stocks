@@ -108,8 +108,9 @@ class Client(
     Each client holds its own session headers, login state and settings, so several clients
     in one program never share them. A ``Client`` may be used from several threads at once.
 
-    Call ``close()`` when done, or use the client in a ``with`` block, to close the httpx2
-    client it built; an ``http_client`` you passed is left open for you to close.
+    Call ``close()`` when done, or use the client in a ``with`` block, to close the streams
+    it opened and the httpx2 client it built; an ``http_client`` you passed is left open for
+    you to close.
 
     The httpx2 client it builds verifies certificates against ``SSL_CERT_FILE`` or
     ``SSL_CERT_DIR`` when either is set, and otherwise against the system's certificate
@@ -203,7 +204,8 @@ class AsyncClient(
     several threads, use a ``Client``.
 
     Await ``close()`` when done, or use the client in an ``async with`` block, to close the
-    httpx2 client it built; an ``http_client`` you passed is left open for you to close.
+    streams it opened and the httpx2 client it built; an ``http_client`` you passed is left
+    open for you to close.
 
     The httpx2 client it builds verifies certificates against ``SSL_CERT_FILE`` or
     ``SSL_CERT_DIR`` when either is set, and otherwise against the system's certificate

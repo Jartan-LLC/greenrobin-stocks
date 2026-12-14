@@ -1,10 +1,11 @@
 """The package-private placement names the tax-lot sell imports, and the stages on both drivers.
 
-Each stage runs through the harness client's ``_run``, so on the ``AsyncClient`` run the
-awaiting driver runs it.
+Each stage that reads or sends runs through the harness client's ``_run``, so on the
+``AsyncClient`` run the awaiting driver runs it.
 """
 
 import dataclasses
+import json
 import time
 import types
 import typing
@@ -14,7 +15,8 @@ from typing import Any
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import Client, StockOrder, _stock_orders
+from greenrobin_stocks import Client, StockOrder, StockQuote, _stock_orders
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders import _placement
 from greenrobin_stocks._stock_orders._placement import (
@@ -56,6 +58,7 @@ from tests.stock_orders.placement.support import (
     instrument_request,
     order_answer,
     posted,
+    quote,
     quote_request,
     requests,
 )
@@ -75,19 +78,14 @@ CONTRACT: dict[str, object] = {
 SLOT_NAMES = {"CLIENT_DOC", "__all__"}
 
 
-@pytest.fixture(autouse=True)
-def fixed_ref_id(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(bodies, "new_ref_id", lambda: REF_ID)
-
-
 def limit_buy() -> OrderSpec:
     return quantity_order(
         SYMBOL, 10, "buy", limit_price="0.3800", time_in_force="gtc", market_hours="regular_hours"
     )
 
 
-def limit_buy_body(run: HarnessRun) -> dict[str, Any]:
-    """The whole body of ``limit_buy`` on the default quote, for the run's clock."""
+def limit_buy_body(run: HarnessRun, ref_id: str = REF_ID) -> dict[str, Any]:
+    """The whole body of ``limit_buy`` on the default quote, for the run's clock, in sent order."""
     return {
         "account": DEFAULT_URL,
         "instrument": INSTRUMENT_URL,
@@ -101,7 +99,7 @@ def limit_buy_body(run: HarnessRun) -> dict[str, Any]:
         "trigger": "immediate",
         "price": "0.3800",
         "stop_price": None,
-        "ref_id": REF_ID,
+        "ref_id": ref_id,
         "time_in_force": "gtc",
         "side": "buy",
         "market_hours": "regular_hours",
@@ -137,9 +135,9 @@ def test_prepare_order_reads_the_account_instrument_and_quote_in_order_and_posts
     answer_instrument(http)
     answer_quote(http)
 
-    body = client._run(prepare_order(client._state, limit_buy(), None))
+    body = client._run(prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
 
-    assert body == limit_buy_body(harness_run)
+    assert json.dumps(body) == json.dumps(limit_buy_body(harness_run))
     assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
     assert posts(http) == []
 
@@ -151,10 +149,10 @@ def test_prepare_order_returns_a_new_body_on_each_call(
     answer_instrument(http)
     answer_quote(http)
 
-    first = client._run(prepare_order(client._state, limit_buy(), None))
+    first = client._run(prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
     first["tax_lots"] = []
     first["quantity"] = "1"
-    second = client._run(prepare_order(client._state, limit_buy(), None))
+    second = client._run(prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
 
     assert second == limit_buy_body(harness_run)
     assert second is not first
@@ -179,9 +177,27 @@ def test_place_order_prepares_then_sends(client: Client, http: HttpMock, harness
 
     order = client._run(place_order(client._state, limit_buy(), None))
 
+    sent = posted(http)
     assert order.raw == order_answer()
     assert requests(http) == PLACEMENT_REQUESTS
-    assert posted(http) == limit_buy_body(harness_run)
+    assert sent == limit_buy_body(harness_run, sent["ref_id"])
+
+
+def test_build_body_gives_equal_bodies_for_one_spec_reads_and_ref_id():
+    reads = bodies.Reads(
+        account_url=DEFAULT_URL,
+        instrument_url=INSTRUMENT_URL,
+        tick=None,
+        quote=build(StockQuote, quote()),
+        now=1_700_000_000.25,
+    )
+
+    first = bodies.build_body(limit_buy(), reads, ref_id=REF_ID)
+    second = bodies.build_body(limit_buy(), reads, ref_id=REF_ID)
+
+    assert first == second
+    assert first is not second
+    assert first["ref_id"] == REF_ID
 
 
 # One valid spec of each kind on the default quote, and the type and trigger its body sends.
@@ -324,9 +340,11 @@ def test_a_spec_built_directly_for_a_total_prepares_the_matching_market_sells_bo
     answer_instrument(http)
     answer_quote(http)
 
-    body = client._run(prepare_order(client._state, total, None))
+    sent = posted(http)
 
-    assert body == posted(http)
+    body = client._run(prepare_order(client._state, total, None, ref_id=sent["ref_id"]))
+
+    assert body == sent
     assert body["order_form_version"] == 4
 
 
