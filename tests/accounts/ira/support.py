@@ -12,6 +12,9 @@ from the listing's Roth entry and the records tests' fixtures, renumbered to ``R
 ``ira_reply`` renumbers one to either IRA.
 
 Each loader parses the file afresh, so a case that edits its copy never changes another case's.
+
+A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
+``tests/fixtures/``, since other packages answer with the same payload.
 """
 
 import json
@@ -19,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from tests.conftest import HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -41,7 +45,7 @@ ABSENT = object()
 
 def listing() -> dict[str, Any]:
     """The typed listing: an individual account marked as the default, then two IRAs."""
-    return json.loads((FIXTURES / "accounts.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / "accounts.json")
 
 
 def ira_reply(name: str, number: str) -> Any:

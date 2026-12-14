@@ -15,6 +15,7 @@ from greenrobin_stocks import Client
 from greenrobin_stocks._stock_orders._cancels.window import window_start
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun
+from tests.shared_fixtures import shared_paths
 from tests.stock_orders.cancels.support import (
     ACCOUNT,
     BOUND,
@@ -215,7 +216,7 @@ def test_an_open_stop_older_than_the_window_is_cancelled_by_cancel_all_and_not_l
 # The copied fixtures
 
 
-def test_the_tree_holds_only_the_copies():
+def test_the_tree_and_the_shared_fixtures_hold_only_the_copies():
     found = {p.relative_to(FIXTURES).as_posix() for p in FIXTURES.rglob("*") if p.is_file()}
 
-    assert found == COPIES
+    assert found | shared_paths(FIXTURES) == COPIES

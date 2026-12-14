@@ -7,7 +7,6 @@ variant never changes another case's. The variants keep the captured shapes and 
 synthetic values only.
 """
 
-import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -16,6 +15,7 @@ import pytest
 
 from tests.conftest import HttpMock
 from tests.market_data.lookups.fixtures import QUOTES, Request
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -39,7 +39,7 @@ EMPTY_PAGE: dict[str, Any] = {"next": None, "previous": None, "results": []}
 
 def load(name: str, n: int = 1) -> Any:
     """Parse fixture ``n`` of ``name``, a new object on every call."""
-    return json.loads((FIXTURES / name / f"{n:03}.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / name / f"{n:03}.json")
 
 
 def ratings_url(instrument_id: str = AAPL_ID) -> str:

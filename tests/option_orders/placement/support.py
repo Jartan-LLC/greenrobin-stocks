@@ -17,6 +17,7 @@ from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options import OptionTickSchedule
 from tests.conftest import HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -57,7 +58,7 @@ def exactly(text: str) -> str:
 
 def load(name: str, n: int = 1) -> Any:
     """Parse fixture ``n`` of ``name``, a new object on every call."""
-    return json.loads((FIXTURES / name / f"{n:03}.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / name / f"{n:03}.json")
 
 
 def instrument_page() -> dict[str, Any]:
@@ -96,7 +97,7 @@ def schedule(**ticks: str | None) -> OptionTickSchedule:
 
 def entries() -> list[dict[str, Any]]:
     """The copied listing's three entries, the first marked as the default."""
-    listing = json.loads((FIXTURES / "accounts.json").read_text(encoding="utf-8"))
+    listing = read_fixture(FIXTURES / "accounts.json")
     return listing["results"]
 
 

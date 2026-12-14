@@ -5,9 +5,11 @@ recorded open-orders read. ``fixtures/limit_buy_resting/005.json`` is the record
 resting limit buy, and ``008.json`` the answer to its cancel. Each ``load`` parses the file
 afresh, so a case that edits its copy into a synthetic variant never changes another case's.
 Every variant keeps the recorded shape and takes synthetic values only.
+
+A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
+``tests/fixtures/``, since other packages answer with the same payload.
 """
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +18,7 @@ import pytest
 
 from tests.accounts.selection import support as selection
 from tests.conftest import HttpMock
+from tests.shared_fixtures import read_fixture
 from tests.stock_orders.history.fixtures import RECORDED_ACCOUNT, UNREADABLE_FIELDS
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -41,7 +44,7 @@ Request = tuple[str, str, dict[str, str], bytes]
 
 def load(name: str, n: int = 1) -> Any:
     """Parse fixture ``n`` of ``name``, a new object on every call."""
-    return json.loads((FIXTURES / name / f"{n:03}.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / name / f"{n:03}.json")
 
 
 def first_page() -> dict[str, Any]:

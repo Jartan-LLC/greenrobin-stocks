@@ -5,7 +5,6 @@ built here. The URLs are written out apart from the library's own, so a test pin
 each read sends to.
 """
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +20,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._models.base import Model
 from tests.conftest import Call, HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -47,7 +47,7 @@ READ_NAMES = [name for name, _, _ in READS]
 
 def fixture(name: str) -> dict[str, Any]:
     """A fresh copy of the captured page of the read ``name``, so a test may change it."""
-    return json.loads((FIXTURES / name / "001.json").read_text())
+    return read_fixture(FIXTURES / name / "001.json")
 
 
 def first_record(name: str) -> dict[str, Any]:

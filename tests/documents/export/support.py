@@ -9,12 +9,12 @@ apart from the library's own, so a test pins the URL a call sends to.
 
 import copy
 import csv
-import json
 from pathlib import Path
 from typing import Any
 
 from tests.accounts.selection import support as selection
 from tests.conftest import API, HttpMock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -61,7 +61,7 @@ REMOVED: Any = object()
 
 def load(name: str, number: int = 1) -> Any:
     """The committed fixture ``<name>/<number>.json``, parsed anew on each call."""
-    return json.loads((FIXTURES / name / f"{number:03d}.json").read_text())
+    return read_fixture(FIXTURES / name / f"{number:03d}.json")
 
 
 def _apply(item: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:

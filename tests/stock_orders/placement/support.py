@@ -8,11 +8,13 @@ it appears in; its first account is the marked default. ``instruments.json`` and
 answer to that buy, left resting. Each loader parses the file afresh, so a case that edits
 its copy never changes another case's; every variant keeps the recorded shape and takes
 synthetic values.
+
+A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
+``tests/fixtures/``, since other packages answer with the same payload.
 """
 
 import datetime
 import inspect
-import json
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +24,7 @@ from greenrobin_stocks._market_data._lookups.urls import INSTRUMENTS, QUOTES
 from greenrobin_stocks._stock_orders._history import ORDERS_URL
 from tests.conftest import HttpMock, sent
 from tests.harness import FakeClock
+from tests.shared_fixtures import read_fixture
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -44,7 +47,7 @@ POST_REQUEST: Request = ("POST", ORDERS_URL, {})
 
 def load(name: str) -> Any:
     """Parse ``fixtures/<name>.json``, a new object on every call."""
-    return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+    return read_fixture(FIXTURES / f"{name}.json")
 
 
 def entries() -> list[dict[str, Any]]:
