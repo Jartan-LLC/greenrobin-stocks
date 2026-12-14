@@ -106,7 +106,6 @@ def test_a_full_login_whose_save_failed_never_takes_back_the_refused_stored_pair
     logged_out_client.login(USERNAME, PLANTED_PASSWORD, gr_token=PLANTED_GR_TOKEN)
     assert session(harness_run).record.access_token == LOGIN_ACCESS_TOKEN
 
-    # WHEN the session is next renewed
     logged_out_client.refresh_token()
 
     # THEN it refreshed the full login's pair, not the file's refused one, and holds the new pair

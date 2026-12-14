@@ -166,7 +166,6 @@ def test_a_refresh_refused_or_lost_raises_full_login_required_and_sends_nothing_
     content = need_a_renewal(harness_run, logged_out_client, http, session_file, trigger)
     http.post(TOKEN_URL, **reply)
 
-    # WHEN the call is made
     with pytest.raises(FullLoginRequiredError) as excinfo:
         logged_out_client.fetch_sample()
 
@@ -198,7 +197,6 @@ def test_a_refresh_failure_raised_from_an_event_hook_raises_full_login_required(
         logged_out_client._state.http, httpx2.ConnectError("synthetic"), TOKEN_URL
     )
 
-    # WHEN the call is made
     with pytest.raises(FullLoginRequiredError) as excinfo:
         logged_out_client.fetch_sample()
 
@@ -339,7 +337,6 @@ def test_a_refresh_answered_retry_later_holds_the_pair_until_the_wait_ends(  # n
     before = sessions.current
     http.post(TOKEN_URL, status=status, headers=retry_after, json={"detail": "synthetic: later"})
 
-    # WHEN the call is made
     with pytest.raises(RetryLaterError) as excinfo:
         logged_out_client.fetch_sample()
 

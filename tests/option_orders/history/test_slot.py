@@ -1,157 +1,64 @@
-"""The option-orders slot composed from ``_history``, ``_placement`` and ``_spreads``.
+"""The option-order exports, methods and the names other areas import from the package root.
 
-Only the shape the composition reads is asserted of ``_placement`` and ``_spreads``: their
-own tests prove their content, so no case here breaks when that content grows.
+Each check goes through ``greenrobin_stocks``, the clients and the names the
+``_option_orders`` root offers, so a private module of the package can move or be renamed
+without failing one.
 """
 
-from pathlib import Path
-from types import ModuleType
-from typing import cast
+import inspect
 
-import httpx2
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import _option_orders
-from greenrobin_stocks._core import (
-    AsyncCore,
-    SyncCore,
-    check_exports,
-    check_members,
-    new_sync_state,
+from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks._option_orders import (
+    OPTION_ORDERS_URL,
+    OptionOrder,
+    list_option_order_items,
 )
-from greenrobin_stocks._option_orders import _history, _placement, _spreads
-from tests.client.test_core_imports import imported
+from tests.option_orders.placement.support import METHODS as SINGLE_LEG_METHODS
+from tests.option_orders.spreads.support import METHOD_NAMES as SPREAD_METHODS
 
 pytestmark = pytest.mark.unit
 
-SUBPACKAGES = (_history, _placement, _spreads)
-SIBLING_SUBPACKAGES = [
-    pytest.param(_placement, id="_placement"),
-    pytest.param(_spreads, id="_spreads"),
-]
-SLOT_DIR = Path(_option_orders.__file__).parent
-VOCABULARY = (
-    "OPTION_ORDERS_URL",
-    "build_option_order",
-    "order_of_reply",
-    "list_option_orders",
-    "list_option_order_items",
-    "read_option_order",
+EXPORTS = ("OptionOrder", "OptionOrderLeg", "OptionOrderExecution")
+HISTORY_METHODS = (
+    "get_all_option_orders",
+    "get_option_order_info",
+    "get_all_open_option_orders",
+    "cancel_option_order",
+    "cancel_all_option_orders",
 )
-EXPORTS = ["OptionOrder", "OptionOrderLeg", "OptionOrderExecution"]
+METHODS = [*HISTORY_METHODS, *SINGLE_LEG_METHODS, *SPREAD_METHODS]
 
 
-# The slot's shape
+def test_the_exports_are_listed_in_order():
+    positions = [greenrobin_stocks.__all__.index(name) for name in EXPORTS]
+
+    assert positions == sorted(positions)
 
 
-def test_the_mixins_derive_from_the_three_sub_packages_in_order():
-    assert _option_orders.SyncMethods.__bases__ == tuple(sub.SyncMethods for sub in SUBPACKAGES)
-    assert _option_orders.AsyncMethods.__bases__ == tuple(sub.AsyncMethods for sub in SUBPACKAGES)
+@pytest.mark.parametrize("name", EXPORTS)
+def test_each_export_is_a_documented_class_resolving_from_the_root(name: str):
+    exported = getattr(greenrobin_stocks, name)
+
+    assert isinstance(exported, type)
+    assert inspect.getdoc(exported)
 
 
-def test_the_slot_exports_merge_the_sub_packages_in_order():
-    assert _option_orders.__all__ == _history.__all__ + _placement.__all__ + _spreads.__all__
-    assert _history.__all__ == EXPORTS
+def test_the_slot_root_offers_the_order_model_the_package_exports():
+    assert OptionOrder is greenrobin_stocks.OptionOrder
 
 
-def test_the_client_doc_joins_the_sub_packages_non_empty_sections():
-    sections = [sub.CLIENT_DOC for sub in SUBPACKAGES if sub.CLIENT_DOC]
-
-    assert "\n\n".join(sections) == _option_orders.CLIENT_DOC
-
-
-def test_the_construction_hook_registers_nothing():
-    state = new_sync_state(None)
-    try:
-        assert _option_orders.construct(state) is None
-        assert state._slots == {}
-    finally:
-        cast("httpx2.Client", state.http).close()
+def test_the_slot_roots_package_private_names_are_never_exported():
+    assert OPTION_ORDERS_URL == "https://api.robinhood.com/options/orders/"
+    assert callable(list_option_order_items)
+    for name in ("OPTION_ORDERS_URL", "list_option_order_items"):
+        assert name not in greenrobin_stocks.__all__
+        assert not hasattr(greenrobin_stocks, name)
 
 
-@pytest.mark.parametrize("sub", SIBLING_SUBPACKAGES)
-def test_placement_and_spreads_exist_with_the_shape_the_slot_composes(sub: ModuleType):
-    assert issubclass(sub.SyncMethods, SyncCore)
-    assert issubclass(sub.AsyncMethods, AsyncCore)
-    assert isinstance(sub.__all__, list)
-    assert isinstance(sub.CLIENT_DOC, str)
-    assert sub.__doc__
-
-
-@pytest.mark.parametrize("name", VOCABULARY)
-def test_each_vocabulary_name_is_one_object_on_both_import_paths_and_never_exported(name: str):
-    assert getattr(_option_orders, name) is getattr(_history, name)
-    for namespace in (_option_orders, *SUBPACKAGES, greenrobin_stocks):
-        assert name not in namespace.__all__
-
-
-# Clashes between this slot's sub-packages, refused by name and owners
-
-
-class SampleHistory(SyncCore):
-    def get_sample(self) -> None: ...
-
-
-class SamplePlacement(SyncCore):
-    def get_sample(self) -> None: ...
-
-
-class SampleSlot(SampleHistory, SamplePlacement):
-    pass
-
-
-class SampleExport:
-    pass
-
-
-def test_a_member_two_sub_packages_define_fails_naming_it_and_both_owners():
-    with pytest.raises(TypeError) as raised:
-        check_members(SampleSlot, SyncCore, [SampleHistory, SamplePlacement])
-
-    message = str(raised.value)
-    assert "'get_sample'" in message
-    assert f"{__name__}.SampleHistory" in message
-    assert f"{__name__}.SamplePlacement" in message
-
-
-def test_a_class_two_sub_packages_export_fails_naming_it_and_both_owners():
-    groups = [
-        (sub.__name__, {"SampleExport": SampleExport}, ["SampleExport"])
-        for sub in (_history, _spreads)
-    ]
-
-    with pytest.raises(TypeError, match="'SampleExport' is exported twice") as raised:
-        check_exports(groups)
-
-    assert "greenrobin_stocks._option_orders._history" in str(raised.value)
-    assert "greenrobin_stocks._option_orders._spreads" in str(raised.value)
-
-
-def test_the_shipped_slot_passes_its_own_checks():
-    check_members(_option_orders.SyncMethods, SyncCore, [s.SyncMethods for s in SUBPACKAGES])
-    check_members(_option_orders.AsyncMethods, AsyncCore, [s.AsyncMethods for s in SUBPACKAGES])
-    check_exports((sub.__name__, vars(sub), sub.__all__) for sub in SUBPACKAGES)
-
-
-# Import direction
-
-
-def modules_of(sub: str) -> list[Path]:
-    return sorted((SLOT_DIR / sub).rglob("*.py"))
-
-
-@pytest.mark.parametrize("sub", ["_history", "_placement", "_spreads"])
-def test_no_sub_package_imports_the_slot_root(sub: str):
-    for path in modules_of(sub):
-        assert "greenrobin_stocks._option_orders" not in list(imported(path)), path
-
-
-def test_history_imports_no_sibling_sub_package():
-    siblings = ("_placement", "_spreads")
-    for path in modules_of("_history"):
-        assert not [
-            name
-            for name in imported(path)
-            if any(name.startswith(f"greenrobin_stocks._option_orders.{s}") for s in siblings)
-        ], path
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_is_on_both_clients_a_coroutine_on_async_client(name: str):
+    assert not inspect.iscoroutinefunction(getattr(Client, name))
+    assert inspect.iscoroutinefunction(getattr(AsyncClient, name))

@@ -13,7 +13,7 @@ from types import MappingProxyType
 
 import pytest
 
-from greenrobin_stocks._stock_orders._placement import OrderSpec
+from greenrobin_stocks._stock_orders._placement import LimitSpec, MarketSpec
 from greenrobin_stocks._stock_orders._tax_lots.lots import (
     TaxLotSale,
     exact_total,
@@ -398,10 +398,9 @@ def test_two_faults_raise_the_first_in_placements_order(
 def test_a_market_sale_builds_the_market_sells_spec_for_the_total():
     checked = sale(symbol=" ocgn ")
 
-    assert checked.spec == OrderSpec(
+    assert checked.spec == MarketSpec(
         symbol="OCGN",
         side="sell",
-        kind="market",
         quantity=Decimal("10.5"),
         time_in_force="gfd",
         market_hours="regular_hours",
@@ -413,15 +412,15 @@ def test_a_market_sale_builds_the_market_sells_spec_for_the_total():
 def test_a_limit_sale_builds_the_limit_sells_spec_for_the_total(session: str):
     checked = sale(WHOLE_LOTS, limit_price="0.3773", time_in_force="gtc", market_hours=session)
 
-    assert checked.spec == OrderSpec(
+    assert checked.spec == LimitSpec(
         symbol="OCGN",
         side="sell",
-        kind="limit",
         quantity=Decimal(15),
         limit_price=Decimal("0.3773"),
         time_in_force="gtc",
         market_hours=session,  # pyright: ignore[reportArgumentType] -- a parametrized str session
     )
+    assert isinstance(checked.spec, LimitSpec)
     assert str(checked.spec.limit_price) == "0.3773"
 
 

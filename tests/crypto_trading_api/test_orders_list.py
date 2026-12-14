@@ -20,9 +20,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._crypto_trading_api.order_reads import (
-    _query,  # pyright: ignore[reportPrivateUsage] -- its last branch no public call reaches
-)
+from greenrobin_stocks._crypto_trading_api.order_reads import OPEN_ORDERS_PAGE_SIZE
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     ACCOUNT_READ,
@@ -46,6 +44,8 @@ pytestmark = pytest.mark.unit
 
 PAGE_2 = f"{on_account(ORDERS_URL)}&cursor=synthetic-c2"
 PAGE_3 = f"{on_account(ORDERS_URL)}&cursor=synthetic-c3"
+# The open orders' first page asks for pages of OPEN_ORDERS_PAGE_SIZE.
+OPEN_FIRST = {**ON_ACCOUNT, "limit": str(OPEN_ORDERS_PAGE_SIZE)}
 
 
 def ids(orders: list[CryptoApiOrder]) -> list[str | None]:
@@ -96,15 +96,19 @@ def read_open(client: Client) -> object:
     return client.get_all_open_crypto_api_orders()
 
 
-READS = [pytest.param(read_all, id="all"), pytest.param(read_open, id="open")]
+# Each read, and the query of its first page.
+READS = [
+    pytest.param(read_all, ON_ACCOUNT, id="all"),
+    pytest.param(read_open, OPEN_FIRST, id="open"),
+]
 
 
-@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(("read", "first"), READS)
 def test_a_failing_later_page_raises_and_returns_nothing(
-    client: Client, http: HttpMock, read: Callable[[Client], object]
+    client: Client, http: HttpMock, read: Callable[[Client], object], first: dict[str, str]
 ):
     serve_account(http)
-    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order()], PAGE_2))
+    http.get(ORDERS_URL, query=first, json=page([order()], PAGE_2))
     http.get(PAGE_2, status=500, json={"type": "server_error", "errors": []})
 
     with pytest.raises(RequestRefusedError) as raised:
@@ -114,13 +118,17 @@ def test_a_failing_later_page_raises_and_returns_nothing(
     assert len(http.calls) == 3
 
 
-@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(("read", "first"), READS)
 @pytest.mark.parametrize("answer", [{"next": None}, {"results": "synthetic"}, ["synthetic"]])
 def test_a_later_page_without_results_raises(
-    client: Client, http: HttpMock, read: Callable[[Client], object], answer: object
+    client: Client,
+    http: HttpMock,
+    read: Callable[[Client], object],
+    first: dict[str, str],
+    answer: object,
 ):
     serve_account(http)
-    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order()], PAGE_2))
+    http.get(ORDERS_URL, query=first, json=page([order()], PAGE_2))
     http.get(PAGE_2, json=answer)
 
     with pytest.raises(UnexpectedResponseError):
@@ -129,13 +137,13 @@ def test_a_later_page_without_results_raises(
     assert len(http.calls) == 3
 
 
-@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize(("read", "first"), READS)
 def test_a_next_link_off_the_host_is_never_sent(
-    client: Client, http: HttpMock, read: Callable[[Client], object]
+    client: Client, http: HttpMock, read: Callable[[Client], object], first: dict[str, str]
 ):
     off_host = "https://elsewhere.example.com/api/v2/crypto/trading/orders/?cursor=c2"
     serve_account(http)
-    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order()], off_host))
+    http.get(ORDERS_URL, query=first, json=page([order()], off_host))
 
     with pytest.raises(UnexpectedResponseError):
         read(keyed(client))
@@ -307,12 +315,6 @@ def test_a_filter_value_refused_raises_value_error_and_sends_nothing(
     assert http.calls == []
 
 
-def test_a_filter_name_the_query_doesnt_know_is_an_error_not_a_query_key():
-    message = "created_at_begin is not an order list filter"
-    with pytest.raises(AssertionError, match=f"^{re.escape(message)}$"):
-        _query([("created_at_begin", "2026-11-01T00:00:00Z")])
-
-
 # The open orders, over every page, unfiltered
 
 
@@ -329,7 +331,7 @@ def test_open_orders_are_every_state_but_the_ended_ones_from_every_page(
         {k: v for k, v in order(id="o-absent").items() if k != "state"},
     ]
     serve_account(http)
-    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page(first, PAGE_2))
+    http.get(ORDERS_URL, query=OPEN_FIRST, json=page(first, PAGE_2))
     http.get(PAGE_2, json=page(second))
 
     open_orders = keyed(client).get_all_open_crypto_api_orders()
@@ -337,7 +339,7 @@ def test_open_orders_are_every_state_but_the_ended_ones_from_every_page(
     assert ids(open_orders) == ["o-open", "o-partially_filled", "o-pending", "o-none", "o-absent"]
     assert methods_sent(http) == [
         ACCOUNT_READ,
-        ("GET", on_account(ORDERS)),
+        ("GET", f"{on_account(ORDERS)}&limit={OPEN_ORDERS_PAGE_SIZE}"),
         ("GET", f"{on_account(ORDERS)}&cursor=synthetic-c2"),
     ]
     for call in http.calls:
@@ -353,7 +355,7 @@ def test_open_orders_are_every_state_but_the_ended_ones_from_every_page(
 )
 def test_no_open_order_gives_an_empty_list(client: Client, http: HttpMock, results: list[Any]):
     serve_account(http)
-    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page(results))
+    http.get(ORDERS_URL, query=OPEN_FIRST, json=page(results))
 
     assert keyed(client).get_all_open_crypto_api_orders() == []
 
@@ -369,7 +371,7 @@ def test_open_orders_leave_out_an_ended_order_the_model_cant_read(
 ):
     first = [order(id="o-1"), order(id="o-ended", state=ended, **unreadable)]
     serve_account(http)
-    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page(first, PAGE_2))
+    http.get(ORDERS_URL, query=OPEN_FIRST, json=page(first, PAGE_2))
     http.get(PAGE_2, json=page([order(id="o-2", state="partially_filled")]))
 
     open_orders = keyed(client).get_all_open_crypto_api_orders()
@@ -382,7 +384,7 @@ def test_open_orders_raise_for_an_open_order_the_model_cant_read(
     client: Client, http: HttpMock, unreadable: object, field: str
 ):
     serve_account(http)
-    http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([unreadable], PAGE_2))
+    http.get(ORDERS_URL, query=OPEN_FIRST, json=page([unreadable], PAGE_2))
     http.get(PAGE_2, json=page([order(id="o-2")]))
 
     with pytest.raises(UnreadableFieldError) as raised:

@@ -2,7 +2,9 @@
 
 This sub-package holds the methods on ``SyncMethods`` and ``AsyncMethods`` that read the
 user's profiles, the positions, the dividends, the day trades and margin calls, the account
-summary and the tax lots, and their models. It reads symbols through the stock lookups of
+summary and the tax lots, and their models. Each topic module holds its own ``SyncMethods``
+and ``AsyncMethods`` beside its routines; this module composes them, and fails the import
+when two topics define one member. It reads symbols through the stock lookups of
 ``greenrobin_stocks._market_data``. It imports the account selection from
 ``greenrobin_stocks._accounts._selection``, never from ``greenrobin_stocks._accounts``,
 which imports this package.
@@ -13,9 +15,18 @@ areas' shared order-id check (``_orders.ids``), which the tax-lot reads use and 
 re-imports for other slots. Only the classes in ``__all__`` are exported from the package.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
+# Each name but the topic modules is re-exported with a redundant alias, the form type
+# checkers and ruff's F401 read as an explicit re-export.
 
+from greenrobin_stocks._accounts._records import (
+    day_trades,
+    dividends,
+    margin_calls,
+    positions,
+    summary,
+    tax_lots,
+    user_profiles,
+)
 from greenrobin_stocks._accounts._records.day_trades import DayTrade as DayTrade
 from greenrobin_stocks._accounts._records.day_trades import DayTradeHistory as DayTradeHistory
 from greenrobin_stocks._accounts._records.dividends import Dividend as Dividend
@@ -30,8 +41,6 @@ from greenrobin_stocks._accounts._records.dividends import total_dividends as to
 from greenrobin_stocks._accounts._records.figures import EXACT as EXACT
 from greenrobin_stocks._accounts._records.figures import written as written
 from greenrobin_stocks._accounts._records.margin_calls import MarginCall as MarginCall
-from greenrobin_stocks._accounts._records.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._accounts._records.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._accounts._records.positions import StockPosition as StockPosition
 from greenrobin_stocks._accounts._records.positions import read_positions as read_positions
 from greenrobin_stocks._accounts._records.summary import AccountSummary as AccountSummary
@@ -50,6 +59,7 @@ from greenrobin_stocks._accounts._records.user_profiles import UserProfile as Us
 from greenrobin_stocks._accounts._records.user_profiles import (
     UserProfileOrigin as UserProfileOrigin,
 )
+from greenrobin_stocks._core import AsyncCore, SyncCore, check_members
 
 # Ordered, not sorted: the profiles, the positions, the dividends, the trading records, the
 # summary, then the tax lots.
@@ -72,3 +82,33 @@ __all__: list[str] = [  # noqa: RUF022
 ]
 
 CLIENT_DOC = ""
+
+
+# The topics in the clients' method order: the profiles, the positions, the dividends, the
+# summary, then the trading records.
+class SyncMethods(
+    user_profiles.SyncMethods,
+    positions.SyncMethods,
+    dividends.SyncMethods,
+    summary.SyncMethods,
+    day_trades.SyncMethods,
+    margin_calls.SyncMethods,
+    tax_lots.SyncMethods,
+):
+    """The account-record methods on ``Client``."""
+
+
+class AsyncMethods(
+    user_profiles.AsyncMethods,
+    positions.AsyncMethods,
+    dividends.AsyncMethods,
+    summary.AsyncMethods,
+    day_trades.AsyncMethods,
+    margin_calls.AsyncMethods,
+    tax_lots.AsyncMethods,
+):
+    """The account-record methods on ``AsyncClient``, as coroutines."""
+
+
+check_members(SyncMethods, SyncCore, SyncMethods.__bases__)
+check_members(AsyncMethods, AsyncCore, AsyncMethods.__bases__)

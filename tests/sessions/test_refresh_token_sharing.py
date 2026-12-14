@@ -312,7 +312,6 @@ def test_a_pair_saved_before_the_call_started_is_refreshed_from(
     assert support.call(first, "refresh_token") is None
     clock.sleep(LATER)
 
-    # WHEN B refreshes
     result = support.call(second, "refresh_token")
 
     # THEN one more refresh, sent with the file's refresh token (the endpoint refuses any
@@ -340,7 +339,6 @@ def test_after_full_login_a_pair_another_sharer_saved_is_refreshed_from(
     assert support.call(first, "refresh_token") is None
     clock.sleep(LATER)
 
-    # WHEN B refreshes
     result = support.call(second, "refresh_token")
 
     # THEN B refreshed once from A's pair and returned None

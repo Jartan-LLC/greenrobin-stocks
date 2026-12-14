@@ -454,7 +454,6 @@ def test_a_save_removes_a_temporary_file_a_killed_save_left_and_nothing_else(
     for name in [left.name, *kept]:
         (path.parent / name).write_bytes(b"synthetic")
 
-    # WHEN the session is saved
     logged_out_client._run(locked_save(path, FULL))
 
     # THEN only the left-over new file is gone
@@ -486,7 +485,6 @@ def test_the_new_file_a_save_writes_is_named_as_the_next_save_removes(
     left.write_bytes(b"synthetic")
     logged_out_client._run(locked_save(path, FULL))
 
-    # THEN that file is gone
     assert left.parent == path.parent
     assert not left.exists()
 
@@ -722,7 +720,6 @@ def test_an_interrupted_hand_over_frees_the_file_lock_once(
     path = tmp_path / "robinhood.session.json"
     interrupted_offer(monkeypatch, after_handing_over=after_handing_over)
 
-    # WHEN the session file's locks are taken
     with pytest.raises(KeyboardInterrupt):
         logged_out_client._run(locking.locked(path))
 
@@ -742,7 +739,6 @@ def test_an_interrupt_building_the_attempt_holder_leaves_both_locks_free(
 
     monkeypatch.setattr(locking.AttemptHolder, "__init__", interrupted_holder)
 
-    # WHEN the session file's locks are taken
     with pytest.raises(KeyboardInterrupt):
         logged_out_client._run(locking.locked(path))
 
@@ -763,7 +759,6 @@ def test_an_interrupt_after_the_hand_over_frees_both_locks(
 
     monkeypatch.setattr(locking.HeldFile, "__init__", interrupted_handle)
 
-    # WHEN the session file's locks are taken
     with pytest.raises(KeyboardInterrupt):
         logged_out_client._run(locking.locked(path))
 

@@ -27,7 +27,6 @@ Other slots import the option operations, and the contract check and search core
 option orders build on, from this package, which re-imports them from ``_lookups``.
 ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since this module
 imports those two, and their importing this module would be a cycle.
-``OptionFilters`` is re-imported beside ``CheckedContract``, the contract type built on it.
 """
 
 from greenrobin_stocks._core import (
@@ -46,10 +45,13 @@ from greenrobin_stocks._options._lookups import *  # noqa: F403
 # The operations are re-imported with a redundant alias, the form type checkers and ruff's
 # F401 read as an explicit re-export.
 from greenrobin_stocks._options._lookups import (
+    INDEX_SYMBOLS as INDEX_SYMBOLS,
+)
+from greenrobin_stocks._options._lookups import (
     CheckedContract as CheckedContract,
 )
 from greenrobin_stocks._options._lookups import (
-    OptionFilters as OptionFilters,
+    FoundOption as FoundOption,
 )
 from greenrobin_stocks._options._lookups import (
     chain_for_symbol as chain_for_symbol,
@@ -62,6 +64,9 @@ from greenrobin_stocks._options._lookups import (
 )
 from greenrobin_stocks._options._lookups import (
     index_chain_ids as index_chain_ids,
+)
+from greenrobin_stocks._options._lookups import (
+    is_active as is_active,
 )
 from greenrobin_stocks._options._lookups import (
     is_index_symbol as is_index_symbol,

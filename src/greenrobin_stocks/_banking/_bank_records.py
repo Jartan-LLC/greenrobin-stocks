@@ -1,20 +1,18 @@
-"""What the banking sub-packages share: bank records, input checks, URLs and the paged read.
+"""What the banking sub-packages share: bank records, input checks and URLs.
 
 ``BankAccount`` and ``BankTransfer`` are exported. ``check_bank_id``,
-``check_relationship_url``, ``check_amount``, ``refuse_ira``, ``read_records`` and the URLs
-are package-private: the sub-packages import them from here. Each argument check raises
-before anything is sent, with a fixed message that never holds the value. ``refuse_ira`` is
-no argument check: it runs on listing entries already read, with the caller's messages.
+``check_relationship_url``, ``check_amount``, ``refuse_ira`` and the URLs are
+package-private: the sub-packages import them from here. Each argument check raises before
+anything is sent, with a fixed message that never holds the value. ``refuse_ira`` is no
+argument check: it runs on listing entries already read, with the caller's messages.
 """
 
 import re
 from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
-from typing import TypeVar
 
 from greenrobin_stocks._accounts import Account
-from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -25,7 +23,7 @@ from greenrobin_stocks._models.base import (
     timestamp_field,
 )
 from greenrobin_stocks._models.numeric_input import check_number
-from greenrobin_stocks._request import JSONValue, paginate
+from greenrobin_stocks._request import JSONValue
 
 __all__ = ["BankAccount", "BankTransfer"]
 
@@ -214,18 +212,3 @@ def refuse_ira(
     if any(a.is_ira is None for a in accounts):
         raise ValueError(untyped_message)
     return accounts
-
-
-M = TypeVar("M", bound=Model)
-
-
-def read_records(state: ClientState, url: str, model: type[M]) -> Routine[list[M]]:
-    """Read every page from ``url`` and build one ``model`` per record, in page order.
-
-    No query string is sent: the first GET is ``url`` as given, and each later page is its
-    ``next`` link. Records are built only after the last page, so a failed page raises the
-    request path's exception and an unreadable record raises ``UnreadableFieldError``;
-    neither returns a list.
-    """
-    items = yield from paginate(state, url)
-    return [build(model, item) for item in items]

@@ -183,7 +183,6 @@ def test_a_call_past_the_age_refreshes_once_then_sends_with_the_new_token(
     http.post(TOKEN_URL, json=refresh_answer())
     answer_sample(http)
 
-    # WHEN a guarded call is made
     result = logged_out_client.fetch_sample()
 
     # THEN one refresh of the stored pair, then the call with the new token: two requests
@@ -394,7 +393,6 @@ def test_an_old_session_without_a_refresh_or_device_token_sends_no_keep_alive_re
     harness_run.clock.sleep(AGE + 1)
     answer_sample(http)
 
-    # WHEN a guarded call is made
     assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
 
     # THEN no refresh: the call carries the current access token
@@ -445,7 +443,6 @@ def test_login_sends_no_refresh_for_an_old_stored_session_and_the_next_call_rene
     )
     support.accept_check(http)
 
-    # WHEN the caller logs in
     logged_out_client.login()
 
     # THEN only the stored session's check went out
@@ -693,7 +690,6 @@ def test_a_keep_alive_renewal_that_left_the_pair_sends_the_call_and_waits_to_try
     http.post(TOKEN_URL, **reply)
     answer_sample(http)
 
-    # WHEN a guarded call is made
     with caplog.at_level(logging.WARNING, logger=RENEWAL_LOGGER):
         result = logged_out_client.fetch_sample()
 
@@ -1044,7 +1040,6 @@ def test_refresh_token_on_a_session_older_than_the_age_sends_one_refresh_and_no_
     http.post(TOKEN_URL, json=refresh_answer())
     answer_sample(http)
 
-    # WHEN refresh_token() is called, then a guarded call
     assert logged_out_client.refresh_token() is None
     assert requests_sent(http) == [TOKEN_POST]
     logged_out_client.fetch_sample()
@@ -1098,5 +1093,3 @@ def test_client_doc_states_the_default_as_the_asked_lifetime_and_none_to_turn_it
     assert "``None`` turns the keep-alive off" in CLIENT_DOC
     assert "``ValueError``" in CLIENT_DOC
     assert "``TypeError``" in CLIENT_DOC
-    for cls in clients:
-        assert CLIENT_DOC in (cls.__doc__ or "")

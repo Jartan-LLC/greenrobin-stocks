@@ -6,7 +6,6 @@ lookups; nothing is stubbed.
 
 import dataclasses
 import logging
-from typing import Any
 
 import httpx2
 import pytest
@@ -26,6 +25,7 @@ from greenrobin_stocks._option_orders._spreads.resolution import (
     found_option_urls,
     resolve_spread_legs,
 )
+from greenrobin_stocks._options import FoundOption
 from greenrobin_stocks._request.recordfilter import SENDING
 from tests.conftest import HttpMock
 from tests.option_orders.spreads.support import (
@@ -70,7 +70,7 @@ def legs_of(spread: list[dict[str, object]]) -> tuple[SpreadLeg, ...]:
     ).legs
 
 
-def resolve(client: Client, spread: list[dict[str, object]]) -> list[OptionInstrument]:
+def resolve(client: Client, spread: list[dict[str, object]]) -> list[FoundOption]:
     return client._run(resolve_spread_legs(client._state, legs_of(spread)))
 
 
@@ -297,8 +297,9 @@ def test_an_id_leg_with_an_effect_other_than_close_gets_the_opening_rule(
 # The found-option checks
 
 
-def option(**fields: Any) -> OptionInstrument:
-    return build(OptionInstrument, {**option_record(), **fields})
+def option(**fields: str) -> FoundOption:
+    record = {**option_record(), **fields}
+    return FoundOption(build(OptionInstrument, record), record["id"], record["url"])
 
 
 def test_two_legs_finding_the_same_option_are_refused_naming_both():
@@ -312,26 +313,5 @@ def test_distinct_found_options_pass():
     check_distinct_options(legs_of(mixed_legs()), [option(), option(id=SECOND_ID)])
 
 
-def test_a_found_option_without_an_id_is_an_incomplete_response():
-    record = option_record()
-    del record["id"]
-
-    with pytest.raises(IncompleteResponseError) as raised:
-        check_distinct_options(legs_of(mixed_legs()), [option(), build(OptionInstrument, record)])
-
-    assert raised.value.field == "id"
-
-
 def test_found_option_urls_are_read_in_leg_order():
     assert found_option_urls([option(url=SECOND_URL), option()]) == [SECOND_URL, OPTION_URL]
-
-
-def test_a_found_option_without_a_url_is_an_incomplete_response():
-    record = option_record()
-    del record["url"]
-
-    with pytest.raises(IncompleteResponseError) as raised:
-        found_option_urls([option(), build(OptionInstrument, record)])
-
-    assert raised.value.field == "url"
-    assert OPTION_ID not in str(raised.value)

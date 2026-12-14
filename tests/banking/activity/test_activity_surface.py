@@ -19,7 +19,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, RequestFailedError, UnreadableFieldError
 from greenrobin_stocks._banking import _activity
-from greenrobin_stocks._banking._activity import models, reads
+from greenrobin_stocks._banking._activity import models, urls
 from greenrobin_stocks._core import (
     REMOVED_NAMES,
     AsyncCore,
@@ -54,7 +54,7 @@ ALLOWED_IMPORTS = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
-    "greenrobin_stocks._banking._bank_records",
+    "greenrobin_stocks._banking._paged_read",
     "greenrobin_stocks._banking._activity",
 )
 
@@ -172,7 +172,7 @@ def test_each_mixin_defines_exactly_the_activity_reads(mixin: type):
     assert own == sorted(READ_NAMES)
 
 
-@pytest.mark.parametrize("module", [_activity, models, reads], ids=lambda m: m.__name__)
+@pytest.mark.parametrize("module", [_activity, models, urls], ids=lambda m: m.__name__)
 def test_no_module_level_name_is_a_removed_name(module: ModuleType):
     assert defined_names(module) & REMOVED_NAMES == set()
 
@@ -180,7 +180,7 @@ def test_no_module_level_name_is_a_removed_name(module: ModuleType):
 # Import direction: no sibling, no slot
 
 
-@pytest.mark.parametrize("module", [_activity, models, reads], ids=lambda m: m.__name__)
+@pytest.mark.parametrize("module", [_activity, models, urls], ids=lambda m: m.__name__)
 def test_each_module_imports_only_the_stdlib_and_the_allowed_providers(module: ModuleType):
     path = Path(inspect.getfile(module))
 

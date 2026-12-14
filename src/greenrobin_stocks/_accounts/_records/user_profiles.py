@@ -1,9 +1,18 @@
-"""The login's profiles as response models, and the one routine that reads any of them."""
+"""The login's profiles as response models, and the one routine that reads any of them.
+
+It also holds the methods of both clients that read the profiles.
+"""
 
 import datetime
 from typing import TypeVar
 
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._accounts._records.urls import (
+    ADDITIONAL_INFO,
+    BASIC_INFO,
+    INVESTMENT_PROFILE,
+    USER,
+)
+from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -217,3 +226,131 @@ def read_profile(state: ClientState, url: str, model: type[_M]) -> Routine[_M]:
     """
     value = yield from request(state, "GET", url)
     return build(model, value)
+
+
+class SyncMethods(SyncCore):
+    """The profile methods on ``Client``."""
+
+    @requires_login
+    def load_user_profile(self) -> UserProfile:
+        """Read the login's user profile, with one request.
+
+        Returns:
+            The user profile.
+
+        Raises:
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_profile(self._state, USER, UserProfile))
+
+    @requires_login
+    def load_basic_profile(self) -> BasicProfile:
+        """Read the login's basic profile, with one request.
+
+        Returns:
+            The basic profile.
+
+        Raises:
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_profile(self._state, BASIC_INFO, BasicProfile))
+
+    @requires_login
+    def load_investment_profile(self) -> InvestmentProfile:
+        """Read the login's investment profile, with one request.
+
+        Returns:
+            The investment profile.
+
+        Raises:
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_profile(self._state, INVESTMENT_PROFILE, InvestmentProfile))
+
+    @requires_login
+    def load_security_profile(self) -> SecurityProfile:
+        """Read the login's security profile, with one request.
+
+        Returns:
+            The security profile.
+
+        Raises:
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_profile(self._state, ADDITIONAL_INFO, SecurityProfile))
+
+
+class AsyncMethods(AsyncCore):
+    """The profile methods on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def load_user_profile(self) -> UserProfile:
+        """Read the login's user profile, with one request.
+
+        Returns:
+            The user profile.
+
+        Raises:
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(read_profile(self._state, USER, UserProfile))
+
+    @requires_login
+    async def load_basic_profile(self) -> BasicProfile:
+        """Read the login's basic profile, with one request.
+
+        Returns:
+            The basic profile.
+
+        Raises:
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(read_profile(self._state, BASIC_INFO, BasicProfile))
+
+    @requires_login
+    async def load_investment_profile(self) -> InvestmentProfile:
+        """Read the login's investment profile, with one request.
+
+        Returns:
+            The investment profile.
+
+        Raises:
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(read_profile(self._state, INVESTMENT_PROFILE, InvestmentProfile))
+
+    @requires_login
+    async def load_security_profile(self) -> SecurityProfile:
+        """Read the login's security profile, with one request.
+
+        Returns:
+            The security profile.
+
+        Raises:
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(read_profile(self._state, ADDITIONAL_INFO, SecurityProfile))

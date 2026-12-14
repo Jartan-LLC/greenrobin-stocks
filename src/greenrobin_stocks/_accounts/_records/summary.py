@@ -1,4 +1,7 @@
-"""The user profile summary of one account: its equity, cash and dividend total."""
+"""The user profile summary of one account: its equity, cash and dividend total.
+
+It also holds the method of both clients that reads the summary.
+"""
 
 from decimal import Decimal
 
@@ -10,7 +13,7 @@ from greenrobin_stocks._accounts._selection import (
     choose_account_with_listing,
     read_portfolio,
 )
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
 from greenrobin_stocks._models.base import Model, build, number_field
 
 
@@ -77,3 +80,71 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
         AccountSummary,
         {name: None if value is None else written(value) for name, value in values.items()},
     )
+
+
+class SyncMethods(SyncCore):
+    """The account-summary method on ``Client``."""
+
+    @requires_login
+    def build_user_profile(self, *, account_number: str | None = None) -> AccountSummary:
+        """Summarize one account: its equity, cash and dividend total.
+
+        Args:
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            The account's summary; ``AccountSummary`` says where each figure comes from.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: A value can't be read, a dividend isn't a JSON object or its
+                ``account`` isn't text, a dividend names no account, or a paid or reinvested
+                dividend has no amount; or a listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; or the account's entry holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts, or a dividend is of another account.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(account_summary(self._state, account_number))
+
+
+class AsyncMethods(AsyncCore):
+    """The account-summary method on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def build_user_profile(self, *, account_number: str | None = None) -> AccountSummary:
+        """Summarize one account: its equity, cash and dividend total.
+
+        Args:
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            The account's summary; ``AccountSummary`` says where each figure comes from.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            TypeError: ``account_number`` isn't a ``str``.
+            ValueError: ``account_number`` isn't ASCII letters and digits only, isn't one of
+                the listed accounts, or matches two of them only when letter case is ignored.
+            UnreadableFieldError: A value can't be read, a dividend isn't a JSON object or its
+                ``account`` isn't text, a dividend names no account, or a paid or reinvested
+                dividend has no amount; or a listed entry isn't a JSON object, or, without
+                ``account_number``, has an ``is_default`` that can't be read, or, given
+                ``account_number``, has an ``account_number`` that isn't a string; or, without
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; or the account's entry holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off Robinhood's
+                hosts, or a dividend is of another account.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(account_summary(self._state, account_number))

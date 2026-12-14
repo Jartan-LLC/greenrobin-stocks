@@ -129,7 +129,6 @@ def test_approval_stops_polling_at_the_first_validated_answer(
     register_approval(http, "issued", "issued", "validated")
     http.post(INQUIRIES_URL, json=APPROVED)
 
-    # WHEN the verification runs
     verify(logged_out_client)
 
     # THEN three status reads, the completion POST after them, and nothing more

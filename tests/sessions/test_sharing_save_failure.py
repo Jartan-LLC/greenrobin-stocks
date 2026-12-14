@@ -98,7 +98,6 @@ def test_a_failed_save_keeps_the_renewing_call_going_and_the_file_whole(
     endpoint.expire()
     fail_private_writes(monkeypatch)
 
-    # WHEN A's guarded call renews
     with leak_check(*PLANTED) as check:
         result = support.call(renewing, "fetch_sample")
 

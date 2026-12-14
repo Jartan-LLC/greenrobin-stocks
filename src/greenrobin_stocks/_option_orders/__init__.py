@@ -23,9 +23,8 @@ member two sub-packages define, or one defines beside the core base, and a class
 export, fail naming it.
 
 The option-order vocabulary is re-imported here from ``_history``, so that a module outside
-this package imports it from ``greenrobin_stocks._option_orders``; the slot tests pin each
-name on both paths. The sub-packages import it from
-``greenrobin_stocks._option_orders._history`` instead, since this module imports them.
+this package imports it from ``greenrobin_stocks._option_orders``. The sub-packages import it
+from ``greenrobin_stocks._option_orders._history`` instead, since this module imports them.
 """
 
 from greenrobin_stocks._core import (

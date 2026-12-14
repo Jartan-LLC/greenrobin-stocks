@@ -5,7 +5,7 @@ The result of these reads is the quote itself, so an option whose market-data en
 such an option with no quote instead.
 """
 
-from typing import TypeVar, cast
+from typing import TypeVar
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import (
@@ -15,7 +15,7 @@ from greenrobin_stocks._market_data import (
     normalize_symbols,
 )
 from greenrobin_stocks._options._lookups import (
-    OptionInstrument,
+    FoundOption,
     OptionNotFoundError,
     check_contract,
     find_contract,
@@ -98,16 +98,14 @@ def market_data_for_contract(
     """
     symbols = normalize_symbols(input_symbols)
     contract = check_contract(expiration_date, strike_price, option_type)
-    found: list[OptionInstrument | UnknownSymbol] = []
+    found: list[FoundOption | UnknownSymbol] = []
     for symbol in symbols:
         entry = yield from marker_if_unknown(symbol, find_contract(state, symbol, contract))
         found.append(entry)
-    options = [entry for entry in found if isinstance(entry, OptionInstrument)]
-    # find_contract returns only an option that has its id.
-    option_ids = [cast("str", o.id) for o in options]
+    option_ids = [entry.id for entry in found if isinstance(entry, FoundOption)]
     read = yield from quotes_for_options(state, option_ids)
     quotes = iter([_required(i, q) for i, q in zip(option_ids, read, strict=True)])
-    return [next(quotes) if isinstance(entry, OptionInstrument) else entry for entry in found]
+    return [next(quotes) if isinstance(entry, FoundOption) else entry for entry in found]
 
 
 def _required(option_id: str, quote: OptionQuote | None) -> OptionQuote:

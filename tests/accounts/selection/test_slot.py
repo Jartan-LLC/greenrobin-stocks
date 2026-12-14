@@ -113,14 +113,14 @@ def test_selection_imports_no_sibling_sub_package(path: Path):
         )
 
 
-# Inside the slot: a clash between two sub-packages fails the import naming it
+# Inside the slot: a clash between two sub-packages, or two records topics, fails the import
+# naming it
 
+RECORDS = "greenrobin_stocks._accounts._records"
 TAMPER = """
 import importlib.abc
 import importlib.machinery
 import sys
-
-TARGET = "greenrobin_stocks._accounts._records"
 
 
 class Tamper(importlib.abc.MetaPathFinder):
@@ -142,28 +142,55 @@ sys.meta_path.insert(0, Tamper())
 """
 
 
-def import_with(tamper: str) -> subprocess.CompletedProcess[str]:
-    """Import the package in a child interpreter after ``tamper`` edits ``_records``."""
-    script = TAMPER + textwrap.dedent(tamper) + "\nimport greenrobin_stocks\n"
+def import_with(tamper: str, target: str = RECORDS) -> subprocess.CompletedProcess[str]:
+    """Import the package in a child interpreter after ``tamper`` edits module ``target``."""
+    script = (
+        f"TARGET = {target!r}\n" + TAMPER + textwrap.dedent(tamper) + "\nimport greenrobin_stocks\n"
+    )
     return subprocess.run(  # noqa: S603 -- this interpreter, isolated, on a fixed script
         [sys.executable, "-I", "-c", script], capture_output=True, text=True, check=False
     )
+
+
+def assert_failed_naming(result: subprocess.CompletedProcess[str], *parts: str) -> None:
+    """Assert the child's import failed with a ``TypeError`` whose report holds each part."""
+    assert result.returncode != 0
+    for part in ("TypeError", *parts):
+        assert part in result.stderr, part
 
 
 def test_a_method_two_sub_packages_define_fails_the_import_naming_it_and_both_owners():
     result = import_with(
         """
         def tamper(module):
-            module.SyncMethods.get_all_accounts = lambda self: None
+            module.user_profiles.SyncMethods.get_all_accounts = lambda self: None
         """
     )
 
-    assert result.returncode != 0
-    assert (
-        "TypeError: greenrobin_stocks._accounts.SyncMethods: 'get_all_accounts' is defined by "
-        "both greenrobin_stocks._accounts._selection.methods.SyncMethods and "
-        "greenrobin_stocks._accounts._records.methods.SyncMethods"
-    ) in result.stderr
+    assert_failed_naming(
+        result,
+        "'get_all_accounts'",
+        "greenrobin_stocks._accounts._selection.methods.SyncMethods",
+        "greenrobin_stocks._accounts._records.user_profiles.SyncMethods",
+    )
+
+
+def test_a_method_two_records_topics_define_fails_the_import_naming_it_and_both_owners():
+    result = import_with(
+        """
+        def tamper(module):
+            module.SyncMethods.load_user_profile = lambda self: None
+        """,
+        target=f"{RECORDS}.positions",
+    )
+
+    assert_failed_naming(
+        result,
+        "greenrobin_stocks._accounts._records.SyncMethods:",
+        "'load_user_profile'",
+        "greenrobin_stocks._accounts._records.user_profiles.SyncMethods",
+        "greenrobin_stocks._accounts._records.positions.SyncMethods",
+    )
 
 
 def test_a_class_two_sub_packages_export_fails_the_import_naming_it():
@@ -175,11 +202,12 @@ def test_a_class_two_sub_packages_export_fails_the_import_naming_it():
         """
     )
 
-    assert result.returncode != 0
-    assert (
-        "TypeError: 'Account' is exported twice, by greenrobin_stocks._accounts._selection "
-        "and by greenrobin_stocks._accounts._records"
-    ) in result.stderr
+    assert_failed_naming(
+        result,
+        "'Account'",
+        "greenrobin_stocks._accounts._selection",
+        "greenrobin_stocks._accounts._records",
+    )
 
 
 def test_the_untampered_child_import_succeeds():

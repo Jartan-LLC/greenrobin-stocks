@@ -47,6 +47,9 @@ from greenrobin_stocks._accounts._selection import (
     account_url_number as account_url_number,
 )
 from greenrobin_stocks._accounts._selection import (
+    account_url_segment as account_url_segment,
+)
+from greenrobin_stocks._accounts._selection import (
     asked_account_number as asked_account_number,
 )
 from greenrobin_stocks._accounts._selection import (
@@ -124,7 +127,8 @@ check_members(
     SyncCore,
     [
         _selection.SyncMethods,
-        _records.SyncMethods,
+        # _records' own class composes its topics and holds no member, so its topics are checked.
+        *_records.SyncMethods.__bases__,
         _holdings.SyncMethods,
         _history.SyncMethods,
     ],
@@ -134,7 +138,8 @@ check_members(
     AsyncCore,
     [
         _selection.AsyncMethods,
-        _records.AsyncMethods,
+        # _records' own class composes its topics and holds no member, so its topics are checked.
+        *_records.AsyncMethods.__bases__,
         _holdings.AsyncMethods,
         _history.AsyncMethods,
     ],

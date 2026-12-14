@@ -151,7 +151,7 @@ class SyncMethods(SyncCore):
         """
         return self._run(
             option_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
-        )
+        ).option
 
     def get_option_instrument_data_by_id(self, option_id: str) -> OptionInstrument:
         """Read one option by its id, with one request.
@@ -173,7 +173,7 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: The answer isn't an object, or a field can't be read.
             RequestFailedError: A request failed.
         """
-        return self._run(option_for_id(self._state, option_id))
+        return self._run(option_for_id(self._state, option_id)).option
 
 
 class AsyncMethods(AsyncCore):
@@ -312,9 +312,10 @@ class AsyncMethods(AsyncCore):
                 index's record or chain, or a search result.
             RequestFailedError: A request failed.
         """
-        return await self._run(
+        found = await self._run(
             option_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
         )
+        return found.option
 
     async def get_option_instrument_data_by_id(self, option_id: str) -> OptionInstrument:
         """Read one option by its id, with one request.
@@ -336,4 +337,4 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: The answer isn't an object, or a field can't be read.
             RequestFailedError: A request failed.
         """
-        return await self._run(option_for_id(self._state, option_id))
+        return (await self._run(option_for_id(self._state, option_id))).option

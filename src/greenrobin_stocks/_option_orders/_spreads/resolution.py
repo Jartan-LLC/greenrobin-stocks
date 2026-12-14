@@ -12,16 +12,12 @@ a position, and only an opening leg's lookup refuses an option that isn't active
 from collections.abc import Sequence
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
-    check_instrument_id,
-    normalize_symbol,
-)
+from greenrobin_stocks._market_data import check_instrument_id, normalize_symbol
 from greenrobin_stocks._option_orders._placement import ContractTarget, IdTarget
 from greenrobin_stocks._option_orders._spreads.legs import SpreadLeg, repeated_option
 from greenrobin_stocks._options import (
     CheckedContract,
-    OptionInstrument,
+    FoundOption,
     check_contract,
     find_contract,
     option_for_order_by_id,
@@ -33,7 +29,7 @@ _CheckedTarget = tuple[str, CheckedContract] | str
 
 def resolve_spread_legs(
     state: ClientState, legs: Sequence[SpreadLeg]
-) -> Routine[list[OptionInstrument]]:
+) -> Routine[list[FoundOption]]:
     """Find each leg's option, checking every leg's lookup before any leg's request.
 
     Args:
@@ -51,7 +47,7 @@ def resolve_spread_legs(
         InactiveOptionError: An opening leg's option, read by id, isn't active.
     """
     checked = [_check_target(leg.target) for leg in legs]
-    found: list[OptionInstrument] = []
+    found: list[FoundOption] = []
     for leg, target in zip(legs, checked, strict=True):
         if isinstance(target, str):
             opening = leg.position_effect != "close"
@@ -69,7 +65,7 @@ def _check_target(target: ContractTarget | IdTarget) -> _CheckedTarget:
     return symbol, check_contract(target.expiration_date, target.strike, target.option_type)
 
 
-def check_distinct_options(legs: Sequence[SpreadLeg], options: Sequence[OptionInstrument]) -> None:
+def check_distinct_options(legs: Sequence[SpreadLeg], options: Sequence[FoundOption]) -> None:
     """Refuse two legs whose lookups found the same option.
 
     Args:
@@ -77,20 +73,17 @@ def check_distinct_options(legs: Sequence[SpreadLeg], options: Sequence[OptionIn
         options: The option found for each leg, in leg order.
 
     Raises:
-        IncompleteResponseError: A found option has no ``id``.
         ValueError: Two legs found the same option; the first such pair is named.
     """
     seen: dict[str, int] = {}
     for leg, option in zip(legs, options, strict=True):
-        if option.id is None:
-            raise IncompleteResponseError("id")
         key = option.id.lower()
         if key in seen:
             raise repeated_option(seen[key], leg.index)
         seen[key] = leg.index
 
 
-def found_option_urls(options: Sequence[OptionInstrument]) -> list[str]:
+def found_option_urls(options: Sequence[FoundOption]) -> list[str]:
     """Read each found option's ``url``, the leg's ``option`` in the order body.
 
     Args:
@@ -98,13 +91,5 @@ def found_option_urls(options: Sequence[OptionInstrument]) -> list[str]:
 
     Returns:
         Each option's ``url``, in leg order.
-
-    Raises:
-        IncompleteResponseError: A found option has no ``url``.
     """
-    urls: list[str] = []
-    for option in options:
-        if option.url is None:
-            raise IncompleteResponseError("url")
-        urls.append(option.url)
-    return urls
+    return [option.url for option in options]

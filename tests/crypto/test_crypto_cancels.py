@@ -25,8 +25,6 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._crypto import history
 from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import NUMMUS, HttpMock
@@ -492,21 +490,14 @@ def test_an_exception_on_the_first_cancel_notes_none_cancelled(client: Client, h
     ]
 
 
-def test_a_keyboard_interrupt_raised_inside_the_routine_stops_cancel_all_with_the_counting_note(
-    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+def test_a_keyboard_interrupt_from_the_transport_stops_cancel_all_with_the_counting_note(
+    client: Client, http: HttpMock
 ):
-    # Raised inside the routine, before the second cancel is sent, where the run lets it pass
-    # to the method's guard, which adds the note.
+    # Raised by the transport while the second cancel is out, where the run lets it pass to
+    # the method's guard, which adds the note.
     http.get(ORDERS_URL, query={}, json=THREE_OPEN)
     http.post(order_cancel_url(ORDER_ID_A), json={})
-    real_send_cancel = history.send_cancel
-
-    def interrupted(state: ClientState, order_id: str) -> Routine[CryptoOrder | None]:
-        if order_id == ORDER_ID_B:
-            raise KeyboardInterrupt
-        return (yield from real_send_cancel(state, order_id))
-
-    monkeypatch.setattr(history, "send_cancel", interrupted)
+    http.post(order_cancel_url(ORDER_ID_B), body=KeyboardInterrupt())
 
     with pytest.raises(KeyboardInterrupt) as caught:
         client.cancel_all_crypto_orders()
@@ -517,7 +508,7 @@ def test_a_keyboard_interrupt_raised_inside_the_routine_stops_cancel_all_with_th
         " Run cancel_all_crypto_orders again to cancel the rest, or read"
         " get_all_open_crypto_orders for the orders that still stand."
     ]
-    assert posts(http) == [order_cancel_url(ORDER_ID_A)]
+    assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_B)]
 
 
 def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):

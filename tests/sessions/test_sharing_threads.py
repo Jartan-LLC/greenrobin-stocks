@@ -272,7 +272,6 @@ def test_a_client_with_a_dead_pair_uses_the_pair_another_sharer_saved(
     before = endpoint.counts()
     assert (before.refreshes, before.refused) == (1, 1)
 
-    # WHEN B makes its next guarded call
     result = second.fetch_sample()
 
     # THEN it uses A's pair with no refresh, and returns its result

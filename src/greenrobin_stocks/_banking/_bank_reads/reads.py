@@ -14,8 +14,8 @@ from greenrobin_stocks._banking._bank_records import (
     BankAccount,
     BankTransfer,
     check_bank_id,
-    read_records,
 )
+from greenrobin_stocks._banking._paged_read import read_records
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import request

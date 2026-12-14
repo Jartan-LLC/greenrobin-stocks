@@ -3,11 +3,13 @@
 Each test asserts this sub-package's own names only: other sub-packages add their own beside them.
 """
 
+import importlib
 import importlib.util
 import inspect
 from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -70,6 +72,26 @@ ACCOUNT_READS = (
     "get_total_dividends",
 )
 METHODS = (*PROFILES, *ACCOUNT_READS, "get_dividends_by_instrument", "build_user_profile")
+# Each records method, in its order on the clients, with the topic module holding the routine
+# it runs and that routine's name.
+TOPIC_ROUTINES: dict[str, tuple[str, str]] = {
+    "load_user_profile": ("user_profiles", "read_profile"),
+    "load_basic_profile": ("user_profiles", "read_profile"),
+    "load_investment_profile": ("user_profiles", "read_profile"),
+    "load_security_profile": ("user_profiles", "read_profile"),
+    "get_all_positions": ("positions", "read_all_positions"),
+    "get_open_stock_positions": ("positions", "read_open_positions"),
+    "get_dividends": ("dividends", "account_dividends"),
+    "get_total_dividends": ("dividends", "account_dividend_total"),
+    "get_dividends_by_instrument": ("dividends", "instrument_summary"),
+    "build_user_profile": ("summary", "account_summary"),
+    "get_day_trades": ("day_trades", "read_day_trades"),
+    "get_margin_calls": ("margin_calls", "read_margin_calls"),
+    "get_tax_lots": ("tax_lots", "read_open_lots"),
+    "get_selected_tax_lots": ("tax_lots", "read_order_lots"),
+    "get_closed_tax_lots": ("tax_lots", "read_order_lots"),
+}
+TOPICS = list(dict.fromkeys(topic for topic, _ in TOPIC_ROUTINES.values()))
 # Each method's call with its required arguments, for the login guard.
 GUARDED_ARGS: dict[str, tuple[object, ...]] = {"get_dividends_by_instrument": ("x", [])}
 
@@ -82,11 +104,50 @@ def in_order(names: list[str], wanted: list[str]) -> bool:
 # The sub-package's shape
 
 
+def topic(name: str) -> ModuleType:
+    return importlib.import_module(f"{_records.__name__}.{name}")
+
+
+def own_methods(mixin: type) -> list[str]:
+    """The members ``mixin`` defines itself, in definition order."""
+    members = core_seam._members(mixin)
+    return [name for name in vars(mixin) if name in members]
+
+
 def test_the_mixins_derive_from_the_core_bases_and_carry_the_ten_methods():
     assert issubclass(_records.SyncMethods, SyncCore)
     assert issubclass(_records.AsyncMethods, AsyncCore)
-    assert set(METHODS) <= core_seam._members(_records.SyncMethods)
-    assert set(METHODS) <= core_seam._members(_records.AsyncMethods)
+    for composed in (_records.SyncMethods, _records.AsyncMethods):
+        assert set(METHODS) <= {name for mixin in composed.__bases__ for name in own_methods(mixin)}
+
+
+def test_the_mixins_compose_the_topics_in_order_and_define_no_member_of_their_own():
+    assert _records.SyncMethods.__bases__ == tuple(topic(name).SyncMethods for name in TOPICS)
+    assert _records.AsyncMethods.__bases__ == tuple(topic(name).AsyncMethods for name in TOPICS)
+    assert core_seam._members(_records.SyncMethods) == set()
+    assert core_seam._members(_records.AsyncMethods) == set()
+
+
+@pytest.mark.parametrize("composed", [_records.SyncMethods, _records.AsyncMethods])
+def test_the_topics_define_the_fifteen_methods_in_todays_order(composed: type):
+    assert [name for mixin in composed.__bases__ for name in own_methods(mixin)] == list(
+        TOPIC_ROUTINES
+    )
+
+
+@pytest.mark.parametrize(("cls", "mixin"), [(Client, "SyncMethods"), (AsyncClient, "AsyncMethods")])
+@pytest.mark.parametrize("name", TOPIC_ROUTINES)
+def test_each_method_is_defined_beside_its_routine(cls: type, mixin: str, name: str):
+    module = topic(TOPIC_ROUTINES[name][0])
+    routine = getattr(module, TOPIC_ROUTINES[name][1])
+    owner = next(base for base in cls.__mro__ if name in vars(base))
+
+    assert routine.__module__ == module.__name__
+    assert owner is getattr(module, mixin)
+
+
+def test_the_records_methods_module_is_gone():
+    assert importlib.util.find_spec(f"{_records.__name__}.methods") is None
 
 
 def test_the_sub_package_has_no_hook_and_an_empty_docstring_section():

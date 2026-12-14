@@ -50,8 +50,8 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
     check_distinct_options(spec.legs, options)
     urls = found_option_urls(options)
     id_legs = [
-        (leg.index, option)
-        for leg, option in zip(spec.legs, options, strict=True)
+        (leg.index, found.option)
+        for leg, found in zip(spec.legs, options, strict=True)
         if isinstance(leg.target, IdTarget)
     ]
     yield from check_leg_underlyings(state, spec.symbol, id_legs)

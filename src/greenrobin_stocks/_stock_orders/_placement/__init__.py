@@ -14,49 +14,22 @@ The order methods are in ``methods``; nothing here is exported from the package.
 """
 
 from greenrobin_stocks._stock_orders._placement.checks import (
-    SESSIONS as SESSIONS,
+    Asked as Asked,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
-    TIMES_IN_FORCE as TIMES_IN_FORCE,
+    LimitSpec as LimitSpec,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
-    OrderKind as OrderKind,
+    MarketSpec as MarketSpec,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
-    OrderSpec as OrderSpec,
+    Numbers as Numbers,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
-    Session as Session,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
-    TimeInForce as TimeInForce,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
-    check_choice as check_choice,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
-    check_market_time_in_force as check_market_time_in_force,
+    check_order as check_order,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
     check_positive as check_positive,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
-    check_prices as check_prices,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
-    check_quantity as check_quantity,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
-    check_session as check_session,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
-    check_symbol as check_symbol,
-)
-from greenrobin_stocks._stock_orders._placement.increments import (
-    exact_context as exact_context,
-)
-from greenrobin_stocks._stock_orders._placement.increments import (
-    finite_exponent as finite_exponent,
 )
 from greenrobin_stocks._stock_orders._placement.methods import (
     AsyncMethods as AsyncMethods,

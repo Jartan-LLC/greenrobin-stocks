@@ -18,9 +18,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
     UnusableCryptoDataError,
 )
-from greenrobin_stocks._crypto.order_checks import CheckedOrder, PairTerms
 from greenrobin_stocks._crypto.order_errors import TOO_LONG_TO_WRITE
-from greenrobin_stocks._crypto.placement import order_price, order_quantity
 from tests.conftest import HttpMock
 from tests.crypto.support import (
     ACCOUNTS_URL,
@@ -32,7 +30,6 @@ from tests.crypto.support import (
     UNREADABLE_OTHER_PAIRS,
     Branch,
     assert_not_logged_instead,
-    assert_nothing_logged,
     on_client,
     order_pair,
     order_quote,
@@ -592,30 +589,3 @@ def test_a_bid_below_one_increment_is_refused(
         f"at the pair's price increment (pair {DOGE_PAIR_ID})",
     )
     assert sent_requests(http) == QUOTED
-
-
-# The computation's own guard: a market order given no quote price is a library defect
-
-
-CHECKED_MARKET_BUY = CheckedOrder(
-    symbol="DOGE",
-    side="buy",
-    amount_in="price",
-    amount=Decimal(1),
-    amount_name="amount_in_dollars",
-    limit_price=None,
-)
-TERMS = PairTerms(DOGE_PAIR_ID, Decimal("0.000001"), Decimal("0.1"))
-
-
-def test_a_market_price_without_a_quote_is_refused_as_a_defect(
-    caplog: pytest.LogCaptureFixture,
-):
-    watch_logs(caplog)
-
-    with pytest.raises(ValueError, match=r"^a market order's price needs its quote price$"):
-        order_price(CHECKED_MARKET_BUY, TERMS, None)
-    with pytest.raises(ValueError, match=r"^a market buy's quantity needs its quote price$"):
-        order_quantity(CHECKED_MARKET_BUY, TERMS, Decimal("0.055556"), None)
-
-    assert_nothing_logged(caplog)

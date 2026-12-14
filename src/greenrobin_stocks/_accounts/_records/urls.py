@@ -6,6 +6,8 @@ an account number, an instrument id or an order id, each checked before it is pa
 
 from typing import Literal
 
+from greenrobin_stocks._accounts._selection import account_url
+
 # The last segment of an order-lot path: the lots the order selected, or those it closed.
 OrderLotKind = Literal["selected", "closed"]
 
@@ -21,7 +23,7 @@ MARGIN_CALLS = f"{API}/margin/calls/"
 
 def day_trades_url(account_number: str) -> str:
     """The URL of one account's recent day trades, by its checked number."""
-    return f"{API}/accounts/{account_number}/recent_day_trades/"
+    return f"{account_url(account_number)}recent_day_trades/"
 
 
 def open_lots_url(account_number: str, instrument_id: str) -> str:

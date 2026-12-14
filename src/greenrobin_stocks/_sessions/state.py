@@ -192,8 +192,8 @@ HoldKind: TypeAlias = StatusAnswered | ConnectionFailed
 class RenewalHold:
     """A refresh that failed leaving its pair: renewals of that pair held off until a time.
 
-    Which renewals each kind holds off, what sets it and what ends it are steps 5 and 6 of
-    ``renewal``'s module docstring.
+    Which renewals each kind holds off, what sets it and what ends it are the *Held off* and
+    *Refresh* rules of ``renewal``'s module docstring.
 
     Attributes:
         pair: The record whose refresh failed.
@@ -207,20 +207,20 @@ class RenewalHold:
 
 
 class OutcomeKind(Enum):
-    """What a renewal that returned did, by the steps of ``renewal``'s module docstring."""
+    """What a renewal that returned did, by the rules of ``renewal``'s module docstring."""
 
     ROTATED = auto()
-    """Robinhood rotated the pair (step 6), and the new pair is the client's current one."""
+    """Robinhood rotated the pair (*Refresh*), and the new pair is the client's current one."""
 
     ADOPTED = auto()
-    """The client took the pair another sharer saved in the file (step 2), sending nothing."""
+    """The client took the pair another sharer saved in the file (*Adopted*), sending nothing."""
 
     SUPERSEDED = auto()
     """The session ``renew`` was given is no longer the client's: another user of the client
-    renewed it (step 1), or a login or logout replaced it meanwhile."""
+    renewed it (*Superseded*), or a login or logout replaced it meanwhile."""
 
     HELD_OFF = auto()
-    """The keep-alive's renewal was held off (step 5): nothing sent, the session unchanged."""
+    """The keep-alive's renewal was held off (*Held off*)."""
 
 
 @dataclass(frozen=True, slots=True)

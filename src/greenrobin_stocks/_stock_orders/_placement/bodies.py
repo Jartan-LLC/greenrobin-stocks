@@ -40,12 +40,20 @@ import datetime
 import uuid
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Final
+from typing import Final, assert_never
 
 from greenrobin_stocks._market_data import StockQuote, select_price
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
-from greenrobin_stocks._stock_orders._placement.checks import OrderSpec
+from greenrobin_stocks._stock_orders._placement.checks import (
+    DollarSpec,
+    LimitSpec,
+    MarketSpec,
+    OrderSpec,
+    StopLimitSpec,
+    StopLossSpec,
+    TrailingSpec,
+)
 from greenrobin_stocks._stock_orders._placement.increments import (
     dollar_quantity,
     shape_price,
@@ -120,14 +128,14 @@ def build_body(
             isn't computed from raises nothing and is sent as quoted.
         ValueError: A trailing sell's stop price would be at or below zero; a trailing stop's
             rounded stop price isn't below the last trade price for a sell or above it for a
-            buy; or ``spec`` lacks a value its kind sends.
+            buy.
     """
     body: dict[str, JSONValue] = {
         "account": reads.account_url,
         "instrument": reads.instrument_url,
         "symbol": spec.symbol,
     }
-    if spec.kind == "trailing_stop":
+    if isinstance(spec, TrailingSpec):
         body.update(_trailing_fields(spec, reads))
     else:
         body.update(_quoted_fields(spec, reads, order_form_version))
@@ -143,7 +151,10 @@ def build_body(
     return body
 
 
-def _quoted_fields(spec: OrderSpec, reads: Reads, order_form_version: int) -> dict[str, JSONValue]:
+QuotedSpec = MarketSpec | DollarSpec | LimitSpec | StopLossSpec | StopLimitSpec
+
+
+def _quoted_fields(spec: QuotedSpec, reads: Reads, order_form_version: int) -> dict[str, JSONValue]:
     ask = select_price(reads.quote, price_type="ask_price")
     bid = select_price(reads.quote, price_type="bid_price")
     sized_price, sized_field = (ask, "ask_price") if spec.side == "buy" else (bid, "bid_price")
@@ -160,15 +171,12 @@ def _quoted_fields(spec: OrderSpec, reads: Reads, order_form_version: int) -> di
     return fields
 
 
-def _quantity(spec: OrderSpec, *, price: Decimal, field: str) -> str:
-    if spec.quantity is not None:
-        return plain_decimal(spec.quantity)
-    if spec.amount_in_dollars is None:
-        msg = "an order spec holds neither a quantity nor an amount"
-        raise ValueError(msg)
-    return plain_decimal(
-        dollar_quantity(spec.amount_in_dollars, _usable(spec, price=price, field=field))
-    )
+def _quantity(spec: QuotedSpec, *, price: Decimal, field: str) -> str:
+    if isinstance(spec, DollarSpec):
+        return plain_decimal(
+            dollar_quantity(spec.amount_in_dollars, _usable(spec, price=price, field=field))
+        )
+    return plain_decimal(spec.quantity)
 
 
 def _usable(spec: OrderSpec, *, price: Decimal, field: str) -> Decimal:
@@ -182,48 +190,38 @@ def _usable(spec: OrderSpec, *, price: Decimal, field: str) -> Decimal:
     return price
 
 
-def _kind_fields(spec: OrderSpec, ask: Decimal, tick: Decimal | None) -> dict[str, JSONValue]:
-    if spec.kind == "market":
-        if spec.side == "sell":
-            return {"type": "market", "trigger": "immediate"}
-        collar = plain_decimal(
-            shape_price(_usable(spec, price=ask, field="ask_price"), "up", tick=tick)
-        )
-        return {
-            "type": "limit",
-            "trigger": "immediate",
-            "price": collar,
-            "preset_percent_limit": MARKET_BUY_COLLAR,
-        }
-    if spec.kind == "limit":
-        limit = _caller_price(spec, spec.limit_price, "limit_price")
-        return {"type": "limit", "trigger": "immediate", "price": limit, "stop_price": None}
-    if spec.kind == "stop_loss":
-        stop = _caller_price(spec, spec.stop_price, "stop_price")
-        fields: dict[str, JSONValue] = {"type": "market", "trigger": "stop", "stop_price": stop}
-        if spec.side == "buy":
-            fields["price"] = stop
-        return fields
-    if spec.kind == "stop_limit":
-        limit = _caller_price(spec, spec.limit_price, "limit_price")
-        stop = _caller_price(spec, spec.stop_price, "stop_price")
-        return {"type": "limit", "trigger": "stop", "price": limit, "stop_price": stop}
-    msg = f"no quoted order body is built for a {spec.kind!r} order"
-    raise ValueError(msg)
+def _kind_fields(spec: QuotedSpec, ask: Decimal, tick: Decimal | None) -> dict[str, JSONValue]:
+    match spec:
+        case MarketSpec() | DollarSpec():
+            if spec.side == "sell":
+                return {"type": "market", "trigger": "immediate"}
+            collar = plain_decimal(
+                shape_price(_usable(spec, price=ask, field="ask_price"), "up", tick=tick)
+            )
+            return {
+                "type": "limit",
+                "trigger": "immediate",
+                "price": collar,
+                "preset_percent_limit": MARKET_BUY_COLLAR,
+            }
+        case LimitSpec():
+            limit = plain_decimal(spec.limit_price)
+            return {"type": "limit", "trigger": "immediate", "price": limit, "stop_price": None}
+        case StopLossSpec():
+            stop = plain_decimal(spec.stop_price)
+            fields: dict[str, JSONValue] = {"type": "market", "trigger": "stop", "stop_price": stop}
+            if spec.side == "buy":
+                fields["price"] = stop
+            return fields
+        case StopLimitSpec():
+            limit = plain_decimal(spec.limit_price)
+            stop = plain_decimal(spec.stop_price)
+            return {"type": "limit", "trigger": "stop", "price": limit, "stop_price": stop}
+        case _:
+            assert_never(spec)
 
 
-def _caller_price(spec: OrderSpec, price: Decimal | None, name: str) -> str:
-    # A spec built by hand can skip the builders; a null price would go out on a real order.
-    if price is None:
-        msg = f"a {spec.kind!r} order spec lacks its {name}"
-        raise ValueError(msg)
-    return plain_decimal(price)
-
-
-def _trailing_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
-    if spec.quantity is None or spec.trail_amount is None or spec.trail_type is None:
-        msg = "a trailing-stop spec lacks its quantity, trail or trail type"
-        raise ValueError(msg)
+def _trailing_fields(spec: TrailingSpec, reads: Reads) -> dict[str, JSONValue]:
     last = _usable(
         spec,
         price=select_price(reads.quote, include_extended_hours=False),

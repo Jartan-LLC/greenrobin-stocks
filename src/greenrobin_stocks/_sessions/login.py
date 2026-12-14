@@ -36,7 +36,7 @@ check below. Usernames match ignoring case and leading or trailing spaces
 The prompt and save checks refuse only another username's file: each guards a full login that
 replaces the file with a session recording its username, so a file that records none is
 replaced. A renewal adopting a sharer's pair compares usernames as the given-username check
-does (``renewal``'s module docstring, step 2).
+does (the *Adopted* rule of ``renewal``'s module docstring).
 
 The token login builds the session from the tokens the caller holds and sends nothing.
 
@@ -48,9 +48,8 @@ request path, unhooked; a failure propagates as it raised. Each decision on a re
 in its ``except`` clause and acted on after the ``try``, so the slot's own exceptions chain
 nothing.
 
-Records go to this module's logger: a WARNING when no CAPTCHA token is given, one when the
-session can't be saved, and one when a token login replaces a session file that records a
-username. None quotes a credential, a username or the file's content.
+Records go to this module's logger; the authentication guide's "Log records" section
+(``docs/authentication.md``) lists them.
 """
 
 import getpass

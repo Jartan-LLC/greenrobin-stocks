@@ -8,14 +8,13 @@ from collections.abc import Callable
 import pytest
 
 from greenrobin_stocks import Client, OptionQuote, UnknownSymbol, UnknownSymbolError
-from greenrobin_stocks._options import is_index_symbol
+from greenrobin_stocks._options import INDEX_SYMBOLS, is_index_symbol
 from tests.conftest import HttpMock
 from tests.options.index.payloads import (
     AAPL_CHAIN_ID,
     CHAIN_A,
     CONTRACT,
     CONTRACT_FILTERS,
-    INDEX_SYMBOLS,
     INDEXES,
     INSTRUMENTS,
     MARKET_DATA,

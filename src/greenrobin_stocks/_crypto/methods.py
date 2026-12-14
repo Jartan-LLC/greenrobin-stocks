@@ -22,6 +22,7 @@ from greenrobin_stocks._crypto.models import (
     CryptoQuote,
     CurrencyPair,
 )
+from greenrobin_stocks._crypto.order_checks import check_order
 from greenrobin_stocks._crypto.placement import place_order
 from greenrobin_stocks._crypto.reads import (
     checked_crypto_id,
@@ -332,14 +333,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity,
-                "buy",
-                amount_name="quantity",
-                amount_in="quantity",
-                limit_price=None,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity,
+                    "buy",
+                    amount_name="quantity",
+                    amount_in="quantity",
+                    limit_price=None,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -404,14 +407,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                amount_in_dollars,
-                "buy",
-                amount_name="amount_in_dollars",
-                amount_in="price",
-                limit_price=None,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    amount_in_dollars,
+                    "buy",
+                    amount_name="amount_in_dollars",
+                    amount_in="price",
+                    limit_price=None,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -479,14 +484,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity,
-                "buy",
-                amount_name="quantity",
-                amount_in="quantity",
-                limit_price=limit_price,
-                limit_required=True,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity,
+                    "buy",
+                    amount_name="quantity",
+                    amount_in="quantity",
+                    limit_price=limit_price,
+                    limit_required=True,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -558,14 +565,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                amount_in_dollars,
-                "buy",
-                amount_name="amount_in_dollars",
-                amount_in="price",
-                limit_price=limit_price,
-                limit_required=True,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    amount_in_dollars,
+                    "buy",
+                    amount_name="amount_in_dollars",
+                    amount_in="price",
+                    limit_price=limit_price,
+                    limit_required=True,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -629,14 +638,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity,
-                "sell",
-                amount_name="quantity",
-                amount_in="quantity",
-                limit_price=None,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity,
+                    "sell",
+                    amount_name="quantity",
+                    amount_in="quantity",
+                    limit_price=None,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -703,14 +714,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                amount_in_dollars,
-                "sell",
-                amount_name="amount_in_dollars",
-                amount_in="price",
-                limit_price=None,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    amount_in_dollars,
+                    "sell",
+                    amount_name="amount_in_dollars",
+                    amount_in="price",
+                    limit_price=None,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -778,14 +791,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity,
-                "sell",
-                amount_name="quantity",
-                amount_in="quantity",
-                limit_price=limit_price,
-                limit_required=True,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity,
+                    "sell",
+                    amount_name="quantity",
+                    amount_in="quantity",
+                    limit_price=limit_price,
+                    limit_required=True,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -859,14 +874,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                amount_in_dollars,
-                "sell",
-                amount_name="amount_in_dollars",
-                amount_in="price",
-                limit_price=limit_price,
-                limit_required=True,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    amount_in_dollars,
+                    "sell",
+                    amount_name="amount_in_dollars",
+                    amount_in="price",
+                    limit_price=limit_price,
+                    limit_required=True,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -954,14 +971,16 @@ class SyncMethods(SyncCore):
         return self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity_or_price,
-                side,
-                amount_name="quantity_or_price",
-                amount_in=amount_in,
-                limit_price=limit_price,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity_or_price,
+                    side,
+                    amount_name="quantity_or_price",
+                    amount_in=amount_in,
+                    limit_price=limit_price,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -996,9 +1015,8 @@ class SyncMethods(SyncCore):
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
         whole order history, from every page; a closed order with a value a field can't read
-        doesn't stop it. It includes the open orders placed through the official Crypto Trading
-        API (the ``crypto_api`` methods, such as ``order_crypto_api_limit``): Robinhood keeps
-        them in the same order history.
+        doesn't stop it. Like ``get_all_crypto_orders``, it includes the open orders placed
+        through the official Crypto Trading API.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when there are none.
@@ -1074,8 +1092,8 @@ class SyncMethods(SyncCore):
         order history to find them, and cancels an order the history lists twice once. Each cancel
         is sent as ``cancel_crypto_order`` sends it, resent only after a 401, to the URL built from
         the order's id, never to the received ``cancel_url``. It also tries to cancel the open
-        orders placed through the official Crypto Trading API (the ``crypto_api`` methods, such
-        as ``order_crypto_api_limit``): Robinhood keeps them in the same order history.
+        orders placed through the official Crypto Trading API, which ``get_all_crypto_orders``
+        reads too.
 
         A failed cancel doesn't stop the rest: every open order it can name is tried, then
         ``CancelAllError`` holds the ids cancelled and the ids that failed. A cancel fails when it
@@ -1406,14 +1424,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity,
-                "buy",
-                amount_name="quantity",
-                amount_in="quantity",
-                limit_price=None,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity,
+                    "buy",
+                    amount_name="quantity",
+                    amount_in="quantity",
+                    limit_price=None,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -1478,14 +1498,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                amount_in_dollars,
-                "buy",
-                amount_name="amount_in_dollars",
-                amount_in="price",
-                limit_price=None,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    amount_in_dollars,
+                    "buy",
+                    amount_name="amount_in_dollars",
+                    amount_in="price",
+                    limit_price=None,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -1553,14 +1575,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity,
-                "buy",
-                amount_name="quantity",
-                amount_in="quantity",
-                limit_price=limit_price,
-                limit_required=True,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity,
+                    "buy",
+                    amount_name="quantity",
+                    amount_in="quantity",
+                    limit_price=limit_price,
+                    limit_required=True,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -1632,14 +1656,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                amount_in_dollars,
-                "buy",
-                amount_name="amount_in_dollars",
-                amount_in="price",
-                limit_price=limit_price,
-                limit_required=True,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    amount_in_dollars,
+                    "buy",
+                    amount_name="amount_in_dollars",
+                    amount_in="price",
+                    limit_price=limit_price,
+                    limit_required=True,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -1703,14 +1729,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity,
-                "sell",
-                amount_name="quantity",
-                amount_in="quantity",
-                limit_price=None,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity,
+                    "sell",
+                    amount_name="quantity",
+                    amount_in="quantity",
+                    limit_price=None,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -1777,14 +1805,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                amount_in_dollars,
-                "sell",
-                amount_name="amount_in_dollars",
-                amount_in="price",
-                limit_price=None,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    amount_in_dollars,
+                    "sell",
+                    amount_name="amount_in_dollars",
+                    amount_in="price",
+                    limit_price=None,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -1852,14 +1882,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity,
-                "sell",
-                amount_name="quantity",
-                amount_in="quantity",
-                limit_price=limit_price,
-                limit_required=True,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity,
+                    "sell",
+                    amount_name="quantity",
+                    amount_in="quantity",
+                    limit_price=limit_price,
+                    limit_required=True,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -1933,14 +1965,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                amount_in_dollars,
-                "sell",
-                amount_name="amount_in_dollars",
-                amount_in="price",
-                limit_price=limit_price,
-                limit_required=True,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    amount_in_dollars,
+                    "sell",
+                    amount_name="amount_in_dollars",
+                    amount_in="price",
+                    limit_price=limit_price,
+                    limit_required=True,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -2028,14 +2062,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             place_order(
                 self._state,
-                symbol,
-                quantity_or_price,
-                side,
-                amount_name="quantity_or_price",
-                amount_in=amount_in,
-                limit_price=limit_price,
-                limit_required=False,
-                time_in_force=time_in_force,
+                check_order(
+                    symbol,
+                    quantity_or_price,
+                    side,
+                    amount_name="quantity_or_price",
+                    amount_in=amount_in,
+                    limit_price=limit_price,
+                    limit_required=False,
+                    time_in_force=time_in_force,
+                ),
             )
         )
 
@@ -2070,9 +2106,8 @@ class AsyncMethods(AsyncCore):
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
         whole order history, from every page; a closed order with a value a field can't read
-        doesn't stop it. It includes the open orders placed through the official Crypto Trading
-        API (the ``crypto_api`` methods, such as ``order_crypto_api_limit``): Robinhood keeps
-        them in the same order history.
+        doesn't stop it. Like ``get_all_crypto_orders``, it includes the open orders placed
+        through the official Crypto Trading API.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when there are none.
@@ -2148,8 +2183,8 @@ class AsyncMethods(AsyncCore):
         order history to find them, and cancels an order the history lists twice once. Each cancel
         is sent as ``cancel_crypto_order`` sends it, resent only after a 401, to the URL built from
         the order's id, never to the received ``cancel_url``. It also tries to cancel the open
-        orders placed through the official Crypto Trading API (the ``crypto_api`` methods, such
-        as ``order_crypto_api_limit``): Robinhood keeps them in the same order history.
+        orders placed through the official Crypto Trading API, which ``get_all_crypto_orders``
+        reads too.
 
         A failed cancel doesn't stop the rest: every open order it can name is tried, then
         ``CancelAllError`` holds the ids cancelled and the ids that failed. A cancel fails when it

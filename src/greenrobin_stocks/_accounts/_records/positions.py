@@ -2,9 +2,12 @@
 
 Each read reads one account at a time and checks that every position it builds is of an
 account asked for.
+
+It also holds the methods of both clients that read the positions.
 """
 
 import datetime
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import cast
 
@@ -15,7 +18,7 @@ from greenrobin_stocks._accounts._selection import (
     checked_account_numbers,
     read_accounts_asked,
 )
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
@@ -243,3 +246,159 @@ def read_positions(
             )
             found.append(position)
     return found
+
+
+class SyncMethods(SyncCore):
+    """The stock-position methods on ``Client``."""
+
+    @requires_login
+    def get_all_positions(
+        self, *, account_number: str | Sequence[str] | None = None
+    ) -> list[StockPosition]:
+        """Read the default account's stock positions, or those of the account or accounts given.
+
+        Zero-quantity positions are included, and every page is read.
+
+        Args:
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
+
+        Returns:
+            Every position, in the order of the accounts given, each account's records in
+            Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            UnreadableFieldError: A position holds a value its model can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
+                default account has no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; or a position is of an account not asked for, or names
+                none.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_all_positions(self._state, account_number))
+
+    @requires_login
+    def get_open_stock_positions(
+        self, *, account_number: str | Sequence[str] | None = None
+    ) -> list[StockPosition]:
+        """Read the default account's open stock positions, or those of the account or accounts given.
+
+        An open position has a non-zero quantity. Every page is read.
+
+        Args:
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
+
+        Returns:
+            Every open position, in the order of the accounts given, each account's records
+            in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            UnreadableFieldError: A position holds a value its model can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
+                default account has no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; or a position is of an account not asked for, or names
+                none.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_open_positions(self._state, account_number))
+
+
+class AsyncMethods(AsyncCore):
+    """The stock-position methods on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def get_all_positions(
+        self, *, account_number: str | Sequence[str] | None = None
+    ) -> list[StockPosition]:
+        """Read the default account's stock positions, or those of the account or accounts given.
+
+        Zero-quantity positions are included, and every page is read.
+
+        Args:
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
+
+        Returns:
+            Every position, in the order of the accounts given, each account's records in
+            Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            UnreadableFieldError: A position holds a value its model can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
+                default account has no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; or a position is of an account not asked for, or names
+                none.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(read_all_positions(self._state, account_number))
+
+    @requires_login
+    async def get_open_stock_positions(
+        self, *, account_number: str | Sequence[str] | None = None
+    ) -> list[StockPosition]:
+        """Read the default account's open stock positions, or those of the account or accounts given.
+
+        An open position has a non-zero quantity. Every page is read.
+
+        Args:
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
+
+        Returns:
+            Every open position, in the order of the accounts given, each account's records
+            in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            UnreadableFieldError: A position holds a value its model can't read; or a listed
+                entry isn't a JSON object, or, without ``account_number``, has an
+                ``is_default`` that can't be read, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the
+                default account has no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; or a position is of an account not asked for, or names
+                none.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(read_open_positions(self._state, account_number))

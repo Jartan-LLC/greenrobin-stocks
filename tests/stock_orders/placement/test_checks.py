@@ -5,6 +5,8 @@ from decimal import Decimal
 
 import pytest
 
+from greenrobin_stocks._market_data import normalize_symbol
+from greenrobin_stocks._stock_orders._placement import checks
 from greenrobin_stocks._stock_orders._placement.checks import (
     SESSIONS,
     SIDES,
@@ -21,7 +23,6 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     check_prices,
     check_quantity,
     check_session,
-    check_symbol,
     check_ticks,
     quantity_order,
 )
@@ -43,11 +44,15 @@ def _raises_exactly(kind: type[Exception], text: str) -> pytest.RaisesExc[Except
     return pytest.raises(kind, match=f"^{re.escape(text)}$")
 
 
-# check_symbol
+# The symbol: normalize_symbol, called by check_order itself
+
+
+def test_stage_1_has_no_check_symbol_forwarder() -> None:
+    assert not hasattr(checks, "check_symbol")
 
 
 def test_a_symbol_is_trimmed_and_upper_cased() -> None:
-    assert check_symbol(" aapl ") == "AAPL"
+    assert normalize_symbol(" aapl ") == "AAPL"
 
 
 @pytest.mark.parametrize(("value", "type_name"), [(None, "NoneType"), (123, "int")])
@@ -55,7 +60,7 @@ def test_a_symbol_that_isnt_a_string_raises_type_error_naming_it(
     value: object, type_name: str
 ) -> None:
     with pytest.raises(TypeError) as caught:
-        check_symbol(value)
+        normalize_symbol(value)
     assert type(caught.value) is TypeError
     assert str(caught.value) == f"symbol must be a str, not {type_name}"
 
@@ -63,7 +68,7 @@ def test_a_symbol_that_isnt_a_string_raises_type_error_naming_it(
 @pytest.mark.parametrize("value", ["", "  "])
 def test_an_empty_symbol_raises_value_error_naming_it(value: str) -> None:
     with _raises_exactly(ValueError, "symbol is empty after trimming") as caught:
-        check_symbol(value)
+        normalize_symbol(value)
     assert type(caught.value) is ValueError
 
 

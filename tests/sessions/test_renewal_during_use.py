@@ -126,7 +126,6 @@ def test_a_call_past_or_near_expiry_refreshes_once_then_sends_with_the_new_token
     http.post(TOKEN_URL, json=refresh_answer())
     http.get(SAMPLE_URL, json={"ok": True})
 
-    # WHEN a guarded call is made
     result = logged_out_client.fetch_sample()
 
     # THEN one refresh of the stored pair, then the call with the new token: two requests
@@ -245,7 +244,6 @@ def test_a_refresh_answer_whose_lifetime_is_too_large_for_a_float_records_no_lif
     http.get(SAMPLE_URL, json={"ok": True})
     logged_out_client.fetch_sample()
 
-    # WHEN a later call is made
     harness_run.clock.sleep(LIFETIME * 2)
     result = logged_out_client.fetch_sample()
 
@@ -282,7 +280,6 @@ def test_a_401_gives_one_refresh_then_one_resend_with_the_new_token(
     http.post(TOKEN_URL, json=refresh_answer())
     http.add(method, SAMPLE_URL, json={"answer": "second"})
 
-    # WHEN the call is made
     if method == "GET":
         result = logged_out_client.fetch_sample()
     else:

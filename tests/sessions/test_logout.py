@@ -54,7 +54,6 @@ def test_logout_ends_the_login_keeps_the_file_and_sends_nothing(
     content = session_file.read_bytes()
     sent_before = len(http.calls)
 
-    # WHEN it logs out
     logged_out_client.logout()
 
     # THEN it reads logged out, sent nothing, kept the file, and its guarded calls raise

@@ -122,7 +122,6 @@ def test_a_login_by_app_approval_logs_in_by_full_login_naming_its_file(
     # GIVEN a 403 with a workflow, an app prompt answering "not yet" then approved, tokens
     support.register_verified_login(http, support.register_approval_flow)
 
-    # WHEN the caller logs in with a username and a password
     result = logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
     # THEN the approval is read twice, nothing polls it after, and the login completes
@@ -193,7 +192,6 @@ def test_the_login_request_carries_no_authorization_from_the_httpx2_clients_defa
     http.post(TOKEN_URL, json=token_answer())
     http.get(GUARDED_URL, json={"ok": True})
 
-    # WHEN the caller logs in, then makes a guarded call
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
     logged_out_client.get_guarded()
 

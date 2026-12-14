@@ -7,7 +7,7 @@ lookup only the records the match rule accepts, which also checks the chain id a
 option is ``active``. The lookup sends nothing after the search.
 """
 
-from typing import cast
+from collections.abc import Callable
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import normalize_symbol
@@ -22,7 +22,7 @@ from greenrobin_stocks._options._lookups.checks import (
     check_filters,
 )
 from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, OptionNotFoundError
-from greenrobin_stocks._options._lookups.models import ChainRef, OptionInstrument
+from greenrobin_stocks._options._lookups.models import ChainRef, FoundOption, OptionInstrument
 from greenrobin_stocks._options._lookups.urls import OPTION_INSTRUMENTS
 from greenrobin_stocks._request import IncompleteResponseError, paginate
 
@@ -174,14 +174,30 @@ def search_symbol(
             ``resolve_chains`` raises it.
         RequestFailedError: A request failed; no partial list is returned.
     """
+    return (
+        yield from _search_chains(state, symbol, filters, lambda option, _: fits(option, filters))
+    )
+
+
+def _search_chains(
+    state: ClientState,
+    symbol: str,
+    filters: OptionFilters,
+    keep: Callable[[OptionInstrument, ChainRef], bool],
+) -> Routine[list[OptionInstrument]]:
+    """Read every page of each of the symbol's chains, keeping the results ``keep`` accepts.
+
+    ``keep`` is called with each result and the chain it was searched on. Raises what
+    ``search_symbol`` raises.
+    """
     refs = yield from resolve_chains(state, symbol)
-    found: list[OptionInstrument] = []
+    kept: list[OptionInstrument] = []
     for ref in refs:
         options = yield from search_options(state, ref, filters)
         # Robinhood's answer isn't trusted to apply the filters sent: a result it should
         # have left out would otherwise come back to a caller acting on it.
-        found += [option for option in options if fits(option, filters)]
-    return found
+        kept += [option for option in options if keep(option, ref)]
+    return kept
 
 
 def option_for_contract(
@@ -190,7 +206,7 @@ def option_for_contract(
     expiration_date: object,
     strike_price: object,
     option_type: object,
-) -> Routine[OptionInstrument]:
+) -> Routine[FoundOption]:
     """Read the one active option of a symbol, expiration date, strike and type.
 
     Args:
@@ -201,7 +217,7 @@ def option_for_contract(
         option_type: ``"call"`` or ``"put"``.
 
     Returns:
-        The matching option, as the search answered it, with its ``id`` and ``url``.
+        The found option: the match as the search answered it, with its ``id`` and ``url``.
 
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
@@ -224,7 +240,7 @@ def option_for_contract(
 
 def find_contract(
     state: ClientState, symbol: str, contract: CheckedContract
-) -> Routine[OptionInstrument]:
+) -> Routine[FoundOption]:
     """Read the one active option of a symbol and a contract already checked.
 
     Args:
@@ -247,15 +263,16 @@ def find_contract(
             ``resolve_chains`` raises it.
         RequestFailedError: A request failed.
     """
-    refs = yield from resolve_chains(state, symbol)
-    found: list[OptionInstrument] = []
-    for ref in refs:
-        options = yield from search_options(state, ref, contract)
-        found += [option for option in options if matches(option, ref, contract)]
-    for option in found:
-        for field in ("id", "url"):
-            if getattr(option, field) is None:
-                raise IncompleteResponseError(field, subject=symbol)
+    matched = yield from _search_chains(
+        state, symbol, contract, lambda option, ref: matches(option, ref, contract)
+    )
+    found: list[FoundOption] = []
+    for option in matched:
+        if option.id is None:
+            raise IncompleteResponseError("id", subject=symbol)
+        if option.url is None:
+            raise IncompleteResponseError("url", subject=symbol)
+        found.append(FoundOption(option, option.id, option.url))
     date = day_text(contract.expiration_date)
     if not found:
         raise OptionNotFoundError(
@@ -267,7 +284,7 @@ def find_contract(
     if len(found) > 1:
         raise AmbiguousOptionError(
             symbol,
-            [(cast("str", option.id), option.chain_symbol) for option in found],
+            [(each.id, each.option.chain_symbol) for each in found],
             expiration_date=date,
             strike_price=contract.strike_price,
             option_type=contract.option_type,

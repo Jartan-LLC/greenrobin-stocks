@@ -14,14 +14,10 @@ import pytest
 from greenrobin_stocks import (
     Client,
     InactiveOptionError,
-    IncompleteResponseError,
-    OptionInstrument,
     OptionOrder,
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import build
 from greenrobin_stocks._option_orders._placement import (
     ContractTarget,
     IdTarget,
@@ -32,11 +28,11 @@ from greenrobin_stocks._option_orders._placement import (
     SingleLegSpec,
     bodies,
     find_option,
-    pipeline,
     place_single_leg,
     send_option_order,
     single_leg_order,
 )
+from greenrobin_stocks._options import FoundOption
 from tests.conftest import HttpMock
 from tests.option_orders.placement.support import (
     ACCOUNT_URLS,
@@ -118,7 +114,7 @@ def test_find_option_by_contract_sends_only_the_lookups_requests(client: Client,
 
     found = client._run(find_option(client._state, CONTRACT, opening=True))
 
-    assert isinstance(found, OptionInstrument)
+    assert isinstance(found, FoundOption)
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
     assert requests(http) == CONTRACT_LOOKUP
 
@@ -150,7 +146,7 @@ def test_find_option_by_id_returns_an_inactive_option_when_closing(client: Clien
 
     found = client._run(find_option(client._state, IdTarget(OPTION_ID), opening=False))
 
-    assert (found.id, found.state) == (OPTION_ID, "inactive")
+    assert (found.id, found.option.state) == (OPTION_ID, "inactive")
     assert requests(http) == ID_LOOKUP
 
 
@@ -385,32 +381,6 @@ def test_an_option_without_ticks_takes_any_whole_cent_price(client: Client, http
     client._run(place_single_leg(client._state, spec(limit_price=("price", "0.37"))))
 
     assert requests(http) == [*CONTRACT_LOOKUP, LISTING, order_post({**BODY, "price": "0.37"})]
-
-
-# The option's url, narrowed without a placeholder
-
-
-def test_an_option_without_a_url_raises_before_the_account_read(
-    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
-):
-    record = option_record()
-    del record["url"]
-
-    def find_without_url(
-        state: ClientState, target: object, *, opening: bool
-    ) -> Routine[OptionInstrument]:
-        yield from ()
-        return build(OptionInstrument, record)
-
-    monkeypatch.setattr(pipeline, "find_option", find_without_url)
-    answer_listing(http)
-    answer_post(http)
-
-    with pytest.raises(IncompleteResponseError) as raised:
-        client._run(place_single_leg(client._state, spec()))
-
-    assert raised.value.field == "url"
-    assert http.calls == []
 
 
 # The opening rule, decided by exclusion

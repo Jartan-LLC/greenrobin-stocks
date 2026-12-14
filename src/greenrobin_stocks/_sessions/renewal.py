@@ -3,35 +3,36 @@
 Every trigger (``login``'s refused point, the session hook's two calls, the keep-alive inside
 the first of them, and the public refresh) calls ``renew`` with the record it found stale; the
 trigger decides whether to renew, and ``renew`` decides how. Under the session file's locks
-(storing off: a lock name of the client's own), in this order:
+(storing off: a lock name of the client's own), its rules apply in this order:
 
-1. The client's current pair differs from ``stale``: another user of this client renewed, so
-   there is nothing to do.
-2. Storing on, the file holds a usable pair other than ``stale`` and other than the one it
-   held when the client last read or wrote it (``Session.synced``): another sharer saved it
-   since, so the client adopts that pair, sending nothing. A client with no synced pair (its
-   login's save failed) adopts nothing: no sharer can have rotated a pair it never saved, so
-   the file holds an older pair or another login's. A client whose session records a
-   username adopts only a pair recorded for the same username, compared as the login
-   compares them; any other pair raises ``SessionUsernameMismatchError``, nothing changed.
-3. ``stale`` is the pair a renewal already failed to refresh: ``FullLoginRequiredError``,
-   nothing sent.
-4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
-5. ``stale`` is held off (``SessionState.renewal_hold``) after a refresh of it that left the
-   pair (step 6 sets the hold), until the hold's time passes or the client's pair changes.
-   A hold set by a 429 or 503 holds off each of the session hook's renewals (the keep-alive,
-   before the request and after a 401); one set by a connection failure, only the keep-alive.
-   A held keep-alive has nothing to do; the others raise ``RetryLaterError`` for the refresh,
-   nothing sent, ``status`` and ``body`` ``None`` and ``retry_after`` the time left.
-   ``login`` and ``refresh_token`` are the caller asking for a refresh, so they are never
-   held off: they send it, and the pair it brings ends the hold.
-6. The refresh, sent once and never again, unless a cancellation or ``KeyboardInterrupt``
-   ends the send before the answer: ``stale`` is then left live, and a later renewal sends
-   it again. Robinhood's new pair is adopted and saved to the file, a save that succeeds
-   making it the synced pair; a 429 or 503 raises ``RetryLaterError``, and a failure before
-   the connection was made raises the request path's exception (``unsent``), each with the
-   session unchanged. Before the lock is released, so that the callers waiting for it see
-   the hold, a 429 or 503 holds ``stale`` off, whichever trigger sent the refresh, and so
+1. *Superseded.* The client's current pair differs from ``stale``: another user of this client
+   renewed, so there is nothing to do.
+2. *Adopted.* Storing on, the file holds a usable pair other than ``stale`` and other than the
+   one it held when the client last read or wrote it (``Session.synced``): another sharer saved
+   it since, so the client adopts that pair, sending nothing. A client with no synced pair (its
+   login's save failed) adopts nothing: no sharer can have rotated a pair it never saved, so the
+   file holds an older pair or another login's. A client whose session records a username adopts
+   only a pair recorded for the same username, compared as the login compares them; any other
+   pair raises ``SessionUsernameMismatchError``, nothing changed.
+3. *Failed before.* ``stale`` is the pair a renewal already failed to refresh:
+   ``FullLoginRequiredError``, nothing sent.
+4. *Unrenewable.* ``stale`` has no refresh token or no device token: it is marked dead, and the
+   same.
+5. *Held off.* ``stale`` is held off (``SessionState.renewal_hold``) after a refresh of it that
+   left the pair (the *Refresh* rule sets the hold), until the hold's time passes or the
+   client's pair changes. A hold set by a 429 or 503 holds off each of the session hook's
+   renewals (the keep-alive, before the request and after a 401); one set by a connection
+   failure, only the keep-alive. A held keep-alive has nothing to do; the others raise
+   ``RetryLaterError`` for the refresh, nothing sent, ``status`` and ``body`` ``None`` and
+   ``retry_after`` the time left. ``login`` and ``refresh_token`` are the caller asking for a
+   refresh, so they are never held off: they send it, and the pair it brings ends the hold.
+6. *Refresh.* The refresh, sent once and never again, unless a cancellation or
+   ``KeyboardInterrupt`` ends the send before the answer: ``stale`` is then left live, and a
+   later renewal sends it again. Robinhood's new pair is adopted and saved to the file, a save
+   that succeeds making it the synced pair; a 429 or 503 raises ``RetryLaterError``, and a
+   failure before the connection was made raises the request path's exception (``unsent``), each
+   with the session unchanged. Before the lock is released, so that the callers waiting for it
+   see the hold, a 429 or 503 holds ``stale`` off, whichever trigger sent the refresh, and so
    does a connection failure of the keep-alive's refresh, for the ``retry_after`` of the
    ``RetryLaterError``, at least ``KEEP_ALIVE_RETRY_SECONDS`` and at most
    ``MAX_RENEWAL_HOLD_SECONDS``. Any other failure, or an answer without a new pair, marks
@@ -39,7 +40,7 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
 
 A pair marked dead stays the current one: the client stays logged in and its header and file
 are left as they are, so each later renewal of it raises without sending, until a login
-replaces the session or the file holds a new pair (step 2).
+replaces the session or the file holds a new pair (the *Adopted* rule).
 
 A logout takes no lock, and a login takes it only to read and to save the file, so either
 may replace the session while a renewal waits for the file or for Robinhood. The renewal then
@@ -62,10 +63,8 @@ its docstring defines it, or due for the keep-alive; and ``after_unauthorized``,
 once when a request carrying the current pair is answered 401. Each reads the current session
 once, without a lock, and ``renew`` checks it again under the lock.
 
-Records go to this module's logger: an INFO when a renewal gives the client a new pair,
-rotated or adopted from the file, a WARNING when the renewed session can't be saved, and a
-WARNING when a keep-alive renewal fails and the request goes ahead with the current token.
-None quotes a token or the file's content.
+Records go to this module's logger; the authentication guide's "Log records" section
+(``docs/authentication.md``) lists them.
 """
 
 import logging
@@ -107,9 +106,9 @@ logger = logging.getLogger(__name__)
 
 # How long before the end of its ``expires_in`` a token counts as expired, in seconds.
 RENEW_MARGIN_SECONDS: Final = 60
-# The least a pair is held off (step 6 of the module docstring). A minute is little beside a
-# keep-alive age of hours, yet a client calling in a loop then sends the failing endpoint one
-# refresh a minute rather than one before every call.
+# The least a pair is held off (the module docstring's *Refresh* rule). A minute is little
+# beside a keep-alive age of hours, yet a client calling in a loop then sends the failing
+# endpoint one refresh a minute rather than one before every call.
 KEEP_ALIVE_RETRY_SECONDS: Final = 60
 # The most a pair is held off, whatever ``Retry-After`` asks: a client isn't stopped from
 # renewing for hours by one answer, as ``MAX_RETRY_WAIT`` bounds the retry waits of a GET.
@@ -138,8 +137,7 @@ def before_request(state: ClientState) -> Routine[None]:
 
     A keep-alive renewal whose refresh is answered 429 or 503, or never connects, doesn't stop
     the request: it goes ahead with the current access token, a WARNING names the failure and
-    the wait, and the pair is held off (steps 5 and 6 of the module docstring). If the session
-    is stale by then, the failure is raised instead.
+    the wait, and the pair is held off (the module docstring's *Held off* and *Refresh* rules).
 
     It raises what ``renew`` raises; ``renew``'s ``Raises:`` section is the list. Apart from
     that, a keep-alive renewal's ``RetryLaterError``, or its ``RequestFailedError`` for a
@@ -211,7 +209,7 @@ def _held(
 
 
 def _holds_off(kind: HoldKind, trigger: Trigger) -> bool:
-    """Whether a hold of ``kind`` holds off ``trigger``'s renewal, as step 5 says."""
+    """Whether a hold of ``kind`` holds off ``trigger``'s renewal, by the *Held off* rule."""
     match trigger:
         case Trigger.LOGIN | Trigger.REFRESH_TOKEN:
             return False
@@ -277,8 +275,8 @@ def renew(state: ClientState, stale: SessionRecord, trigger: Trigger) -> Routine
     Args:
         state: The client's state.
         stale: The record the caller found stale.
-        trigger: Who renews, for the records; which triggers are held off is step 5 of the
-            module docstring.
+        trigger: Who renews, for the records; which triggers are held off is the module
+            docstring's *Held off* rule.
 
     Returns:
         What it did, with the client's current session then: the renewed one (``ROTATED``),
@@ -420,7 +418,7 @@ def _hold_off(
 ) -> None:
     """Hold ``stale`` off after ``trigger``'s refresh of it failed with ``error``, if it should.
 
-    Called under the lock, as step 6 of the module docstring says.
+    Called under the lock, as the module docstring's *Refresh* rule says.
     """
     kept = _pair_kept(error)
     if kept is None:

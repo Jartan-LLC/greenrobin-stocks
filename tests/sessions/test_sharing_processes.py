@@ -311,7 +311,6 @@ def test_a_token_login_in_another_process_makes_a_username_client_raise_at_renew
                 child.join()
         data = session_file.read_bytes()
 
-        # WHEN the client renews its session
         with pytest.raises(SessionUsernameMismatchError):
             client.refresh_token()
 

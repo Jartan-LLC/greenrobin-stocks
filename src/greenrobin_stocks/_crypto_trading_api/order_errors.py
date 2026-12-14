@@ -12,6 +12,7 @@ and the status.
 
 from collections.abc import Callable
 from functools import partial
+from typing import Literal
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
@@ -22,6 +23,9 @@ from greenrobin_stocks._request import (
     RetryLaterError,
     UnexpectedResponseError,
 )
+
+IncrementField = Literal["asset_increment", "quote_increment"]
+"""The trading pair's fields a placement checks a value against."""
 
 
 class CryptoApiPairUnusableError(GreenrobinStocksError):
@@ -36,7 +40,7 @@ class CryptoApiPairUnusableError(GreenrobinStocksError):
             ``"quote_increment"``.
     """
 
-    def __init__(self, symbol: str, field: str) -> None:
+    def __init__(self, symbol: str, field: IncrementField) -> None:
         """Build the exception for the pair ``symbol`` and its unusable ``field``.
 
         Args:
