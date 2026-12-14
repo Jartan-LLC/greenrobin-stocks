@@ -86,7 +86,7 @@ def test_cancel_all_reads_then_cancels_each_open_order_once_in_order(
         json=page([order(id="A"), order(id="F", state="filled")], PAGE_2),
     )
     http.get(PAGE_2, json=page([order(id="B", state="partially_filled")]))
-    http.post(cancel_url("A"), body="Cancel request has been submitted for order A")
+    http.post(cancel_url("A"), json="synthetic")
     http.post(cancel_url("B"), json=order(id="B", state="canceled"))
 
     cancelled = keyed(client).cancel_all_crypto_api_orders()
@@ -330,7 +330,7 @@ def test_cancel_all_names_an_order_whose_cancel_robinhood_refuses(client: Client
     serve_account(http)
     http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order(id="A"), order(id="B")]))
     http.post(cancel_url("A"), status=400, json=REFUSAL)
-    http.post(cancel_url("B"), body="Cancel request has been submitted for order B")
+    http.post(cancel_url("B"), json="synthetic")
 
     with pytest.raises(CancelAllError) as raised:
         keyed(client).cancel_all_crypto_api_orders()
@@ -377,7 +377,7 @@ def test_cancel_all_counts_a_cancel_answer_neither_json_nor_text_as_failed(
     serve_account(http)
     http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order(id="A"), order(id="B")]))
     http.post(cancel_url("A"), body=text, headers={"Content-Type": content_type})
-    http.post(cancel_url("B"), body="Cancel request has been submitted for order B")
+    http.post(cancel_url("B"), json="synthetic")
 
     with pytest.raises(CancelAllError) as raised:
         keyed(client).cancel_all_crypto_api_orders()

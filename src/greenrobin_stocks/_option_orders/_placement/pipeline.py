@@ -1,14 +1,22 @@
-"""The effectful stages of an option order: the option lookup, the send step, and placement.
+"""The effectful stages of an option order, one definition each for single legs and spreads.
 
-A single-leg placement sends, in this order, the lookup's reads, the account read and one POST, and
-nothing else. A price off the found option's tick stops it after the lookup, with no account read
-and no POST. Any exception raised after the POST may follow an order Robinhood accepted; the order
-methods' docstrings and ``_request.entries``' ``PLACED_OUTCOME`` say what a caller does then. The
-send step posts with ``post_noting_outcome``, so a failure of the POST that ``noting_outcome``
-notes carries ``PLACED_OUTCOME`` as its note. It reads the reply with history's ``order_of_reply``,
-which raises a reply that holds no order with an id as ``UnexpectedResponseError``, a
+Both pipelines, ``place_single_leg`` here and the spreads' ``place_spread``, call the same
+steps: :func:`find_option` finds an order's or leg's option and applies the opening rule
+(:func:`check_opening`) to an opening one, and :func:`place_order` reads the account, writes
+the body and sends it. A single-leg placement sends, in this order, the lookup's reads, the
+account read and one POST, and nothing else. A price off the found option's tick stops it after
+the lookup, with no account read and no POST. Any exception raised after the POST may follow an
+order Robinhood accepted; the order methods' docstrings and ``_request.entries``'
+``PLACED_OUTCOME`` say what a caller does then. The send step posts with
+``post_noting_outcome``, so a failure of the POST that ``noting_outcome`` notes carries
+``PLACED_OUTCOME`` as its note. It reads the reply with history's ``order_of_reply``, which
+raises a reply that holds no order with an id as ``UnexpectedResponseError``, a
 ``RequestFailedError``, so that advice applies to it too.
 """
+
+from collections.abc import Sequence
+from decimal import Decimal
+from typing import Literal
 
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
@@ -19,6 +27,7 @@ from greenrobin_stocks._option_orders._history import (
 )
 from greenrobin_stocks._option_orders._placement.bodies import OrderLeg, build_order_body
 from greenrobin_stocks._option_orders._placement.checks import (
+    ORDER_KINDS,
     ContractTarget,
     IdTarget,
     SingleLegSpec,
@@ -26,44 +35,120 @@ from greenrobin_stocks._option_orders._placement.checks import (
 from greenrobin_stocks._option_orders._placement.ticks import check_tick
 from greenrobin_stocks._options import (
     FoundOption,
-    option_for_contract,
+    InactiveOptionError,
+    find_contract,
+    is_active,
     option_for_order_by_id,
 )
-from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request import IncompleteResponseError, JSONValue
 from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
 
 
 def find_option(
     state: ClientState, target: ContractTarget | IdTarget, *, opening: bool
 ) -> Routine[FoundOption]:
-    """Find the option an order names, with one option lookup.
+    """Find the option an order or leg names, with one option lookup, then the opening rule.
+
+    The target's values are checked already, so the lookup checks none of them again.
 
     Args:
         state: The client's state.
         target: The option, by contract or by id.
-        opening: Whether the order opens a position; only the lookup by id uses it, since
-            the lookup by contract finds only active options.
+        opening: Whether the order or leg opens a position; an opening one gets
+            :func:`check_opening` right after its lookup.
 
     Returns:
         The found option the lookup returns, with its ``id`` and ``url``.
 
     Raises:
         OptionNotFoundError: The lookup raises it; every lookup error passes unchanged.
-        InactiveOptionError: ``opening`` is true and the option, named by id, isn't active.
+        IncompleteResponseError: As :func:`check_opening`, when opening.
+        InactiveOptionError: As :func:`check_opening`, when opening.
     """
     if isinstance(target, IdTarget):
-        # option_for_order_by_id checks the id, whatever its type, before its request.
-        return (yield from option_for_order_by_id(state, target.option_id, opening=opening))
-    return (
-        yield from option_for_contract(
-            state,
-            target.symbol,
-            target.expiration_date,
-            target.strike,
-            target.option_type,
-            method=None,
-        )
+        found = yield from option_for_order_by_id(state, target.option_id)
+    else:
+        found = yield from find_contract(state, target.symbol, target.contract)
+    if opening:
+        check_opening(target, found)
+    return found
+
+
+def check_opening(target: ContractTarget | IdTarget, found: FoundOption) -> None:
+    """Refuse an opening order or leg on an option that isn't active: the opening rule's home.
+
+    A close skips it, for Robinhood to decide. An option found by contract always passes, since
+    the contract search keeps only active options. The refusal names the option by the id sent
+    for it, or, found by contract, by the found option's ``id``.
+
+    Args:
+        target: The option, as the order or leg names it.
+        found: The option its lookup found.
+
+    Raises:
+        IncompleteResponseError: The option has no ``state``.
+        InactiveOptionError: The option's ``state`` isn't ``"active"``.
+    """
+    subject = target.option_id if isinstance(target, IdTarget) else found.id
+    option = found.option
+    if option.state is None:
+        raise IncompleteResponseError("state", subject=subject)
+    if not is_active(option):
+        raise InactiveOptionError(subject, option.state)
+
+
+def place_order(  # noqa: PLR0913 -- the account asked for, then one argument per order body field
+    state: ClientState,
+    account_number: str | None,
+    *,
+    direction: str,
+    time_in_force: str,
+    legs: Sequence[OrderLeg],
+    order_type: Literal["limit", "market"],
+    trigger: Literal["immediate", "stop"],
+    quantity: Decimal,
+    price: Decimal | None,
+    stop_price: Decimal | None = None,
+) -> Routine[OptionOrder]:
+    """Read the account, write the body and send it: the last step of every option order.
+
+    Args:
+        state: The client's state.
+        account_number: The checked account asked for, or ``None`` for the default; its number
+            is sent in the query only when one was asked for.
+        direction: ``"credit"`` or ``"debit"``.
+        time_in_force: The checked time in force.
+        legs: The legs, each with its found option's ``url``, in the order they are sent.
+        order_type: ``"limit"`` or ``"market"``.
+        trigger: ``"immediate"``, or ``"stop"`` for a stop-limit order.
+        quantity: The checked number of contracts or spreads.
+        price: The limit or net price; ``None`` for a market order.
+        stop_price: The stop price of a stop-limit order.
+
+    Returns:
+        The order Robinhood sends back, with ``.raw``.
+
+    Raises:
+        DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
+            and marks none or several as the default.
+        UnreadableFieldError: The account read can't be read; no order is sent.
+        RequestFailedError: A request failed, or the reply to the POST holds no order with an
+            id (``UnexpectedResponseError``).
+    """
+    account = yield from resolve_account(state, account_number)
+    body = build_order_body(
+        account_url=account.url,
+        direction=direction,
+        time_in_force=time_in_force,
+        legs=legs,
+        order_type=order_type,
+        trigger=trigger,
+        quantity=quantity,
+        price=price,
+        stop_price=stop_price,
     )
+    number = None if account_number is None else account.number
+    return (yield from send_option_order(state, body, account_number=number))
 
 
 def send_option_order(
@@ -97,7 +182,7 @@ def send_option_order(
 
 
 def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionOrder]:
-    """Place one checked single-leg order: lookup, ticks, account, then one POST.
+    """Place one checked single-leg order: lookup, opening rule, ticks, account, one POST.
 
     Args:
         state: The client's state.
@@ -115,20 +200,22 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
             id (``UnexpectedResponseError``).
     """
     found = yield from find_option(state, spec.target, opening=spec.position_effect != "close")
-    for price in (spec.limit_price, spec.stop_price):
+    prices = spec.prices
+    for price in (prices.limit, prices.stop):
         if price is not None:
             check_tick(price.value, price.name, found.option.min_ticks)
-    account = yield from resolve_account(state, spec.account_number)
-    body = build_order_body(
-        account_url=account.url,
-        direction=spec.direction,
-        time_in_force=spec.time_in_force,
-        legs=[OrderLeg(spec.position_effect, spec.side, 1, found.url)],
-        order_type="market" if spec.kind == "market" else "limit",
-        trigger="stop" if spec.kind == "stop_limit" else "immediate",
-        quantity=spec.quantity,
-        price=None if spec.limit_price is None else spec.limit_price.value,
-        stop_price=None if spec.stop_price is None else spec.stop_price.value,
+    rule = ORDER_KINDS[spec.kind]
+    return (
+        yield from place_order(
+            state,
+            spec.account_number,
+            direction=spec.direction,
+            time_in_force=spec.time_in_force,
+            legs=[OrderLeg(spec.position_effect, spec.side, 1, found.url)],
+            order_type=rule.order_type,
+            trigger=rule.trigger,
+            quantity=spec.quantity,
+            price=None if prices.limit is None else prices.limit.value,
+            stop_price=None if prices.stop is None else prices.stop.value,
+        )
     )
-    number = None if spec.account_number is None else account.number
-    return (yield from send_option_order(state, body, account_number=number))

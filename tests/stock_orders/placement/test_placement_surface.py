@@ -1,10 +1,12 @@
 """Placement's surface: docstrings, the reference page, no records or state, and module rules."""
 
+import ast
 import importlib.util
 import inspect
 import logging
 import re
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -19,9 +21,14 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._core import REMOVED_NAMES, AsyncCore, SyncCore
+from greenrobin_stocks._core import REMOVED_NAMES, AsyncCore, SyncCore, check_members
 from greenrobin_stocks._stock_orders import _placement
-from greenrobin_stocks._stock_orders._placement import methods
+from greenrobin_stocks._stock_orders._placement import (
+    generic_methods,
+    market_methods,
+    priced_methods,
+    trailing_methods,
+)
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.conftest import HttpMock
@@ -40,6 +47,34 @@ pytestmark = pytest.mark.unit
 PLACEMENT_DIR = Path(_placement.__file__).parent
 MODULES = sorted(PLACEMENT_DIR.glob("*.py"))
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
+ORDER_METHOD = re.compile(r"^\s+(?:async )?def order(?:_\w+)?\(", re.MULTILINE)
+
+# Each order-kind module and its methods, in the order _placement's mixins derive from them.
+GROUPS = {
+    market_methods: {
+        "order_buy_market",
+        "order_buy_fractional_by_quantity",
+        "order_buy_fractional_by_price",
+        "order_sell_market",
+        "order_sell_fractional_by_quantity",
+        "order_sell_fractional_by_price",
+    },
+    priced_methods: {
+        "order_buy_limit",
+        "order_buy_stop_loss",
+        "order_buy_stop_limit",
+        "order_sell_limit",
+        "order_sell_stop_loss",
+        "order_sell_stop_limit",
+    },
+    trailing_methods: {
+        "order_buy_trailing_stop",
+        "order_sell_trailing_stop",
+        "order_trailing_stop",
+    },
+    generic_methods: {"order"},
+}
+KIND_MODULES = tuple(GROUPS)
 
 # The may-have-been-placed warning every RequestFailedError entry states: the note, then where
 # to look.
@@ -220,12 +255,87 @@ def test_the_sub_package_exports_nothing_and_adds_no_client_docs_or_hook():
 def test_the_mixins_derive_from_the_core_bases():
     assert issubclass(_placement.SyncMethods, SyncCore)
     assert issubclass(_placement.AsyncMethods, AsyncCore)
-    assert _placement.SyncMethods is methods.SyncMethods
-    assert _placement.AsyncMethods is methods.AsyncMethods
+    assert _placement.SyncMethods.__bases__ == tuple(m.SyncMethods for m in KIND_MODULES)
+    assert _placement.AsyncMethods.__bases__ == tuple(m.AsyncMethods for m in KIND_MODULES)
 
 
 def test_the_calls_place_every_method():
     assert [name for name, _, _ in CALLS] == list(METHODS)
+
+
+# The order-kind modules, composed and checked at import
+
+
+def order_methods(mixin: type) -> set[str]:
+    return {name for name in vars(mixin) if name == "order" or name.startswith("order_")}
+
+
+def test_the_groups_cover_every_method_once():
+    names = [name for group in GROUPS.values() for name in group]
+
+    assert sorted(names) == sorted(METHODS)
+
+
+@pytest.mark.parametrize("module", KIND_MODULES, ids=lambda m: m.__name__.rsplit(".")[-1])
+def test_each_kind_module_holds_its_group_and_the_twins(module: ModuleType):
+    assert issubclass(module.SyncMethods, SyncCore)
+    assert issubclass(module.AsyncMethods, AsyncCore)
+    assert order_methods(module.SyncMethods) == GROUPS[module]
+    assert order_methods(module.AsyncMethods) == GROUPS[module]
+
+
+def test_only_the_kind_modules_define_order_methods():
+    defining = {
+        path.stem for path in MODULES if ORDER_METHOD.search(path.read_text(encoding="utf-8"))
+    }
+
+    assert defining == {module.__name__.rsplit(".")[-1] for module in KIND_MODULES}
+
+
+class DuplicateLimit(SyncCore):
+    def order_buy_limit(self) -> None: ...
+
+
+class SampleMethods(SyncCore):
+    pass
+
+
+def test_a_method_two_mixins_define_fails_naming_it_and_both_owners():
+    mixins = [*(m.SyncMethods for m in KIND_MODULES), DuplicateLimit]
+
+    with pytest.raises(TypeError) as raised:
+        check_members(SampleMethods, SyncCore, mixins)
+
+    message = str(raised.value)
+    assert "'order_buy_limit'" in message
+    assert f"{priced_methods.__name__}.SyncMethods" in message
+    assert f"{__name__}.DuplicateLimit" in message
+
+
+def test_the_shipped_composition_passes_its_member_check():
+    check_members(_placement.SyncMethods, SyncCore, [m.SyncMethods for m in KIND_MODULES])
+    check_members(_placement.AsyncMethods, AsyncCore, [m.AsyncMethods for m in KIND_MODULES])
+
+
+def called_name(call: ast.Call) -> str | None:
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr
+    return None
+
+
+def test_the_sub_package_checks_both_mixins_members_at_import():
+    tree = ast.parse((PLACEMENT_DIR / "__init__.py").read_text(encoding="utf-8"))
+    calls = [
+        node.value
+        for node in tree.body
+        if isinstance(node, ast.Expr)
+        and isinstance(node.value, ast.Call)
+        and called_name(node.value) == "check_members"
+    ]
+
+    assert [ast.unparse(call.args[0]) for call in calls] == ["SyncMethods", "AsyncMethods"]
 
 
 # No removed 3.4.16 name at module level

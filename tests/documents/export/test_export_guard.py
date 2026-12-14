@@ -102,9 +102,9 @@ def test_the_login_is_checked_before_the_inputs(
 
 @pytest.fixture
 def disk_threads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
-    """Each ``Path.is_dir``, ``Path.open`` and ``Path.resolve`` call's name and thread, in order."""
+    """Each ``Path.is_dir``, ``open``, ``resolve`` and ``replace`` call's name and thread, in order."""
     seen: list[tuple[str, int]] = []
-    for name in ("is_dir", "open", "resolve"):
+    for name in ("is_dir", "open", "resolve", "replace"):
         original = getattr(pathlib.Path, name)
 
         def recorded(
@@ -132,7 +132,7 @@ def test_the_write_runs_off_the_event_loop(  # noqa: PLR0913, PLR0917 -- pytest 
     path = export(client, tmp_path)
 
     assert path.exists()
-    assert {name for name, _ in disk_threads} >= {"is_dir", "open", "resolve"}
+    assert {name for name, _ in disk_threads} >= {"is_dir", "resolve", "replace"}
     here = threading.get_ident()
     if harness_run.kind == "AsyncClient":
         assert all(thread != here for _, thread in disk_threads)

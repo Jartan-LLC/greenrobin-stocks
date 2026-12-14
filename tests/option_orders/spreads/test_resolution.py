@@ -19,7 +19,7 @@ from greenrobin_stocks import (
     OptionNotFoundError,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._option_orders._spreads.legs import SpreadLeg, spread_order
+from greenrobin_stocks._option_orders._spreads.legs import LegTarget, SpreadLeg, spread_order
 from greenrobin_stocks._option_orders._spreads.resolution import (
     check_distinct_options,
     found_option_urls,
@@ -57,8 +57,8 @@ from tests.option_orders.spreads.support import (
 pytestmark = pytest.mark.unit
 
 
-def legs_of(spread: list[dict[str, object]]) -> tuple[SpreadLeg, ...]:
-    """The checked legs of ``spread``, as stage 1 makes them."""
+def legs_of(spread: list[dict[str, object]]) -> tuple[SpreadLeg[LegTarget], ...]:
+    """The checked legs of ``spread``, as ``spread_order`` makes them."""
     return spread_order(
         symbol="aapl",
         quantity=2,

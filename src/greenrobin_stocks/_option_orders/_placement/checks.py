@@ -9,8 +9,10 @@ source for Robinhood's size limits, so an order too large is left to Robinhood t
 
 :func:`single_leg_order` checks that one single-leg call's prices match its kind, then its
 arguments in signature order, and returns a :class:`SingleLegSpec` holding only checked
-values; every later stage reads the spec, never the raw arguments. Building a spec directly
-runs no check.
+values; every later stage reads the spec, never the raw arguments, and checks none of them
+again. Building a spec directly runs no check. :data:`ORDER_KINDS` is the one table of what
+each kind sends and takes: its order ``type``, its ``trigger`` and the class of its prices,
+whose fields are the prices it takes, so a spec's prices can't disagree with its kind.
 
 >>> check_choice("open", "position_effect", POSITION_EFFECTS)
 'open'
@@ -18,14 +20,17 @@ runs no check.
 Decimal('2')
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, fields
 from decimal import Decimal
-from typing import Final, Literal
+from typing import ClassVar, Final, Literal
 
 from greenrobin_stocks._accounts import check_account_number
+from greenrobin_stocks._market_data import check_instrument_id, normalize_symbol
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._models.time_input import check_day, day_text
+from greenrobin_stocks._models.time_input import check_day
 from greenrobin_stocks._option_orders._placement.ticks import places
+from greenrobin_stocks._options import CheckedContract
 from greenrobin_stocks._orders import choices
 
 Side = Literal["buy", "sell"]
@@ -46,19 +51,16 @@ SIDES: Final[tuple[Side, ...]] = ("buy", "sell")
 OPTION_TYPES: Final[tuple[str, ...]] = ("call", "put")
 """The accepted ``option_type`` values."""
 
-TIMES_IN_FORCE: Final[tuple[str, ...]] = ("gtc", "gfd", "ioc", "opg")
+TimeInForce = Literal["gtc", "gfd", "ioc", "opg"]
+"""How long an option order stays open."""
+
+TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd", "ioc", "opg")
 """The accepted ``time_in_force`` values."""
 
 check_choice = choices.check_choice
 """The choice check every order area shares, bound here as one of this stage's names."""
 
 _CENT_PLACES: Final = 2
-# Per kind: whether a limit price and a stop price are given, and the refusal's words.
-_PRICES_PER_KIND: Final[dict[OrderKind, tuple[tuple[bool, bool], str]]] = {
-    "limit": ((True, False), "a limit price and no stop price"),
-    "stop_limit": ((True, True), "a limit price and a stop price"),
-    "market": ((False, False), "no price"),
-}
 
 
 def check_whole_quantity(value: object, name: str) -> Decimal:
@@ -130,30 +132,54 @@ def check_direction_for_side(direction: str, side: Side, name: str) -> None:
 
 @dataclass(frozen=True, slots=True)
 class ContractTarget:
-    """An option named by its contract: the date, strike and type checked, the symbol as given.
+    """An option named by its contract, every value checked: the lookup searches with them.
 
     Attributes:
-        symbol: The symbol, as given; the lookup checks it.
-        expiration_date: The checked expiration date, written ``YYYY-MM-DD``.
-        strike: The checked strike.
-        option_type: The checked option type, ``"call"`` or ``"put"``.
+        symbol: The checked symbol, trimmed and upper-cased.
+        contract: The checked expiration date, strike and option type.
     """
 
     symbol: str
-    expiration_date: str
-    strike: Decimal
-    option_type: str
+    contract: CheckedContract
 
 
 @dataclass(frozen=True, slots=True)
 class IdTarget:
-    """An option named by its id, as given; the lookup checks it before any request.
+    """An option named by its checked id: the lookup reads it as it is.
 
     Attributes:
-        option_id: The option id, of whatever type the caller gave.
+        option_id: The id, lower-cased: the form sent.
+    """
+
+    option_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class RawOptionId:
+    """A caller's option id, unchecked.
+
+    Attributes:
+        option_id: The id, of whatever type the caller gave.
     """
 
     option_id: object
+
+
+def check_option_id(raw: RawOptionId) -> IdTarget:
+    """Check a caller's option id: the one check an id gets on the order path.
+
+    Args:
+        raw: The caller's id.
+
+    Returns:
+        The target holding the id lower-cased.
+
+    Raises:
+        TypeError: The id isn't a ``str``; the message names ``option_id``.
+        ValueError: The id isn't 8-4-4-4-12 hexadecimal digits; the message names
+            ``option_id``.
+    """
+    return IdTarget(check_instrument_id(raw.option_id, argument="option_id"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,34 +196,117 @@ class CallerPrice:
 
 
 @dataclass(frozen=True, slots=True)
+class RawPrice:
+    """A caller's price, unchecked, with the argument name the caller used.
+
+    Attributes:
+        name: The argument name: ``"price"``, ``"limit_price"`` or ``"stop_price"``.
+        value: The caller's value.
+    """
+
+    name: str
+    value: object
+
+
+@dataclass(frozen=True, slots=True)
+class LimitPrices:
+    """A limit order's prices: a limit price and no stop price.
+
+    Attributes:
+        limit: The limit price, sent as ``price``.
+        stop: Always ``None``: a limit order has no stop price, and no field to hold one.
+    """
+
+    limit: CallerPrice
+    stop: ClassVar[None] = None
+
+
+@dataclass(frozen=True, slots=True)
+class StopLimitPrices:
+    """A stop-limit order's prices: a limit price and a stop price.
+
+    Attributes:
+        limit: The limit price, sent as ``price``.
+        stop: The stop price.
+    """
+
+    limit: CallerPrice
+    stop: CallerPrice
+
+
+@dataclass(frozen=True, slots=True)
+class MarketPrices:
+    """A market order's prices: none.
+
+    Attributes:
+        limit: Always ``None``: a market order has no limit price.
+        stop: Always ``None``: a market order has no stop price.
+    """
+
+    limit: ClassVar[None] = None
+    stop: ClassVar[None] = None
+
+
+Prices = LimitPrices | StopLimitPrices | MarketPrices
+"""The prices of one single-leg order; the class is the order's kind."""
+
+
+@dataclass(frozen=True, slots=True)
+class KindRule:
+    """What one kind of single-leg order sends and takes.
+
+    Attributes:
+        order_type: The body's ``type``.
+        trigger: The body's ``trigger``.
+        prices: The class of the kind's prices; its fields are the prices the kind takes.
+        takes: The prices the kind takes, in words, for the refusal of others.
+    """
+
+    order_type: Literal["limit", "market"]
+    trigger: Literal["immediate", "stop"]
+    prices: type[Prices]
+    takes: str
+
+
+ORDER_KINDS: Final[Mapping[OrderKind, KindRule]] = {
+    "limit": KindRule("limit", "immediate", LimitPrices, "a limit price and no stop price"),
+    "stop_limit": KindRule("limit", "stop", StopLimitPrices, "a limit price and a stop price"),
+    "market": KindRule("market", "immediate", MarketPrices, "no price"),
+}
+"""Each kind's order ``type``, ``trigger`` and prices: the one table the spec and body read."""
+
+
+@dataclass(frozen=True, slots=True)
 class SingleLegSpec:
     """One single-leg option order, every value checked by :func:`single_leg_order`.
 
-    Building one directly runs no check.
+    Building one directly runs no check. The order's kind is its prices' class, so no second
+    field can state another.
 
     Attributes:
         side: Which way the leg trades.
-        kind: The order's kind.
         target: The option, by contract or by id.
         quantity: The number of contracts.
         position_effect: ``"open"`` or ``"close"``.
         direction: ``"credit"`` or ``"debit"``.
-        limit_price: The limit price, sent as ``price``; ``None`` for a market order.
-        stop_price: The stop price; ``None`` unless the order is a stop-limit order.
+        prices: The order's prices, of its kind's class in :data:`ORDER_KINDS`.
         time_in_force: The time in force.
         account_number: The account asked for, or ``None`` for the default.
     """
 
     side: Side
-    kind: OrderKind
     target: ContractTarget | IdTarget
     quantity: Decimal
     position_effect: str
     direction: str
-    limit_price: CallerPrice | None
-    stop_price: CallerPrice | None
-    time_in_force: str
+    prices: Prices
+    time_in_force: TimeInForce
     account_number: str | None
+
+    @property
+    def kind(self) -> OrderKind:
+        """The order's kind: the row of :data:`ORDER_KINDS` whose class its prices are."""
+        return next(kind for kind, rule in ORDER_KINDS.items() if type(self.prices) is rule.prices)
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,19 +345,19 @@ class SingleLegArgs:
     quantity: object
     position_effect: object
     credit_or_debit: object
-    limit_price: tuple[str, object] | None = None
-    stop_price: tuple[str, object] | None = None
+    limit_price: RawPrice | None = None
+    stop_price: RawPrice | None = None
     account_number: object
     time_in_force: object
 
 
 def single_leg_order(
-    side: Side, kind: OrderKind, target: RawContract | IdTarget, args: SingleLegArgs
+    side: Side, kind: OrderKind, target: RawContract | RawOptionId, args: SingleLegArgs
 ) -> SingleLegSpec:
     """Check one single-leg call's prices against ``kind``, then its arguments, and describe it.
 
-    Each check raises at the first failure. ``symbol`` and ``option_id`` are left to the
-    lookup, which checks them before its first request.
+    Each check raises at the first failure. ``symbol`` or ``option_id`` is checked last, after
+    ``time_in_force``.
 
     Args:
         side: The leg's side, from the method.
@@ -261,25 +370,35 @@ def single_leg_order(
 
     Raises:
         TypeError: A number of a type the numeric-input rule refuses, a choice that isn't a
-            ``str``, an ``account_number`` that isn't one, or an ``expiration_date`` that is a
-            ``datetime`` or neither a ``datetime.date`` nor a ``str``.
+            ``str``, an ``account_number`` that isn't one, an ``expiration_date`` that is a
+            ``datetime`` or neither a ``datetime.date`` nor a ``str``, or a ``symbol`` or
+            ``option_id`` that isn't a ``str``.
         ValueError: A value its rule refuses, prices not matching ``kind``, or ``"gtc"`` on a
             market order.
     """
-    expected, prices = _PRICES_PER_KIND[kind]
-    if (args.limit_price is not None, args.stop_price is not None) != expected:
-        msg = f"a {kind} order takes {prices}"
+    rule = ORDER_KINDS[kind]
+    taken = tuple(field.name for field in fields(rule.prices))
+    given = {
+        name: price
+        for name, price in (("limit", args.limit_price), ("stop", args.stop_price))
+        if price is not None
+    }
+    if given.keys() != set(taken):
+        msg = f"a {kind} order takes {rule.takes}"
         raise ValueError(msg)
     quantity = check_whole_quantity(args.quantity, "quantity")
     position_effect = check_choice(args.position_effect, "position_effect", POSITION_EFFECTS)
     direction = check_choice(args.credit_or_debit, "credit_or_debit", DIRECTIONS)
     check_direction_for_side(direction, side, "credit_or_debit")
-    limit_price = _checked_price(args.limit_price)
-    stop_price = _checked_price(args.stop_price)
-    checked = target if isinstance(target, IdTarget) else check_contract_target(target)
-    account_number = None
-    if args.account_number is not None:
-        account_number = check_account_number(args.account_number)
+    prices = rule.prices(**{name: _checked_price(given[name]) for name in taken})
+    pending = (
+        target
+        if isinstance(target, RawOptionId)
+        else (target.symbol, check_contract_target(target))
+    )
+    account_number = (
+        None if args.account_number is None else check_account_number(args.account_number)
+    )
     time_in_force = check_choice(args.time_in_force, "time_in_force", TIMES_IN_FORCE)
     if kind == "market" and time_in_force == "gtc":
         msg = (
@@ -289,34 +408,39 @@ def single_leg_order(
         raise ValueError(msg)
     return SingleLegSpec(
         side=side,
-        kind=kind,
-        target=checked,
+        target=_checked_target(pending),
         quantity=quantity,
         position_effect=position_effect,
         direction=direction,
-        limit_price=limit_price,
-        stop_price=stop_price,
+        prices=prices,
         time_in_force=time_in_force,
         account_number=account_number,
     )
 
 
-def _checked_price(price: tuple[str, object] | None) -> CallerPrice | None:
-    if price is None:
-        return None
-    name, value = price
-    return CallerPrice(name, check_price(value, name))
+def _checked_price(price: RawPrice) -> CallerPrice:
+    return CallerPrice(price.name, check_price(price.value, price.name))
 
 
-def check_contract_target(contract: RawContract, prefix: str = "") -> ContractTarget:
+def _checked_target(
+    pending: RawOptionId | tuple[str, CheckedContract],
+) -> ContractTarget | IdTarget:
+    """Check the id, or the symbol of a contract whose other values are checked."""
+    if isinstance(pending, RawOptionId):
+        return check_option_id(pending)
+    symbol, contract = pending
+    return ContractTarget(normalize_symbol(symbol), contract)
+
+
+def check_contract_target(contract: RawContract, prefix: str = "") -> CheckedContract:
     """Check a contract's ``expiration_date``, ``strike`` and ``option_type``, in that order.
 
     Args:
-        contract: The caller's contract; its symbol is kept as given.
+        contract: The caller's contract; its symbol is left to the caller to check.
         prefix: Put before each argument name in a refusal, such as ``"spread[0]."``.
 
     Returns:
-        The contract to look up, its date written ``YYYY-MM-DD``.
+        The checked contract, which the lookup searches with as it is.
 
     Raises:
         TypeError: A value of a type its rule refuses: an ``expiration_date`` that is a
@@ -327,4 +451,4 @@ def check_contract_target(contract: RawContract, prefix: str = "") -> ContractTa
     day = check_day(contract.expiration_date, f"{prefix}expiration_date")
     strike = check_number(contract.strike, f"{prefix}strike")
     option_type = check_choice(contract.option_type, f"{prefix}option_type", OPTION_TYPES)
-    return ContractTarget(contract.symbol, day_text(day), strike, option_type)
+    return CheckedContract(day, strike, option_type)

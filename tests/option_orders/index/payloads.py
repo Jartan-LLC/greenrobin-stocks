@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, TypeAlias, cast
 
 from greenrobin_stocks._accounts._selection.operations import LISTING_PARAMS
+from greenrobin_stocks._options import INDEX_SYMBOLS
 from tests.conftest import UUID, HttpMock
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -35,7 +36,6 @@ INSTRUMENTS = f"{API}/instruments/"
 ORDERS_URL = "https://api.robinhood.com/options/orders/"
 ACCOUNTS_URL = f"{API}/accounts/"
 
-INDEX_SYMBOLS = ("SPX", "NDX", "VIX", "RUT", "XSP")
 
 # The listed accounts' numbers, in listed order; the first is the marked default.
 DEFAULT, SECOND, THIRD = NUMBERS = ("900000001", "900000002", "900000003")

@@ -3,13 +3,16 @@
 from collections.abc import Sequence
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._options import OptionInstrument, index_chain_ids, is_index_symbol
+from greenrobin_stocks._option_orders._placement import IdTarget
+from greenrobin_stocks._option_orders._spreads.legs import LegTarget, SpreadLeg
+from greenrobin_stocks._options import FoundOption, index_chain_ids, is_index_symbol
 
 
 def check_leg_underlyings(
     state: ClientState,
     symbol: str,
-    id_legs: Sequence[tuple[int, OptionInstrument]],
+    legs: Sequence[SpreadLeg[LegTarget]],
+    options: Sequence[FoundOption],
 ) -> Routine[None]:
     """Refuse a leg named by id whose option is not an option of the spread's underlying.
 
@@ -22,12 +25,17 @@ def check_leg_underlyings(
     Args:
         state: The client's state.
         symbol: The spread's symbol, trimmed and upper-cased.
-        id_legs: Each leg named by id, as its position with its found option, in leg order;
-            empty when no leg is by id.
+        legs: The checked legs, in order; only those named by id are checked.
+        options: The option found for each leg, in leg order.
 
     Raises:
         ValueError: A leg's option is of another underlying; the first such leg is named.
     """
+    id_legs = [
+        (leg.index, found.option)
+        for leg, found in zip(legs, options, strict=True)
+        if isinstance(leg.target, IdTarget)
+    ]
     if not id_legs:
         return
     if not is_index_symbol(symbol):

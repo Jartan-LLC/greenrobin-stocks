@@ -2,13 +2,15 @@
 
 A file is ``0600`` after every write and a directory the library creates ``0700``; an existing
 directory's mode is kept. Reading one warns when it isn't private. The session file and the
-official API's key file are written and read here. The functions are plain blocking
-functions: a routine runs them through the blocking effect.
+official API's key file are written and read here. ``replace_whole`` is the same whole-file
+replace for a file that isn't private, the CSV export's, which keeps the file's mode. The
+functions are plain blocking functions: a routine runs them through the blocking effect.
 """
 
 import contextlib
 import logging
 import os
+import secrets
 import stat
 import sys
 import tempfile
@@ -20,6 +22,14 @@ _PRIVATE_DIRECTORY: Final = 0o700
 _READABLE_BY_OTHERS: Final = stat.S_IRGRP | stat.S_IROTH
 # Elsewhere, Windows included, ``st_mode`` only mirrors the read-only flag and ``st_uid`` is 0.
 _HAS_POSIX_MODES = os.name == "posix"
+# A plain create's mode, before the umask.
+_DEFAULT_FILE: Final = 0o666
+_NEW_FILE: Final = (
+    os.O_WRONLY
+    | os.O_CREAT
+    | os.O_EXCL
+    | (os.O_BINARY if sys.platform == "win32" else os.O_NOFOLLOW)
+)
 
 _logger = logging.getLogger(__name__)
 
@@ -62,18 +72,8 @@ def write_private(path: Path, data: bytes) -> None:
     """
     make_private_dirs(path.parent)
     fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    temporary = Path(name)
-    try:
-        with os.fdopen(fd, "wb") as file:
-            # ``mkstemp``'s 0600 goes through the umask, which can strip the owner's bits.
-            temporary.chmod(_PRIVATE_FILE)
-            file.write(data)
-            file.flush()
-            os.fsync(file.fileno())
-        temporary.replace(path)
-    except BaseException:
-        temporary.unlink(missing_ok=True)
-        raise
+    # ``mkstemp``'s 0600 goes through the umask, which can strip the owner's bits.
+    _replace_from(path, data, fd, Path(name), _PRIVATE_FILE)
     if sys.platform != "win32":
         # Without it a power loss can bring back the old file, whose refresh token a refresh
         # has rotated: a full login. Some file systems refuse a directory's fsync, and the new
@@ -84,6 +84,54 @@ def write_private(path: Path, data: bytes) -> None:
                 os.fsync(directory)
             finally:
                 os.close(directory)
+
+
+def replace_whole(path: Path, data: bytes, mode: int | None) -> None:
+    """Replace the file at ``path`` whole with ``data``, giving it ``mode`` or the default one.
+
+    A reader, or the file after a crash, holds the old content or the new, never part of it.
+    The new content is written to a temporary file beside ``path``, synced and renamed over
+    it. With ``mode``, the new file gets exactly those permission bits, with no umask
+    applied; with ``None``, for a file that doesn't exist, it gets a plain create's mode,
+    ``0666`` less the umask. The temporary file is never wider than that final mode while it
+    holds content: it is created no wider than ``0600`` and set to ``mode`` before the first
+    byte, or created with the default mode. On any failure, an interrupt included, ``path``
+    keeps its old content, or stays absent, no temporary file is left, and the exception
+    propagates. No directory is made and the directory isn't synced.
+
+    Args:
+        path: The file to write: the file a symlink resolves to, not the link.
+        data: Its whole new content.
+        mode: The existing file's permission bits, or ``None`` when there is none.
+
+    Raises:
+        OSError: The temporary file couldn't be created, written or renamed over ``path``;
+            ``FileNotFoundError`` when the folder is gone, ``PermissionError`` when it
+            refuses a new file.
+    """
+    temporary = path.parent / f".{path.name}.{secrets.token_hex(8)}.tmp"
+    fd = os.open(temporary, _NEW_FILE, _DEFAULT_FILE if mode is None else _PRIVATE_FILE)
+    _replace_from(path, data, fd, temporary, mode)
+
+
+def _replace_from(path: Path, data: bytes, fd: int, temporary: Path, mode: int | None) -> None:
+    """Write ``data`` through ``fd``, ``temporary``'s descriptor, sync it and rename it to ``path``.
+
+    ``mode``, when given, is set before the first byte is written. On any failure the
+    temporary file is removed and the exception propagates.
+    """
+    try:
+        with os.fdopen(fd, "wb") as file:
+            # By path: ``os.fchmod`` doesn't exist on Windows before 3.13.
+            if mode is not None:
+                temporary.chmod(mode)
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def read_private(path: Path, *, quiet: bool = False) -> bytes:

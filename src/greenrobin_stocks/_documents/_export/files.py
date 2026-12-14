@@ -1,7 +1,7 @@
 """Where an export's CSV goes, and the one callable that writes it.
 
 Every function here is pure except the callables ``csv_locator`` and ``csv_saver``
-return, the only code of the export that touches the disk. Each routine passes each to
+return, where the export's disk work starts. Each routine passes each to
 ``blocking`` once: the CSV's location, with its folder's check, before its first read, so
 a missing folder raises before anything is sent, and the write to that location after
 every read and every row, so a failed read writes nothing. Both run off ``AsyncClient``'s
@@ -13,14 +13,18 @@ import datetime
 import errno
 import io
 import os
+import stat
+import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import cast
 
+from greenrobin_stocks._core.files import replace_whole
 from greenrobin_stocks._documents._paths import check_file_end, check_inside, path_text
 
 # 3.4.16's month names under the default C locale; strftime's %b follows the process's locale.
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+_EXISTING_FILE = os.O_WRONLY | (os.O_BINARY if sys.platform == "win32" else 0)
 
 
 def check_file_name(value: object) -> str | os.PathLike[str] | None:
@@ -89,10 +93,16 @@ def csv_saver(
     ``csv.writer``'s default dialect, UTF-8. It encodes the whole CSV before opening
     ``target``, so a cell that can't be encoded, such as a lone surrogate, raises
     ``UnicodeEncodeError`` with ``target`` untouched. It creates no directory: a folder that
-    went away after ``csv_locator``'s check raises ``FileNotFoundError``. The file is
-    emptied when opened, so a write that fails part-way, on a full disk say, leaves it
-    partial. It isn't written to a temporary file and renamed, because the temporary file
-    is created owner-only, so the CSV's mode would change.
+    went away after ``csv_locator``'s check raises ``FileNotFoundError``.
+
+    The file is replaced whole, through ``replace_whole``: a write that fails, on a full disk
+    or by an interrupt say, leaves the previous file as it was, or no file. A file already at
+    ``target`` keeps its permission bits, and a new one gets a plain create's mode. The file
+    is first opened for writing, without emptying it, so one the user can't write raises
+    ``PermissionError`` before anything is written. A symlink stays a link: the file it
+    names is replaced. Since the new file is written beside the old and renamed over it, the
+    folder must accept a new file, a hard link to the old file keeps the old content, and the
+    new file belongs to the user writing it.
     """
 
     def save() -> Path:
@@ -100,7 +110,28 @@ def csv_saver(
         writer = csv.writer(text)
         writer.writerow(header)
         writer.writerows(rows)
-        target.write_bytes(text.getvalue().encode("utf-8"))
+        data = text.getvalue().encode("utf-8")
+        mode = _existing_mode(target)
+        replace_whole(Path(os.path.realpath(target)), data, mode)
         return target
 
     return save
+
+
+def _existing_mode(target: Path) -> int | None:
+    """Return the permission bits of the file ``target`` names, or ``None`` when there is none.
+
+    The file is opened as a plain write opens it, following symlinks, without creating or
+    emptying it, so each error it raises is that write's. A missing file whose folder exists,
+    a dangling symlink's included, is ``None``; a missing folder raises ``FileNotFoundError``.
+    """
+    try:
+        fd = os.open(target, _EXISTING_FILE)
+    except FileNotFoundError:
+        if not Path(os.path.realpath(target)).parent.is_dir():
+            raise
+        return None
+    try:
+        return stat.S_IMODE(os.fstat(fd).st_mode)
+    finally:
+        os.close(fd)

@@ -22,7 +22,6 @@ from greenrobin_stocks._stock_orders import _placement
 from greenrobin_stocks._stock_orders._placement import (
     bodies,
     checks,
-    methods,
     pipeline,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
@@ -72,10 +71,11 @@ CONTRACT: dict[str, object] = {
         checks,
     ),
     **dict.fromkeys(("prepare_order", "send_order"), pipeline),
-    **dict.fromkeys(("SyncMethods", "AsyncMethods"), methods),
 }
+# The mixins, which the sub-package defines from its order-kind modules'.
+MIXINS = ("SyncMethods", "AsyncMethods")
 # The slot names every sub-package binds beside its contract.
-SLOT_NAMES = {"CLIENT_DOC", "__all__"}
+SLOT_NAMES = {"CLIENT_DOC", "__all__", *MIXINS}
 
 
 def limit_buy() -> OrderSpec:
@@ -121,7 +121,7 @@ def test_the_sub_package_binds_only_the_contract_names():
     assert bound - SLOT_NAMES == set(CONTRACT)
 
 
-@pytest.mark.parametrize("name", sorted(CONTRACT))
+@pytest.mark.parametrize("name", sorted([*CONTRACT, *MIXINS]))
 def test_no_contract_name_is_exported(name: str):
     for namespace in (_placement, _stock_orders):
         assert name not in namespace.__all__

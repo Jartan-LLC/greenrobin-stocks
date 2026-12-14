@@ -37,8 +37,9 @@ class SyncMethods(SyncCore):
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``stock_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
         ``file_name`` may hold folders, which must exist, but can't leave ``dir_path``. A file
-        already there is replaced, and a write that fails part-way, on a full disk say,
-        leaves it partial.
+        already there is replaced whole and keeps its mode: a write that fails, on a full disk
+        or by an interrupt say, leaves it as it was. The new file is written beside it and
+        renamed over it, so the folder must accept a new file.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``, ``quantity``,
         ``average_price`` and ``account_number``. Account by account, in the order given, and each
@@ -124,6 +125,8 @@ class SyncMethods(SyncCore):
 
         Every order is read before the file is opened: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
+        Otherwise that file is replaced whole and keeps its mode: a write that fails leaves it
+        as it was.
 
         Args:
             dir_path: The directory to write in, which must exist.
@@ -191,7 +194,8 @@ class SyncMethods(SyncCore):
 
         The crypto account listing is read first, then every order and pair, all before the
         file is opened: when a read fails, the call raises, no file is written, and a file
-        already at the path is left untouched.
+        already at the path is left untouched. Otherwise that file is replaced whole and keeps
+        its mode: a write that fails leaves it as it was.
 
         Args:
             dir_path: The directory to write in, which must exist.
@@ -241,8 +245,9 @@ class AsyncMethods(AsyncCore):
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``stock_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
         ``file_name`` may hold folders, which must exist, but can't leave ``dir_path``. A file
-        already there is replaced, and a write that fails part-way, on a full disk say,
-        leaves it partial.
+        already there is replaced whole and keeps its mode: a write that fails, on a full disk
+        or by an interrupt say, leaves it as it was. The new file is written beside it and
+        renamed over it, so the folder must accept a new file.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``, ``quantity``,
         ``average_price`` and ``account_number``. Account by account, in the order given, and each
@@ -328,6 +333,8 @@ class AsyncMethods(AsyncCore):
 
         Every order is read before the file is opened: when a read fails, the call
         raises, no file is written, and a file already at the path is left untouched.
+        Otherwise that file is replaced whole and keeps its mode: a write that fails leaves it
+        as it was.
 
         Args:
             dir_path: The directory to write in, which must exist.
@@ -395,7 +402,8 @@ class AsyncMethods(AsyncCore):
 
         The crypto account listing is read first, then every order and pair, all before the
         file is opened: when a read fails, the call raises, no file is written, and a file
-        already at the path is left untouched.
+        already at the path is left untouched. Otherwise that file is replaced whole and keeps
+        its mode: a write that fails leaves it as it was.
 
         Args:
             dir_path: The directory to write in, which must exist.

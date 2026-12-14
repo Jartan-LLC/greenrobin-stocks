@@ -67,7 +67,6 @@ class Call:
     answer: object
     unreadable: object
     field: str
-    reads_json: bool = True
     before: Callable[[HttpMock], None] = serve_account
     sent_before: int = 1
 
@@ -112,7 +111,6 @@ CALLS = {
         {},
         order(filled_asset_quantity="synthetic"),
         "CryptoApiOrder.filled_asset_quantity",
-        reads_json=False,
         before=serve_cancel_reads,
         sent_before=2,
     ),
@@ -205,14 +203,10 @@ OTHER_FAILURES = {
     "403": ({"status": 403, "json": SERVER_ERROR}, RequestRefusedError),
     "not-json": ({"body": "not json"}, UnexpectedResponseError),
 }
-# The cancel takes a 2xx text/plain answer that isn't JSON, such as the not-json case's, as
-# success, so it has no not-json case; its other non-JSON answers are in
-# test_orders_read_cancel.py.
 FAILING_CALLS = [
     pytest.param(call, failure, id=f"{name}-{failure_name}")
     for name, call in CALLS.items()
     for failure_name, failure in OTHER_FAILURES.items()
-    if call.reads_json or failure_name != "not-json"
 ]
 
 

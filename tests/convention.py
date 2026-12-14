@@ -425,7 +425,7 @@ _RULES: tuple[_Rule, ...] = (
     ),
     _Rule(
         id="R-7",
-        title="A result that arrives over time is a stream the caller closes",
+        title="A result that arrives over time is a stream the caller may close; closing its client ends it",
         parts=(_Part.RETURN_ANNOTATION,),
         applies=_returns_over_time,
         check=_check_stream,
