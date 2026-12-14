@@ -5,10 +5,10 @@ The orders list is read two ways: ``list_stock_orders`` builds every order, and
 caller that builds only some. A caller that builds orders checks and groups them with
 ``by_account_asked``.
 
-The order-id check is the order areas' shared one (``_orders.ids``), imported from the
-accounts slot, so every area refuses an order id by one rule. Cancels, placement and tax-lot sells
-call these. The routines check their inputs before their first request, keep nothing, and let
-every request and page failure propagate as the request path raised it. ``order_of_reply``
+The order-id check is the order areas' shared one, ``_orders.ids.check_order_id``, so every
+area refuses an order id by one rule. Cancels, placement and tax-lot sells call these. The
+routines check their inputs before their first request, keep nothing, and let every request
+and page failure propagate as the request path raised it. ``order_of_reply``
 reads the reply to an order's or a cancel's POST, so placement and both cancels judge a reply
 by one rule.
 """

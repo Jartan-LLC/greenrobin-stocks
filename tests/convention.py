@@ -595,15 +595,15 @@ def _resolve_subjects(
     """
     resolved: dict[str | None, object] = {}
     unresolved: dict[str | None, str] = {}
-    for parameter, annotation in annotations.items():
-        resolved[parameter], reason = _resolve(annotation, globalns)
-        if reason is None and parameter in undefined:
-            resolved[parameter] = annotation
-            reason = f"the name {undefined[parameter]!r} in it is not defined"
+    for subject, annotation in annotations.items():
+        resolved[subject], reason = _resolve(annotation, globalns)
+        if reason is None and subject in undefined:
+            resolved[subject] = annotation
+            reason = f"the name {undefined[subject]!r} in it is not defined"
         if reason is not None:
-            part = _Part.RETURN_ANNOTATION if parameter is None else _Part.PARAMETER_ANNOTATION
-            subject = _subject(part, parameter)
-            unresolved[parameter] = f"{subject}: cannot resolve annotation {annotation!r}: {reason}"
+            part = _Part.RETURN_ANNOTATION if subject is None else _Part.PARAMETER_ANNOTATION
+            label = _subject(part, subject)
+            unresolved[subject] = f"{label}: cannot resolve annotation {annotation!r}: {reason}"
     return resolved, unresolved
 
 

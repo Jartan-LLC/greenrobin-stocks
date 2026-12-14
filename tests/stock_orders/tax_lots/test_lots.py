@@ -328,59 +328,30 @@ def test_a_refused_symbol_raises_naming_it(symbol: object, error: type[Exception
         sale(symbol=symbol)
 
 
-# Placement's order, the lot list in the number step
+# Placement's order for the lot list's own faults; placement/test_refusal_order.py pairs the
+# other steps through order_sell_tax_lot.
 
 
 @pytest.mark.parametrize(
     ("lots", "options", "error", "first"),
     [
-        ([lot("1")], {"symbol": 123, "limit_price": "abc"}, TypeError, "symbol"),
         ("lots", {"limit_price": "abc"}, TypeError, "lots must be"),
         ([{"qty": "1"}], {"time_in_force": "day"}, ValueError, "lots[0] must have exactly"),
         ([lot("0"), lot("1")], {"limit_price": "abc"}, ValueError, 'lots[0]["quantity"] must be'),
         ([lot("1"), lot("2")], {"limit_price": "abc"}, ValueError, "lots[0], lots[1] have"),
-        (
-            [lot("1"), lot("2", LOT_B)],
-            {"limit_price": "0", "time_in_force": "day"},
-            ValueError,
-            "limit_price must be greater",
-        ),
-        (
-            [lot("0.5")],
-            {"limit_price": "0.3773", "market_hours": "night"},
-            ValueError,
-            "market_hours must be one of",
-        ),
-        (
-            [lot("0.5")],
-            {"limit_price": "0.37733"},
-            ValueError,
-            'lots[0]["quantity"] must be a whole',
-        ),
         (
             [lot("0.5")],
             {"market_hours": "extended_hours"},
             ValueError,
             'lots[0]["quantity"] must be a whole',
         ),
-        (
-            [lot("1")],
-            {"time_in_force": "gtc", "market_hours": "extended_hours"},
-            ValueError,
-            "time_in_force 'gtc' is refused",
-        ),
     ],
     ids=[
-        "symbol-before-lots",
         "lots-before-price",
         "lot-keys-before-choice",
         "lot-quantity-before-price",
         "duplicate-before-price",
-        "price-before-choice",
-        "choice-before-whole-share",
-        "whole-share-before-band",
         "whole-share-before-session",
-        "market-sell-before-session",
     ],
 )
 def test_two_faults_raise_the_first_in_placements_order(

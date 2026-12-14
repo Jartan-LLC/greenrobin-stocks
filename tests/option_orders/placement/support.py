@@ -289,3 +289,31 @@ AFTER_THE_POST = (
     "After the POST, a reply that can't be read as an order, or holds no order id, raises it "
     "too, and the order may have been placed: see ``RequestFailedError``."
 )
+# A failure of the POST after it was sent carries this note; an unreadable reply to the POST
+# ends its message with the outcome.
+PLACED_OUTCOME = (
+    "the order may have been placed, so read the open orders and the recent order history "
+    "before placing it again"
+)
+PLACED_NOTE = f"{PLACED_OUTCOME[:1].upper()}{PLACED_OUTCOME[1:]}."
+# The RequestFailedError entry's may-have-been-placed warning, with where to look.
+MAY_HAVE_BEEN_PLACED = [
+    f'carries the note "{PLACED_NOTE}"',
+    "The recent order history is ``get_all_option_orders``, called with the ``account_number`` "
+    "the order was placed with; an order that filled is no longer open, so the open orders "
+    "alone won't show it.",
+]
+# Why a reply to the POST can't be read as an order, as the error message gives it.
+NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
+NO_ID = "it has no id"
+NO_BODY = "it has no body"
+
+
+def without(record: dict[str, Any], field: str) -> dict[str, Any]:
+    """``record`` without ``field``."""
+    return {name: value for name, value in record.items() if name != field}
+
+
+def posted(http: HttpMock) -> int:
+    """How many POSTs ``http`` received."""
+    return sum(call.request.method == "POST" for call in http.calls)

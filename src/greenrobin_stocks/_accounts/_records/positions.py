@@ -292,7 +292,7 @@ class SyncMethods(SyncCore):
     def get_open_stock_positions(
         self, *, account_number: str | Sequence[str] | None = None
     ) -> list[StockPosition]:
-        """Read the default account's open stock positions, or those of the account or accounts given.
+        """Read the open stock positions of the default account, or of each account given.
 
         An open position has a non-zero quantity. Every page is read.
 
@@ -370,7 +370,7 @@ class AsyncMethods(AsyncCore):
     async def get_open_stock_positions(
         self, *, account_number: str | Sequence[str] | None = None
     ) -> list[StockPosition]:
-        """Read the default account's open stock positions, or those of the account or accounts given.
+        """Read the open stock positions of the default account, or of each account given.
 
         An open position has a non-zero quantity. Every page is read.
 

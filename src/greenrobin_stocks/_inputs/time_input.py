@@ -166,7 +166,8 @@ def check_instant(value: object, name: str) -> str:
             or an empty or blank string.
 
     Example:
-        >>> check_instant(datetime.datetime(2026, 11, 20, 14, 30, 0, 250000, tzinfo=datetime.UTC), "start_date")
+        >>> moment = datetime.datetime(2026, 11, 20, 14, 30, 0, 250000, tzinfo=datetime.UTC)
+        >>> check_instant(moment, "start_date")
         '2026-11-20T14:30:00.250000Z'
         >>> check_instant(" 2026-11-20T14:30:00-05:00 ", "start_date")
         '2026-11-20T14:30:00-05:00'

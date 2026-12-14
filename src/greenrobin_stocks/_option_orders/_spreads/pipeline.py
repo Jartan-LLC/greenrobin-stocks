@@ -5,9 +5,9 @@ spread with a leg by id one ``indexes/`` read, the account read and one POST, an
 else. A net price below 3.00 off the legs' coarsest tick stops it after the legs' lookups,
 before the ``indexes/`` read. The find step with its opening rule, the tick step, and the
 account, body and send step, are placement's: the single leg calls the same find and send
-definitions. No exception is caught here:
-any raised after the POST, an unreadable reply included, may follow an order Robinhood
-accepted, and the spread methods' docstrings say what a caller does then.
+definitions. No exception is caught here: any raised after the POST, an unreadable reply
+included, may follow an order Robinhood accepted, and the spread methods' docstrings say what a
+caller does then.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -16,7 +16,6 @@ from greenrobin_stocks._option_orders._placement import OrderLeg, check_spread_t
 from greenrobin_stocks._option_orders._spreads.legs import SpreadSpec
 from greenrobin_stocks._option_orders._spreads.resolution import (
     check_distinct_options,
-    found_option_urls,
     resolve_spread_legs,
 )
 from greenrobin_stocks._option_orders._spreads.underlying import check_leg_underlyings
@@ -49,7 +48,6 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
     check_distinct_options(spec.legs, options)
     check_spread_tick(spec.price, [found.option.min_ticks for found in options])
     yield from check_leg_underlyings(state, spec.symbol, spec.legs, options)
-    urls = found_option_urls(options)
     return (
         yield from place_order(
             state,
@@ -57,8 +55,8 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
             direction=spec.direction,
             time_in_force=spec.time_in_force,
             legs=[
-                OrderLeg(leg.position_effect, leg.side, leg.ratio_quantity, url)
-                for leg, url in zip(spec.legs, urls, strict=True)
+                OrderLeg(leg.position_effect, leg.side, leg.ratio_quantity, found.url)
+                for leg, found in zip(spec.legs, options, strict=True)
             ],
             order_type="limit",
             trigger="immediate",

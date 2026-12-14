@@ -33,6 +33,17 @@ ORDER_CANCEL_URL = f"{OPTION_ORDERS_URL}{ORDER_ID}/cancel/"
 
 EMPTY_PAGE: dict[str, Any] = {"next": None, "previous": None, "results": []}
 REFUSAL = {"detail": "This order can't be cancelled."}
+# The note on an error that stops cancel-all once a cancel was sent; format it with the
+# cancelled, failed and not-attempted counts.
+STOPPED_NOTE = (
+    "Cancel-all stopped during a cancel, which may have been accepted."
+    " Cancelled: {}. Failed: {}. Not attempted: {}."
+    " Run cancel_all_option_orders again with the same account_number to cancel the rest,"
+    " or read get_all_option_orders with the same account_number for the orders that still"
+    " have a cancel_url."
+    " That read raises UnreadableFieldError if any order in the account's history can't be"
+    " read, and running cancel_all_option_orders again still works then."
+)
 # The rule-breaking ids the order-id check refuses with ValueError, and some it refuses
 # with TypeError. "." and ".." hold no separator, yet name another URL once the URL's dot
 # segments are removed.

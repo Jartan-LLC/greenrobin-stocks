@@ -4,12 +4,12 @@ It also holds the method of both clients that reads the record.
 """
 
 import datetime
+from decimal import Decimal
 from typing import Final
 
 from greenrobin_stocks._accounts._selection import (
     asked_account_number,
     check_account_number,
-    entry_field,
     read_accounts_asked,
 )
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
@@ -18,9 +18,11 @@ from greenrobin_stocks._models.base import (
     boolean_field,
     build,
     model_field,
+    number_field,
     text_field,
     timestamp_field,
 )
+from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
 
 
@@ -28,16 +30,15 @@ class UnifiedAccountMoney(Model):
     """One money figure of a unified account record: an amount and its currency.
 
     It declares the fields below; every other key is in ``.raw``. Every field may be ``None``
-    when Robinhood leaves it out, sends it null or sends an empty string. ``amount`` is the
-    decimal text as Robinhood sends it, not converted to a number.
+    when Robinhood leaves it out, sends it null or sends an empty string.
 
     Attributes:
-        amount: The amount, as Robinhood's text, such as ``"1250.00"``.
+        amount: The amount.
         currency_code: The currency's code, such as ``"USD"``.
         currency_id: The id of the currency.
     """
 
-    amount: str | None = text_field()
+    amount: Decimal | None = number_field()
     currency_code: str | None = text_field()
     currency_id: str | None = text_field()
 
@@ -94,11 +95,11 @@ class UnifiedAccountMarginHealth(Model):
     ``null`` in every live read, so it stays in ``.raw``: ``margin_buffer_amount``.
 
     Attributes:
-        margin_buffer: The margin buffer, as Robinhood's text.
+        margin_buffer: The margin buffer.
         margin_health_state: The margin health state, as Robinhood's word.
     """
 
-    margin_buffer: str | None = text_field()
+    margin_buffer: Decimal | None = number_field()
     margin_health_state: str | None = text_field()
 
 
@@ -247,7 +248,7 @@ def read_unified_account(state: ClientState, account_number: str | None) -> Rout
     matches = [
         item
         for item in results
-        if isinstance(found := entry_field(UnifiedAccount, item, "account_number"), str)
+        if isinstance(found := read_field(UnifiedAccount, item, "account_number"), str)
         and asked_account_number(found, asked.asked, asked.listed) is not None
     ]
     if not matches:

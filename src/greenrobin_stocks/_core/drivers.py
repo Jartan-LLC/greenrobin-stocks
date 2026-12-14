@@ -18,12 +18,12 @@ its ``yield`` from outside any handler of the driver, so the driver adds no ``__
 ``BaseException`` (cancellation, ``KeyboardInterrupt``) closes the routine, so its
 ``finally`` blocks run and its locks are released, and propagates. Whatever ends a sync run
 early, ``run_sync`` then releases each named lock the routine took and never released, so an
-interrupt or a failure before the routine's ``try`` leaves no lock held. Whatever ends a run
-early, either driver first hands a connection an open effect returned, while the driver
-still holds it as the routine's answer, to the client's close, by recording it among the
-client's open streams. That cleanup is best effort, as asyncio's and httpcore's are: an
-interrupt inside the connection's construction, or after it and before the driver holds the
-connection, leaves it unrecorded, so the client's close doesn't end it. A worker thread
+interrupt or a failure before the routine's ``try`` leaves no lock held. Either driver
+records a connection an open effect returns among the client's open streams before the
+routine resumes with it, so whatever ends the run after that, the client's close ends it.
+That is best effort, as asyncio's and httpcore's cleanup is: an interrupt inside the
+connection's construction, or after it and before the driver records it, leaves it
+unrecorded, so the client's close doesn't end it. A worker thread
 can't be stopped, so a task cancelled during a blocking call waits for the call to end
 first: the routine's locks stay held while it runs.
 """
@@ -196,7 +196,7 @@ def _connect_sync(
 ) -> object:
     match effect:
         case OpenEffect(request, subprotocols):
-            return open_sync(http, request, subprotocols)
+            return _recorded(state, open_sync(http, request, subprotocols))
         case ReceiveEffect(connection, seconds):
             return _sync_connection(connection).receive(seconds, state.clock)
         case MessageEffect(connection, message):
@@ -246,7 +246,7 @@ async def _connect_async(
 ) -> object:
     match effect:
         case OpenEffect(request, subprotocols):
-            return await open_async(http, request, subprotocols)
+            return _recorded(state, await open_async(http, request, subprotocols))
         case ReceiveEffect(connection, seconds):
             return await _async_connection(connection).receive(seconds, state.clock)
         case MessageEffect(connection, message):
@@ -256,13 +256,13 @@ async def _connect_async(
     return None
 
 
-def _hand_over(state: ClientState, answer: object) -> None:
-    # A connection the routine may not have taken yet; one it holds is recorded already, and
-    # its holder closes it. Before the routine closes: its ``finally`` may end the upgrade
-    # attempt that a client's close is waiting on, which then closes only the connections
-    # already recorded.
+def _recorded(state: ClientState, answer: object) -> object:
+    # Before the routine resumes: an interrupt landing in the routine's frames runs its
+    # ``finally`` first, which may end the upgrade attempt a client's close is waiting on, and
+    # that close then ends only the connections already recorded.
     if isinstance(answer, Connection):
         state.keep_stream(answer)
+    return answer
 
 
 def _resume(routine: Routine[_T], answer: object, failure: Exception | None) -> Effect:
@@ -304,15 +304,11 @@ def run_sync(state: ClientState, routine: Routine[_T]) -> _T:
         except StopIteration as stop:
             return cast("_T", stop.value)
         except BaseException:
-            # A second interrupt can land in the hand-over; the routine still closes and
-            # the ledger still empties.
+            # A second interrupt can land in the routine's close; the ledger still empties.
             try:
-                _hand_over(state, answer)
+                routine.close()
             finally:
-                try:
-                    routine.close()
-                finally:
-                    ledger.release_all()
+                ledger.release_all()
             raise
 
 
@@ -344,8 +340,5 @@ async def run_async(state: ClientState, routine: Routine[_T]) -> _T:
         except StopIteration as stop:
             return cast("_T", stop.value)
         except BaseException:
-            try:
-                _hand_over(state, answer)
-            finally:
-                routine.close()
+            routine.close()
             raise

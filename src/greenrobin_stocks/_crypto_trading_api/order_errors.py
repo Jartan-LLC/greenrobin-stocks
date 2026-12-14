@@ -1,6 +1,6 @@
 """The exceptions an official-API crypto order raises, and the mapping of failures after it is sent.
 
-Once an order's POST has gone out, the caller can't always tell whether Robinhood placed
+Once an order's POST is sent or tried, the caller can't always tell whether Robinhood placed
 it, so every failure from then on carries the client order id the POST sent. Each kind the
 request path raises, and the ``UnexpectedResponseError`` a 2xx answer that isn't a readable
 order raises, is raised as its subclass here: catchable as that kind, as on any request, and
@@ -55,20 +55,20 @@ class CryptoApiPairUnusableError(GreenrobinStocksError):
 
 
 class CryptoApiOrderSentError(GreenrobinStocksError):
-    """An official-API crypto order's POST went out, then the call failed.
+    """An official-API crypto order's POST was sent or tried, then the call failed.
 
     Robinhood may have placed the order, and the library never sends it again: before placing it
     again, look for ``client_order_id`` among the orders ``get_all_crypto_api_orders(symbol=...)``
-    returns for the order's pair. That holds after a 401 (``CryptoApiOrderKeysRefusedError``) or
-    another 4xx refusal (``CryptoApiOrderRefusedError``) too. The library takes those as the order
-    not placed, but a live run has seen only one such answer, a 400 ``validation_error`` to an
-    order reusing a ``client_order_id`` on 2026-12-08, and has checked neither a 401 nor that every
-    other 4xx means the order wasn't placed (the Limitations page lists both). An intermediary's
-    4xx after the order reached Robinhood isn't ruled out either. A 408 or 409 isn't taken
-    that way: like a 5xx, it may answer an order Robinhood took, as for each POST whose failure
-    carries the library's note that Robinhood may have acted. The exception raised is always a
-    subclass that is also the library's kind for that failure, so ``except RequestTimeoutError``
-    catches a timeout as on any request.
+    returns for the order's pair. Only a connection that failed before the POST went out
+    (refused, or a connect or pool timeout) rules the order out, and it raises this too. Look
+    after a 401 (``CryptoApiOrderKeysRefusedError``) or another 4xx refusal
+    (``CryptoApiOrderRefusedError``) as well. The library takes those as the order not placed,
+    but that is not yet checked live for a 401 or for every other 4xx; the Limitations page says
+    what was seen. An intermediary's 4xx after the order reached Robinhood isn't ruled out
+    either. A 408 or 409 isn't taken that way: like a 5xx, it may answer an order Robinhood
+    took, as for each POST whose failure carries the library's note that Robinhood may have
+    acted. The exception raised is always a subclass that is also the library's kind for that
+    failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
 
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a
     timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or

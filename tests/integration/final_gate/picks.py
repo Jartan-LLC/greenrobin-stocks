@@ -6,8 +6,8 @@ states: the equity and XSP options by :func:`far_call` (through :func:`pick_call
 spread's sold leg by :func:`spread_leg` (through :func:`pick_leg`), and the SPX spreads' legs by
 :func:`off_tick_pair` and :func:`schedule_pair` (through :func:`pick_spx_legs`). The calls and
 the SPX pairs are held to a cost cap, :data:`COST_CAP`, or :data:`SCHEDULE_COST_CAP` for the
-spread at $3.05. An option with no market data yet is never picked, and a spread whose bought leg
-has none has no sold leg.
+spread at $3.05, whose legs the off-tick spread shares. An option with no market data yet is
+never picked, and a spread whose bought leg has none has no sold leg.
 
 Whether the thresholds have been checked against a real chain is in the final-gate run sheet. A
 role no contract meets is picked as none, with the reason, and the run skips the steps that need
@@ -39,6 +39,7 @@ from tests.integration.final_gate.safeguards import (
 )
 from tests.integration.final_gate.spread_prices import (
     NO_TICK,
+    OFF_TICK_HELD_PRICE,
     SCHEDULE_HELD_PRICE,
     SpreadTicks,
     adverse_spread_quote,
@@ -69,8 +70,13 @@ COST_CAP: Final = Decimal(100)
 SCHEDULE_COST_CAP: Final = SCHEDULE_HELD_PRICE * OPTION_MULTIPLIER
 """The most, in dollars, the SPX spread at ``SCHEDULE_PRICE`` may cost: the price it may be
 re-priced to, ``SCHEDULE_HELD_PRICE``, times ``OPTION_MULTIPLIER``. A leg with a larger
-multiplier makes the spread cost more and refuses it. The one pick, and the one order, allowed
-above :data:`COST_CAP`."""
+multiplier makes the spread cost more and refuses it. The one pick, and one of the two orders,
+allowed above :data:`COST_CAP`."""
+
+OFF_TICK_COST_CAP: Final = OFF_TICK_HELD_PRICE * OPTION_MULTIPLIER
+"""The most, in dollars, the SPX spread at ``OFF_TICK_PRICE`` may cost at its send: the price it
+may be re-priced to, ``OFF_TICK_HELD_PRICE``, times ``OPTION_MULTIPLIER``. It sends on the legs
+:func:`schedule_pair` picks; the other order allowed above :data:`COST_CAP`."""
 
 OUT_OF_THE_MONEY_DELTA: Final = Decimal("0.5")
 """A call is out of the money when its delta is below this."""
@@ -244,7 +250,7 @@ def spread_leg(found: Iterable[QuotedOption], bought: QuotedOption) -> QuotedOpt
 def off_tick_pair(
     found: Iterable[QuotedOption], multileg: OptionTickSchedule | None
 ) -> tuple[QuotedOption, QuotedOption] | None:
-    """Choose the legs of the spreads that ask whether Robinhood holds a net price to a tick.
+    """Choose the legs of the on-tick control, a spread priced on every tick.
 
     Args:
         found: Calls of one chain and expiration, with their market data.
@@ -308,7 +314,10 @@ def schedule_price(
 def schedule_pair(
     found: Iterable[QuotedOption], multileg: OptionTickSchedule | None
 ) -> tuple[QuotedOption, QuotedOption] | None:
-    """Choose the legs of the spread that asks which tick schedule a net price is held to.
+    """Choose the legs of the spreads at $3.05 and off the tick, on SPX at $3.00 and above.
+
+    The off-tick spread's price, ``OFF_TICK_PRICE``, needs what this pick checks for $3.05: the
+    same ticks at $3.00 and above, and the same re-price, to $3.10.
 
     Args:
         found: Calls of one chain and expiration, with their market data.
@@ -397,8 +406,8 @@ class SpxLegs(NamedTuple):
     """The SPX spreads' legs, as :func:`pick_spx_legs` picks them.
 
     Attributes:
-        pair: The bought and sold legs of the on-tick control and the off-tick spread.
-        schedule: The bought and sold legs of the spread at $3.05.
+        pair: The bought and sold legs of the on-tick control.
+        schedule: The bought and sold legs of the spreads off the tick and at $3.05.
         multileg: The chain's ``min_ticks_multileg`` when its calls were read, which each send
             checks its price against again; else no value.
     """
@@ -423,9 +432,9 @@ def pick_spx_legs(
 
     Args:
         client: The gate's client.
-        pair_roles: The roles of the legs the on-tick control and the off-tick spread share,
+        pair_roles: The roles of the on-tick control's legs, bought then sold.
+        schedule_roles: The roles of the legs the spreads off the tick and at $3.05 share,
             bought then sold.
-        schedule_roles: The $3.05 legs' roles, bought then sold.
         today: Today's date.
 
     Returns:

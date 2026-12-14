@@ -35,7 +35,7 @@ from greenrobin_stocks._request.errors import uncancelled_text
 _O = TypeVar("_O")
 
 _STOPPED = "Cancel-all stopped during a cancel, which may have been accepted."
-# A-138: the history read builds closed orders too, so one it can't read fails the read the
+# The history read builds closed orders too, so one it can't read fails the read the
 # note points to, while running cancel-all again still works.
 _HISTORY_CAVEAT = (
     "That read raises UnreadableFieldError if any order in the account's history can't be read,"
@@ -72,7 +72,7 @@ class OpenOrders(Generic[_O]):
             area has no accounts.
         listed: Every number of the account listing read; ``()`` without accounts.
         unnamed: How many open orders can't be named.
-        unnamed_records: Their records, where the area keeps them; else ``None``.
+        unnamed_records: Their records, each once, where the area keeps them; else ``None``.
     """
 
     by_id: Mapping[str, _O]
@@ -95,8 +95,8 @@ def sort_open_orders(  # noqa: PLR0913 -- each area passes its own builder, nami
 
     Paging over a history that changes during the read may list an order twice: a named order
     is kept once, since a second cancel would be refused and report a cancelled order as
-    failed. With ``keep_records``, an unnamed record is kept once too, judged by its JSON with
-    sorted keys, so membership is a key lookup, not a list scan.
+    failed, and an unnamed record is kept once, judged by its JSON with sorted keys, so it is
+    counted once. Membership is a key lookup, not a list scan.
 
     Args:
         items: The open orders only, each with the accounts its request named.
@@ -104,7 +104,7 @@ def sort_open_orders(  # noqa: PLR0913 -- each area passes its own builder, nami
         order_id: The id an order is cancelled by, or ``None`` when it has none it can use.
         account: The account an order names, when the area checks accounts.
         listed: Every number of the account listing read.
-        keep_records: Keep the unnamed records, each once; else count every unnamed item.
+        keep_records: Keep the unnamed records, for the failure's ``body``.
 
     Returns:
         The sorted open orders.
@@ -112,7 +112,6 @@ def sort_open_orders(  # noqa: PLR0913 -- each area passes its own builder, nami
     by_id: dict[str, _O] = {}
     owners: list[OrderOwner] = []
     records: dict[str, JSONValue] = {}
-    unnamed = 0
     for sent, item in items:
         try:
             order: _O | None = build(item)
@@ -125,15 +124,13 @@ def sort_open_orders(  # noqa: PLR0913 -- each area passes its own builder, nami
             name = order_id(order)
         if order is not None and name is not None:
             by_id.setdefault(name, order)
-        elif keep_records:
-            records.setdefault(json.dumps(item, sort_keys=True, separators=(",", ":")), item)
         else:
-            unnamed += 1
+            records.setdefault(json.dumps(item, sort_keys=True, separators=(",", ":")), item)
     return OpenOrders(
         by_id=by_id,
         owners=tuple(owners),
         listed=tuple(listed),
-        unnamed=len(records) if keep_records else unnamed,
+        unnamed=len(records),
         unnamed_records=tuple(records.values()) if keep_records else None,
     )
 
@@ -255,7 +252,7 @@ class CancelAllProgress:
         )
 
     def interrupt_note(self) -> str | None:
-        """Return the stop note while the loop runs; ``None`` before the first send or after the last."""
+        """Return the stop note from the first send until the loop ends, else ``None``."""
         if self._attempted == 0 or self._finished:
             return None
         return self.note()

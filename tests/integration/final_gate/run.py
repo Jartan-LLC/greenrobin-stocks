@@ -5,8 +5,9 @@ input and the output stream, and a clock) and returns the exit code, so the offl
 drive it on the harness client through the real gate. It reads the gate account and its day
 trades first, then picks the instrument of each role the owner didn't name (``picks.py``),
 builds the stock, option, spread, crypto, official API and product sections and asks each chosen
-order step's planner, or each product row's, for its planned figures, then shows one confirmation screen (``confirmation.py``): any answer but the
-approval word stops the run with nothing sent. The planners make reads only, which the gate lets
+order step's planner, or each product row's, for its planned figures, then shows one
+confirmation screen (``confirmation.py``): any answer but the approval word stops the run with
+nothing sent. The planners make reads only, which the gate lets
 out before any approval. Then it runs each step of the table in order, the read-only checks and
 the steps of the sections its selection chose (``selection.py``), each by its section's runner:
 ``refresh_check.RefreshSection``, ``stock_section.StockSection``,
@@ -18,11 +19,12 @@ The order machinery the run and every section share, the gate's window, the read
 cancel and the lists the run ends with, is ``orders.OrderDesk``.
 The steps that ask Robinhood whether it takes a form (a price with trailing zeros, the
 quantity ``"1.0"``) take its refusal (``refusals.refuses_the_request``) as their answer: the
-step line and the reason line record it, and the run goes on. The debit spreads (XSP's, then SPX's
-on-tick control and SPX's off-tick spread on the same legs, then SPX's spread at $3.05 on legs of
-its own, the one order allowed to cost more than ``COST_CAP``, up to ``SCHEDULE_COST_CAP``) are the
-spread section's (``spread_section.py``), each by its rule in ``spreads.SPREAD_RULES``; the run
-gives it the approval, the cancel and the stops. A rejected, failed or cancelled spread is a line,
+step line and the reason line record it, and the run goes on. The debit spreads (SPX's on-tick
+control, then SPX's off-tick spread, then XSP's, then SPX's spread at $3.05 on the off-tick
+spread's legs; those two the orders allowed to cost more than ``COST_CAP``, up to
+``OFF_TICK_COST_CAP`` and ``SCHEDULE_COST_CAP``) are the spread section's
+(``spread_section.py``), each by its rule in ``spreads.SPREAD_RULES``; the run gives it the
+approval, the cancel and the stops. A rejected, failed or cancelled spread is a line,
 not a stop, as is a refusal of its POST (``refusals.is_refusal``), and a line that doesn't answer
 the step's question (``spreads.answers``, or ``spreads.refusal_answers`` for a refused POST) leaves
 it open (:attr:`Ran.UNANSWERED`).

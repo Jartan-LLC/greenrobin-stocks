@@ -4,11 +4,6 @@ It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 the slot names ``SyncMethods``, ``AsyncMethods``, ``__all__``, ``construct`` and ``CLIENT_DOC``
 by the contract ``greenrobin_stocks._core.seam`` states. Its ``construct`` also takes the
 client's session settings, each by keyword.
-
-Other slots that keep a private file of their own write it with ``write_private``, from
-``greenrobin_stocks._core``, so every such file follows one rule:
-``0600`` after every write, a directory the library creates ``0700``, an existing directory's
-mode kept.
 """
 
 import os
@@ -48,12 +43,13 @@ checked when the client is built: a setting of the wrong type raises ``TypeError
 ``session_path`` is a ``str`` or an ``os.PathLike`` giving a ``str``. ``None`` or ``""``, the
 default, means ``~/.tokens``, read from the home directory when the client is built; where
 there is no home directory, building the client raises ``RuntimeError``, so pass
-``session_path``, even with ``store_session=False``. A relative ``session_path`` is resolved against the working directory once, when the client is
-built, so a later change of directory moves nothing; ``~`` is not expanded. Keep the
-directory writable by you only: a session file found there that another user owns is used,
-with only a WARNING, so another user who can write there could plant one holding their own
-tokens. ``session_name``, a ``str``, is added to the file's name to keep several sessions
-apart, such as one for each account; ``""`` by default. One holding ``/`` or ``..`` raises
+``session_path``, even with ``store_session=False``. A relative ``session_path`` is resolved
+against the working directory once, when the client is built, so a later change of directory
+moves nothing; ``~`` is not expanded. Keep the directory writable by you only: a session file
+found there that another user owns is used, with only a WARNING, so another user who can write
+there could plant one holding their own tokens. ``session_name``, a ``str``, is added to the
+file's name to keep several sessions apart, such as one for each account; ``""`` by default.
+One holding ``/``, ``..`` or the system's path separator (``\\`` on Windows) raises
 ``ValueError``, since it would name a file elsewhere.
 
 ``store_session``, a ``bool``, says whether a login stores its session: with ``True``, the
@@ -401,7 +397,7 @@ class AsyncMethods(AsyncCore):
 
 
 def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> None:
-    """Set up this slot's part of a new client; its constructor calls this once.
+    r"""Set up this slot's part of a new client; its constructor calls this once.
 
     ``CLIENT_DOC`` states the settings: each one's type, default and the values it refuses.
 
@@ -413,7 +409,8 @@ def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> N
     Raises:
         TypeError: A setting has a type it doesn't accept; the message names it.
         ValueError: A setting is outside the range ``CLIENT_DOC`` states, or ``session_name``
-            holds ``/`` or ``..``; the message names it.
+            holds ``/``, ``..`` or the system's path separator (``\`` on Windows); the
+            message names it.
         RuntimeError: ``session_path`` names no directory and there is no home directory.
     """
     state.register(SessionState(settings=resolve_settings(settings)))

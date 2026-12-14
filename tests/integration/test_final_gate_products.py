@@ -86,7 +86,6 @@ SETTLED = Decimal("95.00")
 decides a cost below the cap."""
 FAR_PRICE = Decimal("18.50")
 """Half the bid, 18.73, floored to the quote's tick."""
-"""The test product's multiplier: its far price, 18.50, costs $92.50, under the $100 cap."""
 TEST_PACKAGE = "final_gate_test_products"
 
 

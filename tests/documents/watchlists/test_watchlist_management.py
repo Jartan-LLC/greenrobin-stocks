@@ -608,7 +608,8 @@ def test_each_docstring_names_the_exceptions_it_raises(cls: type, name: str):
     assert names == RAISES[name]
 
 
-# The Raises entries that say nothing is sent, which the safety rule pins.
+# The Raises entries for a refusal before any request, which sends nothing (R-6 in
+# ``docs/api-convention.md``): each entry says so.
 INPUT_REFUSALS = {
     exception: ["nothing is sent."]
     for exception in ("TypeError", "ValueError", "LoginRequiredError")

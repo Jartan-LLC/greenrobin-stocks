@@ -6,7 +6,6 @@ module, so it shows the check flags what it looks for.
 """
 
 import importlib
-import importlib.util
 import types
 
 import pytest
@@ -127,14 +126,7 @@ def test_each_job_module_takes_the_vocabulary_names_it_uses_from_the_vocabulary(
     assert all(getattr(job, name) is getattr(order_vocabulary, name) for name in shared)
 
 
-def test_the_old_order_calls_module_is_gone():
-    # Spelled in two parts, so `git grep -w` for the old module's name finds no importer here.
-    old = f"{API}.order" + "_calls"
-
-    assert importlib.util.find_spec(old) is None
-
-
-# I-CRYPTOAPIBASE and the M-6 kept paths: the names other scopes import stay at their paths.
+# Names other subpackages import from these modules stay at their paths.
 KEPT = [
     ("errors", "CryptoApiKeysMissingError"),
     ("errors", "CryptoApiKeysRefusedError"),

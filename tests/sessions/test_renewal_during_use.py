@@ -47,6 +47,7 @@ from tests.sessions.support import (
     PLANTED_REFRESH_TOKEN,
     TOKEN_URL,
     USERNAME,
+    requests_sent,
     token_answer,
 )
 
@@ -78,10 +79,6 @@ def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]
 @pytest.fixture(autouse=True)
 def _no_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     support.refuse_prompts(monkeypatch)
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 def authorizations(http: HttpMock, url: str = SAMPLE_URL) -> list[str | None]:

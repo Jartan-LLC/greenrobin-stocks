@@ -41,6 +41,7 @@ from greenrobin_stocks._accounts._selection.operations import (
     resolve_account as resolve_account,
 )
 from greenrobin_stocks._accounts._selection.rules import (
+    API as API,
     AccountsAsked as AccountsAsked,
     account_number_of as account_number_of,
     account_of_read as account_of_read,
@@ -51,7 +52,6 @@ from greenrobin_stocks._accounts._selection.rules import (
     check_account_number as check_account_number,
     checked_account_numbers as checked_account_numbers,
     default_entry as default_entry,
-    entry_field as entry_field,
     entry_number as entry_number,
     listed_entries as listed_entries,
     not_an_account_url as not_an_account_url,

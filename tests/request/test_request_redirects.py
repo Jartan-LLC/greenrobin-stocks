@@ -52,18 +52,22 @@ def document(url: str = START):
     return make
 
 
-# A same-host redirect is followed and judged by the final answer: a 302 goes on as a GET
-# with no body, a 307 keeps the method and its body
+# A same-host redirect is followed and judged by the final answer: a 302, or a 301 to a
+# POST, goes on as a GET with no body; a 307, or a 301 to a PATCH or DELETE, keeps the method
+# and its body
 
 
 # (method, status, method of the request to the target, its body)
 REDIRECTS: list[tuple[Method, int, str, JSONValue]] = [
     ("GET", 302, "GET", None),
     ("GET", 307, "GET", None),
+    ("POST", 301, "GET", None),
     ("POST", 302, "GET", None),
     ("POST", 307, "POST", PAYLOAD),
+    ("PATCH", 301, "PATCH", PAYLOAD),
     ("PATCH", 302, "GET", None),
     ("PATCH", 307, "PATCH", PAYLOAD),
+    ("DELETE", 301, "DELETE", PAYLOAD),
     ("DELETE", 302, "GET", None),
     ("DELETE", 307, "DELETE", PAYLOAD),
 ]
@@ -179,8 +183,8 @@ def test_a_document_redirected_to_another_host_returns_its_bytes_without_authori
     assert "Authorization" not in http.calls[1].request.headers
 
 
-# A 307 or 308 that would carry a POST, PATCH or DELETE body off Robinhood is refused, and
-# nothing is sent to the URL it names
+# A redirect that keeps a POST, PATCH or DELETE, and so its body, is refused off Robinhood,
+# and nothing is sent to the URL it names
 
 FOREIGN = f"{OTHER_HOST}/collect/"
 # The same host over http, which the host rule rejects as it rejects another host.
@@ -189,11 +193,23 @@ OUTCOME = "the synthetic order may have been placed: read it back before trying 
 NOTE = "The synthetic order may have been placed: read it back before trying again."
 
 
+# (method, status): every redirect httpx2 sends on with the method, and so the body, kept.
+# It turns a POST answered 301 into a GET, but not a PATCH or a DELETE.
+METHOD_KEEPING: list[tuple[Method, int]] = [
+    ("POST", 307),
+    ("POST", 308),
+    ("PATCH", 301),
+    ("PATCH", 307),
+    ("PATCH", 308),
+    ("DELETE", 301),
+    ("DELETE", 307),
+    ("DELETE", 308),
+]
+
 # (method, status, the URL the redirect names)
 OFF_ROBINHOOD: list[tuple[Method, int, str]] = [
     (method, status, target)
-    for method in ("POST", "PATCH", "DELETE")
-    for status in (307, 308)
+    for method, status in METHOD_KEEPING
     for target in (FOREIGN, DOWNGRADED)
 ]
 
@@ -248,8 +264,8 @@ def test_a_refused_body_redirect_of_a_post_noting_outcome_carries_the_note(
     assert [sent(call)[:2] for call in http.calls] == [("POST", START)]
 
 
-@pytest.mark.parametrize("status", [302, 303])
-def test_a_post_turned_into_a_get_by_a_302_or_303_still_goes_to_another_host(
+@pytest.mark.parametrize("status", [301, 302, 303])
+def test_a_post_turned_into_a_get_by_a_301_302_or_303_still_goes_to_another_host(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock, status: int
 ):
     http.post(START, status=status, headers={"Location": FOREIGN})

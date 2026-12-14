@@ -19,8 +19,9 @@ such as "the lookup": the exception comes from that routine or step, for the rea
 own ``Raises:`` entry gives.
 
 Other slots import the option operations, and the contract check and search core the
-option orders build on, from this package, which re-imports them from ``_lookups``.
-``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since this module
+option orders build on, from this package, which re-imports them from ``_lookups``. Beside
+the index checks it also offers ``INDEX_SYMBOLS``, the index symbols they accept, though no
+other slot imports it. ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since this module
 imports those two, and their importing this module would be a cycle.
 """
 

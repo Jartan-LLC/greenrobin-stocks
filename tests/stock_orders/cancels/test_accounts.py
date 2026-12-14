@@ -50,7 +50,7 @@ UNLISTED = "900000009"
 
 
 def read_query(numbers: tuple[str, ...], *, bounded: bool) -> dict[str, str]:
-    """The orders read's query for ``numbers``: with the open-order bound, or none for cancel-all."""
+    """The orders read's query for ``numbers``: with the open-order bound, or none (cancel-all)."""
     query = {"account_numbers": ",".join(numbers)}
     return {**query, "updated_at[gte]": BOUND} if bounded else query
 

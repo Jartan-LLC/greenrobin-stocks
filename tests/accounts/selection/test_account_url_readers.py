@@ -1,8 +1,8 @@
 """A reader of an account URL other than dividends treats a percent-encoded segment as no account.
 
-``account_url_number`` reads the segment as sent, so a document whose ``account`` is
-``.../accounts/12%33/`` names no account, where it was read as account ``123`` before. The
-documents read raises what its Raises give for an ``account`` that isn't an account URL. Each
+``account_url_number`` reads the segment as sent, without percent-decoding, so a document whose
+``account`` is ``.../accounts/12%33/`` names no account, not account ``123``. The documents read
+raises what its Raises give for an ``account`` that isn't an account URL. Each
 case runs on ``Client`` and ``AsyncClient``; the payloads are made up here.
 """
 
@@ -11,23 +11,19 @@ import pytest
 from greenrobin_stocks import Client, UnexpectedResponseError
 from tests.accounts.selection.support import (
     ACCOUNTS,
+    API,
     DEFAULT,
     LISTING_QUERY,
     entries,
     page,
 )
 from tests.conftest import HttpMock
+from tests.support import encoded_last
 
 pytestmark = pytest.mark.unit
 
-API = "https://api.robinhood.com"
 DOCUMENTS_URL = f"{API}/documents/"
 DOCUMENT_ID = "d0c00000-0000-4000-8000-0000000000a6"
-
-
-def encoded_last(number: str) -> str:
-    """``number`` with its last character percent-encoded: the same number once decoded."""
-    return f"{number[:-1]}%{ord(number[-1]):02X}"
 
 
 @pytest.mark.parametrize(

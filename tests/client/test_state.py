@@ -182,27 +182,6 @@ def test_a_state_starts_on_the_system_clock_and_set_clock_replaces_only_its_own(
     assert isinstance(second.clock, SystemClock)
 
 
-def test_the_set_logged_in_method_changes_only_its_own_state(state: ClientState):
-    other = new_sync_state(None)
-
-    state.set_logged_in(True)
-
-    assert state.logged_in
-    assert not other.logged_in
-    state.set_logged_in(False)
-    assert not state.logged_in
-
-
-def test_the_set_clock_method_replaces_only_its_own_clock(state: ClientState):
-    other = new_sync_state(None)
-    fake = FakeClock()
-
-    state.set_clock(fake)
-
-    assert state.clock is fake
-    assert isinstance(other.clock, SystemClock)
-
-
 def test_the_system_clock_reads_the_wall_clock_and_treats_a_negative_wait_as_zero():
     clock = SystemClock()
     before = time.time()

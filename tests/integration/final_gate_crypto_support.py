@@ -20,7 +20,7 @@ from tests.integration.final_gate_offline import (
 )
 
 CRYPTO_ONLY = selecting({GateSection.CRYPTO}, "--only")
-
+"""The selection ``--only crypto`` gives."""
 
 APPROVE = f"{APPROVAL_WORD}\n"
 
@@ -62,6 +62,10 @@ def start(
 
 
 FULL_RUN_APPROVALS = 9 + 4 + 1 + 2 + 2 + 2 + 1 + 3
+"""The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
+account check, the deposit's and the withdrawal's refusal checks and their default-account rows,
+the internal transfer's two and the single-leg XSP orders; the spreads skip on the cash
+account."""
 
 
 def full_run(

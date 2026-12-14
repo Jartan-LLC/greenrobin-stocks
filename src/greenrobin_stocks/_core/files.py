@@ -138,8 +138,9 @@ def read_private(path: Path, *, quiet: bool = False) -> bytes:
     """Read the file at ``path`` whole, logging one WARNING when it isn't private to the user.
 
     Where the platform has POSIX modes, a file group or others can read, or one the effective
-    user doesn't own, logs a WARNING naming the file, which applies and ``chmod 600``, and is
-    still read. The mode and owner are those of the descriptor the content is read from.
+    user doesn't own, logs a WARNING naming the file and advising the user to own it and run
+    ``chmod 600`` on it; the file's mode and owner are left as they are, and it is still read.
+    The mode and owner are those of the descriptor the content is read from.
 
     Args:
         path: The file to read.

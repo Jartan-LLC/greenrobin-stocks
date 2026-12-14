@@ -1,9 +1,9 @@
 """Price and quantity increments for stock orders, in exact arithmetic.
 
 A caller's price or quantity is never rounded here: ``_orders.increments.places``,
-:func:`on_band` and :func:`on_tick` only tell whether it is on an increment Robinhood accepts. Values the library
-computes itself (the market-buy collar, a trailing stop's prices, the quote fields, a
-by-dollar quantity) are put on an increment by :func:`shape_price` and
+:func:`on_band` and :func:`on_tick` only tell whether it is on an increment Robinhood accepts.
+Values the library computes itself (the market-buy collar, a trailing stop's prices, the quote
+fields, a by-dollar quantity) are put on an increment by :func:`shape_price` and
 :func:`dollar_quantity`, in the direction each order states.
 
 A price below $1 takes at most :data:`BELOW_ONE_PLACES` decimal places, a price from $1 up at
@@ -16,8 +16,8 @@ Places are counted on the value, so ``0.38000`` has 2.
 Every step runs in a decimal context of its own from ``_orders.increments``, sized from its
 operands so that products, sums and remainders are exact, and trapping ``Inexact``: the
 caller's precision, rounding, traps and flags are neither read nor changed, and a step that
-couldn't be exact raises instead of rounding. The only rounding is the choice of a neighbouring multiple in
-:func:`shape_price` and :func:`dollar_quantity`, made by an exact remainder.
+couldn't be exact raises instead of rounding. The only rounding is the choice of a neighbouring
+multiple in :func:`shape_price` and :func:`dollar_quantity`, made by an exact remainder.
 
 Each argument is a finite ``Decimal``: order code passes values its checks returned.
 

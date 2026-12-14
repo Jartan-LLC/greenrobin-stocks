@@ -91,8 +91,6 @@ pytestmark = pytest.mark.unit
 REFUSED_FIELD = "account_id"
 """The field a planted refusal's reason is under."""
 
-"""The selection ``--only crypto`` gives."""
-
 API = "https://api.robinhood.com"
 NUMMUS = "https://nummus.robinhood.com"
 ORDERS_URL = f"{API}/orders/"
@@ -644,10 +642,6 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert code == FAILED_EXIT
 
 
-"""The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
-account check, the deposit's and the withdrawal's refusal checks and their default-account rows,
-the internal transfer's two and the single-leg XSP orders; the spreads skip on the cash
-account."""
 NOT_LEVEL_3 = "skipped, gate account not margin at option_level_3 (cash, option_level_2)"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}

@@ -4,7 +4,9 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import _crypto
-from greenrobin_stocks._crypto import orders, placement, reads
+from greenrobin_stocks._crypto import orders, reads
+
+pytestmark = pytest.mark.unit
 
 ROOT_NAMES = {
     "ORDERS_URL": orders.ORDERS_URL,
@@ -23,7 +25,3 @@ def test_a_root_name_is_neither_exported_by_the_slot_nor_bound_on_the_package(na
     assert name not in _crypto.__all__
     assert name not in greenrobin_stocks.__all__
     assert not hasattr(greenrobin_stocks, name)
-
-
-def test_placement_still_binds_the_orders_url_it_takes_from_the_order_home():
-    assert placement.ORDERS_URL is orders.ORDERS_URL

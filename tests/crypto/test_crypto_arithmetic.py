@@ -317,7 +317,7 @@ def test_negative_value_or_amount_refused(function: str, name: str, text: str) -
         _call(function, name, Decimal(text))
 
 
-def test_imports_stdlib_only() -> None:
+def test_imports_stdlib_and_shared_increments_only() -> None:
     tree = ast.parse(inspect.getsource(arithmetic))
     imported: list[str] = []
     for node in ast.walk(tree):

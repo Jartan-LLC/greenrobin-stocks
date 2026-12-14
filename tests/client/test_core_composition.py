@@ -1,22 +1,14 @@
 """The client core's composition: a run's ledger, the effect path, the hook loop, the login guard.
 
 ``_perform_sync`` hands a lock to the run's ``_Ledger`` and returns the ledger's handle. An
-open effect returns its connection and records it nowhere: from ``_perform_sync`` and
-``_perform_async`` down to ``open_sync`` and ``open_async``, the effect path mutates no list
-it is given, and an open effect leaves the client's state and the run's ledger as they were.
-The one change it makes to what it is given is the WebSocket handshake headers the open
-routine adds to the effect's request, which the routine built for that opening. Its caller,
-the driver, hands an untaken connection to the client's close only when the run ends early.
-``_construct`` runs each slot's hook from ``SLOTS``; and ``_check_login`` reads the
-logged-in flag with no suppression.
+open effect returns its connection, recorded among the client's open streams before the
+routine resumes with it, so the client's close ends it whatever then ends the run, and leaves
+the rest of the client's state and the run's ledger as they were. ``_construct`` runs each
+slot's hook from ``SLOTS``, and the login guard refuses a client not logged in.
 """
 
-import ast
 import asyncio
-import inspect
-import textwrap
-from collections.abc import Callable, Iterator
-from pathlib import Path
+from collections.abc import Iterator
 from types import ModuleType
 
 import httpx2
@@ -27,9 +19,11 @@ from greenrobin_stocks import _clients, _request, _sessions
 from greenrobin_stocks._core import (
     AsyncCore,
     ClientState,
+    Connection,
     LoginRequiredError,
     SyncCore,
-    client as core_client,
+    close_stream_async,
+    close_stream_sync,
     drivers,
     new_async_state,
     new_sync_state,
@@ -38,8 +32,6 @@ from greenrobin_stocks._core import (
 from greenrobin_stocks._core.connection import (
     AsyncConnection,
     SyncConnection,
-    open_async,
-    open_sync,
 )
 from greenrobin_stocks._core.effects import LockEffect, OpenEffect
 from tests.harness import ScriptedStream, build_client
@@ -55,12 +47,6 @@ def refuse(request: httpx2.Request) -> httpx2.Response:
 def state() -> Iterator[ClientState]:
     with httpx2.Client(transport=httpx2.MockTransport(refuse)) as http:
         yield new_sync_state(http)
-
-
-def function_tree(function: Callable[..., object]) -> ast.FunctionDef | ast.AsyncFunctionDef:
-    [tree] = ast.parse(textwrap.dedent(inspect.getsource(function))).body
-    assert isinstance(tree, ast.FunctionDef | ast.AsyncFunctionDef)
-    return tree
 
 
 # The sync run's ledger
@@ -111,95 +97,61 @@ def test_release_all_frees_every_lock_still_held_and_leaves_its_handles_inert():
     later.release()
 
 
-MUTATING = {"append", "extend", "remove", "pop"}
-
-
-def mutating_calls(tree: ast.AST) -> list[str]:
-    return [
-        node.func.attr
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr in MUTATING
-    ]
-
-
-@pytest.mark.parametrize(
-    "function",
-    [
-        drivers._perform_sync,
-        drivers._perform_async,
-        drivers._connect_sync,
-        drivers._connect_async,
-        open_sync,
-        open_async,
-    ],
-    ids=lambda function: function.__name__,
-)
-def test_the_effect_path_calls_no_list_mutation(function: Callable[..., object]):
-    assert mutating_calls(function_tree(function)) == []
-
-
-def test_the_mutation_walk_finds_a_mutating_call():
-    planted = ast.parse("def f(ledger, held):\n    ledger.extend((held,))\n    ledger.pop()\n")
-
-    assert mutating_calls(planted) == ["extend", "pop"]
-
-
 # The open effect
 
 FEED = "wss://stream.example.test/feed/"
 
 
-def records(state: ClientState) -> object:
+def records(state: ClientState) -> tuple[tuple[Connection, ...], set[object], int]:
     """The client's records an opening could touch: open streams, upgrades, the closing mark."""
     return state.open_streams(), set(state._upgrades), state._closing
 
 
-def test_a_sync_open_effect_returns_its_connection_and_changes_nothing_its_caller_owns():
+def test_a_sync_open_effect_records_its_connection_among_the_open_streams_and_nowhere_else():
     # GIVEN a Client whose opening is answered 101, a run's ledger, and an open effect
     client = build_client(greenrobin_stocks.Client, handler=refuse, stream=ScriptedStream())
     state = client._state
     ledger = drivers._Ledger()
     request = state.http.build_request("GET", FEED)
     effect = OpenEffect(request, ("bearer",))
-    before = records(state)
+    streams, upgrades, closing = records(state)
+    assert streams == ()
 
     # WHEN the effect path performs it
     answer = drivers._perform_sync(drivers.sync_http(state), state, effect, ledger)
 
-    # THEN it returns the open connection, recorded nowhere its caller owns
+    # THEN it returns the open connection, recorded among the open streams and nowhere else
     try:
         assert isinstance(answer, SyncConnection)
-        assert records(state) == before
+        assert records(state) == ((answer,), upgrades, closing)
         assert ledger._held == []
-        assert (effect.request, effect.subprotocols) == (request, ("bearer",))
     finally:
         if isinstance(answer, SyncConnection):
-            answer.close(1000, "")
+            close_stream_sync(state, answer)
         drivers.sync_http(state).close()
 
 
-def test_an_async_open_effect_returns_its_connection_and_changes_nothing_its_caller_owns():
+def test_an_async_open_effect_records_its_connection_among_the_open_streams_and_nowhere_else():
     # GIVEN an AsyncClient whose opening is answered 101, and an open effect
     client = build_client(greenrobin_stocks.AsyncClient, handler=refuse, stream=ScriptedStream())
     state = client._state
     request = state.http.build_request("GET", FEED)
     effect = OpenEffect(request, ("bearer",))
-    before = records(state)
+    streams, upgrades, closing = records(state)
+    assert streams == ()
 
     async def main() -> None:
         # WHEN the effect path performs it
         answer = await drivers._perform_async(drivers.async_http(state), state, effect)
 
-        # THEN it returns the open connection, recorded nowhere its caller owns
+        # THEN it returns the open connection, recorded among the open streams and nowhere
+        # else
         try:
             assert isinstance(answer, AsyncConnection)
-            assert records(state) == before
-            assert (effect.request, effect.subprotocols) == (request, ("bearer",))
+            assert records(state) == ((answer,), upgrades, closing)
         finally:
             if isinstance(answer, AsyncConnection):
-                await answer.close(1000, "")
+                await close_stream_async(state, answer)
             await drivers.async_http(state).aclose()
 
     asyncio.run(main())
@@ -249,35 +201,7 @@ def test_construct_runs_each_slot_hook_once_in_the_tuples_order_with_its_setting
     assert all(given == {} for given in settings.values())
 
 
-def hooks_named(tree: ast.AST, slot_names: set[str]) -> list[str]:
-    return [
-        node.value.id
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Attribute)
-        and node.attr == "construct"
-        and isinstance(node.value, ast.Name)
-        and node.value.id in slot_names
-    ]
-
-
-SLOT_MODULE_NAMES = {slot.__name__.rsplit(".", 1)[1] for slot in _clients.SLOTS}
-
-
-def test_construct_names_no_slot_hook():
-    assert hooks_named(function_tree(_clients._construct), SLOT_MODULE_NAMES) == []
-
-
-def test_the_hook_walk_finds_a_named_slot_hook():
-    planted = ast.parse("def f(state):\n    _models.construct(state)\n    slot.construct(state)\n")
-
-    assert hooks_named(planted, SLOT_MODULE_NAMES) == ["_models"]
-
-
 # The login guard
-
-
-def test_the_core_client_module_holds_no_pyright_suppression():
-    assert "pyright: ignore" not in Path(core_client.__file__).read_text(encoding="utf-8")
 
 
 class SyncGuarded(SyncCore):

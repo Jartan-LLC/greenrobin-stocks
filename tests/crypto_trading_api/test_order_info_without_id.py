@@ -1,4 +1,4 @@
-"""The official API's order read on both clients refuses a 2xx answer with no order id (A-99)."""
+"""The official API's order read on both clients refuses a 2xx answer with no order id."""
 
 from typing import Any
 
@@ -22,9 +22,8 @@ from tests.crypto_trading_api.orders_support import (
 pytestmark = pytest.mark.unit
 
 ORDER_URL = f"{ORDERS_URL}{ORDER_ID}/"
-# The end of the order URL as the error shows it: its id redacted and no account number. The
-# version segment before it is left out, since how it is redacted isn't this rule's.
-SHOWN_PATH_END = "/crypto/trading/orders/{id}/"
+# The order URL as the error shows it: its id redacted and no account number.
+SHOWN_URL = "https://trading.robinhood.com/api/v2/crypto/trading/orders/{id}/"
 SENT = [ACCOUNT_READ, ("GET", on_account(f"{ORDERS}{ORDER_ID}/"))]
 
 
@@ -49,8 +48,7 @@ def test_an_answer_with_no_order_id_raises_unexpected_response(
     error = raised.value
     assert type(error) is UnexpectedResponseError
     assert (error.method, error.status) == ("GET", 200)
-    assert error.url.startswith("https://trading.robinhood.com/api/")
-    assert error.url.endswith(SHOWN_PATH_END)
+    assert error.url == SHOWN_URL
     assert error.body == answer
     assert str(error).endswith(": the answer has no order id")
     assert methods_sent(http) == SENT

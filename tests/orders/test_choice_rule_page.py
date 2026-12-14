@@ -1,4 +1,4 @@
-"""The convention page states rule A-7, a Review rule: a choice that isn't a ``str`` raises ``TypeError``.
+"""The convention page states Review rule A-7: a choice that isn't a ``str`` raises ``TypeError``.
 
 That A-7 has no ``_RULES`` entry is held by ``tests/test_convention.py``, whose table equals the
 page's Checked rules. The sdist ships no ``docs/``, so the module is skipped there.

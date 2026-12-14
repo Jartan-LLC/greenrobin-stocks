@@ -35,7 +35,14 @@ from tests.integration.final_gate.command import parse_arguments
 from tests.integration.final_gate.confirmation import NO_OPTIONS_LEVEL
 from tests.integration.final_gate.internal_transfer import READ_BACK_SECONDS
 from tests.integration.final_gate.option_section import XSP_INCOMPLETE
-from tests.integration.final_gate.orders import CASH_SHORT, OUTSIDE_SESSION, XSP_HELD_BACK
+from tests.integration.final_gate.orders import (
+    CASH_SHORT,
+    NOT_BACK_LINE,
+    OUTSIDE_SESSION,
+    RELEASE_SECONDS,
+    WAIT_LINE,
+    XSP_HELD_BACK,
+)
 from tests.integration.final_gate.output import (
     DECLINED,
     FILLED,
@@ -55,6 +62,7 @@ from tests.integration.final_gate.picks import (
     DAYS_OUT,
     MIN_BID,
     NO_USABLE_CONTRACT,
+    OFF_TICK_COST_CAP,
     OVER_CAP,
     SCHEDULE_COST_CAP,
 )
@@ -64,6 +72,7 @@ from tests.integration.final_gate.safeguards import (
     TOO_NEAR,
 )
 from tests.integration.final_gate.spread_prices import (
+    OFF_TICK_PRICE,
     SCHEDULE_HELD_PRICE,
 )
 from tests.integration.final_gate.spread_section import CONTROL_NOT_RESTED, OPTION_LEVEL_3
@@ -364,10 +373,9 @@ STEP_OUTCOMES: Final[Mapping[Step, tuple[str, ...]]] = {
     ),
     SPX_OFF_TICK_SPREAD: (
         *_SPREAD,
-        *_COST_CAP,
         *_CONTROL_FIRST,
-        _skip(spread_prices.OFF_TICK_NONE),
-        _skip(spread_prices.OFF_TICK_REFUSED),
+        _skip(spread_prices.OFF_TICK_PRICE_NONE),
+        _skip(OVER_CAP.format(cap=OFF_TICK_COST_CAP)),
     ),
     SPX_SCHEDULE_SPREAD: (
         *_SPREAD,
@@ -543,6 +551,18 @@ def steps_introduction(text: str) -> str:
     return " ".join(" ".join(lines[:first]).split())
 
 
+def general_spans(text: str) -> list[str]:
+    """The Steps introduction's spans a general outcome may be found in.
+
+    A span that opens on a placeholder, such as the line format ``<step>: <outcome>``, holds any
+    fragment that has its literal text, so it would let through a general outcome the
+    introduction never states.
+    """
+    return [
+        span for span in SPAN.findall(steps_introduction(text)) if not re.match(PLACEHOLDER, span)
+    ]
+
+
 def expected_answer(text: str, step: Step) -> str:
     """The step's ``Expected answer:`` passage, its nested lines included, on one line."""
     nested = dict(step_items(text))[step.name]
@@ -640,7 +660,7 @@ def outcome_disagreements(text: str, step: Step) -> list[str]:
     searched = [
         item for passage in (step, *DEFERS_TO.get(step, ())) for item in items(text, passage)
     ]
-    introduced = SPAN.findall(steps_introduction(text))
+    introduced = general_spans(text)
     found = [
         f"{step.name}: no item holds {fragment!r}"
         for fragment in STEP_OUTCOMES[step]
@@ -775,6 +795,13 @@ def test_a_general_outcome_missing_from_the_steps_introduction_is_reported() -> 
     assert outcome_disagreements(text, LIMIT_BUY) == [f"limit buy: no item holds {cash!r}"]
 
 
+def test_the_step_line_format_doesnt_state_a_general_outcome() -> None:
+    # GIVEN a general outcome with a colon, which `<step>: <outcome>` would hold
+    planted = "skipped, planted: reason"
+
+    assert not any(holds(span, planted) for span in general_spans(read_run_sheet()))
+
+
 @pytest.mark.parametrize("path", sorted(set(INLINE_OUTCOMES.values())))
 def test_each_exemption_names_the_tool_function_that_composes_its_words(path: str) -> None:
     assert resolves(path)
@@ -884,6 +911,8 @@ def test_an_exemption_of_an_item_its_fragments_account_for_is_stale(
         f"at most ${COST_CAP} (`COST_CAP`)",
         f"at least {STOP_TICKS} ticks above the ask (`STOP_TICKS`)",
         f"at most ${SCHEDULE_COST_CAP.normalize():f} (`SCHEDULE_COST_CAP`)",
+        f"at most ${OFF_TICK_COST_CAP.normalize():f} (`OFF_TICK_COST_CAP`)",
+        f"{OFF_TICK_PRICE} (`OFF_TICK_PRICE`)",
         f"at least ${2 * SCHEDULE_HELD_PRICE}, twice ${SCHEDULE_HELD_PRICE}",
     ],
 )
@@ -895,17 +924,21 @@ def test_the_run_sheet_gives_the_other_option_orders_cash_as_the_cost_cap() -> N
     text = " ".join(read_run_sheet().split())
 
     (figure,) = re.findall(
-        r"option orders other than the SPX debit spread at \$3\.05 each cost at most \$(\d+)", text
+        r"option orders other than the SPX debit spreads off the tick and at \$3\.05 each cost at "
+        r"most \$(\d+)",
+        text,
     )
 
     assert int(figure) == COST_CAP
 
 
-def test_the_run_sheet_asks_for_a_few_dollars_more_settled_than_the_schedule_cap() -> None:
+def test_the_settled_cash_asked_covers_the_controls_hold_and_a_spreads_cap() -> None:
+    # The off-tick spread's cash check may still see the on-tick control's hold, up to COST_CAP.
     figures = re.findall(r"about \$(\d+) settled", " ".join(read_run_sheet().split()))
+    needed = COST_CAP + max(SCHEDULE_COST_CAP, OFF_TICK_COST_CAP)
 
     assert figures
-    assert all(SCHEDULE_COST_CAP < int(about) <= SCHEDULE_COST_CAP + 10 for about in figures)
+    assert all(needed < int(about) <= needed + 10 for about in figures)
 
 
 @pytest.mark.parametrize(
@@ -915,6 +948,7 @@ def test_the_run_sheet_asks_for_a_few_dollars_more_settled_than_the_schedule_cap
         ("HOLD_SECONDS", HOLD_SECONDS),
         ("INTERNAL_TRANSFERS_A_DAY", INTERNAL_TRANSFERS_A_DAY),
         ("READ_BACK_SECONDS", READ_BACK_SECONDS),
+        ("RELEASE_SECONDS", RELEASE_SECONDS),
     ],
 )
 def test_the_run_sheet_gives_each_wait_and_limit_it_names_as_its_constant_holds_it(
@@ -928,6 +962,11 @@ def test_the_run_sheet_gives_each_wait_and_limit_it_names_as_its_constant_holds_
 
 def test_the_spreads_screen_note_gives_the_hold_as_its_constant_holds_it() -> None:
     assert f"held for {HOLD_SECONDS} seconds after it rests" in read_run_sheet()
+
+
+@pytest.mark.parametrize("line", [WAIT_LINE, NOT_BACK_LINE])
+def test_the_run_sheet_gives_each_held_cash_line_as_the_tool_writes_it(line: str) -> None:
+    assert f"`{line}`" in " ".join(read_run_sheet().split())
 
 
 @pytest.mark.parametrize("term", NAMED_TERMS)

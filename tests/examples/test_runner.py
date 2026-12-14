@@ -135,6 +135,35 @@ def test_a_running_or_non_python_fence_is_not_found(opening: str) -> None:
     assert walk(markdown).unrun == ()
 
 
+@pytest.mark.parametrize("outer", ["````", "~~~~"])
+def test_a_python_fence_inside_a_directive_fence_is_walked(outer: str) -> None:
+    markdown = (
+        f"{FENCE}python first\na = 1\n{FENCE}\n\n"
+        f"{outer}{{note}}\nText.\n\n{FENCE}python inner\nb = 2\n{FENCE}\n\n{FENCE}py\nc = 3\n"
+        f"{FENCE}\n{outer}\n\n{FENCE}python last\nd = 4\n{FENCE}\n"
+    )
+
+    walked = walk(markdown)
+
+    assert walked.blocks == (
+        Runnable(1, "first", "a = 1\n"),
+        Runnable(2, "inner", "b = 2\n"),
+        Runnable(3, "last", "d = 4\n"),
+    )
+    assert walked.unrun == ("py",)
+
+
+@pytest.mark.parametrize("directive", ["code-block", "sourcecode", "code", "code-cell"])
+def test_a_fence_inside_a_literal_directive_is_text(directive: str) -> None:
+    markdown = (
+        f"````{{{directive}}} markdown\n{FENCE}python\nx = 1\n{FENCE}\n:::{{code-block}} py\n````\n"
+    )
+
+    walked = walk(markdown)
+
+    assert (walked.blocks, walked.unrun) == ((), ())
+
+
 def test_a_backtick_line_with_a_backtick_in_its_info_is_not_a_fence() -> None:
     markdown = f"{FENCE}python `inline`\n{FENCE}python\nr = 1\n{FENCE}\n"
 

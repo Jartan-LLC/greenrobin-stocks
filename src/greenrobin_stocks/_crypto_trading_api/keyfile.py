@@ -96,7 +96,8 @@ def load_keys(state: ClientState, *, path: object) -> Routine[None]:
     """Read the key file and make its keys the client's, replacing any it held.
 
     Where the platform has POSIX modes, a file group or others can read, or one the effective
-    user doesn't own, logs a WARNING naming it and ``chmod 600``, and still loads.
+    user doesn't own, logs a WARNING naming the file and advising ``chmod 600``, and still
+    loads; the file's mode is left as it is.
 
     Args:
         state: The client's state.

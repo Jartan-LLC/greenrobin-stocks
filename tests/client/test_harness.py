@@ -379,9 +379,18 @@ def _open(state: ClientState) -> Routine[Connection | tuple[int, Any]]:
     return answer
 
 
+def _unrecorded(
+    state: ClientState, answer: Connection | tuple[int, Any]
+) -> Connection | tuple[int, Any]:
+    """Forget an opened connection on the client's state: these cases close it themselves."""
+    if not isinstance(answer, tuple):
+        state.remove_stream(answer)
+    return answer
+
+
 class _StreamClient(sample_package.Client):
     def open_stream(self) -> Connection | tuple[int, Any]:
-        return self._run(_open(self._state))
+        return _unrecorded(self._state, self._run(_open(self._state)))
 
     def next_message(self, connection: Connection, seconds: float = BOUND) -> Received:
         return self._run(receive_message(connection, seconds))
@@ -395,7 +404,7 @@ class _StreamClient(sample_package.Client):
 
 class _AsyncStreamClient(sample_package.AsyncClient):
     async def open_stream(self) -> Connection | tuple[int, Any]:
-        return await self._run(_open(self._state))
+        return _unrecorded(self._state, await self._run(_open(self._state)))
 
     async def next_message(self, connection: Connection, seconds: float = BOUND) -> Received:
         return await self._run(receive_message(connection, seconds))
@@ -532,6 +541,8 @@ def test_the_builder_answers_an_upgrade_from_its_stream_and_everything_else_from
     try:
         assert run_sync(client._state, routine(client._state)) == KEEPALIVE
     finally:
+        # The routine closed the connection; the client's close forgets it.
+        client.close()
         cast("httpx2.Client", client._state.http).close()
     assert stream.subprotocols == [("bearer", ACCESS)]
 

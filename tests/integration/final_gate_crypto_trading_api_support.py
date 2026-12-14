@@ -45,9 +45,9 @@ ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
 PLACEMENT_URL = OFFICIAL_HOST + PLACEMENT_PATH
 
 OTHER_CLIENT_ORDER_ID = "c0ffee00-0000-4000-8000-0000000000ff"
-
-
+"""A client order id the run never sent, for an answer naming another order."""
 Answer = str | FinalGateRefusal | Exception
+"""How the stand-in answers an order: ``"ok"``, a refusal, or an error its transport raises."""
 
 
 @dataclass

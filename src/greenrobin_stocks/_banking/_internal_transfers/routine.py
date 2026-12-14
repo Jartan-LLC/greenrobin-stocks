@@ -16,7 +16,12 @@ from greenrobin_stocks._accounts import (
     list_account_entries,
     listed_entries,
 )
-from greenrobin_stocks._banking._bank_records import check_amount, refuse_ira
+from greenrobin_stocks._banking._bank_records import (
+    ANOTHER_ACCOUNT_REASON,
+    check_amount,
+    names_another_account,
+    refuse_ira,
+)
 from greenrobin_stocks._banking._internal_transfers.models import InternalTransfer
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
@@ -51,8 +56,6 @@ VALIDATION_DETAIL = (
 )
 ACTION_DETAIL = f"Robinhood asks for an action the library can't take; {NOT_SENT}"
 PRE_CREATE_DETAIL = f"the pre-create answer can't be used; {NOT_SENT}"
-# The reason create's reply naming another account gives; it names no account.
-ANOTHER_ACCOUNT_REASON = "it names an account other than the one asked for"
 
 # The only listing type and transfer-account type a transfer has been seen to complete with.
 INDIVIDUAL = "individual"
@@ -126,7 +129,7 @@ def transfer_between_accounts(
         named: JSONValue = record.raw.get(key)
         if named is None:
             continue
-        if not isinstance(named, dict) or _names_another(named.get("id"), sent):
+        if not isinstance(named, dict) or names_another_account(named.get("id"), sent):
             raise unreadable_reply(
                 answer,
                 url=CREATE_URL,
@@ -135,13 +138,6 @@ def transfer_between_accounts(
                 outcome=OUTCOME,
             )
     return record
-
-
-def _names_another(account_id: JSONValue | None, sent: str) -> bool:
-    # The bank transfers' ``names_another_account`` rule; this sub-package imports no sibling.
-    if account_id is None:
-        return False
-    return not isinstance(account_id, str) or account_id.casefold() != sent.casefold()
 
 
 def check_individual(entries: tuple[JSONValue, ...], name: str) -> None:

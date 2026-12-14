@@ -1,10 +1,10 @@
 """A deposit or withdrawal whose reply names another account raises once the POST is sent.
 
 The transfer sends the default account's number as ``account_id``. A reply naming another
-account, in its ``account_id`` or in the number of its ``account`` URL, raises
-``UnexpectedResponseError``: the transfer may have been made, through an account the caller
-didn't ask for. The message says so and names no account. A reply naming the account asked for,
-in any letter case, or naming none, returns its record as before.
+account, in its ``account_id`` or in the account segment of its ``account`` URL as sent,
+raises ``UnexpectedResponseError``: the transfer may have been made, through an account the
+caller didn't ask for. The message says so and names no account. A reply naming the account
+asked for, in any letter case, or naming none, returns its record as before.
 """
 
 from typing import Any
@@ -21,6 +21,7 @@ from tests.banking.transfers.listing import (
     the_post,
 )
 from tests.banking.transfers.support import (
+    ANOTHER_ACCOUNT,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
@@ -32,12 +33,6 @@ from tests.banking.transfers.support import (
 from tests.conftest import API, HttpMock
 
 pytestmark = pytest.mark.unit
-
-MAY_HAVE_BEEN_MADE = "the transfer may have been made: read the bank transfers before trying again"
-ANOTHER_ACCOUNT = (
-    f"Unexpected answer: POST {TRANSFERS_URL}, status 200: the reply can't be read as a "
-    f"BankTransfer (it names an account other than the one asked for); {MAY_HAVE_BEEN_MADE}"
-)
 
 
 def account_url(number: str) -> str:

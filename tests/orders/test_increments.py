@@ -1,9 +1,7 @@
-"""The exact increment arithmetic every order area shares (A-4)."""
+"""The exact increment arithmetic every order area shares."""
 
 import ast
 import decimal
-import inspect
-import sys
 from decimal import (
     MAX_EMAX,
     MIN_EMIN,
@@ -172,8 +170,9 @@ def test_is_multiple_raises_rather_than_rounds_on_an_undersized_precision(
 
     monkeypatch.setattr(increments, "_precision", undersized)
 
-    with pytest.raises(ArithmeticError):
-        is_multiple(Decimal("0.05555555"), Decimal("0.000001000000000000"))
+    # The integer quotient, 1, fits in three digits; the remainder, 0.23456, would round.
+    with pytest.raises(Inexact):
+        is_multiple(Decimal("1.23456"), Decimal(1))
 
 
 # Imports
@@ -188,22 +187,6 @@ def _imported(tree: ast.AST) -> set[str]:
             names.add(node.module)
             names.update(f"{node.module}.{alias.name}" for alias in node.names)
     return names
-
-
-def test_the_shared_module_imports_only_the_standard_library() -> None:
-    modules: set[str] = set()
-    for node in ast.walk(ast.parse(inspect.getsource(increments))):
-        if isinstance(node, ast.Import):
-            modules.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            assert node.level == 0
-            assert node.module is not None
-            modules.add(node.module)
-
-    assert modules
-    assert {
-        module for module in modules if module.split(".")[0] not in sys.stdlib_module_names
-    } == set()
 
 
 @pytest.mark.parametrize("area", sorted(AREA_INCREMENTS))

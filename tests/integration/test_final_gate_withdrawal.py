@@ -14,7 +14,13 @@ from urllib.parse import parse_qsl
 import httpx2
 import pytest
 
-from greenrobin_stocks import Account, BankTransfer, Client, FullLoginRequiredError
+from greenrobin_stocks import (
+    Account,
+    BankTransfer,
+    Client,
+    FullLoginRequiredError,
+    UnexpectedResponseError,
+)
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.integration.final_gate.bank_link import (
@@ -25,6 +31,8 @@ from tests.integration.final_gate.bank_link import (
     NO_RECORD,
     NO_SINGLE_LINK,
     ROUTING_NOTE,
+    account_outcome,
+    refused_for_another_account,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import RAISED_BEFORE_SENDING, REASON_PREFIX
@@ -36,12 +44,12 @@ from tests.integration.final_gate.withdrawal import (
     CASH_SHORT,
     NOT_FOUND,
     OTHER_ACCOUNT,
-    readback_outcome,
     withdrawable,
 )
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
+    FINAL_GATE_ELSEWHERE_REFUSED,
     FINAL_GATE_GATE_NUMBER,
     FINAL_GATE_REASON,
     FINAL_GATE_TRANSFER_ACCOUNTS,
@@ -66,6 +74,9 @@ OTHER = FINAL_GATE_ACCOUNTS[0]
 NAME = WITHDRAWAL.name
 DECLINE_DEPOSIT_THEN_APPROVE = f"no\n{APPROVAL_WORD}\n"
 DEFAULT_ROW = f"{NAME} (default account)"
+PERCENT_ENCODED_GATE = "".join(f"%{ord(character):02X}" for character in GATE.number)
+"""The gate account's number with every character percent-encoded, which the library reads as
+another account's, since it compares an account URL's segment as sent."""
 ONLY_THE_DEFAULT_ROW = f"no\n{APPROVAL_WORD}\n{APPROVAL_WORD}\n"
 """With a gate account other than the default: decline the deposit's refusal check, so its
 default-account row isn't offered, then approve the withdrawal's refusal check and the default
@@ -207,6 +218,15 @@ def test_a_declined_withdrawal_sends_nothing(
             None,
             id="unreadable",
         ),
+        # Refused for another reason, by a record naming this account: the run goes on
+        pytest.param(
+            {"id": None},
+            "unconfirmed, UnexpectedResponseError, status 200, the reply can't be read as a "
+            "BankTransfer (it has no id); the transfer may have been made: read the bank transfers "
+            f"before trying again; {CHECK_HISTORY}",
+            None,
+            id="no-id",
+        ),
     ],
 )
 def test_a_failed_withdrawal_is_sent_once_and_never_counts_as_run(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
@@ -257,6 +277,11 @@ def test_another_withdrawals_record_isnt_read_as_this_ones(
         pytest.param(
             [record(account_id=None, account=f"{API}/accounts/{OTHER.number}/")], id="account-url"
         ),
+        pytest.param(
+            [record(account_id=None, account=f"{API}/accounts/{PERCENT_ENCODED_GATE}/")],
+            id="gate-account-url-percent-encoded",
+        ),
+        pytest.param([record(account_id=12345)], id="account-id-not-text"),
     ],
 )
 def test_a_withdrawal_read_back_from_another_account_stops_the_run(
@@ -274,6 +299,50 @@ def test_a_withdrawal_read_back_from_another_account_stops_the_run(
 
 
 @pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param({"account_id": OTHER.number}, id="account-id"),
+        pytest.param({"account": f"{API}/accounts/{OTHER.number}/"}, id="account-url"),
+    ],
+)
+def test_a_withdrawal_the_library_refuses_for_naming_another_account_stops_the_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    reply: dict[str, object],
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, withdrawal_reply=reply)
+
+    assert ran.outside[-2:] == [
+        f"{NAME}: {FINAL_GATE_ELSEWHERE_REFUSED}",
+        f"stopped at {NAME}: {OTHER_ACCOUNT}",
+    ]
+    assert ran.outcome(INTERNAL_TRANSFER.name) is None
+    assert len(withdrawals(http)) == 1
+    assert ran.code == FAILED_EXIT
+
+
+@pytest.mark.parametrize(
+    ("reply", "another"),
+    [
+        pytest.param({"account_id": "5qr771113"}, False, id="account-id-in-lower-case"),
+        pytest.param(
+            {"account": f"{API}/accounts/5QR%3771113/"}, True, id="account-url-percent-encoded"
+        ),
+    ],
+)
+def test_a_refused_reply_names_another_account_as_the_library_counts_it(
+    reply: dict[str, object], another: bool
+) -> None:
+    # GIVEN a 2xx reply the library refused, naming the account 5QR771113 in another form
+    error = UnexpectedResponseError(method="POST", url=FINAL_GATE_TRANSFERS, status=200, body=reply)
+
+    # THEN it names another account only where the library's rule says so: letter case
+    # ignored, an account URL's segment compared as sent
+    assert refused_for_another_account(error, "5QR771113") is another
+
+
+@pytest.mark.parametrize(
     ("listed", "outcome"),
     [
         pytest.param(
@@ -282,7 +351,7 @@ def test_a_withdrawal_read_back_from_another_account_stops_the_run(
             id="no-account",
         ),
         pytest.param(
-            [record(account_id=12345, account=f"{API}/positions/1/")],
+            [record(account_id=None, account=f"{API}/positions/1/")],
             f"{ACCOUNT_NOT_SHOWN}; {CHECK_HISTORY}",
             id="unknown-forms",
         ),
@@ -313,19 +382,36 @@ def transfer(**fields: object) -> BankTransfer:
     return build(BankTransfer, record(**fields))
 
 
-def test_readback_outcome_reads_both_forms_and_never_passes_another_account() -> None:
-    gate_url = f"{API}/accounts/{GATE.number}/"
-    other_url = f"{API}/accounts/{OTHER.number}/"
-
-    assert readback_outcome(transfer(), GATE.number) == ACCOUNT_MATCHES
-    assert readback_outcome(transfer(account_id=None), GATE.number) == ACCOUNT_MATCHES
-    assert readback_outcome(transfer(account=None), GATE.number) == ACCOUNT_MATCHES
-    assert readback_outcome(transfer(account=other_url), GATE.number) == ACCOUNT_DIFFERS
-    assert (
-        readback_outcome(transfer(account_id=OTHER.number, account=gate_url), GATE.number)
-        == ACCOUNT_DIFFERS
-    )
-    assert readback_outcome(transfer(account_id="", account=None), GATE.number) == ACCOUNT_NOT_SHOWN
+@pytest.mark.parametrize(
+    ("fields", "words"),
+    [
+        pytest.param({}, ACCOUNT_MATCHES, id="both-forms"),
+        pytest.param({"account_id": None}, ACCOUNT_MATCHES, id="account-url-only"),
+        pytest.param({"account": None}, ACCOUNT_MATCHES, id="account-id-only"),
+        pytest.param({"account_id": GATE.number.lower()}, ACCOUNT_MATCHES, id="lower-case-id"),
+        pytest.param(
+            {"account": f"{API}/accounts/{OTHER.number}/"}, ACCOUNT_DIFFERS, id="other-account-url"
+        ),
+        pytest.param({"account_id": OTHER.number}, ACCOUNT_DIFFERS, id="other-account-id"),
+        pytest.param(
+            {"account_id": None, "account": f"{API}/accounts/{PERCENT_ENCODED_GATE}/"},
+            ACCOUNT_DIFFERS,
+            id="percent-encoded-account-url",
+        ),
+        pytest.param({"account_id": ""}, ACCOUNT_DIFFERS, id="empty-account-id"),
+        pytest.param({"account_id": 12345}, ACCOUNT_DIFFERS, id="account-id-not-text"),
+        pytest.param({"account_id": None, "account": None}, ACCOUNT_NOT_SHOWN, id="neither"),
+        pytest.param(
+            {"account_id": None, "account": f"{API}/positions/1/"},
+            ACCOUNT_NOT_SHOWN,
+            id="url-not-an-accounts",
+        ),
+    ],
+)
+def test_a_records_account_is_worded_by_the_librarys_rule(
+    fields: dict[str, object], words: str
+) -> None:
+    assert account_outcome(transfer(**fields), GATE.number) == words
 
 
 def account(**fields: str | None) -> Account:
@@ -506,6 +592,28 @@ def test_a_default_account_withdrawal_read_back_from_another_account_stops_the_r
         f"{DEFAULT_ROW}: {ACCOUNT_DIFFERS}; {CHECK_HISTORY}",
         f"stopped at {DEFAULT_ROW}: {OTHER_ACCOUNT}",
     ]
+    assert ran.code == FAILED_EXIT
+
+
+def test_a_default_account_withdrawal_recorded_against_another_account_stops_the_run(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        ONLY_THE_DEFAULT_ROW,
+        account_number=OTHER.number,
+        withdrawal_reply={"account_id": OTHER.number},
+    )
+
+    assert ran.outside[-2:] == [
+        f"{DEFAULT_ROW}: {FINAL_GATE_ELSEWHERE_REFUSED}",
+        f"stopped at {DEFAULT_ROW}: {OTHER_ACCOUNT}",
+    ]
+    assert ran.outcome(INTERNAL_TRANSFER.name) is None
+    assert len(withdrawals(http)) == 1
     assert ran.code == FAILED_EXIT
 
 

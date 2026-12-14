@@ -8,8 +8,9 @@ Each ``load`` parses the file afresh, so a case that edits its copy into a synth
 never changes another case's. Every variant keeps the recorded shape and takes synthetic
 values only.
 
-A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
-``tests/fixtures/``, since other packages answer with the same payload.
+``load`` names a file by its path under ``fixtures/`` and reads it through
+``tests.shared_fixtures.read_fixture``, which takes a payload other packages share from its one
+copy in ``tests/fixtures/``.
 """
 
 from pathlib import Path
@@ -170,7 +171,7 @@ def in_account(order: dict[str, Any], number: str | None) -> dict[str, Any]:
 
 
 def listed(*numbers: str) -> list[dict[str, Any]]:
-    """Copied listing entries numbered ``numbers``, in that order, the first marked as the default."""
+    """Copied listing entries numbered ``numbers``, in order, the first marked as the default."""
     default, other, _ = selection.entries()
     return [
         selection.renumbered(default if index == 0 else other, number)
@@ -182,7 +183,7 @@ def listed(*numbers: str) -> list[dict[str, Any]]:
 
 
 def answer_listing(http: HttpMock, *numbers: str) -> None:
-    """Answer the account listing with one entry per number; the recorded account alone by default."""
+    """Answer the account listing with one entry per number, by default the recorded account."""
     entries = listed(*(numbers or (RECORDED_ACCOUNT,)))
     http.get(selection.ACCOUNTS, query=selection.LISTING_QUERY, json=selection.page(*entries))
 

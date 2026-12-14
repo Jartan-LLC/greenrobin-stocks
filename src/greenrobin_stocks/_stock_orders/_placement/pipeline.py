@@ -34,15 +34,6 @@ from greenrobin_stocks._stock_orders._placement.checks import (
 from greenrobin_stocks._stock_orders._placement.increments import usable_tick
 
 
-def new_ref_id() -> str:
-    """Give a new order's ``ref_id``, unique to the order.
-
-    Returns:
-        A random UUID, as text.
-    """
-    return str(uuid.uuid4())
-
-
 def prepare_order(
     state: ClientState,
     spec: OrderSpec,
@@ -59,8 +50,7 @@ def prepare_order(
         account_number: The account to act on, or ``None`` for the default account.
         order_form_version: The ``order_form_version`` the body sends, unless the order is
             a trailing stop.
-        ref_id: The ``ref_id`` the body sends, or ``None`` for a new one from
-            :func:`new_ref_id`.
+        ref_id: The ``ref_id`` the body sends, or ``None`` for a new random UUID.
 
     Returns:
         A new body for each call, which the caller may extend before sending it.
@@ -101,7 +91,7 @@ def prepare_order(
         now=state.clock.now(),
     )
     if ref_id is None:
-        ref_id = new_ref_id()
+        ref_id = str(uuid.uuid4())
     return build_body(spec, reads, ref_id=ref_id, order_form_version=order_form_version)
 
 

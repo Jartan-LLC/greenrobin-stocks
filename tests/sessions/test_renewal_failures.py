@@ -25,7 +25,6 @@ from greenrobin_stocks import (
     RetryLaterError,
 )
 from greenrobin_stocks._request.errors import unsent
-from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS
 from greenrobin_stocks._sessions.state import SessionState
@@ -40,6 +39,8 @@ from tests.sessions.renewal_support import (
     PLANTED,
     SAMPLE_URL,
     GuardedClient,
+    assert_held_off,
+    assert_the_call_renews,
     refresh_answer,
     refresh_posts,
 )
@@ -51,6 +52,7 @@ from tests.sessions.support import (
     PLANTED_REFRESH_TOKEN,
     TOKEN_URL,
     USERNAME,
+    requests_sent,
     token_answer,
 )
 
@@ -82,10 +84,6 @@ def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]
 def _no_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     # Nothing is asked on the terminal.
     support.refuse_prompts(monkeypatch)
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 def assert_no_login_request(http: HttpMock) -> None:
@@ -288,33 +286,6 @@ WAITS = pytest.mark.parametrize(
     ],
     ids=["shorter-retry-after", "longer-retry-after", "no-retry-after"],
 )
-
-
-def assert_held_off(client: GuardedClient, http: HttpMock, left: float) -> None:
-    """A call within the wait: retry later, ``left`` seconds of it, and nothing sent.
-
-    After a 401 too: the refused pair is stale, so the call renews before it is sent.
-    """
-    http.reset()
-    with pytest.raises(RetryLaterError) as excinfo:
-        client.fetch_sample()
-    assert requests_sent(http) == []
-    error = excinfo.value
-    assert (error.method, error.url) == ("POST", redacted_url(TOKEN_URL))
-    assert (error.status, error.body, error.retry_after) == (None, None, left)
-
-
-def assert_the_call_renews(client: GuardedClient, http: HttpMock) -> None:
-    """A call that sends the refresh first, Robinhood accepting it, then goes out with the new token.
-
-    After a 401 too: the refused pair is stale, so the call renews before it is sent.
-    """
-    http.reset()
-    http.post(TOKEN_URL, json=refresh_answer())
-    http.get(SAMPLE_URL, json={"ok": True})
-    assert client.fetch_sample() == {"ok": True}
-    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
-    assert http.calls[-1].request.headers["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"
 
 
 @TRIGGERS

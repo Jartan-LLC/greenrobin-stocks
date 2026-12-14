@@ -1,12 +1,10 @@
 """The final gate's debit spreads, offline: the account rule, the reads, and each line.
 
-The XSP debit spread, then SPX's on-tick control and SPX's spread off every tick, on the same two
-SPX legs, then SPX's spread at $3.05 on two legs of its own, run only on a margin account at
-``option_level_3``. The spread off every tick prices below 3.00, where the library refuses a net
-price off its legs' tick before sending it, so it is skipped with nothing sent. Each other spread
-reads its order until it leaves a waiting state, holds a resting one for ``HOLD_SECONDS``, cancels
-it, and words what it found; the step's class (``Ended.not_run``) says
-whether the line answered its question. Every run takes ``final_gate_setup``'s collaborators and
+SPX's on-tick control, then SPX's spread off every tick at 3.03, then the XSP debit spread, then
+SPX's spread at $3.05, the off-tick spread on the $3.05 spread's two legs, run only on a margin
+account at ``option_level_3``. Each spread reads its order until it leaves a waiting state, holds
+a resting one for ``HOLD_SECONDS``, cancels it, and words what it found; the step's class
+(``Ended.not_run``) says whether the line answered its question. Every run takes ``final_gate_setup``'s collaborators and
 ``final_gate_scenario``'s answers, chooses the option orders alone, and asserts its own steps' lines
 only. State words other than those the live order progression showed (``unconfirmed``,
 ``confirmed``, ``cancelled``) and ``queued`` are synthetic.
@@ -23,21 +21,29 @@ import pytest
 
 from greenrobin_stocks import OptionTickSchedule
 from greenrobin_stocks._models.base import build
+from greenrobin_stocks._option_orders._placement.ticks import SPREAD_TICK_CUTOFF, check_spread_tick
 from tests.conftest import HttpMock
-from tests.integration.final_gate import picks
+from tests.integration.final_gate import picks, spread_prices
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.run import FAILED_EXIT, Ended, run_ended
-from tests.integration.final_gate.safeguards import Quote
+from tests.integration.final_gate.safeguards import NO_QUOTE, TOO_NEAR, Quote
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.spread_prices import (
-    OFF_TICK_NONE,
-    OFF_TICK_REFUSED,
     SpreadTicks,
+    held_price,
     off_tick_step_price,
 )
 from tests.integration.final_gate.spreads import HOLD_SECONDS, STATE_WAIT_SECONDS
-from tests.integration.final_gate.steps import POLL_SECONDS, GateSection
+from tests.integration.final_gate.steps import (
+    INDEX_OPTION_STEPS,
+    POLL_SECONDS,
+    SPX_CONTROL_SPREAD,
+    SPX_OFF_TICK_SPREAD,
+    SPX_SCHEDULE_SPREAD,
+    XSP_DEBIT_SPREAD,
+    GateSection,
+)
 from tests.integration.final_gate_offline import (
     FINAL_GATE_HOLD_READS,
     FINAL_GATE_SPX_CHAIN_ID,
@@ -70,10 +76,11 @@ XSP_SPREAD = "XSP debit spread"
 CONTROL = "SPX debit spread on the tick"
 OFF_TICK = "SPX debit spread off the tick"
 SCHEDULE = "SPX debit spread at $3.05"
-SPREADS = (XSP_SPREAD, CONTROL, OFF_TICK, SCHEDULE)
-SENT_SPREADS = (XSP_SPREAD, CONTROL, SCHEDULE)
-"""The spreads a run sends: the off-tick one prices below 3.00, which the library refuses."""
-OFF_TICK_SKIPPED = f"skipped, {OFF_TICK_REFUSED}"
+SPREADS = (CONTROL, OFF_TICK, XSP_SPREAD, SCHEDULE)
+"""The spreads, in run order; a default run sends each."""
+DEEP_LEGGED = (OFF_TICK, SCHEDULE)
+"""The spreads on the deep legs, each held up to $310."""
+OVER_310 = "skipped, costs more than $310.00"
 NOT_LEVEL_3 = "skipped, gate account not margin at option_level_3 ({}, {})"
 CONTROL_NOT_RESTED = "skipped, the on-tick control didn't rest with its price kept"
 RESTED = "rested (state confirmed), cancel confirmed, price kept: {}"
@@ -179,49 +186,61 @@ def test_below_margin_level_3_no_spread_is_sent_and_each_keeps_the_tag(
     assert ran.code == 0
 
 
-def test_on_margin_level_3_three_spreads_rest_in_order_and_the_off_tick_one_is_skipped(
+def test_on_margin_level_3_the_four_spreads_rest_in_order(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario)
 
-    for name in SENT_SPREADS:
+    for name in SPREADS:
         assert ran.outcome(name) == RESTED.format("yes"), name
         assert not ran.unanswered(name), name
         assert ran.scenario.order_ids[name] in cancelled_ids(http), name
     names = [line.split(": ", 1)[0] for line in ran.outside]
-    assert names.index(XSP_SPREAD) < names.index(CONTROL) < names.index(OFF_TICK)
-    assert names.index(OFF_TICK) < names.index(SCHEDULE)
+    assert [names.index(name) for name in SPREADS] == sorted(names.index(n) for n in SPREADS)
     (control,) = placed(http, CONTROL)
     assert sent_legs(control) == {spx_url(i) for i in FINAL_GATE_SPX_IDS}
     assert control["price"] == "0.05"
-    for name in SENT_SPREADS:
+    for name in SPREADS:
         screen = ran.lines[ran.lines.index(f"step: {name}") :]
         screen = screen[: screen.index(SCREEN_CLOSE)]
         assert "it is held for 30 seconds after it rests, then cancelled" in screen, name
         assert "it is cancelled at once after it rests" not in screen, name
-    assert ran.ended.not_run == (OFF_TICK,)
+    assert ran.ended.not_run == ()
     assert ran.code == 0
 
 
-def test_the_off_tick_spread_below_3_is_skipped_on_the_librarys_refusal_with_nothing_sent(
+def test_the_off_tick_spread_sends_3_03_on_the_3_05_legs_and_answers(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN the scenario's SPX legs, on which the off-tick price is 0.09, off their 0.05 tick
     ran = start(final_gate_setup, final_gate_scenario)
 
-    # THEN the step is skipped before its screen, naming the library's pre-send refusal, and
-    # neither its POST nor any other request of its own is sent; the control and the spread at
-    # $3.05 still post
-    assert ran.outcome(OFF_TICK) == OFF_TICK_SKIPPED
-    assert not ran.screened(OFF_TICK)
-    assert placed(http, OFF_TICK) == []
-    assert ran.unanswered(OFF_TICK)
-    assert len(placed(http, CONTROL)) == len(placed(http, SCHEDULE)) == 1
-    assert ran.outcome(SCHEDULE) == RESTED.format("yes")
+    (sent,) = placed(http, OFF_TICK)
+    assert sent["price"] == "3.03"
+    assert sent_legs(sent) == {spx_url(i) for i in FINAL_GATE_SPX_DEEP_IDS}
+    screen = ran.lines[ran.lines.index(f"step: {OFF_TICK}") :]
+    screen = screen[: screen.index(SCREEN_CLOSE)]
+    # Robinhood may re-price $3.03 to the legs' ten-cent tick: the hold may reach $3.10
+    assert "most it can cost: 310.000000" in screen
+    assert "it is held for 30 seconds after it rests, then cancelled" in screen
+    assert ran.outcome(OFF_TICK) == RESTED.format("yes")
+    assert not ran.unanswered(OFF_TICK)
+    assert ran.scenario.order_ids[OFF_TICK] in cancelled_ids(http)
+
+
+def test_the_single_leg_xsp_orders_run_first_and_an_order_parts_the_two_deep_spreads() -> None:
+    names = [step.name for step in INDEX_OPTION_STEPS]
+    spreads = {XSP_DEBIT_SPREAD, SPX_CONTROL_SPREAD, SPX_OFF_TICK_SPREAD, SPX_SCHEDULE_SPREAD}
+    single_legs = [step.name for step in INDEX_OPTION_STEPS if step not in spreads]
+
+    assert names[: len(single_legs)] == single_legs
+    control = names.index(SPX_CONTROL_SPREAD.name)
+    off_tick = names.index(SPX_OFF_TICK_SPREAD.name)
+    assert control < off_tick
+    assert names.index(SPX_SCHEDULE_SPREAD.name) - off_tick > 1
 
 
 _SPX_LEGS = build(
@@ -232,21 +251,54 @@ _SPX_MULTILEG = build(
 )
 
 
+_PENNY = build(
+    OptionTickSchedule, {"below_tick": "0.01", "above_tick": "0.01", "cutoff_price": "3.00"}
+)
+_NONE_OFF_EVERY_TICK = "3.03 isn't off the multi-leg tick and each leg's tick"
+_SPX_TICKS = SpreadTicks(bought=_SPX_LEGS, sold=_SPX_LEGS, multileg=_SPX_MULTILEG)
+
+
 @pytest.mark.parametrize(
-    ("bid", "expected"),
+    ("bid", "ticks", "expected"),
     [
-        pytest.param("0.18", OFF_TICK_REFUSED, id="below-3-refused-by-the-library"),
-        pytest.param("6.20", Decimal("3.09"), id="at-or-above-3-sent"),
-        pytest.param("0.10", OFF_TICK_NONE, id="no-off-tick-price"),
+        pytest.param("6.20", _SPX_TICKS, Decimal("3.03"), id="at-or-above-3-sent"),
+        pytest.param("6.19", _SPX_TICKS, TOO_NEAR, id="a-cent-short-of-the-re-price"),
+        pytest.param(None, _SPX_TICKS, NO_QUOTE, id="no-bid"),
+        pytest.param(
+            "6.20",
+            SpreadTicks(bought=_PENNY, sold=_PENNY, multileg=_SPX_MULTILEG),
+            _NONE_OFF_EVERY_TICK,
+            id="on-a-legs-tick",
+        ),
+        pytest.param(
+            "6.20",
+            SpreadTicks(bought=_SPX_LEGS, sold=_SPX_LEGS, multileg=_PENNY),
+            _NONE_OFF_EVERY_TICK,
+            id="on-the-multi-leg-tick",
+        ),
+        pytest.param(
+            "6.20",
+            SpreadTicks(bought=_SPX_LEGS, sold=_SPX_LEGS, multileg=None),
+            NO_QUOTE,
+            id="no-tick-at-3-03",
+        ),
     ],
 )
-def test_the_off_tick_steps_price_is_the_off_tick_price_skipped_below_3(
-    bid: str, expected: Decimal | str
+def test_the_off_tick_steps_price_is_3_03_off_every_tick_while_3_10_is_far_enough(
+    bid: str | None, ticks: SpreadTicks, expected: Decimal | str
 ) -> None:
-    quote = Quote(Decimal(bid), Decimal("7.00"))
-    ticks = SpreadTicks(bought=_SPX_LEGS, sold=_SPX_LEGS, multileg=_SPX_MULTILEG)
+    quote = Quote(None if bid is None else Decimal(bid), Decimal("7.00"))
 
     assert off_tick_step_price(quote, ticks) == expected
+
+
+def test_the_off_tick_price_is_sent_by_the_library_held_at_3_10_and_capped_at_310() -> None:
+    price = spread_prices.OFF_TICK_PRICE
+
+    assert price >= SPREAD_TICK_CUTOFF
+    check_spread_tick(price, [_SPX_LEGS, _SPX_LEGS])
+    assert held_price(price, _SPX_TICKS) == spread_prices.OFF_TICK_HELD_PRICE == Decimal("3.10")
+    assert Decimal(310) == picks.OFF_TICK_COST_CAP
 
 
 def test_the_spx_legs_and_the_why_are_on_the_confirmation_screen(
@@ -373,10 +425,10 @@ def test_the_wait_and_the_hold_poll_on_the_fake_clock(
     # A wait poll after each queued state, the answer's and the first read's, then each sent
     # spread's hold
     hold_polls = HOLD_SECONDS // POLL_SECONDS
-    assert ran.setup.clock.waits == [POLL_SECONDS] * (2 + len(SENT_SPREADS) * hold_polls)
+    assert ran.setup.clock.waits == [POLL_SECONDS] * (2 + len(SPREADS) * hold_polls)
 
 
-@pytest.mark.parametrize("name", SENT_SPREADS)
+@pytest.mark.parametrize("name", SPREADS)
 @pytest.mark.parametrize(
     ("word", "line"),
     [
@@ -400,8 +452,8 @@ def test_a_placement_answer_robinhood_ended_is_a_line_with_no_price_word_and_no_
     assert not any(row.startswith(("still open", "stopped at")) for row in ran.outside)
     assert ran.unanswered(name)
     if name == XSP_SPREAD:
-        # The SPX spreads still run after an XSP spread Robinhood ended
-        assert ran.outcome(CONTROL) == RESTED.format("yes")
+        # The spread at $3.05 still runs after an XSP spread Robinhood ended
+        assert ran.outcome(SCHEDULE) == RESTED.format("yes")
     if name == CONTROL:
         assert ran.outcome(OFF_TICK) == ran.outcome(SCHEDULE) == CONTROL_NOT_RESTED
     assert ran.code == 0
@@ -521,9 +573,10 @@ def test_the_xsp_spreads_rest_answers_whatever_its_price_word(
 
 
 @pytest.mark.parametrize(
-    ("word", "filled", "cause", "lists"),
+    ("name", "word", "filled", "cause", "lists"),
     [
         pytest.param(
+            XSP_SPREAD,
             "cancelled",
             "1",
             "partly filled",
@@ -531,18 +584,23 @@ def test_the_xsp_spreads_rest_answers_whatever_its_price_word(
             id="cancelled-filled",
         ),
         pytest.param(
+            XSP_SPREAD,
             "rejected",
             "1",
             "partly filled",
             ["still open", "round trip unfinished"],
             id="rejected-filled",
         ),
-        pytest.param("filled", "1", "filled", ["round trip unfinished"], id="filled"),
+        pytest.param(XSP_SPREAD, "filled", "1", "filled", ["round trip unfinished"], id="filled"),
+        pytest.param(
+            OFF_TICK, "filled", "1", "filled", ["round trip unfinished"], id="off-tick-filled"
+        ),
     ],
 )
 def test_a_filled_quantity_outranks_the_state_word_and_stops_the_run(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
+    name: str,
     word: str,
     filled: str,
     cause: str,
@@ -552,13 +610,13 @@ def test_a_filled_quantity_outranks_the_state_word_and_stops_the_run(  # noqa: P
         ran = start(
             final_gate_setup,
             final_gate_scenario,
-            order_reads={XSP_SPREAD: [CONFIRMED, state(word, processed_quantity=filled)]},
+            order_reads={name: [CONFIRMED, state(word, processed_quantity=filled)]},
         )
     except Exception as error:
         pytest.fail(f"the run crashed on the fill instead of stopping on it: {error!r}")
 
     tail = ran.outside[-1 - len(lists) :]
-    assert tail[0] == f"stopped at {XSP_SPREAD}: {cause}"
+    assert tail[0] == f"stopped at {name}: {cause}"
     assert [line.split(":", 1)[0] for line in tail[1:]] == lists
     assert ran.code == FAILED_EXIT
 
@@ -585,7 +643,7 @@ def test_any_other_failure_of_a_spread_stops_the_run_with_it_listed_open(
     assert ran.code == FAILED_EXIT
 
 
-@pytest.mark.parametrize("name", SENT_SPREADS)
+@pytest.mark.parametrize("name", SPREADS)
 def test_a_4xx_refusal_of_a_spreads_post_is_a_line_with_its_reason_and_no_stop(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -599,8 +657,8 @@ def test_a_4xx_refusal_of_a_spreads_post_is_a_line_with_its_reason_and_no_stop(
     assert ran.unanswered(name)
     assert len(placed(http, name)) == 1
     assert not any(row.startswith(("still open", "stopped at")) for row in ran.outside)
-    later = SENT_SPREADS[SENT_SPREADS.index(name) + 1 :]
-    if name in {XSP_SPREAD, SCHEDULE}:
+    later = SPREADS[SPREADS.index(name) + 1 :]
+    if name != CONTROL:
         assert [ran.outcome(step) for step in later] == [RESTED.format("yes")] * len(later)
     if name == CONTROL:
         assert ran.outcome(OFF_TICK) == ran.outcome(SCHEDULE) == CONTROL_NOT_RESTED
@@ -687,13 +745,49 @@ def test_a_spread_requoted_above_its_cost_cap_at_the_send_is_skipped_and_nothing
         assert ran.outcome(later) == CONTROL_NOT_RESTED
 
 
-def test_the_schedule_spread_whose_leg_multiplier_rises_at_the_send_is_skipped_over_its_cap(
+def test_the_deep_spreads_requoted_to_a_bid_under_6_20_at_the_send_are_too_near_the_market(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN the $3.05 legs picked at a multiplier of 100, then read at its send at 101: $3.10
+    # GIVEN the deep legs picked as the scenario quotes them, then read at each send with the
+    # bought leg's bid at 106.39: the spread bids 6.19, so $3.10 is over half of it
+    scenario = final_gate_scenario()
+    handle = http.handle
+    bought = FINAL_GATE_SPX_DEEP_IDS[0]
+
+    def requoted(request: httpx2.Request) -> httpx2.Response:
+        answer = handle(request)
+        if not request.url.path.endswith("/marketdata/options/"):
+            return answer
+        results = answer.json()["results"]
+        if len(results) != 1 or results[0]["instrument_id"] != bought:
+            return answer
+        return httpx2.Response(200, json={"results": [{**results[0], "bid_price": "106.39"}]})
+
+    monkeypatch.setattr(http, "handle", requoted)
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    arguments = dataclasses.replace(scenario.arguments, selection=OPTION_ORDERS_ONLY)
+
+    ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+
+    ran = Ran(setup, ended.code, ended, scenario)
+    for name in DEEP_LEGGED:
+        assert ran.outcome(name) == "skipped, too near the market", name
+        assert not ran.screened(name), name
+        assert placed(http, name) == [], name
+
+
+@pytest.mark.parametrize("name", DEEP_LEGGED)
+def test_a_deep_spread_whose_leg_multiplier_rises_at_the_send_is_skipped_over_its_cap(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+) -> None:
+    # GIVEN the deep legs picked at a multiplier of 100, then read at the send at 101: $3.10
     # held times 101 is over the $310 cap
     scenario = final_gate_scenario()
     handle = http.handle
@@ -712,9 +806,9 @@ def test_the_schedule_spread_whose_leg_multiplier_rises_at_the_send_is_skipped_o
     ended = run_ended(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
 
     ran = Ran(setup, ended.code, ended, scenario)
-    assert ran.outcome(SCHEDULE) == "skipped, costs more than $310.00"
-    assert not ran.screened(SCHEDULE)
-    assert placed(http, SCHEDULE) == []
+    assert ran.outcome(name) == OVER_310
+    assert not ran.screened(name)
+    assert placed(http, name) == []
 
 
 def test_the_spx_steps_need_no_xsp_pick(
@@ -760,8 +854,8 @@ def test_a_schedule_spread_declined_after_a_qualifying_control_keeps_the_tag(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
     # GIVEN every screen approved but the spread at $3.05's, which the equity option, the XSP
-    # orders, the XSP spread and the control come before; the off-tick spread shows none
-    screens = 8
+    # orders, the control, the off-tick spread and the XSP spread come before
+    screens = 9
     ran = start(
         final_gate_setup,
         final_gate_scenario,
@@ -897,6 +991,7 @@ def test_the_schedule_spread_sends_three_oh_five_on_its_own_deep_legs_and_answer
     assert ran.scenario.order_ids[SCHEDULE] in cancelled_ids(http)
 
 
+@pytest.mark.parametrize("name", DEEP_LEGGED)
 @pytest.mark.parametrize(
     ("cash", "sent"),
     [
@@ -904,12 +999,13 @@ def test_the_schedule_spread_sends_three_oh_five_on_its_own_deep_legs_and_answer
         pytest.param("309.99", False, id="a-cent-short"),
     ],
 )
-def test_the_schedule_spread_needs_settled_cash_for_its_whole_debit(
+def test_a_deep_spread_needs_settled_cash_for_its_whole_debit(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
     cash: str,
     sent: bool,
+    name: str,
 ) -> None:
     ran = start(
         final_gate_setup,
@@ -919,12 +1015,12 @@ def test_the_schedule_spread_needs_settled_cash_for_its_whole_debit(
 
     assert ran.outcome(CONTROL) == RESTED.format("yes")
     if sent:
-        assert ran.outcome(SCHEDULE) == RESTED.format("yes")
+        assert ran.outcome(name) == RESTED.format("yes")
     else:
-        assert ran.outcome(SCHEDULE) == "skipped, settled cash short"
-        assert ran.unanswered(SCHEDULE)
-        assert not ran.screened(SCHEDULE)
-    assert len(placed(http, SCHEDULE)) == int(sent)
+        assert ran.outcome(name) == "skipped, settled cash short"
+        assert ran.unanswered(name)
+        assert not ran.screened(name)
+    assert len(placed(http, name)) == int(sent)
 
 
 def test_a_control_not_rested_leaves_the_schedule_spread_unsent(
@@ -941,26 +1037,29 @@ def test_a_control_not_rested_leaves_the_schedule_spread_unsent(
     assert placed(http, SCHEDULE) == []
 
 
+@pytest.mark.parametrize("name", DEEP_LEGGED)
 @pytest.mark.parametrize(
     ("answer", "kept"),
     [
-        pytest.param({}, "yes", id="taken-on-the-multi-leg-tick"),
+        pytest.param({}, "yes", id="taken-as-sent"),
         pytest.param({"price": "3.10"}, "no", id="repriced-onto-the-legs-tick"),
         pytest.param({"price": None}, "unknown", id="no-price-shown"),
     ],
 )
-def test_the_schedule_spreads_rest_answers_when_its_price_word_is_read(
+def test_a_deep_spreads_rest_answers_when_its_price_word_is_read(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     answer: dict[str, object],
     kept: str,
+    name: str,
 ) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, answers={SCHEDULE: {**CONFIRMED, **answer}})
+    ran = start(final_gate_setup, final_gate_scenario, answers={name: {**CONFIRMED, **answer}})
 
-    assert ran.outcome(SCHEDULE) == RESTED.format(kept)
-    assert ran.unanswered(SCHEDULE) is (kept == "unknown")
+    assert ran.outcome(name) == RESTED.format(kept)
+    assert ran.unanswered(name) is (kept == "unknown")
 
 
+@pytest.mark.parametrize("name", DEEP_LEGGED)
 @pytest.mark.parametrize(
     ("detail", "answered"),
     [
@@ -970,18 +1069,19 @@ def test_the_schedule_spreads_rest_answers_when_its_price_word_is_read(
         pytest.param("Price does not satisfy the tick size.", False, id="the-tick-reworded"),
     ],
 )
-def test_the_schedule_spreads_post_refusal_answers_only_when_its_reason_names_the_min_tick(
+def test_a_deep_spreads_post_refusal_answers_only_when_its_reason_names_the_min_tick(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     detail: str,
     answered: bool,
+    name: str,
 ) -> None:
     refused = FinalGateRefusal(400, {"detail": detail})
-    ran = start(final_gate_setup, final_gate_scenario, answers={SCHEDULE: refused})
+    ran = start(final_gate_setup, final_gate_scenario, answers={name: refused})
 
-    assert ran.outcome(SCHEDULE) == REFUSED
-    assert ran.after_step(SCHEDULE) == f"reason: detail: {detail}"
-    assert ran.unanswered(SCHEDULE) is not answered
+    assert ran.outcome(name) == REFUSED
+    assert ran.after_step(name) == f"reason: detail: {detail}"
+    assert ran.unanswered(name) is not answered
     assert ran.code == 0
 
 
@@ -995,10 +1095,12 @@ def test_deep_legs_over_the_schedule_cost_cap_pick_no_schedule_pair(
     over = {key: {"trade_value_multiplier": "101.0000"} for key in FINAL_GATE_SPX_DEEP_IDS}
     ran = start(final_gate_setup, final_gate_scenario, options=over)
 
-    assert ran.outcome(SCHEDULE) == (
+    no_pair = (
         "skipped, no usable contract: no pair of the expiration prices a spread at $3.05 on "
         "the multi-leg tick and off each leg's tick at most $310.00, also with each leg's "
         "quote moved against it by its bid-ask width, at least a cent"
     )
-    assert placed(http, SCHEDULE) == []
+    for name in DEEP_LEGGED:
+        assert ran.outcome(name) == no_pair, name
+        assert placed(http, name) == [], name
     assert ran.outcome(CONTROL) == RESTED.format("yes")

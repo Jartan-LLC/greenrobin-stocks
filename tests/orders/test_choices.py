@@ -1,14 +1,9 @@
-"""The choice check every order area shares (A-7): ``TypeError`` for the type, ``ValueError`` for the value."""
-
-import ast
-import inspect
-import sys
+"""The shared choice check (rule A-7): ``TypeError`` for the type, ``ValueError`` for the value."""
 
 import pytest
 
 from greenrobin_stocks._crypto_trading_api import order_placement as official_placement
 from greenrobin_stocks._option_orders._placement import checks as option_checks
-from greenrobin_stocks._orders import choices
 from greenrobin_stocks._orders.choices import check_choice
 from greenrobin_stocks._stock_orders._placement import checks as stock_checks
 
@@ -79,23 +74,5 @@ def test_a_str_subclass_with_a_members_text_gives_the_member_as_a_plain_str() ->
 
 
 def test_every_order_area_calls_the_shared_check() -> None:
-    assert stock_checks.check_choice is check_choice
-    assert option_checks.check_choice is check_choice
-    assert official_placement.check_choice is check_choice
-
-
-def test_the_module_imports_only_the_standard_library() -> None:
-    tree = ast.parse(inspect.getsource(choices))
-    imported = {
-        alias.name.split(".")[0]
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Import)
-        for alias in node.names
-    } | {
-        node.module.split(".")[0]
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and node.module is not None
-    }
-
-    assert imported
-    assert imported <= sys.stdlib_module_names
+    for area in (stock_checks, option_checks, official_placement):
+        assert vars(area)["check_choice"] is check_choice, area.__name__

@@ -22,7 +22,7 @@ from tests.sessions.renewal_support import (
     GuardedClient,
     refresh_answer,
 )
-from tests.sessions.support import PLANTED_ACCESS_TOKEN, TOKEN_URL
+from tests.sessions.support import PLANTED_ACCESS_TOKEN, TOKEN_URL, requests_sent
 
 pytestmark = pytest.mark.unit
 
@@ -73,10 +73,6 @@ def log_in_from_file(
     assert client.get_login_state().kind is LoginKind.STORED_SESSION
     assert harness_run.client._state.headers()["Authorization"] == PLANTED_AUTHORIZATION
     http.reset()
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 def authorizations(http: HttpMock) -> list[str | None]:

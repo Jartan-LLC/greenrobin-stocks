@@ -4,7 +4,8 @@ The lookup vocabulary (markers, the unknown-symbol exception, the symbol input r
 ``InstrumentRef``, and the batched read with its matching value. This layer sits below
 ``_lookups``, ``_company`` and ``_markets`` and imports none of them, nor the slot root, so
 each can import it without reaching into a sibling's package. It exports nothing from the
-package: ``_lookups`` re-exports these names, and its ``__all__`` lists the exported ones.
+package itself: ``_lookups`` re-exports the ones its ``__all__`` lists, and other code
+imports the rest from here or from the slot root.
 """
 
 from greenrobin_stocks._market_data._shared.assembly import (

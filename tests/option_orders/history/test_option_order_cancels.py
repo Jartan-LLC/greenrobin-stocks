@@ -34,6 +34,7 @@ from tests.option_orders.history.fixtures import (
     PAGE_2_URL,
     REFUSAL,
     REFUSED_IDS,
+    STOPPED_NOTE,
     UNREADABLE,
     account_query,
     all_orders,
@@ -422,17 +423,6 @@ def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: 
 
 class UnmappedError(Exception):
     """An exception the request path doesn't turn into a ``RequestFailedError``."""
-
-
-STOPPED_NOTE = (
-    "Cancel-all stopped during a cancel, which may have been accepted."
-    " Cancelled: {}. Failed: {}. Not attempted: {}."
-    " Run cancel_all_option_orders again with the same account_number to cancel the rest,"
-    " or read get_all_option_orders with the same account_number for the orders that still"
-    " have a cancel_url."
-    " That read raises UnreadableFieldError if any order in the account's history can't be"
-    " read, and running cancel_all_option_orders again still works then."
-)
 
 
 def test_an_error_that_isnt_a_request_failure_stops_the_run_at_once(client: Client, http: HttpMock):

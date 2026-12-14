@@ -1,9 +1,9 @@
 """The sync driver's named lock, freed whenever an interrupt or a failure ends the run early.
 
-A ``KeyboardInterrupt`` (Ctrl-C) lands at a bytecode boundary. Two tests raise one from a
-trace at each boundary where the named lock is held and no ``finally`` of the routine holds
-it yet: right after the driver acquires it, and right after the routine receives its handle.
-Each keeps a strong reference to the lock, so a lock left held fails an assertion here
+A ``KeyboardInterrupt`` (Ctrl-C) lands at a bytecode boundary. The trace tests raise one at
+each boundary where the named lock is held and no ``finally`` of the routine holds it yet:
+right after the driver acquires it, and right after the routine receives its handle. Each
+keeps a strong reference to the lock, so a lock left held fails an assertion here
 rather than hanging the next call.
 """
 
@@ -19,6 +19,7 @@ import pytest
 from greenrobin_stocks._core import (
     ClientState,
     Routine,
+    blocking,
     drivers,
     effects,
     lock,
@@ -127,6 +128,29 @@ def test_a_routine_failing_before_its_try_leaves_the_named_lock_free(state: Clie
         raise ValueError("failed before its try")
 
     with pytest.raises(ValueError, match="failed before its try"):
+        run_sync(state, routine())
+
+    assert not named.locked()
+
+
+def test_a_second_interrupt_as_the_driver_closes_the_routine_leaves_the_named_lock_free(
+    state: ClientState,
+):
+    name = "lock-interrupts-second"
+    named = drivers._thread_lock(name)
+
+    def interrupt() -> None:
+        raise KeyboardInterrupt("first")
+
+    def routine() -> Routine[None]:
+        # Released by nothing in the routine: only the driver's ledger frees it.
+        yield from lock(name)
+        try:
+            yield from blocking(interrupt)
+        finally:
+            raise KeyboardInterrupt("second")
+
+    with pytest.raises(KeyboardInterrupt, match="second"):
         run_sync(state, routine())
 
     assert not named.locked()

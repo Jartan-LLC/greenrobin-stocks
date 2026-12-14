@@ -1,9 +1,10 @@
 """Payloads, registrations and checks for the crypto tests.
 
-The payloads are copies of the committed fixtures under ``tests/crypto/fixtures/``, and
-synthetic ones in their shape, with made-up ids and values: no fixture holds a crypto
-account or a position, nor a BTC or DOGE pair. The URLs are written out here, apart from
-the library's own, so a test pins the URL a read sends to.
+The payloads are copies of the committed fixtures, which ``read_fixture`` reads from
+``tests/crypto/fixtures/`` or, for a path ``tests/shared_fixtures.py`` lists, from
+``tests/fixtures/``, and synthetic ones in their shape, with made-up ids and values: no
+fixture holds a crypto account or a position, nor a BTC or DOGE pair. The URLs are written
+out here, apart from the library's own, so a test pins the URL a read sends to.
 """
 
 import copy

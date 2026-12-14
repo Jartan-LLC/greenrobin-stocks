@@ -106,7 +106,8 @@ RAISES = {
     },
 }
 
-# The Raises entries of a symbol edit that say nothing is sent, which the safety rule pins.
+# The Raises entries of a symbol edit for a refusal before any request, which sends nothing
+# (R-6 in ``docs/api-convention.md``): each entry says so.
 EDIT_SENTENCES: dict[str, list[str]] = {
     "TypeError": ["nothing is sent."],
     "ValueError": ["nothing is sent."],

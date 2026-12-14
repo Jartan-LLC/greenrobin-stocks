@@ -53,6 +53,7 @@ VOCABULARY = (
     "OPTION_CHAINS",
     "option_instrument_url",
     "option_for_id",
+    "OptionFilters",
 )
 
 

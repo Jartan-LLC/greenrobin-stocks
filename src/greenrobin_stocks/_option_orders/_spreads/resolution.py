@@ -63,15 +63,3 @@ def check_distinct_options(
         if key in seen:
             raise repeated_option(seen[key], leg.index)
         seen[key] = leg.index
-
-
-def found_option_urls(options: Sequence[FoundOption]) -> list[str]:
-    """Read each found option's ``url``, the leg's ``option`` in the order body.
-
-    Args:
-        options: The option found for each leg, in leg order.
-
-    Returns:
-        Each option's ``url``, in leg order.
-    """
-    return [option.url for option in options]

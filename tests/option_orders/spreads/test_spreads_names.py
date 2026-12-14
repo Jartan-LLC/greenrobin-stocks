@@ -14,20 +14,26 @@ from tests.option_orders.spreads.support import METHOD_NAMES
 
 pytestmark = pytest.mark.unit
 
-# The names the spread code defines, private to the option orders.
+# Every public name the spread code defines or binds at its root, private to the option orders.
 NAMES = (
+    "SyncMethods",
+    "AsyncMethods",
+    "CLIENT_DOC",
     "LEG_KEYS",
     "RENAMED_LEG_KEYS",
     "CONTRACT_KEYS",
+    "LegTarget",
+    "UncheckedLegTarget",
     "SpreadLeg",
     "SpreadSpec",
     "spread_order",
     "read_legs",
     "check_leg",
     "check_distinct_targets",
+    "option_key",
+    "repeated_option",
     "resolve_spread_legs",
     "check_distinct_options",
-    "found_option_urls",
     "check_leg_underlyings",
     "place_spread",
 )

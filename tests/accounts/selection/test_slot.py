@@ -168,8 +168,8 @@ def test_a_method_two_sub_packages_define_fails_the_import_naming_it_and_both_ow
 
     assert_failed_naming(
         result,
-        "'get_all_accounts'",
-        "greenrobin_stocks._accounts._selection.methods.SyncMethods",
+        "greenrobin_stocks._accounts.SyncMethods: 'get_all_accounts' is defined by both "
+        "greenrobin_stocks._accounts._selection.methods.SyncMethods and "
         "greenrobin_stocks._accounts._records.user_profiles.SyncMethods",
     )
 

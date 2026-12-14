@@ -77,8 +77,8 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -165,8 +165,8 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -256,8 +256,8 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -348,8 +348,8 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -424,8 +424,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type; nothing is sent.
             ValueError: An opening order's option isn't tradable or ``account_number`` isn't one of
-                the listed accounts, refused after the reads with no order sent, or another
-                argument's value is refused before any request, such as ``"gtc"``; nothing is sent.
+                the listed accounts, refused after the reads, or another argument's value is
+                refused before any request, such as ``"gtc"``; no order is sent.
             OptionNotFoundError: No option matches the contract, or the one that does isn't active,
                 whether the order opens or closes; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
@@ -433,8 +433,8 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -507,8 +507,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type; nothing is sent.
             ValueError: An opening order's option isn't tradable or ``account_number`` isn't one of
-                the listed accounts, refused after the reads with no order sent, or another
-                argument's value is refused before any request, such as ``"gtc"``; nothing is sent.
+                the listed accounts, refused after the reads, or another argument's value is
+                refused before any request, such as ``"gtc"``; no order is sent.
             OptionNotFoundError: No option matches the contract, or the one that does isn't active,
                 whether the order opens or closes; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
@@ -516,8 +516,8 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -907,8 +907,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type; nothing is sent.
             ValueError: An opening order's option isn't tradable or ``account_number`` isn't one of
-                the listed accounts, refused after the reads with no order sent, or another
-                argument's value is refused before any request, such as ``"gtc"``; nothing is sent.
+                the listed accounts, refused after the reads, or another argument's value is
+                refused before any request, such as ``"gtc"``; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -981,8 +981,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type; nothing is sent.
             ValueError: An opening order's option isn't tradable or ``account_number`` isn't one of
-                the listed accounts, refused after the reads with no order sent, or another
-                argument's value is refused before any request, such as ``"gtc"``; nothing is sent.
+                the listed accounts, refused after the reads, or another argument's value is
+                refused before any request, such as ``"gtc"``; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -1079,8 +1079,8 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1167,8 +1167,8 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1258,8 +1258,8 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1350,8 +1350,8 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1426,8 +1426,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type; nothing is sent.
             ValueError: An opening order's option isn't tradable or ``account_number`` isn't one of
-                the listed accounts, refused after the reads with no order sent, or another
-                argument's value is refused before any request, such as ``"gtc"``; nothing is sent.
+                the listed accounts, refused after the reads, or another argument's value is
+                refused before any request, such as ``"gtc"``; no order is sent.
             OptionNotFoundError: No option matches the contract, or the one that does isn't active,
                 whether the order opens or closes; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
@@ -1435,8 +1435,8 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1509,8 +1509,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type; nothing is sent.
             ValueError: An opening order's option isn't tradable or ``account_number`` isn't one of
-                the listed accounts, refused after the reads with no order sent, or another
-                argument's value is refused before any request, such as ``"gtc"``; nothing is sent.
+                the listed accounts, refused after the reads, or another argument's value is
+                refused before any request, such as ``"gtc"``; no order is sent.
             OptionNotFoundError: No option matches the contract, or the one that does isn't active,
                 whether the order opens or closes; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
@@ -1518,8 +1518,8 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, there is no default account to use; no
                 order is sent.
-            IncompleteResponseError: The option's record has no URL, or, with ``position_effect``
-                ``"open"``, no ``tradability``; no order is sent.
+            IncompleteResponseError: The option's record has no ``id`` or ``url``, or, with
+                ``position_effect`` ``"open"``, no ``tradability``; no order is sent.
             RequestFailedError: A request failed. A failure of the POST after it was sent, such as a
                 5xx, a read or write timeout or a dropped connection, carries the note "The order
                 may have been placed, so read the open orders and the recent order history before
@@ -1909,8 +1909,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type; nothing is sent.
             ValueError: An opening order's option isn't tradable or ``account_number`` isn't one of
-                the listed accounts, refused after the reads with no order sent, or another
-                argument's value is refused before any request, such as ``"gtc"``; nothing is sent.
+                the listed accounts, refused after the reads, or another argument's value is
+                refused before any request, such as ``"gtc"``; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.
@@ -1983,8 +1983,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: An argument has the wrong type; nothing is sent.
             ValueError: An opening order's option isn't tradable or ``account_number`` isn't one of
-                the listed accounts, refused after the reads with no order sent, or another
-                argument's value is refused before any request, such as ``"gtc"``; nothing is sent.
+                the listed accounts, refused after the reads, or another argument's value is
+                refused before any request, such as ``"gtc"``; no order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             InactiveOptionError: ``position_effect`` is ``"open"`` and the option's ``state`` isn't
                 ``"active"``; no order is sent.

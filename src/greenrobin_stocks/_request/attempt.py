@@ -10,9 +10,9 @@ upgrade gives it a step that opens a WebSocket, whose answer is a connection or 
 is signed. ``attempt`` ends at the final response; judging it is the caller's.
 
 An unsigned request's redirects are followed here, hop by hop, whatever the httpx2 client's
-own setting, so each hop is checked before it is sent: a 307 or 308 that would carry a POST,
-PATCH or DELETE body to a URL ``is_robinhood_url`` rejects is the final response, and nothing
-is sent to that URL.
+own setting, so each hop is checked before it is sent: a hop that would carry a POST, PATCH
+or DELETE, with its body, to a URL ``is_robinhood_url`` rejects is the final response, and
+nothing is sent to that URL.
 
 With ``signed=`` (a ``SignedMode``) a request is sent in the signed mode, which ``signing.py``
 states.
@@ -64,9 +64,9 @@ RETRYING = "Retrying %s %s after status %d: waiting %g s before send %d"
 # ``max_redirects``, so both kinds of client give up alike.
 MAX_HOPS = 20
 
-# The answers that send a request on with its method and body, and the methods whose body
-# such a hop may carry only to a Robinhood URL.
-_BODY_KEEPING_STATUSES = frozenset({307, 308})
+# The methods a redirect hop may carry only to a Robinhood URL. The hop's method is enough:
+# httpx2 keeps the body exactly when it keeps the method, which it does on a 307 or 308 and on
+# a 301 to anything but a POST.
 _BODY_METHODS = frozenset({"POST", "PATCH", "DELETE"})
 
 UNAUTHORIZED = 401
@@ -177,13 +177,14 @@ def send_following(
     """Send ``request``, then follow each redirect here, checking every hop before it is sent.
 
     Each send goes with redirects off, so httpx2 returns a redirect with ``next_request`` set:
-    the hop, carrying httpx2's own method change, body and ``Authorization`` handling. A 307
-    or 308 whose hop would carry a POST, PATCH or DELETE body to a URL ``is_robinhood_url``
-    rejects is returned as the response and its hop isn't sent, so the judge refuses it as
-    any redirect left unfollowed. Any other hop is sent as the httpx2 client would send it:
-    without the client's own ``auth`` when the client follows redirects itself (httpx2 runs
-    it only for the first request), with it otherwise; and at most ``client_max_redirects``
-    hops when the client follows redirects itself, ``MAX_HOPS`` otherwise.
+    the hop, carrying httpx2's own method change, body and ``Authorization`` handling. A
+    redirect whose hop would carry a POST, PATCH or DELETE, with its body, to a URL
+    ``is_robinhood_url`` rejects is returned as the response and its hop isn't sent, so the
+    judge refuses it as any redirect left unfollowed. Any other hop is sent as the httpx2
+    client would send it: without the client's own ``auth`` when the client follows redirects
+    itself (httpx2 runs it only for the first request), with it otherwise; and at most
+    ``client_max_redirects`` hops when the client follows redirects itself, ``MAX_HOPS``
+    otherwise.
 
     Args:
         request: The request to send.
@@ -197,7 +198,7 @@ def send_following(
     response = yield from send_gated(request, follow_redirects=False)
     for _ in range(max_hops):
         hop = response.next_request
-        if hop is None or _carries_a_body_off_robinhood(response, hop):
+        if hop is None or _carries_a_body_off_robinhood(hop):
             return response
         response = yield from send_gated(
             hop, follow_redirects=False, client_auth=not client_follows
@@ -208,13 +209,9 @@ def send_following(
     return response
 
 
-def _carries_a_body_off_robinhood(response: httpx2.Response, hop: httpx2.Request) -> bool:
+def _carries_a_body_off_robinhood(hop: httpx2.Request) -> bool:
     """Say whether ``hop`` would carry a POST, PATCH or DELETE body to a URL off Robinhood."""
-    return (
-        response.status_code in _BODY_KEEPING_STATUSES
-        and hop.method in _BODY_METHODS
-        and not is_robinhood_url(hop.url)
-    )
+    return hop.method in _BODY_METHODS and not is_robinhood_url(hop.url)
 
 
 def send_attempt(
@@ -299,9 +296,9 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     send is built from the same parts, ``headers`` included.
 
     An unsigned request's redirects are followed by ``send_following``, which reads the
-    httpx2 client's redirect settings once, at the start: a 307 or 308 that would carry a
-    POST, PATCH or DELETE body to a URL ``is_robinhood_url`` rejects is the final response,
-    which the caller's judge refuses, and nothing is sent to that URL.
+    httpx2 client's redirect settings once, at the start: a redirect that would carry a POST,
+    PATCH or DELETE, with its body, to a URL ``is_robinhood_url`` rejects is the final
+    response, which the caller's judge refuses, and nothing is sent to that URL.
 
     A signed request (``signed`` given) calls no hook, whatever ``hooked`` says, so a 401 is
     final; it is signed anew for each send, and sent by ``send_once``, so a redirect is final

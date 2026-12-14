@@ -158,7 +158,7 @@ def spread_order(  # noqa: PLR0913 -- one argument per order_option_spread param
         ValueError: A value its rule refuses, or two legs naming one option.
     """
     checked_symbol = normalize_symbol(symbol)
-    checked_quantity = check_whole_quantity(quantity, "quantity")
+    checked_quantity = check_whole_quantity(quantity, "quantity", "spreads")
     checked_direction = check_choice(direction, "direction", DIRECTIONS)
     checked_price = check_price(price, "price")
     legs = tuple(
@@ -245,7 +245,7 @@ def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg[UncheckedLegTar
         target = ContractTarget(symbol, check_contract_target(contract, f"{label}."))
     effect = check_choice(keys["effect"], f"{label}.effect", POSITION_EFFECTS)
     side: Side = check_choice(keys["action"], f"{label}.action", SIDES)
-    ratio = check_whole_quantity(keys["ratio_quantity"], f"{label}.ratio_quantity")
+    ratio = check_whole_quantity(keys["ratio_quantity"], f"{label}.ratio_quantity", "contracts")
     return SpreadLeg(index, target, effect, side, int(ratio))
 
 

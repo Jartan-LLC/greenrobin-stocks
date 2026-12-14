@@ -53,8 +53,8 @@ NAMES = (
 )
 # Attribute names the sections use alone, with the class they belong to.
 ATTRIBUTES = {"status": "RequestRefusedError", "retry_after": "RetryLaterError"}
-# Code spans that are values, not names.
-VALUES = re.compile(r"\d+|store_session=False")
+# Code spans that are values, not names: the NFS mount options are the server's, not ours.
+VALUES = re.compile(r"\d+|store_session=False|local_lock=(?:flock|all)")
 
 
 def sections_text() -> str:

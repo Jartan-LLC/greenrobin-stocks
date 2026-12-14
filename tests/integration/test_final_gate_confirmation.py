@@ -78,10 +78,9 @@ PLANNED = [
     "planned XSP buy limit by contract: price 0.06, cash need 6.000000",
     "planned XSP buy limit with quantity 1.0: price 0.06, cash need 6.000000",
     "planned XSP stop-limit buy: price 0.29, cash need 29.000000",
-    "planned XSP debit spread: price 0.03, cash need 3.000000",
     "planned SPX debit spread on the tick: price 0.05, cash need 5.000000",
-    "planned SPX debit spread off the tick: the library refuses a net price below 3.00 off its "
-    "legs' coarsest tick before sending it, so nothing would be sent",
+    "planned SPX debit spread off the tick: price 3.03, cash need 310.000000",
+    "planned XSP debit spread: price 0.03, cash need 3.000000",
     "planned SPX debit spread at $3.05: price 3.05, cash need 310.000000",
 ]
 """The scenario's planned lines, in table order: a limit buy's price half the bid of 0.4268, a

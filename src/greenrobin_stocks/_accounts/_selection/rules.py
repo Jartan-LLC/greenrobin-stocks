@@ -2,9 +2,8 @@
 
 Also the check that each record a read answers is of an account that read was sent for
 (``account_of_read``), with the one builder and parser of an account URL, the error for a
-record whose ``account`` isn't one, and the ``AccountsAsked`` a collection read carries; and
-``entry_field``, which reads one field of an entry as received through its model. Each is pure:
-it sends nothing.
+record whose ``account`` isn't one, and the ``AccountsAsked`` a collection read carries. Each
+is pure: it sends nothing.
 """
 
 from collections.abc import Sequence
@@ -15,11 +14,11 @@ import httpx2
 
 from greenrobin_stocks._accounts._selection.errors import DefaultAccountError
 from greenrobin_stocks._accounts._selection.models import Account
-from greenrobin_stocks._models.base import Model, UnreadableFieldError, build
+from greenrobin_stocks._models.base import UnreadableFieldError
+from greenrobin_stocks._models.model import read_field
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 
-# The API host, copied: ``operations`` and ``_records`` hold it too, but both import this module.
-_API = "https://api.robinhood.com"
+API = "https://api.robinhood.com"
 
 # Each refusal names the argument by ``name``, never by its value.
 UNLISTED_MESSAGE = "{name} isn't one of the accounts Robinhood lists for this login"
@@ -262,7 +261,7 @@ def entry_number(entry: JSONValue) -> str:
 
 def account_url(number: str) -> str:
     """Return an account's URL, ``account_url_number``'s inverse, by its checked number."""
-    return f"{_API}/accounts/{number}/"
+    return f"{API}/accounts/{number}/"
 
 
 def account_url_segment(url: str | None) -> str | None:
@@ -301,29 +300,6 @@ def account_url_number(url: str | None) -> str | None:
     if segment is None or not is_account_number(segment):
         return None
     return segment
-
-
-def entry_field(model: type[Model], entry: JSONValue, name: str) -> object:
-    """Read one field of an entry as received, as building it into ``model`` reads it.
-
-    Only that field is read, so an unreadable value elsewhere in the entry fails nothing: the
-    model is built from a payload holding that one key, or from ``entry`` itself when it isn't
-    an object.
-
-    Args:
-        model: The model declaring the field.
-        entry: The entry as received.
-        name: The declared field's name.
-
-    Returns:
-        The field's value, as the model reads it.
-
-    Raises:
-        UnreadableFieldError: ``entry`` isn't an object, or the field's value can't be read;
-            with the message ``build`` gives.
-    """
-    payload = {name: entry.get(name)} if isinstance(entry, dict) else entry
-    return getattr(build(model, payload), name)
 
 
 @dataclass(frozen=True)
@@ -436,4 +412,4 @@ def _is_marked(entry: JSONValue) -> bool:
     ``true`` marks it; ``false``, ``null``, ``""`` or no key don't; another value raises as
     building the entry would.
     """
-    return entry_field(Account, entry, "is_default") is True
+    return read_field(Account, entry, "is_default") is True

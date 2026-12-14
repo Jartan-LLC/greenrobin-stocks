@@ -14,7 +14,6 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._crypto_trading_api import order_reads
 from greenrobin_stocks._crypto_trading_api.order_reads import OrderFilters
 
 pytestmark = pytest.mark.unit
@@ -106,8 +105,3 @@ def test_the_filters_are_checked_in_field_order(
 
     with pytest.raises(error, match=f"^{re.escape(message)}$"):
         filters.query()
-
-
-@pytest.mark.parametrize("name", ["_query", "_CHOSEN_FILTERS", "_TIME_FILTERS"])
-def test_the_dispatch_by_name_is_gone(name: str):
-    assert not hasattr(order_reads, name)

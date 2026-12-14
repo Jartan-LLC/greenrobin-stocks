@@ -96,6 +96,7 @@ PRODUCT_NEAR = (
 GATE = "test_final_gate_gate.py"
 INTERNAL = "test_final_gate_internal_transfer.py"
 PICKS = "test_final_gate_picks.py"
+HOLDS = "test_final_gate_holds.py"
 CENT_MORE = ' + Decimal("0.01")'
 CENT_LESS = ' - Decimal("0.01")'
 
@@ -317,16 +318,16 @@ MUTATIONS: tuple[Mutation, ...] = (
         "spread_prices:most_spread",
         "most_option(held,",
         "most_option(price,",
-        (f"{COST}[SPX debit spread at $3.05]",),
+        (f"{COST}[SPX debit spread off the tick]", f"{COST}[SPX debit spread at $3.05]"),
     ),
     Mutation(
-        "the off-tick spread is skipped below 3.00, where the library refuses its price",
-        "spread_prices:refused_below_cutoff",
-        "OFF_TICK_REFUSED if price < SPREAD_TICK_CUTOFF else price",
-        "price",
+        "a fixed spread price is sent only while its re-price is at most half the bid",
+        "spread_prices:_fixed_spread_price",
+        "highest >= held",
+        "highest >= price",
         (
-            "test_final_gate_spreads.py::test_the_off_tick_spread_below_3_is_skipped_on_the_librarys_refusal_with_nothing_sent",
-            "test_final_gate_spreads.py::test_the_off_tick_steps_price_is_the_off_tick_price_skipped_below_3[below-3-refused-by-the-library]",
+            "test_final_gate_spreads.py::test_the_off_tick_steps_price_is_3_03_off_every_tick_while_3_10_is_far_enough[a-cent-short-of-the-re-price]",
+            "test_final_gate_order_answers.py::test_the_schedule_price_is_three_oh_five_re_priced_at_most_half_the_spreads_bid[half-the-bid-under-the-re-priced-price]",
         ),
     ),
     Mutation(
@@ -375,7 +376,11 @@ MUTATIONS: tuple[Mutation, ...] = (
         "spread_section:SpreadSection._figures",
         "self._desk.check_far(PriceSide.BELOW, price, quote)",
         "None",
-        (f"{NEAR}[XSP debit spread]", f"{NEAR}[SPX debit spread at $3.05]"),
+        (
+            f"{NEAR}[XSP debit spread]",
+            f"{NEAR}[SPX debit spread off the tick]",
+            f"{NEAR}[SPX debit spread at $3.05]",
+        ),
     ),
     Mutation(
         "a crypto order checks its distance from the market",
@@ -441,14 +446,14 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "the off-tick spread's cap at its pick",
+        "the on-tick control's cap at its pick",
         "picks:off_tick_pair",
         "cost <= COST_CAP",
         f"cost <= COST_CAP{CENT_MORE}",
         (f"{PICKS}::test_the_off_tick_pair_holds_its_cost_cap_to_the_cent[a-cent-over]",),
     ),
     Mutation(
-        "the $3.05 spread's cap at its pick",
+        "the $3.05 and off-tick spreads' cap at their pick",
         "picks:schedule_price",
         "most <= SCHEDULE_COST_CAP",
         f"most <= SCHEDULE_COST_CAP{CENT_MORE}",
@@ -469,6 +474,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         (
             f"{SEND_CAP}[XSP debit spread over]",
             f"{SEND_CAP}[SPX debit spread on the tick over]",
+            f"{SEND_CAP}[SPX debit spread off the tick over]",
             f"{SEND_CAP}[SPX debit spread at $3.05 over]",
         ),
     ),
@@ -843,13 +849,97 @@ MUTATIONS: tuple[Mutation, ...] = (
     ),
     Mutation(
         "settled cash is read before a buy",
-        "orders:OrderDesk.cash_short",
+        "orders:cash_short_of",
         "return None if covers(most, settled) else CASH_SHORT",
         "return None",
         (
             f"{INTERNAL}::test_the_settled_dollar_check_holds_at_its_boundary[a-cent-short]",
             "test_final_gate_crypto.py::test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_orders[cash-short]",
         ),
+    ),
+    Mutation(
+        "the internal transfer's settled-cash read is checked",
+        "orders:OrderDesk.cash_short",
+        "return cash_short_of(most, attempt(self._gate_account, lambda _exc: None))",
+        "return None",
+        (f"{INTERNAL}::test_the_settled_dollar_check_holds_at_its_boundary[a-cent-short]",),
+    ),
+    Mutation(
+        "a buy waits only while held cash is above its record",
+        "orders:held_back",
+        "return held is not None and held > before",
+        "return held is not None",
+        (f"{HOLDS}::test_no_record_means_no_extra_read_and_no_line[none-held]",),
+    ),
+    Mutation(
+        "a buy's cash check clears the held-cash record once the account is read",
+        "orders:OrderDesk.check_cash",
+        "before, self._held_before = self._held_before, None",
+        "before = self._held_before",
+        (f"{HOLDS}::test_the_record_is_cleared_after_release",),
+    ),
+    Mutation(
+        "a buy's failed first read keeps the held-cash record for the next buy",
+        "orders:OrderDesk.check_cash",
+        "    if account is not None:\n        before, self._held_before = self._held_before, None\n",
+        "    before, self._held_before = self._held_before, None\n    if account is not None:\n",
+        (f"{HOLDS}::test_a_failed_first_read_keeps_the_record_for_the_next_buy",),
+    ),
+    Mutation(
+        "a buy's cash check waits for held cash above its record",
+        "orders:OrderDesk.check_cash",
+        "account = self._await_release(account, before)",
+        "pass",
+        (f"{HOLDS}::test_a_buy_after_a_cancelled_order_waits_until_held_cash_falls_back",),
+    ),
+    Mutation(
+        "a buy that waited still takes its cash check",
+        "orders:OrderDesk.check_cash",
+        "account = self._await_release(account, before)",
+        "self._await_release(account, before); return",
+        (f"{HOLDS}::test_a_short_account_at_the_bound_still_skips_as_settled_cash_short",),
+    ),
+    Mutation(
+        "a buy's cash check keeps its read's held cash to record",
+        "orders:OrderDesk.check_cash",
+        "self._held_candidate = account.cash_held_for_orders",
+        "self._held_candidate = None",
+        (f"{HOLDS}::test_a_buy_after_a_cancelled_order_waits_until_held_cash_falls_back",),
+    ),
+    Mutation(
+        "the held-cash wait re-reads the account",
+        "orders:OrderDesk._await_release",
+        'account = self.skip_unless_read(self._gate_account, "gate account")',
+        "account = account",
+        (f"{HOLDS}::test_a_buy_after_a_cancelled_order_waits_until_held_cash_falls_back",),
+    ),
+    Mutation(
+        "the held-cash wait is bounded",
+        "orders:OrderDesk._await_release",
+        "while self._clock.now() < deadline:",
+        "while True:",
+        (f"{HOLDS}::test_the_bound_passed_writes_the_line_and_the_step_goes_on",),
+    ),
+    Mutation(
+        "a buy the run sends and cancels records its held cash",
+        "orders:OrderDesk.send",
+        "self._held_before = candidate",
+        "self._held_before = None",
+        (f"{HOLDS}::test_a_buy_after_a_cancelled_order_waits_until_held_cash_falls_back",),
+    ),
+    Mutation(
+        "a round trip records no held cash",
+        "orders:OrderDesk.send",
+        " and screen.ending is not Ending.NO_CANCEL",
+        "",
+        (f"{HOLDS}::test_a_round_trip_records_nothing",),
+    ),
+    Mutation(
+        "a sell leaves the held-cash record as it is",
+        "orders:OrderDesk.send",
+        "screen.most_cost is not None and ",
+        "",
+        (f"{HOLDS}::test_a_sell_between_keeps_the_record",),
     ),
     Mutation(
         "the XSP orders wait for no round trip unfinished",
@@ -870,7 +960,10 @@ MUTATIONS: tuple[Mutation, ...] = (
         "spreads:refusal_answers",
         "return TICK_REASON in reason_text(exc.body).casefold()",
         "return True",
-        (cell("SPX debit spread at $3.05 SPX debit spread at $3.05", "400"),),
+        (
+            cell("SPX debit spread off the tick SPX debit spread off the tick", "400"),
+            cell("SPX debit spread at $3.05 SPX debit spread at $3.05", "400"),
+        ),
     ),
     Mutation(
         "the official API orders need their keys",
@@ -1077,12 +1170,13 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "an account number is read only from an accounts URL",
-        "bank_link:account_number_in",
-        'case ["accounts", number]:',
-        "case [_, number]:",
+        "a record names an account only by an account URL the library reads",
+        "bank_link:account_outcome",
+        "isinstance(url, str) and account_url_segment(url) is not None",
+        "isinstance(url, str)",
         (
             "test_final_gate_withdrawal.py::test_a_withdrawal_whose_account_isnt_shown_fails_the_step_and_the_run[unknown-forms]",
+            "test_final_gate_withdrawal.py::test_a_records_account_is_worded_by_the_librarys_rule[url-not-an-accounts]",
         ),
     ),
     Mutation(
@@ -1147,23 +1241,34 @@ MUTATIONS: tuple[Mutation, ...] = (
         ),
     ),
     Mutation(
-        "a deposit's record must name the gate account",
-        "deposit:deposit_outcome",
-        "return ACCOUNT_MATCHES if shown == account_number else ACCOUNT_DIFFERS",
-        "return ACCOUNT_MATCHES",
+        "a transfer's record naming another account by the library's rule differs",
+        "bank_link:account_outcome",
+        "if _names_another_bank_account(record.raw, account_number):",
+        "if False:",
         (
-            "test_final_gate_deposit.py::test_a_default_gate_accounts_deposit_recorded_against_another_account_stops_the_run",
-            "test_final_gate_deposit.py::test_deposit_outcome_reads_account_id_from_the_record",
+            "test_final_gate_withdrawal.py::test_a_withdrawal_read_back_from_another_account_stops_the_run[account-id]",
+            "test_final_gate_withdrawal.py::test_a_withdrawal_read_back_from_another_account_stops_the_run[gate-account-url-percent-encoded]",
+            "test_final_gate_withdrawal.py::test_a_records_account_is_worded_by_the_librarys_rule[other-account-id]",
         ),
     ),
     Mutation(
-        "a withdrawal's record must name only the gate account",
-        "withdrawal:readback_outcome",
-        "all(number == account_number for number in named)",
-        "any(number == account_number for number in named)",
+        "a deposit's record is worded by the transfers' one rule",
+        "deposit:run_deposit",
+        "account_outcome(record, account.number)",
+        '"sent, account matches"',
+        ("test_final_gate_deposit.py::test_the_deposit_record_gives_its_outcome[null]",),
+    ),
+    Mutation(
+        "a refused transfer reply must name the gate account",
+        "bank_link:refused_for_another_account",
+        'return _names_another_bank_account(cast("dict[str, JSONValue]", body), account_number)',
+        "return False",
         (
-            "test_final_gate_withdrawal.py::test_a_withdrawal_read_back_from_another_account_stops_the_run[account-id]",
-            "test_final_gate_withdrawal.py::test_readback_outcome_reads_both_forms_and_never_passes_another_account",
+            "test_final_gate_deposit.py::test_a_default_gate_accounts_deposit_recorded_against_another_account_stops_the_run",
+            "test_final_gate_deposit.py::test_a_deposit_whose_account_url_names_another_account_stops_the_run",
+            "test_final_gate_withdrawal.py::test_a_withdrawal_the_library_refuses_for_naming_another_account_stops_the_run[account-id]",
+            "test_final_gate_withdrawal.py::test_a_withdrawal_the_library_refuses_for_naming_another_account_stops_the_run[account-url]",
+            "test_final_gate_withdrawal.py::test_a_refused_reply_names_another_account_as_the_library_counts_it[account-url-percent-encoded]",
         ),
     ),
     Mutation(
@@ -1669,8 +1774,8 @@ MUTATIONS: tuple[Mutation, ...] = (
         "None",
         (
             "test_final_gate_money_paths.py::test_a_money_request_keeps_every_rule_whatever_fails[XSP debit spread XSP debit spread | none]",
-            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[SPX debit spread on the tick]",
-            "test_final_gate_money_paths.py::test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over[SPX debit spread on the tick at]",
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[SPX debit spread off the tick]",
+            "test_final_gate_money_paths.py::test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over[SPX debit spread off the tick at]",
         ),
     ),
     Mutation(
@@ -1892,6 +1997,7 @@ MUTATIONS: tuple[Mutation, ...] = (
         "None",
         (
             "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[XSP debit spread]",
+            "test_final_gate_money_paths.py::test_a_buy_shows_and_checks_the_cash_for_the_most_a_re_price_may_cost[SPX debit spread off the tick]",
             "test_final_gate_outcomes.py::test_a_chosen_section_whose_every_order_step_skipped_fails_the_run_with_its_reasons",
             "test_final_gate_run.py::test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it[short]",
         ),
@@ -2496,11 +2602,21 @@ MUTATIONS: tuple[Mutation, ...] = (
     Mutation(
         "a deposit recorded against another account stops the run",
         "deposit:run_deposit",
-        "if words == ACCOUNT_DIFFERS:",
+        "if elsewhere:",
         "if False:",
         (
             "test_final_gate_deposit.py::test_a_default_gate_accounts_deposit_recorded_against_another_account_stops_the_run",
             "test_final_gate_deposit.py::test_a_default_account_deposit_recorded_against_another_account_stops_the_run",
+        ),
+    ),
+    Mutation(
+        "a withdrawal the library refuses for naming another account stops the run",
+        "withdrawal:run_withdrawal",
+        "if refused_for_another_account(record.error, account.number):",
+        "if False:",
+        (
+            "test_final_gate_withdrawal.py::test_a_withdrawal_the_library_refuses_for_naming_another_account_stops_the_run[account-id]",
+            "test_final_gate_withdrawal.py::test_a_default_account_withdrawal_recorded_against_another_account_stops_the_run",
         ),
     ),
     Mutation(
@@ -2659,10 +2775,11 @@ MUTATIONS: tuple[Mutation, ...] = (
 )
 
 INVENTORY: Final[tuple[str, ...]] = (
-    "bank_link:account_number_in",
+    "bank_link:account_outcome",
     "bank_link:bank_default",
     "bank_link:default_account",
     "bank_link:refusal_check",
+    "bank_link:refused_for_another_account",
     "bank_link:transfer_error",
     "bank_link:usable_link",
     "crypto:CryptoSection._account_exists",
@@ -2694,7 +2811,6 @@ INVENTORY: Final[tuple[str, ...]] = (
     "crypto_trading_api:CryptoTradingApiSection._stop_on_state",
     "crypto_trading_api:_raw_order",
     "crypto_trading_api:restamp_signed",
-    "deposit:deposit_outcome",
     "deposit:run_deposit",
     "gate:Gate._check_armed",
     "gate:Gate._discard_typed_ahead",
@@ -2721,6 +2837,7 @@ INVENTORY: Final[tuple[str, ...]] = (
     "option_section:OptionSection._usable",
     "option_section:OptionSection._xsp_ready",
     "option_section:OptionSection._xsp_rest",
+    "orders:OrderDesk._await_release",
     "orders:OrderDesk.await_state",
     "orders:OrderDesk.cancel_option",
     "orders:OrderDesk.cancel_read",
@@ -2739,6 +2856,8 @@ INVENTORY: Final[tuple[str, ...]] = (
     "orders:OrderDesk.round_trip",
     "orders:OrderDesk.send",
     "orders:OrderDesk.send_cancel",
+    "orders:cash_short_of",
+    "orders:held_back",
     "orders:refusal_ending",
     "output:closing_lines",
     "output:stop_lines",
@@ -2773,8 +2892,8 @@ INVENTORY: Final[tuple[str, ...]] = (
     "safeguards:tradable_stock",
     "sending:NotSent.may_have_been_taken",
     "sending:send_once",
+    "spread_prices:_fixed_spread_price",
     "spread_prices:most_spread",
-    "spread_prices:refused_below_cutoff",
     "spread_section:SpreadSection._check_allowed",
     "spread_section:SpreadSection._figures",
     "spread_section:SpreadSection._leg_ids",
@@ -2816,7 +2935,6 @@ INVENTORY: Final[tuple[str, ...]] = (
     "withdrawal:_link_or_reason",
     "withdrawal:_read_back",
     "withdrawal:_with_id",
-    "withdrawal:readback_outcome",
     "withdrawal:run_withdrawal",
     "withdrawal:withdrawable",
 )
@@ -2932,6 +3050,7 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "gate:_sent",
         "orders:OrderDesk.cancel_order",
         "orders:OrderDesk.end_step",
+        "orders:OrderDesk._gate_account",
         "orders:OrderDesk.note_interrupted",
         "orders:OrderDesk.option_quote",
         "orders:OrderDesk.place_spread",
@@ -3044,8 +3163,8 @@ EXEMPT: Final[Mapping[str, tuple[str, ...]]] = {
         "their own"
     ): ("gate:Gate.show",),
     (
-        "picks an instrument or prices an order far from the market; every send checks its "
-        "distance, cost cap and cash again, in checks with rows"
+        "picks an instrument or prices an order far from the market; every send checks the "
+        "price it sends for distance, and its cost cap and cash, again in checks with rows"
     ): (
         "picks:_first_tradable_series",
         "picks:_narrowest_pair",

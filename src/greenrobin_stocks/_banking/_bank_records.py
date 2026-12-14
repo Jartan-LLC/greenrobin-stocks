@@ -1,10 +1,12 @@
 """What the banking sub-packages share: bank records, input checks and URLs.
 
 ``BankAccount`` and ``BankTransfer`` are exported. ``check_bank_id``,
-``check_relationship_url``, ``check_amount``, ``refuse_ira`` and the URLs are
-package-private: the sub-packages import them from here. Each argument check raises before
-anything is sent, with a fixed message that never holds the value. ``refuse_ira`` is no
-argument check: it runs on listing entries already read, with the caller's messages.
+``check_relationship_url``, ``check_amount``, ``refuse_ira``, ``names_another_account``,
+``ANOTHER_ACCOUNT_REASON`` and the URLs are package-private: the sub-packages import them from
+here. Each argument check raises before anything is sent, with a fixed message that never holds
+the value. ``refuse_ira`` is no argument check: it runs on listing entries already read, with
+the caller's messages. ``names_another_account`` is the one rule every transfer applies to the
+account its reply names.
 """
 
 import re
@@ -35,6 +37,8 @@ _RELATIONSHIP_URL_RULE = re.escape(RELATIONSHIPS_URL) + BANK_ID_RULE + "/"
 
 # The places a transfer amount may have as written: whole cents.
 MAX_PLACES = 2
+# The reason a transfer's reply naming another account gives; it names no account.
+ANOTHER_ACCOUNT_REASON = "it names an account other than the one asked for"
 
 
 class BankTransfer(Model):
@@ -212,3 +216,22 @@ def refuse_ira(
     if any(a.is_ira is None for a in accounts):
         raise ValueError(untyped_message)
     return accounts
+
+
+def names_another_account(value: JSONValue | None, sent: str) -> bool:
+    """Whether a reply's account value names an account other than ``sent``.
+
+    ``None`` names none. A string names the account it holds, letter case ignored, as a listed
+    number is matched. Any other value can't be shown to name ``sent``, so it counts as
+    another.
+
+    >>> names_another_account("5rx00001", "5RX00001"), names_another_account(None, "1")
+    (False, False)
+    >>> names_another_account("2", "1"), names_another_account(1, "1")
+    (True, True)
+    """
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return value.casefold() != sent.casefold()
+    return True

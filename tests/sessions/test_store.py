@@ -204,6 +204,10 @@ UNUSABLE: list[tuple[str, bytes]] = [
     ("array", b"[]"),
     ("string", b'"Bearer"'),
     ("null", b"null"),
+    (
+        "nested-deeper-than-the-decoder-goes",
+        b'{"token_type": ' + b"[" * 100_000 + b"]" * 100_000 + b"}",
+    ),
     *(
         (name, json.dumps(payload).encode())
         for name, payload in [

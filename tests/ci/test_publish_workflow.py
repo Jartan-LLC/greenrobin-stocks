@@ -17,6 +17,7 @@ import workflow_text
 from workflow_text import (
     MissingSectionError,
     find_line,
+    is_pinned,
     item_keys,
     job_block,
     job_permissions,
@@ -166,7 +167,7 @@ def attestation_problems(job: str) -> list[str]:
     for step in job_steps(block):
         if f"uses: {ATTEST}@" not in step[0]:
             continue
-        if not workflow_text._PINNED.match(step[0]):
+        if not is_pinned(step[0]):
             problems.append(f"{job}: the attest step isn't pinned to a commit: {step[0].strip()}")
         if keys := item_keys(step, 0):
             problems.append(f"{job}: the attest step has keys of its own: {keys}")

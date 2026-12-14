@@ -186,7 +186,7 @@ def test_max_retries_above_the_limit_is_refused(cls: type[Client | AsyncClient],
 
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_max_retries_at_the_limit_is_accepted(cls: type[Client | AsyncClient]):
-    assert MAX_RETRIES_LIMIT == 10  # the goal's value, revisable
+    assert MAX_RETRIES_LIMIT == 10
 
     client = cls(max_retries=MAX_RETRIES_LIMIT)
 

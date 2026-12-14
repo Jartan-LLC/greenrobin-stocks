@@ -52,6 +52,11 @@ GUARDED_URL = f"{wire.API}/synthetic-guarded/"
 RELOGIN_PENDING = "workflow_status_internal_pending"
 
 
+def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
+    """Each request the mock received, as its method and URL, in order."""
+    return [(call.request.method, str(call.request.url)) for call in http.calls]
+
+
 def machine_answer(machine_id: str = MACHINE_ID) -> dict[str, JSONValue]:
     """The answer to the workflow start: the machine's id."""
     return {"id": machine_id}

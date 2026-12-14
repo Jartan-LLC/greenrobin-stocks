@@ -100,10 +100,11 @@ class AttemptHolder:
     """Where a file-lock attempt leaves the descriptor it locked, for the routine to take.
 
     An ``AsyncClient`` task cancelled while an attempt runs on a worker thread never receives
-    the attempt's result. The routine then abandons the holder, and the attempt, finding it
-    abandoned, unlocks and closes its own descriptor; a descriptor already left here is
-    released by the abandoning routine. Without this, one cancellation would keep the file
-    locked for every sharer until the process exits.
+    the attempt's result. ``blocking`` waits for the attempt to end before the cancellation
+    reaches the routine, so the attempt has already left its descriptor here, and the routine's
+    ``abandon`` releases it. An ``abandon`` that comes before the offer makes ``offer`` refuse,
+    and the attempt then unlocks and closes its own descriptor. Without this, one cancellation
+    would keep the file locked for every sharer until the process exits.
     """
 
     def __init__(self, lock_file: Path) -> None:

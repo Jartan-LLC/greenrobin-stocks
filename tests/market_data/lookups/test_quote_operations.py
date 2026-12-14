@@ -47,7 +47,8 @@ from tests.market_data.lookups.fixtures import (
 )
 from tests.market_data.lookups.quotes_support import (
     INACTIVE,
-    NONE_OF_THE_TRADES,
+    MISSING_FIELDS,
+    PICKS,
     SESSION_PRICES,
     quote,
     quotes,
@@ -420,58 +421,7 @@ def test_quote_for_a_bad_symbol_is_refused_before_any_request(client: Client, ht
 # select_price, with no client
 
 
-@pytest.mark.parametrize(
-    ("fields", "options", "expected"),
-    [
-        ({}, {}, "123.450000"),
-        ({"venue_last_non_reg_trade_time": "2026-01-02T16:00:00-05:00"}, {}, "123.450000"),
-        (
-            {"last_trade_price": None, "venue_last_non_reg_trade_time": None},
-            {},
-            "123.450000",
-        ),
-        ({"venue_last_non_reg_trade_time": "2026-01-02T15:59:58-05:00"}, {}, "122.100000"),
-        ({"venue_last_non_reg_trade_time": "2026-01-02T20:59:59Z"}, {}, "122.100000"),
-        ({"venue_last_non_reg_trade_time": None}, {}, "122.100000"),
-        ({"venue_last_trade_time": None}, {}, "122.100000"),
-        (
-            {
-                "venue_last_non_reg_trade_time": "2026-01-02T09:00:00Z",
-                "last_extended_hours_trade_price": None,
-            },
-            {},
-            "121.000000",
-        ),
-        ({"last_non_reg_trade_price": None}, {}, "122.100000"),
-        (
-            {"last_non_reg_trade_price": "", "last_extended_hours_trade_price": None},
-            {},
-            "121.000000",
-        ),
-        ({}, {"include_extended_hours": False}, "121.000000"),
-        (NONE_OF_THE_TRADES, {"price_type": "ask_price"}, "122.600000"),
-        (
-            NONE_OF_THE_TRADES,
-            {"price_type": "bid_price", "include_extended_hours": False},
-            "122.500000",
-        ),
-    ],
-    ids=[
-        "non-regular-later",
-        "non-regular-later-other-offset",
-        "non-regular-no-last-trade",
-        "non-regular-earlier-other-offset",
-        "non-regular-same-time",
-        "non-regular-no-time",
-        "regular-no-time",
-        "non-regular-earlier-no-extended",
-        "extended",
-        "last",
-        "regular-hours",
-        "ask",
-        "bid",
-    ],
-)
+@pytest.mark.parametrize(("fields", "options", "expected"), PICKS)
 def test_select_price_picks_by_the_rule(
     fields: dict[str, Any], options: dict[str, Any], expected: str
 ):
@@ -480,16 +430,7 @@ def test_select_price_picks_by_the_rule(
     assert select_price(record, **options) == Decimal(expected)
 
 
-@pytest.mark.parametrize(
-    ("fields", "options", "field"),
-    [
-        (NONE_OF_THE_TRADES, {}, "last_trade_price"),
-        ({"last_trade_price": None}, {"include_extended_hours": False}, "last_trade_price"),
-        ({"ask_price": None}, {"price_type": "ask_price"}, "ask_price"),
-        ({"bid_price": ""}, {"price_type": "bid_price"}, "bid_price"),
-    ],
-    ids=["no-trade", "no-last-trade", "no-ask", "no-bid"],
-)
+@pytest.mark.parametrize(("fields", "options", "field"), MISSING_FIELDS)
 def test_select_price_raises_naming_the_missing_field(
     fields: dict[str, Any], options: dict[str, Any], field: str
 ):

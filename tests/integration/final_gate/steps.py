@@ -10,9 +10,11 @@ raw POST among them, the watchlist writes (a temporary list created, a duplicate
 the list renamed and deleted), the product orders, the $1 deposit, the $1 withdrawal and the $1
 internal transfer to a second account of the login. The XSP orders are last, the buy limit by option
 id first, so its expected rejection costs no other order; the buy limit with the quantity ``"1.0"``
-follows the order it repeats, taking Robinhood's refusal as its answer. The SPX debit spreads close
-the run: the on-tick control, then, on the same two legs, the spread whose net price is off every
-tick, then the spread at $3.05, on the multi-leg tick and off the legs', on two legs of its own.
+follows the order it repeats, taking Robinhood's refusal as its answer. The debit spreads close the
+run, after every single-leg XSP order: SPX's on-tick control, then SPX's spread at 3.03, off every
+tick, then the XSP spread, then SPX's spread at $3.05, on the multi-leg tick and off the legs', on
+the off-tick spread's two legs. Those two may each hold more than ``COST_CAP``, so the XSP spread
+runs between them, and no single-leg order, whose refusal stops the run, follows either.
 They belong to the XSP part, so the XSP buy limit's rejection ends them too. A step's session is the
 market session its order needs to rest or fill. Resting stock orders need none: they are sent good
 for the day, the library's default, and one placed outside regular hours waits for the next open.
@@ -195,9 +197,9 @@ STEPS: Final[tuple[Step, ...]] = (
     XSP_CONTRACT_BUY,
     XSP_QUANTITY_BUY,
     XSP_STOP_LIMIT_BUY,
-    XSP_DEBIT_SPREAD,
     SPX_CONTROL_SPREAD,
     SPX_OFF_TICK_SPREAD,
+    XSP_DEBIT_SPREAD,
     SPX_SCHEDULE_SPREAD,
 )
 """Every step, in run order; the run sheet lists the same names in the same order."""
@@ -215,9 +217,9 @@ INDEX_OPTION_STEPS: Final[tuple[Step, ...]] = (
     XSP_CONTRACT_BUY,
     XSP_QUANTITY_BUY,
     XSP_STOP_LIMIT_BUY,
-    XSP_DEBIT_SPREAD,
     SPX_CONTROL_SPREAD,
     SPX_OFF_TICK_SPREAD,
+    XSP_DEBIT_SPREAD,
     SPX_SCHEDULE_SPREAD,
 )
 """XSP's orders and the debit spreads, on XSP and SPX, in run order: the index options of

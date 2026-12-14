@@ -32,7 +32,6 @@ from tests.crypto_trading_api.orders_support import (
     serve_account,
     without,
 )
-from tests.harness import HarnessRun
 
 pytestmark = pytest.mark.unit
 
@@ -66,7 +65,7 @@ def full_pages(prefix: str, count: int) -> list[dict[str, object]]:
 
 
 def test_a_history_over_three_pages_sends_limit_on_every_page_and_keeps_every_open_order(
-    client: Client, harness_run: HarnessRun, http: HttpMock
+    client: Client, http: HttpMock
 ):
     first = [
         order(id="o-open"),
@@ -121,7 +120,7 @@ def test_an_empty_next_link_ends_the_read(client: Client, http: HttpMock):
 
 @pytest.mark.parametrize("status", [400, 422])
 def test_a_refused_limit_resends_the_first_page_without_it_then_reads_the_default_pages(
-    client: Client, harness_run: HarnessRun, http: HttpMock, status: int
+    client: Client, http: HttpMock, status: int
 ):
     serve_account(http)
     http.get(ORDERS_URL, query=SIZED, status=status, json=BAD_REQUEST)

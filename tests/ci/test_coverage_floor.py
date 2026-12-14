@@ -365,12 +365,14 @@ def test_flags_the_floor_reassigned_after_a_variable_took_it(
     plant_makefile: PlantMakefile, floor: str
 ) -> None:
     plant_makefile.text = replaced(plant_makefile.text, "COVERAGE_ARGS = ", "COVERAGE_ARGS := ")
+    (args_line,) = [
+        line for line in plant_makefile.text.splitlines() if line.startswith("COVERAGE_ARGS := ")
+    ]
     planted = plant_makefile.append(f"{FLOOR} := 80")
     assert makefile_problems(planted) == [
         f"make test applies {floor}, not the floor 80",
         f"make test-versions applies {floor}, not the floor 80",
-        "Makefile: COVERAGE_ARGS := --cov --cov-report=term:skip-covered --cov-precision=2"
-        f" --cov-fail-under={floor}",
+        f"Makefile: {args_line.replace(FLOOR_ARG, f'--cov-fail-under={floor}')}",
     ]
 
 

@@ -153,12 +153,12 @@ class SyncMethods(SyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
             RequestFailedError: A request failed. Once the POST was sent, a failure Robinhood may
-                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a note
-                that the cancel may have been accepted, so read the order back before cancelling it
-                again; a refusal, or a failure before the POST was sent, carries none. A success
-                reply that can't be read as an order, or is a non-empty object with no order id,
-                raises ``UnexpectedResponseError`` with the reply as ``body`` and the same outcome
-                ending its message, with no note.
+                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a
+                note that the cancel may have been accepted, so read the order back before
+                cancelling it again; a refusal, or a failure before the POST was sent, carries none.
+                A success reply that can't be read as an order, or is a non-empty object with no
+                order id, raises ``UnexpectedResponseError`` with the reply as ``body`` and the same
+                outcome ending its message, with no note.
         """
         return self._run(cancel_one_option_order(self._state, order_id))
 
@@ -186,10 +186,10 @@ class SyncMethods(SyncCore):
         Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. An ``Exception``, a ``KeyboardInterrupt`` or a task
         cancellation that stops it once a cancel was sent carries a note counting the orders of
-        each outcome. The orders cancelled stay cancelled, and the cancel it
-        stopped during may have been accepted: call this again with the same ``account_number``
-        to cancel the rest, or read ``get_all_option_orders`` with the same ``account_number`` for
-        the orders that still have a ``cancel_url``; its Raises say when that read fails.
+        each outcome. The orders cancelled stay cancelled, and the cancel it stopped during may
+        have been accepted: call this again with the same ``account_number`` to cancel the rest,
+        or read ``get_all_option_orders`` with the same ``account_number`` for the orders that
+        still have a ``cancel_url``; its Raises say when that read fails.
 
         Args:
             account_number: The account or accounts to cancel in (a ``str``, or a sequence of
@@ -365,12 +365,12 @@ class AsyncMethods(AsyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
             RequestFailedError: A request failed. Once the POST was sent, a failure Robinhood may
-                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a note
-                that the cancel may have been accepted, so read the order back before cancelling it
-                again; a refusal, or a failure before the POST was sent, carries none. A success
-                reply that can't be read as an order, or is a non-empty object with no order id,
-                raises ``UnexpectedResponseError`` with the reply as ``body`` and the same outcome
-                ending its message, with no note.
+                have acted on (a 5xx, a timeout, a dropped connection, a 408 or a 409) carries a
+                note that the cancel may have been accepted, so read the order back before
+                cancelling it again; a refusal, or a failure before the POST was sent, carries none.
+                A success reply that can't be read as an order, or is a non-empty object with no
+                order id, raises ``UnexpectedResponseError`` with the reply as ``body`` and the same
+                outcome ending its message, with no note.
         """
         return await self._run(cancel_one_option_order(self._state, order_id))
 
@@ -398,10 +398,10 @@ class AsyncMethods(AsyncCore):
         Any other exception, such as a session renewal that needs a full login, stops the run at
         once and sends none of the rest. An ``Exception``, a ``KeyboardInterrupt`` or a task
         cancellation that stops it once a cancel was sent carries a note counting the orders of
-        each outcome. The orders cancelled stay cancelled, and the cancel it
-        stopped during may have been accepted: call this again with the same ``account_number``
-        to cancel the rest, or read ``get_all_option_orders`` with the same ``account_number`` for
-        the orders that still have a ``cancel_url``; its Raises say when that read fails.
+        each outcome. The orders cancelled stay cancelled, and the cancel it stopped during may
+        have been accepted: call this again with the same ``account_number`` to cancel the rest,
+        or read ``get_all_option_orders`` with the same ``account_number`` for the orders that
+        still have a ``cancel_url``; its Raises say when that read fails.
 
         Args:
             account_number: The account or accounts to cancel in (a ``str``, or a sequence of

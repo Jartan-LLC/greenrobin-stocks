@@ -33,6 +33,7 @@ from tests.banking.transfers.listing import (
     the_post,
 )
 from tests.banking.transfers.support import (
+    MAY_HAVE_BEEN_MADE,
     RELATIONSHIP_URL,
     SENT_FAILURES,
     TRANSFER_NAMES,
@@ -234,8 +235,6 @@ def test_an_async_transfer_cancelled_once_its_post_was_sent_raises_with_no_note(
 
 # A reply that can't be read as a transfer with an id is a request failure: the transfer
 # may have been made
-
-MAY_HAVE_BEEN_MADE = "the transfer may have been made: read the bank transfers before trying again"
 
 
 def assert_unreadable_reply(

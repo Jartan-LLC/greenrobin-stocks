@@ -1,4 +1,4 @@
-"""The guarded client, the bound client pair, refresh answers and failures for the renewal tests.
+"""The guarded client, the bound client pair, refresh answers, failures and checks of renewal tests.
 
 Renewal acts only on a client a ``_sessions`` login installed the session hook on, so
 ``GuardedClient`` and ``AsyncGuardedClient`` add one guarded, hooked method, ``fetch_sample``: a
@@ -16,6 +16,7 @@ from collections.abc import Callable, Coroutine
 from typing import Any
 
 import httpx2
+import pytest
 
 from greenrobin_stocks import (
     AsyncClient,
@@ -23,18 +24,21 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     RequestFailedError,
     RequestTimeoutError,
+    RetryLaterError,
 )
 from greenrobin_stocks._core import ClientState, requires_login
 from greenrobin_stocks._request import JSONValue, request
+from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._sessions import wire
 from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.state import OutcomeKind, RenewalOutcome, SessionState
-from tests.conftest import Call, sent
+from tests.conftest import Call, HttpMock, sent
 from tests.harness import FakeClock
 from tests.sessions.support import (
     PLANTED_ACCESS_TOKEN,
     PLANTED_DEVICE_TOKEN,
     PLANTED_REFRESH_TOKEN,
+    requests_sent,
     token_answer,
 )
 
@@ -159,3 +163,30 @@ def outcome_left(state: ClientState, stale: SessionRecord) -> RenewalOutcome:
     moved = session is not None and not session.record.same_pair(stale)
     kind = OutcomeKind.ADOPTED if moved else OutcomeKind.SUPERSEDED
     return RenewalOutcome(kind, session)
+
+
+def assert_held_off(client: GuardedClient, http: HttpMock, left: float) -> None:
+    """A call within the hold: retry later with ``left`` seconds of it, and nothing sent.
+
+    After a 401 too: the refused pair is stale, so the call renews before it is sent.
+    """
+    http.reset()
+    with pytest.raises(RetryLaterError) as excinfo:
+        client.fetch_sample()
+    assert requests_sent(http) == []
+    error = excinfo.value
+    assert (error.method, error.url) == ("POST", redacted_url(wire.TOKEN_URL))
+    assert (error.status, error.body, error.retry_after) == (None, None, left)
+
+
+def assert_the_call_renews(client: GuardedClient, http: HttpMock) -> None:
+    """A call that sends the refresh first, Robinhood accepting it, then goes out with the new token.
+
+    After a 401 too: the refused pair is stale, so the call renews before it is sent.
+    """
+    http.reset()
+    http.post(wire.TOKEN_URL, json=refresh_answer())
+    http.get(SAMPLE_URL, json={"ok": True})
+    assert client.fetch_sample() == {"ok": True}
+    assert requests_sent(http) == [("POST", wire.TOKEN_URL), ("GET", SAMPLE_URL)]
+    assert http.calls[-1].request.headers["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"

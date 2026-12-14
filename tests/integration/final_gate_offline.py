@@ -37,6 +37,7 @@ from tests.integration.final_gate.run import RunArguments
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.spreads import HOLD_SECONDS
 from tests.integration.final_gate.steps import POLL_SECONDS, GateSection
+from tests.integration.final_gate.transfer_result import CHECK_HISTORY
 from tests.sessions import support as session_support
 
 
@@ -253,6 +254,7 @@ class FinalGateAccount:
         withdrawable: Its cash available for withdrawal, as sent.
         effective_option_level: Its options level in effect, as sent.
         deactivated: Its deactivated marker, as sent.
+        cash_held_for_orders: Its cash held for open orders, as sent.
     """
 
     number: str
@@ -268,6 +270,7 @@ class FinalGateAccount:
     withdrawable: str | None = "25.00"
     effective_option_level: str | None = None
     deactivated: bool | None = None
+    cash_held_for_orders: str | None = "0.0000"
 
 
 @dataclass(frozen=True)
@@ -313,23 +316,24 @@ FINAL_GATE_SPX_IDS = (
     "5e000001-0000-4000-8000-0000000005e1",
     "5e000002-0000-4000-8000-0000000005e2",
 )
-"""SPX's two calls, at 5800 and 5805: the on-tick control and the off-tick spread buy the first
-and sell the second."""
+"""SPX's two calls, at 5800 and 5805: the on-tick control buys the first and sells the
+second."""
 FINAL_GATE_SPXW_IDS = (
     "6e000001-0000-4000-8000-0000000006e1",
     "6e000002-0000-4000-8000-0000000006e2",
 )
 """SPXW's two calls, at the same strikes, picked only when no SPX call is tradable."""
 FINAL_GATE_SPX_QUOTES = (("0.30", "0.32"), ("0.10", "0.12"))
-"""The SPX calls' bids and asks: the spread bids 0.18, so the off-tick price is 0.09, on no
-five-cent tick and above it, and the control's 0.05. With each leg's quote moved against the
-spread by its width, as the pick checks, it bids 0.14 and still prices off the tick, at 0.07."""
+"""The SPX calls' bids and asks: the spread bids 0.18, so the price the control floors to every
+tick is 0.09, on no five-cent tick and above it, and the control's 0.05. With each leg's quote
+moved against the spread by its width, as the pick checks, it bids 0.14 and still prices off the
+tick, at 0.07."""
 FINAL_GATE_SPX_DEEP_IDS = (
     "5e000003-0000-4000-8000-0000000005e3",
     "5e000004-0000-4000-8000-0000000005e4",
 )
-"""SPX's two calls deep in the money, at 5700 and 5710: the spread at $3.05 buys the first and
-sells the second."""
+"""SPX's two calls deep in the money, at 5700 and 5710: the spreads off the tick and at $3.05 buy
+the first and sell the second."""
 FINAL_GATE_SPXW_DEEP_IDS = (
     "6e000003-0000-4000-8000-0000000006e3",
     "6e000004-0000-4000-8000-0000000006e4",
@@ -337,9 +341,9 @@ FINAL_GATE_SPXW_DEEP_IDS = (
 """SPXW's two calls at the same strikes, picked only when no SPX call is tradable."""
 FINAL_GATE_SPX_DEEP_QUOTES = (("110.00", "110.20"), ("100.00", "100.20"))
 """The deep calls' bids and asks: the spread bids 9.80, and 9.40 with each leg's quote moved
-against it by its width, so $3.10, the price $3.05 may be re-priced to, is under half of
-either. Its off-tick price is over $1, so the off-tick spread keeps the calls at 5800 and
-5805."""
+against it by its width, so $3.10, the price $3.03 and $3.05 may be re-priced to, is under half
+of either. Its price off and above every tick is over $1, so the control keeps the calls at
+5800 and 5805."""
 
 FINAL_GATE_ACCOUNTS: tuple[FinalGateAccount, ...] = (
     FinalGateAccount("5QR71113", "margin", False, "6702.19", "3.33", (2, 1), "OTHAX", "7.000000"),
@@ -374,13 +378,13 @@ FINAL_GATE_XSP_KEYS = (
     "XSP buy limit by contract",
     "XSP buy limit with quantity 1.0",
     "XSP stop-limit buy",
-    "XSP debit spread",
     "SPX debit spread on the tick",
     "SPX debit spread off the tick",
+    "XSP debit spread",
     "SPX debit spread at $3.05",
 )
-"""The XSP part's orders after the buy limit by option id, each resting and cancelled once
-placed: the later XSP orders, then the SPX spreads on the default SPX legs."""
+"""The XSP part's orders after the buy limit by option id, in run order, each resting and
+cancelled once placed: the later single-leg XSP orders, then the spreads."""
 FINAL_GATE_SPREAD_KEYS = frozenset(
     {
         "XSP debit spread",
@@ -454,6 +458,12 @@ FINAL_GATE_TRANSFER_STATE = "pending-qx3"
 FINAL_GATE_WITHDRAWAL_ID = "0c000002-0000-4000-8000-0000000000c2"
 FINAL_GATE_WITHDRAWAL_CREATED = "2023-11-01T15:00:00Z"
 """When the scenario's withdrawal record was made: before the fake clock's day."""
+FINAL_GATE_ELSEWHERE_REFUSED = (
+    "unconfirmed, UnexpectedResponseError, status 200, the reply can't be read as a BankTransfer "
+    "(it names an account other than the one asked for); the transfer may have been made: read "
+    f"the bank transfers before trying again; {CHECK_HISTORY}"
+)
+"""A bank transfer's line when the library refuses a record naming another account."""
 
 _FINAL_GATE_NUMMUS = "https://nummus.robinhood.com"
 FINAL_GATE_CRYPTO_ORDERS = f"{_FINAL_GATE_NUMMUS}/orders/"
@@ -727,18 +737,17 @@ def _final_gate_option_key(body: Mapping[str, Any]) -> str:
     legs = cast("list[Mapping[str, Any]]", body.get("legs") or [{}])
     if len(legs) > 1:
         options = " ".join(str(leg.get("option", "")) for leg in legs)
+        price = Decimal(str(body.get("price")))
+        on_tick = price % Decimal(FINAL_GATE_SPX_MULTILEG["below_tick"]) == 0
         if any(
             option_id in options
             for option_id in (*FINAL_GATE_SPX_DEEP_IDS, *FINAL_GATE_SPXW_DEEP_IDS)
         ):
-            return "SPX debit spread at $3.05"
+            return "SPX debit spread at $3.05" if on_tick else "SPX debit spread off the tick"
         if not any(
             option_id in options for option_id in (*FINAL_GATE_SPX_IDS, *FINAL_GATE_SPXW_IDS)
         ):
             return "XSP debit spread"
-        price = Decimal(str(body.get("price")))
-        multileg = Decimal(FINAL_GATE_SPX_MULTILEG["below_tick"])
-        on_tick = price % multileg == 0
         return "SPX debit spread on the tick" if on_tick else "SPX debit spread off the tick"
     option = str(legs[0].get("option", ""))
     if FINAL_GATE_XSP_ID not in option:
@@ -815,6 +824,7 @@ def _final_gate_accounts(  # noqa: PLR0913 -- the account answers a scenario var
             "cash_available_for_withdrawal": account.withdrawable,
             "effective_option_level": account.effective_option_level,
             "deactivated": account.deactivated,
+            "cash_held_for_orders": account.cash_held_for_orders,
         }
         for account in listed
     ]

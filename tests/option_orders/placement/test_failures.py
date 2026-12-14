@@ -34,8 +34,13 @@ from tests.option_orders.placement.support import (
     COMMITTED_TICKS,
     LISTING,
     METHODS,
+    NO_BODY,
+    NO_ID,
+    NOT_AN_OBJECT,
     NUMBERS,
     ORDERS_URL,
+    PLACED_NOTE,
+    PLACED_OUTCOME,
     PRICE_METHODS,
     SECOND,
     answer_listing,
@@ -56,10 +61,6 @@ from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 pytestmark = pytest.mark.unit
 
 PLANTED = (*NUMBERS, *ACCOUNT_URLS)
-PLACED_NOTE = (
-    "The order may have been placed, so read the open orders and the recent order history "
-    "before placing it again."
-)
 # Failures of the POST after it was sent, each with the kind it raises.
 SENT_FAILURES = [
     pytest.param({"status": 502, "body": "synthetic gateway page"}, RequestRefusedError, id="502"),
@@ -225,9 +226,6 @@ def order_without_id() -> dict[str, Any]:
     return order
 
 
-NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
-NO_ID = "it has no id"
-NO_BODY = "it has no body"
 # Each: the reply as served, the body the error carries (None for no body), and the reason
 # its message gives.
 UNREADABLE_REPLIES = [
@@ -243,10 +241,6 @@ UNREADABLE_REPLIES = [
     pytest.param({"json": {"detail": "synthetic"}}, {"detail": "synthetic"}, NO_ID, id="no-id"),
     pytest.param({"json": order_without_id()}, order_without_id(), NO_ID, id="order-without-id"),
 ]
-PLACED_OUTCOME = (
-    "the order may have been placed, so read the open orders and the recent order history "
-    "before placing it again"
-)
 
 
 @pytest.mark.parametrize("name", METHODS)

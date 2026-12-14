@@ -6,8 +6,9 @@ resting limit buy, and ``008.json`` the answer to its cancel. Each ``load`` pars
 afresh, so a case that edits its copy into a synthetic variant never changes another case's.
 Every variant keeps the recorded shape and takes synthetic values only.
 
-A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
-``tests/fixtures/``, since other packages answer with the same payload.
+``load`` names a file by its path under ``fixtures/`` and reads it through
+``tests.shared_fixtures.read_fixture``, which takes a payload other packages share from its one
+copy in ``tests/fixtures/``.
 """
 
 from pathlib import Path

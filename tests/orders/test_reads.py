@@ -1,4 +1,4 @@
-"""The one-order read rule: a 2xx answer with no order id is an unexpected answer (A-99)."""
+"""The one-order read rule: a 2xx answer with no order id is an unexpected answer."""
 
 from dataclasses import dataclass
 

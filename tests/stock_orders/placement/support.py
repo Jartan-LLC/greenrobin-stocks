@@ -9,8 +9,9 @@ answer to that buy, left resting. Each loader parses the file afresh, so a case 
 its copy never changes another case's; every variant keeps the recorded shape and takes
 synthetic values.
 
-A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one copy in
-``tests/fixtures/``, since other packages answer with the same payload.
+``load`` names a file by its path under ``fixtures/`` and reads it through
+``tests.shared_fixtures.read_fixture``, which takes a payload other packages share from its one
+copy in ``tests/fixtures/``.
 """
 
 import datetime

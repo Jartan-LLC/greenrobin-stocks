@@ -474,6 +474,8 @@ def test_two_async_states_asking_one_name_on_one_loop_exclude_each_other():
 
 def test_a_sync_handle_released_twice_leaves_a_later_hold_of_its_name_held():
     name = "drivers-sync-release-once"
+    # Held here: the registry holds locks weakly, so a lookup after the run makes a new one.
+    named = drivers._thread_lock(name)
 
     def routine() -> Routine[bool]:
         first = yield from lock(name)
@@ -488,7 +490,7 @@ def test_a_sync_handle_released_twice_leaves_a_later_hold_of_its_name_held():
     still_held = run_sync(state_for("sync", ok), routine())
 
     assert still_held
-    assert not drivers._thread_lock(name).locked()
+    assert not named.locked()
 
 
 def test_a_sync_handle_the_driver_released_at_an_early_end_releases_nothing_later():

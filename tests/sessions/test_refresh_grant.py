@@ -53,6 +53,7 @@ from tests.sessions.support import (
     PLANTED_REFRESH_TOKEN,
     TOKEN_URL,
     USERNAME,
+    requests_sent,
     token_answer,
 )
 from tests.support import posix_only
@@ -108,10 +109,6 @@ FILE_FORMATS = pytest.mark.parametrize(
     [write_full_login_file, write_legacy_file],
     ids=["full-login-file", "four-key-file"],
 )
-
-
-def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
-    return [(call.request.method, str(call.request.url)) for call in http.calls]
 
 
 def saved(session_file: Path) -> SessionRecord:

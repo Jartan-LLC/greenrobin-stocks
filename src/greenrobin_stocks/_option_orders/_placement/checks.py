@@ -16,7 +16,7 @@ whose fields are the prices it takes, so a spec's prices can't disagree with its
 
 >>> check_choice("open", "position_effect", POSITION_EFFECTS)
 'open'
->>> check_whole_quantity("2", "quantity")
+>>> check_whole_quantity("2", "quantity", "contracts")
 Decimal('2')
 """
 
@@ -60,12 +60,13 @@ TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd", "ioc", "opg")
 _CENT_PLACES: Final = 2
 
 
-def check_whole_quantity(value: object, name: str) -> Decimal:
-    """Check a number of contracts: a positive whole number.
+def check_whole_quantity(value: object, name: str, unit: str) -> Decimal:
+    """Check a count of contracts or spreads: a positive whole number.
 
     Args:
         value: The caller's value.
         name: The caller's label for it, shown verbatim.
+        unit: What it counts, ``"contracts"`` or ``"spreads"``, named in the refusal.
 
     Returns:
         The checked ``Decimal``, its digits kept (``"2.0"`` returns ``Decimal("2.0")``).
@@ -76,7 +77,7 @@ def check_whole_quantity(value: object, name: str) -> Decimal:
     """
     number = check_number(value, name)
     if number <= 0 or places(number) > 0:
-        msg = f"{name} must be a positive whole number of contracts, not {plain_decimal(number)}"
+        msg = f"{name} must be a positive whole number of {unit}, not {plain_decimal(number)}"
         raise ValueError(msg)
     return number
 
@@ -383,7 +384,7 @@ def single_leg_order(
     if given.keys() != set(taken):
         msg = f"a {kind} order takes {rule.takes}"
         raise ValueError(msg)
-    quantity = check_whole_quantity(args.quantity, "quantity")
+    quantity = check_whole_quantity(args.quantity, "quantity", "contracts")
     position_effect = check_choice(args.position_effect, "position_effect", POSITION_EFFECTS)
     direction = check_choice(args.credit_or_debit, "credit_or_debit", DIRECTIONS)
     check_direction_for_side(direction, side, "credit_or_debit")

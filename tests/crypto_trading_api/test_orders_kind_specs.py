@@ -1,8 +1,8 @@
 """Official-API placement takes one spec per order kind, and the increment field is a Literal.
 
 Each kind's spec holds exactly its method's arguments, so an argument the kind doesn't take
-can't be given to it: no kind string, price pairs or "not taken" sentinel remain. What a
-placement checks, sends and raises is pinned by the placement and check suites.
+can't be given to it. What a placement checks, sends and raises is pinned by the placement and
+check suites.
 """
 
 import dataclasses
@@ -81,13 +81,6 @@ def test_an_argument_the_kind_doesnt_take_cant_be_given_to_its_spec(spec: type, 
 
 def test_placement_takes_the_state_and_one_spec():
     assert list(inspect.signature(order_placement.place).parameters) == ["state", "spec"]
-
-
-@pytest.mark.parametrize(
-    "removed", ["_NOT_TAKEN", "_place", "_market", "_limit", "_stop_loss", "_stop_limit"]
-)
-def test_the_kind_string_entry_and_its_wrappers_are_gone(removed: str):
-    assert not hasattr(order_placement, removed)
 
 
 def test_increment_field_is_the_literal_of_the_two_increment_names():

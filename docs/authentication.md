@@ -204,8 +204,9 @@ users can write to, such as `/tmp`, another user can plant a session file holdin
 tokens, and your calls, orders included, then act on their account.
 
 The file is `<session_path>/robinhood<session_name>.session.json`, so by default
-`~/.tokens/robinhood.session.json`. A `session_name` holding `/` or `..` would name a file
-elsewhere, so building the client with one raises `ValueError`.
+`~/.tokens/robinhood.session.json`. A `session_name` holding `/`, `..` or the system's path
+separator (`\` on Windows) would name a file elsewhere, so building the client with one raises
+`ValueError`.
 
 ### Keeping it private
 
@@ -352,8 +353,9 @@ pair, and the others pick that pair up from the file, so the pair rotates once h
 share it.
 
 On an NFS mount, processes on different machines take turns only through the NFS server's
-locking, so the server must support locking. A mount with the NFS option local_lock keeps the
-turns to one machine; there, give each machine its own session, as the warning below says.
+locking, so the server must support locking. A mount with the NFS option `local_lock=flock` or
+`local_lock=all` keeps the turns to one machine; there, give each machine its own session, as
+the warning below says.
 
 A client logged in with a username takes from the file only a pair saved for that username:
 any other pair makes its next renewal raise `SessionUsernameMismatchError`, as

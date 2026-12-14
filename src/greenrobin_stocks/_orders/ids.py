@@ -1,8 +1,11 @@
 """The order-id rule every order area shares: one pattern, its check and its predicate.
 
 Tax lots, stock orders, option orders, app crypto and the official Crypto Trading API check a
-caller's order id with :func:`check_order_id` before it goes into a request's path; the
-cancel-alls judge an open order's id with :func:`is_order_id`, which raises nothing.
+caller's order id with :func:`check_order_id` before it goes into a request's path. The stock,
+app-crypto and Crypto Trading API cancel-alls judge an open order's id with
+:func:`is_order_id`, which raises nothing. The option cancel-all doesn't: it puts the id of
+each open order into the cancel's path unchecked, relying on the option order model reading
+an id only as a hyphenated UUID, so loosening that model's id rule would reach the path.
 """
 
 import re

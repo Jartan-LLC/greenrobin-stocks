@@ -376,10 +376,11 @@ tax-withholding values aren't attributes; read them from `.raw` when the answer 
 and [`cancel_all_crypto_api_orders`](project:#greenrobin_stocks.Client.cancel_all_crypto_api_orders)
 read the account's whole crypto order history, a request a page, so a long history costs many
 requests against Robinhood's rate limit of 100 requests a minute.
-`get_all_open_crypto_api_orders` asks for pages of 100 orders through v2's `limit`, a size
-unmeasured live and a parameter v2's published reference doesn't list for its order list; when
-Robinhood refuses it, the first page is sent again without it and the pages come at Robinhood's
-default size. That is about 100 pages a minute at the rate limit.
+`get_all_open_crypto_api_orders` asks for a first page of 100 orders through v2's `limit`, a
+size unmeasured live and a parameter v2's published reference doesn't list for its order list,
+and later pages follow Robinhood's `next` links as given; when Robinhood refuses `limit`, the
+first page is sent again without it and the pages come at Robinhood's default size. Past the
+rate limit Robinhood answers 429, which the client waits out within its `max_retries`.
 `cancel_all_crypto_api_orders` reads at Robinhood's default page size.
 
 Unchecked until a live run, for orders:

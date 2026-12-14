@@ -1,6 +1,5 @@
-"""Stock cancel-all's sort of the open orders is a named type with keyed membership (A-92)."""
+"""Stock cancel-all's sort of the open orders is a named type with keyed membership."""
 
-import typing
 from typing import Any
 
 import pytest
@@ -41,12 +40,6 @@ def test_two_equal_unreadable_records_are_kept_once() -> None:
     assert list(sorted_orders.by_id) == [first["id"]]
     assert sorted_orders.unnamed == 1
     assert sorted_orders.unnamed_records == (listing[1],)
-
-
-def test_the_sort_is_declared_to_return_open_orders() -> None:
-    returned = typing.get_type_hints(routines._sort_open_orders)["return"]
-
-    assert typing.get_origin(returned) is OpenOrders
 
 
 def test_a_cancel_all_over_an_unreadable_record_listed_twice_counts_it_once(

@@ -1,7 +1,7 @@
 """The account and dividend summaries, and the helper that builds a model from typed figures.
 
 The account summary runs on both clients through the harness; the dividend summary and the
-helper run directly. Each pins today's values, ``.raw`` and messages: a figure whose exponent
+helper run directly. Each pins the values, ``.raw`` and messages: a figure whose exponent
 is positive reads as its plain form, one past the number kind's exponent bound can't be read,
 and ``build_from_figures`` gives what writing a figure out and reading it back gives.
 """

@@ -1,4 +1,4 @@
-"""An order's URL is built in one place, ``order_url``, which the read and the cancel call (A-98)."""
+"""An order's URL is built in one place, ``order_url``, which the read and the cancel call."""
 
 import ast
 import inspect

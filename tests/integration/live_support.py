@@ -1,4 +1,4 @@
-"""The live suite's renewal check and readers of its entry module, for the offline tests.
+"""The live suite's renewal check and readers of its entry module, for it and its offline tests.
 
 The offline tests read ``test_live.py``'s source rather than import it, so no module imports a
 test module.

@@ -184,7 +184,8 @@ def tax_lot_sale(
         and the lots.
 
     Raises:
-        TypeError: The symbol, the lot list's form, an id or a number is of a refused type.
+        TypeError: The symbol, the lot list's form, an id or a number is of a refused type, or
+            a choice isn't a ``str``.
         ValueError: Any other refusal, the first in the module's order.
     """
 

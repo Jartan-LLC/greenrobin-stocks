@@ -1,4 +1,4 @@
-"""The one-order read on both clients refuses a 2xx answer with no order id (A-99)."""
+"""The one-order read on both clients refuses a 2xx answer with no order id."""
 
 from typing import Any
 

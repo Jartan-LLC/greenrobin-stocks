@@ -41,7 +41,7 @@ INSTRUMENTS_BATCH = 75
 # The most symbols one ``instruments/?symbols=`` request carries: the largest list seen
 # answered in full (``?symbols=AAPL,MSFT``, 2026-11-23 and 2026-12-01: exactly the two asked,
 # no ``next``). A larger list is unproven, and one cut short by an unknown cap would read as
-# unknown symbols. Raised once the live check B-7 measures the cap.
+# unknown symbols. Raised once a live check measures the cap.
 INSTRUMENT_SYMBOLS_BATCH = 2
 
 

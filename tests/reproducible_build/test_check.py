@@ -179,6 +179,7 @@ def test_leftovers_in_dist_are_kept_and_never_compared(
 
     assert status == 0
     assert (dist / "demo-0.9.tar.gz").read_bytes() == b"not even an archive"
+    assert sorted(p.name for p in dist.iterdir()) == sorted(["demo-0.9.tar.gz", WHEEL, SDIST])
     expected = write_build(tmp_path / "expected")
     assert (dist / WHEEL).read_bytes() == (expected / WHEEL).read_bytes()
     first, second = checkout.builder.calls

@@ -63,8 +63,9 @@ class Planned:
         step: The step.
         price: The price it would send, or ``None`` for an order that carries none, such as
             a market buy or a trailing stop.
-        cash: The most it can cost, or ``None`` for an order that needs no cash, such as a
-            sell.
+        cash: The cash its buying power or settled cash must cover: the most it can cost, or
+            for the crypto API stop-loss buy, which no price caps once triggered, its cost at
+            the stop; ``None`` for an order that needs no cash, such as a sell.
     """
 
     step: Step

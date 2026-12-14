@@ -45,6 +45,7 @@ from tests.option_orders.placement.support import (
     EXPIRATION,
     ID_LOOKUP,
     LISTING,
+    NOT_AN_OBJECT,
     OPTION_ID,
     OPTION_URL,
     SECOND,
@@ -173,9 +174,6 @@ def test_the_send_step_posts_once_and_returns_the_order(
     assert isinstance(order, OptionOrder)
     assert order.raw == order_answer()
     assert requests(http) == [order_post(BODY, number)]
-
-
-NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
 
 
 @pytest.mark.parametrize(

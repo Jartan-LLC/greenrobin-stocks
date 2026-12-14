@@ -10,7 +10,7 @@ unclassified.
 - R-9 (the reply to a POST that may have acted is read apart): an acting method's entry for
   such a kind, or its ``CryptoApiOrderSentError`` entry (raised as the failed request's kind
   without subclassing it), says the order, the cancel, the transfer or the unlinking may have
-  happened, in one of R-9's phrases. R-166 allows this phrase pin: it is a safety warning.
+  happened, in one of R-9's phrases. The phrase is pinned on purpose: it is a safety warning.
 
 Two tests back the declared classes: each ``SENDS_NOTHING`` method sends nothing, and ``ACTS``
 is R-9's set of methods spelled as names. A failure names every break at once, method by
@@ -382,8 +382,8 @@ class Planted:
 
         Raises:
             RequestFailedError: The pair read failed; no order is sent.
-            CryptoApiOrderSentError: The POST went out, then failed; the order may have been
-                placed.
+            CryptoApiOrderSentError: The POST was sent or tried, then failed; the order may
+                have been placed.
         """
 
 

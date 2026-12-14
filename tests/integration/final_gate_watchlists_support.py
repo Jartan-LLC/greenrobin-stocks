@@ -17,11 +17,9 @@ OWNER_ID = "0f000002-0000-4000-8000-0000000000f2"
 
 
 EMPTY = "empty"
-
-
+"""A write's answer: a 201 with no body."""
 Answer = str | FinalGateRefusal | Exception
-
-
+"""How the server answers a write: ``"ok"``, ``EMPTY``, a refusal, or a transport error."""
 NAME_TAKEN = FinalGateRefusal(400, {"display_name": ["exists"]})
 Handle = Callable[[httpx2.Request], httpx2.Response]
 

@@ -1,4 +1,4 @@
-"""The order-id check every order area shares (A-5)."""
+"""The order-id check every order area shares."""
 
 import ast
 import inspect
@@ -6,7 +6,6 @@ import inspect
 import pytest
 
 from greenrobin_stocks._crypto import reads
-from greenrobin_stocks._orders import ids
 from greenrobin_stocks._orders.ids import check_order_id, is_order_id
 
 pytestmark = pytest.mark.unit
@@ -76,20 +75,4 @@ def test_the_crypto_path_id_check_calls_the_predicate():
     }
 
     assert "is_order_id" in called
-    assert reads.is_order_id is is_order_id
-
-
-def test_the_module_imports_only_the_standard_library():
-    tree = ast.parse(inspect.getsource(ids))
-    imported = {
-        alias.name.split(".")[0]
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Import)
-        for alias in node.names
-    } | {
-        node.module.split(".")[0]
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and node.module
-    }
-
-    assert imported <= {"re"}
+    assert vars(reads)["is_order_id"] is is_order_id

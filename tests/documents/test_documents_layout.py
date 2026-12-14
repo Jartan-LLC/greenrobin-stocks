@@ -58,8 +58,26 @@ def test_the_listed_documents_travel_as_the_named_value(name: str):
 # One check for the optional name
 
 
-def test_the_routines_define_no_second_optional_name_check():
-    assert "_check_optional_name" not in vars(routines)
+def test_the_optional_name_and_doctype_have_the_one_check_and_no_other():
+    tree = tree_of(routines)
+    checked = {
+        ast.literal_eval(node.args[0])
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "check_optional_text"
+    }
+    # Every type check is in ``_paths``: a second optional-name check here would raise TypeError.
+    type_errors = [
+        ast.unparse(node)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Raise)
+        and node.exc is not None
+        and "TypeError" in names_in(node.exc)
+    ]
+
+    assert checked == {"name", "doctype"}
+    assert type_errors == []
 
 
 # The symbol edits read their refs once
