@@ -83,13 +83,15 @@ credential:
 - Its `build` job builds, checks and smoke-installs the files, and on a tag fails unless the
   tag matches `__version__` in `src/greenrobin_stocks/__init__.py`. It holds no publishing
   permission.
-- The upload jobs, `publish-pypi` and `publish-testpypi`, only upload the files.
+- The upload jobs, `publish-pypi` and `publish-testpypi`, only sign the files' PEP 740
+  attestations, each with its own identity, and upload the files with them.
 
 `release.yml` creates the tag's GitHub Release:
 
-- It waits up to 45 minutes for the tag's `publish-pypi.yml` run, then attaches the wheel and
-  sdist that run uploaded. A tag whose publish didn't succeed within that wait gets no
-  Release.
+- A read-only job waits up to 45 minutes for the tag's `publish-pypi.yml` run and checks the
+  wheel and sdist that run uploaded with `ci/dist_shape.py`, the check the `build` job runs.
+  The job that creates the Release runs no repository code and attaches those two files. A tag
+  whose publish didn't succeed within that wait gets no Release.
 - The notes are the tag's `CHANGELOG.md` section (`## [1.2.0]` for `v1.2.0`) with its
   hard-wrapped lines joined. When there is no `CHANGELOG.md`, or that section is missing,
   empty or holds only HTML comments, they are GitHub's generated notes, with a warning in the

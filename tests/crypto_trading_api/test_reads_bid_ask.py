@@ -1,8 +1,8 @@
 """The best bid and ask read on both clients.
 
 One signed GET with the symbols' query and no paging; the results are matched by symbol
-through the same rules as the by-symbols pair read. The prices are JSON numbers in v1, so
-the fixtures keep them to at most 15 significant digits.
+through the same rules as the by-symbols pair read. The prices are JSON numbers in v1, written
+here from Python floats, so the fixtures keep them to at most 15 significant digits.
 """
 
 from datetime import UTC, datetime

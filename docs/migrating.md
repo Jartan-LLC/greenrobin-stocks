@@ -26,6 +26,16 @@ sorted() orders the function name, then the argument name. Use one of these form
     - `function`, argument `old`: removed; what to use instead.
     - `function`, argument `old`: now required; what to pass.
 
+When the name the entry says changed (the function of a function entry, the argument of an
+argument entry) has a row in the API convention's "Public names" table, the entry ends with a
+link to that row's anchor, `name-` and the name with each `_` as `-`, one space after its last
+full stop:
+
+    - `request_get`: removed; nothing public replaces it. [Reason](api-convention.md#name-request-get).
+
+tests/test_convention_pages.py checks that every such entry has its link and no other entry
+has one.
+
 For a removed `info` argument, "what to use instead" takes one of three forms, here for a
 function that returns a list; for one model, "models it returns" becomes "it returns" and "their"
 becomes "its":
@@ -1241,6 +1251,7 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
 
 - `filter_data`: removed; read the attribute of the model a method returns instead, such as
   `rh.get_stock_quote_by_symbol("AAPL").ask_price`, since `info=` is gone with it.
+  [Reason](api-convention.md#name-filter-data).
 - `get_all_stocks_from_market_tag`: removed; nothing replaces it. Robinhood's midlands/tags
   endpoint it read answers 404.
 - `get_currency_pairs`: removed; use `rh.get_crypto_currency_pairs()` instead, which reads the same
@@ -1265,19 +1276,23 @@ pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="stat
   answers.
 - `request_delete`: removed; nothing public replaces it. Call the client method for what you
   deleted; a failed request raises with Robinhood's status and body.
+  [Reason](api-convention.md#name-request-delete).
 - `request_document`: removed; use `rh.download_document(url, name=..., dirpath=...)` instead,
-  which saves the document and returns its path.
+  which saves the document and returns its path. [Reason](api-convention.md#name-request-document).
 - `request_get`: removed; nothing public replaces it. Call the client method that reads that data;
   a failed request raises with Robinhood's status and body.
+  [Reason](api-convention.md#name-request-get).
 - `request_post`: removed; nothing public replaces it. Call the client method for the order or
   transfer; a refused one raises `RequestRefusedError` with Robinhood's status and body.
+  [Reason](api-convention.md#name-request-post).
 - `set_output`: removed; nothing replaces it. Messages go to the `greenrobin_stocks` logger:
   configure Python's `logging` instead, as [Configure logging instead of
   set_output](#configure-logging-instead-of-set_output) shows.
 - `update_session`: removed; nothing replaces it. Each client holds its own session; for your own
   headers, proxies or hooks, pass an `httpx2.Client` as
-  `greenrobin_stocks.Client(http_client=...)`.
+  `greenrobin_stocks.Client(http_client=...)`. [Reason](api-convention.md#name-update-session).
 - `withdrawl_funds_to_bank_account`: renamed to `withdraw_funds_to_bank_account`.
+  [Reason](api-convention.md#name-withdrawl-funds-to-bank-account).
 
 ### Arguments
 

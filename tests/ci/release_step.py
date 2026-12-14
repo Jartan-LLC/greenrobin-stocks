@@ -1,13 +1,18 @@
-"""Run `release.yml`'s Create GitHub Release step against stubs, for the tests of `tests/ci/`.
+"""Run `release.yml`'s two release steps against stubs, for the tests of `tests/ci/`.
 
-The step runs as the runner runs it, with ``bash -e``, and stubs first on
-``PATH``: a ``gh`` that logs every call, answers ``run list`` from a list of
-responses, copies fixture files on ``run download`` and lists the given
-Releases, and a ``sleep`` that logs and returns at once. Any other ``gh`` call
-exits 2. Nothing reaches the network.
+The assets job's Find the tag's published files step runs first, in its own
+working directory holding only ``ci/dist_shape.py`` as its sparse checkout does;
+if it succeeds, the release job's Create GitHub Release step runs in another,
+given the outputs the first wrote to ``$GITHUB_OUTPUT``. Each runs as the runner
+runs it, with ``bash -e``, and stubs first on ``PATH``: a ``gh`` that logs every
+call, answers ``run list`` from a list of responses, copies fixture files on
+``run download`` and lists the given Releases, a ``sleep`` that logs and returns
+at once, and a ``python3`` that runs the test's interpreter. Any other ``gh``
+call exits 2. Nothing reaches the network.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -26,8 +31,7 @@ posix_shell = pytest.mark.skipif(
 SHA = "0123456789abcdef0123456789abcdef01234567"
 WHEEL = "greenrobin_stocks-4.0.0-py3-none-any.whl"
 SDIST = "greenrobin_stocks-4.0.0.tar.gz"
-# Builds that both copies of the dist-shape check, in publish-pypi.yml and release.yml,
-# must refuse.
+# Builds that the dist-shape check, ci/dist_shape.py, refuses.
 WRONG_FILES = [
     pytest.param((WHEEL, SDIST, "extra.txt"), id="an extra file"),
     pytest.param((WHEEL, "greenrobin_stocks-4.0.1-py3-none-any.whl", SDIST), id="two wheels"),
@@ -68,6 +72,17 @@ esac
 SLEEP = """#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"$SLEEPS"
 """
+
+PYTHON3 = """#!/usr/bin/env bash
+exec "$REAL_PYTHON" "$@"
+"""
+
+RELEASE = "release.yml"
+ASSETS_STEP = "Find the tag's published files"
+RELEASE_STEP = "Create GitHub Release"
+SHAPE_CHECK = Path(__file__).resolve().parents[2] / "ci" / "dist_shape.py"
+# The release step's environment variable for each assets job output, as its env: maps them.
+_NEEDS = {"RUN_ID": "run", "WHEEL": "wheel", "SDIST": "sdist"}
 
 
 @dataclass
@@ -110,27 +125,24 @@ class Given:
     notes: str = ""
 
 
-def run_step(tmp_path: Path, responses: list[str], given: Given | None = None) -> Step:
-    given = given or Given()
+def _environment(tmp_path: Path, responses: list[str], given: Given) -> dict[str, str]:
+    """Write the stubs and fresh logs, and return the environment both steps run with."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    _write_executable(bin_dir / "gh", GH)
-    _write_executable(bin_dir / "sleep", SLEEP)
-    work = tmp_path / "work"
-    work.mkdir(exist_ok=True)
-    script = tmp_path / "step.sh"
-    script.write_text(step_script("release.yml", "Create GitHub Release"), encoding="utf-8")
-    log = {name: tmp_path / name for name in ("calls", "sleeps", "created", "responses")}
-    for name in ("calls", "sleeps", "created"):
-        log[name].unlink(missing_ok=True)
-    log["responses"].write_text("".join(f"{r}\n" for r in responses), encoding="utf-8")
-    env = {
+    for name, text in (("gh", GH), ("sleep", SLEEP), ("python3", PYTHON3)):
+        _write_executable(bin_dir / name, text)
+    for name in ("calls", "sleeps", "created", "outputs"):
+        (tmp_path / name).unlink(missing_ok=True)
+    (tmp_path / "responses").write_text("".join(f"{r}\n" for r in responses), encoding="utf-8")
+    return {
         **os.environ,
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-        "CALLS": str(log["calls"]),
-        "SLEEPS": str(log["sleeps"]),
-        "CREATED": str(log["created"]),
-        "RESPONSES": str(log["responses"]),
+        "REAL_PYTHON": sys.executable,
+        "CALLS": str(tmp_path / "calls"),
+        "SLEEPS": str(tmp_path / "sleeps"),
+        "CREATED": str(tmp_path / "created"),
+        "RESPONSES": str(tmp_path / "responses"),
+        "GITHUB_OUTPUT": str(tmp_path / "outputs"),
         "ARTIFACT": str(artifact(tmp_path, *given.files)),
         "VIEW_STATUS": "0" if given.released else "1",
         "TAGS": "".join(f"{tag}\n" for tag in given.releases),
@@ -143,24 +155,62 @@ def run_step(tmp_path: Path, responses: list[str], given: Given | None = None) -
         "PRERELEASE": given.prerelease,
         "RUNNER_TEMP": str(tmp_path),
     }
+
+
+def _run(step: str, work: Path, env: dict[str, str]) -> tuple[int, list[str]]:
+    """Run a step in ``work``; return its exit status and its lines, stderr merged in order."""
+    work.mkdir(exist_ok=True)
+    script = work.parent / f"{work.name}.sh"
+    script.write_text(step_script(RELEASE, step), encoding="utf-8")
     result = subprocess.run(  # noqa: S603 -- fixed interpreter, test-owned script
         ["bash", "-e", str(script)],  # noqa: S607 -- the runner's bash, as the step uses
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         text=True,
         check=False,
         env=env,
         cwd=work,
     )
-    assert "unexpected: gh" not in result.stderr
+    assert "unexpected: gh" not in result.stdout
+    return result.returncode, result.stdout.splitlines()
 
+
+def _step(tmp_path: Path, returncode: int, output: list[str]) -> Step:
     def read(name: str) -> list[str]:
-        return log[name].read_text(encoding="utf-8").splitlines() if log[name].exists() else []
+        path = tmp_path / name
+        return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
 
     return Step(
-        returncode=result.returncode,
-        output=result.stdout.splitlines(),
+        returncode=returncode,
+        output=output,
         calls=[line.split("\t") for line in read("calls")],
         sleeps=read("sleeps"),
-        created=read("created") if log["created"].exists() else None,
-        work=work,
+        created=read("created") if (tmp_path / "created").exists() else None,
+        work=tmp_path / "work",
     )
+
+
+def _release(tmp_path: Path, env: dict[str, str], outputs: dict[str, str]) -> tuple[int, list[str]]:
+    needs = {env_name: outputs.get(output, "") for env_name, output in _NEEDS.items()}
+    return _run(RELEASE_STEP, tmp_path / "work", {**env, **needs})
+
+
+def run_step(tmp_path: Path, responses: list[str], given: Given | None = None) -> Step:
+    """Run the assets step and, if it succeeds, the release step with the outputs it wrote."""
+    env = _environment(tmp_path, responses, given or Given())
+    assets = tmp_path / "assets_job"
+    (assets / "ci").mkdir(parents=True, exist_ok=True)
+    shutil.copy(SHAPE_CHECK, assets / "ci" / SHAPE_CHECK.name)
+    returncode, output = _run(ASSETS_STEP, assets, env)
+    if returncode == 0:
+        written = (tmp_path / "outputs").read_text(encoding="utf-8").splitlines()
+        outputs = dict(line.split("=", 1) for line in written)
+        returncode, more = _release(tmp_path, env, outputs)
+        output += more
+    return _step(tmp_path, returncode, output)
+
+
+def run_release_step(tmp_path: Path, outputs: dict[str, str], given: Given | None = None) -> Step:
+    """Run the release step alone, given the assets job's outputs (``run``, ``wheel``, ``sdist``)."""
+    env = _environment(tmp_path, [], given or Given())
+    return _step(tmp_path, *_release(tmp_path, env, outputs))

@@ -1,15 +1,25 @@
 """Tests for the files `release.yml` attaches to a Release, and when it creates none.
 
-The Create GitHub Release step waits for the tag's `publish-pypi.yml` push run
-and attaches that run's ``dist`` artifact. Each test runs the step against
-`release_step`'s stubs.
+The assets job waits for the tag's `publish-pypi.yml` push run and checks that
+run's ``dist`` artifact with ``ci/dist_shape.py``; the release job downloads the
+artifact again and attaches the two files the assets job named. Each test runs
+the two steps against `release_step`'s stubs.
 """
 
 import hashlib
 from pathlib import Path
 
 import pytest
-from release_step import SDIST, SHA, WHEEL, WRONG_FILES, Given, posix_shell, run_step
+from release_step import (
+    SDIST,
+    SHA,
+    WHEEL,
+    WRONG_FILES,
+    Given,
+    posix_shell,
+    run_release_step,
+    run_step,
+)
 
 pytestmark = [pytest.mark.unit, posix_shell]
 
@@ -43,13 +53,14 @@ def test_attaches_exactly_the_published_files(tmp_path: Path) -> None:
     for name in (WHEEL, SDIST):
         assert digest(step.work / "assets" / name) == digest(fixture / name)
     assert step.commands() == [
-        "release view",
         "run list",
+        "run download",
+        "release view",
         "run download",
         "release list",
         "release create",
     ]
-    assert step.calls[1] == [
+    assert step.calls[0] == [
         "run",
         "list",
         "--workflow",
@@ -67,7 +78,8 @@ def test_attaches_exactly_the_published_files(tmp_path: Path) -> None:
         "--jq",
         JQ,
     ]
-    assert step.calls[2] == ["run", "download", "42", "--name", "dist", "--dir", "assets"]
+    download = ["run", "download", "42", "--name", "dist", "--dir", "assets"]
+    assert step.calls[1] == step.calls[3] == download
     assert step.sleeps == []
 
 
@@ -100,7 +112,7 @@ def test_a_pre_release_carries_the_normalized_file_names(tmp_path: Path) -> None
         "--prerelease",
         "--verify-tag",
     ]
-    assert step.calls[1][7] == "v4.0.0-rc.1"
+    assert step.calls[0][7] == "v4.0.0-rc.1"
 
 
 @pytest.mark.parametrize("conclusion", ["failure", "cancelled", "skipped"])
@@ -109,7 +121,7 @@ def test_a_publish_that_didnt_succeed_creates_no_release(tmp_path: Path, conclus
     assert step.returncode == 1
     assert f"publish-pypi.yml run 9 concluded {conclusion}" in step.output
     assert step.output[-1] == NO_RELEASE.format(tag="v4.0.0")
-    assert step.commands() == ["release view", "run list"]
+    assert step.commands() == ["run list"]
     assert step.sleeps == []
     assert step.created is None
 
@@ -127,7 +139,7 @@ def test_gives_up_after_the_bound_and_creates_no_release(
 ) -> None:
     step = run_step(tmp_path, responses)
     assert step.returncode == 1
-    assert step.commands() == ["release view"] + ["run list"] * 6
+    assert step.commands() == ["run list"] * 6
     assert step.sleeps == ["1"] * 5
     assert (
         f"no completed publish-pypi.yml push run for v4.0.0 at {SHA} after 6 checks" in step.output
@@ -149,7 +161,7 @@ def test_a_re_run_after_the_publish_succeeded_creates_the_release(tmp_path: Path
 def test_an_existing_release_is_left_as_it_is(tmp_path: Path) -> None:
     step = run_step(tmp_path, ["1 completed success"], Given(released=True))
     assert step.returncode == 0
-    assert step.calls == [["release", "view", "v4.0.0"]]
+    assert step.calls[2:] == [["release", "view", "v4.0.0"]]
     assert step.sleeps == []
     assert step.created is None
 
@@ -183,11 +195,12 @@ def test_changelog_notes_go_to_the_release_as_a_notes_file(tmp_path: Path) -> No
         ),
     ],
 )
-def test_bad_notes_fail_before_the_wait(tmp_path: Path, given: Given, error: str) -> None:
+def test_bad_notes_create_no_release(tmp_path: Path, given: Given, error: str) -> None:
     step = run_step(tmp_path, ["1 completed success"], given)
     assert step.returncode == 1
-    assert step.commands() == ["release view"]
+    assert step.commands()[2:] == ["release view"]
     assert f"::error::{error}" in step.output
+    assert step.created is None
 
 
 def test_an_unset_pre_release_flag_creates_no_release(tmp_path: Path) -> None:
@@ -202,10 +215,31 @@ def test_an_unset_pre_release_flag_creates_no_release(tmp_path: Path) -> None:
 def test_a_wrong_set_of_files_creates_no_release(tmp_path: Path, files: tuple[str, ...]) -> None:
     step = run_step(tmp_path, ["1 completed success"], Given(files=files))
     assert step.returncode == 1
-    (error,) = [line for line in step.output if line.startswith("::error::")]
-    assert error.startswith(
-        "::error::Expected one py3-none-any wheel and one sdist in the dist artifact of run 1, found: "
+    found = " ".join(sorted(f"assets/{f}" for f in files))
+    assert [line for line in step.output if line.startswith("::error::")] == [
+        f"::error::Expected one py3-none-any wheel and one sdist in assets/, found: {found}"
+    ]
+    assert step.commands() == ["run list", "run download"]
+    assert step.created is None
+
+
+@pytest.mark.parametrize(
+    ("wheel", "sdist"),
+    [
+        pytest.param("", "", id="no names"),
+        pytest.param("greenrobin_stocks-4.0.1-py3-none-any.whl", SDIST, id="a wheel not there"),
+        pytest.param(WHEEL, "greenrobin_stocks-4.0.1.tar.gz", id="an sdist not there"),
+    ],
+)
+def test_the_release_job_refuses_files_the_assets_job_did_not_check(
+    tmp_path: Path, wheel: str, sdist: str
+) -> None:
+    step = run_release_step(tmp_path, {"run": "7", "wheel": wheel, "sdist": sdist})
+    assert step.returncode == 1
+    assert step.output[-1] == (
+        f"::error::Run 7's dist artifact doesn't hold the files the assets job checked "
+        f"({wheel}, {sdist})"
     )
-    assert sorted(error.partition("found: ")[2].split()) == sorted(f"assets/{f}" for f in files)
-    assert "release create" not in step.commands()
+    assert step.commands() == ["release view", "run download"]
+    assert step.calls[1] == ["run", "download", "7", "--name", "dist", "--dir", "assets"]
     assert step.created is None

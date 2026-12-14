@@ -27,17 +27,14 @@ from tests.market_data.company.fixtures import (
     FUNDAMENTALS,
     INSTRUMENTS,
     MSFT_ID,
-    QUOTES,
-    answer_quotes,
     fundamentals,
     fundamentals_request,
     load,
     no_log_records,
     quote,
-    quotes_request,
     results,
-    sent,
 )
+from tests.market_data.lookups.fixtures import QUOTES, answer_quotes, quotes_request, sent
 
 pytestmark = pytest.mark.unit
 

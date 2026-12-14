@@ -3,8 +3,8 @@ shapes and request checks.
 
 Holds no test. The pair is ``DOGE-USD``, whose ``quote_increment`` of ``0.000001`` allows a
 sub-$1 price and whose ``asset_increment`` is ``1``. Every id is a made-up UUID and no
-account number is real. Numbers Robinhood gives as JSON numbers keep at most 15
-significant digits, since a JSON number decodes as a float.
+account number is real. Numbers Robinhood gives as JSON numbers are written here from Python
+floats, so they keep at most 15 significant digits.
 
 The account, order and holdings paths are literals, not the library's constants: the account is
 read on v1; an order is placed on v1, and read, listed and cancelled on v2; the holdings are read

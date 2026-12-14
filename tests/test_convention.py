@@ -7,6 +7,8 @@ breaks a rule on purpose carries line-scoped suppressions for the lint it trips.
 import functools
 import inspect
 import re
+import sys
+import typing
 from collections.abc import AsyncIterator, Callable, Generator, Iterator, Sequence
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
@@ -15,7 +17,13 @@ import pytest
 
 import greenrobin_stocks
 from tests import convention_future_samples
-from tests.convention import _ACCOUNT_COLLECTIONS, _RULES, assert_follows_convention
+from tests.convention import (
+    _ACCOUNT_COLLECTIONS,
+    _RULES,
+    _judge,
+    _Part,
+    assert_follows_convention,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -120,7 +128,7 @@ def subscribe_trades(input_symbols: list[str]) -> Iterator[int]:
     raise NotImplementedError
 
 
-# rule ID: (passing sample, failing sample, the part the failing sample breaks)
+# rule ID: (passing sample, failing sample, the subject the failing sample's line names)
 PAIRS: dict[str, tuple[Callable[..., object], Callable[..., object], str]] = {
     "N-1": (get_quote, getQuote, "method name"),
     "N-2": (get_quote, get_quote_by_name, "parameter 'symbolName'"),
@@ -149,9 +157,9 @@ def _failure(obj: object) -> str:
     return message
 
 
-def _rule_line(rule_id: str, part: str) -> str:
+def _rule_line(rule_id: str, subject: str) -> str:
     rule = next(rule for rule in _RULES if rule.id == rule_id)
-    return f"{rule.id} {rule.title}: {part}: "
+    return f"{rule.id} {rule.title}: {subject}: "
 
 
 def _has_line(message: str, prefix: str) -> bool:
@@ -169,17 +177,17 @@ def test_rule_pair_passes(passing: Callable[..., object]):
 
 
 @pytest.mark.parametrize(
-    ("rule_id", "failing", "expected_part"),
+    ("rule_id", "failing", "expected_subject"),
     [
-        pytest.param(rule_id, failing, part, id=rule_id)
-        for rule_id, (_, failing, part) in PAIRS.items()
+        pytest.param(rule_id, failing, subject, id=rule_id)
+        for rule_id, (_, failing, subject) in PAIRS.items()
     ],
 )
-def test_rule_pair_fails(rule_id: str, failing: Callable[..., object], expected_part: str):
+def test_rule_pair_fails(rule_id: str, failing: Callable[..., object], expected_subject: str):
     message = _failure(failing)
 
     assert set(RULE_ID.findall(message)) == {rule_id}
-    assert _has_line(message, _rule_line(rule_id, expected_part)), message
+    assert _has_line(message, _rule_line(rule_id, expected_subject)), message
 
 
 def test_pair_ids_match_rule_table():
@@ -215,7 +223,9 @@ def _checked_rules_on_page() -> list[tuple[str, str, tuple[str, ...]]]:
 
 
 def test_rule_table_matches_page():
-    assert [(rule.id, rule.title, rule.parts) for rule in _RULES] == _checked_rules_on_page()
+    table = [(rule.id, rule.title, tuple(part.value for part in rule.parts)) for rule in _RULES]
+
+    assert table == _checked_rules_on_page()
 
 
 @pytest.mark.parametrize("client", [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient])
@@ -337,143 +347,142 @@ class Statement:
         self.account_number = accountNumber
 
 
-@pytest.mark.parametrize(
-    ("sample", "expected"),
-    [
-        pytest.param(
-            get_quote_by_position,
-            [("A-2", "parameter 'symbol'", "is positional-only")],
-            id="A-2-positional-only",
-        ),
-        pytest.param(
-            get_quotes_of, [("A-2", "parameter 'symbols'", "is a *args parameter")], id="A-2-args"
-        ),
-        pytest.param(
-            Session.login,
-            [("A-2", "parameter 'token'", "has a default but is not keyword-only")],
-            id="A-2-login-exemption-is-username-and-password-only",
-        ),
-        pytest.param(
-            link_account,
-            [("A-2", "parameter 'username'", "has a default but is not keyword-only")],
-            id="A-2-login-exemption-is-login-only",
-        ),
-        pytest.param(
-            Builders.Client.__init__,
-            [
-                ("A-3", "parameter 'timeout'", "is not keyword-only"),
-                ("A-3", "parameter 'timeout'", "has no default"),
-            ],
-            id="A-3-positional-without-default",
-        ),
-        pytest.param(
-            Builders.AsyncClient.__init__,
-            [("A-3", "parameter 'settings'", "is a ** parameter")],
-            id="A-3-kwargs",
-        ),
-        pytest.param(
-            PositionalBuilders.Client.__init__,
-            [
-                ("A-2", "parameter 'settings'", "is a *args parameter"),
-                ("A-3", "parameter 'settings'", "is a *args parameter"),
-            ],
-            id="A-3-args",
-        ),
-        pytest.param(
-            order_sell_market,
-            [
-                ("A-2", "parameter 'account_number'", "has a default but is not keyword-only"),
-                ("A-4", "parameter 'account_number'", "is not keyword-only"),
-            ],
-            id="A-4-positional",
-        ),
-        pytest.param(
-            order_sell_limit,
-            [
-                ("A-4", "parameter 'account_number'", "does not default to None"),
-                ("A-4", "parameter 'account_number'", "is not annotated str | None"),
-            ],
-            id="A-4-default-not-none",
-        ),
-        pytest.param(
-            get_dividends,
-            [("A-4", "parameter 'account_number'", "is not annotated str | Sequence[str] | None")],
-            id="A-4-collection-method-takes-a-sequence",
-        ),
-        pytest.param(
-            get_day_trades,
-            [("A-4", "parameter 'account_number'", "is not annotated str | None")],
-            id="A-4-one-account-method-takes-one-number",
-        ),
-        pytest.param(
-            load_portfolio_profile,
-            [
-                ("A-2", "parameter 'account_number'", "has a default but is not keyword-only"),
-                ("A-4", "parameter 'account_number'", "is not keyword-only"),
-            ],
-            id="A-4-every-method-with-account-number",
-        ),
-        pytest.param(
-            get_quote_,
-            [("N-1", "method name", "'get_quote_' is not snake_case")],
-            id="N-1-trailing-_",
-        ),
-        pytest.param(
-            get__quote,
-            [("N-1", "method name", "'get__quote' is not snake_case")],
-            id="N-1-double-_",
-        ),
-        pytest.param(
-            get_quote_by_id, [("N-2", "parameter 'id_'", "is not snake_case")], id="N-2-trailing-_"
-        ),
-        pytest.param(
-            Statement.__init__,
-            [("N-2", "parameter 'accountNumber'", "is not snake_case")],
-            id="N-2-init",
-        ),
-        pytest.param(get_news, [("R-2", "return annotation", "is missing")], id="R-2-missing"),
-        pytest.param(
-            get_closes,  # pyright: ignore[reportUnknownArgumentType]
-            [("R-3", "return annotation", "is not list[...]")],
-            id="R-3-bare-list",
-        ),
-        pytest.param(
-            get_opens, [("R-3", "return annotation", "is not list[...]")], id="R-3-sequence"
-        ),
-        pytest.param(
-            get_quote_raw, [("R-5", "parameter 'jsonify'", "is not allowed")], id="R-5-jsonify"
-        ),
-        pytest.param(
-            get_quote_data,
-            [("R-5", "parameter 'jsonify_data'", "is not allowed")],
-            id="R-5-jsonify_data",
-        ),
-        pytest.param(
-            get_events, [("R-2", "return annotation", "mentions typing.Any")], id="R-2-nested-any"
-        ),
-        pytest.param(
-            get_watcher,
-            [("R-2", "return annotation", "mentions typing.Any")],
-            id="R-2-any-in-callable-parameters",
-        ),
-        pytest.param(
-            getQuoteInfo,
-            [
-                ("N-1", "method name", "'getQuoteInfo' is not snake_case"),
-                ("A-2", "parameter 'info'", "has a default but is not keyword-only"),
-                ("R-2", "return annotation", "mentions typing.Any"),
-                ("R-5", "parameter 'info'", "is not allowed"),
-            ],
-            id="several-rules-in-page-order",
-        ),
-    ],
-)
+# (sample, [(rule ID, subject, detail) of each line after the qualname])
+FAILURE_LINES = [
+    pytest.param(
+        get_quote_by_position,
+        [("A-2", "parameter 'symbol'", "is positional-only")],
+        id="A-2-positional-only",
+    ),
+    pytest.param(
+        get_quotes_of, [("A-2", "parameter 'symbols'", "is a *args parameter")], id="A-2-args"
+    ),
+    pytest.param(
+        Session.login,
+        [("A-2", "parameter 'token'", "has a default but is not keyword-only")],
+        id="A-2-login-exemption-is-username-and-password-only",
+    ),
+    pytest.param(
+        link_account,
+        [("A-2", "parameter 'username'", "has a default but is not keyword-only")],
+        id="A-2-login-exemption-is-login-only",
+    ),
+    pytest.param(
+        Builders.Client.__init__,
+        [
+            ("A-3", "parameter 'timeout'", "is not keyword-only"),
+            ("A-3", "parameter 'timeout'", "has no default"),
+        ],
+        id="A-3-positional-without-default",
+    ),
+    pytest.param(
+        Builders.AsyncClient.__init__,
+        [("A-3", "parameter 'settings'", "is a ** parameter")],
+        id="A-3-kwargs",
+    ),
+    pytest.param(
+        PositionalBuilders.Client.__init__,
+        [
+            ("A-2", "parameter 'settings'", "is a *args parameter"),
+            ("A-3", "parameter 'settings'", "is a *args parameter"),
+        ],
+        id="A-3-args",
+    ),
+    pytest.param(
+        order_sell_market,
+        [
+            ("A-2", "parameter 'account_number'", "has a default but is not keyword-only"),
+            ("A-4", "parameter 'account_number'", "is not keyword-only"),
+        ],
+        id="A-4-positional",
+    ),
+    pytest.param(
+        order_sell_limit,
+        [
+            ("A-4", "parameter 'account_number'", "does not default to None"),
+            ("A-4", "parameter 'account_number'", "is not annotated str | None"),
+        ],
+        id="A-4-default-not-none",
+    ),
+    pytest.param(
+        get_dividends,
+        [("A-4", "parameter 'account_number'", "is not annotated str | Sequence[str] | None")],
+        id="A-4-collection-method-takes-a-sequence",
+    ),
+    pytest.param(
+        get_day_trades,
+        [("A-4", "parameter 'account_number'", "is not annotated str | None")],
+        id="A-4-one-account-method-takes-one-number",
+    ),
+    pytest.param(
+        load_portfolio_profile,
+        [
+            ("A-2", "parameter 'account_number'", "has a default but is not keyword-only"),
+            ("A-4", "parameter 'account_number'", "is not keyword-only"),
+        ],
+        id="A-4-every-method-with-account-number",
+    ),
+    pytest.param(
+        get_quote_,
+        [("N-1", "method name", "'get_quote_' is not snake_case")],
+        id="N-1-trailing-_",
+    ),
+    pytest.param(
+        get__quote,
+        [("N-1", "method name", "'get__quote' is not snake_case")],
+        id="N-1-double-_",
+    ),
+    pytest.param(
+        get_quote_by_id, [("N-2", "parameter 'id_'", "is not snake_case")], id="N-2-trailing-_"
+    ),
+    pytest.param(
+        Statement.__init__,
+        [("N-2", "parameter 'accountNumber'", "is not snake_case")],
+        id="N-2-init",
+    ),
+    pytest.param(get_news, [("R-2", "return annotation", "is missing")], id="R-2-missing"),
+    pytest.param(
+        get_closes,  # pyright: ignore[reportUnknownArgumentType]
+        [("R-3", "return annotation", "is not list[...]")],
+        id="R-3-bare-list",
+    ),
+    pytest.param(get_opens, [("R-3", "return annotation", "is not list[...]")], id="R-3-sequence"),
+    pytest.param(
+        get_quote_raw, [("R-5", "parameter 'jsonify'", "is not allowed")], id="R-5-jsonify"
+    ),
+    pytest.param(
+        get_quote_data,
+        [("R-5", "parameter 'jsonify_data'", "is not allowed")],
+        id="R-5-jsonify_data",
+    ),
+    pytest.param(
+        get_events, [("R-2", "return annotation", "mentions typing.Any")], id="R-2-nested-any"
+    ),
+    pytest.param(
+        get_watcher,
+        [("R-2", "return annotation", "mentions typing.Any")],
+        id="R-2-any-in-callable-parameters",
+    ),
+    pytest.param(
+        getQuoteInfo,
+        [
+            ("N-1", "method name", "'getQuoteInfo' is not snake_case"),
+            ("A-2", "parameter 'info'", "has a default but is not keyword-only"),
+            ("R-2", "return annotation", "mentions typing.Any"),
+            ("R-5", "parameter 'info'", "is not allowed"),
+        ],
+        id="several-rules-in-page-order",
+    ),
+]
+
+
+@pytest.mark.parametrize(("sample", "expected"), FAILURE_LINES)
 def test_failure_lines(sample: Callable[..., object], expected: list[tuple[str, str, str]]):
     lines = _failure(sample).splitlines()
 
     assert lines[0] == sample.__qualname__
     assert lines[1:] == [
-        f"{_rule_line(rule_id, part)}{detail}" for rule_id, part, detail in expected
+        f"{_rule_line(rule_id, subject)}{detail}" for rule_id, subject, detail in expected
     ]
 
 
@@ -654,7 +663,7 @@ class Document:
 
 
 def test_init_judged_on_parameters_without_name_rule():
-    name_rules = {rule.id for rule in _RULES if "method name" in rule.parts}
+    name_rules = {rule.id for rule in _RULES if _Part.METHOD_NAME in rule.parts}
 
     assert assert_follows_convention(Watchlist.__init__) is None
     assert assert_follows_convention(Watchlist("tech").__init__) is None
@@ -706,7 +715,7 @@ def get_splits(symbol: str) -> "UndefinedType":  # noqa: F821  # pyright: ignore
         pytest.param(get_splits, "return annotation: cannot resolve annotation", id="return"),  # pyright: ignore[reportUnknownArgumentType]
     ],
 )
-def test_unresolvable_annotation_names_its_part(sample: Callable[..., object], line: str):
+def test_unresolvable_annotation_names_its_subject(sample: Callable[..., object], line: str):
     assert _has_line(_failure(sample), line)
 
 
@@ -714,7 +723,7 @@ def get_prices(input_symbols: list[str], *, info: bool = False) -> "UndefinedTyp
     raise NotImplementedError
 
 
-def test_unresolved_part_gets_no_rule_line_but_other_parts_do():
+def test_unresolved_subject_gets_no_annotation_line_but_other_subjects_do():
     # Unresolved, the return annotation would otherwise fail R-3 as "is not list[...]".
     lines = _failure(get_prices).splitlines()  # pyright: ignore[reportUnknownArgumentType]
 
@@ -783,6 +792,29 @@ def test_unresolved_parameter_keeps_its_rule_lines():
     assert lines[2:] == [f"{a2_line}has a default but is not keyword-only"]
 
 
+def order_sell_stop(symbol: str, quantity: int, *, account_number: "UndefinedType" = None) -> int:  # noqa: F821  # pyright: ignore[reportUndefinedVariable, reportUnknownParameterType]
+    raise NotImplementedError
+
+
+def order_buy_stop(symbol: str, quantity: int, account_number: "UndefinedType" = None) -> int:  # noqa: F821  # pyright: ignore[reportUndefinedVariable, reportUnknownParameterType]
+    raise NotImplementedError
+
+
+def test_unresolved_account_number_withholds_only_a4_annotation_line():
+    # Resolved as written, 'UndefinedType' would fail A-4 as "is not annotated str | None".
+    conforming = _failure(order_sell_stop).splitlines()  # pyright: ignore[reportUnknownArgumentType]
+    positional = _failure(order_buy_stop).splitlines()  # pyright: ignore[reportUnknownArgumentType]
+
+    subject = "parameter 'account_number'"
+    assert len(conforming) == 2
+    assert conforming[1].startswith(f"{subject}: cannot resolve annotation")
+    assert positional[1].startswith(f"{subject}: cannot resolve annotation")
+    assert positional[2:] == [
+        f"{_rule_line('A-2', subject)}has a default but is not keyword-only",
+        f"{_rule_line('A-4', subject)}is not keyword-only",
+    ]
+
+
 def test_quoted_annotation_under_future_import_is_resolved():
     message = _failure(convention_future_samples.get_name)
 
@@ -790,6 +822,186 @@ def test_quoted_annotation_under_future_import_is_resolved():
         f"{_rule_line('R-2', 'return annotation')}mentions typing.Any"
     ]
     assert assert_follows_convention(convention_future_samples.get_quotes) is None
+
+
+# Type aliases, read through to their values
+
+TYPE_ALIAS_NEEDS = "a type alias needs Python 3.12"
+
+if sys.version_info >= (3, 12):
+    _T = typing.TypeVar("_T")
+    Payload = typing.TypeAliasType("Payload", dict[str, Any])
+    Box = typing.TypeAliasType("Box", dict[_T, Any], type_params=(_T,))
+    Payloads = typing.TypeAliasType("Payloads", list[Payload])
+    Counts = typing.TypeAliasType("Counts", dict[str, int])
+    QuotedAny = typing.TypeAliasType("QuotedAny", list["Any"])
+    Ints = typing.TypeAliasType("Ints", list[int])
+    _statement_aliases: dict[str, object] = {}
+    # A cyclic value, or one naming something undefined, needs the lazy value only the type
+    # statement gives, and the statement is text here because 3.11 can't parse it.
+    exec("type Tree = list[Tree]\ntype Undefined = Missing", _statement_aliases)  # noqa: S102
+    Tree = _statement_aliases["Tree"]
+    Undefined = _statement_aliases["Undefined"]
+
+    def get_payload(symbol: str) -> Payload:
+        raise NotImplementedError
+
+    def get_box(symbol: str) -> Box[int]:
+        raise NotImplementedError
+
+    def get_payloads(symbol: str) -> Payloads:
+        raise NotImplementedError
+
+    def get_counts(symbol: str) -> Counts:
+        raise NotImplementedError
+
+    def get_tree(symbol: str) -> Tree:
+        raise NotImplementedError
+
+    def get_undefined(symbol: str) -> Undefined:
+        raise NotImplementedError
+
+    def get_quoted_any(symbol: str) -> QuotedAny:
+        raise NotImplementedError
+
+    def get_ints(input_symbols: list[str]) -> Ints:
+        raise NotImplementedError
+
+
+def test_type_alias_holding_any_fails_r2():
+    if sys.version_info < (3, 12):
+        pytest.skip(TYPE_ALIAS_NEEDS)
+    r2_line = f"{_rule_line('R-2', 'return annotation')}mentions typing.Any"
+
+    # The bare alias, a subscripted generic one, and one inside another alias's value.
+    samples: list[Callable[..., object]] = [get_payload, get_box, get_payloads]
+
+    for sample in samples:
+        assert _failure(sample).splitlines() == [sample.__qualname__, r2_line]
+
+
+def test_type_alias_without_any_passes():
+    if sys.version_info < (3, 12):
+        pytest.skip(TYPE_ALIAS_NEEDS)
+
+    assert assert_follows_convention(get_counts) is None
+
+
+def test_cyclic_type_alias_ends_the_walk():
+    if sys.version_info < (3, 12):
+        pytest.skip(TYPE_ALIAS_NEEDS)
+
+    assert assert_follows_convention(get_tree) is None
+
+
+def test_type_alias_whose_value_cannot_be_evaluated_is_unresolved():
+    if sys.version_info < (3, 12):
+        pytest.skip(TYPE_ALIAS_NEEDS)
+
+    # One line, and no R-2 line judging what the walk could not read.
+    assert _failure(get_undefined).splitlines()[1:] == [
+        "return annotation: cannot resolve annotation Undefined: the type alias 'Undefined'"
+        " inside it cannot be evaluated: NameError: name 'Missing' is not defined"
+    ]
+
+
+def test_type_alias_holding_a_quoted_name_is_unresolved():
+    if sys.version_info < (3, 12):
+        pytest.skip(TYPE_ALIAS_NEEDS)
+    lines = _failure(get_quoted_any).splitlines()
+
+    assert len(lines) == 2
+    assert lines[1].startswith("return annotation: cannot resolve annotation")
+    assert lines[1].endswith("the quoted name 'Any' inside it is not evaluated")
+
+
+def test_r3_reads_a_type_alias_as_written():
+    if sys.version_info < (3, 12):
+        pytest.skip(TYPE_ALIAS_NEEDS)
+
+    assert _failure(get_ints).splitlines()[1:] == [
+        f"{_rule_line('R-3', 'return annotation')}is not list[...]"
+    ]
+
+
+# A name defined only in the class body
+
+
+class Quotes:
+    class Price:
+        pass
+
+    def get_price(self, symbol: str, *, at_least: Price | None = None) -> Price:
+        raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        pytest.param(Quotes.get_price, id="through-class"),
+        pytest.param(Quotes().get_price, id="bound"),
+    ],
+)
+def test_name_defined_only_in_class_body_resolves(sample: Callable[..., object]):
+    judged = _judge(sample)
+
+    assert judged.return_annotation is Quotes.Price
+    assert assert_follows_convention(sample) is None
+
+
+# Annotations evaluated where they are written, on Python 3.14
+
+DEFERRED_NEEDS = "deferred annotations need Python 3.14"
+
+if sys.version_info >= (3, 14):
+
+    def get_rating(symbol: Missing) -> int:  # noqa: F821
+        raise NotImplementedError
+
+    def get_rating_quoted(symbol: "Missing") -> int:  # noqa: F821
+        raise NotImplementedError
+
+    def get_rating_history(symbol: str) -> list[Missing]:  # noqa: F821
+        raise NotImplementedError
+
+    def get_rating_history_quoted(symbol: str) -> "list[Missing]":  # noqa: F821
+        raise NotImplementedError
+
+    def get_rating_or_none(symbol: str) -> Missing | None:  # noqa: F821
+        raise NotImplementedError
+
+    def get_rating_or_none_quoted(symbol: str) -> "Missing | None":  # noqa: F821
+        raise NotImplementedError
+
+    def get_rating_reference(symbol: str) -> typing.ForwardRef("Missing"):
+        raise NotImplementedError
+
+
+def test_undefined_unquoted_name_fails_as_its_quoted_twin():
+    if sys.version_info < (3, 14):
+        pytest.skip(DEFERRED_NEEDS)
+    twins: list[tuple[Callable[..., object], Callable[..., object], str]] = [
+        (get_rating, get_rating_quoted, "parameter 'symbol'"),
+        (get_rating_history, get_rating_history_quoted, "return annotation"),
+        (get_rating_or_none, get_rating_or_none_quoted, "return annotation"),
+    ]
+
+    for unquoted, quoted, subject in twins:
+        lines = _failure(unquoted).splitlines()
+
+        assert len(lines) == 2
+        assert lines[1].startswith(f"{subject}: cannot resolve annotation ")
+        assert lines[1:] == _failure(quoted).splitlines()[1:]
+
+
+def test_undefined_name_whose_text_evaluates_is_unresolved():
+    if sys.version_info < (3, 14):
+        pytest.skip(DEFERRED_NEEDS)
+
+    assert _failure(get_rating_reference).splitlines()[1:] == [
+        "return annotation: cannot resolve annotation \"typing.ForwardRef('Missing')\":"
+        " the name 'Missing' in it is not defined"
+    ]
 
 
 # An owner the checker can't reach
@@ -937,3 +1149,38 @@ def test_a_stream_the_caller_cannot_close_fails(sample: Callable[..., object], d
 
     assert set(RULE_ID.findall(message)) == {"R-7"}
     assert _has_line(message, _rule_line("R-7", "return annotation") + detail), message
+
+
+# Every violation is of a part its rule constrains
+
+PARAMETER_PARTS = {
+    _Part.PARAMETER_NAME,
+    _Part.PARAMETER_KIND,
+    _Part.PARAMETER_DEFAULT,
+    _Part.PARAMETER_ANNOTATION,
+}
+VIOLATING_SAMPLES: list[Callable[..., object]] = [
+    *(failing for _, failing, _ in PAIRS.values()),
+    *(typing.cast("Callable[..., object]", param.values[0]) for param in FAILURE_LINES),
+    get_prices,  # pyright: ignore[reportUnknownArgumentType]
+    get_page,  # pyright: ignore[reportUnknownArgumentType]
+    order_sell_stop,  # pyright: ignore[reportUnknownArgumentType]
+    order_buy_stop,  # pyright: ignore[reportUnknownArgumentType]
+]
+
+
+@pytest.mark.parametrize("sample", VIOLATING_SAMPLES, ids=lambda sample: sample.__qualname__)
+def test_every_violation_is_of_one_of_its_rules_parts(sample: Callable[..., object]):
+    # Withheld violations included: the unresolved samples' annotation violations are among them.
+    judged = _judge(sample)
+    violations = [
+        (rule, violation)
+        for rule in _RULES
+        if rule.applies(judged)
+        for violation in rule.check(judged)
+    ]
+
+    assert violations
+    for rule, violation in violations:
+        assert violation.part in rule.parts, (rule.id, violation)
+        assert (violation.parameter is not None) == (violation.part in PARAMETER_PARTS), violation

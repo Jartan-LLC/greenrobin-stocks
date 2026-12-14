@@ -1,5 +1,6 @@
 """The market-data slot composed from ``_lookups``, ``_company`` and ``_markets``."""
 
+import ast
 from pathlib import Path
 from typing import cast
 
@@ -15,33 +16,31 @@ from greenrobin_stocks._core import (
     check_members,
     new_sync_state,
 )
-from greenrobin_stocks._market_data import _company, _lookups, _markets
+from greenrobin_stocks._market_data import _company, _lookups, _markets, _shared
 from greenrobin_stocks._request import errors
-from tests.client.test_core_imports import imported
+from tests.client.test_core_imports import imported, within
 from tests.client.test_seam import is_slot_import_forbidden
 
 pytestmark = pytest.mark.unit
 
 SUBPACKAGES = (_lookups, _company, _markets)
 SLOT_DIR = Path(_market_data.__file__).parent
-# The package-private names the slot root re-imports from _lookups for other areas, listed
-# by hand: a list read from the root's imports would agree with whatever the root does.
-PRIVATE_NAMES = (
-    "NotFound",
-    "InstrumentRef",
-    "Symbols",
-    "normalize_symbols",
-    "normalize_symbol",
-    "check_instrument_id",
-    "instrument_for_symbol",
-    "instrument_id_for_symbol",
-    "instruments_for_ids",
-    "instrument_refs_for_symbols",
-    "quotes_for_symbols",
-    "quote_for_symbol",
-    "select_price",
-    "symbol_by_url",
-)
+
+
+def names_other_areas_import() -> tuple[str, ...]:
+    names: set[str] = set()
+    for path in Path(greenrobin_stocks.__file__).parent.rglob("*.py"):
+        if path.is_relative_to(SLOT_DIR):
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and node.module == "greenrobin_stocks._market_data":
+                names.update(alias.name for alias in node.names)
+    return tuple(sorted(names - set(greenrobin_stocks.__all__) - {"*"}))
+
+
+# The package-private names other areas import from the slot root, read from those importers
+# rather than from the root's own imports, so a name the root stops providing fails here.
+PRIVATE_NAMES = names_other_areas_import()
 # The ``_company`` names other areas import from the slot root.
 COMPANY_NAMES = ("Fundamentals", "fundamentals_for_refs")
 EXPORTS = (
@@ -88,9 +87,15 @@ def test_the_construction_hook_registers_nothing():
     assert _market_data.CLIENT_DOC == ""
 
 
+def test_the_private_names_hold_one_that_other_areas_import():
+    assert "InstrumentRef" in PRIVATE_NAMES
+
+
 @pytest.mark.parametrize("name", PRIVATE_NAMES)
 def test_each_private_name_is_one_object_on_both_import_paths_and_never_exported(name: str):
-    assert getattr(_market_data, name) is getattr(_lookups, name)
+    held = [getattr(sub, name) for sub in SUBPACKAGES if hasattr(sub, name)]
+    assert held
+    assert all(obj is getattr(_market_data, name) for obj in held)
     for namespace in (_market_data, _lookups, _company, _markets, greenrobin_stocks):
         assert name not in namespace.__all__
 
@@ -230,6 +235,71 @@ def test_company_and_markets_never_import_the_slot_itself(sub: str):
         assert not any(
             name.startswith("greenrobin_stocks._market_data.")
             and not name.startswith("greenrobin_stocks._market_data._lookups")
+            and not name.startswith("greenrobin_stocks._market_data._shared")
             and not name.startswith(f"greenrobin_stocks._market_data.{sub}")
             for name in names
         )
+
+
+# The shared layer below the three sub-packages
+
+SHARED = "greenrobin_stocks._market_data._shared"
+# The names ``_lookups`` re-imports from the shared layer.
+SHARED_NAMES = (
+    "InstrumentRef",
+    "NoPrice",
+    "NotFound",
+    "Symbols",
+    "UnknownSymbol",
+    "UnknownSymbolError",
+    "normalize_symbol",
+    "normalize_symbols",
+    "assemble",
+    "read_by_symbols",
+    "record_symbol",
+)
+
+
+def names_imported_from(path: Path) -> dict[str, set[str]]:
+    found: dict[str, set[str]] = {}
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and node.module is not None:
+            found.setdefault(node.module, set()).update(alias.name for alias in node.names)
+    return found
+
+
+def test_the_shared_layer_imports_no_sibling_package_and_suppresses_no_argument_limit():
+    paths = sorted((SLOT_DIR / "_shared").rglob("*.py"))
+    assert {path.name for path in paths} >= {
+        "__init__.py",
+        "assembly.py",
+        "instrument_ref.py",
+        "vocabulary.py",
+    }
+    siblings = [
+        f"greenrobin_stocks._market_data.{sub}" for sub in ("_lookups", "_company", "_markets")
+    ]
+    for path in paths:
+        names = list(imported(path))
+        assert "greenrobin_stocks._market_data" not in names, path.name
+        assert [name for name in names if any(within(name, sub) for sub in siblings)] == [], (
+            path.name
+        )
+        assert "PLR0913" not in path.read_text(encoding="utf-8"), path.name
+
+
+def test_company_reads_the_batched_read_and_instrument_ref_from_the_shared_layer():
+    company = SLOT_DIR / "_company"
+    assert {"read_by_symbols", "InstrumentRef"} <= names_imported_from(
+        company / "fundamentals.py"
+    ).get(SHARED, set())
+    assert "read_by_symbols" in names_imported_from(company / "historicals.py").get(SHARED, set())
+    for path in company.rglob("*.py"):
+        for module, names in names_imported_from(path).items():
+            if within(module, "greenrobin_stocks._market_data._lookups"):
+                assert not names & {"read_by_symbols", "InstrumentRef"}, path.name
+
+
+@pytest.mark.parametrize("name", SHARED_NAMES)
+def test_each_shared_name_is_one_object_in_the_layer_and_lookups(name: str):
+    assert getattr(_shared, name) is getattr(_lookups, name)

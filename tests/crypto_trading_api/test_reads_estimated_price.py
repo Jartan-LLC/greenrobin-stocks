@@ -282,7 +282,7 @@ def test_a_longer_quantity_answered_as_a_json_number_matches_its_own_entry(
     )
 
     assert isinstance(result.raw["quantity"], float)
-    assert result.quantity != Decimal("0.12345678901234567891")
+    assert result.quantity == Decimal("0.12345678901234567891")
     (call,) = http.calls
     assert call.request.url.params["quantity"] == "0.12345678901234567891"
 

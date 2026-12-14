@@ -38,7 +38,6 @@ from tests.market_data.company.fixtures import (
     EARNINGS,
     EMPTY_PAGE,
     MSFT_ID,
-    Request,
     answer_instrument,
     instrument_page,
     load,
@@ -46,9 +45,9 @@ from tests.market_data.company.fixtures import (
     news_url,
     page,
     ratings_url,
-    sent,
     splits_url,
 )
+from tests.market_data.lookups.fixtures import Request, sent
 
 pytestmark = pytest.mark.unit
 
@@ -99,9 +98,6 @@ SUCCESS: dict[str, Callable[[], Any]] = {
 }
 
 
-# Ratings
-
-
 def test_ratings_read_the_lookup_then_the_ratings_as_one_model(client: Client, http: HttpMock):
     answer = load("get_ratings", 2)
     answer_read(http, "get_ratings", json=answer)
@@ -139,9 +135,6 @@ def test_ratings_with_no_rating_read_an_empty_list(client: Client, http: HttpMoc
     answer_read(http, "get_ratings", json=answer)
 
     assert client.get_ratings("AAPL").ratings == []
-
-
-# Earnings
 
 
 def test_earnings_read_one_request_as_models_with_their_kinds(client: Client, http: HttpMock):
@@ -251,9 +244,6 @@ def test_a_dot_segment_news_symbol_is_refused_before_any_request(
         client.get_news(symbol)
 
     assert http.calls == []
-
-
-# Splits
 
 
 def test_splits_read_the_lookup_then_the_splits_as_models(client: Client, http: HttpMock):

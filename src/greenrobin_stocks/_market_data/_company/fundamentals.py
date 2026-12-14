@@ -13,10 +13,14 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._company.models import Fundamentals, fundamentals_with_symbol
 from greenrobin_stocks._market_data._company.urls import FUNDAMENTALS
 from greenrobin_stocks._market_data._lookups import (
-    InstrumentRef,
-    UnknownSymbol,
     instrument_id_of_url,
     instrument_refs_for_symbols,
+)
+from greenrobin_stocks._market_data._shared import (
+    InstrumentRef,
+    Matching,
+    SymbolsEndpoint,
+    UnknownSymbol,
     normalize_symbols,
     read_by_symbols,
 )
@@ -39,12 +43,12 @@ def _checked_refs(refs: object) -> list[InstrumentRef]:
     return list(distinct.values())
 
 
-def _symbol_by_instrument(sent: Mapping[str, str]) -> Callable[[Mapping[str, Any]], str | None]:
-    def key(record: Mapping[str, Any]) -> str | None:
-        instrument_id = instrument_id_of_url(record.get("instrument"))
+def _symbol_by_instrument(sent: Mapping[str, str]) -> Callable[[object], str | None]:
+    def read(url: object) -> str | None:
+        instrument_id = instrument_id_of_url(url)
         return None if instrument_id is None else sent.get(instrument_id)
 
-    return key
+    return read
 
 
 def _for_symbol(entry: Fundamentals | UnknownSymbol, symbol: str) -> Fundamentals | UnknownSymbol:
@@ -90,12 +94,14 @@ def fundamentals_for_refs(
 
     entries = yield from read_by_symbols(
         state,
-        FUNDAMENTALS,
+        SymbolsEndpoint(FUNDAMENTALS, FUNDAMENTALS_BATCH),
         list(sent.values()),
-        batch=FUNDAMENTALS_BATCH,
-        key=_symbol_by_instrument(sent),
-        build=build_record,
-        field="instrument",
+        Matching(
+            field="instrument",
+            read=_symbol_by_instrument(sent),
+            build=build_record,
+            missing=UnknownSymbol,
+        ),
     )
     by_instrument = dict(zip(sent, entries, strict=True))
     return [_for_symbol(by_instrument[ref.id.lower()], ref.symbol) for ref in distinct]

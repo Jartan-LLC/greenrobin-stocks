@@ -478,6 +478,146 @@ def test_a_dist_write_failure_exits_non_zero_naming_it(
     assert list(checkout.temp.iterdir()) == []
 
 
+def earlier_dist(checkout: Checkout) -> Path:
+    dist = checkout.root / "dist"
+    dist.mkdir()
+    write_wheel(dist / WHEEL, DEFAULT_MEMBERS[::-1])
+    write_sdist(dist / SDIST, DEFAULT_MEMBERS[:1])
+    (dist / "demo-0.9.tar.gz").write_bytes(b"not even an archive")
+    return dist
+
+
+def first_move_into_place(source: Path, target: Path, dist: Path, refused: list[Path]) -> bool:
+    """Tell whether this is the first move of a run's ``.``-prefixed file onto ``dist/<SDIST>``.
+
+    The undo later moves the earlier sdist back onto the same name from a run-owned name too,
+    so only the first such move is the move into place.
+    """
+    from_run = source.parent == dist and source.name.startswith(".")
+    return target == dist / SDIST and from_run and not refused
+
+
+def assert_dist_unchanged(
+    checkout: Checkout, capsys: pytest.CaptureFixture[str], status: int, before: dict[str, bytes]
+) -> str:
+    out, err = capsys.readouterr()
+    assert status == 1
+    assert out == ""
+    assert err.startswith(FAILED + "  dist: ")
+    dist = checkout.root / "dist"
+    assert sorted(p.name for p in dist.iterdir()) == sorted(before)
+    assert contents(dist) == before
+    assert list(checkout.temp.iterdir()) == []
+    return err
+
+
+def test_a_failed_second_copy_into_dist_leaves_dist_as_it_was(
+    checkout: Checkout, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = earlier_dist(checkout)
+    before = contents(dist)
+    real_copy2 = check.shutil.copy2
+    into_dist: list[Path] = []
+
+    def full_on_second(source: Path, target: Path, *, follow_symlinks: bool = True) -> object:
+        if Path(target).parent == dist:
+            into_dist.append(Path(target))
+            if len(into_dist) == 2:
+                raise OSError(28, "No space left on device", str(target))
+        return real_copy2(source, target, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(check.shutil, "copy2", full_on_second)
+
+    status = checkout.run()
+
+    err = assert_dist_unchanged(checkout, capsys, status, before)
+    assert f"dist: [Errno 28] No space left on device: '{into_dist[1]}'\n" in err
+    assert len(into_dist) == 2
+
+
+def test_a_failed_move_into_place_leaves_dist_as_it_was(
+    checkout: Checkout, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = earlier_dist(checkout)
+    before = contents(dist)
+    real_replace = check.os.replace
+    refused: list[Path] = []
+    moved: list[Path] = []
+
+    def refuse_sdist_into_place(source: Path, target: Path) -> None:
+        if first_move_into_place(source, target, dist, refused):
+            refused.append(target)
+            raise PermissionError(13, "Permission denied", str(target))
+        moved.append(target)
+        real_replace(source, target)
+
+    monkeypatch.setattr(check.os, "replace", refuse_sdist_into_place)
+
+    status = checkout.run()
+
+    err = assert_dist_unchanged(checkout, capsys, status, before)
+    assert f"dist: [Errno 13] Permission denied: '{dist / SDIST}'\n" in err
+    assert refused == [dist / SDIST]
+    assert moved.count(dist / WHEEL) == 2
+
+
+def test_a_failed_move_into_a_new_dist_removes_it(
+    checkout: Checkout, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = checkout.root / "dist"
+    real_replace = check.os.replace
+    refused: list[Path] = []
+
+    def refuse_sdist_into_place(source: Path, target: Path) -> None:
+        if first_move_into_place(source, target, dist, refused):
+            refused.append(target)
+            raise PermissionError(13, "Permission denied", str(target))
+        real_replace(source, target)
+
+    monkeypatch.setattr(check.os, "replace", refuse_sdist_into_place)
+
+    status = checkout.run()
+
+    assert_failed(checkout, capsys, status, f"dist: [Errno 13] Permission denied: '{dist / SDIST}'")
+
+
+def test_an_undo_failure_is_reported_with_the_first_error(
+    checkout: Checkout, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dist = earlier_dist(checkout)
+    before = contents(dist)
+    real_replace = check.os.replace
+    refused: list[Path] = []
+
+    def refuse_sdist_then_the_wheel_back(source: Path, target: Path) -> None:
+        if first_move_into_place(source, target, dist, refused):
+            refused.append(target)
+            raise PermissionError(13, "Permission denied", str(target))
+        if target == dist / WHEEL and refused:
+            raise OSError(5, "Input/output error", str(target))
+        real_replace(source, target)
+
+    monkeypatch.setattr(check.os, "replace", refuse_sdist_then_the_wheel_back)
+
+    status = checkout.run()
+
+    out, err = capsys.readouterr()
+    assert status == 1
+    assert out == ""
+    assert err == (
+        FAILED
+        + f"  dist: [Errno 13] Permission denied: '{dist / SDIST}'\n"
+        + f"  dist: could not restore {WHEEL}: [Errno 5] Input/output error: '{dist / WHEEL}'\n"
+    )
+    after = contents(dist)
+    [aside] = [name for name in after if name.startswith(f".{WHEEL}.")]
+    earlier_wheel = before.pop(WHEEL)
+    assert after.pop(aside) == earlier_wheel
+    assert after.pop(WHEEL) != earlier_wheel
+    assert after == before
+    assert list(checkout.temp.iterdir()) == []
+
+
 def test_a_run_leaves_the_environment_as_it_found_it(checkout: Checkout) -> None:
     before = dict(os.environ)
 

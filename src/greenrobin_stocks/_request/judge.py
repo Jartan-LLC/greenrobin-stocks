@@ -10,14 +10,22 @@ The rules, by final status:
 - Any other status, a redirect left unfollowed included: refused.
 
 "Empty" means no bytes at all; whitespace is a body that isn't JSON.
+
+Inside a client call (an open ``_core.decode_scope``), a JSON body holding a float is decoded
+a second time with each float read as an exact ``Decimal``, and each float leaf is paired with
+its twin for the call, so a model's number field reads every digit. The value returned keeps
+plain ``float`` leaves.
 """
 
 import enum
 import json
-from typing import cast
+import math
+from decimal import Context, Decimal, InvalidOperation, localcontext
+from typing import NoReturn, cast
 
 import httpx2
 
+from greenrobin_stocks._core.decode_scope import is_open, pair
 from greenrobin_stocks._request.errors import RequestRefusedError, UnexpectedResponseError
 from greenrobin_stocks._request.values import JSONValue
 
@@ -26,12 +34,98 @@ class _NotJSON(enum.Enum):
     NOT_JSON = enum.auto()
 
 
+# Traps InvalidOperation so a token past Decimal's range never sets the caller's flag.
+_EXACT_CONTEXT = Context(traps=[InvalidOperation])
+# The twin of a token past Decimal's range: not finite, so the number kind refuses it.
+_UNREADABLE = Decimal("NaN")
+
+
 def _decoded(content: bytes) -> JSONValue | _NotJSON:
     try:
-        return cast("JSONValue", json.loads(content))
+        value = cast("JSONValue", json.loads(content))
     # Nesting too deep to decode raises RecursionError, which isn't a ValueError.
     except (ValueError, RecursionError):
         return _NotJSON.NOT_JSON
+    if is_open() and _holds_float(value):
+        _pair_floats(content, value)
+    return value
+
+
+def _holds_float(value: JSONValue) -> bool:
+    pending: list[object] = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, float):
+            return True
+        if isinstance(item, dict):
+            pending.extend(cast("dict[str, object]", item).values())
+        elif isinstance(item, list):
+            pending.extend(cast("list[object]", item))
+    return False
+
+
+def _exact_float(token: str) -> Decimal:
+    try:
+        return Decimal(token)
+    except InvalidOperation:
+        return _UNREADABLE
+
+
+def _exact_tree(content: bytes) -> object | None:
+    """The body decoded with each float as a ``Decimal``; ``None`` past the recursion limit."""
+    with localcontext(_EXACT_CONTEXT):
+        try:
+            return json.loads(content, parse_float=_exact_float)
+        # The hook's own frame can tip a body at the limit over it: it stays unpaired.
+        except RecursionError:
+            return None
+
+
+def _pair_floats(content: bytes, plain: JSONValue) -> None:
+    """Pair each float leaf of ``plain`` with its twin in the exact decode of ``content``.
+
+    Raises:
+        RuntimeError: The two decodes disagree on the answer's structure, a library defect.
+    """
+    exact = _exact_tree(content)
+    if exact is None:
+        return
+    pending: list[tuple[object, object]] = [(plain, exact)]
+    while pending:
+        leaf, twin = pending.pop()
+        if isinstance(leaf, float):
+            _pair_float(leaf, twin)
+        elif isinstance(leaf, dict):
+            if not isinstance(twin, dict):
+                _disagree()
+            leaves = cast("dict[str, object]", leaf)
+            twins = cast("dict[str, object]", twin)
+            if list(leaves) != list(twins):
+                _disagree()
+            pending.extend((leaves[key], twins[key]) for key in leaves)
+        elif isinstance(leaf, list):
+            if not isinstance(twin, list):
+                _disagree()
+            leaf_items = cast("list[object]", leaf)
+            twin_items = cast("list[object]", twin)
+            if len(leaf_items) != len(twin_items):
+                _disagree()
+            pending.extend(zip(leaf_items, twin_items, strict=True))
+        elif type(leaf) is not type(twin) or leaf != twin:
+            _disagree()
+
+
+def _pair_float(leaf: float, twin: object) -> None:
+    if isinstance(twin, Decimal):
+        pair(leaf, twin)
+    # The NaN and Infinity literals decode as floats in both trees and stay unpaired.
+    elif not isinstance(twin, float) or math.isfinite(leaf) or math.isfinite(twin):
+        _disagree()
+
+
+def _disagree() -> NoReturn:
+    msg = "the two decodes of one answer disagree"
+    raise RuntimeError(msg)
 
 
 def response_body(response: httpx2.Response) -> object:

@@ -4,16 +4,18 @@ Each test runs a build-job step as the runner runs it, with ``bash -e``, and stu
 first on ``PATH``: a ``uv`` whose ``build`` copies fixture files into ``dist/`` and
 whose ``venv`` makes an interpreter that reports a given installed version, and a
 ``python`` that passes ``twine check`` and runs everything else on the real
-interpreter, which has ``packaging``. Nothing is built or installed.
+interpreter, which has ``packaging``. The working directory holds
+``ci/dist_shape.py``, which the build step runs. Nothing is built or installed.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
-from release_step import SDIST, WHEEL, WRONG_FILES, artifact, posix_shell
+from release_step import SDIST, SHAPE_CHECK, WHEEL, WRONG_FILES, artifact, posix_shell
 from workflow_text import step_script
 
 pytestmark = [pytest.mark.unit, posix_shell]
@@ -49,7 +51,8 @@ def run_step(
         (bin_dir / name).write_text(text, encoding="utf-8")
         (bin_dir / name).chmod(0o755)
     work = tmp_path / "work"
-    work.mkdir()
+    (work / "ci").mkdir(parents=True)
+    shutil.copy(SHAPE_CHECK, work / "ci" / SHAPE_CHECK.name)
     script = tmp_path / "step.sh"
     script.write_text(step_script(PUBLISH, step), encoding="utf-8")
     result = subprocess.run(  # noqa: S603 -- fixed interpreter, test-owned script
@@ -73,18 +76,18 @@ def run_step(
 
 def test_the_build_passes_one_wheel_and_one_sdist(tmp_path: Path) -> None:
     result = run_step(tmp_path, "Build and check the distributions")
-    assert result.returncode == 0, result.stdout
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.splitlines() == [f"wheel={WHEEL}", f"sdist={SDIST}"]
 
 
 @pytest.mark.parametrize("files", WRONG_FILES)
 def test_the_build_refuses_a_wrong_set_of_files(tmp_path: Path, files: tuple[str, ...]) -> None:
     result = run_step(tmp_path, "Build and check the distributions", files)
     assert result.returncode == 1
-    (error,) = [line for line in result.stdout.splitlines() if line.startswith("::error::")]
-    assert error.startswith(
-        "::error::Expected one py3-none-any wheel and one sdist in dist/, found: "
-    )
-    assert sorted(error.partition("found: ")[2].split()) == sorted(f"dist/{f}" for f in files)
+    found = " ".join(sorted(f"dist/{f}" for f in files))
+    assert result.stderr.splitlines() == [
+        f"::error::Expected one py3-none-any wheel and one sdist in dist/, found: {found}"
+    ]
 
 
 @pytest.mark.parametrize(

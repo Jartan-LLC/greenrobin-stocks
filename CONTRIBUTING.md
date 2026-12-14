@@ -80,8 +80,8 @@ from mocked Robinhood endpoints.
 - A docs page with Python examples keeps its text in `tests/examples/pages/`, and its file
   under `docs/` only includes it, because the sdist ships `tests/` and not `docs/`. Every
   Python block there and in `README.md` runs in the unit suite against the mocked replies
-  in `tests/examples/replies/`, keyed by the block's number in its file; Python blocks in
-  pages kept under `docs/` don't run.
+  in `tests/examples/replies/`, keyed by the name in its opening fence (the word after
+  `python`); Python blocks in pages kept under `docs/` don't run.
 - Tests and fixtures hold no real account data: make up every token, password, account
   number and ID, as `tests/conftest.py` does.
 - Report security issues privately via [SECURITY.md](.github/SECURITY.md), not a public issue.

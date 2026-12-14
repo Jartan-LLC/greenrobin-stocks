@@ -92,9 +92,10 @@ once.
 
 ## After the tag
 
-The tag starts two runs: `publish-pypi.yml` uploads the wheel and sdist to PyPI, and
-`release.yml` waits up to 45 minutes for that upload, then creates the GitHub Release with the
-same files. A tag whose upload hasn't succeeded by then gets no Release.
+The tag starts two runs: `publish-pypi.yml` uploads the wheel and sdist to PyPI with their
+PEP 740 attestations, which its upload job signs, and `release.yml` waits up to 45 minutes for
+that upload, then creates the GitHub Release with the same files. A tag whose upload hasn't
+succeeded by then gets no Release.
 
 1. Approve the upload. The `publish-pypi.yml` run waits at its `publish-pypi` job for the
    `pypi` environment's required reviewer. Find the run:
@@ -115,7 +116,8 @@ same files. A tag whose upload hasn't succeeded by then gets no Release.
    generated notes, `CHANGELOG.md` had nothing under `## [X.Y.Z]` at the tag; the warning says
    why.
 4. Check that the version's page on PyPI, under <https://pypi.org/project/greenrobin-stocks/>,
-   lists its wheel and sdist.
+   lists its wheel and sdist, and that each file's details, under Download files, show its
+   provenance from `publish-pypi.yml`: the file's attestation.
 5. Check that `gh release view vX.Y.Z` lists the same two files, under the same names.
 
 If the `pypi` environment or PyPI's trusted publisher has to be set up again: the `pypi`
@@ -175,9 +177,9 @@ release's section repeats the entries of its pre-releases, breaking ones first.
 ## Rehearsing on TestPyPI
 
 A manual run of `publish-pypi.yml` on a `dry-run/` branch builds and checks the wheel and sdist
-as a tag's run does, then uploads them to TestPyPI under the version the commit declares. It
-never uploads to PyPI, and creates no tag and no GitHub Release. Push the commit to rehearse as
-a branch named `dry-run/<name>`, then start the run on that branch:
+as a tag's run does, then uploads them with their attestations to TestPyPI under the version
+the commit declares. It never uploads to PyPI, and creates no tag and no GitHub Release. Push
+the commit to rehearse as a branch named `dry-run/<name>`, then start the run on that branch:
 
 ```bash
 git push origin <commit SHA>:refs/heads/dry-run/<name>
@@ -190,3 +192,8 @@ rehearse: a tag publishes to PyPI. The upload fails until the `testpypi` environ
 TestPyPI's trusted publisher exist. The environment has the branch rule `dry-run/*`, no reviewer
 and no secret. The publisher, on TestPyPI's Publishing page, names the owner `Jartan-LLC`, the
 repository `greenrobin-stocks`, the workflow `publish-pypi.yml` and the environment `testpypi`.
+
+Once the run succeeds, check the version's page on TestPyPI, under
+<https://test.pypi.org/project/greenrobin-stocks/>, as
+[After the tag](#after-the-tag) step 4 checks PyPI's: each file's details show its provenance
+from `publish-pypi.yml`.

@@ -3,6 +3,9 @@
 ``run_sync`` performs each effect blocking, in the calling thread; ``run_async`` awaits it in
 the calling task, so a context variable the routine sets around a send is seen during it.
 
+Each driver runs its routine inside a decode scope (``_core.decode_scope``), closed however the
+run ends, so an answer's exact numbers are paired for that call only.
+
 A connection effect is performed on a connection of the driver's own kind:
 ``SyncConnection`` blocking in the calling thread, ``AsyncConnection`` awaited in the calling
 task. A routine whose results arrive over time runs one step per routine on the same
@@ -35,6 +38,7 @@ from greenrobin_stocks._core.connection import (
     open_async,
     open_sync,
 )
+from greenrobin_stocks._core.decode_scope import decode_scope
 from greenrobin_stocks._core.effects import (
     BlockingEffect,
     CloseEffect,
@@ -228,22 +232,23 @@ def run_sync(state: ClientState, routine: Routine[_T]) -> _T:
     # that hands it over and the routine's ``try``. Clearing after the resume instead would
     # release it a second time once the routine's ``finally`` has.
     unsent: list[threading.Lock] = []
-    try:
-        while True:
-            unsent.clear()
-            effect = _resume(routine, answer, failure)
-            answer, failure = None, None
-            try:
-                answer = _perform_sync(http, state, effect, unsent)
-            except Exception as exc:
-                failure = exc
-    except StopIteration as stop:
-        return cast("_T", stop.value)
-    except BaseException:
-        for held in unsent:
-            held.release()
-        routine.close()
-        raise
+    with decode_scope():
+        try:
+            while True:
+                unsent.clear()
+                effect = _resume(routine, answer, failure)
+                answer, failure = None, None
+                try:
+                    answer = _perform_sync(http, state, effect, unsent)
+                except Exception as exc:
+                    failure = exc
+        except StopIteration as stop:
+            return cast("_T", stop.value)
+        except BaseException:
+            for held in unsent:
+                held.release()
+            routine.close()
+            raise
 
 
 async def run_async(state: ClientState, routine: Routine[_T]) -> _T:
@@ -262,16 +267,17 @@ async def run_async(state: ClientState, routine: Routine[_T]) -> _T:
     http = async_http(state)
     answer: object = None
     failure: Exception | None = None
-    try:
-        while True:
-            effect = _resume(routine, answer, failure)
-            answer, failure = None, None
-            try:
-                answer = await _perform_async(http, state, effect)
-            except Exception as exc:
-                failure = exc
-    except StopIteration as stop:
-        return cast("_T", stop.value)
-    except BaseException:
-        routine.close()
-        raise
+    with decode_scope():
+        try:
+            while True:
+                effect = _resume(routine, answer, failure)
+                answer, failure = None, None
+                try:
+                    answer = await _perform_async(http, state, effect)
+                except Exception as exc:
+                    failure = exc
+        except StopIteration as stop:
+            return cast("_T", stop.value)
+        except BaseException:
+            routine.close()
+            raise

@@ -18,6 +18,7 @@ from greenrobin_stocks._models.base import (
     model_field,
     model_list_field,
     number_field,
+    set_at_construction,
     text_field,
 )
 from greenrobin_stocks._request import JSONValue
@@ -201,8 +202,8 @@ def series_from_answer(
     lifted = [_lifted(point, index) for index, point in enumerate(points)]
     series = build(PortfolioHistoricalSeries, {**answer, "points": lifted})
     for model, point in zip(series.points or (), points, strict=True):
-        object.__setattr__(model, "_payload", point)
-    object.__setattr__(series, "_payload", answer)
+        set_at_construction(model, raw=point)
+    set_at_construction(series, raw=answer)
     return series
 
 

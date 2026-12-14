@@ -6,10 +6,9 @@ import pickle
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
-import httpx2
 import pytest
 
-from greenrobin_stocks import GreenrobinStocksError, _request
+from greenrobin_stocks import GreenrobinStocksError
 from greenrobin_stocks._market_data import (
     InstrumentRef,
     NoPrice,
@@ -20,33 +19,20 @@ from greenrobin_stocks._market_data import (
     normalize_symbol,
     normalize_symbols,
 )
-from greenrobin_stocks._market_data._lookups import (
-    assemble,
-    check_instrument_url,
-    checks,
-)
-from greenrobin_stocks._request import (
-    IncompleteResponseError,
-    UnexpectedResponseError,
-    is_robinhood_url,
-    pagination,
-)
+from greenrobin_stocks._market_data._lookups import check_instrument_url
+from greenrobin_stocks._market_data._shared import Matching, assemble, record_symbol
+from greenrobin_stocks._request import IncompleteResponseError, UnexpectedResponseError
 from tests.market_data.lookups.fixtures import AAPL_ID, AAPL_URL, API, INSTRUMENTS
 
 pytestmark = pytest.mark.unit
 
-# Page-link hosts refused, then followed.
+# Hosts an instrument URL is refused on.
 REFUSED_HOSTS = [
     "http://api.robinhood.com/",
     "https://example.com/",
     "https://robinhood.com.example.com/",
     "https://evilrobinhood.com/",
     "https://api.robinhood.com@example.com/",
-]
-ACCEPTED_HOSTS = [
-    "https://robinhood.com/",
-    "https://api.robinhood.com/",
-    "https://nummus.robinhood.com/",
 ]
 INSTRUMENT_PATH = f"instruments/{AAPL_ID}/"
 
@@ -228,24 +214,6 @@ def test_a_bad_symbol_is_refused_naming_the_argument(
         normalize_symbol(given, argument="ticker")
 
 
-# The Robinhood host rule
-
-
-@pytest.mark.parametrize("origin", REFUSED_HOSTS)
-def test_a_link_off_robinhoods_https_hosts_is_refused(origin: str):
-    assert not is_robinhood_url(httpx2.URL(f"{origin}path/?cursor=c"))
-
-
-@pytest.mark.parametrize("origin", ACCEPTED_HOSTS)
-def test_a_link_on_robinhoods_https_hosts_is_accepted(origin: str):
-    assert is_robinhood_url(httpx2.URL(f"{origin}path/?cursor=c"))
-
-
-def test_the_url_checks_and_pagination_share_one_host_rule():
-    assert vars(checks)["is_robinhood_url"] is pagination.is_robinhood_url
-    assert _request.is_robinhood_url is pagination.is_robinhood_url
-
-
 # Instrument URLs
 
 
@@ -348,25 +316,21 @@ def test_a_bad_instrument_id_is_refused_naming_the_argument(value: object, error
 ANSWER = {"results": "as sent"}
 
 
-def by_symbol(item: Mapping[str, Any]) -> str | None:
-    value = item.get("symbol")
-    return value if isinstance(value, str) else None
-
-
 def built(_value: str, item: Mapping[str, Any]) -> str:
     return f"record:{item['symbol']}"
 
 
-def run(results: object, sent: list[str] | None = None, field: str = "symbol") -> list[object]:
+BY_SYMBOL = Matching(field="symbol", read=record_symbol, build=built, missing=UnknownSymbol)
+BY_ID = Matching(field="id", read=record_symbol, build=built, missing=UnknownSymbol)
+
+
+def run(
+    results: object,
+    sent: list[str] | None = None,
+    matching: Matching[str, UnknownSymbol] = BY_SYMBOL,
+) -> list[str | UnknownSymbol]:
     return assemble(
-        sent or ["AAPL", "ZZZZ", "MSFT"],
-        results,
-        key=by_symbol,
-        build=built,
-        missing=UnknownSymbol,
-        url=INSTRUMENTS,
-        body=ANSWER,
-        field=field,
+        sent or ["AAPL", "ZZZZ", "MSFT"], results, matching, url=INSTRUMENTS, body=ANSWER
     )
 
 
@@ -383,12 +347,17 @@ def test_items_are_matched_by_key_not_position_and_a_null_item_gives_the_marker(
 
 
 def test_build_is_given_each_value_sent_with_the_item_matched_to_it():
+    by_ticker = Matching(
+        field="ticker",
+        read=record_symbol,
+        build=lambda value, item: (value, item["ticker"]),
+        missing=UnknownSymbol,
+    )
+
     entries = assemble(
         ["AAPL", "MSFT"],
         [{"ticker": "MSFT"}, {"ticker": "AAPL"}],
-        key=lambda item: item["ticker"],
-        build=lambda value, item: (value, item["ticker"]),
-        missing=UnknownSymbol,
+        by_ticker,
         url=INSTRUMENTS,
         body=ANSWER,
     )
@@ -416,10 +385,10 @@ def test_a_results_value_that_is_not_a_list_as_long_as_sent_is_refused(
 @pytest.mark.parametrize(
     ("results", "reason"),
     [
-        ([{"symbol": "AAPL"}, "MSFT", None], "a result isn't an object"),
-        ([{"symbol": "AAPL"}, {"name": "x"}, None], "a result's id matches no value sent"),
-        ([{"symbol": "AAPL"}, {"symbol": "YYYY"}, None], "a result's id matches no value sent"),
-        ([{"symbol": "AAPL"}, {"symbol": "AAPL"}, None], "two results have the same id"),
+        ([{"id": "AAPL"}, "MSFT", None], "a result isn't an object"),
+        ([{"id": "AAPL"}, {"name": "x"}, None], "a result's id matches no value sent"),
+        ([{"id": "AAPL"}, {"id": "YYYY"}, None], "a result's id matches no value sent"),
+        ([{"id": "AAPL"}, {"id": "AAPL"}, None], "two results have the same id"),
     ],
     ids=["not-an-object", "no-key", "key-not-sent", "repeated-key"],
 )
@@ -427,7 +396,7 @@ def test_an_item_that_does_not_match_one_value_sent_is_refused_with_the_field(
     results: object, reason: str
 ):
     with pytest.raises(UnexpectedResponseError) as raised:
-        run(results, field="id")
+        run(results, matching=BY_ID)
     assert_refused_with(raised, reason)
 
 
@@ -436,9 +405,45 @@ def test_a_build_error_propagates():
         assemble(
             ["AAPL"],
             [{"symbol": "AAPL"}],
-            key=by_symbol,
-            build=lambda _value, item: item["x"],
-            missing=UnknownSymbol,
+            Matching(
+                field="symbol",
+                read=record_symbol,
+                build=lambda _value, item: item["x"],
+                missing=UnknownSymbol,
+            ),
             url=INSTRUMENTS,
             body=ANSWER,
         )
+
+
+def test_a_matching_value_keys_an_item_by_its_field_only():
+    by_id = Matching(
+        field="id",
+        read=record_symbol,
+        build=lambda value, item: (value, item["symbol"]),
+        missing=NotFound,
+    )
+
+    assert by_id.key({"id": "X1", "symbol": "ZZ"}) == "X1"
+    assert by_id.key({"symbol": "X1", "ticker": "X1"}) is None
+    assert assemble(
+        ["X1"], [{"id": "X1", "symbol": "ZZ"}], by_id, url=INSTRUMENTS, body=ANSWER
+    ) == [("X1", "ZZ")]
+    with pytest.raises(UnexpectedResponseError) as raised:
+        assemble(["X1"], [{"symbol": "X1", "ticker": "X1"}], by_id, url=INSTRUMENTS, body=ANSWER)
+    assert_refused_with(raised, "a result's id matches no value sent")
+
+
+def test_a_matching_value_reads_the_key_from_the_field_through_its_reader():
+    by_lower_id = Matching(
+        field="id",
+        read=lambda value: value.lower() if isinstance(value, str) else None,
+        build=lambda value, _item: value,
+        missing=NotFound,
+    )
+
+    entries = assemble(
+        ["x1", "x2"], [{"id": "X2"}, None], by_lower_id, url=INSTRUMENTS, body=ANSWER
+    )
+
+    assert entries == [NotFound("x1"), "x2"]

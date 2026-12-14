@@ -10,7 +10,7 @@ from typing import Final, Literal, TypeAlias, TypedDict, Unpack, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import normalize_symbol
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import build, set_at_construction
 from greenrobin_stocks._options._lookups import check_contract, find_contract
 from greenrobin_stocks._options._positions.models import (
     OptionHistoricalBar,
@@ -109,9 +109,9 @@ def history_bars(answer: object, symbol: str) -> list[OptionHistoricalBar]:
         raise IncompleteResponseError("data_points", subject=symbol)
     bars = list(series.data_points)
     for bar in bars:
-        # Set past the model's freeze, for the reason and to the ceiling stated where
+        # Set through the model base's construction setter, for the reason stated where
         # _crypto/reads.py sets a crypto bar's symbol.
-        object.__setattr__(bar, "symbol", symbol)
+        set_at_construction(bar, symbol=symbol)
     return bars
 
 

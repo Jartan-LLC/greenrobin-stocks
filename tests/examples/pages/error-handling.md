@@ -519,10 +519,12 @@ A POST sent with `post_crypto_api_raw` raises none of these:
 
 Before placing the order again, look for its `client_order_id` among the orders
 `get_all_crypto_api_orders(symbol=...)` returns for its pair. Do this after a 401 or another 4xx
-refusal too: the library takes those as the order not placed, but no live run has checked this
-([Limitations](project:limitations.md#the-official-crypto-trading-api) lists it), and an
-intermediary's 4xx after the order reached Robinhood isn't ruled out. A 408 or 409 isn't taken that
-way: like a 5xx, it may answer an order Robinhood took.
+refusal too: the library takes those as the order not placed, but a live run has seen only one
+such answer, a 400 `validation_error` to an order reusing a `client_order_id` on 2026-12-08, and
+has checked neither a 401 nor that every other 4xx means the order wasn't placed
+([Limitations](project:limitations.md#the-official-crypto-trading-api) lists both). An
+intermediary's 4xx after the order reached Robinhood isn't ruled out either. A 408 or 409 isn't
+taken that way: like a 5xx, it may answer an order Robinhood took.
 
 An interrupted placement raises none of these and carries no id: a cancelled task, a timeout
 around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after the POST may have

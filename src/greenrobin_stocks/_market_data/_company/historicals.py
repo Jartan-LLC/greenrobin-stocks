@@ -12,10 +12,12 @@ from greenrobin_stocks._market_data._company.arguments import (
 )
 from greenrobin_stocks._market_data._company.models import StockHistoricalSeries
 from greenrobin_stocks._market_data._company.urls import HISTORICALS
-from greenrobin_stocks._market_data._lookups import (
+from greenrobin_stocks._market_data._lookups import quotes_for_symbols
+from greenrobin_stocks._market_data._shared import (
+    Matching,
+    SymbolsEndpoint,
     UnknownSymbol,
     normalize_symbols,
-    quotes_for_symbols,
     read_by_symbols,
     record_symbol,
 )
@@ -72,12 +74,13 @@ def stock_historicals(
     check_historicals_arguments(interval, span, bounds)
     entries = yield from read_by_symbols(
         state,
-        HISTORICALS,
+        SymbolsEndpoint(
+            HISTORICALS,
+            HISTORICALS_BATCH,
+            params={"interval": interval, "span": span, "bounds": bounds},
+        ),
         symbols,
-        batch=HISTORICALS_BATCH,
-        key=record_symbol,
-        build=_build_series,
-        params={"interval": interval, "span": span, "bounds": bounds},
+        Matching(field="symbol", read=record_symbol, build=_build_series, missing=UnknownSymbol),
     )
     bare = [
         symbol

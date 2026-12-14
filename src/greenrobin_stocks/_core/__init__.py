@@ -1,7 +1,9 @@
 """The private core that ``Client`` and ``AsyncClient`` are built on.
 
 It imports httpx2 and its transport httpcore2, the standard library and its own submodules
-only, no other ``greenrobin_stocks`` module. Every name the slots use is imported from here.
+only, no other ``greenrobin_stocks`` module. Every name the slots use is imported from here,
+except the decode scope, which ``_request``'s answer decode and ``_models``' number kind import
+from ``_core.decode_scope``.
 
 Each client method is written once, as a routine: a generator that yields effects (send a
 request, wait, run a blocking call, take a named lock) through the sub-routines ``send``,

@@ -1,83 +1,93 @@
-"""The error-handling page has an entry for every exception class the package exports.
+"""The error-handling page against the package: its entries, headings, targets and attributes.
 
-The page's canonical text ships in the sdist under ``tests/examples/pages/``, so the test
-reads it there. It checks that each exported exception has a heading, so an exception a
-later change exports fails it until that change adds the exception's entry, and that the
-base class each entry names is one of the class's direct bases, so re-parenting a class
-fails it until the page follows. It also holds the ``DefaultAccountError`` entry to the bank
-transfers' sentence on which error a given number raises first.
+The page's canonical text ships in the sdist under ``tests/examples/pages/``. Its walk is the
+one the example runner holds for the whole run, and ``tests/examples/error_handling.py``'s
+checks read it. Each entry must name a direct base of its class, so re-parenting a class fails
+until the page follows, and an exception a later change exports fails until it has an entry.
+The ``DefaultAccountError`` entry is held to the bank transfers' sentence on which error a
+given number raises first. Each check is also shown to report a planted breach, and only it.
 """
-
-import inspect
-import re
-from pathlib import Path
 
 import greenrobin_stocks
 from tests.banking.transfers.test_transfer_surface import CHECKED_FIRST
-from tests.examples.test_examples import closes, opening_fence
-
-PAGE = Path(__file__).parent / "pages" / "error-handling.md"
-
-# An entry opens with its linked class name, then the base it derives from.
-_STATED_BASE = re.compile(
-    r"\[`(?P<name>\w+)`\]\(project:#greenrobin_stocks\.(?P=name)\)\s+derives\s+from\s+`(?P<base>\w+)`"
+from tests.examples.error_handling import (
+    PAGE_PATH,
+    entries,
+    exported_exceptions,
+    headings,
+    planted,
+    stated_bases,
+    unheld_attributes,
+    unknown_headings,
+    unresolved_targets,
 )
+from tests.examples.runner import project_walks
+
+PAGE = project_walks()[PAGE_PATH]
 
 
-def _headings(markdown: str) -> set[str]:
-    """The text of every level-2 and level-3 heading outside fenced blocks."""
-    headings: set[str] = set()
-    fence: str | None = None
-    for line in markdown.splitlines():
-        if fence is not None:
-            if closes(line, fence):
-                fence = None
-            continue
-        if (opening := opening_fence(line)) is not None:
-            fence = opening[2]
-            continue
-        level, _, text = line.partition(" ")
-        if level in {"##", "###"}:
-            headings.add(text.strip())
-    return headings
-
-
-def _exported_exceptions() -> set[str]:
-    return {
-        name
-        for name in greenrobin_stocks.__all__
-        if inspect.isclass(exported := getattr(greenrobin_stocks, name))
-        and issubclass(exported, BaseException)
-    }
+def test_the_page_is_the_walk_the_runner_holds() -> None:
+    assert PAGE is project_walks()[PAGE_PATH]
 
 
 def test_every_exported_exception_has_an_entry() -> None:
-    headings = _headings(PAGE.read_text(encoding="utf-8"))
+    missing = exported_exceptions() - headings(PAGE)
 
-    missing = _exported_exceptions() - headings
-
-    assert not missing, f"no heading on {PAGE.name} for: {', '.join(sorted(missing))}"
+    assert not missing, f"no heading on {PAGE_PATH} for: {', '.join(sorted(missing))}"
 
 
 def test_every_entry_names_a_direct_base_of_its_class() -> None:
-    stated = {
-        match["name"]: match["base"]
-        for match in _STATED_BASE.finditer(PAGE.read_text(encoding="utf-8"))
-    }
+    stated = stated_bases(PAGE)
 
-    unstated = _exported_exceptions() - stated.keys()
+    unstated = exported_exceptions() - stated.keys()
     wrong = {
         name: base
         for name, base in stated.items()
         if base not in {parent.__name__ for parent in getattr(greenrobin_stocks, name).__bases__}
     }
 
-    assert not unstated, f"no 'derives from' on {PAGE.name} for: {', '.join(sorted(unstated))}"
-    assert not wrong, f"{PAGE.name} names a base that isn't a direct base: {wrong}"
+    assert not unstated, f"no 'derives from' on {PAGE_PATH} for: {', '.join(sorted(unstated))}"
+    assert not wrong, f"{PAGE_PATH} names a base that isn't a direct base: {wrong}"
 
 
 def test_the_default_account_error_entry_says_a_transfers_number_is_checked_first() -> None:
-    entry = PAGE.read_text(encoding="utf-8").split("\n### DefaultAccountError\n", 1)[1]
-    entry = entry.split("\n### ", 1)[0]
+    entry = entries(PAGE)["DefaultAccountError"]
 
     assert CHECKED_FIRST.replace("``", "`") in " ".join(entry.split())
+
+
+def test_the_page_has_no_breach() -> None:
+    assert unknown_headings(PAGE) == []
+    assert unresolved_targets(PAGE) == []
+    assert unheld_attributes(PAGE) == []
+
+
+def test_a_heading_naming_no_exception_is_reported() -> None:
+    page = planted(PAGE, "### RetryLaterError", "### NoSuchError")
+
+    assert unknown_headings(page) == ["NoSuchError"]
+
+
+def test_a_target_naming_no_exported_name_is_reported() -> None:
+    page = planted(PAGE, "### RetryLaterError", "See [it](project:#greenrobin_stocks.NoSuchName).")
+
+    assert unresolved_targets(page) == ["NoSuchName"]
+
+
+def test_a_target_naming_no_member_is_reported() -> None:
+    target = "project:#greenrobin_stocks.RetryLaterError.no_such_member"
+    page = planted(PAGE, "### RetryLaterError", f"See [it]({target}).")
+
+    assert unresolved_targets(page) == ["RetryLaterError.no_such_member"]
+
+
+def test_an_attribute_the_class_lacks_is_reported() -> None:
+    page = planted(PAGE, "### RetryLaterError", "`no_such_attribute` holds the wait.")
+
+    assert unheld_attributes(page) == ["RetryLaterError.no_such_attribute"]
+
+
+def test_an_it_carries_clause_naming_an_attribute_the_class_lacks_is_reported() -> None:
+    page = planted(PAGE, "### RetryLaterError", "It carries `retry_after` and `no_such_attribute`.")
+
+    assert unheld_attributes(page) == ["RetryLaterError.no_such_attribute"]

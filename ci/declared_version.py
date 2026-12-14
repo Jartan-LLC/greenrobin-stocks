@@ -55,22 +55,21 @@ def main(argv: list[str]) -> int:
     """
     match argv:
         case ["tag" | "branch" as ref_type, ref_name]:
-            pass
+            init = INIT.as_posix()
+            version = declared_version(INIT.read_text(encoding="utf-8"))
+            if version is None:
+                sys.stderr.write(f"::error::{init} has no string-literal __version__\n")
+                return 1
+            if ref_type == "tag" and ref_name != f"v{version}":
+                sys.stderr.write(
+                    f"::error::Tag {ref_name} doesn't match __version__ '{version}' in {init}\n"
+                )
+                return 1
+            sys.stdout.write(f"version={version}\n")
+            return 0
         case _:
             sys.stderr.write("usage: declared_version.py tag|branch REF_NAME\n")
             return 2
-    init = INIT.as_posix()
-    version = declared_version(INIT.read_text(encoding="utf-8"))
-    if version is None:
-        sys.stderr.write(f"::error::{init} has no string-literal __version__\n")
-        return 1
-    if ref_type == "tag" and ref_name != f"v{version}":
-        sys.stderr.write(
-            f"::error::Tag {ref_name} doesn't match __version__ '{version}' in {init}\n"
-        )
-        return 1
-    sys.stdout.write(f"version={version}\n")
-    return 0
 
 
 if __name__ == "__main__":

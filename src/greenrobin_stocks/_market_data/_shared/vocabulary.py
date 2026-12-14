@@ -1,7 +1,7 @@
-"""The lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules.
+"""The shared lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules.
 
-The names ``_lookups.__all__`` lists are exported from the package; the rest serve this
-slot's sub-packages and other areas.
+``_lookups`` re-exports these names; the ones its ``__all__`` lists are exported from the
+package, and the rest serve this slot's sub-packages and other areas.
 """
 
 from collections.abc import Iterable
@@ -77,22 +77,6 @@ class NotFound:
     """
 
     value: str
-
-
-@dataclass(frozen=True)
-class InstrumentRef:
-    """A symbol's instrument, by its id and URL.
-
-    Attributes:
-        symbol: The symbol as it was sent.
-        id: The instrument's id, lower-cased.
-        url: The instrument's URL as Robinhood's quote sent it, unchecked: pass it through
-            ``check_instrument_url`` before sending a request to it.
-    """
-
-    symbol: str
-    id: str
-    url: str
 
 
 class UnknownSymbolError(GreenrobinStocksError):

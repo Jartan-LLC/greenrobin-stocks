@@ -8,17 +8,18 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._lookups.assembly import assemble
 from greenrobin_stocks._market_data._lookups.checks import (
     check_instrument_id,
     check_instrument_url,
 )
 from greenrobin_stocks._market_data._lookups.models import StockInstrument
 from greenrobin_stocks._market_data._lookups.urls import INSTRUMENTS
-from greenrobin_stocks._market_data._lookups.vocabulary import (
+from greenrobin_stocks._market_data._shared import (
+    Matching,
     NotFound,
     UnknownSymbol,
     UnknownSymbolError,
+    assemble,
     normalize_symbol,
     normalize_symbols,
 )
@@ -59,6 +60,14 @@ def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrum
 
 def _build_instrument(_instrument_id: str, item: Mapping[str, Any]) -> StockInstrument:
     return build(StockInstrument, item)
+
+
+def _read_id(value: object) -> str | None:
+    # Lower-cased as the ids sent are, since the model reads an id in either case.
+    return value.lower() if isinstance(value, str) else None
+
+
+_BY_ID = Matching(field="id", read=_read_id, build=_build_instrument, missing=NotFound)
 
 
 def _name(instrument: StockInstrument, subject: str) -> str:
@@ -151,24 +160,9 @@ def instruments_for_ids(
     for start in range(0, len(distinct), INSTRUMENTS_BATCH):
         chunk = distinct[start : start + INSTRUMENTS_BATCH]
         items = yield from paginate(state, INSTRUMENTS, params={"ids": ",".join(chunk)})
-        entries = assemble(
-            chunk,
-            items,
-            key=_record_id,
-            build=_build_instrument,
-            missing=NotFound,
-            url=INSTRUMENTS,
-            body=items,
-            field="id",
-        )
+        entries = assemble(chunk, items, _BY_ID, url=INSTRUMENTS, body=items)
         found.update(zip(chunk, entries, strict=True))
     return [found[value] for value in given]
-
-
-def _record_id(item: Mapping[str, Any]) -> str | None:
-    # Lower-cased as the ids sent are, since the model reads an id in either case.
-    value = item.get("id")
-    return value.lower() if isinstance(value, str) else None
 
 
 def instruments_by_symbols(

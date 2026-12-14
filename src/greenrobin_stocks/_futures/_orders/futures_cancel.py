@@ -10,13 +10,13 @@ request failure, since Robinhood may have cancelled the order.
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._orders.errors import NoContractAccountError
-from greenrobin_stocks._futures._reads import futures_routines
-from greenrobin_stocks._futures._reads.accounts import CERES_URL, usable_account_id
+from greenrobin_stocks._futures._reads import PRODUCT, futures_post, resolve_futures_account
+from greenrobin_stocks._futures._reads.accounts import CERES_URL, required_account_id
 from greenrobin_stocks._futures._reads.checks import checked_identifier
 from greenrobin_stocks._futures._reads.futures_models import FuturesOrder
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
-from greenrobin_stocks._request.entries import Answer, exchange
+from greenrobin_stocks._request.entries import Answer
 
 
 def futures_cancel_url(order_id: str) -> str:
@@ -48,23 +48,12 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
             cancel is sent.
     """
     checked = checked_identifier(order_id, "order_id")
-    account = yield from futures_routines.resolve_futures_account(state)
+    account = yield from resolve_futures_account(state)
     if account is None:
-        raise NoContractAccountError(product=futures_routines.PRODUCT)
-    body: dict[str, JSONValue] = {
-        "accountId": usable_account_id(account.id, product=futures_routines.PRODUCT)
-    }
+        raise NoContractAccountError(product=PRODUCT)
+    body: dict[str, JSONValue] = {"accountId": required_account_id(account.id, product=PRODUCT)}
     url = futures_cancel_url(checked)
-    answer = yield from exchange(
-        state,
-        "POST",
-        url,
-        params=None,
-        json=body,
-        data=None,
-        hooked=True,
-        headers=futures_routines.HEADERS,
-    )
+    answer = yield from futures_post(state, url, json=body)
     if answer.value is None or answer.value == {}:
         return None
     try:

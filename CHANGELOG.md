@@ -104,8 +104,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   - `transfer_funds_between_accounts(amount, *, from_account_number, to_account_number)`: moves
     cash from one of the login's individual brokerage accounts to another and returns an
     `InternalTransfer`, Robinhood's reply with the transfer's `transfer_id`. Both accounts are
-    required, and only individual brokerage accounts are accepted. Not yet confirmed against
-    Robinhood ([limitations]).
+    required, and only individual brokerage accounts are accepted. A $1 transfer was confirmed
+    live on 2026-12-08: sent, read back, its state `completed`. Robinhood's answers to a failed
+    transfer are not yet recorded ([limitations]).
 - `account_number` on `build_holdings`, `deposit_funds_to_robinhood_account`,
   `download_all_documents`, `export_completed_option_orders`, `find_stock_orders`,
   `get_all_positions`, `get_day_trades`, `get_dividends`, `get_documents`, `get_events`,
@@ -119,8 +120,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `get_option_market_data` and the option order methods) accept the index options SPX, NDX,
   VIX, RUT and XSP (#83).
 - Crypto historicals take `interval="minute"` (#74).
-- Futures and event contracts on both clients (#84). Built from public evidence and not yet
-  confirmed against Robinhood ([limitations]).
+- Futures and event contracts on both clients (#84). Built from public evidence. The futures
+  contract, quote, account, position and order reads passed a live run on 2026-12-08; the rest,
+  the event-contract methods and `cancel_futures_order` included, is not yet confirmed against
+  Robinhood ([limitations]).
   - Contracts and quotes: `get_futures_contract(symbol)`,
     `get_futures_contract_by_id(contract_id)`, `get_futures_contracts(*, contract_ids=None,
     product_ids=None)`, `get_futures_quote(symbol)`, `get_futures_quote_by_id(contract_id)`,
@@ -136,7 +139,7 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     event-contract account, and raise `MultipleProductAccountsError` when Robinhood lists several
     accounts of that product, sending nothing after the account read.
   - Not included: futures order placement, a futures cancel-all and an event-contract cancel.
-- Quote streaming on both clients (#85), not yet confirmed against Robinhood ([limitations]).
+- Quote streaming on both clients (#85), confirmed against Robinhood: 472 quote updates streamed on 2026-12-01 and 2026-12-08, though a share-class symbol such as `BRK.B` got no update ([limitations]).
   `stream_quotes(input_symbols)` returns a `QuoteStream` on `Client`, or an `AsyncQuoteStream`
   on `AsyncClient`, that gives each update for those stock symbols as a `StockQuoteUpdate`,
   with `Decimal` prices, until `close()` (`aclose()` on `AsyncQuoteStream`) or the end of a
@@ -145,9 +148,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   subscribe again.
 - The official Crypto Trading API on both clients (#86). Its requests are signed with API keys
   and need no app login. The holdings read, the account, pairs, prices and the library's placement
-  were checked live against Robinhood. The order list, by-id read and cancels were checked live only
-  through calls made directly to Robinhood's v2 endpoints. The rest is built from Robinhood's
-  published request and answer shapes ([limitations]).
+  were checked live against Robinhood. The order list, by-id read and cancel of one order were
+  checked live through calls made directly to Robinhood's v2 endpoints, and on 2026-12-08 through
+  the library, with its stop-loss orders in each time in force and the order list's `state`
+  filter. The rest is built from Robinhood's published request and answer shapes ([limitations]).
   - Keys: `set_crypto_api_keys`, and `save_crypto_api_keys`/`load_crypto_api_keys` with a
     private key file (0600) beside the session file. The [authentication guide] says how to
     get the keys.
@@ -183,9 +187,10 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
     ([limitations] lists what of the raw POST is unchecked live).
     `sign_crypto_api_request(method, path, *, body=b"")` returns the signature headers for a
     request you send yourself.
-  - Numbers in these models are `Decimal`, but one Robinhood sends as a JSON number, rather
-    than a string, is read through a float, so a value with more than about 15 significant
-    digits is rounded.
+  - Numbers in these models are exact `Decimal`s, every digit Robinhood wrote, whether it
+    sends a string or a JSON number; a JSON number whose exponent is outside -1000 to 1000
+    can't be read, as a string's can't. `.raw` and the raw methods keep a JSON number as the
+    `int` or `float` Python's `json` gives.
   - Robinhood keeps the orders placed through these methods and the other crypto orders in one
     order history, so `get_all_crypto_orders` lists them and `export_completed_crypto_orders`
     writes the completed ones. `get_all_open_crypto_orders` lists the open ones, and
@@ -538,6 +543,9 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - The package metadata lists its author, Jonathan Carter, and its maintainer, Jartan LLC (#57),
   and describes it as an unofficial client of Robinhood's private API (#53) and of its official
   Crypto Trading API (#86).
+- `UnreadableFieldError` means only that Robinhood sent a value the library can't read. A bug
+  in the library's own reading of a value raises the exception it hit, such as
+  `AttributeError` or `KeyError`, unchanged.
 
 ### Removed
 

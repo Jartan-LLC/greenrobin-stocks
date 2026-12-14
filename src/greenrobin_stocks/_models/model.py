@@ -9,6 +9,9 @@ against it.
 The kinds that need no other model are ``FieldKind`` values: a kind module declares its
 specifiers as ``kind_field(<its FieldKind>)``. A nested model and a list of models are this
 module's own kinds, built by ``build`` itself.
+
+Outside this module, ``set_at_construction`` is the one way past a model's freeze, or
+another frozen dataclass's, for code completing an object before a caller receives it.
 """
 
 import dataclasses
@@ -31,6 +34,10 @@ _KIND = "greenrobin_stocks.kind"
 _OBJECT = "a JSON object"
 _OBJECTS = "a list of JSON objects"
 
+# What a kind raises for a value it can't read: Python's own errors for bad input, or a
+# nested build's refusal.
+_REFUSALS = (TypeError, ValueError, ArithmeticError, UnreadableFieldError)
+
 
 @dataclasses.dataclass(frozen=True)
 class FieldKind:
@@ -40,9 +47,12 @@ class FieldKind:
         description: What a readable value is, completing ``expected <description>`` in
             the message of the ``UnreadableFieldError`` raised for a value it can't read.
         convert: Receives a present value (one that is not missing, ``None`` or ``""``)
-            and returns the field's value. Any ``Exception`` it raises means it can't read
-            that value; ``build`` raises ``UnreadableFieldError`` instead, without the value
-            and without chaining the exception.
+            and returns the field's value. It refuses a value it can't read by raising
+            ``TypeError``, ``ValueError`` or ``ArithmeticError``, or the
+            ``UnreadableFieldError`` of a nested ``build``; ``build`` raises
+            ``UnreadableFieldError`` instead, without the value and without chaining the
+            exception. Any other exception is a defect in the kind and leaves ``build`` as
+            raised.
         declaration_error: What is wrong with the specifier's argument, raised as a
             ``TypeError`` when the model class is defined; ``None`` when nothing is.
     """
@@ -263,6 +273,80 @@ def build(model: type[_M], payload: object) -> _M:
     return _build(model, payload, model.__name__)
 
 
+def set_at_construction(instance: object, /, **values: object) -> None:
+    """Set values past the frozen guard of an object still being constructed, in place.
+
+    For completing an object before it is handed to a caller: a value from outside the
+    payload, or a ``.raw`` other than the payload the model was built from. Afterwards the
+    object is as frozen as before. Values are set as given, never converted or checked.
+
+    Args:
+        instance: A model, or another frozen dataclass instance.
+        **values: The values to set, by target. On a model a target is a declared field,
+            ``raw`` (the mapping ``.raw`` returns) or a private name (one leading underscore,
+            not ``_payload``); on another frozen dataclass, one of its fields.
+
+    Raises:
+        TypeError: ``instance`` is neither a model nor a frozen dataclass instance, or a
+            target isn't one of the above; nothing is set.
+
+    Example:
+        A bar read from one point of a series, given the series' symbol:
+
+        >>> from greenrobin_stocks._models.base import Model, build, text_field
+        >>> class Bar(Model):
+        ...     symbol: str | None = text_field()
+        >>> point = {"close_price": "1.20"}
+        >>> bar = build(Bar, point)
+        >>> set_at_construction(bar, symbol="ABCD")
+        >>> bar.symbol, bar.raw is point
+        ('ABCD', True)
+        >>> received = {"symbol": "abcd", "close_price": "1.20"}
+        >>> set_at_construction(bar, raw=received)
+        >>> bar.raw is received
+        True
+        >>> bar.symbol = "WXYZ"
+        Traceback (most recent call last):
+        ...
+        dataclasses.FrozenInstanceError: cannot assign to field 'symbol'
+    """
+    fields = _dataclass_fields(instance)
+    if not isinstance(instance, Model) and fields is None:
+        msg = f"{type(instance).__name__}: expected a model or a frozen dataclass instance"
+        raise TypeError(msg)
+    # Every target is checked before any is set, so a refused call sets nothing.
+    attributes = [_attribute(instance, fields, name) for name in values]
+    for attribute, value in zip(attributes, values.values(), strict=True):
+        object.__setattr__(instance, attribute, value)
+
+
+def _dataclass_fields(instance: object) -> frozenset[str] | None:
+    """The field names of a frozen dataclass instance; ``None`` for any other object."""
+    if not dataclasses.is_dataclass(instance) or isinstance(instance, type):
+        return None
+    # Typeshed doesn't declare the parameters the dataclass decorator stores on the class.
+    params: Any = getattr(type(instance), "__dataclass_params__")  # noqa: B009
+    if not params.frozen:
+        return None
+    return frozenset(field.name for field in dataclasses.fields(instance))
+
+
+def _attribute(instance: object, fields: frozenset[str] | None, name: str) -> str:
+    """The attribute ``set_at_construction`` writes for the target ``name``."""
+    if isinstance(instance, Model):
+        if name == "raw":
+            return "_payload"
+        private = name.startswith("_") and not name.startswith("__") and name != "_payload"
+        if private or name in declared_fields(type(instance)):
+            return name
+        msg = f"{type(instance).__name__}.{name}: not a declared field, raw or a private name"
+        raise TypeError(msg)
+    if fields is not None and name in fields:
+        return name
+    msg = f"{type(instance).__name__}.{name}: not a field of the dataclass"
+    raise TypeError(msg)
+
+
 def _build(model: type[_M], payload: object, path: str) -> _M:
     if not isinstance(payload, Mapping):
         msg = f"{path}: expected {_OBJECT}"
@@ -290,9 +374,12 @@ def _read(kind: FieldKind | _NestedKind, value: object, path: str) -> object:
 
 
 def _convert(kind: FieldKind, value: object) -> tuple[bool, object]:
+    # Any exception outside _REFUSALS is the kind's own defect and leaves build as raised.
+    # Ceiling: a defect that raises a refusal type still reads as unreadable data; a kind
+    # found reported that way moves to an explicit refusal signal.
     try:
         return True, kind.convert(value)
-    except Exception:  # any failure means the kind can't read the value
+    except _REFUSALS:
         return False, None
 
 

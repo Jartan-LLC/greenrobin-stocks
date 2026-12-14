@@ -1,14 +1,14 @@
 """Replies for the getting-started page: its Client and AsyncClient programs.
 
-Both run the README quick start's calls, so they take its registration.
+Both run the same first program, so they take ``replies.readme``'s registration for it.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 
-from tests.conftest import HttpMock
 from tests.examples.replies.readme import answer_first_program
+from tests.examples.runner import Registration
 
-REPLIES: Mapping[int, Callable[[HttpMock], None]] = {
-    1: answer_first_program,
-    2: answer_first_program,
+REPLIES: Mapping[str, Registration] = {
+    "first-program-client": answer_first_program,
+    "first-program-async": answer_first_program,
 }

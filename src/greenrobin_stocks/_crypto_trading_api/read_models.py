@@ -1,10 +1,9 @@
 """The official Crypto Trading API's read models: the answers, field for field.
 
-Each model keeps the field names of Robinhood's answer. Numbers read as ``Decimal``: exactly when
-Robinhood sends a string, and through a float when it sends a JSON number, so rounded past about 15
-significant digits. A status or a side reads as the text Robinhood sent, since the API may add
-values. Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``, and
-``.raw`` holds the answer as received.
+Each model keeps the field names of Robinhood's answer. Numbers read as exact ``Decimal``, every
+digit Robinhood wrote, whether it sends a string or a JSON number. A status or a side reads as the
+text Robinhood sent, since the API may add values. Every field is ``None`` when Robinhood leaves it
+out, sends ``null`` or sends ``""``, and ``.raw`` holds the answer as received.
 """
 
 from datetime import datetime
@@ -21,8 +20,8 @@ from greenrobin_stocks._models.base import (
 class CryptoApiAccount(Model):
     """The crypto trading account the API keys belong to, as the official API reads it.
 
-    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
-    read through a float, so a value with more than about 15 significant digits is rounded.
+    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
+    JSON number.
     Robinhood's ``is_subject_to_tax_withholding`` and ``tax_withholding_status`` aren't
     attributes: read them from ``.raw`` when the answer holds them.
 
@@ -44,8 +43,8 @@ class CryptoApiAccount(Model):
 class CryptoApiTradingPair(Model):
     """One trading pair the official API trades, such as ``"BTC-USD"``, with its increments.
 
-    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
-    read through a float, so a value with more than about 15 significant digits is rounded.
+    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
+    JSON number.
 
     Attributes:
         symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
@@ -72,8 +71,8 @@ class CryptoApiTradingPair(Model):
 class CryptoApiHolding(Model):
     """One crypto asset the account holds, as the official API reads it.
 
-    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
-    read through a float, so a value with more than about 15 significant digits is rounded.
+    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
+    JSON number.
 
     Attributes:
         account_number: The crypto account's number, as text.
@@ -91,8 +90,8 @@ class CryptoApiHolding(Model):
 class CryptoApiBidAsk(Model):
     """The best bid and ask of one pair, with Robinhood's spreads, as the official API reads it.
 
-    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
-    read through a float, so a value with more than about 15 significant digits is rounded.
+    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
+    JSON number.
 
     Attributes:
         symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
@@ -117,8 +116,8 @@ class CryptoApiBidAsk(Model):
 class CryptoApiEstimatedPrice(Model):
     """The estimated price of a quantity of one pair on one side, as the official API reads it.
 
-    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
-    read through a float, so a value with more than about 15 significant digits is rounded.
+    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
+    JSON number.
 
     Attributes:
         symbol: The pair's symbol, as text, such as ``"BTC-USD"``.

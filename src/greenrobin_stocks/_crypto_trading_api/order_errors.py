@@ -57,8 +57,10 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     again, look for ``client_order_id`` among the orders ``get_all_crypto_api_orders(symbol=...)``
     returns for the order's pair. That holds after a 401 (``CryptoApiOrderKeysRefusedError``) or
     another 4xx refusal (``CryptoApiOrderRefusedError``) too. The library takes those as the order
-    not placed, but no live run has checked this (the Limitations page lists it), and an
-    intermediary's 4xx after the order reached Robinhood isn't ruled out. A 408 or 409 isn't taken
+    not placed, but a live run has seen only one such answer, a 400 ``validation_error`` to an
+    order reusing a ``client_order_id`` on 2026-12-08, and has checked neither a 401 nor that every
+    other 4xx means the order wasn't placed (the Limitations page lists both). An intermediary's
+    4xx after the order reached Robinhood isn't ruled out either. A 408 or 409 isn't taken
     that way: like a 5xx, it may answer an order Robinhood took, as for each POST whose failure
     carries the library's note that Robinhood may have acted. The exception raised is always a
     subclass that is also the library's kind for that failure, so ``except RequestTimeoutError``

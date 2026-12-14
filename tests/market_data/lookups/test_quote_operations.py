@@ -26,7 +26,12 @@ from greenrobin_stocks._market_data import (
     quotes_for_symbols,
     select_price,
 )
-from greenrobin_stocks._market_data._lookups import read_by_symbols
+from greenrobin_stocks._market_data._shared import (
+    Matching,
+    SymbolsEndpoint,
+    read_by_symbols,
+    record_symbol,
+)
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from tests.conftest import HttpMock
 from tests.market_data.lookups.fixtures import (
@@ -35,16 +40,11 @@ from tests.market_data.lookups.fixtures import (
     API,
     MSFT_ID,
     MSFT_URL,
-)
-from tests.market_data.lookups.test_quotes import (
-    INACTIVE,
     QUOTES,
-    SESSION_PRICES,
     answer_quotes,
-    quote,
-    quotes,
     sent,
 )
+from tests.market_data.lookups.test_quotes import INACTIVE, SESSION_PRICES, quote, quotes
 
 pytestmark = pytest.mark.unit
 
@@ -55,20 +55,15 @@ SAMPLE_URL = f"{API}/sample/"
 ONE_REQUEST = 10
 
 
-def ticker(item: Mapping[str, Any]) -> str | None:
-    value = item.get("ticker")
-    return value if isinstance(value, str) else None
-
-
 def amount(_symbol: str, item: Mapping[str, Any]) -> Decimal:
     return Decimal(item["amount"])
 
 
+BY_TICKER = Matching(field="ticker", read=record_symbol, build=amount, missing=UnknownSymbol)
+
+
 def entries_of(found: list[StockQuote | UnknownSymbol]) -> list[object]:
     return [entry.raw if isinstance(entry, StockQuote) else entry for entry in found]
-
-
-# read_by_symbols
 
 
 def test_read_by_symbols_sends_one_request_matched_by_its_key(client: Client, http: HttpMock):
@@ -83,12 +78,9 @@ def test_read_by_symbols_sends_one_request_matched_by_its_key(client: Client, ht
     found = client._run(
         read_by_symbols(
             client._state,
-            SAMPLE_URL,
+            SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST),
             ["AAPL", "ZZZZ", "MSFT"],
-            batch=ONE_REQUEST,
-            key=ticker,
-            build=amount,
-            field="ticker",
+            BY_TICKER,
         )
     )
 
@@ -109,13 +101,7 @@ def test_read_by_symbols_names_its_field_for_an_item_that_doesnt_match(
     ) as raised:
         client._run(
             read_by_symbols(
-                client._state,
-                SAMPLE_URL,
-                ["AAPL"],
-                batch=ONE_REQUEST,
-                key=ticker,
-                build=amount,
-                field="ticker",
+                client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL"], BY_TICKER
             )
         )
 
@@ -128,12 +114,9 @@ def test_read_by_symbols_carries_its_params_beside_the_symbols(client: Client, h
     client._run(
         read_by_symbols(
             client._state,
-            SAMPLE_URL,
+            SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST, params={"interval": "day", "span": "year"}),
             ["AAPL"],
-            batch=ONE_REQUEST,
-            key=ticker,
-            build=amount,
-            params={"interval": "day", "span": "year"},
+            BY_TICKER,
         )
     )
 
@@ -147,7 +130,7 @@ def test_read_by_symbols_without_params_sends_only_the_symbols(client: Client, h
 
     client._run(
         read_by_symbols(
-            client._state, SAMPLE_URL, ["AAPL"], batch=ONE_REQUEST, key=ticker, build=amount
+            client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL"], BY_TICKER
         )
     )
 
@@ -161,7 +144,7 @@ def test_read_by_symbols_reads_the_inactive_400_as_every_symbol_unknown(
 
     found = client._run(
         read_by_symbols(
-            client._state, SAMPLE_URL, ["AAPL", "MSFT"], batch=ONE_REQUEST, key=ticker, build=amount
+            client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL", "MSFT"], BY_TICKER
         )
     )
 
@@ -182,7 +165,7 @@ def test_read_by_symbols_lets_any_other_failure_through_unchanged(
     with pytest.raises(RequestRefusedError) as raised:
         client._run(
             read_by_symbols(
-                client._state, SAMPLE_URL, ["AAPL"], batch=ONE_REQUEST, key=ticker, build=amount
+                client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL"], BY_TICKER
             )
         )
 
@@ -200,7 +183,7 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
     with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
         client._run(
             read_by_symbols(
-                client._state, SAMPLE_URL, ["AAPL"], batch=ONE_REQUEST, key=ticker, build=amount
+                client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL"], BY_TICKER
             )
         )
 
@@ -210,9 +193,7 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
 def test_read_by_symbols_sends_nothing_for_no_symbols(client: Client, http: HttpMock):
     assert (
         client._run(
-            read_by_symbols(
-                client._state, SAMPLE_URL, [], batch=ONE_REQUEST, key=ticker, build=amount
-            )
+            read_by_symbols(client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), [], BY_TICKER)
         )
         == []
     )
@@ -246,12 +227,9 @@ def test_read_by_symbols_sends_its_batches_in_order_and_joins_them_in_the_order_
     found = client._run(
         read_by_symbols(
             client._state,
-            SAMPLE_URL,
+            SymbolsEndpoint(SAMPLE_URL, 2, params={"span": "day"}),
             ["AAPL", "ZZZZ", "MSFT", "TSLA", "QQQQ"],
-            batch=2,
-            key=ticker,
-            build=amount,
-            params={"span": "day"},
+            BY_TICKER,
         )
     )
 
@@ -276,11 +254,9 @@ def test_read_by_symbols_sends_no_batch_after_a_failed_one(client: Client, http:
         client._run(
             read_by_symbols(
                 client._state,
-                SAMPLE_URL,
+                SymbolsEndpoint(SAMPLE_URL, 2),
                 ["AAPL", "MSFT", "TSLA", "QQQQ", "ZZZZ"],
-                batch=2,
-                key=ticker,
-                build=amount,
+                BY_TICKER,
             )
         )
 
@@ -300,13 +276,7 @@ def test_read_by_symbols_refuses_an_item_naming_a_symbol_of_another_batch(
     ) as raised:
         client._run(
             read_by_symbols(
-                client._state,
-                SAMPLE_URL,
-                ["AAPL", "MSFT"],
-                batch=1,
-                key=ticker,
-                build=amount,
-                field="ticker",
+                client._state, SymbolsEndpoint(SAMPLE_URL, 1), ["AAPL", "MSFT"], BY_TICKER
             )
         )
 
@@ -323,11 +293,9 @@ def test_read_by_symbols_reads_the_inactive_400_as_its_own_batch_unknown(
     found = client._run(
         read_by_symbols(
             client._state,
-            SAMPLE_URL,
+            SymbolsEndpoint(SAMPLE_URL, 2),
             ["AAPL", "MSFT", "TSLA", "QQQQ"],
-            batch=2,
-            key=ticker,
-            build=amount,
+            BY_TICKER,
         )
     )
 
@@ -383,9 +351,6 @@ def test_instrument_refs_refuse_a_bad_symbol_before_any_request(client: Client, 
     with pytest.raises(TypeError, match=r"^input_symbols\[1\] "):
         client._run(instrument_refs_for_symbols(client._state, ["AAPL", None]))
     assert http.calls == []
-
-
-# quotes_for_symbols and quote_for_symbol
 
 
 def test_quotes_for_symbols_gives_what_get_quotes_gives(client: Client, http: HttpMock):

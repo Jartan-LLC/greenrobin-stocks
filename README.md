@@ -48,33 +48,10 @@ Requires Python 3.11 or later.
 
 ## Quick start
 
-The program below logs in, prints a stock's latest price and places a limit order. The order is
-real: it buys one share in your account if it fills. There is no sandbox. Replace `"username"`
-and `"password"` with your Robinhood login. If Robinhood asks to verify the login, the program
-logs a request to approve it in the Robinhood app; with no approval in 120 seconds, it asks on the
-terminal for a code Robinhood sends.
-
-```python
-import logging
-
-import greenrobin_stocks
-
-# Show the library's messages, such as a request to approve the login in the app.
-logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
-logging.getLogger("greenrobin_stocks").setLevel(logging.INFO)
-
-with greenrobin_stocks.Client() as rh:
-    rh.login("username", "password")
-
-    print(rh.get_latest_price("AAPL"))
-
-    # Places a real order. Optional arguments are keyword-only.
-    order = rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
-    print(order.id, order.state)
-```
-
-[Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html) walks
-through this program and shows it on `AsyncClient`.
+The first program places a real order. There is no sandbox: it buys one share in your account if
+the order fills. [Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html)
+walks through it on `Client` and on `AsyncClient`: it logs in, prints a stock's latest price and
+places a limit order.
 
 ## Coming from robin_stocks
 
@@ -100,7 +77,7 @@ and date.
 
 These fixes are tested against mocked answers.
 [Limitations](https://jartan-llc.github.io/greenrobin-stocks/limitations.html) lists what is not
-yet proven against Robinhood itself, crypto orders and prices at or below $0.01 included. The
+yet proven against Robinhood itself, prices at or below $0.01 included. The
 [changelog](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md) lists every
 other fix.
 

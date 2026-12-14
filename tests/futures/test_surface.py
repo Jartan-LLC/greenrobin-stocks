@@ -1,7 +1,6 @@
 """The futures reads' public surface: names, parameters, exports, the guard.
 
-Every assertion is about this package's own names, or a subset check. The
-whole-surface test (``tests/client/test_surface.py``) also checks every method and exported
+Every assertion is about this package's own names. The whole-surface test (``tests/client/test_surface.py``) also checks every method and exported
 class here against the convention, and the two clients' parity, with no edit.
 """
 
@@ -20,19 +19,27 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     GreenrobinStocksError,
+    IncompleteResponseError,
     LoginRequiredError,
     MultipleProductAccountsError,
     RequestFailedError,
     UnexpectedResponseError,
     UnknownContract,
     UnknownContractError,
+    UnreadableFieldError,
     _futures,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
-from greenrobin_stocks._futures._reads import checks, event_contract_routines, futures_routines
+from greenrobin_stocks._futures import _reads
+from greenrobin_stocks._futures._reads import (
+    checks,
+    event_contract_routines,
+    futures_requests,
+    futures_routines,
+)
 from tests.conftest import HttpMock
-from tests.docstring_raises import entries, raised
-from tests.futures.support import on_client
+from tests.docstring_raises import entries
+from tests.futures.support import check_raises_exactly, on_client
 
 pytestmark = pytest.mark.unit
 
@@ -59,6 +66,44 @@ ACCOUNT_METHODS = (
     "get_all_event_contract_positions",
     "get_all_event_contract_orders",
 )
+# What each read method's Raises section names, exactly.
+Raised = set[type[BaseException]]
+_READ_RAISES: Raised = {
+    LoginRequiredError,
+    RequestFailedError,
+    TypeError,
+    ValueError,
+    UnreadableFieldError,
+}
+_LOOKUP_RAISES: Raised = _READ_RAISES | {IncompleteResponseError, UnknownContractError}
+_QUOTES_RAISES: Raised = _READ_RAISES | {UnexpectedResponseError}
+METHOD_RAISES: dict[str, Raised] = {
+    "get_futures_contract": _LOOKUP_RAISES,
+    "get_futures_contract_by_id": _LOOKUP_RAISES,
+    "get_futures_contracts": _READ_RAISES,
+    "get_futures_quote": _LOOKUP_RAISES,
+    "get_futures_quote_by_id": _QUOTES_RAISES | {UnknownContractError},
+    "get_futures_quotes_by_id": _QUOTES_RAISES,
+    "get_event_contract_quote_by_id": _QUOTES_RAISES | {UnknownContractError},
+    "get_event_contract_quotes_by_id": _QUOTES_RAISES,
+}
+_PROFILE_RAISES: Raised = {
+    LoginRequiredError,
+    MultipleProductAccountsError,
+    RequestFailedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+}
+_ACCOUNT_READ_RAISES: Raised = _PROFILE_RAISES | {IncompleteResponseError}
+ACCOUNT_RAISES: dict[str, Raised] = {
+    "load_futures_profile": _PROFILE_RAISES,
+    "get_all_futures_positions": _ACCOUNT_READ_RAISES,
+    "get_all_futures_orders": _ACCOUNT_READ_RAISES,
+    "get_futures_pnl": _ACCOUNT_READ_RAISES,
+    "load_event_contract_profile": _PROFILE_RAISES,
+    "get_all_event_contract_positions": _ACCOUNT_READ_RAISES,
+    "get_all_event_contract_orders": _ACCOUNT_READ_RAISES,
+}
 EXPORTS = {
     "UnknownContractError": "exception",
     "UnknownContract": "type",
@@ -121,9 +166,9 @@ SHARED_ROUTINES = {
     futures_routines: (
         "read_futures_contract",
         "read_futures_contract_by_id",
-        "resolve_futures_account",
         "read_futures_orders",
     ),
+    futures_requests: ("resolve_futures_account",),
     event_contract_routines: ("resolve_event_contract_account", "read_event_contract_orders"),
 }
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
@@ -168,9 +213,44 @@ def test_the_listing_criteria_are_keyword_only_and_optional(cls: type[Client] | 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
 def test_each_method_documents_what_it_raises(cls: type, name: str):
-    expected = {LoginRequiredError, RequestFailedError, TypeError, ValueError}
+    check_raises_exactly(getattr(cls, name), METHOD_RAISES[name])
 
-    assert expected <= raised(getattr(cls, name))
+
+def test_each_read_method_has_its_raises_set():
+    assert list(METHOD_RAISES) == list(METHODS)
+    assert list(ACCOUNT_RAISES) == list(ACCOUNT_METHODS)
+
+
+def _lists_one_more() -> None:
+    """Stand in for a method whose Raises lists one exception more than expected.
+
+    Raises:
+        TypeError: Stands in.
+        ValueError: Stands in.
+        KeyError: The one more.
+    """
+
+
+def _lists_one_fewer() -> None:
+    """Stand in for a method whose Raises leaves one expected exception out.
+
+    Raises:
+        TypeError: Stands in.
+    """
+
+
+@pytest.mark.parametrize(
+    ("function", "differing"),
+    [
+        pytest.param(_lists_one_more, r"extra \['KeyError'\], missing \[\]", id="extra"),
+        pytest.param(_lists_one_fewer, r"extra \[\], missing \['ValueError'\]", id="missing"),
+    ],
+)
+def test_the_exact_raises_check_fails_on_a_different_list(
+    function: Callable[..., object], differing: str
+):
+    with pytest.raises(AssertionError, match=f"^{function.__qualname__} Raises: {differing}$"):
+        check_raises_exactly(function, {TypeError, ValueError})
 
 
 # The refused characters, as the check's docstring lists them, follow the check
@@ -207,7 +287,7 @@ def test_each_account_method_is_on_both_clients_with_no_parameter(name: str):
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
 def test_each_account_method_documents_what_it_raises(cls: type, name: str):
-    assert {LoginRequiredError, RequestFailedError} <= raised(getattr(cls, name))
+    check_raises_exactly(getattr(cls, name), ACCOUNT_RAISES[name])
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -216,7 +296,6 @@ def test_each_account_method_names_several_accounts_and_an_unreadable_listing(cl
     found = entries(getattr(cls, name))
     product = "futures" if "futures" in name else "event-contract"
 
-    assert {MultipleProductAccountsError, UnexpectedResponseError} <= raised(getattr(cls, name))
     assert f"several {product} accounts" in found["MultipleProductAccountsError"]
     assert "a page" in found["UnexpectedResponseError"].lower()
     assert "account entry isn't an object" in found["UnexpectedResponseError"]
@@ -283,6 +362,17 @@ def test_an_unbuilt_routine_is_absent(module: Any, name: str):
 def test_each_shared_routine_exists_and_is_private(module: Any, name: str):
     assert inspect.isfunction(getattr(module, name))
     assert name not in greenrobin_stocks.__all__
+
+
+def test_the_futures_name_header_and_account_read_share_one_module():
+    home = futures_requests.__name__
+
+    assert futures_routines.resolve_futures_account.__module__ == home
+    assert _reads.resolve_futures_account is futures_requests.resolve_futures_account
+    assert futures_routines.PRODUCT is futures_requests.PRODUCT
+    assert _reads.PRODUCT is futures_requests.PRODUCT
+    assert dict(futures_requests.HEADERS) == {"Rh-Contract-Protected": "true"}
+    assert [m.__name__ for m in _futures_modules() if hasattr(m, "HEADERS")] == [home]
 
 
 # No own name is a name 3.4.16 exported

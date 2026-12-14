@@ -1,11 +1,10 @@
 """The official Crypto Trading API's order models: the order as v1 places it and v2 lists it.
 
-Each model keeps the field names Robinhood's order uses. Numbers read as ``Decimal``: exactly
-when Robinhood sends a string, and through a float when it sends a JSON number, so rounded past
-about 15 significant digits. A side, a type or a state reads as the text Robinhood sent, since
-an order in a state this library doesn't know still counts as open. Every field is ``None``
-when Robinhood leaves it out, sends ``null`` or sends ``""``, and ``.raw`` holds the answer as
-received.
+Each model keeps the field names Robinhood's order uses. Numbers read as exact ``Decimal``,
+every digit Robinhood wrote, whether it sends a string or a JSON number. A side, a type or a
+state reads as the text Robinhood sent, since an order in a state this library doesn't know
+still counts as open. Every field is ``None`` when Robinhood leaves it out, sends ``null`` or
+sends ``""``, and ``.raw`` holds the answer as received.
 """
 
 from datetime import datetime
@@ -24,8 +23,8 @@ from greenrobin_stocks._models.base import (
 class CryptoApiOrderExecution(Model):
     """One fill of a crypto order as the official Crypto Trading API returns it.
 
-    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
-    read through a float, so a value with more than about 15 significant digits is rounded.
+    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
+    JSON number.
 
     Attributes:
         effective_price: The price the fill traded at, a ``Decimal``.
@@ -44,8 +43,8 @@ class CryptoApiOrderConfig(Model):
     The order holds one configuration, under its kind's name; each kind gives only the
     fields it takes.
 
-    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
-    read through a float, so a value with more than about 15 significant digits is rounded.
+    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
+    JSON number.
 
     Attributes:
         asset_quantity: The quantity of the asset, a ``Decimal``.
@@ -65,8 +64,8 @@ class CryptoApiOrderConfig(Model):
 class CryptoApiOrder(Model):
     """One crypto order as the official Crypto Trading API returns it.
 
-    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
-    read through a float, so a value with more than about 15 significant digits is rounded.
+    A number reads exactly, every digit as Robinhood wrote it, whether sent as a string or a
+    JSON number.
     Robinhood's ``fee_charged``, ``estimated_fee_remaining``, ``tax_withheld_amount`` and
     ``estimated_tax_withholding_amount_remaining`` aren't attributes: read them from ``.raw``
     when the answer holds them.

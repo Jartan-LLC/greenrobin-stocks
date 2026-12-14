@@ -3,16 +3,44 @@
 The tests use only the standard library and pytest, so a workflow is read by its
 lines and indentation, which the workflows keep regular: top-level keys at
 column 0, jobs at two spaces, a job's steps at six (``      - ``), a step's keys
-at eight and a ``run: |`` body at ten.
+at eight and a ``run: |`` body at ten. Each finder locates the line that opens its
+section with `find_line`, so a missing section raises `MissingSectionError` naming the line
+and where it was looked for.
 """
 
 import re
 import textwrap
+from collections.abc import Sequence
 from pathlib import Path
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # An action pinned to a full commit SHA, with the version it is as a comment.
 _PINNED = re.compile(r"^ +(- )?uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v[\d.]+$")
+
+
+class MissingSectionError(ValueError):
+    """The line that opens a section is missing from the lines searched."""
+
+
+def find_line(
+    lines: Sequence[str], wanted: str, source: str, start: int = 0, end: int | None = None
+) -> int:
+    """Return the index of the first line of ``lines[start:end]`` equal to ``wanted``.
+
+    Raises:
+        MissingSectionError: No line in that range is ``wanted``. The message,
+            ``<source>: no '<wanted>' line``, names it and ``source``, where it was looked for.
+    """
+    try:
+        return lines.index(wanted, start, len(lines) if end is None else end)
+    except ValueError:
+        msg = f"{source}: no {wanted!r} line"
+        raise MissingSectionError(msg) from None
+
+
+def _job_name(block: list[str]) -> str:
+    """Return ``job <name>`` for a job block, from its ``  <name>:`` header line."""
+    return f"job {block[0].strip().removesuffix(':')}"
 
 
 def workflow_lines(name: str) -> list[str]:
@@ -30,9 +58,12 @@ def top_block(name: str, key: str) -> list[str]:
     """Return a top-level key's lines, from ``<key>:`` up to the next column-0 line.
 
     Blank lines are left out.
+
+    Raises:
+        MissingSectionError: The workflow has no ``<key>:`` line.
     """
     lines = workflow_lines(name)
-    start = lines.index(f"{key}:")
+    start = find_line(lines, f"{key}:", name)
     block = [lines[start]]
     for line in lines[start + 1 :]:
         if line and not line.startswith(" "):
@@ -47,9 +78,13 @@ def job_block(name: str, job: str) -> list[str]:
 
     The block ends at the next non-blank line indented two spaces or less (the
     next job, or a comment above it), or at the end of the file.
+
+    Raises:
+        MissingSectionError: The workflow has no ``jobs:`` line, or no ``  <job>:`` line
+            after it.
     """
     lines = workflow_lines(name)
-    start = lines.index(f"  {job}:", lines.index("jobs:"))
+    start = find_line(lines, f"  {job}:", name, find_line(lines, "jobs:", name))
     block = [lines[start]]
     for line in lines[start + 1 :]:
         if line.strip() and len(line) - len(line.lstrip(" ")) <= 2:
@@ -59,9 +94,13 @@ def job_block(name: str, job: str) -> list[str]:
 
 
 def job_steps(block: list[str]) -> list[list[str]]:
-    """Split a job block's ``steps:`` into one list of lines per step."""
+    """Split a job block's ``steps:`` into one list of lines per step.
+
+    Raises:
+        MissingSectionError: The block has no ``    steps:`` line.
+    """
     steps: list[list[str]] = []
-    for line in block[block.index("    steps:") + 1 :]:
+    for line in block[find_line(block, "    steps:", _job_name(block)) + 1 :]:
         if line.startswith("      - "):
             steps.append([line])
         elif steps:
@@ -83,8 +122,12 @@ def item_keys(block: list[str], at: int) -> list[str]:
 
 
 def job_permissions(block: list[str]) -> dict[str, str]:
-    """Return the ``permissions:`` a job block grants, comments dropped."""
-    start = block.index("    permissions:")
+    """Return the ``permissions:`` a job block grants, comments dropped.
+
+    Raises:
+        MissingSectionError: The block has no ``    permissions:`` line.
+    """
+    start = find_line(block, "    permissions:", _job_name(block))
     granted: dict[str, str] = {}
     for line in block[start + 1 :]:
         if not line.startswith(" " * 6):
@@ -101,10 +144,11 @@ def step_script(name: str, step: str) -> str:
     step, a comment above it, or the next job).
 
     Raises:
-        ValueError: The step has no ``run: |`` key, at eight spaces, before its end.
+        MissingSectionError: The workflow has no step named ``step``, or the step has no
+            ``run: |`` key, at eight spaces, before its end.
     """
     lines = workflow_lines(name)
-    start = lines.index(f"      - name: {step}")
+    start = find_line(lines, f"      - name: {step}", name)
     end = next(
         (
             i
@@ -113,10 +157,7 @@ def step_script(name: str, step: str) -> str:
         ),
         len(lines),
     )
-    if "        run: |" not in lines[start:end]:
-        msg = f"{name}: step {step!r} has no '        run: |' line (eight spaces) before its end"
-        raise ValueError(msg)
-    run = lines.index("        run: |", start, end)
+    run = find_line(lines, "        run: |", f"{name} step {step!r}", start, end)
     body: list[str] = []
     for line in lines[run + 1 :]:
         if line and not line.startswith(" " * 10):

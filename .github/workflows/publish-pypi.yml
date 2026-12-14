@@ -3,7 +3,8 @@ name: Publish to the package index
 # A v* tag publishes the wheel and sdist to PyPI, and a manual run publishes them to
 # TestPyPI, both by trusted publishing, with no stored credential. The job that runs the
 # build holds no publishing permission: `build` checks and uploads dist/, and each upload
-# job, in its own environment, only uploads those files.
+# job, in its own environment, signs those files' PEP 740 attestations with its own
+# identity and uploads the files with them.
 on:
   push:
     tags:
@@ -52,14 +53,7 @@ jobs:
           rm -rf dist
           uv build
           python -m twine check --strict dist/*
-          shopt -s nullglob
-          wheels=(dist/*-py3-none-any.whl)
-          sdists=(dist/*.tar.gz)
-          files=(dist/*)
-          if [ "${#wheels[@]}" -ne 1 ] || [ "${#sdists[@]}" -ne 1 ] || [ "${#files[@]}" -ne 2 ]; then
-            echo "::error::Expected one py3-none-any wheel and one sdist in dist/, found: ${files[*]}"
-            exit 1
-          fi
+          python ci/dist_shape.py dist
 
       # hatchling names the files 4.0.0rc1 but writes 4.0.0-rc.1 into the metadata, so the
       # installed version and __version__ are compared as versions, not strings.
@@ -91,7 +85,7 @@ jobs:
     environment: pypi
     permissions:
       contents: read # sparse checkout of uv's pin
-      id-token: write # trusted publishing
+      id-token: write # trusted publishing and attestation signing
     steps:
       # Only uv's pin, read as data: the upload runs no repository code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,6 +103,8 @@ jobs:
         with:
           name: dist
           path: dist
+
+      - uses: astral-sh/attest-action@39b6ce43875c196a579e31635b11aa2a2036384a # v0.0.7
 
       # A re-run skips files the index already holds with the same hash, and fails on a
       # file whose bytes differ: release a new version then, never overwrite one. Without
@@ -124,7 +120,7 @@ jobs:
     environment: testpypi
     permissions:
       contents: read # sparse checkout of uv's pin
-      id-token: write # trusted publishing
+      id-token: write # trusted publishing and attestation signing
     steps:
       # Only uv's pin, read as data: the upload runs no repository code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,6 +138,8 @@ jobs:
         with:
           name: dist
           path: dist
+
+      - uses: astral-sh/attest-action@39b6ce43875c196a579e31635b11aa2a2036384a # v0.0.7
 
       # A re-run skips files the index already holds with the same hash, and fails on a
       # file whose bytes differ: release a new version then, never overwrite one. Without

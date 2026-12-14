@@ -9,10 +9,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tests.conftest import HttpMock
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 API = "https://api.robinhood.com"
 INSTRUMENTS = f"{API}/instruments/"
+QUOTES = f"{API}/quotes/"
 # The fixtures' instrument, and a second, synthetic one.
 AAPL_ID = "e5d2ebed-896c-53a6-8f94-8f4fa9072255"
 AAPL_URL = f"{INSTRUMENTS}{AAPL_ID}/"
@@ -22,6 +25,8 @@ MSFT_URL = f"{INSTRUMENTS}{MSFT_ID}/"
 MISSING_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 
 EMPTY_PAGE: dict[str, Any] = {"next": None, "previous": None, "results": []}
+
+Request = tuple[str, str, dict[str, str]]
 
 
 def load(name: str, n: int = 1) -> Any:
@@ -56,3 +61,23 @@ def msft() -> dict[str, Any]:
 def page(*records: dict[str, Any] | None, link: str | None = None) -> dict[str, Any]:
     """A page of ``records`` in the committed page shape."""
     return {"next": link, "previous": None, "results": list(records)}
+
+
+def answer_quotes(http: HttpMock, symbols: str, **reply: Any) -> None:
+    http.get(QUOTES, query={"symbols": symbols}, **reply)
+
+
+def sent(http: HttpMock) -> list[Request]:
+    """Each request as (method, URL without its query, query parameters)."""
+    return [
+        (
+            call.request.method,
+            str(call.request.url.copy_with(query=None)),
+            dict(call.request.url.params),
+        )
+        for call in http.calls
+    ]
+
+
+def quotes_request(symbols: str) -> Request:
+    return ("GET", QUOTES, {"symbols": symbols})

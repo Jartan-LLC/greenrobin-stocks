@@ -27,7 +27,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._market_data import _lookups
 from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
-from greenrobin_stocks._market_data._lookups.vocabulary import PriceField
+from greenrobin_stocks._market_data._shared import PriceField
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.market_data.lookups.fixtures import (
@@ -38,12 +38,15 @@ from tests.market_data.lookups.fixtures import (
     INSTRUMENTS,
     MSFT_ID,
     MSFT_URL,
+    QUOTES,
+    answer_quotes,
     load,
+    quotes_request,
+    sent,
 )
 
 pytestmark = pytest.mark.unit
 
-QUOTES = f"{API}/quotes/"
 METHODS = (
     "get_quotes",
     "get_stock_quote_by_id",
@@ -93,28 +96,8 @@ def quotes(*records: dict[str, Any] | None) -> dict[str, Any]:
     return {"results": list(records)}
 
 
-def answer_quotes(http: HttpMock, symbols: str, **reply: Any) -> None:
-    http.get(QUOTES, query={"symbols": symbols}, **reply)
-
-
 def answer_instrument(http: HttpMock, symbol: str, **reply: Any) -> None:
     http.get(INSTRUMENTS, query={"symbol": symbol}, **reply)
-
-
-def sent(http: HttpMock) -> list[tuple[str, str, dict[str, str]]]:
-    """Each request as (method, URL without its query, query parameters)."""
-    return [
-        (
-            call.request.method,
-            str(call.request.url.copy_with(query=None)),
-            dict(call.request.url.params),
-        )
-        for call in http.calls
-    ]
-
-
-def quotes_request(symbols: str) -> tuple[str, str, dict[str, str]]:
-    return ("GET", QUOTES, {"symbols": symbols})
 
 
 def call(client: Client, method: str, *args: object, **kwargs: object) -> object:
@@ -483,9 +466,6 @@ def test_a_failure_status_by_id_raises_with_its_status(
     assert type(raised.value) is RequestRefusedError
     assert raised.value.status == status
     assert len(http.calls) == 1
-
-
-# Pricebooks
 
 
 def assert_committed_pricebook(book: Pricebook) -> None:
