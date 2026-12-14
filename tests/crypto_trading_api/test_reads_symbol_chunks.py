@@ -27,9 +27,7 @@ from greenrobin_stocks._crypto_trading_api.reads import (
 )
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
-from tests.crypto_trading_api.support import keyed
-from tests.crypto_trading_api.test_reads_bid_ask import quote
-from tests.crypto_trading_api.test_reads_pairs import PAGE_2, page, pair
+from tests.crypto_trading_api.support import PAGE_2, keyed, page, pair, quote
 
 pytestmark = pytest.mark.unit
 

@@ -22,7 +22,6 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnknownSymbolError,
 )
-from tests.accounts.selection.support import ABSENT, edited
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_kept_in_raw
 from tests.options.positions.fixtures import (
@@ -33,7 +32,6 @@ from tests.options.positions.fixtures import (
     EVENTS,
     EVENTS_REQUEST,
     INSTRUMENTS,
-    LETTERED,
     LISTING_REQUEST,
     LOOKUP_REQUEST,
     answer_events,
@@ -45,6 +43,7 @@ from tests.options.positions.fixtures import (
     page,
     sent,
 )
+from tests.support import LETTERED_RX, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -95,12 +94,12 @@ def test_an_event_spelling_a_listed_number_in_another_case_sorts_with_that_accou
     client: Client, http: HttpMock
 ):
     a1, a2 = event(ACCOUNT_A, 1), event(ACCOUNT_A, 2)
-    lower, exact = event(LETTERED.lower(), 3), event(LETTERED, 4)
-    answer_listing(http, listing(CAPTURED, ACCOUNT_A, LETTERED))
+    lower, exact = event(LETTERED_RX.lower(), 3), event(LETTERED_RX, 4)
+    answer_listing(http, listing(CAPTURED, ACCOUNT_A, LETTERED_RX))
     answer_lookup_of_aapl(http)
     answer_events(http, json=page(a1, lower, a2, exact))
 
-    found = client.get_events("AAPL", account_number=(LETTERED, ACCOUNT_A))
+    found = client.get_events("AAPL", account_number=(LETTERED_RX, ACCOUNT_A))
 
     assert [item.raw for item in found] == [lower, exact, a1, a2]
 
@@ -108,12 +107,12 @@ def test_an_event_spelling_a_listed_number_in_another_case_sorts_with_that_accou
 def test_an_event_of_one_of_two_numbers_differing_only_in_case_isnt_the_other(
     client: Client, http: HttpMock
 ):
-    kept = event(LETTERED, 1)
-    answer_listing(http, listing(CAPTURED, LETTERED, LETTERED.lower()))
+    kept = event(LETTERED_RX, 1)
+    answer_listing(http, listing(CAPTURED, LETTERED_RX, LETTERED_RX.lower()))
     answer_lookup_of_aapl(http)
-    answer_events(http, json=page(event(LETTERED.lower(), 2), kept))
+    answer_events(http, json=page(event(LETTERED_RX.lower(), 2), kept))
 
-    found = client.get_events("AAPL", account_number=LETTERED)
+    found = client.get_events("AAPL", account_number=LETTERED_RX)
 
     assert [item.raw for item in found] == [kept]
 
@@ -182,7 +181,7 @@ def test_an_events_fields_no_live_read_has_shown_stay_in_raw_as_sent(
 @pytest.mark.parametrize(
     "account",
     [
-        ABSENT,
+        REMOVED,
         None,
         "",
         f"{ACCOUNTS}5111-1111/",

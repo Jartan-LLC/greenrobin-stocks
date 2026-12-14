@@ -11,8 +11,6 @@ from tests.conftest import HttpMock
 from tests.integration.scenarios.refresh_rotates import (
     SHARED_PLANTED,
     accept_check_and_answer_user,
-)
-from tests.integration.scenarios.refresh_rotates import (
     pytest_configure as pytest_configure,  # noqa: PLC0414 -- the plugin's hook, re-exported
 )
 

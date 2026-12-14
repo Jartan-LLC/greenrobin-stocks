@@ -26,6 +26,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import install_session_hook, request
 from greenrobin_stocks._request.entries import Answer, post_noting_outcome
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.request.support import (
     API,
     JSON_PAYLOAD,
@@ -66,7 +67,7 @@ UNNOTED = [
 
 
 def post(client: Client, **body: Any) -> Answer:
-    return client._run(post_noting_outcome(client._state, URL, outcome=OUTCOME, **body))
+    return run_routine(client, post_noting_outcome(client._state, URL, outcome=OUTCOME, **body))
 
 
 def notes(error: BaseException) -> list[str]:
@@ -78,7 +79,7 @@ def failures(http: HttpMock, client: Client, reply: dict[str, Any]) -> list[Requ
     """The error ``request`` raises for ``reply`` to a POST, then the one the helper raises."""
     raised: list[RequestFailedError] = []
     for send in (
-        lambda: client._run(request(client._state, "POST", URL, json=JSON_PAYLOAD)),
+        lambda: run_routine(client, request(client._state, "POST", URL, json=JSON_PAYLOAD)),
         lambda: post(client, json=JSON_PAYLOAD),
     ):
         http.post(URL, **reply)

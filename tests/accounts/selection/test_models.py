@@ -7,19 +7,20 @@ import pytest
 
 from greenrobin_stocks import Account, AccountCashBalance, AccountMarginBalance, Portfolio
 from greenrobin_stocks._models.base import Model, build, declared_fields
-from tests.accounts.selection.support import ABSENT, edited, entries, portfolio
+from tests.accounts.selection.support import MARGIN_NULL_ONLY, MARGIN_RAW_ONLY, entries, portfolio
 from tests.declared_keys import (
     assert_in_raw_only,
     assert_kept_in_raw,
     assert_last_declared_fields,
     declared_kinds,
 )
+from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
 UTC = datetime.UTC
 EMPTY = [
-    pytest.param(ABSENT, id="absent"),
+    pytest.param(REMOVED, id="absent"),
     pytest.param(None, id="null"),
     pytest.param("", id="empty"),
 ]
@@ -95,32 +96,6 @@ MARGIN_KEYS: dict[str, tuple[object, object]] = {
         ),
     ),
 }
-# The margin record's other keys, in .raw: those set on its one record, which no model in
-# the module declares with the same name and kind, and those only ever null.
-MARGIN_RAW_ONLY: dict[str, object] = {
-    "day_trade_buying_power": "0.00",
-    "day_trade_buying_power_held_for_orders": "0.00",
-    "day_trade_ratio": "0.25",
-    "day_trades_protection": True,
-    "gold_equity_requirement": "0.00",
-    "intraday_leverage_enabled": False,
-    "leverage_enabled": True,
-    "margin_limit": "0.00",
-    "overnight_buying_power": "10.00",
-    "overnight_buying_power_held_for_orders": "0.00",
-    "overnight_ratio": "0.50",
-    "pending_debit_card_debits": "0.00",
-    "short_cash": "0.00",
-    "short_cash_held": "0.00",
-    "short_unsettled_credit": "0.00",
-    "short_unsettled_debit": "0.00",
-    "start_of_day_dtbp": "0.00",
-    "start_of_day_overnight_buying_power": "10.00",
-    "unallocated_margin_cash": "0.00",
-    "margin_withdrawal_limit": None,
-    "marked_pattern_day_trader_date": None,
-    "pattern_day_trader_expiry_date": None,
-}
 
 PORTFOLIO_KEYS: dict[str, tuple[object, object]] = {
     "display_currency": ("USD", "USD"),
@@ -140,11 +115,6 @@ ACCOUNT_NULL_ONLY = (
     "user_option_level",
 )
 CASH_NULL_ONLY = ("marked_pattern_day_trader_date", "pattern_day_trader_expiry_date")
-MARGIN_NULL_ONLY = (
-    "margin_withdrawal_limit",
-    "marked_pattern_day_trader_date",
-    "pattern_day_trader_expiry_date",
-)
 
 
 def sent(keys: dict[str, tuple[object, object]]) -> dict[str, object]:
@@ -207,7 +177,7 @@ def test_a_margin_accounts_balances_read_each_key_seen_set_live_with_its_kind():
 
 @pytest.mark.parametrize("empty", EMPTY)
 def test_a_margin_balance_key_reads_none_when_absent_null_or_empty(empty: object):
-    margin = {name: empty for name in MARGIN_KEYS if empty is not ABSENT}
+    margin = {name: empty for name in MARGIN_KEYS if empty is not REMOVED}
 
     balances = build(AccountMarginBalance, margin)
 
@@ -255,7 +225,7 @@ def test_a_portfolios_key_seen_set_live_reads_none_when_absent_null_or_empty(emp
     record = portfolio()
     for name in PORTFOLIO_KEYS:
         record.pop(name, None)
-        if empty is not ABSENT:
+        if empty is not REMOVED:
             record[name] = empty
 
     model = build(Portfolio, record)

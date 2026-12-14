@@ -52,6 +52,7 @@ from tests.integration.final_gate.steps import (
     GateSection,
 )
 from tests.integration.final_gate.transfer_section import DEFAULT_ROW
+from tests.integration.final_gate_crypto_trading_api_support import OfficialApi, write_key_file
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
@@ -84,9 +85,8 @@ from tests.integration.final_gate_offline import (
     refusal,
     with_gate,
 )
+from tests.integration.final_gate_watchlists_support import WatchlistServer
 from tests.integration.live_login import SETUP_MESSAGE
-from tests.integration.test_final_gate_crypto_trading_api import OfficialApi, write_key_file
-from tests.integration.test_final_gate_watchlists import WatchlistServer
 
 pytestmark = pytest.mark.unit
 

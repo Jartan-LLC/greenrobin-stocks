@@ -392,8 +392,9 @@ def test_the_state_records_open_streams_in_order_once_each_as_a_snapshot(
 
     # Each add ends the upgrade that opened its connection.
     for connection in (first, second, first):
-        assert state.begin_upgrade()
-        state.add_stream(connection)
+        attempt = object()
+        assert state.begin_upgrade(attempt)
+        state.add_stream(connection, attempt)
     snapshot = state.open_streams()
     state.remove_stream(never)
     state.remove_stream(first)

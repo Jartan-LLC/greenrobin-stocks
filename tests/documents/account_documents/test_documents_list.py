@@ -20,7 +20,6 @@ from tests.conftest import API, HttpMock
 from tests.documents.account_documents.support import (
     ACCOUNT_A,
     ACCOUNT_B,
-    ACCOUNT_LETTERS,
     DOCUMENTS_URL,
     ID_1,
     ID_2,
@@ -28,7 +27,6 @@ from tests.documents.account_documents.support import (
     ID_4,
     LISTING,
     RECORDED_ACCOUNT,
-    REMOVED,
     answer_listing,
     document,
     fixture_page,
@@ -38,6 +36,7 @@ from tests.documents.account_documents.support import (
     sent,
 )
 from tests.request.leak_check import leak_check
+from tests.support import LETTERED_QR9, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -197,14 +196,14 @@ def test_the_accounts_given_are_kept_in_their_order_from_one_read(client: Client
         http,
         [
             document(ID_1, account=ACCOUNT_A),
-            document(ID_2, account=ACCOUNT_LETTERS),
+            document(ID_2, account=LETTERED_QR9),
             document(ID_3, account=ACCOUNT_A),
-            document(ID_4, account=ACCOUNT_LETTERS.lower()),
+            document(ID_4, account=LETTERED_QR9.lower()),
         ],
-        listed=(ACCOUNT_A, ACCOUNT_LETTERS),
+        listed=(ACCOUNT_A, LETTERED_QR9),
     )
 
-    result = client.get_documents(account_number=[ACCOUNT_LETTERS, ACCOUNT_A])
+    result = client.get_documents(account_number=[LETTERED_QR9, ACCOUNT_A])
 
     assert [d.id for d in result] == [ID_2, ID_4, ID_1, ID_3]
     assert sent(http) == [LISTING, f"GET {DOCUMENTS_URL}"]
@@ -318,7 +317,7 @@ def test_a_part_of_the_number_matches_nothing(client: Client, http: HttpMock, nu
 
 
 @pytest.mark.parametrize(
-    "given", [ACCOUNT_LETTERS, ACCOUNT_LETTERS.lower()], ids=["as-listed", "other-case"]
+    "given", [LETTERED_QR9, LETTERED_QR9.lower()], ids=["as-listed", "other-case"]
 )
 def test_a_document_naming_the_account_in_another_letter_case_is_kept(
     client: Client, http: HttpMock, given: str
@@ -326,37 +325,37 @@ def test_a_document_naming_the_account_in_another_letter_case_is_kept(
     register_pages(
         http,
         [
-            document(ID_1, account=ACCOUNT_LETTERS.lower()),
+            document(ID_1, account=LETTERED_QR9.lower()),
             document(ID_2, account=ACCOUNT_A),
-            document(ID_3, account=ACCOUNT_LETTERS),
+            document(ID_3, account=LETTERED_QR9),
         ],
-        listed=(ACCOUNT_A, ACCOUNT_LETTERS),
+        listed=(ACCOUNT_A, LETTERED_QR9),
     )
 
     assert [d.id for d in client.get_documents(account_number=given)] == [ID_1, ID_3]
 
 
 def test_the_letter_case_of_the_number_matches_as_written(client: Client, http: HttpMock):
-    register_pages(http, [document(ID_1, account=ACCOUNT_LETTERS)], listed=(ACCOUNT_LETTERS,))
+    register_pages(http, [document(ID_1, account=LETTERED_QR9)], listed=(LETTERED_QR9,))
 
-    assert [d.id for d in client.get_documents(account_number=ACCOUNT_LETTERS)] == [ID_1]
+    assert [d.id for d in client.get_documents(account_number=LETTERED_QR9)] == [ID_1]
 
 
 def test_two_listed_spellings_each_keep_only_their_own(client: Client, http: HttpMock):
-    lower = ACCOUNT_LETTERS.lower()
-    mixed = ACCOUNT_LETTERS[:2] + lower[2:]
+    lower = LETTERED_QR9.lower()
+    mixed = LETTERED_QR9[:2] + lower[2:]
     register_pages(
         http,
         [
             document(ID_1, account=lower),
-            document(ID_2, account=ACCOUNT_LETTERS),
+            document(ID_2, account=LETTERED_QR9),
             document(ID_3, account=mixed),
         ],
-        listed=(ACCOUNT_LETTERS, lower),
+        listed=(LETTERED_QR9, lower),
     )
 
-    assert [d.id for d in client.get_documents(account_number=ACCOUNT_LETTERS)] == [ID_2]
-    assert [d.id for d in client.get_documents(account_number=[lower, ACCOUNT_LETTERS])] == [
+    assert [d.id for d in client.get_documents(account_number=LETTERED_QR9)] == [ID_2]
+    assert [d.id for d in client.get_documents(account_number=[lower, LETTERED_QR9])] == [
         ID_1,
         ID_2,
     ]

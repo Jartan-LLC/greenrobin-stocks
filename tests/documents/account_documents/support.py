@@ -23,6 +23,7 @@ from greenrobin_stocks import (
 )
 from tests.accounts.selection import support as selection
 from tests.conftest import API, HttpMock
+from tests.support import edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -30,9 +31,6 @@ DOCUMENTS_URL = f"{API}/documents/"
 
 ACCOUNT_A = "123456789"
 ACCOUNT_B = "987654321"
-# A synthetic account number holding letters, for the letter-case comparison.
-ACCOUNT_LETTERS = "5QR90001"
-
 # The account listing's request, as ``sent`` writes it.
 LISTING = f"GET {selection.ACCOUNTS}?default_to_all_accounts=true&include_multiple_individual=true"
 
@@ -40,9 +38,6 @@ ID_1 = "d0c00000-0000-4000-8000-000000000001"
 ID_2 = "d0c00000-0000-4000-8000-000000000002"
 ID_3 = "d0c00000-0000-4000-8000-000000000003"
 ID_4 = "d0c00000-0000-4000-8000-000000000004"
-
-# A field set to REMOVED is left out of the payload.
-REMOVED: Any = object()
 
 # How a download can fail: never a status the request path resends
 # or retries (401, 429, 503).
@@ -114,12 +109,7 @@ def document(
     item["url"] = f"{API}/documents/{document_id}/"
     item["download_url"] = download_url(document_id)
     item["account"] = account_url(account)
-    for key, value in overrides.items():
-        if value is REMOVED:
-            item.pop(key, None)
-        else:
-            item[key] = value
-    return item
+    return edited(item, **overrides)
 
 
 def page(results: list[dict[str, Any]], next_link: str | None = None) -> dict[str, Any]:

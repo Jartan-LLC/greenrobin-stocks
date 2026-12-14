@@ -10,6 +10,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from child_env import parent_only
 
 pytestmark = pytest.mark.unit
 
@@ -28,7 +29,7 @@ def test_a_test_past_the_bound_is_reported_with_its_traceback(
 ) -> None:
     # GIVEN a child run that neither writes coverage data nor counts toward the floor
     for name in list(os.environ):
-        if name.startswith(("COV_CORE_", "COVERAGE_")) or name == "PYTEST_ADDOPTS":
+        if parent_only(name):
             monkeypatch.delenv(name)
     pytester.makepyfile(
         test_hang="""

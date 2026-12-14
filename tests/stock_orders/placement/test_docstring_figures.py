@@ -19,7 +19,7 @@ from greenrobin_stocks._stock_orders._placement.increments import (
     FROM_ONE_PLACES,
     QUANTITY_PLACES,
 )
-from tests.client.test_reference_page import words
+from tests.client.reference_page_support import words
 from tests.stock_orders.placement.support import METHODS
 
 NAMES = (*METHODS, "order_sell_tax_lot")

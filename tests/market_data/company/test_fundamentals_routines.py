@@ -1,6 +1,6 @@
 """The package-private fundamentals routines other areas call, on both drivers.
 
-Each case runs the routine through the harness client's ``_run``, so ``Client`` and
+Each case runs the routine through the harness's ``run_routine``, so ``Client`` and
 ``AsyncClient`` both drive it, and asserts the exact requests sent.
 """
 
@@ -25,6 +25,7 @@ from greenrobin_stocks._market_data._company import (
 from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
 from greenrobin_stocks._market_data._shared import InstrumentRef
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.market_data.company.fixtures import (
     AAPL_ID,
     AAPL_URL,
@@ -65,7 +66,7 @@ def test_refs_are_read_with_one_request_and_matched_by_instrument_id(
         ),
     )
 
-    entries = client._run(fundamentals_for_refs(client._state, [AAPL, MSFT, TSLA]))
+    entries = run_routine(client, fundamentals_for_refs(client._state, [AAPL, MSFT, TSLA]))
 
     records = [entry for entry in entries if isinstance(entry, Fundamentals)]
     assert len(records) == len(entries)
@@ -87,7 +88,7 @@ def test_the_instrument_id_matches_in_either_case_and_without_a_trailing_slash(
 ):
     answer_fundamentals(http, "AAPL", json=results(fundamentals(instrument=instrument)))
 
-    [entry] = client._run(fundamentals_for_refs(client._state, [AAPL]))
+    [entry] = run_routine(client, fundamentals_for_refs(client._state, [AAPL]))
 
     assert isinstance(entry, Fundamentals)
     assert entry.symbol == "AAPL"
@@ -97,7 +98,7 @@ def test_a_ref_whose_id_is_upper_case_matches_a_lower_case_record(client: Client
     upper = InstrumentRef(symbol="AAPL", id=AAPL_ID.upper(), url=AAPL_URL)
     answer_fundamentals(http, "AAPL", json=results(fundamentals()))
 
-    [entry] = client._run(fundamentals_for_refs(client._state, [upper]))
+    [entry] = run_routine(client, fundamentals_for_refs(client._state, [upper]))
 
     assert isinstance(entry, Fundamentals)
 
@@ -106,7 +107,7 @@ def test_a_repeated_symbol_keeps_its_first_ref_and_is_sent_once(client: Client, 
     other = InstrumentRef(symbol="AAPL", id=MSFT_ID, url=MSFT_URL)
     answer_fundamentals(http, "AAPL,MSFT", json=results(fundamentals("AAPL"), fundamentals("MSFT")))
 
-    entries = client._run(fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
+    entries = run_routine(client, fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
 
     assert [entry.symbol for entry in entries] == ["AAPL", "MSFT"]
     assert sent(http) == [fundamentals_request("AAPL,MSFT")]
@@ -121,7 +122,7 @@ def test_refs_sharing_an_instrument_send_it_once_and_each_get_its_record(
         http, "AAPL,MSFT", json=results(fundamentals("MSFT"), fundamentals("AAPL", pe_ratio="1.5"))
     )
 
-    entries = client._run(fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
+    entries = run_routine(client, fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
 
     records = [entry for entry in entries if isinstance(entry, Fundamentals)]
     assert [(record.symbol, record.pe_ratio) for record in records] == [
@@ -138,7 +139,7 @@ def test_a_null_for_a_shared_instrument_marks_each_of_its_symbols_unknown(
     other = InstrumentRef(symbol="AAPL2", id=AAPL_ID, url=AAPL_URL)
     answer_fundamentals(http, "AAPL,MSFT", json=results(None, fundamentals("MSFT")))
 
-    entries = client._run(fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
+    entries = run_routine(client, fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
 
     assert entries[:2] == [UnknownSymbol("AAPL"), UnknownSymbol("AAPL2")]
     assert isinstance(entries[2], Fundamentals)
@@ -160,7 +161,7 @@ def test_a_shared_instrument_counts_once_toward_the_batch(client: Client, http: 
         json=results(*(fundamentals(instrument=ref.url) for ref in reversed(unique))),
     )
 
-    entries = client._run(fundamentals_for_refs(client._state, refs))
+    entries = run_routine(client, fundamentals_for_refs(client._state, refs))
 
     assert [entry.symbol for entry in entries if isinstance(entry, Fundamentals)] == [
         ref.symbol for ref in refs
@@ -178,15 +179,15 @@ def test_a_record_naming_no_ref_raises_on_its_instrument(client: Client, http: H
     with pytest.raises(
         UnexpectedResponseError, match=r": a result's instrument matches no value sent$"
     ):
-        client._run(fundamentals_for_refs(client._state, [AAPL, MSFT]))
+        run_routine(client, fundamentals_for_refs(client._state, [AAPL, MSFT]))
 
 
 def test_a_null_item_and_the_inactive_report_give_markers(client: Client, http: HttpMock):
     answer_fundamentals(http, "AAPL,MSFT", json=results(None, fundamentals("MSFT")))
     answer_fundamentals(http, "AAPL", status=400, json={"inactive_instruments": [AAPL_ID]})
 
-    first = client._run(fundamentals_for_refs(client._state, [AAPL, MSFT]))
-    second = client._run(fundamentals_for_refs(client._state, [AAPL]))
+    first = run_routine(client, fundamentals_for_refs(client._state, [AAPL, MSFT]))
+    second = run_routine(client, fundamentals_for_refs(client._state, [AAPL]))
 
     assert first[0] == UnknownSymbol("AAPL")
     assert isinstance(first[1], Fundamentals)
@@ -194,7 +195,7 @@ def test_a_null_item_and_the_inactive_report_give_markers(client: Client, http: 
 
 
 def test_no_refs_send_nothing(client: Client, http: HttpMock):
-    assert client._run(fundamentals_for_refs(client._state, [])) == []
+    assert run_routine(client, fundamentals_for_refs(client._state, [])) == []
     assert http.calls == []
 
 
@@ -208,7 +209,7 @@ def test_no_refs_send_nothing(client: Client, http: HttpMock):
 )
 def test_bad_refs_raise_before_any_request(client: Client, http: HttpMock, refs: Any, message: str):
     with pytest.raises(TypeError) as raised:
-        client._run(fundamentals_for_refs(client._state, refs))
+        run_routine(client, fundamentals_for_refs(client._state, refs))
 
     assert str(raised.value) == message
     assert http.calls == []
@@ -218,7 +219,9 @@ def test_symbols_are_read_through_quotes_then_fundamentals(client: Client, http:
     answer_quotes(http, "AAPL,ZZZZ,MSFT", json=results(quote("AAPL"), None, quote("MSFT")))
     answer_fundamentals(http, "AAPL,MSFT", json=results(fundamentals("MSFT"), fundamentals("AAPL")))
 
-    entries = client._run(fundamentals_for_symbols(client._state, [" aapl", "ZZZZ", "MSFT"]))
+    entries = run_routine(
+        client, fundamentals_for_symbols(client._state, [" aapl", "ZZZZ", "MSFT"])
+    )
 
     assert [entry.symbol for entry in entries] == ["AAPL", "ZZZZ", "MSFT"]
     assert entries[1] == UnknownSymbol("ZZZZ")
@@ -229,8 +232,8 @@ def test_symbols_take_a_single_string_and_an_empty_list(client: Client, http: Ht
     answer_quotes(http, "AAPL", json=results(quote()))
     answer_fundamentals(http, "AAPL", json=results(fundamentals()))
 
-    [entry] = client._run(fundamentals_for_symbols(client._state, "aapl"))
-    nothing = client._run(fundamentals_for_symbols(client._state, []))
+    [entry] = run_routine(client, fundamentals_for_symbols(client._state, "aapl"))
+    nothing = run_routine(client, fundamentals_for_symbols(client._state, []))
 
     assert isinstance(entry, Fundamentals)
     assert nothing == []
@@ -240,13 +243,15 @@ def test_symbols_take_a_single_string_and_an_empty_list(client: Client, http: Ht
 def test_symbols_inactive_on_quotes_send_one_request(client: Client, http: HttpMock):
     answer_quotes(http, "AAPL", status=400, json={"inactive_instruments": [AAPL_ID]})
 
-    assert client._run(fundamentals_for_symbols(client._state, ["AAPL"])) == [UnknownSymbol("AAPL")]
+    assert run_routine(client, fundamentals_for_symbols(client._state, ["AAPL"])) == [
+        UnknownSymbol("AAPL")
+    ]
     assert len(http.calls) == 1
 
 
 def test_a_bad_symbol_raises_before_any_request(client: Client, http: HttpMock):
     with pytest.raises(TypeError):
-        client._run(fundamentals_for_symbols(client._state, [None]))
+        run_routine(client, fundamentals_for_symbols(client._state, [None]))
     assert http.calls == []
 
 

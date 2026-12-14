@@ -18,10 +18,9 @@ from greenrobin_stocks._models.base import (
     text_field,
 )
 from tests.models.samples import SampleExecution, SampleOrder
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
-
-MISSING = object()
 
 
 def field_names(model: type[Model]) -> list[str]:
@@ -30,8 +29,8 @@ def field_names(model: type[Model]) -> list[str]:
 
 
 def payload_with(field: str, value: object) -> dict[str, object]:
-    """A payload with ``field`` set to ``value``, or left out when ``value`` is ``MISSING``."""
-    return {} if value is MISSING else {field: value}
+    """A payload with ``field`` set to ``value``, or left out when ``value`` is ``REMOVED``."""
+    return {} if value is REMOVED else {field: value}
 
 
 # Declared fields read by attribute; an undeclared one raises
@@ -55,7 +54,7 @@ def test_an_undeclared_field_raises_attribute_error():
 
 
 @pytest.mark.parametrize("field", ["symbol", "execution", "executions"])
-@pytest.mark.parametrize("absent", [MISSING, None, ""], ids=["missing", "null", "empty"])
+@pytest.mark.parametrize("absent", [REMOVED, None, ""], ids=["missing", "null", "empty"])
 def test_missing_null_and_empty_read_none(field: str, absent: object):
     order = build(SampleOrder, payload_with(field, absent))
 

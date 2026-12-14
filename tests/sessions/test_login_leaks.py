@@ -17,8 +17,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     VerificationTimeoutError,
 )
-from greenrobin_stocks._sessions import login as login_module
-from greenrobin_stocks._sessions import wire
+from greenrobin_stocks._sessions import login as login_module, wire
 from greenrobin_stocks._sessions.state import Session
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check

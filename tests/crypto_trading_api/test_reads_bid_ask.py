@@ -27,25 +27,13 @@ from tests.crypto_trading_api.support import (
     FAKE_PRIVATE_KEY,
     FAKE_VERIFY_KEY,
     assert_signed,
+    quote,
 )
 from tests.harness import HarnessRun
 
 pytestmark = pytest.mark.unit
 
 BID_ASK = OFFICIAL_HOST + BEST_BID_ASK_PATH
-
-
-def quote(name: str, /, **fields: Any) -> dict[str, Any]:
-    return {
-        "symbol": name,
-        "price": 62345.67,
-        "bid_inclusive_of_sell_spread": 62200.1,
-        "sell_spread": 0.0023,
-        "ask_inclusive_of_buy_spread": 62490.25,
-        "buy_spread": 0.0023,
-        "timestamp": "2031-04-17T12:30:00.123456-04:00",
-        **fields,
-    }
 
 
 def keyed(client: Client) -> Client:

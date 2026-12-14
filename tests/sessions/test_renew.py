@@ -24,8 +24,7 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     RetryLaterError,
 )
-from greenrobin_stocks._core import LockHandle, Routine, drivers
-from greenrobin_stocks._core import lock as core_lock
+from greenrobin_stocks._core import LockHandle, Routine, drivers, lock as core_lock
 from greenrobin_stocks._sessions import codec, renewal
 from greenrobin_stocks._sessions.record import SessionRecord
 from greenrobin_stocks._sessions.renewal import renew

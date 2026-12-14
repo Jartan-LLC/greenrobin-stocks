@@ -23,13 +23,13 @@ from greenrobin_stocks._core import (
     SyncCore,
     check_exports,
     check_members,
+    seam as core_seam,
 )
-from greenrobin_stocks._core import seam as core_seam
 from tests.client import sample_area, sample_package
+from tests.client.clients_support import fresh_clients_module
+from tests.client.imports_support import imported, is_slot_import_forbidden
 from tests.client.sample_area import SampleQuote
-from tests.client.test_clients import fresh_clients_module
-from tests.client.test_core_imports import imported, within
-from tests.test_package import SLOTS as SLOT_ORDER
+from tests.slots_support import SLOTS as SLOT_ORDER
 
 pytestmark = pytest.mark.unit
 
@@ -90,16 +90,6 @@ def test_the_seam_and_every_slot_say_which_names_an_area_fills(module: ModuleTyp
     doc = module.__doc__ or ""
 
     assert [name for name in SLOT_NAMES if f"``{name}``" not in doc] == []
-
-
-def is_slot_import_forbidden(name: str) -> bool:
-    """The root, ``_clients`` and any module without a leading ``_`` are off limits."""
-    if name == "greenrobin_stocks":
-        return True
-    if not within(name, "greenrobin_stocks"):
-        return False
-    first = name.split(".")[1]
-    return first == "_clients" or not first.startswith("_")
 
 
 def slot_files() -> list[Path]:

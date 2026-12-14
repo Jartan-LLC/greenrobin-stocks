@@ -12,10 +12,9 @@ import pytest
 
 from greenrobin_stocks._models.base import UnreadableFieldError, build, count_field, number_field
 from tests.models.samples import SampleOrder
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
-
-MISSING = object()
 
 Context = Callable[[], AbstractContextManager[None]]
 
@@ -297,8 +296,8 @@ def test_a_long_count_whose_exponent_is_within_1000_reads(sent: str, expected: i
 
 
 @pytest.mark.parametrize("field", ["price", "volume"])
-@pytest.mark.parametrize("absent", [MISSING, None, ""], ids=["missing", "null", "empty"])
+@pytest.mark.parametrize("absent", [REMOVED, None, ""], ids=["missing", "null", "empty"])
 def test_missing_null_and_empty_read_none(field: str, absent: object):
-    payload: dict[str, object] = {} if absent is MISSING else {field: absent}
+    payload: dict[str, object] = {} if absent is REMOVED else {field: absent}
 
     assert getattr(build(SampleNumbers, payload), field) is None

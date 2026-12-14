@@ -14,9 +14,10 @@ A fixture ``tests/shared_fixtures.py``'s ``SHARED`` lists is read from its one c
 from pathlib import Path
 from typing import Any, TypeAlias
 
-from tests.accounts.selection.support import edited, entries, renumbered
+from tests.accounts.selection.support import entries, renumbered
 from tests.conftest import HttpMock
 from tests.shared_fixtures import read_fixture
+from tests.support import edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -35,8 +36,6 @@ ACCOUNT_A = "511111111"
 ACCOUNT_B = "522222222"
 # The captured positions' scrubbed account number, the listing's default here.
 CAPTURED = "122222222"
-# A listed number with letters, for a match ignoring letter case.
-LETTERED = "5RX00001"
 ACCOUNTS = f"{API}/accounts/"
 LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual": "true"}
 EVENTS = f"{API}/options/events/"

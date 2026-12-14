@@ -2,7 +2,7 @@
 
 The vocabulary names are imported from ``greenrobin_stocks._option_orders``, the path other
 slots use, and the order-id check from the accounts slot, where the option orders import it.
-Every routine runs through the harness client's ``_run``, so on the ``AsyncClient`` run the
+Every routine runs through the harness's ``run_routine``, so on the ``AsyncClient`` run the
 awaiting driver runs it.
 """
 
@@ -28,6 +28,7 @@ from greenrobin_stocks._option_orders._history.cancels import (
 from greenrobin_stocks._orders.cancel_all import CancelAllProgress
 from greenrobin_stocks._orders.ids import check_order_id
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.option_orders.history import fixtures
 from tests.option_orders.history.fixtures import (
     ACCOUNT_2,
@@ -81,7 +82,7 @@ def test_the_list_reads_the_listing_then_every_page_with_the_exact_query(
     register_listing(http)
     register_two_pages(http, query)
 
-    orders = client._run(list_option_orders(client._state, **arguments))
+    orders = run_routine(client, list_option_orders(client._state, **arguments))
 
     assert all(isinstance(order, OptionOrder) for order in orders)
     assert [order.raw for order in orders] == all_orders()
@@ -94,8 +95,9 @@ def test_the_list_reads_each_account_given_with_its_filter(client: Client, http:
     register_listing(http)
     http.get(OPTION_ORDERS_URL, query=query, json=page(first, second))
 
-    orders = client._run(
-        list_option_orders(client._state, account_number=(ACCOUNT_2,), start_date="2026-03-04")
+    orders = run_routine(
+        client,
+        list_option_orders(client._state, account_number=(ACCOUNT_2,), start_date="2026-03-04"),
     )
 
     assert [order.raw for order in orders] == [first, second]
@@ -136,7 +138,7 @@ def test_a_refused_filter_raises_naming_it_and_sends_nothing(
     message: str,
 ):
     with pytest.raises(error) as raised:
-        client._run(list_option_orders(client._state, **arguments))  # pyright: ignore[reportArgumentType]
+        run_routine(client, list_option_orders(client._state, **arguments))  # pyright: ignore[reportArgumentType]
 
     assert str(raised.value) == message
     assert http.calls == []
@@ -149,7 +151,7 @@ def test_the_list_raises_on_a_failed_page_with_no_list(client: Client, http: Htt
     http.get(OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, status=500, json={"detail": "x"})
 
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(list_option_orders(client._state))
+        run_routine(client, list_option_orders(client._state))
 
     assert raised.value.status == 500
     assert requests(http) == [LISTING_REQUEST, *page_requests(account_query())]
@@ -161,7 +163,7 @@ def test_the_list_raises_on_a_failed_page_with_no_list(client: Client, http: Htt
 def test_one_order_is_read_with_one_get(client: Client, http: HttpMock):
     http.get(ONE_ORDER_URL, query={}, json=one_order())
 
-    order = client._run(read_option_order(client._state, one_order()["id"]))
+    order = run_routine(client, read_option_order(client._state, one_order()["id"]))
 
     assert isinstance(order, OptionOrder)
     assert order.raw == one_order()
@@ -171,7 +173,7 @@ def test_one_order_is_read_with_one_get(client: Client, http: HttpMock):
 @pytest.mark.parametrize("order_id", REFUSED_IDS)
 def test_a_refused_order_id_sends_nothing(client: Client, http: HttpMock, order_id: str):
     with pytest.raises(ValueError, match=r"^order_id "):
-        client._run(read_option_order(client._state, order_id))
+        run_routine(client, read_option_order(client._state, order_id))
 
     assert http.calls == []
 
@@ -181,7 +183,7 @@ def test_an_order_id_that_isnt_a_string_sends_nothing(
     client: Client, http: HttpMock, order_id: object
 ):
     with pytest.raises(TypeError, match=r"^order_id "):
-        client._run(read_option_order(client._state, order_id))  # pyright: ignore[reportArgumentType]
+        run_routine(client, read_option_order(client._state, order_id))  # pyright: ignore[reportArgumentType]
 
     assert http.calls == []
 
@@ -237,7 +239,7 @@ def test_the_open_orders_routine_reads_the_bounded_list(client: Client, http: Ht
     register_listing(http)
     http.get(OPTION_ORDERS_URL, query=BOUNDED, json=page(order, all_orders()[1]))
 
-    orders = client._run(list_open_option_orders(client._state))
+    orders = run_routine(client, list_open_option_orders(client._state))
 
     assert [o.raw for o in orders] == [order]
     assert requests(http) == [LISTING_REQUEST, ("GET", OPTION_ORDERS_URL, BOUNDED)]
@@ -246,7 +248,7 @@ def test_the_open_orders_routine_reads_the_bounded_list(client: Client, http: Ht
 def test_the_cancel_routine_posts_once(client: Client, http: HttpMock):
     http.post(f"{OPTION_ORDERS_URL}{ORDER_ID}/cancel/", json={})
 
-    assert client._run(cancel_one_option_order(client._state, ORDER_ID)) is None
+    assert run_routine(client, cancel_one_option_order(client._state, ORDER_ID)) is None
     assert requests(http) == [cancel_request(ORDER_ID)]
 
 
@@ -258,7 +260,9 @@ def test_the_cancel_all_routine_reads_the_whole_history_and_cancels_each_open_or
     http.get(OPTION_ORDERS_URL, query=account_query(), json=page(order))
     http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
-    orders = client._run(cancel_open_option_orders(client._state, progress=CancelAllProgress()))
+    orders = run_routine(
+        client, cancel_open_option_orders(client._state, progress=CancelAllProgress())
+    )
 
     assert [o.raw for o in orders] == [order]
     assert requests(http) == [

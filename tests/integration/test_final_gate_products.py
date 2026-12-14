@@ -18,7 +18,7 @@ from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -39,17 +39,13 @@ from tests.integration.final_gate.output import (
 from tests.integration.final_gate.picks import COST_CAP
 from tests.integration.final_gate.products import (
     ProductOrder,
-    ProductQuote,
     ProductStep,
     collect_product_steps,
 )
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, FAILED_EXIT, RunArguments, run
-from tests.integration.final_gate.safeguards import (
-    OrderState,
-    order_state,
-)
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import INDEX_OPTION_STEPS, STEPS, GateSection, Step
+from tests.integration.final_gate_money_paths_support import near_price
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_FRACTIONAL,
@@ -59,77 +55,39 @@ from tests.integration.final_gate_offline import (
     FinalGateFactory,
     FinalGateRun,
     FinalGateScenarioFactory,
-    http_of,
     non_gets,
     with_gate,
 )
-from tests.integration.test_final_gate_money_paths import near_price
+from tests.integration.final_gate_products_support import (
+    ASK,
+    BID,
+    CONTRACT,
+    LINE_NAME,
+    MULTIPLIER,
+    ORDER_ID,
+    ORDERS_URL,
+    PRODUCT,
+    PRODUCT_URL,
+    STEP_NAME,
+    TEST_STEP,
+    TICK,
+    cancel,
+    futures_cost,
+    place,
+    product_replies,
+    read_account,
+)
 
 pytestmark = pytest.mark.unit
 
-API = "https://api.robinhood.com"
-PRODUCT_URL = f"{API}/test-products"
-ORDERS_URL = f"{PRODUCT_URL}/orders/"
 GATE = FINAL_GATE_ACCOUNTS[1]
 SETTLED = Decimal("95.00")
 """The gate account's settled cash in a product run: under the $100 cap, so the cash check
 decides a cost below the cap."""
-PRODUCT = "FUTX"
-CONTRACT = "FUT-CONTRACT-qz9"
-ORDER_ID = "0f000001-0000-4000-8000-0000000000f1"
-BID, ASK, TICK = "37.46", "37.52", "0.25"
 FAR_PRICE = Decimal("18.50")
 """Half the bid, 18.73, floored to the quote's tick."""
-MULTIPLIER = Decimal(5)
 """The test product's multiplier: its far price, 18.50, costs $92.50, under the $100 cap."""
-STEP_NAME = "product order"
-LINE_NAME = f"{STEP_NAME} ({PRODUCT})"
 TEST_PACKAGE = "final_gate_test_products"
-
-
-def read_account(client: Client) -> object | None:
-    answer = http_of(client).get(f"{PRODUCT_URL}/account/")
-    answer.raise_for_status()
-    return cast("Mapping[str, object]", answer.json())["account"]
-
-
-def read_quote(client: Client, contract: str) -> ProductQuote:
-    answer = http_of(client).get(f"{PRODUCT_URL}/quotes/{contract}/")
-    answer.raise_for_status()
-    found = cast("Mapping[str, str | None]", answer.json())
-    bid, ask, tick = (found[key] for key in ("bid", "ask", "tick"))
-    return ProductQuote(
-        Decimal(bid) if bid else None,
-        Decimal(ask) if ask else None,
-        Decimal(tick) if tick else None,
-    )
-
-
-def place(client: Client, order: ProductOrder) -> str:
-    body = {
-        "contract": order.contract,
-        "quantity": str(order.quantity),
-        "price": str(order.price),
-        "account": order.account_number,
-    }
-    answer = http_of(client).post(ORDERS_URL, json=body)
-    answer.raise_for_status()
-    return cast("Mapping[str, str]", answer.json())["id"]
-
-
-def read_state(client: Client, order_id: str) -> OrderState:
-    answer = http_of(client).get(f"{ORDERS_URL}{order_id}/")
-    answer.raise_for_status()
-    found = cast("Mapping[str, str]", answer.json())
-    return order_state(found["state"], Decimal(found["filled"]))
-
-
-def cancel(client: Client, order_id: str) -> None:
-    http_of(client).post(f"{ORDERS_URL}{order_id}/cancel/").raise_for_status()
-
-
-def futures_cost(order: ProductOrder) -> Decimal:
-    return order.price * order.quantity * MULTIPLIER
 
 
 def settled_cost(_order: ProductOrder) -> Decimal:
@@ -140,18 +98,6 @@ def settled_cost(_order: ProductOrder) -> Decimal:
 def beyond_settled_cost(_order: ProductOrder) -> Decimal:
     """One cent more than the gate account's settled cash."""
     return SETTLED + Decimal("0.01")
-
-
-TEST_STEP = ProductStep(
-    product=PRODUCT,
-    account=read_account,
-    quote=read_quote,
-    smallest_quantity=lambda _client, _contract: Decimal(1),
-    most_cost=futures_cost,
-    place_buy_limit=place,
-    order_state=read_state,
-    cancel=cancel,
-)
 
 
 def quiet_scenario(
@@ -165,23 +111,6 @@ def quiet_scenario(
         quotes={FINAL_GATE_STOCK: no_quote, FINAL_GATE_FRACTIONAL: no_quote},
         option_quotes={FINAL_GATE_OPTION_ID: no_quote, FINAL_GATE_XSP_ID: no_quote},
     ).arguments
-
-
-def product_replies(
-    http: HttpMock,
-    *,
-    account: object = None,
-    quote: tuple[str | None, str | None, str | None] = (BID, ASK, TICK),
-    states: tuple[tuple[str, str], ...] = (("queued", "0"), ("cancelled", "0")),
-) -> None:
-    """Register the test product's account, quote, order, re-reads and cancel answers."""
-    http.get(f"{PRODUCT_URL}/account/", json={"account": account or {"product": PRODUCT}})
-    bid, ask, tick = quote
-    http.get(f"{PRODUCT_URL}/quotes/{CONTRACT}/", json={"bid": bid, "ask": ask, "tick": tick})
-    http.post(ORDERS_URL, json={"id": ORDER_ID})
-    for state, filled in states:
-        http.get(f"{ORDERS_URL}{ORDER_ID}/", json={"state": state, "filled": filled})
-    http.post(f"{ORDERS_URL}{ORDER_ID}/cancel/", json={})
 
 
 def start(  # noqa: PLR0913 -- the fixtures, the input and the product run's terms
@@ -241,7 +170,7 @@ def declaring(*products: str) -> str:
     return f"""
         from dataclasses import replace
 
-        from tests.integration.test_final_gate_products import TEST_STEP
+        from tests.integration.final_gate_products_support import TEST_STEP
 
         STEPS = ({steps})
     """

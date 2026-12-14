@@ -1,7 +1,7 @@
 """GET, POST, PATCH and DELETE through the request path: results, refusals, unexpected answers, builds.
 
-Each case runs on ``Client`` and on ``AsyncClient`` through the harness, calling the path
-the way an area's method does: ``client._run(request(client._state, ...))``.
+Each case runs on ``Client`` and on ``AsyncClient`` through the harness, sending through the
+core's driver as an area's method does: ``run_routine(client, request(client._state, ...))``.
 """
 
 import pytest
@@ -15,11 +15,13 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request import JSONValue, paginate, read_document, request
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock, sent
+from tests.harness import run_routine
 from tests.request.support import (
     ACCOUNT_URL,
     HTML,
     REDACTED_ACCOUNT_URL,
     REFUSAL,
+    TOO_DEEP,
     URL,
     assert_no_secret,
     assert_unchained,
@@ -28,13 +30,11 @@ from tests.request.support import (
 pytestmark = pytest.mark.unit
 
 METHODS: tuple[Method, ...] = ("GET", "POST", "PATCH", "DELETE")
-# Too deep for json.loads, which raises RecursionError rather than a ValueError on it.
-TOO_DEEP = "[" * 100_000
 
 
 def refused(client: Client, method: Method, url: str = URL) -> RequestRefusedError:
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(request(client._state, method, url))
+        run_routine(client, request(client._state, method, url))
     assert type(raised.value) is RequestRefusedError
     assert_unchained(raised.value)
     return raised.value
@@ -42,7 +42,7 @@ def refused(client: Client, method: Method, url: str = URL) -> RequestRefusedErr
 
 def unexpected(client: Client, method: Method, url: str = URL) -> UnexpectedResponseError:
     with pytest.raises(UnexpectedResponseError) as raised:
-        client._run(request(client._state, method, url))
+        run_routine(client, request(client._state, method, url))
     assert_unchained(raised.value)
     return raised.value
 
@@ -56,8 +56,8 @@ def test_a_get_sends_its_params_and_returns_the_decoded_body(
 ):
     http.get(URL, query={"symbol": "AAPL", "page_size": "2"}, json=body)
 
-    result = client._run(
-        request(client._state, "GET", URL, params={"symbol": "AAPL", "page_size": 2})
+    result = run_routine(
+        client, request(client._state, "GET", URL, params={"symbol": "AAPL", "page_size": 2})
     )
 
     assert result == body
@@ -73,8 +73,8 @@ def test_a_post_sends_its_json_payload_and_returns_the_decoded_object(
 ):
     http.post(URL, status=201, json={"id": "synthetic-order", "state": "queued"})
 
-    result = client._run(
-        request(client._state, "POST", URL, json={"symbol": "AAPL", "quantity": "1"})
+    result = run_routine(
+        client, request(client._state, "POST", URL, json={"symbol": "AAPL", "quantity": "1"})
     )
 
     assert result == {"id": "synthetic-order", "state": "queued"}
@@ -85,7 +85,9 @@ def test_a_post_sends_its_json_payload_and_returns_the_decoded_object(
 def test_a_post_sends_its_form_payload(client: Client, http: HttpMock):
     http.post(URL, status=201, json={"ok": True})
 
-    result = client._run(request(client._state, "POST", URL, data={"grant_type": "synthetic"}))
+    result = run_routine(
+        client, request(client._state, "POST", URL, data={"grant_type": "synthetic"})
+    )
 
     assert result == {"ok": True}
     [call] = http.calls
@@ -98,7 +100,7 @@ def test_a_post_sends_its_form_payload(client: Client, http: HttpMock):
 def test_a_delete_returns_the_decoded_object(client: Client, http: HttpMock):
     http.delete(URL, json={"cancelled": True})
 
-    assert client._run(request(client._state, "DELETE", URL)) == {"cancelled": True}
+    assert run_routine(client, request(client._state, "DELETE", URL)) == {"cancelled": True}
 
 
 @pytest.mark.parametrize("status", [204, 200])
@@ -108,7 +110,7 @@ def test_an_empty_2xx_answer_to_a_post_patch_or_delete_is_no_value(
 ):
     http.add(method, URL, status=status)
 
-    assert client._run(request(client._state, method, URL)) is None
+    assert run_routine(client, request(client._state, method, URL)) is None
 
 
 # A status outside 200-299 raises "Robinhood refused"
@@ -228,13 +230,14 @@ def test_a_urls_own_query_is_kept_and_an_entry_param_overrides_one_of_its_keys(
 ):
     http.get(URL, json={})
 
-    client._run(
+    run_routine(
+        client,
         request(
             client._state,
             "GET",
             f"{URL}?cursor=abc&page_size=2",
             params={"page_size": 9, "symbol": "AAPL"},
-        )
+        ),
     )
 
     [call] = http.calls
@@ -248,7 +251,7 @@ def test_a_urls_own_query_is_kept_and_an_entry_param_overrides_one_of_its_keys(
 def test_a_urls_own_query_is_sent_when_no_params_are_given(client: Client, http: HttpMock):
     http.get(f"{URL}?cursor=abc", json={})
 
-    client._run(request(client._state, "GET", f"{URL}?cursor=abc"))
+    run_routine(client, request(client._state, "GET", f"{URL}?cursor=abc"))
 
     [call] = http.calls
     assert str(call.request.url) == f"{URL}?cursor=abc"
@@ -261,7 +264,7 @@ def test_a_get_carries_no_package_content_type(client: Client, http: HttpMock):
     client._state.set_header("content-type", "text/synthetic")
     http.get(URL, json={})
 
-    client._run(request(client._state, "GET", URL))
+    run_routine(client, request(client._state, "GET", URL))
 
     [call] = http.calls
     assert "content-type" not in call.request.headers
@@ -281,7 +284,7 @@ def test_a_post_carries_the_content_type_httpx2_derives_from_its_body(
     client._state.set_header("Content-Type", "text/synthetic")
     http.post(URL, json={})
 
-    client._run(request(client._state, "POST", URL, **payload))  # pyright: ignore[reportArgumentType]
+    run_routine(client, request(client._state, "POST", URL, **payload))  # pyright: ignore[reportArgumentType]
 
     [call] = http.calls
     assert call.request.headers.get_list("content-type") == [content_type]
@@ -289,7 +292,7 @@ def test_a_post_carries_the_content_type_httpx2_derives_from_its_body(
 
 def test_json_and_data_together_raise_before_anything_is_sent(client: Client, http: HttpMock):
     with pytest.raises(ValueError, match=r"json= and data="):
-        client._run(request(client._state, "POST", URL, json={"a": "1"}, data={"a": "1"}))
+        run_routine(client, request(client._state, "POST", URL, json={"a": "1"}, data={"a": "1"}))
 
     assert http.calls == []
 
@@ -304,9 +307,9 @@ def test_with_the_default_hook_every_entry_sends_the_same_request_hooked_or_not(
     http.get(URL, query={"k": "v"}, json={"results": [1], "next": None})
 
     results = [
-        client._run(request(client._state, "GET", URL, params={"k": "v"}, hooked=hooked)),
-        client._run(read_document(client._state, URL, params={"k": "v"}, hooked=hooked)),
-        client._run(paginate(client._state, URL, params={"k": "v"}, hooked=hooked)),
+        run_routine(client, request(client._state, "GET", URL, params={"k": "v"}, hooked=hooked)),
+        run_routine(client, read_document(client._state, URL, params={"k": "v"}, hooked=hooked)),
+        run_routine(client, paginate(client._state, URL, params={"k": "v"}, hooked=hooked)),
     ]
 
     assert results == [{"results": [1], "next": None}, b'{"results":[1],"next":null}', [1]]
@@ -318,4 +321,4 @@ def test_every_kind_is_a_request_failure(client: Client, http: HttpMock):
     http.get(URL, status=500)
 
     with pytest.raises(RequestFailedError):
-        client._run(request(client._state, "GET", URL))
+        run_routine(client, request(client._state, "GET", URL))

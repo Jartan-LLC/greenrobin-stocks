@@ -18,6 +18,7 @@ from greenrobin_stocks._request import request
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.request.support import (
     ACCOUNT_URL,
     REDACTED_ACCOUNT_URL,
@@ -42,7 +43,7 @@ def failing(
     client: Client, kind: type[RequestFailedError], method: Method = "GET", url: str = URL
 ) -> RequestFailedError:
     with pytest.raises(kind) as raised:
-        client._run(request(client._state, method, url))
+        run_routine(client, request(client._state, method, url))
     assert type(raised.value) is kind
     assert (raised.value.status, raised.value.body) == (None, None)
     assert_unchained(raised.value)
@@ -107,7 +108,7 @@ def test_only_a_failure_before_the_connection_is_marked_unsent(
     http.post(URL, body=error)
 
     with pytest.raises(RequestFailedError) as raised:
-        client._run(request(client._state, "POST", URL))
+        run_routine(client, request(client._state, "POST", URL))
 
     assert unsent(raised.value) is before
 
@@ -120,7 +121,7 @@ def test_a_connect_error_from_an_event_hook_is_mapped_but_not_marked_unsent(clie
     fail_in_a_request_hook(client._state.http, httpx2.ConnectError("synthetic"), URL)
 
     with pytest.raises(ConnectionFailedError) as raised:
-        client._run(request(client._state, "POST", URL))
+        run_routine(client, request(client._state, "POST", URL))
 
     assert str(raised.value) == f"Connection failed: POST {URL}: ConnectError"
     assert not unsent(raised.value)
@@ -173,6 +174,6 @@ def test_any_other_exception_propagates_as_the_same_object(client: Client, http:
     http.get(URL, body=error)
 
     with pytest.raises(RuntimeError) as raised:
-        client._run(request(client._state, "GET", URL))
+        run_routine(client, request(client._state, "GET", URL))
 
     assert raised.value is error

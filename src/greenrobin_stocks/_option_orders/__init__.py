@@ -28,20 +28,10 @@ from greenrobin_stocks._option_orders import _history, _placement, _spreads
 from greenrobin_stocks._option_orders._history import *  # noqa: F403
 from greenrobin_stocks._option_orders._history import (
     OPTION_ORDERS_URL as OPTION_ORDERS_URL,
-)
-from greenrobin_stocks._option_orders._history import (
     build_option_order as build_option_order,
-)
-from greenrobin_stocks._option_orders._history import (
     list_option_order_items as list_option_order_items,
-)
-from greenrobin_stocks._option_orders._history import (
     list_option_orders as list_option_orders,
-)
-from greenrobin_stocks._option_orders._history import (
     order_of_reply as order_of_reply,
-)
-from greenrobin_stocks._option_orders._history import (
     read_option_order as read_option_order,
 )
 from greenrobin_stocks._option_orders._placement import *  # noqa: F403

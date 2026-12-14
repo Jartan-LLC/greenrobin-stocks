@@ -139,7 +139,10 @@ class Refusal:
 
 
 def new_device_token() -> str:
-    """Return a new random device token, in the 8-4-4-4-12 hexadecimal layout 3.4.16 used."""
+    """Return a new random device token, in the 8-4-4-4-12 hexadecimal layout 3.4.16 used.
+
+    Robinhood documents no layout, so 3.4.16's is the one known to work.
+    """
     return str(uuid.UUID(bytes=secrets.token_bytes(16)))
 
 

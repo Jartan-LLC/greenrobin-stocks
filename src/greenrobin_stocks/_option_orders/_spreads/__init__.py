@@ -12,8 +12,10 @@ leg calls. Nothing is exported from the package.
 """
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
-from greenrobin_stocks._option_orders._spreads.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._option_orders._spreads.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._option_orders._spreads.methods import (
+    AsyncMethods as AsyncMethods,
+    SyncMethods as SyncMethods,
+)
 
 __all__: list[str] = []
 

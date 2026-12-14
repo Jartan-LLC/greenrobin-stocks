@@ -13,40 +13,17 @@ import pytest
 from greenrobin_stocks._models.base import (
     Model,
     UnreadableFieldError,
-    boolean_field,
     build,
     converted_field,
-    date_field,
-    id_field,
     state_field,
-    timestamp_field,
 )
-from tests.models import samples
+from tests.models.value_fields_support import ID, SampleOrder, SampleOrderState, parse_ratio
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 
-MISSING = object()
 MARKER = "SAMPLE-MARKER-c41d"
 UTC = datetime.UTC
-
-
-class SampleOrderState(enum.Enum):
-    FILLED = "filled"
-    CANCELLED = "cancelled"
-
-
-def parse_ratio(value: str) -> Fraction:
-    """A sample area conversion; ``Fraction``'s own error quotes the value it rejects."""
-    return Fraction(value)
-
-
-class SampleOrder(samples.SampleOrder):
-    id: str | None = id_field()
-    state: SampleOrderState | None = state_field(SampleOrderState)
-    cancelled: bool | None = boolean_field()
-    date: datetime.date | None = date_field()
-    created_at: datetime.datetime | None = timestamp_field()
-    ratio: Fraction | None = converted_field(parse_ratio)
 
 
 VALUE_FIELDS = ["id", "state", "cancelled", "date", "created_at", "ratio"]
@@ -64,8 +41,6 @@ def refuses(field: str, value: object, expected: str) -> None:
 
 
 # An id is a hyphenated UUID, read as sent
-
-ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 
 
 @pytest.mark.parametrize("value", [ID, ID.upper()], ids=["lower", "upper"])
@@ -312,7 +287,7 @@ def test_an_area_conversion_reads_what_it_returns():
     assert value == Fraction(3, 4)
 
 
-@pytest.mark.parametrize("absent", [MISSING, None, ""], ids=["missing", "null", "empty"])
+@pytest.mark.parametrize("absent", [REMOVED, None, ""], ids=["missing", "null", "empty"])
 def test_an_absent_value_reads_none_without_calling_the_conversion(absent: object):
     calls: list[object] = []
 
@@ -327,7 +302,7 @@ def test_an_absent_value_reads_none_without_calling_the_conversion(absent: objec
     assert calls == ["3/4"]
     calls.clear()
 
-    order = build(Recorded, {} if absent is MISSING else {"ratio": absent})
+    order = build(Recorded, {} if absent is REMOVED else {"ratio": absent})
 
     assert order.ratio is None
     assert calls == []
@@ -369,9 +344,9 @@ def test_a_conversion_without_a_qualname_is_described_by_its_type():
 
 
 @pytest.mark.parametrize("field", VALUE_FIELDS)
-@pytest.mark.parametrize("absent", [MISSING, None, ""], ids=["missing", "null", "empty"])
+@pytest.mark.parametrize("absent", [REMOVED, None, ""], ids=["missing", "null", "empty"])
 def test_missing_null_and_empty_read_none(field: str, absent: object):
-    order = build(SampleOrder, {} if absent is MISSING else {field: absent})
+    order = build(SampleOrder, {} if absent is REMOVED else {field: absent})
 
     assert getattr(order, field) is None
 

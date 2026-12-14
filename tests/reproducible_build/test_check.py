@@ -8,7 +8,6 @@ and a fake clock records the waits. ``tempfile.tempdir`` points at an empty dire
 
 import os
 import subprocess
-import sys
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -26,10 +25,11 @@ from tests.reproducible_build.conftest import (
     write_sdist,
     write_wheel,
 )
+from tests.support import posix_only
 
 pytestmark = pytest.mark.unit
 
-posix_links = pytest.mark.skipif(sys.platform == "win32", reason="symbolic links")
+posix_links = posix_only("symbolic links")
 
 DAY_NS = 24 * 60 * 60 * 1_000_000_000
 FILES = {

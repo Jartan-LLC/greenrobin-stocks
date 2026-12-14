@@ -34,13 +34,13 @@ from tests.stock_orders.cancels.support import (
     with_value,
 )
 from tests.stock_orders.history.fixtures import (
-    LETTERED,
     THIRTEEN,
     account_url,
     answer_listing,
     in_account,
     listed,
 )
+from tests.support import LETTERED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -346,7 +346,7 @@ def test_cancel_all_refuses_an_unlisted_number_after_the_listing_only(
 def test_cancel_all_raises_with_no_default_marked_after_the_listing_only(
     client: Client, http: HttpMock
 ):
-    answer_entries(http, [selection.edited(entry, is_default=False) for entry in listed(A, B)])
+    answer_entries(http, [edited(entry, is_default=False) for entry in listed(A, B)])
 
     with pytest.raises(DefaultAccountError):
         client.cancel_all_stock_orders()

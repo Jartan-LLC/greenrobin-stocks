@@ -1,6 +1,6 @@
 """The leg-underlying rule: behaviour only.
 
-The rule runs through the harness client's ``_run`` on both drivers; no case uses an index
+The rule runs through the harness's ``run_routine`` on both drivers; no case uses an index
 symbol.
 """
 
@@ -17,6 +17,7 @@ from greenrobin_stocks._option_orders._spreads.legs import LegTarget, SpreadLeg
 from greenrobin_stocks._option_orders._spreads.underlying import check_leg_underlyings
 from greenrobin_stocks._options import CheckedContract, FoundOption
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.option_orders.spreads.support import (
     foreign_record,
     option_record,
@@ -34,7 +35,7 @@ def run(client: Client, id_legs: list[tuple[int, FoundOption]]) -> None:
     """Run the rule on legs by id, each at its position with its found option."""
     legs = [SpreadLeg(index, IdTarget(found.id), "open", "buy", 1) for index, found in id_legs]
     options = [found for _, found in id_legs]
-    client._run(check_leg_underlyings(client._state, "AAPL", legs, options))
+    run_routine(client, check_leg_underlyings(client._state, "AAPL", legs, options))
 
 
 def test_no_id_leg_passes_with_no_request(client: Client, http: HttpMock):
@@ -83,10 +84,11 @@ def test_a_leg_by_contract_is_not_checked(client: Client, http: HttpMock):
         SpreadLeg(1, IdTarget(option_record()["id"]), "open", "sell", 1),
     ]
 
-    client._run(
+    run_routine(
+        client,
         check_leg_underlyings(
             client._state, "AAPL", legs, [option(foreign_record()), option(option_record())]
-        )
+        ),
     )
 
     assert http.calls == []

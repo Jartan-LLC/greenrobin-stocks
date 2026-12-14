@@ -32,10 +32,11 @@ from tests.harness import FakeClock, build_client
 from tests.sessions import support
 from tests.sessions.cross_process import SAMPLE_ANSWER, WAIT_SECONDS, TokenEndpoint
 from tests.sessions.renewal_support import AsyncHandler, async_guarded_client, bound_clients
+from tests.support import posix_only
 
 pytestmark = [
     pytest.mark.unit,
-    pytest.mark.skipif(sys.platform == "win32", reason="fcntl record locks are POSIX"),
+    posix_only("fcntl record locks are POSIX"),
 ]
 
 START = FakeClock().now()

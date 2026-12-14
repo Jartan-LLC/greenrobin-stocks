@@ -7,6 +7,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks._core import run_sync
 from greenrobin_stocks._crypto_trading_api.keys import build_keys
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import signed_exchange
@@ -75,8 +76,9 @@ def signed_send(http: HttpMock) -> httpx2.Request:
     http.post(OFFICIAL_HOST + PATH, status=201, json={"id": "synthetic"})
     client = build_keyed_client(Client, handler=http.handle)
     try:
-        client._run(
-            signed_exchange(client._state, "POST", PATH, params={"a": "b c"}, json={"n": 1})
+        run_sync(
+            client._state,
+            signed_exchange(client._state, "POST", PATH, params={"a": "b c"}, json={"n": 1}),
         )
     finally:
         cast("httpx2.Client", client._state.http).close()

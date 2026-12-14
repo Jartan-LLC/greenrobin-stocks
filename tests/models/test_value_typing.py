@@ -14,7 +14,7 @@ from typing import assert_type
 import pytest
 
 from greenrobin_stocks._models.base import Model, build, converted_field
-from tests.models.test_value_fields import ID, SampleOrder, SampleOrderState, parse_ratio
+from tests.models.value_fields_support import ID, SampleOrder, SampleOrderState, parse_ratio
 
 pytestmark = pytest.mark.unit
 

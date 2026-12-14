@@ -15,11 +15,11 @@ from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.stock_orders.placement.support import (
     CALL_BY_NAME,
+    KIND_MODULES,
     METHODS,
     answer_placement,
     taking,
 )
-from tests.stock_orders.placement.test_placement_surface import KIND_MODULES
 
 pytestmark = pytest.mark.unit
 

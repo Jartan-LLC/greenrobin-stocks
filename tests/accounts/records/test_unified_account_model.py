@@ -24,9 +24,10 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import Model, build, declared_fields
-from tests.accounts.records.support import SECOND, accounts, answer_listing, edited, load
+from tests.accounts.records.support import SECOND, accounts, answer_listing, load
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_kept_in_raw
+from tests.support import edited
 
 pytestmark = pytest.mark.unit
 

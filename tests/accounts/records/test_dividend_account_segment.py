@@ -16,9 +16,9 @@ from tests.accounts.records.support import (
     answer_listing,
     answer_pages,
     dividends,
-    edited,
 )
 from tests.conftest import HttpMock
+from tests.support import edited
 
 pytestmark = pytest.mark.unit
 

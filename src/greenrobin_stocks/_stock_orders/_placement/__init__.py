@@ -26,26 +26,14 @@ from greenrobin_stocks._stock_orders._placement import (
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
     Asked as Asked,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
     LimitSpec as LimitSpec,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
     MarketSpec as MarketSpec,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
     Numbers as Numbers,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
     check_order as check_order,
-)
-from greenrobin_stocks._stock_orders._placement.checks import (
     check_positive as check_positive,
 )
 from greenrobin_stocks._stock_orders._placement.pipeline import (
     prepare_order as prepare_order,
-)
-from greenrobin_stocks._stock_orders._placement.pipeline import (
     send_order as send_order,
 )
 

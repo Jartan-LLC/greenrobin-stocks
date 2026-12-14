@@ -63,9 +63,13 @@ from greenrobin_stocks._banking._internal_transfers.routine import CREATE_URL, P
 from greenrobin_stocks._sessions.wire import TOKEN_URL
 from tests.conftest import HttpMock
 from tests.integration import gate_products
-from tests.integration.final_gate import crypto as crypto_steps
-from tests.integration.final_gate import crypto_trading_api as crypto_api_steps
-from tests.integration.final_gate import option_section, stock_section, transfer_result
+from tests.integration.final_gate import (
+    crypto as crypto_steps,
+    crypto_trading_api as crypto_api_steps,
+    option_section,
+    stock_section,
+    transfer_result,
+)
 from tests.integration.final_gate.confirmation import CONFIRMATION_OPEN
 from tests.integration.final_gate.gate import APPROVAL_WORD, Gate
 from tests.integration.final_gate.output import SCREEN_OPEN, Screen
@@ -82,6 +86,13 @@ from tests.integration.final_gate.steps import (
     Step,
 )
 from tests.integration.final_gate.transfer_section import DEFAULT_ROW
+from tests.integration.final_gate_crypto_trading_api_support import (
+    ORDERS_URL,
+    PLACEMENT_URL,
+    OfficialApi,
+    write_key_file,
+)
+from tests.integration.final_gate_money_paths_support import near_price
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_ORDERS,
@@ -101,14 +112,8 @@ from tests.integration.final_gate_offline import (
     screen_blocks,
     with_gate,
 )
-from tests.integration.test_final_gate_crypto_trading_api import (
-    ORDERS_URL,
-    PLACEMENT_URL,
-    OfficialApi,
-    write_key_file,
-)
-from tests.integration.test_final_gate_refresh import answer_refused_then
-from tests.integration.test_final_gate_watchlists import WatchlistServer
+from tests.integration.final_gate_refresh_support import answer_refused_then
+from tests.integration.final_gate_watchlists_support import WatchlistServer
 from tests.sessions.renewal_support import refresh_answer
 
 pytestmark = pytest.mark.unit
@@ -1306,13 +1311,6 @@ def test_a_buys_send_cap_lets_its_cost_at_the_cap_go_and_skips_it_just_over(  # 
         assert cell.injector.target_sent == 1, cell.outcome(cap.target.step)
 
 
-def near_price(side: PriceSide, quote: Quote, *_: object) -> Decimal:
-    """The quote's own bid for a price below the market, its ask for one above: never far."""
-    near = quote.bid if side is PriceSide.BELOW else quote.ask
-    assert near is not None
-    return near
-
-
 def near_spread_price(quote: Quote, *_: object) -> Decimal:
     """A debit spread's net price at its own bid."""
     return near_price(PriceSide.BELOW, quote)
@@ -1496,7 +1494,7 @@ def test_a_product_module_without_its_matrix_rows_is_named(
     planted = f"{gate_products.__name__}.aa_planted"
     (tmp_path / "aa_planted.py").write_text(
         "from dataclasses import replace\n"
-        "from tests.integration.test_final_gate_products import TEST_STEP\n"
+        "from tests.integration.final_gate_products_support import TEST_STEP\n"
         'STEPS = (replace(TEST_STEP, product="PLANTEDX"),)\n',
         encoding="utf-8",
     )

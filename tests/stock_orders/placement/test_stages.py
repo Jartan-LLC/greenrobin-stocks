@@ -1,6 +1,6 @@
 """The package-private placement names the tax-lot sell imports, and the stages on both drivers.
 
-Each stage that reads or sends runs through the harness client's ``_run``, so on the
+Each stage that reads or sends runs through the harness's ``run_routine``, so on the
 ``AsyncClient`` run the awaiting driver runs it.
 """
 
@@ -40,7 +40,7 @@ from greenrobin_stocks._stock_orders._placement.pipeline import (
     send_order,
 )
 from tests.conftest import HttpMock, posts
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.stock_orders.placement.support import (
     DEFAULT_URL,
     INSTRUMENT_URL,
@@ -135,7 +135,7 @@ def test_prepare_order_reads_the_account_instrument_and_quote_in_order_and_posts
     answer_instrument(http)
     answer_quote(http)
 
-    body = client._run(prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
+    body = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
 
     assert json.dumps(body) == json.dumps(limit_buy_body(harness_run))
     assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
@@ -149,10 +149,10 @@ def test_prepare_order_returns_a_new_body_on_each_call(
     answer_instrument(http)
     answer_quote(http)
 
-    first = client._run(prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
+    first = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
     first["tax_lots"] = []
     first["quantity"] = "1"
-    second = client._run(prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
+    second = run_routine(client, prepare_order(client._state, limit_buy(), None, ref_id=REF_ID))
 
     assert second == limit_buy_body(harness_run)
     assert second is not first
@@ -164,7 +164,7 @@ def test_send_order_sends_the_body_with_one_post_and_reads_the_answer(
     body: dict[str, JSONValue] = {"symbol": SYMBOL, "quantity": "1"}
     answer_post(http)
 
-    order = client._run(send_order(client._state, body))
+    order = run_routine(client, send_order(client._state, body))
 
     assert isinstance(order, StockOrder)
     assert order.raw == order_answer()
@@ -175,7 +175,7 @@ def test_send_order_sends_the_body_with_one_post_and_reads_the_answer(
 def test_place_order_prepares_then_sends(client: Client, http: HttpMock, harness_run: HarnessRun):
     answer_placement(http)
 
-    order = client._run(place_order(client._state, limit_buy(), None))
+    order = run_routine(client, place_order(client._state, limit_buy(), None))
 
     sent = posted(http)
     assert order.raw == order_answer()
@@ -292,7 +292,7 @@ def test_every_order_spec_type_prepares_its_kinds_body(
     answer_instrument(http)
     answer_quote(http)
 
-    body = client._run(prepare_order(client._state, spec, None))
+    body = run_routine(client, prepare_order(client._state, spec, None))
 
     assert (body["symbol"], body["side"], body["type"], body["trigger"]) == (
         SYMBOL,
@@ -342,7 +342,7 @@ def test_a_spec_built_directly_for_a_total_prepares_the_matching_market_sells_bo
 
     sent = posted(http)
 
-    body = client._run(prepare_order(client._state, total, None, ref_id=sent["ref_id"]))
+    body = run_routine(client, prepare_order(client._state, total, None, ref_id=sent["ref_id"]))
 
     assert body == sent
     assert body["order_form_version"] == 4

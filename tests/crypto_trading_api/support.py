@@ -20,7 +20,6 @@ import inspect
 import os
 import re
 import stat
-import sys
 from collections.abc import Generator
 from pathlib import Path
 from typing import Any, TypeVar, overload
@@ -36,10 +35,13 @@ from greenrobin_stocks._crypto_trading_api.keys import (
     CryptoTradingApiState,
     set_keys,
 )
+from greenrobin_stocks._crypto_trading_api.reads import TRADING_PAIRS_PATH
+from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import signed_exchange, signed_pages
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.values import Method
-from tests.harness import FakeClock, Handler, build_client
+from tests.harness import FakeClock, Handler, build_client, run_routine
+from tests.support import posix_only
 
 _T = TypeVar("_T")
 _SyncT = TypeVar("_SyncT", bound=Client)
@@ -72,7 +74,7 @@ OTHER_API_KEY = "rh-api-11111111-1111-1111-1111-111111111111"
 OTHER_SEED = b"greenrobin-stocks-fake-seed-0002"
 OTHER_PRIVATE_KEY = "Z3JlZW5yb2Jpbi1zdG9ja3MtZmFrZS1zZWVkLTAwMDI="
 
-posix_modes = pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+posix_modes = posix_only("POSIX file modes")
 
 
 def clients_in(**settings: Any) -> tuple[type[Client], type[AsyncClient]]:
@@ -156,12 +158,12 @@ def keyed(client: Client) -> Client:
 
 def send(client: Client, method: Method, path: object, **parts: object) -> JSONValue | None:
     """Run ``signed_exchange`` on ``client`` and return the decoded answer."""
-    return client._run(signed_exchange(client._state, method, path, **parts)).value  # pyright: ignore[reportArgumentType]
+    return run_routine(client, signed_exchange(client._state, method, path, **parts)).value  # pyright: ignore[reportArgumentType]
 
 
 def pages(client: Client, path: object, **parts: object) -> list[JSONValue]:
     """Run ``signed_pages`` on ``client`` and return every page's items."""
-    return client._run(signed_pages(client._state, path, **parts))  # pyright: ignore[reportArgumentType]
+    return run_routine(client, signed_pages(client._state, path, **parts))  # pyright: ignore[reportArgumentType]
 
 
 # The path guard's cases: each refused path with the exception it raises, and paths it must
@@ -256,3 +258,40 @@ def assert_signed(
     except BadSignatureError:
         msg = f"x-signature doesn't verify over {request.method} {path} and its body"
         raise AssertionError(msg) from None
+
+
+def quote(name: str, /, **fields: Any) -> dict[str, Any]:
+    return {
+        "symbol": name,
+        "price": 62345.67,
+        "bid_inclusive_of_sell_spread": 62200.1,
+        "sell_spread": 0.0023,
+        "ask_inclusive_of_buy_spread": 62490.25,
+        "buy_spread": 0.0023,
+        "timestamp": "2031-04-17T12:30:00.123456-04:00",
+        **fields,
+    }
+
+
+PAIRS = OFFICIAL_HOST + TRADING_PAIRS_PATH
+PAGE_2 = f"{PAIRS}?cursor=synthetic-c2"
+
+
+def pair(name: str, /, **fields: Any) -> dict[str, Any]:
+    """A synthetic v1 pair: decimal strings with trailing zeros kept."""
+    asset, _, quote = name.partition("-")
+    return {
+        "symbol": name,
+        "asset_code": asset,
+        "quote_code": quote,
+        "quote_increment": "0.010000",
+        "asset_increment": "0.000000010",
+        "min_order_size": "0.000001000",
+        "max_order_size": "20.0000000000",
+        "status": "tradable",
+        **fields,
+    }
+
+
+def page(results: list[Any], next_link: str | None = None) -> dict[str, Any]:
+    return {"next": next_link, "previous": None, "results": results}

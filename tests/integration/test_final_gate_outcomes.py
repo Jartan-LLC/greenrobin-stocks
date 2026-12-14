@@ -27,6 +27,11 @@ from tests.integration.final_gate.steps import (
     GateSection,
 )
 from tests.integration.final_gate.transfer_section import DEFAULT_ROW
+from tests.integration.final_gate_crypto_trading_api_support import (
+    STOPS as API_STOPS,
+    OfficialApi,
+    write_key_file,
+)
 from tests.integration.final_gate_offline import (
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_QUOTE,
@@ -40,26 +45,15 @@ from tests.integration.final_gate_offline import (
     non_gets,
     with_gate,
 )
-from tests.integration.test_final_gate_crypto_trading_api import (
-    STOPS as API_STOPS,
-)
-from tests.integration.test_final_gate_crypto_trading_api import (
-    OfficialApi,
-    write_key_file,
-)
-from tests.integration.test_final_gate_products import (
+from tests.integration.final_gate_products_support import (
     CONTRACT as PRODUCT_CONTRACT,
-)
-from tests.integration.test_final_gate_products import (
     LINE_NAME as PRODUCT_LINE,
-)
-from tests.integration.test_final_gate_products import (
     PRODUCT,
     TEST_STEP,
     product_replies,
 )
-from tests.integration.test_final_gate_refresh import answer_refused_then
-from tests.integration.test_final_gate_watchlists import WatchlistServer
+from tests.integration.final_gate_refresh_support import answer_refused_then
+from tests.integration.final_gate_watchlists_support import WatchlistServer
 from tests.sessions.renewal_support import refresh_answer
 
 pytestmark = pytest.mark.unit

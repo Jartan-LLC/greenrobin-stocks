@@ -146,6 +146,8 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
   `with` (`async with`) block. The stream never reconnects: after `QuoteStreamEndedError` (the
   stream ended) or `QuoteStreamTimeoutError` (150 seconds of silence), both `QuoteStreamError`,
   subscribe again.
+- `Client` and `AsyncClient` emit a `ResourceWarning` when garbage-collected with a quote stream
+  still open, as an unclosed file does: close the client, or the stream, when you are done.
 - The official Crypto Trading API on both clients (#86). Its requests are signed with API keys
   and need no app login. The holdings read, the account, pairs, prices and the library's placement
   were checked live against Robinhood. The order list, by-id read and cancel of one order were

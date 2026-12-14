@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, OptionNotFoundError
-from tests.client.test_exceptions import ROUND_TRIPS
+from tests.client.exceptions_support import ROUND_TRIPS
 from tests.conftest import HttpMock
 from tests.options.quotes.fixtures import (
     CONTRACT,

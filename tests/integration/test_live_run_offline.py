@@ -15,8 +15,9 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import Client, FullLoginRequiredError, RequestRefusedError
-from tests.integration import live_login, live_run, offline, setup_session, test_live
+from tests.integration import live_login, live_run, offline, setup_session
 from tests.integration.live_run import RUN_CONFIG, CaseRunner, Raised, RunConfig, Skipped, Value
+from tests.integration.live_support import live_docstring, live_marker
 from tests.integration.registry import CaseContext, Noted, ReadCase, Registry, collect
 from tests.integration.report import NOTHING_TO_READ, result_line
 from tests.integration.scenarios import support_sample
@@ -262,7 +263,7 @@ def test_run_case_writes_the_summary_line_then_the_lines_the_case_noted() -> Non
 
 
 def test_the_entry_docstring_says_read_only_by_hand_how_to_run_and_the_setup() -> None:
-    doc = test_live.__doc__ or ""
+    doc = live_docstring()
 
     assert "read-only" in doc
     assert "only by hand, never in CI" in doc
@@ -273,7 +274,7 @@ def test_the_entry_docstring_says_read_only_by_hand_how_to_run_and_the_setup() -
 
 
 def test_the_entry_module_is_integration_marked() -> None:
-    assert test_live.pytestmark.name == "integration"
+    assert live_marker() == "pytest.mark.integration"
 
 
 def fake_config() -> Any:

@@ -2,7 +2,7 @@
 
 import re
 
-from tests.client.test_reference_page import words
+from tests.client.reference_page_support import words
 
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 

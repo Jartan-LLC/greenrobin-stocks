@@ -19,19 +19,9 @@ from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._option_orders import CLIENT_DOC, AsyncMethods, SyncMethods
 from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS, open_window_start
+from tests.option_orders.history.window_support import WINDOW_CASES
 
 pytestmark = pytest.mark.unit
-
-WINDOW_CASES = [
-    (1678602600, "2022-03-11T18:30:00Z", "2022-03-11T06:30:00Z", "2022-03-12T06:30:00Z"),
-    (1678606200, "2022-03-11T19:30:00Z", "2022-03-11T08:30:00Z", "2022-03-12T08:30:00Z"),
-    (1699162200, "2022-11-04T17:30:00Z", "2022-11-04T05:30:00Z", "2022-11-05T05:30:00Z"),
-    (1699165800, "2022-11-04T18:30:00Z", "2022-11-04T05:30:00Z", "2022-11-05T05:30:00Z"),
-    (1678708800, "2022-03-13T00:00:00Z", "2022-03-12T13:00:00Z", "2022-03-13T12:00:00Z"),
-    (1699272000, "2022-11-06T00:00:00Z", "2022-11-05T11:00:00Z", "2022-11-06T12:00:00Z"),
-    (1709294400, "2023-03-02T00:00:00Z", "2023-03-01T12:00:00Z", "2023-03-02T12:00:00Z"),
-    (1700000000, "2022-11-14T10:13:20Z", "2022-11-13T22:13:20Z", "2022-11-14T22:13:20Z"),
-]
 
 
 @pytest.mark.parametrize(("now", "bound", "earliest", "latest"), WINDOW_CASES)

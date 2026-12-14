@@ -28,7 +28,6 @@ from tests.futures.fixtures.futures_payloads import (
     BROKERAGE_NUMBER,
     FUTURES_NUMBER,
     HEADER,
-    REMOVED,
     SECOND_ACCOUNT_ID,
     SWAP_ACCOUNT_ID,
     account,
@@ -44,6 +43,7 @@ from tests.futures.support import (
     sent_header,
     sent_requests,
 )
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 

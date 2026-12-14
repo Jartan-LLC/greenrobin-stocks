@@ -14,6 +14,7 @@ from packaging.utils import canonicalize_name
 from packaging.version import Version
 
 import greenrobin_stocks
+from tests.slots_support import SLOTS
 
 pytestmark = pytest.mark.unit
 
@@ -68,25 +69,6 @@ def test_pynacl_signs_with_a_seed_given_as_standard_base64():
         "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"
     )
     assert signing_key.verify_key.verify(message, signature) == message
-
-
-SLOTS = [
-    "_request",
-    "_models",
-    "_sessions",
-    "_market_data",
-    "_accounts",
-    "_banking",
-    "_options",
-    "_stock_orders",
-    "_option_orders",
-    "_crypto",
-    "_documents",
-    "_futures",
-    "_streaming",
-    "_crypto_trading_api",
-    "_ipo",
-]
 
 
 def test_modules_are_found():

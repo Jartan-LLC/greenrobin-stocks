@@ -27,7 +27,8 @@ from greenrobin_stocks._sessions.record import text
 
 logger = logging.getLogger(__name__)
 
-# Each step's pause between requests and its wait, in seconds: the lengths 3.4.16 used.
+# Each step's pause between requests and its wait, in seconds: the lengths 3.4.16 used, since
+# Robinhood documents none for its verification workflow and these are known to work.
 CHALLENGE_POLL_SECONDS: Final = 5.0
 CHALLENGE_READ_SECONDS: Final = 60.0
 APPROVAL_POLL_SECONDS: Final = 15.0

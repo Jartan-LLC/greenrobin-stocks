@@ -14,7 +14,7 @@ from greenrobin_stocks import (
     LoginRequiredError,
 )
 from greenrobin_stocks._accounts import _selection
-from tests.client.test_reference_page import words
+from tests.client.reference_page_support import words
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised

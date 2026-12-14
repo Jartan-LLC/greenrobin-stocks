@@ -34,7 +34,6 @@ from tests.futures.fixtures.futures_payloads import (
     CONTRACTS_URL,
     HEADER,
     PRODUCT_ID,
-    REMOVED,
     SECOND_ID,
     THIRD_ID,
     contract,
@@ -52,7 +51,8 @@ from tests.futures.support import (
     sent_requests,
     watch_logs,
 )
-from tests.harness import build_client
+from tests.harness import build_client, run_routine
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -197,8 +197,8 @@ def test_the_lookup_routines_return_the_contract(client: Client, http: HttpMock)
     http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer())
     http.get(ID_URL, json=contract())
 
-    by_symbol = client._run(read_futures_contract(client._state, "ESZ26"))
-    by_id = client._run(read_futures_contract_by_id(client._state, CONTRACT_ID))
+    by_symbol = run_routine(client, read_futures_contract(client._state, "ESZ26"))
+    by_id = run_routine(client, read_futures_contract_by_id(client._state, CONTRACT_ID))
 
     assert isinstance(by_symbol, FuturesContract)
     assert isinstance(by_id, FuturesContract)

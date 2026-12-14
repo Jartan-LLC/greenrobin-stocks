@@ -11,7 +11,6 @@ import pytest
 
 from greenrobin_stocks import Client, DefaultAccountError
 from tests.accounts.ira.support import (
-    ABSENT,
     INDIVIDUAL,
     LISTING_REQUEST,
     ROTH,
@@ -23,6 +22,7 @@ from tests.accounts.ira.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -57,7 +57,7 @@ def test_the_marked_individual_account_is_the_default_wherever_the_iras_are(
     ("listed", "count_marked"),
     [
         pytest.param(marked(False, False, False), 0, id="none-false"),
-        pytest.param(marked(ABSENT, ABSENT, ABSENT), 0, id="none-absent"),
+        pytest.param(marked(REMOVED, REMOVED, REMOVED), 0, id="none-absent"),
         pytest.param(marked(True, True, False), 2, id="individual-and-roth"),
     ],
 )

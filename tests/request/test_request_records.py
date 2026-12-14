@@ -24,7 +24,7 @@ from greenrobin_stocks._request import install_session_hook, request
 from greenrobin_stocks._request.settings import MAX_RETRIES
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.request.support import (
     API,
     CALLER_BUILT,
@@ -91,7 +91,7 @@ def resending(method: str, url: str) -> Record:
 
 def send(client: Client, method: Method, url: str = URL, *, hooked: bool = True) -> object:
     body = JSON_PAYLOAD if method in {"POST", "PATCH"} else None
-    return client._run(request(client._state, method, url, json=body, hooked=hooked))
+    return run_routine(client, request(client._state, method, url, json=body, hooked=hooked))
 
 
 def hooked(client: Client, http: HttpMock, **calls: HookCall | None) -> RecordingHook:
@@ -108,7 +108,7 @@ def test_each_answered_request_and_page_gets_one_debug_record(
 ):
     register_every_kind(http)
 
-    client._run(every_kind(client._state))
+    run_routine(client, every_kind(client._state))
 
     assert library(caplog) == [
         sent("GET", URL, 200),
@@ -126,8 +126,9 @@ def test_the_record_names_the_redacted_url_without_ids_or_query(
 ):
     http.get(PLANTED_ACCOUNT_PATH, json=DATA)
 
-    client._run(
-        request(client._state, "GET", f"{PLANTED_ACCOUNT_PATH}?q=1", params={"cursor": "c9"})
+    run_routine(
+        client,
+        request(client._state, "GET", f"{PLANTED_ACCOUNT_PATH}?q=1", params={"cursor": "c9"}),
     )
 
     assert library(caplog) == [sent("GET", REDACTED_PLANTED_ACCOUNT_PATH, 200)]

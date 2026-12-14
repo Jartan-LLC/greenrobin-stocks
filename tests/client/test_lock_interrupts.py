@@ -49,6 +49,11 @@ def take_and_release(path: Path) -> Routine[None]:
 
 def run_traced(state: ClientState, routine: Routine[None], trace: Tracer) -> None:
     previous = sys.gettrace()
+    # CPython 3.12 sends "opcode" events only under a ``sys.settrace`` made after some frame
+    # has set ``f_trace_opcodes``; a trace setting it in its "call" event alone gets none.
+    here = sys._getframe()
+    here.f_trace_opcodes = True
+    here.f_trace_opcodes = False
     sys.settrace(trace)
     try:
         run_sync(state, routine)
@@ -72,6 +77,9 @@ def test_an_interrupt_right_after_the_driver_acquires_the_named_lock_leaves_it_f
     def trace(frame: FrameType, _event: str, _arg: object) -> Tracer:
         if frame.f_code is not drivers._perform_sync.__code__:
             return None
+        # From 3.13, setting ``f_trace_opcodes`` on a frame not yet traced starts opcode
+        # events only from the code's next call on; with ``f_trace`` set first, from here.
+        frame.f_trace = in_perform
         frame.f_trace_opcodes = True
         return in_perform
 

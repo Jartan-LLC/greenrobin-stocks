@@ -39,7 +39,7 @@ from tests.sessions.renewal_support import (
     async_guarded_client,
     bound_clients,
 )
-from tests.sessions.test_refresh_token_sharing import Running, close_async, close_sync
+from tests.sessions.sharing_support import Running, close_async, close_sync
 
 pytestmark = pytest.mark.unit
 

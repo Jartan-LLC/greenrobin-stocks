@@ -12,7 +12,6 @@ import pytest
 
 from greenrobin_stocks import Client, Holding, UnreadableFieldError
 from tests.accounts.holdings.support import (
-    ABSENT,
     FUNDAMENTALS,
     QUOTES,
     A,
@@ -28,7 +27,6 @@ from tests.accounts.holdings.support import (
     answer_positions,
     answer_quotes,
     by_state,
-    edited,
     fundamentals_for,
     inactive_400,
     page,
@@ -42,6 +40,7 @@ from tests.accounts.holdings.support import (
     synthetic_record,
 )
 from tests.conftest import HttpMock
+from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -182,7 +181,7 @@ def test_a_symbol_less_holding_is_keyed_by_its_instrument_id(client: Client, htt
     )
     held = [
         position(active),
-        position(nameless, symbol=ABSENT),
+        position(nameless, symbol=REMOVED),
         position(delisted, symbol=None),
     ]
     answer_one(http, [active, nameless, delisted], held=held)
@@ -202,7 +201,7 @@ def test_a_holding_s_id_is_its_key_lower_cased(client: Client, http: HttpMock):
     active, nameless = by_state("active")[0], edited(by_state("active")[1], symbol=None)
     held = [
         position(active),
-        position(nameless, symbol=ABSENT, instrument_id=nameless["id"].upper()),
+        position(nameless, symbol=REMOVED, instrument_id=nameless["id"].upper()),
     ]
     answer_one(http, [active, nameless], held=held)
 
@@ -223,11 +222,11 @@ UNUSABLE = pytest.mark.parametrize(
 def without_symbol(no_symbol: object, number: str = A) -> tuple[list[Record], list[Record]]:
     """Records and positions where three of four tickers are ``no_symbol``.
 
-    ``ABSENT`` removes the position's ticker and sets the record's to ``None``. The
+    ``REMOVED`` removes the position's ticker and sets the record's to ``None``. The
     second instrument lacks its ticker in its position and its record, the third only in
     its position, and the fourth, delisted, in its position.
     """
-    record_symbol = None if no_symbol is ABSENT else no_symbol
+    record_symbol = None if no_symbol is REMOVED else no_symbol
     active, nameless, fallback = by_state("active")[:3]
     delisted = by_state("inactive")[0]
     edited(nameless, symbol=record_symbol)
@@ -252,7 +251,7 @@ def test_an_unusable_symbol_is_keyed_and_asked_as_no_symbol(
     records, held = without_symbol(unusable)
     answer_one(http, records, held=held)
     unusable_result = client.build_holdings()
-    records, held = without_symbol(ABSENT)
+    records, held = without_symbol(REMOVED)
     answer_one(http, records, held=held)
     absent_result = client.build_holdings()
 
@@ -291,7 +290,7 @@ def test_an_unusable_symbol_in_b_is_read_as_no_symbol_under_build_all_holdings(
 
     answer(unusable)
     unusable_result = client.build_all_holdings()
-    answer(ABSENT)
+    answer(REMOVED)
     absent_result = client.build_all_holdings()
 
     assert [holding.account_number for holding in unusable_result] == [A, B, B, B, B]

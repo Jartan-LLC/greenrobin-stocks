@@ -14,13 +14,11 @@ from greenrobin_stocks import (
 from tests.conftest import HttpMock
 from tests.documents.export.support import (
     ACCOUNT,
-    ACCOUNT_LETTERS,
     DEFAULT_QUERY,
     LISTING,
     OPTION_HEADER,
     OPTION_ORDERS_URL,
     RECORDED_ACCOUNT,
-    REMOVED,
     answer_listing,
     files_under,
     load,
@@ -32,6 +30,7 @@ from tests.documents.export.support import (
     register_pages,
     requested,
 )
+from tests.support import LETTERED_QR9, REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -204,28 +203,28 @@ def test_an_unlisted_number_raises_after_the_listing_alone(
 def test_each_account_given_is_read_in_turn_and_its_rows_follow(
     client: Client, http: HttpMock, tmp_path: Path
 ):
-    answer_listing(http, RECORDED_ACCOUNT, ACCOUNT_LETTERS)
+    answer_listing(http, RECORDED_ACCOUNT, LETTERED_QR9)
     letters = [
-        option_order(1, account_number=ACCOUNT_LETTERS),
-        option_order(2, account_number=ACCOUNT_LETTERS.lower()),
+        option_order(1, account_number=LETTERED_QR9),
+        option_order(2, account_number=LETTERED_QR9.lower()),
     ]
-    register_pages(http, OPTION_ORDERS_URL, letters, query={"account_numbers": ACCOUNT_LETTERS})
+    register_pages(http, OPTION_ORDERS_URL, letters, query={"account_numbers": LETTERED_QR9})
     register_pages(http, OPTION_ORDERS_URL, [option_order(3)], query=DEFAULT_QUERY)
 
     rows = read_csv(
         client.export_completed_option_orders(
-            tmp_path, file_name="options", account_number=[ACCOUNT_LETTERS, RECORDED_ACCOUNT]
+            tmp_path, file_name="options", account_number=[LETTERED_QR9, RECORDED_ACCOUNT]
         )
     )
 
     assert [(row[0], row[13]) for row in rows[1:]] == [
-        ("SYN1", ACCOUNT_LETTERS),
-        ("SYN2", ACCOUNT_LETTERS),
+        ("SYN1", LETTERED_QR9),
+        ("SYN2", LETTERED_QR9),
         ("SYN3", RECORDED_ACCOUNT),
     ]
     assert requested(http) == [
         LISTING,
-        f"GET {OPTION_ORDERS_URL}?account_numbers={ACCOUNT_LETTERS}",
+        f"GET {OPTION_ORDERS_URL}?account_numbers={LETTERED_QR9}",
         DEFAULT_READ,
     ]
 

@@ -10,7 +10,7 @@ from typing import Any, get_args
 
 import pytest
 
-from greenrobin_stocks import Client, ProfitabilityKeywords, QuotedOption, UnreadableFieldError
+from greenrobin_stocks import Client, ProfitabilityKeywords, UnreadableFieldError
 from greenrobin_stocks._options._quotes.profitability import _CHANCES, _KEYWORDS, TypeProfit
 from tests.conftest import HttpMock
 from tests.options.quotes.fixtures import (
@@ -28,31 +28,19 @@ from tests.options.quotes.fixtures import (
     search_request,
     sent,
 )
+from tests.options.quotes.profitability_support import (
+    DATE,
+    FIXTURE,
+    answer_committed,
+    committed_entry,
+    ids_of,
+)
 
 pytestmark = pytest.mark.unit
-
-FIXTURE = "find_options_by_specific_profitability"
-DATE = {"expiration_dates": "2026-01-02"}
-
-
-def committed_entry(**changes: Any) -> dict[str, Any]:
-    record = load(FIXTURE, 5)["results"][0]
-    record.update(changes)
-    return record
-
-
-def answer_committed(http: HttpMock, market: dict[str, Any], **filters: str) -> None:
-    answer_instrument(http, json=load(FIXTURE))
-    answer_search(http, load(FIXTURE, 3), **(filters or DATE))
-    answer_market_data(http, [OPTION_ID], json=batch(market))
 
 
 def profitable(client: Client, **options: Any) -> list[Any]:
     return client.find_options_by_specific_profitability("AAPL", **options)
-
-
-def ids_of(results: list[Any]) -> list[str | None]:
-    return [r.option.id for r in results if isinstance(r, QuotedOption)]
 
 
 def test_the_typed_keywords_and_chances_are_the_ones_checked_in_order():

@@ -42,7 +42,7 @@ from tests.accounts.records.lot_support import (
     selected_lot,
 )
 from tests.accounts.records.support import (
-    ABSENT,
+    CLOSED_LOT_UNNAMED,
     FIRST,
     LISTING_REQUEST,
     NUMBERS,
@@ -53,7 +53,6 @@ from tests.accounts.records.support import (
     answer_listing,
     answer_pages,
     default_last,
-    edited,
     get,
     marked,
     page,
@@ -62,6 +61,7 @@ from tests.accounts.records.support import (
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_in_raw_only, assert_kept_in_raw, declared_kinds
 from tests.request.leak_check import leak_check
+from tests.support import LETTERED, LETTERED_LOWER, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -117,11 +117,6 @@ ORDER_READS = [
     pytest.param(("get_closed_tax_lots", "closed"), id="closed"),
 ]
 OrderRead = tuple[str, str]
-# A listed number holding letters, and the same number in lower case.
-LETTERED = "5QR00002"
-LETTERED_LOWER = "5qr00002"
-
-
 # The open lots
 
 
@@ -175,7 +170,7 @@ def test_a_list_reads_each_accounts_lots_once_after_one_lookup_in_the_order_give
     [
         pytest.param(THIRD, None, id="default-asked"),
         pytest.param(THIRD, [FIRST, SECOND], id="list-asked"),
-        pytest.param(ABSENT, None, id="absent"),
+        pytest.param(REMOVED, None, id="absent"),
         pytest.param(None, [FIRST], id="null"),
     ],
 )
@@ -224,7 +219,7 @@ def test_the_order_lot_reads_dont_check_a_lots_account(
 ):
     method, kind = read
     lots = [
-        edited(selected_lot(1) if kind == "selected" else closed_lot(1), account_number=ABSENT),
+        edited(selected_lot(1) if kind == "selected" else closed_lot(1), account_number=REMOVED),
         selected_lot(2, THIRD) if kind == "selected" else closed_lot(2, THIRD),
     ]
     answer_listing(http, accounts())
@@ -522,19 +517,6 @@ def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
 # The closed lot's keys: each declared one is read with the kind the open lot gives its name.
 CLOSED_LOT_TEXT = ("account_number", "open_date", "open_lot_id", "open_tran_type", "term")
 CLOSED_LOT_NUMBERS = ("book_cost_basis", "book_proceeds", "quantity", "tax_cost_basis")
-# Set in the live read but declared by no other lot model, so left unnamed in ``.raw``.
-CLOSED_LOT_UNNAMED = (
-    "close_date",
-    "close_fee",
-    "close_lot_id",
-    "close_order_uuid",
-    "close_tran_type",
-    "fees",
-    "is_gk_sync",
-    "open_fee",
-    "realized_gain_loss",
-    "tax_gain_loss",
-)
 
 
 def test_a_closed_lot_reads_its_kinds(client: Client, http: HttpMock):

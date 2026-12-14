@@ -13,7 +13,7 @@ from greenrobin_stocks._request import install_session_hook, paginate, request
 from greenrobin_stocks._request.attempt import build_request
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
-from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun, run_routine
 from tests.request.support import (
     API,
     JSON_PAYLOAD,
@@ -49,7 +49,7 @@ def test_a_request_carries_its_own_header_beside_the_package_headers(
     http.add(method, URL, json={"ok": True})
     body = JSON_PAYLOAD if method == "POST" else None
 
-    client._run(request(client._state, method, URL, json=body, headers=PROTECTED))
+    run_routine(client, request(client._state, method, URL, json=body, headers=PROTECTED))
 
     sent = http.calls[0].request
     assert_carries_protected(sent)
@@ -62,7 +62,7 @@ def test_a_request_carries_its_own_header_beside_the_package_headers(
 def test_a_post_keeps_its_bodys_content_type_beside_its_own_header(client: Client, http: HttpMock):
     http.post(URL, json={"ok": True})
 
-    client._run(request(client._state, "POST", URL, json=JSON_PAYLOAD, headers=PROTECTED))
+    run_routine(client, request(client._state, "POST", URL, json=JSON_PAYLOAD, headers=PROTECTED))
 
     sent = http.calls[0].request
     assert_carries_protected(sent)
@@ -78,7 +78,7 @@ def test_a_per_request_value_replaces_the_package_header_of_that_name(
 ):
     http.get(URL, json={"ok": True})
 
-    client._run(request(client._state, "GET", URL, headers={name: "9.9.9"}))
+    run_routine(client, request(client._state, "GET", URL, headers={name: "9.9.9"}))
 
     assert http.calls[0].request.headers.get_list("X-Robinhood-API-Version") == ["9.9.9"]
 
@@ -87,8 +87,10 @@ def test_a_per_request_header_leaves_the_clients_headers_unchanged(client: Clien
     http.get(URL, json={"ok": True})
     before = client._state.headers()
 
-    client._run(request(client._state, "GET", URL, headers={"X-Robinhood-API-Version": "9"}))
-    client._run(request(client._state, "GET", URL))
+    run_routine(
+        client, request(client._state, "GET", URL, headers={"X-Robinhood-API-Version": "9"})
+    )
+    run_routine(client, request(client._state, "GET", URL))
 
     assert client._state.headers() == before
     later = http.calls[1].request
@@ -117,7 +119,9 @@ def test_a_header_naming_authorization_or_user_agent_is_refused_before_sending(
     http.add(method, URL, json={"ok": True})
 
     with pytest.raises(ValueError, match=f"may not set {name}") as raised:
-        client._run(request(client._state, method, URL, headers={**PROTECTED, name: "planted"}))
+        run_routine(
+            client, request(client._state, method, URL, headers={**PROTECTED, name: "planted"})
+        )
 
     assert "planted" not in str(raised.value)
     assert http.calls == []
@@ -127,7 +131,7 @@ def test_a_refused_header_is_refused_on_a_paginated_read(client: Client, http: H
     http.get(URL, json={"results": [], "next": None})
 
     with pytest.raises(ValueError, match="may not set Authorization"):
-        client._run(paginate(client._state, URL, headers={"Authorization": "planted"}))
+        run_routine(client, paginate(client._state, URL, headers={"Authorization": "planted"}))
 
     assert http.calls == []
 
@@ -141,7 +145,9 @@ def test_the_header_is_on_the_retry_of_a_get_answered_429(
     http.get(URL, status=429, headers={"Retry-After": "1"})
     http.get(URL, json={"ok": True})
 
-    assert client._run(request(client._state, "GET", URL, headers=PROTECTED)) == {"ok": True}
+    assert run_routine(client, request(client._state, "GET", URL, headers=PROTECTED)) == {
+        "ok": True
+    }
 
     assert harness_run.clock.waits == [1.0]
     assert len(http.calls) == 2
@@ -156,7 +162,9 @@ def test_the_header_is_on_the_resend_after_a_401_to_a_hooked_request(
     http.post(URL, status=201, json={"id": "synthetic-order"})
     install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
 
-    result = client._run(request(client._state, "POST", URL, json=JSON_PAYLOAD, headers=PROTECTED))
+    result = run_routine(
+        client, request(client._state, "POST", URL, json=JSON_PAYLOAD, headers=PROTECTED)
+    )
 
     assert result == {"id": "synthetic-order"}
     first, resent = (call.request for call in http.calls)
@@ -172,7 +180,9 @@ def test_the_header_is_on_every_page_a_paginated_read_reads(client: Client, http
     http.get(second, json={"results": [2], "next": third})
     http.get(third, json={"results": [3], "next": None})
 
-    items = client._run(paginate(client._state, first, params={"symbol": "ES"}, headers=PROTECTED))
+    items = run_routine(
+        client, paginate(client._state, first, params={"symbol": "ES"}, headers=PROTECTED)
+    )
 
     assert items == [1, 2, 3]
     assert [call.request.url.path for call in http.calls] == [

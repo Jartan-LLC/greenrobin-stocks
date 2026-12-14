@@ -1,6 +1,6 @@
 """The quote operations other areas call and the batched symbol read, on both drivers.
 
-Each operation runs through the harness client's ``_run``, so on the ``AsyncClient`` run
+Each operation runs through the harness's ``run_routine``, so on the ``AsyncClient`` run
 the awaiting driver runs it. ``select_price`` sends nothing and runs with no client.
 """
 
@@ -34,6 +34,7 @@ from greenrobin_stocks._market_data._shared import (
 )
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
     AAPL_URL,
@@ -44,7 +45,13 @@ from tests.market_data.lookups.fixtures import (
     answer_quotes,
     sent,
 )
-from tests.market_data.lookups.test_quotes import INACTIVE, SESSION_PRICES, quote, quotes
+from tests.market_data.lookups.quotes_support import (
+    INACTIVE,
+    NONE_OF_THE_TRADES,
+    SESSION_PRICES,
+    quote,
+    quotes,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -75,13 +82,14 @@ def test_read_by_symbols_sends_one_request_matched_by_its_key(client: Client, ht
         },
     )
 
-    found = client._run(
+    found = run_routine(
+        client,
         read_by_symbols(
             client._state,
             SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST),
             ["AAPL", "ZZZZ", "MSFT"],
             BY_TICKER,
-        )
+        ),
     )
 
     assert found == [Decimal(1), UnknownSymbol("ZZZZ"), Decimal(2)]
@@ -99,10 +107,11 @@ def test_read_by_symbols_names_its_field_for_an_item_that_doesnt_match(
         match=r"^Unexpected answer: GET https://api\.robinhood\.com/sample/: "
         r"a result's ticker matches no value sent$",
     ) as raised:
-        client._run(
+        run_routine(
+            client,
             read_by_symbols(
                 client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL"], BY_TICKER
-            )
+            ),
         )
 
     assert (raised.value.status, raised.value.body) == (None, answer)
@@ -111,13 +120,14 @@ def test_read_by_symbols_names_its_field_for_an_item_that_doesnt_match(
 def test_read_by_symbols_carries_its_params_beside_the_symbols(client: Client, http: HttpMock):
     http.get(SAMPLE_URL, json={"results": [{"ticker": "AAPL", "amount": "1"}]})
 
-    client._run(
+    run_routine(
+        client,
         read_by_symbols(
             client._state,
             SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST, params={"interval": "day", "span": "year"}),
             ["AAPL"],
             BY_TICKER,
-        )
+        ),
     )
 
     assert sent(http) == [
@@ -128,10 +138,11 @@ def test_read_by_symbols_carries_its_params_beside_the_symbols(client: Client, h
 def test_read_by_symbols_without_params_sends_only_the_symbols(client: Client, http: HttpMock):
     http.get(SAMPLE_URL, json={"results": [{"ticker": "AAPL", "amount": "1"}]})
 
-    client._run(
+    run_routine(
+        client,
         read_by_symbols(
             client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL"], BY_TICKER
-        )
+        ),
     )
 
     assert sent(http) == [("GET", SAMPLE_URL, {"symbols": "AAPL"})]
@@ -142,10 +153,11 @@ def test_read_by_symbols_reads_the_inactive_400_as_every_symbol_unknown(
 ):
     http.get(SAMPLE_URL, status=400, json=INACTIVE)
 
-    found = client._run(
+    found = run_routine(
+        client,
         read_by_symbols(
             client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL", "MSFT"], BY_TICKER
-        )
+        ),
     )
 
     assert found == [UnknownSymbol("AAPL"), UnknownSymbol("MSFT")]
@@ -163,10 +175,11 @@ def test_read_by_symbols_lets_any_other_failure_through_unchanged(
     http.get(SAMPLE_URL, status=status, json=body)
 
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(
+        run_routine(
+            client,
             read_by_symbols(
                 client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL"], BY_TICKER
-            )
+            ),
         )
 
     assert type(raised.value) is RequestRefusedError
@@ -181,10 +194,11 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
     http.get(SAMPLE_URL, json=answer)
 
     with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
-        client._run(
+        run_routine(
+            client,
             read_by_symbols(
                 client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), ["AAPL"], BY_TICKER
-            )
+            ),
         )
 
     assert (raised.value.status, raised.value.body) == (None, answer)
@@ -192,8 +206,9 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
 
 def test_read_by_symbols_sends_nothing_for_no_symbols(client: Client, http: HttpMock):
     assert (
-        client._run(
-            read_by_symbols(client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), [], BY_TICKER)
+        run_routine(
+            client,
+            read_by_symbols(client._state, SymbolsEndpoint(SAMPLE_URL, ONE_REQUEST), [], BY_TICKER),
         )
         == []
     )
@@ -224,13 +239,14 @@ def test_read_by_symbols_sends_its_batches_in_order_and_joins_them_in_the_order_
         SAMPLE_URL, query={"symbols": "QQQQ", "span": "day"}, json={"results": [item("QQQQ", 5)]}
     )
 
-    found = client._run(
+    found = run_routine(
+        client,
         read_by_symbols(
             client._state,
             SymbolsEndpoint(SAMPLE_URL, 2, params={"span": "day"}),
             ["AAPL", "ZZZZ", "MSFT", "TSLA", "QQQQ"],
             BY_TICKER,
-        )
+        ),
     )
 
     assert found == [Decimal(1), Decimal(2), Decimal(3), UnknownSymbol("TSLA"), Decimal(5)]
@@ -251,13 +267,14 @@ def test_read_by_symbols_sends_no_batch_after_a_failed_one(client: Client, http:
     http.get(SAMPLE_URL, query={"symbols": "ZZZZ"}, json={"results": [item("ZZZZ", 3)]})
 
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(
+        run_routine(
+            client,
             read_by_symbols(
                 client._state,
                 SymbolsEndpoint(SAMPLE_URL, 2),
                 ["AAPL", "MSFT", "TSLA", "QQQQ", "ZZZZ"],
                 BY_TICKER,
-            )
+            ),
         )
 
     assert raised.value.status == 500
@@ -274,10 +291,11 @@ def test_read_by_symbols_refuses_an_item_naming_a_symbol_of_another_batch(
     with pytest.raises(
         UnexpectedResponseError, match=r": a result's ticker matches no value sent$"
     ) as raised:
-        client._run(
+        run_routine(
+            client,
             read_by_symbols(
                 client._state, SymbolsEndpoint(SAMPLE_URL, 1), ["AAPL", "MSFT"], BY_TICKER
-            )
+            ),
         )
 
     assert raised.value.body == second
@@ -290,13 +308,14 @@ def test_read_by_symbols_reads_the_inactive_400_as_its_own_batch_unknown(
     http.get(SAMPLE_URL, query={"symbols": "AAPL,MSFT"}, json=first)
     http.get(SAMPLE_URL, query={"symbols": "TSLA,QQQQ"}, status=400, json=INACTIVE)
 
-    found = client._run(
+    found = run_routine(
+        client,
         read_by_symbols(
             client._state,
             SymbolsEndpoint(SAMPLE_URL, 2),
             ["AAPL", "MSFT", "TSLA", "QQQQ"],
             BY_TICKER,
-        )
+        ),
     )
 
     assert found == [Decimal(1), Decimal(2), UnknownSymbol("TSLA"), UnknownSymbol("QQQQ")]
@@ -310,7 +329,9 @@ def test_instrument_refs_come_from_one_quotes_request(client: Client, http: Http
     msft = quote("MSFT", instrument_id=MSFT_ID.upper())
     answer_quotes(http, "AAPL,ZZZZ,MSFT", json=quotes(msft, None, quote()))
 
-    refs = client._run(instrument_refs_for_symbols(client._state, [" aapl", "ZZZZ", "MSFT"]))
+    refs = run_routine(
+        client, instrument_refs_for_symbols(client._state, [" aapl", "ZZZZ", "MSFT"])
+    )
 
     assert refs == [
         InstrumentRef(symbol="AAPL", id=AAPL_ID, url=AAPL_URL),
@@ -327,7 +348,7 @@ def test_a_quote_without_its_instrument_raises_naming_the_symbol(
     answer_quotes(http, "MSFT,AAPL", json=quotes(quote(), quote("MSFT", **{field: None})))
 
     with pytest.raises(IncompleteResponseError) as raised:
-        client._run(instrument_refs_for_symbols(client._state, ["MSFT", "AAPL"]))
+        run_routine(client, instrument_refs_for_symbols(client._state, ["MSFT", "AAPL"]))
 
     assert (raised.value.field, raised.value.subject) == (field, "MSFT")
 
@@ -336,27 +357,27 @@ def test_a_quote_instrument_id_that_isnt_a_uuid_is_unreadable(client: Client, ht
     answer_quotes(http, "AAPL", json=quotes(quote(instrument_id="../accounts")))
 
     with pytest.raises(UnreadableFieldError, match=r"^StockQuote\.instrument_id: "):
-        client._run(instrument_refs_for_symbols(client._state, ["AAPL"]))
+        run_routine(client, instrument_refs_for_symbols(client._state, ["AAPL"]))
 
 
 def test_instrument_refs_read_the_inactive_400_as_unknown_symbols(client: Client, http: HttpMock):
     answer_quotes(http, "AAPL,MSFT", status=400, json=INACTIVE)
 
-    refs = client._run(instrument_refs_for_symbols(client._state, ["AAPL", "MSFT"]))
+    refs = run_routine(client, instrument_refs_for_symbols(client._state, ["AAPL", "MSFT"]))
 
     assert refs == [UnknownSymbol("AAPL"), UnknownSymbol("MSFT")]
 
 
 def test_instrument_refs_refuse_a_bad_symbol_before_any_request(client: Client, http: HttpMock):
     with pytest.raises(TypeError, match=r"^input_symbols\[1\] "):
-        client._run(instrument_refs_for_symbols(client._state, ["AAPL", None]))
+        run_routine(client, instrument_refs_for_symbols(client._state, ["AAPL", None]))
     assert http.calls == []
 
 
 def test_quotes_for_symbols_gives_what_get_quotes_gives(client: Client, http: HttpMock):
     answer_quotes(http, "AAPL,ZZZZ", json=quotes(None, quote()))
 
-    operation = client._run(quotes_for_symbols(client._state, ["AAPL", "ZZZZ"]))
+    operation = run_routine(client, quotes_for_symbols(client._state, ["AAPL", "ZZZZ"]))
     method = client.get_quotes(["AAPL", "ZZZZ"])
 
     assert entries_of(operation) == entries_of(method) == [quote(), UnknownSymbol("ZZZZ")]
@@ -366,7 +387,7 @@ def test_quotes_for_symbols_gives_what_get_quotes_gives(client: Client, http: Ht
 def test_quote_for_symbol_returns_one_quote_from_one_request(client: Client, http: HttpMock):
     answer_quotes(http, "AAPL", json=quotes(quote()))
 
-    found = client._run(quote_for_symbol(client._state, "aapl"))
+    found = run_routine(client, quote_for_symbol(client._state, "aapl"))
 
     assert isinstance(found, StockQuote)
     assert found.raw == quote()
@@ -384,7 +405,7 @@ def test_quote_for_an_unknown_symbol_raises_naming_it(
     answer_quotes(http, "ZZZZ", **reply)
 
     with pytest.raises(UnknownSymbolError) as raised:
-        client._run(quote_for_symbol(client._state, "zzzz"))
+        run_routine(client, quote_for_symbol(client._state, "zzzz"))
 
     assert raised.value.symbol == "ZZZZ"
     assert len(http.calls) == 1
@@ -392,17 +413,11 @@ def test_quote_for_an_unknown_symbol_raises_naming_it(
 
 def test_quote_for_a_bad_symbol_is_refused_before_any_request(client: Client, http: HttpMock):
     with pytest.raises(ValueError, match=r"^symbol is empty after trimming$"):
-        client._run(quote_for_symbol(client._state, " "))
+        run_routine(client, quote_for_symbol(client._state, " "))
     assert http.calls == []
 
 
 # select_price, with no client
-
-NONE_OF_THE_TRADES = {
-    "last_non_reg_trade_price": None,
-    "last_extended_hours_trade_price": None,
-    "last_trade_price": None,
-}
 
 
 @pytest.mark.parametrize(

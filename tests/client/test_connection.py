@@ -25,8 +25,7 @@ import httpcore2
 import httpx2
 import pytest
 from httpx2.websockets import WebSocketDisconnect, WebSocketNetworkError
-from wsproto.connection import Connection as Wire
-from wsproto.connection import ConnectionType
+from wsproto.connection import Connection as Wire, ConnectionType
 from wsproto.events import CloseConnection, Event, TextMessage
 
 from greenrobin_stocks import AsyncClient, Client
@@ -39,13 +38,13 @@ from greenrobin_stocks._core import (
     Routine,
     SyncConnection,
     close_connection,
+    connection as connection_module,
     open_connection,
     receive_message,
     run_async,
     run_sync,
     send_message,
 )
-from greenrobin_stocks._core import connection as connection_module
 from greenrobin_stocks._request.attempt import build_request
 from greenrobin_stocks._request.errors import RequestRefusedError
 from greenrobin_stocks._request.judge import json_result

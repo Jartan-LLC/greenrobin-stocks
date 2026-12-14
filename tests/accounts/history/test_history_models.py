@@ -36,12 +36,12 @@ from tests.accounts.history.support import (
 )
 from tests.conftest import HttpMock
 from tests.declared_keys import assert_kept_in_raw
+from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
-ABSENT = object()
 ABSENT_FORMS = [
-    pytest.param(ABSENT, id="absent"),
+    pytest.param(REMOVED, id="absent"),
     pytest.param(None, id="null"),
     pytest.param("", id="empty"),
 ]
@@ -58,14 +58,6 @@ def read(client: Client, http: HttpMock, answer: Any) -> PortfolioHistoricalSeri
 def at(answer: dict[str, Any], index: int) -> dict[str, Any]:
     """The answer's point ``index``, counted across segments, to edit in place."""
     return received_points(answer)[index]
-
-
-def edited(record: dict[str, Any], name: str, value: object) -> dict[str, Any]:
-    if value is ABSENT:
-        del record[name]
-    else:
-        record[name] = value
-    return record
 
 
 def points_of(series: PortfolioHistoricalSeries) -> list[PortfolioHistoricalPoint]:
@@ -116,7 +108,7 @@ def test_every_declared_series_field_holds_the_answers_value(client: Client, htt
 @pytest.mark.parametrize("form", ABSENT_FORMS)
 @pytest.mark.parametrize("name", [name for name in SERIES_FIELDS if name != "points"])
 def test_an_absent_series_field_reads_none(client: Client, http: HttpMock, name: str, form: object):
-    series = read(client, http, edited(chart(), name, form))
+    series = read(client, http, edited(chart(), **{name: form}))
 
     assert getattr(series, name) is None
 
@@ -229,7 +221,7 @@ def test_an_extra_key_stays_in_raw(client: Client, http: HttpMock):
 @pytest.mark.parametrize("name", ["timestamp", "x", "y"])
 def test_an_absent_point_value_reads_none(client: Client, http: HttpMock, name: str, form: object):
     answer = chart()
-    edited(at(answer, POINT), name, form)
+    edited(at(answer, POINT), **{name: form})
 
     points = points_of(read(client, http, answer))
 
@@ -244,7 +236,7 @@ def test_an_absent_level_above_the_amounts_reads_every_amount_none(
 ):
     answer = chart()
     point = at(answer, POINT)
-    edited(point if level == "cursor_data" else point["cursor_data"], level, form)
+    edited(point if level == "cursor_data" else point["cursor_data"], **{level: form})
 
     points = points_of(read(client, http, answer))
 
@@ -256,7 +248,7 @@ def test_an_absent_level_above_the_amounts_reads_every_amount_none(
 @pytest.mark.parametrize("name", AMOUNTS)
 def test_an_absent_money_object_reads_none(client: Client, http: HttpMock, name: str, form: object):
     answer = chart()
-    edited(at(answer, POINT)["cursor_data"]["price_chart_data"], name, form)
+    edited(at(answer, POINT)["cursor_data"]["price_chart_data"], **{name: form})
 
     points = points_of(read(client, http, answer))
 
@@ -271,7 +263,7 @@ def test_an_absent_money_object_reads_none(client: Client, http: HttpMock, name:
 @pytest.mark.parametrize("key", ["amount", "currency_code", "currency_id"])
 def test_an_absent_money_value_reads_none(client: Client, http: HttpMock, key: str, form: object):
     answer = chart()
-    edited(at(answer, POINT)["cursor_data"]["price_chart_data"]["dollar_value"], key, form)
+    edited(at(answer, POINT)["cursor_data"]["price_chart_data"]["dollar_value"], **{key: form})
 
     amount = points_of(read(client, http, answer))[POINT].dollar_value
 
@@ -300,7 +292,7 @@ def test_a_level_above_the_amounts_of_another_type_raises_naming_its_path(
 ):
     answer = chart()
     point = at(answer, POINT)
-    edited(point if level == "cursor_data" else point["cursor_data"], level, value)
+    edited(point if level == "cursor_data" else point["cursor_data"], **{level: value})
 
     with pytest.raises(UnreadableFieldError) as raised:
         read(client, http, answer)
@@ -316,7 +308,7 @@ def test_a_money_object_of_another_type_raises_naming_its_field(
     client: Client, http: HttpMock, name: str, value: object
 ):
     answer = chart()
-    edited(at(answer, POINT)["cursor_data"]["price_chart_data"], name, value)
+    edited(at(answer, POINT)["cursor_data"]["price_chart_data"], **{name: value})
 
     with pytest.raises(UnreadableFieldError) as raised:
         read(client, http, answer)

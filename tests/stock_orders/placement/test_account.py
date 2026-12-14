@@ -36,15 +36,13 @@ from tests.stock_orders.placement.support import (
     posted,
     requests,
 )
+from tests.support import LETTERED, LETTERED_LOWER
 
 pytestmark = pytest.mark.unit
 
 ALL_CALLS = pytest.mark.parametrize("call", CALLS, ids=call_ids)
 
 UNLISTED = "900000009"
-# A listed number holding letters, for the letter-case cases.
-LETTERED = "5QR00002"
-LETTERED_LOWER = "5qr00002"
 
 
 def lettered() -> list[dict[str, Any]]:

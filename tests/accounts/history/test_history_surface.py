@@ -19,14 +19,16 @@ from greenrobin_stocks import (
     PortfolioHistoricalSpan,
     PortfolioHistoricalSpanSet,
 )
-from greenrobin_stocks._accounts import AsyncMethods as SlotAsyncMethods
-from greenrobin_stocks._accounts import SyncMethods as SlotSyncMethods
-from greenrobin_stocks._accounts import _history
+from greenrobin_stocks._accounts import (
+    AsyncMethods as SlotAsyncMethods,
+    SyncMethods as SlotSyncMethods,
+    _history,
+)
 from greenrobin_stocks._accounts._history import arguments
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from tests.accounts.reference_support import method_text
-from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import words
+from tests.client.imports_support import imported, within
+from tests.client.reference_page_support import words
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import entries, raised
 

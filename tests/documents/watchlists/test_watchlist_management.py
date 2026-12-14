@@ -36,14 +36,8 @@ from greenrobin_stocks._documents._watchlists.management import MANAGED_LISTS_UR
 from greenrobin_stocks._documents._watchlists.models import WatchlistOwner
 from tests.conftest import API, HttpMock, sent
 from tests.docstring_raises import entries, raised
-from tests.documents.watchlists.support import (
-    LIST_2,
-    LISTS_URL,
-    REMOVED,
-    load,
-    register_lists,
-    watchlist,
-)
+from tests.documents.watchlists.support import LIST_2, LISTS_URL, load, register_lists, watchlist
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 

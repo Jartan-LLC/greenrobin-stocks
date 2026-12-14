@@ -655,6 +655,12 @@ def open_sync(
 ) -> SyncConnection | httpx2.Response:
     """Open a WebSocket for ``Client``: see the module for the answer.
 
+    Its caller takes the connection it returns; nothing records it here. An interrupt or a
+    failure before it returns closes the 101 answer, best effort: one landing after the
+    connection is built, before it is returned, closes the answer but leaves the connection
+    to nothing, and so does one inside the connection's construction once httpx2's session
+    has started.
+
     Raises:
         httpx2.ProtocolError: The 101 answer carries no network stream.
     """
@@ -679,6 +685,9 @@ async def open_async(
     http: httpx2.AsyncClient, request: httpx2.Request, subprotocols: Sequence[str]
 ) -> AsyncConnection | httpx2.Response:
     """Open a WebSocket for ``AsyncClient``: see the module for the answer.
+
+    Its caller takes the connection it returns, and an interrupt or a failure before it
+    returns closes the 101 answer, best effort, as ``open_sync`` does.
 
     Raises:
         httpx2.ProtocolError: The 101 answer carries no network stream.

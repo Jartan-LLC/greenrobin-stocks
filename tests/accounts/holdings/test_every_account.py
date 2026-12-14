@@ -26,7 +26,6 @@ from tests.accounts.holdings.support import (
     answer_quotes,
     assert_no_error_reply,
     by_state,
-    edited,
     marked,
     market_reads,
     portfolio,
@@ -38,6 +37,7 @@ from tests.accounts.holdings.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.support import edited
 
 pytestmark = pytest.mark.unit
 

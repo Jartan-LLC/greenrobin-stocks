@@ -10,7 +10,6 @@ with no product step and the $1 deposit approved on one usable bank link.
 import dataclasses
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
@@ -40,7 +39,7 @@ from tests.integration.final_gate.run import (
 from tests.integration.final_gate.safeguards import (
     Session,
 )
-from tests.integration.final_gate.selection import EVERY_SECTION, selecting
+from tests.integration.final_gate.selection import EVERY_SECTION
 from tests.integration.final_gate.steps import (
     INTERNAL_TRANSFER,
     OPTION_READ_STEPS,
@@ -48,6 +47,14 @@ from tests.integration.final_gate.steps import (
     GateSection,
 )
 from tests.integration.final_gate.transfer_section import DEFAULT_ROW
+from tests.integration.final_gate_crypto_support import (
+    APPROVE,
+    CRYPTO_ONLY,
+    FULL_RUN_APPROVALS,
+    Ran,
+    full_run,
+    start,
+)
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
@@ -67,7 +74,6 @@ from tests.integration.final_gate_offline import (
     FinalGateFactory,
     FinalGateRefusal,
     FinalGateRun,
-    FinalGateScenario,
     FinalGateScenarioFactory,
     cancelled_ids,
     final_gate_order_key,
@@ -85,7 +91,6 @@ pytestmark = pytest.mark.unit
 REFUSED_FIELD = "account_id"
 """The field a planted refusal's reason is under."""
 
-CRYPTO_ONLY = selecting({GateSection.CRYPTO}, "--only")
 """The selection ``--only crypto`` gives."""
 
 API = "https://api.robinhood.com"
@@ -94,7 +99,6 @@ ORDERS_URL = f"{API}/orders/"
 OPTION_ORDERS_URL = f"{API}/options/orders/"
 CRYPTO_ACCOUNTS_URL = f"{NUMMUS}/accounts/"
 GATE = FINAL_GATE_ACCOUNTS[1]
-APPROVE = f"{APPROVAL_WORD}\n"
 NO_ACCOUNT_CHECK = "no crypto account check"
 LIMIT = "crypto limit buy"
 TRIP = "crypto round trip"
@@ -118,42 +122,6 @@ TRIP_MOST = "1.00083196"
 """$1 and one 0.01 quantity step at the planted ask, 0.083196."""
 CRYPTO_FILLED = "12.02"
 """The crypto round trip's filled quantity, as the scenario's re-read reports it."""
-
-
-@dataclass(frozen=True)
-class Ran(FinalGateRun):
-    """One run: its collaborators and exit code, and the scenario it ran."""
-
-    scenario: FinalGateScenario
-
-    def screen_of(self, name: str) -> list[str]:
-        (found,) = [block for block in self.screens if f"step: {name}" in block]
-        return found
-
-
-def start(
-    setup_factory: FinalGateFactory,
-    scenario_factory: FinalGateScenarioFactory,
-    typed: str = APPROVE * 3,
-    *,
-    terminal: bool = True,
-    crypto_only: bool = True,
-    **overrides: Any,
-) -> Ran:
-    """Run a scenario, by default for the crypto section alone, the pair priced."""
-    overrides.setdefault("crypto_quote", FINAL_GATE_CRYPTO_QUOTE)
-    scenario = scenario_factory(**overrides)
-    setup = setup_factory(typed, terminal=terminal, confirm=APPROVAL_WORD)
-    selection = CRYPTO_ONLY if crypto_only else scenario.arguments.selection
-    arguments = dataclasses.replace(scenario.arguments, selection=selection)
-    code = run(
-        arguments,
-        client=setup.client,
-        gate=setup.gate,
-        clock=setup.clock,
-        product_steps=(),
-    )
-    return Ran(setup, code, scenario)
 
 
 def urls(http: HttpMock) -> list[str]:
@@ -676,7 +644,6 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert code == FAILED_EXIT
 
 
-FULL_RUN_APPROVALS = 9 + 4 + 1 + 2 + 2 + 2 + 1 + 3
 """The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
 account check, the deposit's and the withdrawal's refusal checks and their default-account rows,
 the internal transfer's two and the single-leg XSP orders; the spreads skip on the cash
@@ -684,24 +651,6 @@ account."""
 NOT_LEVEL_3 = "skipped, gate account not margin at option_level_3 (cash, option_level_2)"
 XSP_RESTED = "rested (state confirmed), cancel confirmed"
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
-
-
-def full_run(
-    setup_factory: FinalGateFactory,
-    scenario_factory: FinalGateScenarioFactory,
-    **overrides: Any,
-) -> Ran:
-    """A cash account, no crypto account, every order accepted, the deposit's link usable."""
-    return start(
-        setup_factory,
-        scenario_factory,
-        APPROVE * FULL_RUN_APPROVALS,
-        crypto_only=False,
-        accounts=with_transfer_gate(type="cash", effective_option_level="option_level_2"),
-        named_account=FINAL_GATE_GATE_NUMBER,
-        bank_links=[FINAL_GATE_BANK_LINK],
-        **overrides,
-    )
 
 
 def expected_full_run() -> list[str]:

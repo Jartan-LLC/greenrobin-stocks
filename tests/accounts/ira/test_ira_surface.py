@@ -9,7 +9,7 @@ import pytest
 from greenrobin_stocks import Account
 from greenrobin_stocks._models.base import build
 from tests.accounts.ira.support import entries
-from tests.client.test_reference_page import words
+from tests.client.reference_page_support import words
 
 pytestmark = pytest.mark.unit
 

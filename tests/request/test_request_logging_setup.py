@@ -19,7 +19,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import request
 from greenrobin_stocks._request.recordfilter import SENDING, HttpxRecordFilter, send_gated
 from tests.conftest import HttpMock
-from tests.harness import CLIENT_KINDS
+from tests.harness import CLIENT_KINDS, run_routine
 from tests.request.support import (
     API,
     PLANTED_ACCOUNT_PATH,
@@ -105,13 +105,14 @@ import httpx2
 
 def import_copy():
     import greenrobin_stocks
+    from greenrobin_stocks._core import run_sync
     from greenrobin_stocks._request import request
-    return greenrobin_stocks, request
+    return greenrobin_stocks, request, run_sync
 
-def send(package, request, url):
+def send(package, request, run_sync, url):
     http = httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json={})))
     with package.Client(http_client=http) as client:
-        client._run(request(client._state, "GET", url))
+        run_sync(client._state, request(client._state, "GET", url))
     http.close()
 
 def report():
@@ -290,7 +291,10 @@ def test_the_gate_is_clear_after_the_send(client: Client, http: HttpMock, answer
     else:
         http.get(URL, status=400, json={"detail": "refused"})
 
-    assert client._run(gate_after(lambda state: request(state, "GET", URL))(client._state)) is False
+    assert (
+        run_routine(client, gate_after(lambda state: request(state, "GET", URL))(client._state))
+        is False
+    )
     assert len(http.calls) == (2 if answer == "hop" else 1)
 
 

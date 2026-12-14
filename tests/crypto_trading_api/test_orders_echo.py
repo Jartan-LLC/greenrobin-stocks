@@ -34,6 +34,7 @@ from tests.crypto_trading_api.orders_support import (
     keyed,
     serve_pair,
 )
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -283,13 +284,12 @@ OTHER_VALUES: dict[str, Callable[[str], str]] = {
     "stop_price": lambda sent: str(Decimal(sent) + 1),
     "time_in_force": lambda sent: "gtc" if sent == "gfd" else "gfd",
 }
-LEFT_OUT = object()
 
 
 def with_value(answer: dict[str, Any], path: str, value: object) -> tuple[dict[str, Any], Any]:
     """Return a copy of ``answer`` with ``path`` set to ``value``, and the value it held there.
 
-    ``LEFT_OUT`` removes the field instead.
+    ``REMOVED`` removes the field instead.
     """
     changed = copy.deepcopy(answer)
     *parents, key = path.split(".")
@@ -297,7 +297,7 @@ def with_value(answer: dict[str, Any], path: str, value: object) -> tuple[dict[s
     for parent in parents:
         holder = holder[parent]
     held = holder.get(key)
-    if value is LEFT_OUT:
+    if value is REMOVED:
         del holder[key]
     else:
         holder[key] = value
@@ -333,7 +333,7 @@ def test_every_kind_and_amount_form_is_covered():
 def test_a_reply_differing_on_a_field_sent_says_the_order_may_have_been_placed(
     client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch, kind: Kind, path: str
 ):
-    original = with_value(kind.body(), path, LEFT_OUT)[1]
+    original = with_value(kind.body(), path, REMOVED)[1]
     other = OTHER_VALUES[path.rsplit(".", 1)[-1]](original)
     answer, _ = with_value(kind.echo(), path, other)
 
@@ -354,7 +354,7 @@ def test_a_reply_differing_on_a_field_sent_says_the_order_may_have_been_placed(
     assert [call.request.method for call in http.calls] == ["GET", "POST"]
 
 
-@pytest.mark.parametrize("absent", [LEFT_OUT, None, ""], ids=["left-out", "null", "empty"])
+@pytest.mark.parametrize("absent", [REMOVED, None, ""], ids=["left-out", "null", "empty"])
 @pytest.mark.parametrize(("kind", "path"), CASES)
 def test_a_reply_leaving_out_a_field_sent_returns_the_order(  # noqa: PLR0913, PLR0917 -- three parameters
     client: Client,

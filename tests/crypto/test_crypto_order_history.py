@@ -43,7 +43,6 @@ from tests.crypto.support import (
     ORDERS_URL,
     PAIRS_URL,
     REFUSED_IDS,
-    REMOVED,
     SYNTHETIC_FEES,
     UNREADABLE_ORDER_FIELDS,
     assert_not_logged_instead,
@@ -64,6 +63,8 @@ from tests.crypto.support import (
     watch_logs,
 )
 from tests.declared_keys import assert_in_raw_only
+from tests.harness import run_routine
+from tests.support import REMOVED
 
 pytestmark = pytest.mark.unit
 
@@ -586,7 +587,7 @@ def export_reads(state: ClientState) -> Routine[tuple[list[CryptoOrder], list[Cu
 def test_the_orders_and_pairs_reads_compose_in_one_routine(client: Client, http: HttpMock):
     export_history(http)
 
-    orders, pairs = client._run(export_reads(client._state))
+    orders, pairs = run_routine(client, export_reads(client._state))
 
     assert_export_rows(completed_with_pairs(orders, pairs))
     assert sent_requests(http) == [

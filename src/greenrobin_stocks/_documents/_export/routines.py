@@ -27,12 +27,12 @@ from greenrobin_stocks._accounts import (
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import (
     CURRENCY_PAIRS_URL,
+    ORDERS_URL as CRYPTO_ORDERS_URL,
     CryptoOrder,
     CurrencyPair,
     UnknownCryptoPairError,
     read_account_entries,
 )
-from greenrobin_stocks._crypto import ORDERS_URL as CRYPTO_ORDERS_URL
 from greenrobin_stocks._documents._export.files import csv_locator, csv_name, csv_saver
 from greenrobin_stocks._documents._export.rows import (
     CRYPTO_COLUMNS,
@@ -60,8 +60,11 @@ from greenrobin_stocks._option_orders import (
     list_option_order_items,
 )
 from greenrobin_stocks._request import IncompleteResponseError, paginate
-from greenrobin_stocks._stock_orders import ORDERS_URL as STOCK_ORDERS_URL
-from greenrobin_stocks._stock_orders import StockOrder, list_order_items
+from greenrobin_stocks._stock_orders import (
+    ORDERS_URL as STOCK_ORDERS_URL,
+    StockOrder,
+    list_order_items,
+)
 
 # The crypto export takes no account_number, so its opening checks none.
 _NO_ACCOUNTS: Final = object()

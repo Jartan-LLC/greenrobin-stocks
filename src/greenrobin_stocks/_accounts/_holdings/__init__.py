@@ -10,8 +10,10 @@ consumes anything from here; only the classes in ``__all__`` are exported from t
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 
-from greenrobin_stocks._accounts._holdings.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._accounts._holdings.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._accounts._holdings.methods import (
+    AsyncMethods as AsyncMethods,
+    SyncMethods as SyncMethods,
+)
 from greenrobin_stocks._accounts._holdings.models import Holding as Holding
 
 __all__: list[str] = ["Holding"]

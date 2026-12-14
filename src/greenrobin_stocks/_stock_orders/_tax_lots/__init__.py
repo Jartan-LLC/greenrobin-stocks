@@ -11,8 +11,6 @@ package.
 
 from greenrobin_stocks._stock_orders._tax_lots.methods import (
     AsyncMethods as AsyncMethods,
-)
-from greenrobin_stocks._stock_orders._tax_lots.methods import (
     SyncMethods as SyncMethods,
 )
 

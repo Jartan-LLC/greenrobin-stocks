@@ -24,36 +24,18 @@ from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
     FAKE_PRIVATE_KEY,
     FAKE_VERIFY_KEY,
+    PAGE_2,
+    PAIRS,
     assert_signed,
+    page,
+    pair,
 )
 from tests.harness import HarnessRun
 
 pytestmark = pytest.mark.unit
 
-PAIRS = OFFICIAL_HOST + TRADING_PAIRS_PATH
-PAGE_2 = f"{PAIRS}?cursor=synthetic-c2"
 PAGE_3 = f"{PAIRS}?cursor=synthetic-c3"
 NO_QUERY: dict[str, str] = {}
-
-
-def pair(name: str, /, **fields: Any) -> dict[str, Any]:
-    """A synthetic v1 pair: decimal strings with trailing zeros kept."""
-    asset, _, quote = name.partition("-")
-    return {
-        "symbol": name,
-        "asset_code": asset,
-        "quote_code": quote,
-        "quote_increment": "0.010000",
-        "asset_increment": "0.000000010",
-        "min_order_size": "0.000001000",
-        "max_order_size": "20.0000000000",
-        "status": "tradable",
-        **fields,
-    }
-
-
-def page(results: list[Any], next_link: str | None = None) -> dict[str, Any]:
-    return {"next": next_link, "previous": None, "results": results}
 
 
 def keyed(client: Client) -> Client:

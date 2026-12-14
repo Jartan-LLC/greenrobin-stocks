@@ -15,6 +15,7 @@ from typing import Any
 from tests.accounts.selection import support as selection
 from tests.conftest import API, HttpMock
 from tests.shared_fixtures import read_fixture
+from tests.support import REMOVED, edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -27,9 +28,6 @@ CRYPTO_ACCOUNTS_URL = "https://nummus.robinhood.com/accounts/"
 
 # A synthetic account number, planted for the account filter and the leak check.
 ACCOUNT = "987650001"
-# A synthetic account number holding letters, for the letter-case comparison.
-ACCOUNT_LETTERS = "5QR90001"
-
 # The account listing's request, as ``requested`` writes it.
 LISTING = f"GET {selection.ACCOUNTS}?default_to_all_accounts=true&include_multiple_individual=true"
 
@@ -55,22 +53,10 @@ OPTION_HEADER = [
     "account_number",
 ]
 
-# A field set to REMOVED is left out of the payload.
-REMOVED: Any = object()
-
 
 def load(name: str, number: int = 1) -> Any:
     """The committed fixture ``<name>/<number>.json``, parsed anew on each call."""
     return read_fixture(FIXTURES / name / f"{number:03d}.json")
-
-
-def _apply(item: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
-    for key, value in overrides.items():
-        if value is REMOVED:
-            item.pop(key, None)
-        else:
-            item[key] = value
-    return item
 
 
 # The account every committed order names, read from the fixtures: the listing's default here.
@@ -134,7 +120,7 @@ def execution(**overrides: Any) -> dict[str, Any]:
     item: dict[str, Any] = copy.deepcopy(
         load("get_all_stock_orders")["results"][0]["executions"][0]
     )
-    return _apply(item, overrides)
+    return edited(item, **overrides)
 
 
 def stock_order(
@@ -164,8 +150,8 @@ def stock_order(
     item["instrument_id"] = instrument_id(on_instrument)
     item["instrument"] = instrument_url(instrument_id(on_instrument))
     item["executions"] = [execution()] if executions is None else executions
-    return _apply(
-        item, {"executions": executions, **overrides} if executions is REMOVED else overrides
+    return edited(
+        item, **({"executions": executions, **overrides} if executions is REMOVED else overrides)
     )
 
 
@@ -175,7 +161,7 @@ def instrument_record(identifier: str, symbol: str | None, **overrides: Any) -> 
     item["id"] = identifier
     item["url"] = instrument_url(identifier)
     item["symbol"] = symbol
-    return _apply(item, overrides)
+    return edited(item, **overrides)
 
 
 def register_instruments(http: HttpMock, ids: list[str], *pages: list[Any]) -> None:
@@ -202,7 +188,7 @@ def committed_stock_orders() -> list[dict[str, Any]]:
 def option_leg(**overrides: Any) -> dict[str, Any]:
     """The committed option order's leg, with any field overridden or ``REMOVED``."""
     item: dict[str, Any] = copy.deepcopy(load("get_all_option_orders")["results"][0]["legs"][0])
-    return _apply(item, overrides)
+    return edited(item, **overrides)
 
 
 def option_order(
@@ -218,7 +204,7 @@ def option_order(
     item["chain_symbol"] = f"SYN{number}"
     item["state"] = state
     item["legs"] = [option_leg()] if legs is None else legs
-    return _apply(item, overrides)
+    return edited(item, **overrides)
 
 
 # Crypto orders and pairs
@@ -251,7 +237,7 @@ def crypto_order(
         "fees": [],
         "last_transaction_at": f"2026-02-03T04:06:{number:02d}Z",
     }
-    return _apply(item, overrides)
+    return edited(item, **overrides)
 
 
 def currency_pair(
@@ -272,7 +258,7 @@ def currency_pair(
             item[key].pop("code")
         else:
             item[key]["code"] = code
-    return _apply(item, overrides)
+    return edited(item, **overrides)
 
 
 def btc_pair() -> dict[str, Any]:

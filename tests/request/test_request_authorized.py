@@ -15,7 +15,7 @@ from greenrobin_stocks._request import JSONValue, request
 from greenrobin_stocks._request.attempt import build_request
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
-from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun, run_routine
 from tests.request.support import (
     JSON_PAYLOAD,
     PLANTED_AUTHORIZATION,
@@ -53,8 +53,8 @@ def test_authorized_false_sends_no_authorization_and_leaves_the_clients_own(
     http.add(method, URL, json={"ok": True})
     http.get(URL, json={"ok": True})
 
-    client._run(send_unauthorized(client._state, method))
-    client._run(request(client._state, "GET", URL, hooked=False))
+    run_routine(client, send_unauthorized(client._state, method))
+    run_routine(client, request(client._state, "GET", URL, hooked=False))
 
     stripped, later = (call.request for call in http.calls)
     assert "Authorization" not in stripped.headers
@@ -90,7 +90,7 @@ def test_a_request_with_authorized_false_keeps_the_cookie(
     harness_run.client._state.http.cookies.set(name, value, domain="api.robinhood.com")
     http.get(URL, json={"ok": True})
 
-    client._run(send_unauthorized(client._state, "GET"))
+    run_routine(client, send_unauthorized(client._state, "GET"))
 
     assert http.calls[0].request.headers["Cookie"] == f"{name}={value}"
 
@@ -101,7 +101,7 @@ def test_the_retry_of_a_get_answered_429_goes_without_authorization_too(
     http.get(URL, status=429, headers={"Retry-After": "1"})
     http.get(URL, json={"ok": True})
 
-    assert client._run(send_unauthorized(client._state, "GET")) == {"ok": True}
+    assert run_routine(client, send_unauthorized(client._state, "GET")) == {"ok": True}
 
     assert harness_run.clock.waits == [1.0]
     assert len(http.calls) == 2

@@ -6,6 +6,8 @@ Every id and value is made up. Each builder names the read whose answer shape it
 
 from typing import Any
 
+from tests.support import edited
+
 API = "https://api.robinhood.com"
 CONTRACT_BY_SYMBOL_URL = f"{API}/arsenal/v1/futures/contracts/symbol/ESZ26/"
 CONTRACTS_URL = f"{API}/arsenal/v1/futures/contracts"
@@ -17,17 +19,6 @@ SECOND_ID = "f0f0f0f0-0000-4000-8000-000000000002"
 THIRD_ID = "f0f0f0f0-0000-4000-8000-000000000003"
 PRODUCT_ID = "f0f0f0f0-0000-4000-8000-0000000000aa"
 
-REMOVED: Any = object()
-
-
-def _apply(payload: dict[str, Any], fields: dict[str, Any]) -> dict[str, Any]:
-    for key, value in fields.items():
-        if value is REMOVED:
-            payload.pop(key, None)
-        else:
-            payload[key] = value
-    return payload
-
 
 def contract_by_id_url(contract_id: str) -> str:
     return f"{CONTRACTS_URL}/{contract_id}"
@@ -35,7 +26,7 @@ def contract_by_id_url(contract_id: str) -> str:
 
 def contract(**fields: Any) -> dict[str, Any]:
     """A contract, in the contract lookup's camelCase response keys."""
-    return _apply(
+    return edited(
         {
             "id": CONTRACT_ID,
             "productId": PRODUCT_ID,
@@ -53,7 +44,7 @@ def contract(**fields: Any) -> dict[str, Any]:
             "settlementStartTime": "08:30",
             "syntheticExtra": "kept in raw",
         },
-        fields,
+        **fields,
     )
 
 
@@ -69,7 +60,7 @@ def contracts_page(*contracts: dict[str, Any], next_link: str | None = None) -> 
 
 def quote(contract_id: str = CONTRACT_ID, **fields: Any) -> dict[str, Any]:
     """A quote, in the quote read's snake_case response keys."""
-    return _apply(
+    return edited(
         {
             "instrument_id": contract_id,
             "symbol": "/ESZ26:XCME",
@@ -86,7 +77,7 @@ def quote(contract_id: str = CONTRACT_ID, **fields: Any) -> dict[str, Any]:
             "ask_venue_timestamp": "2026-11-18T15:04:05.101Z",
             "last_trade_venue_timestamp": "2026-11-18T15:04:04.900Z",
         },
-        fields,
+        **fields,
     )
 
 
@@ -125,7 +116,7 @@ def pnl_url(account_id: str = ACCOUNT_ID) -> str:
 
 def account(account_type: str = "FUTURES", **fields: Any) -> dict[str, Any]:
     """An entry of the accounts list's ``results``."""
-    return _apply(
+    return edited(
         {
             "id": ACCOUNT_ID,
             "accountType": account_type,
@@ -133,7 +124,7 @@ def account(account_type: str = "FUTURES", **fields: Any) -> dict[str, Any]:
             "rhfAccountNumber": FUTURES_NUMBER,
             "syntheticExtra": "kept in raw",
         },
-        fields,
+        **fields,
     )
 
 
@@ -144,7 +135,7 @@ def page(*results: dict[str, Any], next_value: str | None = None) -> dict[str, A
 
 def position(**fields: Any) -> dict[str, Any]:
     """A positions record: no field is shown, so these keys are made up and stay raw."""
-    return _apply({"contractId": CONTRACT_ID, "syntheticQuantity": "-2"}, fields)
+    return edited({"contractId": CONTRACT_ID, "syntheticQuantity": "-2"}, **fields)
 
 
 def amount(value: str, currency: str = "USD") -> dict[str, Any]:
@@ -154,7 +145,7 @@ def amount(value: str, currency: str = "USD") -> dict[str, Any]:
 
 def order(order_id: str = ORDER_ID, **fields: Any) -> dict[str, Any]:
     """An order, in the orders read's camelCase response keys."""
-    return _apply(
+    return edited(
         {
             "orderId": order_id,
             "orderState": "FILLED",
@@ -183,10 +174,10 @@ def order(order_id: str = ORDER_ID, **fields: Any) -> dict[str, Any]:
             "updatedAt": "2026-11-18T14:30:01.250Z",
             "syntheticExtra": "kept in raw",
         },
-        fields,
+        **fields,
     )
 
 
 def pnl(**fields: Any) -> dict[str, Any]:
     """A P&L answer: its response isn't shown, so these keys are made up and stay raw."""
-    return _apply({"syntheticTotal": "-12.50"}, fields)
+    return edited({"syntheticTotal": "-12.50"}, **fields)

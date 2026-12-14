@@ -28,7 +28,7 @@ from greenrobin_stocks._core import (
     SyncCore,
 )
 from tests.banking.activity.support import READ_NAMES, READS, call
-from tests.client.test_core_imports import imported, within
+from tests.client.imports_support import imported, within
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import raised

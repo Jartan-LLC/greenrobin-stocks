@@ -26,9 +26,10 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from tests.client.test_reference_page import words
+from tests.client.reference_page_support import words
 from tests.docstring_raises import entries, raised
 from tests.option_orders.placement.support import (
+    AFTER_THE_POST,
     CONTRACT_METHODS,
     ID_METHODS,
     MARKET_METHODS,
@@ -49,11 +50,6 @@ MAY_HAVE_BEEN_PLACED = [
     "the order was placed with; an order that filled is no longer open, so the open orders "
     "alone won't show it.",
 ]
-# The UnexpectedResponseError entry's may-have-been-placed warning, for a reply to the POST.
-AFTER_THE_POST = (
-    "After the POST, a reply that can't be read as an order, or holds no order id, raises it "
-    "too, and the order may have been placed: see ``RequestFailedError``."
-)
 # The day-order expiry warnings, in their paragraphs.
 LIMIT_EXPIRY = [
     'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '

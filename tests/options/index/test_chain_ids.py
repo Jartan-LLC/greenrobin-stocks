@@ -1,6 +1,6 @@
 """The chain-ids operation: an index symbol to its record's ``tradable_chain_ids``.
 
-Each case runs ``index_chain_ids`` through the harness client's ``_run``, so on both
+Each case runs ``index_chain_ids`` through the harness's ``run_routine``, so on both
 drivers, and asserts the one request it sends.
 """
 
@@ -18,6 +18,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._options import index_chain_ids
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.options.index.payloads import (
     CHAIN_A,
     CHAIN_B,
@@ -32,7 +33,7 @@ pytestmark = pytest.mark.unit
 
 
 def chain_ids(client: Client, symbol: object) -> list[str]:
-    return client._run(index_chain_ids(client._state, symbol))  # type: ignore[arg-type]
+    return run_routine(client, index_chain_ids(client._state, symbol))  # type: ignore[arg-type]
 
 
 def answer(http: HttpMock, json: Any = None, **reply: Any) -> None:

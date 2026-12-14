@@ -17,15 +17,24 @@ import asyncio
 import logging
 import threading
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any, TypeVar
 
 import httpx2
+import pytest
 
-from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._core import OMITTED, ClientState, Routine
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    ConnectionFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+)
+from greenrobin_stocks._core import OMITTED, ClientState, Routine, run_async, run_sync
 from greenrobin_stocks._request import JSONValue, paginate, read_document, request
 from tests.conftest import HttpMock
-from tests.harness import SYNTHETIC_AUTHORIZATION
+from tests.harness import SYNTHETIC_AUTHORIZATION, run_routine
 
 _T = TypeVar("_T")
 
@@ -86,7 +95,7 @@ def run(build: str, client: Client, kind: str, make: Make[_T]) -> _T:
         The routine's result.
     """
     if build == HARNESS:
-        return client._run(make(client._state))
+        return run_routine(client, make(client._state))
     return run_built(kind, make, own=build == OWN)
 
 
@@ -138,17 +147,17 @@ def _run_sync(
     if own:
         with Client(timeout=client_timeout) as client:
             client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
-            return client._run(make(client._state))
+            return run_sync(client._state, make(client._state))
     if http_client is not None:
         with Client(http_client=http_client, timeout=client_timeout) as client:
             client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
-            return client._run(make(client._state))
+            return run_sync(client._state, make(client._state))
     with (
         httpx2.Client(params=params) as http,
         Client(http_client=http, timeout=client_timeout) as client,
     ):
         client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
-        return client._run(make(client._state))
+        return run_sync(client._state, make(client._state))
 
 
 async def _run_async(
@@ -162,17 +171,17 @@ async def _run_async(
     if own:
         async with AsyncClient(timeout=client_timeout) as client:
             client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
-            return await client._run(make(client._state))
+            return await run_async(client._state, make(client._state))
     if http_client is not None:
         async with AsyncClient(http_client=http_client, timeout=client_timeout) as client:
             client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
-            return await client._run(make(client._state))
+            return await run_async(client._state, make(client._state))
     async with (
         httpx2.AsyncClient(params=params) as http,
         AsyncClient(http_client=http, timeout=client_timeout) as client,
     ):
         client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
-        return await client._run(make(client._state))
+        return await run_async(client._state, make(client._state))
 
 
 def caller_http(kind: str, **settings: Any) -> httpx2.Client | httpx2.AsyncClient:
@@ -379,3 +388,31 @@ def logging_state() -> tuple[object, ...]:
         logging.root.manager.disable,
         {name: (logger.level, list(logger.handlers)) for name, logger in loggers.items()},
     )
+
+
+ROOT = Path(__file__).parents[2]
+DOCS = ROOT / "docs"
+PAGE = DOCS / "logging.md"
+
+
+def page_text() -> str:
+    return PAGE.read_text(encoding="utf-8")
+
+
+def section(text: str, title: str) -> str:
+    """The body of the ``##`` section ``title``, up to the next ``##`` heading."""
+    start = text.index(f"\n## {title}\n")
+    end = text.find("\n## ", start + 1)
+    return text[start : end if end != -1 else len(text)]
+
+
+# Too deep for json.loads, which raises RecursionError rather than a ValueError on it.
+TOO_DEEP = "[" * 100_000
+
+
+FAILURES = [
+    pytest.param({"status": 500, "json": REFUSAL}, RequestRefusedError, id="refused"),
+    pytest.param({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError, id="timeout"),
+    pytest.param({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="connect"),
+    pytest.param({"body": "<html>synthetic</html>"}, UnexpectedResponseError, id="not-json"),
+]

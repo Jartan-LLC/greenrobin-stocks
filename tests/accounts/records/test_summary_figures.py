@@ -25,11 +25,11 @@ from tests.accounts.records.support import (
     answer_pages,
     default_last,
     dividends,
-    edited,
     portfolio,
     two_account_dividends,
 )
 from tests.conftest import HttpMock
+from tests.support import edited
 
 pytestmark = pytest.mark.unit
 

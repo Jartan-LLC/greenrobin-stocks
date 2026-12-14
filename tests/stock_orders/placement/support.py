@@ -22,6 +22,12 @@ from greenrobin_stocks import Client
 from greenrobin_stocks._accounts._selection.operations import ACCOUNTS_URL, LISTING_PARAMS
 from greenrobin_stocks._market_data._lookups.urls import INSTRUMENTS, QUOTES
 from greenrobin_stocks._stock_orders._history import ORDERS_URL
+from greenrobin_stocks._stock_orders._placement import (
+    generic_methods,
+    market_methods,
+    priced_methods,
+    trailing_methods,
+)
 from tests.conftest import HttpMock, sent
 from tests.harness import FakeClock
 from tests.shared_fixtures import read_fixture
@@ -238,3 +244,31 @@ def arguments(name: str, **overrides: object) -> dict[str, Any]:
 def taking(argument: str) -> list[str]:
     """The methods with a parameter named ``argument``, in ``METHODS`` order."""
     return [name for name in METHODS if argument in parameters(name)]
+
+
+# Each order-kind module and its methods, in the order _placement's mixins derive from them.
+GROUPS = {
+    market_methods: {
+        "order_buy_market",
+        "order_buy_fractional_by_quantity",
+        "order_buy_fractional_by_price",
+        "order_sell_market",
+        "order_sell_fractional_by_quantity",
+        "order_sell_fractional_by_price",
+    },
+    priced_methods: {
+        "order_buy_limit",
+        "order_buy_stop_loss",
+        "order_buy_stop_limit",
+        "order_sell_limit",
+        "order_sell_stop_loss",
+        "order_sell_stop_limit",
+    },
+    trailing_methods: {
+        "order_buy_trailing_stop",
+        "order_sell_trailing_stop",
+        "order_trailing_stop",
+    },
+    generic_methods: {"order"},
+}
+KIND_MODULES = tuple(GROUPS)

@@ -27,12 +27,15 @@ class ClientStateOn(Generic[_Http_co]):
     state.
 
     It also records the stream connections the client opened and hasn't closed, in the
-    order they opened: ``add_stream``, ``remove_stream`` and ``open_streams``, each one step
-    under the lock. For the client's close it counts the upgrades in flight, from just
-    before one is sent until its connection is added or the attempt ends without one
-    (``begin_upgrade``, ``end_upgrade``), and holds a closing mark (``mark_closing``,
-    ``clear_closing``) under which no upgrade begins, so ``wait_no_upgrades`` and
-    ``await_no_upgrades`` end once every upgrade begun before the mark has.
+    order they opened: ``add_stream`` (or ``keep_stream``), ``remove_stream`` and
+    ``open_streams``, each one step under the lock. For the client's close it records the
+    upgrade attempts in flight, from just before one is sent until its connection is added
+    or the attempt ends without one (``begin_upgrade``, ``end_upgrade``), and holds a
+    closing mark (``mark_closing``, ``clear_closing``) under which no upgrade begins, so
+    ``wait_no_upgrades`` and ``await_no_upgrades`` end once every upgrade begun before the
+    mark has. Each attempt is an object its opening makes, and ending one already ended
+    changes nothing, so the opening can end its attempt in a ``finally`` whatever an
+    interrupt cut short.
     """
 
     def __init__(self, http: _Http_co, *, owns_http: bool) -> None:
@@ -46,7 +49,7 @@ class ClientStateOn(Generic[_Http_co]):
         self._slots: dict[type, object] = {}
         # A dict keeps insertion order, as a set doesn't.
         self._streams: dict[Connection, None] = {}
-        self._upgrades = 0
+        self._upgrades: set[object] = set()
         # A count, not a flag: two closes at once keep upgrades refused until both end.
         self._closing = 0
         self._no_upgrades = threading.Condition(self._lock)
@@ -96,11 +99,20 @@ class ClientStateOn(Generic[_Http_co]):
         with self._lock:
             self._headers.pop(name, None)
 
-    def add_stream(self, connection: Connection) -> None:
-        """Record ``connection``, an upgrade's, as an open stream connection; its upgrade ends."""
+    def add_stream(self, connection: Connection, attempt: object) -> None:
+        """Record ``connection`` as an open stream connection and end ``attempt``, which opened it."""
         with self._lock:
             self._streams[connection] = None
-            self._end_upgrade()
+            self._end_upgrade(attempt)
+
+    def keep_stream(self, connection: Connection) -> None:
+        """Record ``connection`` as an open stream connection, ending no attempt.
+
+        A driver records this way a connection its run's open effect returned when the run
+        ends early, before the routine may have taken it, so the client's close ends it.
+        """
+        with self._lock:
+            self._streams[connection] = None
 
     def remove_stream(self, connection: Connection) -> None:
         """Forget ``connection`` once it is closed; one not recorded is no change."""
@@ -112,22 +124,23 @@ class ClientStateOn(Generic[_Http_co]):
         with self._lock:
             return tuple(self._streams)
 
-    def begin_upgrade(self) -> bool:
-        """Count an upgrade about to be sent; ``False``, counting nothing, while the client closes."""
+    def begin_upgrade(self, attempt: object) -> bool:
+        """Record ``attempt``, an upgrade about to be sent; ``False``, recording nothing, while closing."""
         with self._lock:
             if self._closing:
                 return False
-            self._upgrades += 1
+            self._upgrades.add(attempt)
             return True
 
-    def end_upgrade(self) -> None:
-        """End an upgrade that added no connection: it answered otherwise, or failed."""
+    def end_upgrade(self, attempt: object) -> None:
+        """End ``attempt``; one already ended, or never begun, changes nothing."""
         with self._lock:
-            self._end_upgrade()
+            self._end_upgrade(attempt)
 
-    def _end_upgrade(self) -> None:
-        # Called under the lock.
-        self._upgrades -= 1
+    def _end_upgrade(self, attempt: object) -> None:
+        # Called under the lock. The waiters are woken on every end that leaves none in
+        # flight, not only the first: an interrupt may have cut the first end's wake short.
+        self._upgrades.discard(attempt)
         if self._upgrades:
             return
         self._no_upgrades.notify_all()

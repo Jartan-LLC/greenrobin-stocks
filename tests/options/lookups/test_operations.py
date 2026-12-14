@@ -1,6 +1,6 @@
 """The option operations other areas call, and the read by id behind them, run on both drivers.
 
-Each operation runs through the harness client's ``_run``, so on the ``AsyncClient`` run
+Each operation runs through the harness's ``run_routine``, so on the ``AsyncClient`` run
 the awaiting driver runs it. None carries the login guard, so each runs on a client not
 logged in.
 """
@@ -35,6 +35,7 @@ from greenrobin_stocks._options import (
 )
 from greenrobin_stocks._options._lookups import option_for_id
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.options.lookups.fixtures import (
     CHAIN_ID,
     CHAIN_REQUEST,
@@ -76,7 +77,7 @@ Operation = Callable[[ClientState], Routine[Any]]
 
 
 def run(client: Client, operation: Callable[..., Routine[Any]], *args: Any, **kwargs: Any) -> Any:
-    return client._run(operation(client._state, *args, **kwargs))
+    return run_routine(client, operation(client._state, *args, **kwargs))
 
 
 # Results and request counts

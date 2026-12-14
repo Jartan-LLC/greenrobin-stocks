@@ -34,12 +34,9 @@ from tests.accounts.selection.support import (
     sent,
 )
 from tests.conftest import HttpMock
+from tests.support import LETTERED, LETTERED_LOWER
 
 pytestmark = pytest.mark.unit
-
-# A listed number holding letters, and the same number in lower case.
-LETTERED = "5QR00002"
-LETTERED_LOWER = "5qr00002"
 
 PORTFOLIO_NUMBER_FIELDS = (
     "market_value",

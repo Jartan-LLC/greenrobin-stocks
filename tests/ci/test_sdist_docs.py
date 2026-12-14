@@ -23,6 +23,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from child_env import parent_only
 from workflow_text import MissingSectionError, find_line
 
 pytestmark = pytest.mark.unit
@@ -36,9 +37,6 @@ _BULLET = re.compile(r"^- `(docs/[^`]+)`$")
 _GLOB = re.compile(r"[*?[]")
 _SUMMARY = re.compile(r"^(?:FAILED|ERROR) (\S+)", re.MULTILINE)
 _MISSING_DOCS = re.compile(r"No such file or directory: '[^']*?[/\\]docs[/\\]+([^']+)'")
-# The parent run's settings: a child run under them would write coverage data into the
-# checkout and count toward the floor, or take options meant for the parent.
-_PARENT_ONLY = ("COV_CORE_", "COVERAGE_", "PYTEST_ADDOPTS")
 
 
 def sdist_table(pyproject_text: str) -> tuple[list[str], list[str]]:
@@ -145,7 +143,7 @@ def suite_problems(root: Path, modules: list[str]) -> list[str]:
     run = subprocess.run(  # noqa: S603 -- this interpreter's pytest on the copy's modules
         [sys.executable, "-m", "pytest", "-q", "-rfE", "-p", "no:cacheprovider", *modules],
         cwd=root,
-        env={k: v for k, v in os.environ.items() if not k.startswith(_PARENT_ONLY)},
+        env={k: v for k, v in os.environ.items() if not parent_only(k)},
         capture_output=True,
         text=True,
         encoding="utf-8",

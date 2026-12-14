@@ -15,7 +15,7 @@ import pytest
 from greenrobin_stocks import Client, QuotedOption, UnknownSymbol
 from tests.conftest import HttpMock
 from tests.options.quotes.fixtures import OPTION_ID
-from tests.options.quotes.test_profitability import answer_committed, committed_entry, ids_of
+from tests.options.quotes.profitability_support import answer_committed, committed_entry, ids_of
 
 pytestmark = pytest.mark.unit
 

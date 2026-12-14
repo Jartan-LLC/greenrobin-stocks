@@ -11,6 +11,7 @@ from typing import Any
 
 from tests.conftest import API, HttpMock
 from tests.shared_fixtures import read_fixture
+from tests.support import edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -25,22 +26,10 @@ ITEM_1 = "17e30000-0000-4000-8000-000000000001"
 ITEM_2 = "17e30000-0000-4000-8000-000000000002"
 ITEM_3 = "17e30000-0000-4000-8000-000000000003"
 
-# A field set to REMOVED is left out of the payload.
-REMOVED: Any = object()
-
 
 def load(name: str, n: int = 1) -> Any:
     """A committed reply, freshly parsed, so a test's edits never reach another test."""
     return read_fixture(FIXTURES / name / f"{n:03d}.json")
-
-
-def _with(entry: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
-    for key, value in overrides.items():
-        if value is REMOVED:
-            entry.pop(key, None)
-        else:
-            entry[key] = value
-    return entry
 
 
 def watchlist(list_id: str = LIST_1, name: str = "Tech", **overrides: Any) -> dict[str, Any]:
@@ -54,7 +43,7 @@ def watchlist(list_id: str = LIST_1, name: str = "Tech", **overrides: Any) -> di
     entry: dict[str, Any] = copy.deepcopy(load("get_all_watchlists")["results"][0])
     entry["id"] = list_id
     entry["display_name"] = name
-    return _with(entry, overrides)
+    return edited(entry, **overrides)
 
 
 def option_watchlist(
@@ -73,7 +62,7 @@ def item(item_id: str = ITEM_1, list_id: str = LIST_1, **overrides: Any) -> dict
     entry: dict[str, Any] = copy.deepcopy(load("get_watchlist_by_name", 2)["results"][0])
     entry["id"] = item_id
     entry["list_id"] = list_id
-    return _with(entry, overrides)
+    return edited(entry, **overrides)
 
 
 def option_price(amount: str) -> dict[str, Any]:
@@ -108,7 +97,7 @@ def option_item(item_id: str = ITEM_1, list_id: str = LIST_1, **overrides: Any) 
         "open_price_direction": "synthetic",
         "open_price_without_tvm": option_price("0.40"),
     }
-    return _with(entry, overrides)
+    return edited(entry, **overrides)
 
 
 def page(results: list[dict[str, Any]], next_link: str | None = None) -> dict[str, Any]:

@@ -43,6 +43,7 @@ from tests.banking.transfers.support import assert_no_banking_record
 from tests.conftest import Call, HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
+from tests.support import LETTERED_QR1
 
 pytestmark = pytest.mark.unit
 
@@ -158,24 +159,20 @@ def test_the_amount_is_sent_with_exactly_two_places(
     assert {body_of(call)["amount"] for call in posts(http)} == {sent}
 
 
-# A lettered source account, so the source side has a spelling to resolve too.
-LETTERED_FROM = "5QR00001"
-
-
 @pytest.mark.parametrize("side", ["source", "sink"])
 def test_a_number_given_in_another_letter_case_is_matched_in_the_listings_spelling(
     client: Client, http: HttpMock, side: str
 ):
     register(
         http,
-        accounts=listing(listed(LETTERED_FROM), listed(TO_NUMBER)),
+        accounts=listing(listed(LETTERED_QR1), listed(TO_NUMBER)),
         transfer_accounts=offered_page(
-            offered(LETTERED_FROM, FROM_ACCOUNT_ID), offered(TO_NUMBER, TO_ACCOUNT_ID)
+            offered(LETTERED_QR1, FROM_ACCOUNT_ID), offered(TO_NUMBER, TO_ACCOUNT_ID)
         ),
     )
     given = {
-        "source": (LETTERED_FROM.lower(), TO_NUMBER),
-        "sink": (LETTERED_FROM, TO_NUMBER.lower()),
+        "source": (LETTERED_QR1.lower(), TO_NUMBER),
+        "sink": (LETTERED_QR1, TO_NUMBER.lower()),
     }
 
     result = transfer(client, "1", *given[side])

@@ -9,17 +9,16 @@ import pytest
 from greenrobin_stocks import Account, Client
 from greenrobin_stocks._models.base import declared_fields
 from tests.accounts.ira.support import (
-    ABSENT,
     LISTING_REQUEST,
     NUMBERS,
     TRADITIONAL,
     answer_listing,
-    edited,
     entries,
     marked,
     sent,
 )
 from tests.conftest import HttpMock
+from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -43,7 +42,7 @@ def test_the_individual_account_is_no_ira_and_both_iras_are(client: Client, http
 # No type
 
 
-@pytest.mark.parametrize("value", [ABSENT, None, ""], ids=["absent", "null", "empty"])
+@pytest.mark.parametrize("value", [REMOVED, None, ""], ids=["absent", "null", "empty"])
 def test_an_account_with_no_type_reads_none(client: Client, http: HttpMock, value: object):
     individual, roth, traditional = entries()
     answer_listing(http, [individual, edited(roth, brokerage_account_type=value), traditional])

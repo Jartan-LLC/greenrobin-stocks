@@ -16,6 +16,7 @@ from typing import Any
 
 from tests.conftest import HttpMock
 from tests.shared_fixtures import read_fixture
+from tests.support import edited
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -31,9 +32,6 @@ DEFAULT, SECOND, THIRD = NUMBERS = ("900000001", "900000002", "900000003")
 # A fourth account, for the mixed listing.
 FOURTH = "900000004"
 URLS = tuple(f"{ACCOUNTS}{number}/" for number in NUMBERS)
-
-# Marks a key to remove, for an absent field.
-ABSENT = object()
 
 
 def listing() -> dict[str, Any]:
@@ -54,16 +52,6 @@ def portfolio() -> dict[str, Any]:
 def page(*items: dict[str, Any], link: str | None = None) -> dict[str, Any]:
     """A page of ``items`` in the captured listing's shape."""
     return {"next": link, "previous": None, "results": list(items)}
-
-
-def edited(entry: dict[str, Any], **fields: object) -> dict[str, Any]:
-    """``entry`` with ``fields`` set, or removed where the value is ``ABSENT``."""
-    for name, value in fields.items():
-        if value is ABSENT:
-            entry.pop(name, None)
-        else:
-            entry[name] = value
-    return entry
 
 
 def marked(*markers: object) -> list[dict[str, Any]]:
@@ -133,3 +121,38 @@ PAGE_2_REQUEST = ("GET", ACCOUNTS, {"cursor": "page2"})
 
 def portfolio_request(number: str) -> tuple[str, str, dict[str, str]]:
     return ("GET", f"{PORTFOLIOS}{number}/", {})
+
+
+# The margin record's other keys, in .raw: those set on its one record, which no model in
+# the module declares with the same name and kind, and those only ever null.
+MARGIN_RAW_ONLY: dict[str, object] = {
+    "day_trade_buying_power": "0.00",
+    "day_trade_buying_power_held_for_orders": "0.00",
+    "day_trade_ratio": "0.25",
+    "day_trades_protection": True,
+    "gold_equity_requirement": "0.00",
+    "intraday_leverage_enabled": False,
+    "leverage_enabled": True,
+    "margin_limit": "0.00",
+    "overnight_buying_power": "10.00",
+    "overnight_buying_power_held_for_orders": "0.00",
+    "overnight_ratio": "0.50",
+    "pending_debit_card_debits": "0.00",
+    "short_cash": "0.00",
+    "short_cash_held": "0.00",
+    "short_unsettled_credit": "0.00",
+    "short_unsettled_debit": "0.00",
+    "start_of_day_dtbp": "0.00",
+    "start_of_day_overnight_buying_power": "10.00",
+    "unallocated_margin_cash": "0.00",
+    "margin_withdrawal_limit": None,
+    "marked_pattern_day_trader_date": None,
+    "pattern_day_trader_expiry_date": None,
+}
+
+
+MARGIN_NULL_ONLY = (
+    "margin_withdrawal_limit",
+    "marked_pattern_day_trader_date",
+    "pattern_day_trader_expiry_date",
+)

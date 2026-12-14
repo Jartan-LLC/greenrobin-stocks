@@ -17,7 +17,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._request import request
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import HarnessRun, run_routine
 from tests.request.support import JSON_PAYLOAD, REFUSAL, URL
 
 pytestmark = pytest.mark.unit
@@ -37,7 +37,7 @@ SENT_ONCE: tuple[Method, ...] = ("POST", "PATCH", "DELETE")
 
 def send(client: Client, method: Method) -> None:
     body = JSON_PAYLOAD if method in {"POST", "PATCH"} else None
-    client._run(request(client._state, method, URL, json=body))
+    run_routine(client, request(client._state, method, URL, json=body))
 
 
 # A timeout or transport error raises its kind after one request

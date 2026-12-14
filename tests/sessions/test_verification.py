@@ -26,7 +26,7 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import ClientState, Routine, run_async
 from greenrobin_stocks._sessions import verification, wire
 from greenrobin_stocks._sessions.errors import VerificationTimeoutError
 from greenrobin_stocks._sessions.verification import run_verification
@@ -451,10 +451,11 @@ def test_the_event_loop_runs_during_the_waits(http: HttpMock) -> None:
                 await asyncio.sleep(0)
 
         task = asyncio.create_task(beside())
-        await client._run(
+        await run_async(
+            client._state,
             run_verification(
                 client._state, device_token=PLANTED_DEVICE_TOKEN, workflow_id=WORKFLOW_ID
-            )
+            ),
         )
         end = clock.now()
         done.set()
@@ -493,10 +494,11 @@ def test_the_event_loop_runs_during_the_sms_prompt(
             released.set()
 
         task = asyncio.create_task(release())
-        await client._run(
+        await run_async(
+            client._state,
             run_verification(
                 client._state, device_token=PLANTED_DEVICE_TOKEN, workflow_id=WORKFLOW_ID
-            )
+            ),
         )
         await task
         await client.close()

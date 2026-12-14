@@ -15,6 +15,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._options import tradable_options
 from tests.conftest import HttpMock
+from tests.harness import run_routine
 from tests.options.index.payloads import (
     CHAIN_A,
     CHAIN_B,
@@ -68,7 +69,7 @@ def test_the_operation_sends_the_same_requests(logged_out_client: Client, http: 
     answer_search(http, CHAIN_A, "SPX", *on_a)
     answer_search(http, CHAIN_B, "SPXW", *on_b)
 
-    found = logged_out_client._run(tradable_options(logged_out_client._state, "SPX"))
+    found = run_routine(logged_out_client, tradable_options(logged_out_client._state, "SPX"))
 
     assert [option.id for option in found] == [o["id"] for o in on_a + on_b]
     assert len(sent(http)) == 5

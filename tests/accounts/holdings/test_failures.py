@@ -20,7 +20,6 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._accounts._holdings import figures
 from tests.accounts.holdings.support import (
-    ABSENT,
     ACCOUNTS,
     DIVIDENDS,
     FUNDAMENTALS,
@@ -44,7 +43,6 @@ from tests.accounts.holdings.support import (
     answer_quotes,
     by_state,
     dividend,
-    edited,
     fundamentals_for,
     ids_query,
     link,
@@ -64,6 +62,7 @@ from tests.accounts.holdings.support import (
 )
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check
+from tests.support import REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -352,7 +351,7 @@ NOT_ASKED = (
     [
         pytest.param(B, id="listed"),
         pytest.param("900000009", id="unlisted"),
-        pytest.param(ABSENT, id="absent"),
+        pytest.param(REMOVED, id="absent"),
         pytest.param(None, id="null"),
     ],
 )

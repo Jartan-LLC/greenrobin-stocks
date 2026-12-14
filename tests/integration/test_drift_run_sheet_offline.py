@@ -11,7 +11,7 @@ import pytest
 
 from tests.integration import drift_report, live_run
 from tests.integration.live_login import SETUP_COMMAND
-from tests.integration.test_final_gate_run_sheet import STEPS_HEADING, read_run_sheet, section
+from tests.integration.run_sheet_support import STEPS_HEADING, read_run_sheet, section
 
 pytestmark = pytest.mark.unit
 

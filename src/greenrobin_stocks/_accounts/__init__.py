@@ -23,37 +23,21 @@ from greenrobin_stocks._accounts._history import *  # noqa: F403
 from greenrobin_stocks._accounts._holdings import *  # noqa: F403
 from greenrobin_stocks._accounts._records import *  # noqa: F403
 from greenrobin_stocks._accounts._selection import *  # noqa: F403
-from greenrobin_stocks._accounts._selection import ACCOUNT_NOUNS as ACCOUNT_NOUNS
-from greenrobin_stocks._accounts._selection import AccountsAsked as AccountsAsked
-from greenrobin_stocks._accounts._selection import account_of_read as account_of_read
 from greenrobin_stocks._accounts._selection import (
+    ACCOUNT_NOUNS as ACCOUNT_NOUNS,
+    AccountsAsked as AccountsAsked,
+    account_of_read as account_of_read,
     account_url_number as account_url_number,
-)
-from greenrobin_stocks._accounts._selection import (
     account_url_segment as account_url_segment,
-)
-from greenrobin_stocks._accounts._selection import (
     asked_account_number as asked_account_number,
-)
-from greenrobin_stocks._accounts._selection import (
     check_account_number as check_account_number,
-)
-from greenrobin_stocks._accounts._selection import (
     checked_account_numbers as checked_account_numbers,
-)
-from greenrobin_stocks._accounts._selection import default_entry as default_entry
-from greenrobin_stocks._accounts._selection import entry_number as entry_number
-from greenrobin_stocks._accounts._selection import (
+    default_entry as default_entry,
+    entry_number as entry_number,
     list_account_entries as list_account_entries,
-)
-from greenrobin_stocks._accounts._selection import listed_entries as listed_entries
-from greenrobin_stocks._accounts._selection import (
+    listed_entries as listed_entries,
     not_an_account_url as not_an_account_url,
-)
-from greenrobin_stocks._accounts._selection import (
     read_accounts_asked as read_accounts_asked,
-)
-from greenrobin_stocks._accounts._selection import (
     resolve_account as resolve_account,
 )
 from greenrobin_stocks._core import (

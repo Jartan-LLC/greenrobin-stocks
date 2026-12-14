@@ -18,14 +18,12 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnexpectedResponseError,
 )
-from tests.accounts.selection.support import ABSENT, edited
 from tests.conftest import HttpMock
 from tests.options.positions.fixtures import (
     ACCOUNT_A,
     ACCOUNT_B,
     AGGREGATES,
     CAPTURED,
-    LETTERED,
     LISTING_REQUEST,
     POSITIONS,
     aggregates_page,
@@ -39,6 +37,7 @@ from tests.options.positions.fixtures import (
     sent,
     urls,
 )
+from tests.support import LETTERED_RX, REMOVED, edited
 
 pytestmark = pytest.mark.unit
 
@@ -138,11 +137,11 @@ def test_a_number_in_another_letter_case_is_sent_in_the_listings_spelling(
     name: str, client: Client, http: HttpMock
 ):
     url, _ = READS[name]
-    answer_listing(http, listing(CAPTURED, LETTERED))
+    answer_listing(http, listing(CAPTURED, LETTERED_RX))
     http.get(url, json=page())
 
-    assert reader(client, name)(account_number=LETTERED.lower()) == []
-    assert sent(http) == [LISTING_REQUEST, read_of(name, LETTERED)]
+    assert reader(client, name)(account_number=LETTERED_RX.lower()) == []
+    assert sent(http) == [LISTING_REQUEST, read_of(name, LETTERED_RX)]
 
 
 # Several accounts
@@ -184,12 +183,12 @@ def test_a_str_and_a_one_element_list_or_tuple_send_the_same_requests(
 @pytest.mark.parametrize("name", READS)
 def test_repeats_are_read_once_after_matching(name: str, client: Client, http: HttpMock):
     url, _ = READS[name]
-    answer_listing(http, listing(CAPTURED, LETTERED, ACCOUNT_A))
+    answer_listing(http, listing(CAPTURED, LETTERED_RX, ACCOUNT_A))
     http.get(url, json=page())
 
-    reader(client, name)(account_number=[LETTERED, ACCOUNT_A, LETTERED.lower(), ACCOUNT_A])
+    reader(client, name)(account_number=[LETTERED_RX, ACCOUNT_A, LETTERED_RX.lower(), ACCOUNT_A])
 
-    assert sent(http) == [LISTING_REQUEST, read_of(name, LETTERED), read_of(name, ACCOUNT_A)]
+    assert sent(http) == [LISTING_REQUEST, read_of(name, LETTERED_RX), read_of(name, ACCOUNT_A)]
 
 
 @pytest.mark.parametrize("name", READS)
@@ -306,7 +305,7 @@ def test_without_a_marked_default_the_read_raises_after_the_listing_alone(
 
 @pytest.mark.parametrize(
     "number",
-    [CAPTURED, "599999999", None, ABSENT],
+    [CAPTURED, "599999999", None, REMOVED],
     ids=["listed-not-asked", "unlisted", "null", "absent"],
 )
 @pytest.mark.parametrize("name", READS)
@@ -372,11 +371,11 @@ def test_a_record_spelling_its_account_in_another_letter_case_is_kept(
     name: str, client: Client, http: HttpMock
 ):
     url, _ = READS[name]
-    record = edited(entry_for(url, LETTERED), account_number=LETTERED.lower())
-    answer_listing(http, listing(CAPTURED, LETTERED))
+    record = edited(entry_for(url, LETTERED_RX), account_number=LETTERED_RX.lower())
+    answer_listing(http, listing(CAPTURED, LETTERED_RX))
     http.get(url, json=page(record))
 
-    found = reader(client, name)(account_number=LETTERED)
+    found = reader(client, name)(account_number=LETTERED_RX)
 
     assert [item.raw for item in found] == [record]
 
@@ -386,12 +385,12 @@ def test_a_record_of_one_of_two_accounts_differing_only_in_case_isnt_the_other(
     name: str, client: Client, http: HttpMock
 ):
     url, _ = READS[name]
-    stray = edited(entry_for(url, LETTERED), account_number=LETTERED.lower())
-    answer_listing(http, listing(CAPTURED, LETTERED, LETTERED.lower()))
+    stray = edited(entry_for(url, LETTERED_RX), account_number=LETTERED_RX.lower())
+    answer_listing(http, listing(CAPTURED, LETTERED_RX, LETTERED_RX.lower()))
     http.get(url, json=page(stray))
 
     with pytest.raises(UnexpectedResponseError):
-        reader(client, name)(account_number=LETTERED)
+        reader(client, name)(account_number=LETTERED_RX)
 
 
 @pytest.mark.parametrize("name", READS)

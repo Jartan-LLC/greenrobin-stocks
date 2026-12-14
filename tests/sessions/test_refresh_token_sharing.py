@@ -13,7 +13,6 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import cast
 
 import httpx2
 import pytest
@@ -37,6 +36,7 @@ from tests.sessions.renewal_support import (
     async_guarded_client,
     bound_clients,
 )
+from tests.sessions.sharing_support import Running, close_async, close_sync
 
 pytestmark = pytest.mark.unit
 
@@ -113,29 +113,6 @@ def file_pair(session_file: Path) -> tuple[str | None, str | None]:
     return record.access_token, record.refresh_token
 
 
-class Running:
-    """One call running on its own thread; ``join`` returns its result or what it raised."""
-
-    def __init__(self, call: Callable[[], object]) -> None:
-        self._result: object = None
-        self._thread = threading.Thread(target=self._run, args=(call,), daemon=True)
-        self._thread.start()
-
-    def _run(self, call: Callable[[], object]) -> None:
-        try:
-            self._result = call()
-        except Exception as error:  # the case asserts on every result
-            self._result = error
-
-    def alive(self) -> bool:
-        return self._thread.is_alive()
-
-    def join(self) -> object:
-        self._thread.join(WAIT_SECONDS)
-        assert not self._thread.is_alive(), "a sharer thread deadlocked"
-        return self._result
-
-
 def sync_clients(
     session_dir: Path, clock: FakeClock, handler: Handler
 ) -> tuple[GuardedClient, GuardedClient]:
@@ -148,11 +125,6 @@ def sync_clients(
     return first, second
 
 
-def close_sync(*clients: Client | AsyncClient) -> None:
-    for client in clients:
-        cast("httpx2.Client", client._state.http).close()
-
-
 async def async_clients(
     session_dir: Path, clock: FakeClock, handler: AsyncHandler
 ) -> tuple[AsyncGuardedClient, AsyncGuardedClient]:
@@ -161,11 +133,6 @@ async def async_clients(
         client._state.set_clock(clock)
         await client.login()
     return clients[0], clients[1]
-
-
-async def close_async(*clients: AsyncGuardedClient) -> None:
-    for client in clients:
-        await cast("httpx2.AsyncClient", client._state.http).aclose()
 
 
 # Two Clients on two threads, and two AsyncClients on one loop, rotate once

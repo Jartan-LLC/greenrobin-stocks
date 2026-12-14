@@ -9,7 +9,7 @@ given number raises first. Each check is also shown to report a planted breach, 
 """
 
 import greenrobin_stocks
-from tests.banking.transfers.test_transfer_surface import CHECKED_FIRST
+from tests.banking.transfers.support import CHECKED_FIRST
 from tests.examples.error_handling import (
     PAGE_PATH,
     entries,

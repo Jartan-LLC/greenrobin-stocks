@@ -55,12 +55,13 @@ from tests.sessions.renewal_support import (
 )
 from tests.sessions.support import (
     CHECK_URL,
+    NOT_A_NUMBER,
+    NOT_POSITIVE_OR_FINITE,
     PLANTED_ACCESS_TOKEN,
     PLANTED_DEVICE_TOKEN,
     PLANTED_REFRESH_TOKEN,
     TOKEN_URL,
 )
-from tests.sessions.test_keep_alive_rule import NOT_A_NUMBER, NOT_POSITIVE_OR_FINITE
 
 pytestmark = pytest.mark.unit
 

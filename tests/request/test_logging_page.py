@@ -12,10 +12,7 @@ import pytest
 from greenrobin_stocks._request import attempt, errors
 from greenrobin_stocks._request.redaction import redacted_url
 from tests.docs_build import WITHOUT_DOCS
-
-ROOT = Path(__file__).parents[2]
-DOCS = ROOT / "docs"
-PAGE = DOCS / "logging.md"
+from tests.request.support import DOCS, page_text, section
 
 pytestmark = [pytest.mark.unit, pytest.mark.skipif(WITHOUT_DOCS, reason="the sdist ships no docs/")]
 
@@ -42,19 +39,8 @@ NEVER_LOGGED = (
 )
 
 
-def page_text() -> str:
-    return PAGE.read_text(encoding="utf-8")
-
-
 def headings(text: str, level: int) -> list[str]:
     return re.findall(rf"^{'#' * level} (.+)$", text, re.MULTILINE)
-
-
-def section(text: str, title: str) -> str:
-    """The body of the ``##`` section ``title``, up to the next ``##`` heading."""
-    start = text.index(f"\n## {title}\n")
-    end = text.find("\n## ", start + 1)
-    return text[start : end if end != -1 else len(text)]
 
 
 # The page is in the site's navigation, built with warnings as errors

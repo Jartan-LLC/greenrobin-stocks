@@ -160,20 +160,20 @@ def upgrade(state: ClientState, owner: StreamOwner) -> Routine[tuple[Connection,
 
     def open_built(built: httpx2.Request) -> Routine[tuple[Connection, str] | httpx2.Response]:
         token = _access_token(built)
-        if not state.begin_upgrade():
-            raise ConnectionFailedError(method="GET", url=url, detail=CLIENT_CLOSED)
-        held = False
+        attempt = object()
         try:
+            if not state.begin_upgrade(attempt):
+                raise ConnectionFailedError(method="GET", url=url, detail=CLIENT_CLOSED)
             answer = yield from open_connection(built, (protocol.BEARER, token))
             if isinstance(answer, httpx2.Response):
                 return answer
             # The hold ends the attempt as it records the connection, in one step.
-            owner.hold(answer)
-            held = True
+            owner.hold(answer, attempt)
             return answer, token
         finally:
-            if not held:
-                state.end_upgrade()
+            # Ending it again changes nothing, so an interrupt landing just after the begin
+            # recorded the attempt, or just after the hold ended it, still ends it once.
+            state.end_upgrade(attempt)
 
     answer = yield from attempt_with(state, "GET", url, hooked=True, build=build, send=open_built)
     if not isinstance(answer, httpx2.Response):

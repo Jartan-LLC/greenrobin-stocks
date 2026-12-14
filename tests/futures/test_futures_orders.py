@@ -42,6 +42,7 @@ from tests.futures.support import (
     sent_requests,
     watch_logs,
 )
+from tests.harness import run_routine
 
 pytestmark = pytest.mark.unit
 
@@ -125,7 +126,7 @@ def test_the_routine_reads_the_orders_of_the_account_it_is_given(client: Client,
     given = build(FuturesAccount, account(id=SECOND_ACCOUNT_ID))
     http.get(orders_url(SECOND_ACCOUNT_ID), json=page(order()))
 
-    found = client._run(read_futures_orders(client._state, given))
+    found = run_routine(client, read_futures_orders(client._state, given))
 
     assert [o.orderId for o in found] == [ORDER_ID]
     assert sent_requests(http) == [("GET", orders_url(SECOND_ACCOUNT_ID))]
@@ -141,7 +142,7 @@ def test_the_routine_refuses_an_account_without_an_id(client: Client, http: Http
     with pytest.raises(
         IncompleteResponseError, match=r"^Robinhood's answer for 'futures account' has no id$"
     ):
-        client._run(read_futures_orders(client._state, given))
+        run_routine(client, read_futures_orders(client._state, given))
     assert http.calls == []
 
 

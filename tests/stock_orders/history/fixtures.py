@@ -76,8 +76,6 @@ PAGE_2_URL: str = first_page()["next"]
 RECORDED_ACCOUNT: str = first_order()["account"].split("/")[-2]
 # The orders read of the default account.
 DEFAULT_QUERY = {"account_numbers": RECORDED_ACCOUNT}
-# A listed number holding letters, for the letter-case cases.
-LETTERED = "5QR00002"
 # Thirteen synthetic account numbers, one more than a request names.
 THIRTEEN = tuple(f"9{n:08}" for n in range(1, 14))
 # The made-up instrument two of the recorded orders are on.

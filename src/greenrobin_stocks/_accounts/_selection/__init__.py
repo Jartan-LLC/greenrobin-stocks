@@ -14,70 +14,46 @@ Only the classes in ``__all__`` are exported from the package.
 
 # Re-exported in the form greenrobin_stocks._core.seam describes.
 
-from greenrobin_stocks._accounts._selection.errors import ACCOUNT_NOUNS as ACCOUNT_NOUNS
 from greenrobin_stocks._accounts._selection.errors import (
+    ACCOUNT_NOUNS as ACCOUNT_NOUNS,
     DefaultAccountError as DefaultAccountError,
-)
-from greenrobin_stocks._accounts._selection.errors import (
     MultipleProductAccountsError as MultipleProductAccountsError,
 )
-from greenrobin_stocks._accounts._selection.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._accounts._selection.methods import SyncMethods as SyncMethods
-from greenrobin_stocks._accounts._selection.models import Account as Account
+from greenrobin_stocks._accounts._selection.methods import (
+    AsyncMethods as AsyncMethods,
+    SyncMethods as SyncMethods,
+)
 from greenrobin_stocks._accounts._selection.models import (
+    Account as Account,
     AccountCashBalance as AccountCashBalance,
-)
-from greenrobin_stocks._accounts._selection.models import (
     AccountMarginBalance as AccountMarginBalance,
+    Portfolio as Portfolio,
 )
-from greenrobin_stocks._accounts._selection.models import Portfolio as Portfolio
-from greenrobin_stocks._accounts._selection.operations import choose_account as choose_account
 from greenrobin_stocks._accounts._selection.operations import (
+    choose_account as choose_account,
     choose_account_with_listing as choose_account_with_listing,
-)
-from greenrobin_stocks._accounts._selection.operations import (
     list_account_entries as list_account_entries,
-)
-from greenrobin_stocks._accounts._selection.operations import list_accounts as list_accounts
-from greenrobin_stocks._accounts._selection.operations import (
+    list_accounts as list_accounts,
     listed_account_entry as listed_account_entry,
-)
-from greenrobin_stocks._accounts._selection.operations import (
     listed_account_number as listed_account_number,
-)
-from greenrobin_stocks._accounts._selection.operations import (
     read_accounts_asked as read_accounts_asked,
-)
-from greenrobin_stocks._accounts._selection.operations import read_portfolio as read_portfolio
-from greenrobin_stocks._accounts._selection.operations import (
+    read_portfolio as read_portfolio,
     resolve_account as resolve_account,
 )
-from greenrobin_stocks._accounts._selection.rules import AccountsAsked as AccountsAsked
 from greenrobin_stocks._accounts._selection.rules import (
+    AccountsAsked as AccountsAsked,
     account_number_of as account_number_of,
-)
-from greenrobin_stocks._accounts._selection.rules import account_of_read as account_of_read
-from greenrobin_stocks._accounts._selection.rules import account_url as account_url
-from greenrobin_stocks._accounts._selection.rules import (
+    account_of_read as account_of_read,
+    account_url as account_url,
     account_url_number as account_url_number,
-)
-from greenrobin_stocks._accounts._selection.rules import (
     account_url_segment as account_url_segment,
-)
-from greenrobin_stocks._accounts._selection.rules import (
     asked_account_number as asked_account_number,
-)
-from greenrobin_stocks._accounts._selection.rules import (
     check_account_number as check_account_number,
-)
-from greenrobin_stocks._accounts._selection.rules import (
     checked_account_numbers as checked_account_numbers,
-)
-from greenrobin_stocks._accounts._selection.rules import default_entry as default_entry
-from greenrobin_stocks._accounts._selection.rules import entry_field as entry_field
-from greenrobin_stocks._accounts._selection.rules import entry_number as entry_number
-from greenrobin_stocks._accounts._selection.rules import listed_entries as listed_entries
-from greenrobin_stocks._accounts._selection.rules import (
+    default_entry as default_entry,
+    entry_field as entry_field,
+    entry_number as entry_number,
+    listed_entries as listed_entries,
     not_an_account_url as not_an_account_url,
 )
 
