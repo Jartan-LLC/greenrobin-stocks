@@ -1,13 +1,13 @@
 """Stage 5 of stock placement: one request body per order kind, from a checked order and the reads.
 
-Nothing here sends a request. ``build_body`` is not pure: it draws a random ``ref_id`` and
-writes ``bid_ask_timestamp`` in the host's local zone. A caller number is sent as the
-numeric-input rule writes the checked value, never rounded. A number the library computes is
-put on its increment by ``increments``: the market-buy collar is the ask rounded up; a
-trailing sell's stop is rounded up and a trailing buy's down, toward the market, and a
-trailing buy's limit is :func:`trailing_buy_limit` of its stop; the informational ``ask_price``
-and ``bid_price`` are rounded to the nearest, half up, on their band alone; a by-dollar
-quantity is rounded up to ``increments.QUANTITY_PLACES`` places.
+Nothing here sends a request. ``build_body`` draws no random value: it takes the order's
+``ref_id`` from its caller. It is not pure only in that it writes ``bid_ask_timestamp`` in the
+host's local zone. A caller number is sent as the numeric-input rule writes the checked value,
+never rounded. A number the library computes is put on its increment by ``increments``: the
+market-buy collar is the ask rounded up; a trailing sell's stop is rounded up and a trailing
+buy's down, toward the market, and a trailing buy's limit is :func:`trailing_buy_limit` of its
+stop; the informational ``ask_price`` and ``bid_price`` are rounded to the nearest, half up, on
+their band alone; a by-dollar quantity is rounded up to ``increments.QUANTITY_PLACES`` places.
 
 Fields, per kind (``—`` absent; every kind also sends the account, instrument, symbol,
 quantity, ``ref_id``, ``time_in_force``, ``side``, ``market_hours`` and ``extended_hours``):
@@ -37,7 +37,6 @@ that never uses it, such as a buy on a thinly traded symbol whose bid is zero.
 """
 
 import datetime
-import uuid
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final, assert_never
@@ -85,15 +84,6 @@ class Reads:
     now: float
 
 
-def new_ref_id() -> str:
-    """Give a new order's ``ref_id``, unique to the order.
-
-    Returns:
-        A random UUID, as text.
-    """
-    return str(uuid.uuid4())
-
-
 def bid_ask_timestamp(now: float) -> str:
     """Write the ``bid_ask_timestamp`` field for a time.
 
@@ -108,13 +98,18 @@ def bid_ask_timestamp(now: float) -> str:
 
 
 def build_body(
-    spec: OrderSpec, reads: Reads, *, order_form_version: int = ORDER_FORM_VERSION
+    spec: OrderSpec,
+    reads: Reads,
+    *,
+    ref_id: str,
+    order_form_version: int = ORDER_FORM_VERSION,
 ) -> dict[str, JSONValue]:
     """Build the request body of one order.
 
     Args:
         spec: The checked order.
         reads: The account, instrument, quote and time read for it.
+        ref_id: The order's ``ref_id``, sent as given.
         order_form_version: The ``order_form_version`` every kind but the trailing stops
             sends.
 
@@ -141,7 +136,7 @@ def build_body(
         body.update(_quoted_fields(spec, reads, order_form_version))
     body.update(
         {
-            "ref_id": new_ref_id(),
+            "ref_id": ref_id,
             "time_in_force": spec.time_in_force,
             "side": spec.side,
             "market_hours": spec.market_hours,

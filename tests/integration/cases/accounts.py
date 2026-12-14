@@ -142,6 +142,7 @@ CASES = (
     ReadCase("load_account_profile", lambda ctx: ctx.client.load_account_profile()),
     ReadCase("load_basic_profile", lambda ctx: ctx.client.load_basic_profile()),
     ReadCase("load_investment_profile", lambda ctx: ctx.client.load_investment_profile()),
+    ReadCase("load_phoenix_account", lambda ctx: ctx.client.load_phoenix_account()),
     ReadCase("load_portfolio_profile", lambda ctx: ctx.client.load_portfolio_profile()),
     ReadCase("load_security_profile", lambda ctx: ctx.client.load_security_profile()),
     ReadCase("load_user_profile", lambda ctx: ctx.client.load_user_profile()),

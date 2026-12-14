@@ -56,10 +56,13 @@ class OptionNotFoundError(GreenrobinStocksError):
     Raised when:
 
     - No option matches the contract asked for. ``symbol``, ``expiration_date``,
-      ``strike_price`` and ``option_type`` are set.
-    - Robinhood has no option of the id asked. ``option_id`` is set.
-    - A market-data answer has no entry for an option asked or, for a read whose result is
-      the quote, holds ``null`` for it. ``option_id`` is set.
+      ``strike_price`` and ``option_type`` are set; the message starts "no option matches".
+    - Robinhood has no option of the id asked. ``option_id`` is set; the message starts "no
+      option matches".
+    - A market-data answer has no entry for an option asked. ``option_id`` is set; the
+      message starts "no market-data entry for".
+    - A market-data answer holds ``null`` for an option, for a read whose result is the
+      quote. ``option_id`` is set; the message starts "a null market-data entry for".
 
     The attributes not set are ``None``.
 
@@ -102,11 +105,34 @@ class OptionNotFoundError(GreenrobinStocksError):
             option_type=option_type,
             option_id=option_id,
         )
-        # One lead for both id cases: telling them apart here would take another parameter
-        # or a subclass, either one new public surface on this exported exception. The
-        # attributes and the method that raised already tell the cases apart.
-        lead = "no option matches" if option_id is None else "no option or no market data for"
-        super().__init__(f"{lead} {asked}".rstrip())
+        super().__init__(f"no option matches {asked}".rstrip())
+
+
+def no_market_data(option_id: str, *, null_entry: bool) -> OptionNotFoundError:
+    """``OptionNotFoundError`` for an option a market-data answer gives no quote for.
+
+    The constructor's message is the one for an option that doesn't exist; this one names
+    the market-data cause instead, with the attributes the constructor sets. A factory, not
+    a constructor parameter or a subclass: either would be new public surface on this
+    exported exception.
+
+    Args:
+        option_id: The option's id, lower-cased.
+        null_entry: The answer holds ``null`` in the option's place, rather than no entry.
+
+    Returns:
+        The exception, not raised.
+    """
+    asked = f"option_id={option_id!r}"
+    if null_entry:
+        message = f"a null market-data entry for {asked}: Robinhood has no market data for it yet"
+    else:
+        message = f"no market-data entry for {asked}"
+    error = OptionNotFoundError(option_id=option_id)
+    # The base class rebuilds a pickled or copied exception from ``args``, so the message
+    # set here survives both.
+    error.args = (message,)
+    return error
 
 
 class AmbiguousOptionError(GreenrobinStocksError):

@@ -223,9 +223,9 @@ def default_entry(entries: Sequence[JSONValue]) -> JSONValue:
     """Return the default account's entry, as received: the only listed one, or the marked one.
 
     With one entry listed, it is the default and its ``is_default`` isn't read. With several,
-    only ``is_default`` decides; an absent, null or ``""`` marker counts as not marked. Nothing
-    is built, so an unreadable value in any account, the default's included, doesn't stop the
-    choice.
+    only ``is_default`` decides; an absent, ``null`` or ``""`` marker counts as not marked.
+    Nothing is built, so an unreadable value in any account, the default's included, doesn't
+    stop the choice.
 
     Args:
         entries: Every entry of the listing, as received.
@@ -237,7 +237,7 @@ def default_entry(entries: Sequence[JSONValue]) -> JSONValue:
         DefaultAccountError: The listing is empty, or holds several entries and marks none or
             several of them.
         UnreadableFieldError: With several listed, an entry isn't a JSON object, or its
-            ``is_default`` isn't a boolean, null or ``""``.
+            ``is_default`` isn't ``true``, ``false``, ``null`` or ``""``.
     """
     if len(entries) == 1:
         return entries[0]
@@ -431,5 +431,9 @@ def _required_number(number: str | None) -> str:
 
 
 def _is_marked(entry: JSONValue) -> bool:
-    """Read one entry's ``is_default``, raising as building the entry would for its value."""
+    """Read whether one entry's ``is_default`` marks it as the default.
+
+    ``true`` marks it; ``false``, ``null``, ``""`` or no key don't; another value raises as
+    building the entry would.
+    """
     return entry_field(Account, entry, "is_default") is True

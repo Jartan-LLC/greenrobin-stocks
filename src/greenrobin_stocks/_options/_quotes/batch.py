@@ -17,11 +17,12 @@ same result.
 """
 
 from collections.abc import Mapping, Sequence
-from typing import cast
+from typing import TypeVar, cast
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._market_data import UnknownSymbol
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._options._lookups import OptionNotFoundError, option_instrument_url
+from greenrobin_stocks._options._lookups import no_market_data, option_instrument_url
 from greenrobin_stocks._options._quotes.models import OptionQuote
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
 
@@ -29,6 +30,8 @@ OPTION_MARKET_DATA = "https://api.robinhood.com/marketdata/options/"
 # The most instrument URLs one request carries: pyhood (https://github.com/jamestford/pyhood)
 # reports Robinhood refusing a longer list. Unverified against Robinhood.
 MARKET_DATA_BATCH = 17
+
+_Item = TypeVar("_Item")
 
 
 def quotes_for_options(
@@ -49,8 +52,8 @@ def quotes_for_options(
 
     Raises:
         UnexpectedResponseError: An answer isn't an object with a ``results`` list, or
-            holds two entries for one option, a ``null`` matched by position counting as
-            one; its ``body`` is the answer and its ``status`` ``None``.
+            holds a second entry for an option, a ``null`` matched by position counting
+            as one; its ``body`` is the answer and its ``status`` ``None``.
         OptionNotFoundError: An answer has no entry for an option asked.
         UnreadableFieldError: An entry can't be read.
         RequestFailedError: A request failed.
@@ -69,6 +72,39 @@ def quotes_for_options(
     return [quotes[option_id.lower()] for option_id in option_ids]
 
 
+def quotes_by_ticker(
+    state: ClientState, groups: Sequence[Sequence[tuple[_Item, str]] | UnknownSymbol]
+) -> Routine[list[list[tuple[_Item, OptionQuote | None]] | UnknownSymbol]]:
+    """Read the market data of each ticker's options in one set of batches, kept per ticker.
+
+    Args:
+        state: The client's state.
+        groups: Each ticker's options, as an item with its option id; or the ticker's marker.
+
+    Returns:
+        Each ticker's items with their quotes, as ``quotes_for_options`` reads them, in the
+        order given; each marker in its place.
+
+    Raises:
+        UnexpectedResponseError: As ``quotes_for_options``.
+        OptionNotFoundError: As ``quotes_for_options``.
+        UnreadableFieldError: As ``quotes_for_options``.
+        RequestFailedError: As ``quotes_for_options``.
+    """
+    option_ids = [
+        option_id
+        for group in groups
+        if not isinstance(group, UnknownSymbol)
+        for _, option_id in group
+    ]
+    # One iterator over the quotes, taken group by group, so a marker takes no quote.
+    quotes = iter((yield from quotes_for_options(state, option_ids)))
+    return [
+        group if isinstance(group, UnknownSymbol) else [(item, next(quotes)) for item, _ in group]
+        for group in groups
+    ]
+
+
 def _matched(chunk: Sequence[str], answer: JSONValue | None) -> dict[str, OptionQuote | None]:
     """Each option of ``chunk`` with its entry, by the rules in the module docstring.
 
@@ -82,23 +118,23 @@ def _matched(chunk: Sequence[str], answer: JSONValue | None) -> dict[str, Option
         raise _unexpected(answer, "no results list")
     items = cast("list[object]", results)
     found: dict[str, OptionQuote | None] = {}
-    for item in items:
-        option_id = _named_id(item)
-        if option_id is None or option_id not in chunk:
-            continue
+
+    def record(option_id: str, item: object) -> None:
         if option_id in found:
             raise _unexpected(answer, "two entries for one option")
-        found[option_id] = build(OptionQuote, item)
+        found[option_id] = None if item is None else build(OptionQuote, item)
+
+    for item in items:
+        option_id = _named_id(item)
+        if option_id is not None and option_id in chunk:
+            record(option_id, item)
     if len(items) == len(chunk):
         for option_id, item in zip(chunk, items, strict=True):
-            if item is not None:
-                continue
-            if option_id in found:
-                raise _unexpected(answer, "two entries for one option")
-            found[option_id] = None
+            if item is None:
+                record(option_id, None)
     for option_id in chunk:
         if option_id not in found:
-            raise OptionNotFoundError(option_id=option_id)
+            raise no_market_data(option_id, null_entry=False)
     return found
 
 

@@ -608,7 +608,8 @@ def test_an_exception_before_the_post_names_no_client_order_id(
 
 
 @pytest.mark.parametrize(
-    "answer", [{"status": 201, "json": order()}, {"status": 401, "body": REFUSED_TEXT}]
+    "answer",
+    [{"status": 201, "json": order(client_order_id=None)}, {"status": 401, "body": REFUSED_TEXT}],
 )
 def test_a_logged_in_client_sends_no_session_authorization_login_or_refresh(
     client: Client, harness_run: HarnessRun, http: HttpMock, answer: dict[str, Any]

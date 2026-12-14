@@ -1,8 +1,8 @@
-"""Account records: profiles, positions, dividends, trades and tax lots.
+"""Account records: profiles, positions, dividends, trades, tax lots and the unified account.
 
 This sub-package holds the methods on ``SyncMethods`` and ``AsyncMethods`` that read the
 user's profiles, the positions, the dividends, the day trades and margin calls, the account
-summary and the tax lots, and their models. Each topic module holds its own ``SyncMethods``
+summary, the tax lots and one account's unified record, and their models. Each topic module holds its own ``SyncMethods``
 and ``AsyncMethods`` beside its routines; this module composes them, and fails the import
 when two topics define one member. It reads symbols through the stock lookups of
 ``greenrobin_stocks._market_data``. It imports the account selection from
@@ -25,6 +25,7 @@ from greenrobin_stocks._accounts._records import (
     positions,
     summary,
     tax_lots,
+    unified_account,
     user_profiles,
 )
 from greenrobin_stocks._accounts._records.day_trades import DayTrade as DayTrade
@@ -39,6 +40,7 @@ from greenrobin_stocks._accounts._records.dividends import (
 )
 from greenrobin_stocks._accounts._records.dividends import total_dividends as total_dividends
 from greenrobin_stocks._accounts._records.figures import EXACT as EXACT
+from greenrobin_stocks._accounts._records.figures import build_from_figures as build_from_figures
 from greenrobin_stocks._accounts._records.figures import written as written
 from greenrobin_stocks._accounts._records.margin_calls import MarginCall as MarginCall
 from greenrobin_stocks._accounts._records.positions import StockPosition as StockPosition
@@ -48,6 +50,19 @@ from greenrobin_stocks._accounts._records.tax_lots import ClosedTaxLot as Closed
 from greenrobin_stocks._accounts._records.tax_lots import SelectedTaxLot as SelectedTaxLot
 from greenrobin_stocks._accounts._records.tax_lots import TaxLot as TaxLot
 from greenrobin_stocks._accounts._records.tax_lots import check_order_id as check_order_id
+from greenrobin_stocks._accounts._records.unified_account import UnifiedAccount as UnifiedAccount
+from greenrobin_stocks._accounts._records.unified_account import (
+    UnifiedAccountCrypto as UnifiedAccountCrypto,
+)
+from greenrobin_stocks._accounts._records.unified_account import (
+    UnifiedAccountEquities as UnifiedAccountEquities,
+)
+from greenrobin_stocks._accounts._records.unified_account import (
+    UnifiedAccountMarginHealth as UnifiedAccountMarginHealth,
+)
+from greenrobin_stocks._accounts._records.unified_account import (
+    UnifiedAccountMoney as UnifiedAccountMoney,
+)
 from greenrobin_stocks._accounts._records.user_profiles import BasicProfile as BasicProfile
 from greenrobin_stocks._accounts._records.user_profiles import (
     InvestmentProfile as InvestmentProfile,
@@ -62,7 +77,7 @@ from greenrobin_stocks._accounts._records.user_profiles import (
 from greenrobin_stocks._core import AsyncCore, SyncCore, check_members
 
 # Ordered, not sorted: the profiles, the positions, the dividends, the trading records, the
-# summary, then the tax lots.
+# summary, the tax lots, then the unified account.
 __all__: list[str] = [  # noqa: RUF022
     "UserProfile",
     "UserProfileOrigin",
@@ -79,13 +94,18 @@ __all__: list[str] = [  # noqa: RUF022
     "TaxLot",
     "SelectedTaxLot",
     "ClosedTaxLot",
+    "UnifiedAccount",
+    "UnifiedAccountEquities",
+    "UnifiedAccountCrypto",
+    "UnifiedAccountMarginHealth",
+    "UnifiedAccountMoney",
 ]
 
 CLIENT_DOC = ""
 
 
 # The topics in the clients' method order: the profiles, the positions, the dividends, the
-# summary, then the trading records.
+# summary, the trading records, then the unified account.
 class SyncMethods(
     user_profiles.SyncMethods,
     positions.SyncMethods,
@@ -94,6 +114,7 @@ class SyncMethods(
     day_trades.SyncMethods,
     margin_calls.SyncMethods,
     tax_lots.SyncMethods,
+    unified_account.SyncMethods,
 ):
     """The account-record methods on ``Client``."""
 
@@ -106,6 +127,7 @@ class AsyncMethods(
     day_trades.AsyncMethods,
     margin_calls.AsyncMethods,
     tax_lots.AsyncMethods,
+    unified_account.AsyncMethods,
 ):
     """The account-record methods on ``AsyncClient``, as coroutines."""
 

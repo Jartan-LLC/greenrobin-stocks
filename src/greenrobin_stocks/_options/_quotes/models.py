@@ -100,10 +100,11 @@ class OptionQuote(Model):
 class QuotedOption:
     """An option a finder found, with its market data.
 
-    ``.raw`` is the option's record updated with its market-data entry, so
-    ``result.raw["ask_price"]`` reads the entry's ask price; where both have a key, such as
-    ``state``, the market data's wins. With no quote, ``.raw`` is the option's record only.
-    ``.option`` and ``.quote`` each keep their own ``.raw``.
+    ``.raw`` holds the two payloads, each under its own key and neither merged into the
+    other: ``"option"``, the option's record (``.option.raw``), and ``"quote"``, its
+    market-data entry (``.quote.raw``), or ``None`` with no quote. So a key both carry, such
+    as ``state``, keeps each value: ``result.raw["option"]["state"]`` and
+    ``result.raw["quote"]["state"]``.
 
     Attributes:
         option: The option, as the search answered it.
@@ -116,11 +117,13 @@ class QuotedOption:
     _raw: Mapping[str, Any] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        """Merge the two payloads into the read-only ``.raw``, once."""
-        quoted: Mapping[str, Any] = {} if self.quote is None else self.quote.raw
-        set_at_construction(self, _raw=MappingProxyType({**self.option.raw, **quoted}))
+        """Set the read-only ``.raw`` from the two payloads, once."""
+        quoted = None if self.quote is None else self.quote.raw
+        set_at_construction(
+            self, _raw=MappingProxyType({"option": self.option.raw, "quote": quoted})
+        )
 
     @property
     def raw(self) -> Mapping[str, Any]:
-        """The option's record updated with its market-data entry, read-only."""
+        """The two payloads, under ``"option"`` and ``"quote"``, read-only."""
         return self._raw

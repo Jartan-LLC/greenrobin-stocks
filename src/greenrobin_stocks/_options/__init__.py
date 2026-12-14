@@ -23,6 +23,11 @@ order, and ``__all__`` merges theirs in the same order. At import, a member two
 sub-packages define, or one defines beside the core base, and a class two of them export,
 fail naming it.
 
+A ``Raises:`` entry in this package's routines that reads "As ``f``", "As ``f`` or ``g``"
+or "also as ``f``" points to the routines it names, or to a step its docstring names,
+such as "the lookup": the exception comes from that routine or step, for the reasons its
+own ``Raises:`` entry gives.
+
 Other slots import the option operations, and the contract check and search core the
 option orders build on, from this package, which re-imports them from ``_lookups``.
 ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since this module

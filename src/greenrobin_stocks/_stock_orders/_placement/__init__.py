@@ -7,8 +7,7 @@ POST. ``pipeline`` runs stages 2 to 6.
 
 It imports the stock-order vocabulary from ``greenrobin_stocks._stock_orders._history``, never
 from ``greenrobin_stocks._stock_orders``, which imports this package. Besides the mixins, it
-binds only the names the tax-lot sell imports from it. ``bodies.new_ref_id`` is the one point a
-test replaces to fix an order's ``ref_id``.
+binds only the names the tax-lot sell imports from it.
 
 The order methods are in ``methods``; nothing here is exported from the package.
 """

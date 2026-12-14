@@ -138,21 +138,22 @@ def option_history(
         The bars, each carrying the symbol asked.
 
     Raises:
-        TypeError: As ``check_history_options`` or the lookup raises it; nothing is sent.
-        ValueError: As ``check_history_options`` or the lookup raises it; nothing is sent.
-        UnknownSymbolError: As the lookup raises it; no history is requested.
-        NoTradableChainError: As the lookup raises it; no history is requested.
-        OptionNotFoundError: As the lookup raises it; no history is requested.
-        AmbiguousOptionError: As the lookup raises it; no history is requested.
-        UnexpectedResponseError: As the lookup raises it.
-        IncompleteResponseError: As the lookup raises it, or the answer has no
-            ``data_points`` list.
-        UnreadableFieldError: As the lookup or ``history_bars`` raises it.
+        TypeError: As ``check_history_options`` or the lookup; nothing is sent.
+        ValueError: As ``check_history_options`` or the lookup; nothing is sent.
+        UnknownSymbolError: As the lookup; no history is requested.
+        NoTradableChainError: As the lookup; no history is requested.
+        OptionNotFoundError: As the lookup; no history is requested.
+        AmbiguousOptionError: As the lookup; no history is requested.
+        UnexpectedResponseError: As the lookup.
+        IncompleteResponseError: As the lookup; or the answer has no ``data_points`` list.
+        UnreadableFieldError: As the lookup or ``history_bars``.
         RequestFailedError: A request failed.
     """
     interval, span, bounds = check_history_options(keywords)
     asked = normalize_symbol(symbol)
-    contract = check_contract(expiration_date, strike_price, option_type)
+    contract = check_contract(
+        expiration_date, strike_price, option_type, method="get_option_historicals"
+    )
     found = yield from find_contract(state, asked, contract)
     answer = yield from request(
         state,

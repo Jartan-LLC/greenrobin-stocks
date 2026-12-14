@@ -221,6 +221,29 @@ def test_an_unknown_ticker_is_marked_in_place(client: Client, http: HttpMock):
     assert [len(urls) for urls in market_data_requests(http)] == [2]
 
 
+def test_each_tickers_quote_is_its_own_option_around_an_unknown_ticker(
+    client: Client, http: HttpMock
+):
+    answer_aapl(http)
+    answer_instrument(http, "ZZZZ", json=page())
+    answer_msft(http)
+    # Entries in reverse order, so a quote paired by position shows.
+    answer_market_data(
+        http,
+        [OPTION_ID, MSFT_OPTION_ID],
+        json=batch(entry(MSFT_OPTION_ID, ask_price="2.00"), entry(OPTION_ID, ask_price="1.00")),
+    )
+
+    result = client.get_option_market_data(["AAPL", "ZZZZ", "MSFT"], *CONTRACT)
+
+    assert [getattr(quote, "instrument_id", quote) for quote in result] == [
+        OPTION_ID,
+        UnknownSymbol("ZZZZ"),
+        MSFT_OPTION_ID,
+    ]
+    assert [str(getattr(quote, "ask_price", None)) for quote in result] == ["1.00", "None", "2.00"]
+
+
 def test_a_failure_after_an_unknown_ticker_carries_no_lookup_error(client: Client, http: HttpMock):
     answer_aapl(http)
     answer_instrument(http, "ZZZZ", json=page())

@@ -1,7 +1,7 @@
 """The portfolio history's ``span``: its values and their check.
 
-The values are defined once, as a ``Literal``, and shared by the methods' annotation, the
-check below and the methods' docstring.
+The values are defined once, as a ``Literal``, and shared by the methods' annotation and the
+check below. The methods' docstrings list them, and a test holds that list to ``SPANS``.
 """
 
 from typing import Final, Literal, get_args

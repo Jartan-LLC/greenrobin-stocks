@@ -11,8 +11,9 @@ class UnknownCryptoPairError(GreenrobinStocksError):
     match.
 
     Attributes:
-        symbol: The symbol asked for, as given, before trimming and upper-casing; ``None``
-            for a lookup by id.
+        symbol: The symbol asked for: app crypto's lookups give the asset code they matched,
+            the symbol trimmed and upper-cased; the Crypto Trading API's ``order_crypto_api_``
+            methods give the symbol as the caller gave it. ``None`` for a lookup by id.
         crypto_id: The pair id asked for; ``None`` for a lookup by symbol.
     """
 
@@ -20,7 +21,9 @@ class UnknownCryptoPairError(GreenrobinStocksError):
         """Build the exception for one symbol or one pair id, naming it in the message.
 
         Args:
-            symbol: The symbol no pair has, as the caller gave it.
+            symbol: The symbol no pair has: the asset code app crypto's lookups matched,
+                trimmed and upper-cased, or the Crypto Trading API's symbol as the caller
+                gave it.
             crypto_id: The pair id no pair has.
 
         Raises:

@@ -36,6 +36,7 @@ from tests.options.quotes.fixtures import (
     entry,
     instrument_page,
     instrument_request,
+    instrument_url,
     load,
     market_data_request,
     market_data_requests,
@@ -94,7 +95,7 @@ def test_strike_finder_returns_each_option_with_its_market_data_in_three_request
         assert isinstance(result.quote, OptionQuote)
         assert result.option.raw == record
         assert result.quote.raw == market
-        assert dict(result.raw) == {**record, **market}
+        assert dict(result.raw) == {"option": record, "quote": market}
     assert sent(http) == [
         instrument_request(),
         search_request(**STRIKE),
@@ -307,6 +308,62 @@ def test_an_unknown_ticker_is_marked_between_the_others(client: Client, http: Ht
 
 
 @pytest.mark.parametrize("name", FINDERS)
+def test_each_tickers_options_keep_their_own_quotes_around_an_unknown_ticker(
+    client: Client, http: HttpMock, name: str
+):
+    filters = FINDERS[name][2]
+    aapl = [option(0), option(1)]
+    msft = [option(2, "MSFT"), option(3, "MSFT"), option(4, "MSFT")]
+    asked = [record["id"] for record in aapl + msft]
+    answer_instrument(http)
+    answer_search(http, page(*aapl), **filters)
+    answer_instrument(http, "ZZZZ", json=page())
+    answer_instrument(http, "MSFT")
+    answer_search(http, page(*msft), "MSFT", **filters)
+    # Entries in reverse order, each with its own ask, so a quote read by position or
+    # paired with another ticker's option shows.
+    answer_market_data(
+        http,
+        asked,
+        json=batch(*(entry(i, ask_price=f"{n}.00") for n, i in reversed(list(enumerate(asked))))),
+    )
+
+    results = find(client, name, ["AAPL", "ZZZZ", "MSFT"])
+
+    assert ids_of(results) == [asked[0], asked[1], None, asked[2], asked[3], asked[4]]
+    assert results[2] == UnknownSymbol("ZZZZ")
+    quoted = [r for r in results if isinstance(r, QuotedOption)]
+    assert [r.quote.instrument_id if r.quote else None for r in quoted] == asked
+    assert [str(r.quote.ask_price) if r.quote else None for r in quoted] == [
+        "0.00",
+        "1.00",
+        "2.00",
+        "3.00",
+        "4.00",
+    ]
+    assert market_data_requests(http) == [[instrument_url(i) for i in asked]]
+
+
+@pytest.mark.parametrize("name", TYPED_FINDERS)
+def test_a_finder_results_raw_keeps_a_field_both_payloads_carry(
+    client: Client, http: HttpMock, name: str
+):
+    found = option(0, state="synthetic-option-state")
+    unquoted = option(1)
+    answer_instrument(http)
+    answer_search(http, page(found, unquoted), **FINDERS[name][2])
+    market = entry(found["id"], state="synthetic-quote-state")
+    answer_market_data(http, [found["id"], unquoted["id"]], json=batch(market, None))
+
+    first, second = find(client, name, "AAPL")
+
+    assert dict(first.raw) == {"option": found, "quote": market}
+    assert first.raw["option"]["state"] == "synthetic-option-state"
+    assert first.raw["quote"]["state"] == "synthetic-quote-state"
+    assert dict(second.raw) == {"option": unquoted, "quote": None}
+
+
+@pytest.mark.parametrize("name", FINDERS)
 def test_a_ticker_without_a_tradable_chain_fails_the_whole_call(
     client: Client, http: HttpMock, name: str
 ):
@@ -375,7 +432,7 @@ def test_the_only_option_with_a_null_entry_comes_back_with_no_quote(
     assert isinstance(result, QuotedOption)
     assert result.option.id == found["id"]
     assert result.quote is None
-    assert dict(result.raw) == found
+    assert dict(result.raw) == {"option": found, "quote": None}
 
 
 @pytest.mark.parametrize("name", TYPED_FINDERS)

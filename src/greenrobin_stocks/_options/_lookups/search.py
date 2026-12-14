@@ -139,15 +139,17 @@ def tradable_options(
         ValueError: An argument its rule can't read; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain, after one request.
-        UnexpectedResponseError: As ``resolve_chains`` or ``search_options`` raises it.
-        IncompleteResponseError: As ``resolve_chains`` raises it.
-        UnreadableFieldError: A result can't be read as an option; also as
-            ``resolve_chains`` raises it.
+        UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
+        IncompleteResponseError: As ``resolve_chains``.
+        UnreadableFieldError: A result can't be read as an option; also as ``resolve_chains``.
         RequestFailedError: A request failed; no partial list is returned.
     """
     sent = normalize_symbol(symbol)
     filters = check_filters(
-        expiration_date=expiration_date, strike_price=strike_price, option_type=option_type
+        expiration_date=expiration_date,
+        strike_price=strike_price,
+        option_type=option_type,
+        method="find_tradable_options",
     )
     return (yield from search_symbol(state, sent, filters))
 
@@ -168,10 +170,9 @@ def search_symbol(
     Raises:
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain, after one request.
-        UnexpectedResponseError: As ``resolve_chains`` or ``search_options`` raises it.
-        IncompleteResponseError: As ``resolve_chains`` raises it.
-        UnreadableFieldError: A result can't be read as an option; also as
-            ``resolve_chains`` raises it.
+        UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
+        IncompleteResponseError: As ``resolve_chains``.
+        UnreadableFieldError: A result can't be read as an option; also as ``resolve_chains``.
         RequestFailedError: A request failed; no partial list is returned.
     """
     return (
@@ -200,12 +201,14 @@ def _search_chains(
     return kept
 
 
-def option_for_contract(
+def option_for_contract(  # noqa: PLR0913 -- the method's arguments, and its name
     state: ClientState,
     symbol: str,
     expiration_date: object,
     strike_price: object,
     option_type: object,
+    *,
+    method: str | None,
 ) -> Routine[FoundOption]:
     """Read the one active option of a symbol, expiration date, strike and type.
 
@@ -215,6 +218,8 @@ def option_for_contract(
         expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
         strike_price: A ``Decimal``, ``str`` or integral strike.
         option_type: ``"call"`` or ``"put"``.
+        method: The public method called, named in the option type's ``TypeError``; or
+            ``None``.
 
     Returns:
         The found option: the match as the search answered it, with its ``id`` and ``url``.
@@ -226,15 +231,15 @@ def option_for_contract(
         NoTradableChainError: The symbol has no tradable chain, after one request.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
-        UnexpectedResponseError: As ``resolve_chains`` or ``search_options`` raises it.
+        UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
         IncompleteResponseError: A match has no ``id`` or no ``url``; also as
-            ``resolve_chains`` raises it.
+            ``resolve_chains``.
         UnreadableFieldError: A search result can't be read as an option; also as
-            ``resolve_chains`` raises it.
+            ``resolve_chains``.
         RequestFailedError: A request failed.
     """
     sent = normalize_symbol(symbol)
-    contract = check_contract(expiration_date, strike_price, option_type)
+    contract = check_contract(expiration_date, strike_price, option_type, method=method)
     return (yield from find_contract(state, sent, contract))
 
 
@@ -256,11 +261,11 @@ def find_contract(
         NoTradableChainError: The symbol has no tradable chain, after one request.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
-        UnexpectedResponseError: As ``resolve_chains`` or ``search_options`` raises it.
+        UnexpectedResponseError: As ``resolve_chains`` or ``search_options``.
         IncompleteResponseError: A match has no ``id`` or no ``url``; also as
-            ``resolve_chains`` raises it.
+            ``resolve_chains``.
         UnreadableFieldError: A search result can't be read as an option; also as
-            ``resolve_chains`` raises it.
+            ``resolve_chains``.
         RequestFailedError: A request failed.
     """
     matched = yield from _search_chains(

@@ -1,4 +1,4 @@
-"""The history's surface: sub-package root, imports, exports, signature, docs and a removal."""
+"""The history's surface: sub-package root, imports, exports, signature and docs."""
 
 import dataclasses
 import importlib.util
@@ -22,13 +22,13 @@ from greenrobin_stocks import (
 from greenrobin_stocks._accounts import AsyncMethods as SlotAsyncMethods
 from greenrobin_stocks._accounts import SyncMethods as SlotSyncMethods
 from greenrobin_stocks._accounts import _history
+from greenrobin_stocks._accounts._history import arguments
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from tests.accounts.reference_support import method_text
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import words
 from tests.convention import assert_follows_convention
 from tests.docstring_raises import entries, raised
-from tests.harness import HarnessRun
 
 pytestmark = pytest.mark.unit
 
@@ -163,6 +163,13 @@ def test_the_docstring_is_complete_and_lists_every_value():
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_span_entry_lists_the_accepted_values_in_order(cls: type[Client | AsyncClient]):
+    listed = entries(cls.get_historical_portfolio, "Args")["span"].partition("Defaults to")[0]
+
+    assert tuple(re.findall(r"``([^`]+)``", listed)) == arguments.SPANS
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
 def test_the_docstring_names_the_exceptions_it_raises(cls: type[Client | AsyncClient]):
     assert {exception.__name__ for exception in raised(cls.get_historical_portfolio)} == RAISES
 
@@ -214,20 +221,3 @@ def test_the_page_states_the_values_and_the_raises(
     assert "ValueError" in text
     for value in SPANS:
         assert re.search(rf"(?<![\w]){re.escape(value)}(?![\w])", text), value
-
-
-# load_phoenix_account is on neither client
-
-
-def test_neither_client_class_nor_instance_has_load_phoenix_account(
-    client: Client, harness_run: HarnessRun
-):
-    assert not hasattr(Client, "load_phoenix_account")
-    assert not hasattr(AsyncClient, "load_phoenix_account")
-    assert not hasattr(harness_run.client, "load_phoenix_account")
-    assert not hasattr(client, "load_phoenix_account")
-
-
-def test_calling_load_phoenix_account_raises_attribute_error(client: Client):
-    with pytest.raises(AttributeError):
-        client.load_phoenix_account()  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]

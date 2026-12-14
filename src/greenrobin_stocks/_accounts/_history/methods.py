@@ -1,6 +1,6 @@
 """The portfolio-history methods of ``Client`` and ``AsyncClient``, a thin pair over one routine."""
 
-from greenrobin_stocks._accounts._history.arguments import SPANS, Span
+from greenrobin_stocks._accounts._history.arguments import Span
 from greenrobin_stocks._accounts._history.models import PortfolioHistoricalSeries
 from greenrobin_stocks._accounts._history.routine import portfolio_history
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
@@ -22,7 +22,8 @@ class SyncMethods(SyncCore):
         ``get_market_hours(market, date).closes_at`` gives each day's close.
 
         Args:
-            span: How far back the history goes: {spans}. Defaults to ``week``.
+            span: How far back the history goes: ``day``, ``week``, ``month``, ``3month``,
+                ``ytd``, ``year``, ``all``. Defaults to ``week``.
             account_number: The number of one of the login's accounts, or ``None`` for the
                 default account.
 
@@ -44,8 +45,8 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: The history holds a value its model can't read, or a
                 listing entry isn't an object. With ``account_number``, an entry's
                 ``account_number`` isn't a string; without it, an entry's ``is_default``
-                can't be read, or the default account has no number or one that isn't ASCII
-                letters and digits.
+                isn't ``true``, ``false``, ``null`` or ``""``, or the default account has no
+                number or one that isn't ASCII letters and digits.
             LoginRequiredError: The client isn't logged in.
         """
         return self._run(portfolio_history(self._state, span=span, account_number=account_number))
@@ -67,7 +68,8 @@ class AsyncMethods(AsyncCore):
         ``get_market_hours(market, date).closes_at`` gives each day's close.
 
         Args:
-            span: How far back the history goes: {spans}. Defaults to ``week``.
+            span: How far back the history goes: ``day``, ``week``, ``month``, ``3month``,
+                ``ytd``, ``year``, ``all``. Defaults to ``week``.
             account_number: The number of one of the login's accounts, or ``None`` for the
                 default account.
 
@@ -89,20 +91,10 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: The history holds a value its model can't read, or a
                 listing entry isn't an object. With ``account_number``, an entry's
                 ``account_number`` isn't a string; without it, an entry's ``is_default``
-                can't be read, or the default account has no number or one that isn't ASCII
-                letters and digits.
+                isn't ``true``, ``false``, ``null`` or ``""``, or the default account has no
+                number or one that isn't ASCII letters and digits.
             LoginRequiredError: The client isn't logged in.
         """
         return await self._run(
             portfolio_history(self._state, span=span, account_number=account_number)
         )
-
-
-def _listed(values: tuple[str, ...]) -> str:
-    return ", ".join(f"``{value}``" for value in values)
-
-
-# The accepted values are listed from the one definition the annotation and the check share.
-for _method in (SyncMethods.get_historical_portfolio, AsyncMethods.get_historical_portfolio):
-    if _method.__doc__ is not None:
-        _method.__doc__ = _method.__doc__.format(spans=_listed(SPANS))

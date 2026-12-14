@@ -13,6 +13,8 @@ The tax-lot sell calls :func:`prepare_order` for the matching sell's body, exten
 it, and sends it with :func:`send_order`.
 """
 
+import uuid
+
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol, quote_for_symbol
@@ -29,6 +31,16 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     caller_prices,
     check_ticks,
 )
+from greenrobin_stocks._stock_orders._placement.increments import usable_tick
+
+
+def new_ref_id() -> str:
+    """Give a new order's ``ref_id``, unique to the order.
+
+    Returns:
+        A random UUID, as text.
+    """
+    return str(uuid.uuid4())
 
 
 def prepare_order(
@@ -37,6 +49,7 @@ def prepare_order(
     account_number: str | None,
     *,
     order_form_version: int = ORDER_FORM_VERSION,
+    ref_id: str | None = None,
 ) -> Routine[dict[str, JSONValue]]:
     """Read what an order needs and build its body, sending no order.
 
@@ -46,6 +59,8 @@ def prepare_order(
         account_number: The account to act on, or ``None`` for the default account.
         order_form_version: The ``order_form_version`` the body sends, unless the order is
             a trailing stop.
+        ref_id: The ``ref_id`` the body sends, or ``None`` for a new one from
+            :func:`new_ref_id`.
 
     Returns:
         A new body for each call, which the caller may extend before sending it.
@@ -74,7 +89,7 @@ def prepare_order(
     if tick is not None:
         # The tick is Robinhood's data, so one not above zero is refused as an absent one
         # would be, not with the ValueError a caller's price off the tick raises.
-        if not tick > 0:
+        if not usable_tick(tick):
             raise IncompleteResponseError("min_tick_size", subject=spec.symbol)
         check_ticks(caller_prices(spec), tick)
     quote = yield from quote_for_symbol(state, spec.symbol)
@@ -85,7 +100,9 @@ def prepare_order(
         quote=quote,
         now=state.clock.now(),
     )
-    return build_body(spec, reads, order_form_version=order_form_version)
+    if ref_id is None:
+        ref_id = new_ref_id()
+    return build_body(spec, reads, ref_id=ref_id, order_form_version=order_form_version)
 
 
 def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockOrder]:

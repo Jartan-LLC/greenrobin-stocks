@@ -117,36 +117,51 @@ def quoted() -> tuple[QuotedOption, dict[str, object], dict[str, object]]:
     return result, option_payload, entry_payload
 
 
-def test_raw_is_the_option_record_updated_with_its_market_data():
-    result, option_payload, entry_payload = quoted()
+def test_raw_keeps_each_payload_under_its_own_key():
+    option_payload = committed_option()
+    entry_payload = committed_entry()
+    # A field both payloads carry, with a value each, made up.
+    option_payload["state"] = "synthetic-option-state"
+    entry_payload["state"] = "synthetic-quote-state"
 
-    assert result.option.raw is option_payload
+    result = QuotedOption(
+        build(OptionInstrument, option_payload), build(OptionQuote, entry_payload)
+    )
+
+    assert set(result.raw) == {"option", "quote"}
+    assert result.raw["option"] is option_payload
+    assert result.raw["quote"] is entry_payload
+    assert result.raw["option"]["state"] == "synthetic-option-state"
+    assert result.raw["quote"]["state"] == "synthetic-quote-state"
+
+
+def test_raw_agrees_with_the_attributes_raw():
+    result, _, _ = quoted()
+
     assert result.quote is not None
-    assert result.quote.raw is entry_payload
-    assert dict(result.raw) == {**option_payload, **entry_payload}
-    assert result.raw["state"] == entry_payload["state"]
-    assert result.raw["chain_id"] == option_payload["chain_id"]
-    assert result.raw["ask_price"] == entry_payload["ask_price"]
+    assert result.raw["option"] is result.option.raw
+    assert result.raw["quote"] is result.quote.raw
 
 
-def test_raw_without_a_quote_is_the_option_record():
+def test_raw_without_a_quote_holds_none_under_quote():
     option_payload = committed_option()
 
     result = QuotedOption(build(OptionInstrument, option_payload), None)
 
     assert result.quote is None
-    assert dict(result.raw) == option_payload
+    assert dict(result.raw) == {"option": option_payload, "quote": None}
 
 
-def test_raw_is_read_only_and_kept_from_the_payloads_it_was_built_from():
-    result, option_payload, _ = quoted()
+def test_raw_is_read_only():
+    result, _, _ = quoted()
 
     with pytest.raises(TypeError):
-        result.raw["ask_price"] = "1.00"  # type: ignore[index]
+        result.raw["quote"] = None  # type: ignore[index]
+    with pytest.raises(TypeError):
+        del result.raw["option"]  # type: ignore[attr-defined]
     with pytest.raises(AttributeError):
         result.raw = {}  # type: ignore[misc]
-    option_payload["chain_id"] = "changed later"
-    assert result.raw["chain_id"] != "changed later"
+    assert set(result.raw) == {"option", "quote"}
 
 
 @pytest.mark.parametrize("name", ["option", "quote"])

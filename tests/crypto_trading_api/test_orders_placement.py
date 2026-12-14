@@ -145,7 +145,7 @@ def test_each_branch_sends_the_pair_read_then_one_exact_signed_post(
     side, place, order_type, config = branch
     fix_client_order_id(monkeypatch)
     serve_pair(http)
-    http.post(PLACEMENT_URL, status=201, json=order(type=order_type))
+    http.post(PLACEMENT_URL, status=201, json=order(type=order_type, side=side))
 
     placed = place(keyed(client))
 
@@ -188,7 +188,7 @@ def test_a_dollar_amount_is_sent_as_given_and_no_quantity_is_computed(
     client: Client, http: HttpMock, place: Place
 ):
     serve_pair(http)
-    http.post(PLACEMENT_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=None, type=None))
 
     place(keyed(client))
 
@@ -211,7 +211,7 @@ def test_a_stop_order_given_no_time_in_force_is_sent_good_till_cancelled(
     client: Client, http: HttpMock, place: Place
 ):
     serve_pair(http)
-    http.post(PLACEMENT_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=None, type=None))
 
     place(keyed(client))
 
@@ -254,7 +254,7 @@ def test_a_stop_order_sends_each_time_in_force_lower_cased(
     sent: str,
 ):
     serve_pair(http)
-    http.post(PLACEMENT_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=None, type=None))
 
     place(keyed(client), given)
 
@@ -288,7 +288,7 @@ def test_a_given_client_order_id_is_sent_as_given_and_none_is_made(
 ):
     monkeypatch.setattr(order_placement, "new_client_order_id", no_fresh_id)
     serve_pair(http)
-    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=GIVEN_ID))
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=GIVEN_ID, type=None))
 
     placed = place(keyed(client))
 

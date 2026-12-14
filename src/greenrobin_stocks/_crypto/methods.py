@@ -92,7 +92,8 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
                 be read, or the pair found holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
+                code looked for, the symbol trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
         """
@@ -139,10 +140,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
                 be read, or the pair found holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
+                code looked for, the symbol trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
-            IncompleteResponseError: The pair found has no id.
+            IncompleteResponseError: The pair found has no id; its subject is the code
+                looked for, the symbol trimmed and upper-cased.
         """
         return self._run(read_pair_id(self._state, symbol))
 
@@ -164,10 +167,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
                 be read, or the pair found or the quote holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
+                code looked for, the symbol trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
-            IncompleteResponseError: The pair found has no id.
+            IncompleteResponseError: The pair found has no id; its subject is the code
+                looked for, the symbol trimmed and upper-cased.
         """
         return self._run(read_quote(self._state, symbol))
 
@@ -219,12 +224,14 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
                 be read, or the pair found or the historicals answer holds a value a field
                 can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
+                code looked for, the symbol trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed, an ``interval``, ``span`` or
                 ``bounds`` is outside its list, or ``extended`` or ``trading`` bounds come with
                 another span.
-            IncompleteResponseError: The pair found has no id.
+            IncompleteResponseError: The pair found has no id; its subject is the code
+                looked for, the symbol trimmed and upper-cased.
             UnexpectedResponseError: The answer has no ``data_points`` list.
         """
         return self._run(
@@ -1183,7 +1190,8 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
                 be read, or the pair found holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
+                code looked for, the symbol trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
         """
@@ -1230,10 +1238,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
                 be read, or the pair found holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
+                code looked for, the symbol trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
-            IncompleteResponseError: The pair found has no id.
+            IncompleteResponseError: The pair found has no id; its subject is the code
+                looked for, the symbol trimmed and upper-cased.
         """
         return await self._run(read_pair_id(self._state, symbol))
 
@@ -1255,10 +1265,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed.
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
                 be read, or the pair found or the quote holds a value a field can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
+                code looked for, the symbol trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed.
-            IncompleteResponseError: The pair found has no id.
+            IncompleteResponseError: The pair found has no id; its subject is the code
+                looked for, the symbol trimmed and upper-cased.
         """
         return await self._run(read_quote(self._state, symbol))
 
@@ -1310,12 +1322,14 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A listed pair isn't a JSON object, or its asset code can't
                 be read, or the pair found or the historicals answer holds a value a field
                 can't read.
-            UnknownCryptoPairError: No pair has the symbol as its asset code.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; it names the
+                code looked for, the symbol trimmed and upper-cased.
             TypeError: ``symbol`` isn't a ``str``.
             ValueError: ``symbol`` is empty once trimmed, an ``interval``, ``span`` or
                 ``bounds`` is outside its list, or ``extended`` or ``trading`` bounds come with
                 another span.
-            IncompleteResponseError: The pair found has no id.
+            IncompleteResponseError: The pair found has no id; its subject is the code
+                looked for, the symbol trimmed and upper-cased.
             UnexpectedResponseError: The answer has no ``data_points`` list.
         """
         return await self._run(

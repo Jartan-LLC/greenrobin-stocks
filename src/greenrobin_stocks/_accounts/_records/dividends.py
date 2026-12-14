@@ -11,7 +11,7 @@ import datetime
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
 
-from greenrobin_stocks._accounts._records.figures import exact_sum, written
+from greenrobin_stocks._accounts._records.figures import build_from_figures, exact_sum
 from greenrobin_stocks._accounts._records.urls import DIVIDENDS
 from greenrobin_stocks._accounts._selection import (
     AccountsAsked,
@@ -190,12 +190,12 @@ def summarize_dividends(instrument: str, dividends: Sequence[Dividend]) -> Divid
     if not matching:
         return None
     first = matching[0]
-    return build(
+    return build_from_figures(
         DividendSummary,
         {
-            "dividend_rate": None if first.rate is None else written(first.rate),
-            "total_dividend": None if first.amount is None else written(first.amount),
-            "amount_paid_to_date": written(total_dividends(matching)),
+            "dividend_rate": first.rate,
+            "total_dividend": first.amount,
+            "amount_paid_to_date": total_dividends(matching),
         },
     )
 
@@ -341,10 +341,10 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A dividend returned holds a value its model can't read, a
                 dividend isn't a JSON object or its ``account`` isn't text, or a dividend
                 names no account; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
+                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
+                string; or, without ``account_number``, the default account has no number or one
+                that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a dividend is of an account not asked for.
             RequestFailedError: A request failed.
@@ -377,10 +377,10 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: A dividend totalled holds a value its model can't read, a
                 paid or reinvested one has no amount, a dividend isn't a JSON object or its
                 ``account`` isn't text, or a dividend names no account; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                that can't be read, or, given ``account_number``, has an ``account_number``
-                that isn't a string; or, without ``account_number``, the default account has
-                no number or one that isn't ASCII letters and digits.
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a dividend is of an account not asked for.
             RequestFailedError: A request failed.
@@ -442,10 +442,10 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A dividend returned holds a value its model can't read, a
                 dividend isn't a JSON object or its ``account`` isn't text, or a dividend
                 names no account; or a listed entry isn't a JSON object, or, without
-                ``account_number``, has an ``is_default`` that can't be read, or, given
-                ``account_number``, has an ``account_number`` that isn't a string; or, without
-                ``account_number``, the default account has no number or one that isn't ASCII
-                letters and digits.
+                ``account_number``, has an ``is_default`` other than ``true``, ``false``, ``null``
+                or ``""``, or, given ``account_number``, has an ``account_number`` that isn't a
+                string; or, without ``account_number``, the default account has no number or one
+                that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a dividend is of an account not asked for.
             RequestFailedError: A request failed.
@@ -480,10 +480,10 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: A dividend totalled holds a value its model can't read, a
                 paid or reinvested one has no amount, a dividend isn't a JSON object or its
                 ``account`` isn't text, or a dividend names no account; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                that can't be read, or, given ``account_number``, has an ``account_number``
-                that isn't a string; or, without ``account_number``, the default account has
-                no number or one that isn't ASCII letters and digits.
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or a dividend is of an account not asked for.
             RequestFailedError: A request failed.

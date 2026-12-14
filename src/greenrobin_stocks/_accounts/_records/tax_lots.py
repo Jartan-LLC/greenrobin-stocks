@@ -9,7 +9,7 @@ It also holds the methods of both clients that read the tax lots.
 
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import TypeVar
+from typing import Literal, overload
 
 from greenrobin_stocks._accounts._records.urls import OrderLotKind, open_lots_url, order_lots_url
 from greenrobin_stocks._accounts._selection import (
@@ -142,13 +142,6 @@ class ClosedTaxLot(Model):
     term: str | None = text_field()
 
 
-_Lot = TypeVar("_Lot", SelectedTaxLot, ClosedTaxLot)
-_ORDER_LOT_KINDS: dict[type[SelectedTaxLot] | type[ClosedTaxLot], OrderLotKind] = {
-    SelectedTaxLot: "selected",
-    ClosedTaxLot: "closed",
-}
-
-
 def read_open_lots(
     state: ClientState, symbol: str, account_number: object
 ) -> Routine[list[TaxLot]]:
@@ -207,12 +200,30 @@ def read_open_lots(
     return lots
 
 
+@overload
 def read_order_lots(
     state: ClientState,
     order_id: str,
     account_number: str | None,
-    model: type[_Lot],
-) -> Routine[list[_Lot]]:
+    kind: Literal["selected"],
+) -> Routine[list[SelectedTaxLot]]: ...
+
+
+@overload
+def read_order_lots(
+    state: ClientState,
+    order_id: str,
+    account_number: str | None,
+    kind: Literal["closed"],
+) -> Routine[list[ClosedTaxLot]]: ...
+
+
+def read_order_lots(
+    state: ClientState,
+    order_id: str,
+    account_number: str | None,
+    kind: OrderLotKind,
+) -> Routine[list[SelectedTaxLot] | list[ClosedTaxLot]]:
     """Read the tax lots one order selected or closed, in one account, every page.
 
     Args:
@@ -220,7 +231,9 @@ def read_order_lots(
         order_id: The order's id; checked before anything is sent.
         account_number: The account's number, or ``None`` for the default; checked before
             anything is sent.
-        model: The model each lot is read as, which names the lots read.
+        kind: Which lots are read: ``"selected"``, the lots the order selected, each read as
+            a ``SelectedTaxLot``; ``"closed"``, the lots it closed, each read as a
+            ``ClosedTaxLot``.
 
     Returns:
         Every page's lots, in order.
@@ -239,10 +252,12 @@ def read_order_lots(
     number = yield from listed_account_number(state, account_number)
     entries = yield from paginate(
         state,
-        order_lots_url(checked, _ORDER_LOT_KINDS[model]),
+        order_lots_url(checked, kind),
         params={"account_number": number, "fetch_max_abs_values": "true"},
     )
-    return [build(model, entry) for entry in entries]
+    if kind == "selected":
+        return [build(SelectedTaxLot, entry) for entry in entries]
+    return [build(ClosedTaxLot, entry) for entry in entries]
 
 
 class SyncMethods(SyncCore):
@@ -278,10 +293,10 @@ class SyncMethods(SyncCore):
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
                 Also when ``symbol`` is empty after trimming or holds a comma.
             UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                that can't be read, or, given ``account_number``, has an ``account_number``
-                that isn't a string; or, without ``account_number``, the default account has
-                no number or one that isn't ASCII letters and digits.
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or the instrument lookup's answer has no ``results`` list,
                 more than one instrument, or a result that isn't an object; or a lot is of an
@@ -316,10 +331,10 @@ class SyncMethods(SyncCore):
                 digits only, isn't one of the listed accounts, or matches two of them only
                 when letter case is ignored.
             UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
-                can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no
-                number or one that isn't ASCII letters and digits.
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -327,7 +342,7 @@ class SyncMethods(SyncCore):
                 all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
-        return self._run(read_order_lots(self._state, order_id, account_number, SelectedTaxLot))
+        return self._run(read_order_lots(self._state, order_id, account_number, "selected"))
 
     @requires_login
     def get_closed_tax_lots(
@@ -357,10 +372,10 @@ class SyncMethods(SyncCore):
                 digits only, isn't one of the listed accounts, or matches two of them only
                 when letter case is ignored.
             UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
-                can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no
-                number or one that isn't ASCII letters and digits.
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -368,7 +383,7 @@ class SyncMethods(SyncCore):
                 all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
-        return self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))
+        return self._run(read_order_lots(self._state, order_id, account_number, "closed"))
 
 
 class AsyncMethods(AsyncCore):
@@ -404,10 +419,10 @@ class AsyncMethods(AsyncCore):
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
                 Also when ``symbol`` is empty after trimming or holds a comma.
             UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default``
-                that can't be read, or, given ``account_number``, has an ``account_number``
-                that isn't a string; or, without ``account_number``, the default account has
-                no number or one that isn't ASCII letters and digits.
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or the instrument lookup's answer has no ``results`` list,
                 more than one instrument, or a result that isn't an object; or a lot is of an
@@ -442,10 +457,10 @@ class AsyncMethods(AsyncCore):
                 digits only, isn't one of the listed accounts, or matches two of them only
                 when letter case is ignored.
             UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
-                can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no
-                number or one that isn't ASCII letters and digits.
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -453,9 +468,7 @@ class AsyncMethods(AsyncCore):
                 all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
-        return await self._run(
-            read_order_lots(self._state, order_id, account_number, SelectedTaxLot)
-        )
+        return await self._run(read_order_lots(self._state, order_id, account_number, "selected"))
 
     @requires_login
     async def get_closed_tax_lots(
@@ -485,10 +498,10 @@ class AsyncMethods(AsyncCore):
                 digits only, isn't one of the listed accounts, or matches two of them only
                 when letter case is ignored.
             UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
-                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
-                can't be read, or, given ``account_number``, has an ``account_number`` that
-                isn't a string; or, without ``account_number``, the default account has no
-                number or one that isn't ASCII letters and digits.
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` other
+                than ``true``, ``false``, ``null`` or ``""``, or, given ``account_number``, has an
+                ``account_number`` that isn't a string; or, without ``account_number``, the default
+                account has no number or one that isn't ASCII letters and digits.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A request failed.
@@ -496,4 +509,4 @@ class AsyncMethods(AsyncCore):
                 all, which Robinhood refuses with status 400.
             LoginRequiredError: The client isn't logged in.
         """
-        return await self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))
+        return await self._run(read_order_lots(self._state, order_id, account_number, "closed"))

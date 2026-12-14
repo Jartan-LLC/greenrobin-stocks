@@ -6,6 +6,7 @@ other code can add its own beside them.
 """
 
 import inspect
+import typing
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from greenrobin_stocks import (
     TaxLot,
 )
 from greenrobin_stocks._accounts import _records
+from greenrobin_stocks._accounts._records.urls import OrderLotKind
 from tests.accounts.records.test_records_surface import COLLECTION_TEXTS, SPHINX, in_order, joined
 from tests.client.test_core_imports import imported, within
 from tests.client.test_seam import is_slot_import_forbidden
@@ -182,6 +184,26 @@ def test_the_open_lots_take_a_number_or_a_sequence_of_them():
 @pytest.mark.parametrize("name", ORDER_LOT_READS)
 def test_the_order_lot_reads_take_one_number(name: str):
     assert parameters(name)["account_number"].annotation == str | None
+
+
+def test_the_order_lot_read_takes_the_kind_with_one_overload_per_kind():
+    read = _records.tax_lots.read_order_lots
+    parameters = list(inspect.signature(read).parameters.values())
+
+    assert [parameter.name for parameter in parameters] == [
+        "state",
+        "order_id",
+        "account_number",
+        "kind",
+    ]
+    assert parameters[3].annotation == OrderLotKind
+    overloads = {
+        typing.get_args(inspect.signature(overload).parameters["kind"].annotation): typing.get_args(
+            inspect.signature(overload).return_annotation
+        )[-1]
+        for overload in typing.get_overloads(read)
+    }
+    assert overloads == {("selected",): list[SelectedTaxLot], ("closed",): list[ClosedTaxLot]}
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])

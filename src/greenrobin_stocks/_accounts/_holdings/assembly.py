@@ -20,31 +20,29 @@ from greenrobin_stocks._accounts._holdings.models import Holding
 from greenrobin_stocks._accounts._records import (
     Dividend,
     StockPosition,
+    build_from_figures,
     summarize_dividends,
-    written,
 )
-from greenrobin_stocks._accounts._selection import Account, Portfolio
+from greenrobin_stocks._accounts._selection import Account, Portfolio, account_number_of
 from greenrobin_stocks._market_data import (
     Fundamentals,
-    IncompleteResponseError,
     InstrumentRef,
     NotFound,
     StockInstrument,
     StockQuote,
     UnknownSymbol,
     normalize_symbol,
-    select_price,
+    price_or_no_price,
 )
-from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.base import UnreadableFieldError
 
 INACTIVE = "inactive"
 
 
 @dataclass(frozen=True)
 class AccountRecords:
-    """One account's records a holding is measured against: its number, account, portfolio."""
+    """One account's records a holding is measured against: its account and portfolio."""
 
-    number: str
     account: Account
     portfolio: Portfolio
 
@@ -209,12 +207,9 @@ def _ref(symbol: str, held: HeldPosition) -> InstrumentRef:
 def _price(quote: StockQuote | UnknownSymbol | None) -> Decimal | None:
     if not isinstance(quote, StockQuote):
         return None
-    try:
-        return select_price(quote)
-    except IncompleteResponseError:
-        # The quote has no trade price, the one failure of select_price, which sends nothing:
-        # the holding is kept without its market values.
-        return None
+    picked = price_or_no_price(quote)
+    # A quote with no trade price keeps the holding, without its market values.
+    return picked if isinstance(picked, Decimal) else None
 
 
 def _quote_values(
@@ -242,7 +237,7 @@ def build_holding(
     fundamentals: Mapping[str, Fundamentals | UnknownSymbol],
     dividends: Mapping[str, Sequence[Dividend]] | None,
 ) -> Holding:
-    """Compose one holding's values into a mapping and build the ``Holding`` from it.
+    """Compose one holding's values and build the ``Holding`` from them.
 
     Args:
         held: The position, its account's records and its instrument's entry.
@@ -253,18 +248,19 @@ def build_holding(
             ``with_dividends``.
 
     Returns:
-        The holding, whose ``.raw`` is the composed mapping.
+        The holding, whose ``.raw`` holds its present values, figures as written strings.
     """
     price, pe_ratio = _quote_values(held, quotes, fundamentals)
-    account_dividends = None if dividends is None else dividends[held.records.number]
     position, account, portfolio = held.position, held.records.account, held.records.portfolio
+    number = account_number_of(account)
+    account_dividends = None if dividends is None else dividends[number]
     record = _record(held)
     quantity = position.quantity
     total = figures.total_equity(portfolio.equity, portfolio.extended_hours_equity)
     cash = figures.account_cash(account.cash, account.uncleared_deposits)
     text: dict[str, str | None] = {
         "symbol": symbol_of(held),
-        "account_number": held.records.number,
+        "account_number": number,
         "instrument_state": INACTIVE if record is None else record.state,
         "name": None if record is None else record.simple_name or record.name,
         "type": None if record is None else record.type,
@@ -284,9 +280,8 @@ def build_holding(
         "pe_ratio": pe_ratio,
         **_dividend_figures(held, account_dividends),
     }
-    mapping: dict[str, str] = {name: value for name, value in text.items() if value is not None}
-    mapping |= {name: written(value) for name, value in numbers.items() if value is not None}
-    return build(Holding, mapping)
+    values = {name: value for name, value in (text | numbers).items() if value is not None}
+    return build_from_figures(Holding, values)
 
 
 def _dividend_figures(

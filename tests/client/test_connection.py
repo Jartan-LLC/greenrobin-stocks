@@ -932,57 +932,72 @@ def test_a_stop_from_another_task_ends_a_pending_wait_with_no_message_and_no_clo
     assert (held_clock.finished, held_clock.now()) == ([], start)
 
 
-def test_cancelling_the_awaiting_task_closes_the_connection_and_propagates(
+# A wait or a send never closes the connection: its holder does (the stream's owner, whose
+# closing on each of these interrupts tests/streaming/test_owner.py proves).
+
+
+def test_cancelling_the_awaiting_task_propagates_and_leaves_the_connection_open(
     held_clock: HeldClock,
 ):
     side = peer("async", clock=held_clock)
 
-    async def scenario() -> str | Quiet:
+    async def scenario() -> None:
         connection = await run_async(side.state, opened(side.state))
         waiter = asyncio.create_task(run_async(side.state, receive_message(connection, BOUND)))
         await _wait_until(held_clock.entered)
         waiter.cancel()
         with pytest.raises(asyncio.CancelledError):
             await waiter
+        assert side.stream.received() == []
+        assert not connection.stopped
+        await run_async(side.state, close_connection(connection, 1000, ""))
         assert side.stream.received() == [CloseConnection(code=1000, reason="")]
-        assert side.stream.closes >= 1
-        later = run_async(side.state, receive_message(connection, BOUND))
-        return await asyncio.wait_for(later, LIMIT)
 
-    assert asyncio.run(scenario()) is Quiet.STOPPED
+    asyncio.run(scenario())
 
 
-def _send_interrupted(side: Peer, interrupt: BaseException) -> Routine[None]:
+def _send_interrupted(
+    side: Peer, interrupt: BaseException, held: list[Connection]
+) -> Routine[None]:
     connection = yield from opened(side.state)
+    held.append(connection)
     side.stream.interrupt_next_write(interrupt)
     yield from send_message(connection, '{"type":"KEEPALIVE","channel":0}')
 
 
-def test_an_interrupt_during_a_send_closes_the_connection_and_propagates():
+def test_an_interrupt_during_a_send_propagates_and_leaves_the_connection_open():
     side = peer("sync")
+    held: list[Connection] = []
 
     with pytest.raises(KeyboardInterrupt):
-        run_sync(side.state, _send_interrupted(side, KeyboardInterrupt()))
+        run_sync(side.state, _send_interrupted(side, KeyboardInterrupt(), held))
 
+    [connection] = held
+    assert side.stream.received() == []
+    assert not connection.stopped
+    run_sync(side.state, close_connection(connection, 1000, ""))
     assert side.stream.received() == [CloseConnection(code=1000, reason="")]
-    assert side.stream.closes >= 1
 
 
-def test_a_cancellation_during_a_send_closes_the_connection_and_propagates():
+def test_a_cancellation_during_a_send_propagates_and_leaves_the_connection_open():
     side = peer("async")
+    held: list[Connection] = []
 
     async def scenario() -> None:
         with pytest.raises(asyncio.CancelledError):
-            await run_async(side.state, _send_interrupted(side, asyncio.CancelledError()))
+            await run_async(side.state, _send_interrupted(side, asyncio.CancelledError(), held))
+        [connection] = held
         # Checked before the loop ends, whose shutdown would cancel the holder task.
+        assert side.stream.received() == []
+        assert not connection.stopped
+        await run_async(side.state, close_connection(connection, 1000, ""))
         assert side.stream.received() == [CloseConnection(code=1000, reason="")]
-        assert side.stream.closes >= 1
 
     asyncio.run(scenario())
 
 
 @pytest.mark.skipif(not hasattr(signal, "pthread_kill"), reason="needs POSIX signals")
-def test_an_interrupt_during_a_pending_wait_closes_the_connection_and_propagates(
+def test_an_interrupt_during_a_pending_wait_propagates_and_leaves_the_connection_open(
     held_clock: HeldClock,
 ):
     if threading.current_thread() is not threading.main_thread():
@@ -1017,8 +1032,10 @@ def test_an_interrupt_during_a_pending_wait_closes_the_connection_and_propagates
         signal.signal(signal.SIGINT, previous)
 
     assert rendezvous == [True]
+    assert side.stream.received() == []
+    assert not connection.stopped
+    run_sync(side.state, close_connection(connection, 1000, ""))
     assert side.stream.received() == [CloseConnection(code=1000, reason="")]
-    assert run_sync(side.state, receive_message(connection, BOUND)) is Quiet.STOPPED
 
 
 # A connection belongs to the driver that opened it

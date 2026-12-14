@@ -1,11 +1,13 @@
-"""Per-client state: the httpx2 client, package headers, login flag, clock and slot states."""
+"""Per-client state: the httpx2 client, package headers, login flag, clock, slot states and streams."""
 
+import asyncio
 import threading
 from typing import Generic, TypeAlias, TypeVar, cast
 
 import httpx2
 
 from greenrobin_stocks._core.clock import Clock, SystemClock
+from greenrobin_stocks._core.connection import Connection
 from greenrobin_stocks._core.headers import DEFAULT_HEADERS
 
 _T = TypeVar("_T")
@@ -23,6 +25,14 @@ class ClientStateOn(Generic[_Http_co]):
     and two clients on one httpx2 client keep separate headers. Each header change is one
     step under the state's lock, and ``headers()`` is one snapshot, so threads may share a
     state.
+
+    It also records the stream connections the client opened and hasn't closed, in the
+    order they opened: ``add_stream``, ``remove_stream`` and ``open_streams``, each one step
+    under the lock. For the client's close it counts the upgrades in flight, from just
+    before one is sent until its connection is added or the attempt ends without one
+    (``begin_upgrade``, ``end_upgrade``), and holds a closing mark (``mark_closing``,
+    ``clear_closing``) under which no upgrade begins, so ``wait_no_upgrades`` and
+    ``await_no_upgrades`` end once every upgrade begun before the mark has.
     """
 
     def __init__(self, http: _Http_co, *, owns_http: bool) -> None:
@@ -34,6 +44,14 @@ class ClientStateOn(Generic[_Http_co]):
         self._logged_in = False
         self._clock: Clock = SystemClock()
         self._slots: dict[type, object] = {}
+        # A dict keeps insertion order, as a set doesn't.
+        self._streams: dict[Connection, None] = {}
+        self._upgrades = 0
+        # A count, not a flag: two closes at once keep upgrades refused until both end.
+        self._closing = 0
+        self._no_upgrades = threading.Condition(self._lock)
+        # Made by an awaited wait and dropped once set, so no event outlives its loop.
+        self._idle: asyncio.Event | None = None
 
     @property
     def http(self) -> _Http_co:
@@ -77,6 +95,71 @@ class ClientStateOn(Generic[_Http_co]):
         """Remove the package header ``name``; an absent one is no change."""
         with self._lock:
             self._headers.pop(name, None)
+
+    def add_stream(self, connection: Connection) -> None:
+        """Record ``connection``, an upgrade's, as an open stream connection; its upgrade ends."""
+        with self._lock:
+            self._streams[connection] = None
+            self._end_upgrade()
+
+    def remove_stream(self, connection: Connection) -> None:
+        """Forget ``connection`` once it is closed; one not recorded is no change."""
+        with self._lock:
+            self._streams.pop(connection, None)
+
+    def open_streams(self) -> tuple[Connection, ...]:
+        """Return the open stream connections, in the order they were added, as one snapshot."""
+        with self._lock:
+            return tuple(self._streams)
+
+    def begin_upgrade(self) -> bool:
+        """Count an upgrade about to be sent; ``False``, counting nothing, while the client closes."""
+        with self._lock:
+            if self._closing:
+                return False
+            self._upgrades += 1
+            return True
+
+    def end_upgrade(self) -> None:
+        """End an upgrade that added no connection: it answered otherwise, or failed."""
+        with self._lock:
+            self._end_upgrade()
+
+    def _end_upgrade(self) -> None:
+        # Called under the lock.
+        self._upgrades -= 1
+        if self._upgrades:
+            return
+        self._no_upgrades.notify_all()
+        if self._idle is not None:
+            # Every awaited wait runs on the loop that ends the upgrade, so setting is safe.
+            self._idle.set()
+            self._idle = None
+
+    def mark_closing(self) -> None:
+        """Mark the client closing: no upgrade begins until ``clear_closing``."""
+        with self._lock:
+            self._closing += 1
+
+    def clear_closing(self) -> None:
+        """Clear the mark ``mark_closing`` set."""
+        with self._lock:
+            self._closing -= 1
+
+    def wait_no_upgrades(self) -> None:
+        """Block until no upgrade is in flight; for ``Client``, under the closing mark."""
+        with self._no_upgrades:
+            self._no_upgrades.wait_for(lambda: not self._upgrades)
+
+    async def await_no_upgrades(self) -> None:
+        """Await, without blocking the loop, until no upgrade is in flight; for ``AsyncClient``."""
+        with self._lock:
+            if not self._upgrades:
+                return
+            if self._idle is None:
+                self._idle = asyncio.Event()
+            idle = self._idle
+        await idle.wait()
 
     def register(self, slot_state: object) -> None:
         """Register a slot's state object, once per class, from the slot's construction hook.

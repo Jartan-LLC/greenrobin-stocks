@@ -16,9 +16,9 @@ httpx2's ``WebSocketDisconnect`` (the server closed it, with its code and reason
 closed it for a message over ``MAX_MESSAGE_BYTES``, which ``closed_over_bound`` tells),
 ``WebSocketNetworkError`` (the transport failed) or ``WebSocketInvalidTypeReceived`` (the
 server sent a frame that isn't text), again on each later wait. ``stop`` may come from
-another thread (``SyncConnection``) or task (``AsyncConnection``). A ``BaseException``
-that isn't an ``Exception``, such as a cancellation, raised during a wait or a send closes
-the connection before it propagates. Nothing here logs.
+another thread (``SyncConnection``) or task (``AsyncConnection``), and ``stopped`` tells
+that a stop or a close ran. A wait or a send never closes the connection itself, whatever
+it raises: its holder closes it. Nothing here logs.
 
 The bound starts only once the wire is quiet: httpx2's session is reading its network
 stream with every message it read before handed on. So whatever the server sent before
@@ -195,8 +195,8 @@ class _AsyncReads:
     """The network stream as httpx2's session reads it, counting movements under ``changes``.
 
     ``changes`` counts each change of reading here and each end of the holder's wait on the
-    session, which ``AsyncConnection._next`` adds: ``_settle`` needs both to tell that
-    nothing moved.
+    session, which ``AsyncConnection._next`` reports through ``holder_moved``: ``_settle``
+    needs both to tell that nothing moved.
     """
 
     def __init__(self, stream: _AsyncStream, write_timeout: float | None) -> None:
@@ -207,6 +207,14 @@ class _AsyncReads:
 
     def _mark(self, *, reading: bool) -> None:
         self.reading = reading
+        self.changes += 1
+
+    def holder_moved(self) -> None:
+        """Count one end of the connection's holder task's wait on the session.
+
+        The event is the holder's, not the stream's: it is counted here so that ``changes``
+        covers every movement ``_settle`` watches for.
+        """
         self.changes += 1
 
     async def read(self, max_bytes: int, timeout: float | None = None) -> bytes:  # noqa: ASYNC109 -- httpcore2's network stream signature
@@ -285,7 +293,9 @@ class SyncConnection:
         self._inbox: collections.deque[_Item] = collections.deque()
         self._failure: Exception | None = None
         self._stopped = False
-        self._closed = False
+        # Set by the first close to its own release signal, which it sets once it has
+        # released the connection; ``None`` until a close begins.
+        self._closing: threading.Event | None = None
         # The read under which the pump last found httpx2's queue empty.
         self._drained = -1
         # httpx2 types the stream as httpcore2's class; the wrapper only has its methods.
@@ -306,8 +316,8 @@ class SyncConnection:
     def _pump(self) -> None:
         while True:
             with self._changed:
-                self._changed.wait_for(lambda: self._closed or not self._inbox)
-                if self._closed:
+                self._changed.wait_for(lambda: self._closing is not None or not self._inbox)
+                if self._closing is not None:
                     return
                 reads, reading = self._reads.reads, self._reads.reading
             item: _Item
@@ -326,7 +336,11 @@ class SyncConnection:
 
     def _await_reader(self, reads: int, *, reading: bool) -> None:
         def moved() -> bool:
-            return self._closed or self._reads.reads != reads or self._reads.reading != reading
+            return (
+                self._closing is not None
+                or self._reads.reads != reads
+                or self._reads.reading != reading
+            )
 
         with self._changed:
             if moved():
@@ -382,13 +396,7 @@ class SyncConnection:
             WebSocketNetworkError: The transport failed.
             WebSocketInvalidTypeReceived: The server sent a frame that isn't text.
         """
-        try:
-            return self._wait(seconds, clock)
-        except Exception:
-            raise
-        except BaseException:
-            self.close(NORMAL_CLOSURE, "")
-            raise
+        return self._wait(seconds, clock)
 
     def send(self, message: str) -> None:
         """Send ``message`` as one text frame.
@@ -407,11 +415,11 @@ class SyncConnection:
                 self._inbox.append(exc)
                 self._changed.notify_all()
             raise
-        except Exception:
-            raise
-        except BaseException:
-            self.close(NORMAL_CLOSURE, "")
-            raise
+
+    @property
+    def stopped(self) -> bool:
+        """Whether ``stop`` or ``close`` has run: every wait now gives ``Quiet.STOPPED``."""
+        return self._stopped
 
     def stop(self) -> None:
         """End a pending wait, and every later one, with ``Quiet.STOPPED``, from any thread."""
@@ -422,14 +430,31 @@ class SyncConnection:
     def close(self, code: int, reason: str) -> None:
         """Stop, send a close frame with ``code`` and ``reason``, and release the connection.
 
-        Closing again does nothing: a close from another thread returns at once, possibly
-        before an earlier close has released the connection.
+        Closing again sends nothing: a close from another thread returns once the earlier
+        close has released the connection, also when that close raised.
         """
-        with self._changed:
-            if self._closed:
+        release = threading.Event()
+        try:
+            with self._changed:
+                if self._closing is None:
+                    # One assignment both marks the connection closing and names this call
+                    # its closer, so an interrupt can't leave one without the other.
+                    self._closing = release
+                    self._stopped = True
+                    self._changed.notify_all()
+                closing = self._closing
+            if closing is not release:
+                closing.wait()
                 return
-            self._closed = self._stopped = True
-            self._changed.notify_all()
+            # A call, not a nested ``try``: CPython leaves a nested ``try`` line outside the
+            # outer one's handler, so an exception a tracer raises there would skip it.
+            self._release(code, reason)
+        finally:
+            if self._closing is release:
+                release.set()
+
+    def _release(self, code: int, reason: str) -> None:
+        """Send the close frame, leave the session and close the response, each attempted."""
         try:
             self._session.close(code, reason)
         finally:
@@ -469,7 +494,8 @@ class AsyncConnection:
         self._failure: Exception | None = None
         # A failed send's error, raised once the message the holder handed on is taken.
         self._lost: WebSocketNetworkError | None = None
-        self._closed = False
+        # Set by the first close to its own release signal, as on ``SyncConnection``.
+        self._closing: asyncio.Event | None = None
         self._holding = False
         self._holder = asyncio.get_running_loop().create_task(self._hold())
 
@@ -493,7 +519,7 @@ class AsyncConnection:
             return await self._session.receive_text()
         finally:
             self._holding = False
-            self._reads.changes += 1
+            self._reads.holder_moved()
 
     def _quiet(self) -> bool:
         return self._reads.reading and self._holding
@@ -552,13 +578,7 @@ class AsyncConnection:
             WebSocketNetworkError: The transport failed.
             WebSocketInvalidTypeReceived: The server sent a frame that isn't text.
         """
-        try:
-            return await self._wait(seconds, clock)
-        except Exception:
-            raise
-        except BaseException:
-            await self.close(NORMAL_CLOSURE, "")
-            raise
+        return await self._wait(seconds, clock)
 
     async def send(self, message: str) -> None:
         """Send ``message`` as one text frame.
@@ -575,11 +595,11 @@ class AsyncConnection:
             # httpx2's reader reports the end only if its read had begun before the close.
             self._lost = exc
             raise
-        except Exception:
-            raise
-        except BaseException:
-            await self.close(NORMAL_CLOSURE, "")
-            raise
+
+    @property
+    def stopped(self) -> bool:
+        """Whether ``stop`` or ``close`` has run: every wait now gives ``Quiet.STOPPED``."""
+        return self._stopped.is_set()
 
     def stop(self) -> None:
         """End a pending wait, and every later one, with ``Quiet.STOPPED``; on the loop's thread."""
@@ -588,13 +608,25 @@ class AsyncConnection:
     async def close(self, code: int, reason: str) -> None:
         """Stop, send a close frame with ``code`` and ``reason``, and release the connection.
 
-        Closing again does nothing: a close from another task returns at once, possibly
-        before an earlier close has released the connection.
+        Closing again sends nothing: a close from another task returns once the earlier
+        close has released the connection, also when that close raised.
         """
-        if self._closed:
-            return
-        self._closed = True
-        self._stopped.set()
+        release = asyncio.Event()
+        try:
+            if self._closing is None:
+                self._closing = release
+                self._stopped.set()
+            closing = self._closing
+            if closing is not release:
+                await closing.wait()
+                return
+            await self._release(code, reason)
+        finally:
+            if self._closing is release:
+                release.set()
+
+    async def _release(self, code: int, reason: str) -> None:
+        """Send the close frame, end the holder task and close the response, each attempted."""
         try:
             await self._session.close(code, reason)
         finally:

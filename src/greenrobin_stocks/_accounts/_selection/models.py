@@ -205,7 +205,8 @@ class Account(Model):
         crypto_buying_power: Cash available to buy crypto with.
         max_ach_early_access_amount: The most a bank deposit makes available early.
         amount_eligible_for_deposit_cancellation: The deposit amount that can be cancelled.
-        is_default: Whether Robinhood marks this account as the login's default.
+        is_default: Whether Robinhood marks this account as the login's default, read from
+            ``true`` or ``false``; ``None`` for ``null``, ``""`` or no key.
         deactivated: Whether the account is deactivated.
         permanently_deactivated: Whether the account is deactivated for good.
         locked: Whether the account is locked.

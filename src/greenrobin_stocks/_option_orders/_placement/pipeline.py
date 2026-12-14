@@ -56,7 +56,12 @@ def find_option(
         return (yield from option_for_order_by_id(state, target.option_id, opening=opening))
     return (
         yield from option_for_contract(
-            state, target.symbol, target.expiration_date, target.strike, target.option_type
+            state,
+            target.symbol,
+            target.expiration_date,
+            target.strike,
+            target.option_type,
+            method=None,
         )
     )
 

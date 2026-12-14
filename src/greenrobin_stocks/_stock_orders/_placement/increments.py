@@ -219,10 +219,22 @@ def trailing_buy_limit(stop: Decimal, *, tick: Decimal | None) -> Decimal:
     return shape_price(limit, "up", tick=tick)
 
 
+def usable_tick(tick: Decimal) -> bool:
+    """Tell whether an instrument's ``min_tick_size`` is one the tick arithmetic can use.
+
+    Args:
+        tick: The instrument's ``min_tick_size``.
+
+    Returns:
+        ``True`` when ``tick`` is finite and greater than zero.
+    """
+    return tick.is_finite() and tick > 0
+
+
 def _check_tick(tick: Decimal) -> None:
-    # The tick arithmetic assumes a tick greater than zero. Refusing any other fails every
-    # price on that instrument rather than letting an order through without its tick check.
-    if not tick.is_finite() or not tick > 0:
+    # The tick arithmetic assumes a usable tick. Refusing any other fails every price on that
+    # instrument rather than letting an order through without its tick check.
+    if not usable_tick(tick):
         msg = f"tick must be greater than zero, not {tick}"
         raise ValueError(msg)
 

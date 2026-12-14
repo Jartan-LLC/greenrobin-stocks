@@ -351,7 +351,7 @@ def test_a_client_order_id_of_any_uuid_version_is_sent_as_given(
         if request.method == "GET":
             return httpx2.Response(200, json=page([doge_pair()]))
         posted.append(json.loads(request.content)["client_order_id"])
-        return httpx2.Response(201, json=order(client_order_id=given))
+        return httpx2.Response(201, json=order(client_order_id=given, type=None))
 
     client = build_keyed_client(cls, handler=handler, clock=FakeClock())
     try:
@@ -468,7 +468,7 @@ def test_a_dollar_amount_off_the_quote_increment_is_sent_as_given(
     client: Client, http: HttpMock, method: str
 ):
     serve_pair(http, quote_increment="0.000001")
-    http.post(PLACEMENT_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=None, type=None))
 
     placer(method, quantity_or_price="12.3400001", amount_in="price")(keyed(client))
 
@@ -597,7 +597,7 @@ def test_a_dollar_amount_needs_the_quote_increment_not_the_asset_increment(
     client: Client, http: HttpMock
 ):
     serve_pair(http, asset_increment=None)
-    http.post(PLACEMENT_URL, status=201, json=order())
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=None, type=None))
 
     placer("order_crypto_api_limit", quantity_or_price="12.340000", amount_in="price")(
         keyed(client)
@@ -608,7 +608,7 @@ def test_a_dollar_amount_needs_the_quote_increment_not_the_asset_increment(
 
 def test_a_market_order_needs_only_the_asset_increment(client: Client, http: HttpMock):
     serve_pair(http, quote_increment=None)
-    http.post(PLACEMENT_URL, status=201, json=order(type="market"))
+    http.post(PLACEMENT_URL, status=201, json=order(client_order_id=None, type="market"))
 
     placed = placer("order_crypto_api_market")(keyed(client))
 

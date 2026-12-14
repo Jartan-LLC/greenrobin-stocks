@@ -326,7 +326,7 @@ def test_a_keepalive_that_meets_the_end_raises_that_end_not_the_timeout(
     # GIVEN a server that closes the connection just as the client sends its keepalive
     opened(subscriber)
     quotes = subscriber.sync_quotes() if subscriber.kind == "Client" else subscriber.async_quotes()
-    connection = quotes._feed.subscription.connection
+    connection = quotes._feed.subscription.owner.connection
     tried: list[str] = []
 
     def end_before(message: str) -> None:

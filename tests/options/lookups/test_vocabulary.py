@@ -31,6 +31,7 @@ from greenrobin_stocks._options._lookups import (
     matches,
     option_instrument_url,
     pick_chain,
+    refuse_none,
 )
 from tests.client.test_exceptions import ROUND_TRIPS
 from tests.options.lookups.fixtures import CHAIN_ID, OPTION_ID, OTHER_CHAIN_ID, option
@@ -50,8 +51,12 @@ TWO_IDS = ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-2222
     ids=["str", "str-subclass", "date"],
 )
 def test_an_expiration_date_reads_as_its_day(value: object):
-    assert check_filters(expiration_date=value).expiration_date == datetime.date(2026, 1, 2)
-    assert check_contract(value, "1", "call").expiration_date == datetime.date(2026, 1, 2)
+    assert check_filters(expiration_date=value, method=None).expiration_date == datetime.date(
+        2026, 1, 2
+    )
+    assert check_contract(value, "1", "call", method=None).expiration_date == datetime.date(
+        2026, 1, 2
+    )
 
 
 @pytest.mark.parametrize(
@@ -66,9 +71,9 @@ def test_an_expiration_date_of_another_type_is_a_type_error_naming_it(
         rf"^expiration_date must be a datetime\.date or a str written YYYY-MM-DD, not {type_name}"
     )
     with pytest.raises(TypeError, match=message):
-        check_filters(expiration_date=value)
+        check_filters(expiration_date=value, method=None)
     with pytest.raises(TypeError, match=message):
-        check_contract(value, "1", "call")
+        check_contract(value, "1", "call", method=None)
 
 
 @pytest.mark.parametrize(
@@ -79,29 +84,29 @@ def test_an_expiration_date_of_another_type_is_a_type_error_naming_it(
 def test_a_malformed_expiration_date_is_a_value_error_naming_it(value: str):
     message = r"^expiration_date must be a calendar day written YYYY-MM-DD"
     with pytest.raises(ValueError, match=message) as raised:
-        check_filters(expiration_date=value)
+        check_filters(expiration_date=value, method=None)
     assert raised.value.__context__ is None
     with pytest.raises(ValueError, match=message):
-        check_contract(value, "1", "call")
+        check_contract(value, "1", "call", method=None)
 
 
 # check_filters and check_contract
 
 
 def test_no_filter_gives_empty_filters():
-    assert check_filters() == OptionFilters(None, None, None)
+    assert check_filters(method=None) == OptionFilters(None, None, None)
 
 
 def test_each_filter_reads_exactly():
     filters = check_filters(
-        expiration_date="2026-01-02", strike_price="122.50", option_type=" Call "
+        expiration_date="2026-01-02", strike_price="122.50", option_type=" Call ", method=None
     )
     assert filters == OptionFilters(datetime.date(2026, 1, 2), Decimal("122.50"), "call")
     assert str(filters.strike_price) == "122.50"
 
 
 def test_the_contract_reads_as_a_checked_contract():
-    contract = check_contract("2026-01-02", "122.50", " Call ")
+    contract = check_contract("2026-01-02", "122.50", " Call ", method=None)
     assert contract == CheckedContract(datetime.date(2026, 1, 2), Decimal("122.50"), "call")
 
 
@@ -110,8 +115,8 @@ def test_the_contract_reads_as_a_checked_contract():
     [("122.50", "122.50"), (Decimal("122.5555"), "122.5555"), (5, "5")],
 )
 def test_a_strike_reads_as_its_exact_decimal(given: object, read: str):
-    assert str(check_filters(strike_price=given).strike_price) == read
-    assert str(check_contract("2026-01-02", given, "put").strike_price) == read
+    assert str(check_filters(strike_price=given, method=None).strike_price) == read
+    assert str(check_contract("2026-01-02", given, "put", method=None).strike_price) == read
 
 
 @pytest.mark.parametrize(
@@ -140,7 +145,7 @@ def test_a_refused_filter_raises_naming_it(
     arguments: dict[str, Any], error: type[Exception], message: str
 ):
     with pytest.raises(error, match=message):
-        check_filters(**arguments)
+        check_filters(**arguments, method=None)
     contract: dict[str, Any] = {
         "expiration_date": "2026-01-02",
         "strike_price": "1",
@@ -148,7 +153,7 @@ def test_a_refused_filter_raises_naming_it(
     }
     contract.update(arguments)
     with pytest.raises(error, match=message):
-        check_contract(**contract)
+        check_contract(**contract, method=None)
 
 
 @pytest.mark.parametrize(
@@ -161,16 +166,46 @@ def test_a_refused_filter_raises_naming_it(
 )
 def test_the_contract_refuses_none_naming_the_argument(contract: tuple[Any, ...], named: str):
     with pytest.raises(TypeError, match=rf"^{named} must"):
-        check_contract(*contract)
+        check_contract(*contract, method=None)
 
 
 def test_with_several_bad_arguments_the_first_in_signature_order_is_reported():
     with pytest.raises(TypeError, match=r"^expiration_date"):
-        check_contract(None, 1.5, "both")
+        check_contract(None, 1.5, "both", method=None)
     with pytest.raises(TypeError, match=r"^strike_price"):
-        check_contract("2026-01-02", 1.5, "both")
+        check_contract("2026-01-02", 1.5, "both", method=None)
     with pytest.raises(ValueError, match=r"^expiration_date"):
-        check_filters(expiration_date="x", strike_price=1.5, option_type="both")
+        check_filters(expiration_date="x", strike_price=1.5, option_type="both", method=None)
+
+
+def test_a_method_given_leads_the_option_type_type_error():
+    with pytest.raises(TypeError, match=r"^find_x\(\): option_type must be a str\b.*not int$"):
+        check_filters(option_type=5, method="find_x")
+    with pytest.raises(TypeError, match=r"^get_x\(\): option_type must be a str\b.*not NoneType$"):
+        check_contract("2026-01-02", "1", None, method="get_x")
+
+
+def test_no_method_keeps_the_option_type_type_error_as_it_is():
+    with pytest.raises(TypeError, match=r"^option_type must be a str\b.*not int$"):
+        check_contract("2026-01-02", "1", 5, method=None)
+
+
+@pytest.mark.parametrize("method", ["find_x", None])
+def test_a_method_leads_only_the_type_error_it_names(method: str | None):
+    # The value rules outside the option vocabulary keep their own message.
+    with pytest.raises(ValueError, match=r"^option_type must be 'call' or 'put'$"):
+        check_filters(option_type="both", method=method)
+
+
+def test_refuse_none_returns_a_value_given():
+    assert refuse_none(0, "strike_price", method="find_x") == 0
+
+
+def test_refuse_none_names_the_method_and_the_argument():
+    with pytest.raises(TypeError, match=r"^find_x\(\): strike_price is required, not None$"):
+        refuse_none(None, "strike_price", method="find_x")
+    with pytest.raises(TypeError, match=r"^strike_price is required, not None$"):
+        refuse_none(None, "strike_price", method=None)
 
 
 # Matches
@@ -321,7 +356,7 @@ def test_a_by_id_not_found_names_the_id_only():
         None,
     )
     assert error.option_id == OPTION_ID
-    assert error.args == (f"no option or no market data for option_id='{OPTION_ID}'",)
+    assert error.args == (f"no option matches option_id='{OPTION_ID}'",)
 
 
 def test_option_not_found_takes_keyword_arguments_only():

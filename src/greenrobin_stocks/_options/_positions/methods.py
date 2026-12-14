@@ -49,8 +49,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one).
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -97,8 +97,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one).
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -145,8 +145,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one).
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -193,8 +193,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one).
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -246,8 +246,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. Also when ``symbol`` isn't a ``str``.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one). Also when ``symbol`` isn't a ``str``.
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -357,8 +357,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one).
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -405,8 +405,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one).
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -453,8 +453,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one).
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -501,8 +501,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one).
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
@@ -554,8 +554,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in.
-            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
-                generator raises it too. Also when ``symbol`` isn't a ``str``.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str`` (a set or a
+                generator isn't one). Also when ``symbol`` isn't a ``str``.
             ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
                 is empty, or a number isn't one the listing holds, or matches two listed numbers
                 only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
