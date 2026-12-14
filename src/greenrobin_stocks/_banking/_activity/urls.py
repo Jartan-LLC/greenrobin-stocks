@@ -1,4 +1,4 @@
-"""The activity reads' URLs; each read runs ``_bank_records.read_records`` on one."""
+"""The activity reads' URLs; each read runs ``_paged_read.read_records`` on one."""
 
 from typing import Final
 

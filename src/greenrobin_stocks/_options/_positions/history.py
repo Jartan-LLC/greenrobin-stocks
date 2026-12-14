@@ -6,7 +6,7 @@ outside its list raises ``ValueError``.
 """
 
 from collections.abc import Mapping
-from typing import Final, Literal, TypeAlias, TypedDict, Unpack, cast, get_args
+from typing import Final, Literal, TypeAlias, TypedDict, Unpack, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import normalize_symbol
@@ -153,13 +153,11 @@ def option_history(
     interval, span, bounds = check_history_options(keywords)
     asked = normalize_symbol(symbol)
     contract = check_contract(expiration_date, strike_price, option_type)
-    option = yield from find_contract(state, asked, contract)
-    # find_contract returns only an option that has its id.
-    option_id = cast("str", option.id)
+    found = yield from find_contract(state, asked, contract)
     answer = yield from request(
         state,
         "GET",
-        OPTION_HISTORICALS + option_id + "/",
+        OPTION_HISTORICALS + found.id + "/",
         params={"interval": interval, "span": span, "bounds": bounds},
     )
     return history_bars(answer, asked)

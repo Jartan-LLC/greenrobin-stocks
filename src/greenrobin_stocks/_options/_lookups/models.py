@@ -160,6 +160,21 @@ class OptionInstrument(Model):
 
 
 @dataclass(frozen=True)
+class FoundOption:
+    """An option a lookup found, with the ``id`` and ``url`` the lookup checked it has.
+
+    Attributes:
+        option: The option record, as the lookup read it.
+        id: The record's ``id``.
+        url: The record's ``url``, which an order names the option by.
+    """
+
+    option: OptionInstrument
+    id: str
+    url: str
+
+
+@dataclass(frozen=True)
 class ChainRef:
     """One chain a lookup searches.
 

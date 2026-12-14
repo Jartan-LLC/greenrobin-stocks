@@ -14,12 +14,19 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     SIDES,
     TIMES_IN_FORCE,
     TRAIL_TYPES,
+    DollarSpec,
+    LimitSpec,
+    MarketSpec,
     OrderKind,
     OrderSpec,
     Session,
     Side,
+    StopLimitSpec,
+    StopLossSpec,
     TimeInForce,
+    TrailingSpec,
     TrailType,
+    caller_prices,
     dollar_order,
     quantity_order,
     trailing_order,
@@ -29,17 +36,12 @@ pytestmark = pytest.mark.unit
 
 # The stage-1 names the sub-package binds, the ones the tax-lot sell imports.
 STAGE_1_NAMES = [
-    "TimeInForce",
-    "Session",
-    "OrderKind",
-    "OrderSpec",
-    "check_symbol",
+    "Asked",
+    "Numbers",
+    "MarketSpec",
+    "LimitSpec",
+    "check_order",
     "check_positive",
-    "check_choice",
-    "check_quantity",
-    "check_prices",
-    "check_market_time_in_force",
-    "check_session",
 ]
 
 
@@ -51,6 +53,16 @@ class Timing(typing.TypedDict):
 
 
 REGULAR: Timing = {"time_in_force": "gtc", "market_hours": "regular_hours"}
+
+
+class Common(typing.TypedDict):
+    """The fields every share-quantity spec type holds."""
+
+    symbol: str
+    side: Side
+    quantity: Decimal
+    time_in_force: TimeInForce
+    market_hours: Session
 
 
 # Vocabulary and OrderSpec
@@ -92,20 +104,39 @@ def test_the_order_kinds() -> None:
     )
 
 
-def test_an_order_spec_has_the_contracts_fields_in_order() -> None:
-    assert [field.name for field in dataclasses.fields(OrderSpec)] == [
+@pytest.mark.parametrize(
+    ("spec_type", "kind", "own_fields"),
+    [
+        (MarketSpec, "market", ["quantity"]),
+        (DollarSpec, "market", ["amount_in_dollars"]),
+        (LimitSpec, "limit", ["quantity", "limit_price"]),
+        (StopLossSpec, "stop_loss", ["quantity", "stop_price"]),
+        (StopLimitSpec, "stop_limit", ["quantity", "limit_price", "stop_price"]),
+        (TrailingSpec, "trailing_stop", ["quantity", "trail_amount", "trail_type"]),
+    ],
+)
+def test_each_order_spec_type_has_its_kinds_fields_in_order(
+    spec_type: type[OrderSpec], kind: OrderKind, own_fields: list[str]
+) -> None:
+    assert [field.name for field in dataclasses.fields(spec_type)] == [
         "symbol",
         "side",
-        "kind",
-        "quantity",
-        "amount_in_dollars",
-        "limit_price",
-        "stop_price",
-        "trail_amount",
-        "trail_type",
+        *own_fields,
         "time_in_force",
         "market_hours",
     ]
+    assert spec_type.kind == kind
+
+
+def test_order_spec_is_the_union_of_the_six_kind_types() -> None:
+    assert typing.get_args(OrderSpec) == (
+        MarketSpec,
+        DollarSpec,
+        LimitSpec,
+        StopLossSpec,
+        StopLimitSpec,
+        TrailingSpec,
+    )
 
 
 def test_an_order_spec_is_frozen() -> None:
@@ -115,20 +146,18 @@ def test_an_order_spec_is_frozen() -> None:
 
 
 def test_a_direct_order_spec_runs_no_check_and_equals_the_builders() -> None:
-    unchecked = OrderSpec(
+    unchecked = LimitSpec(
         symbol=" abcd ",
         side="sell",
-        kind="limit",
         quantity=Decimal("-1.123456789"),
         limit_price=Decimal("0.37733"),
         time_in_force="gtc",
         market_hours="all_day_hours",
     )
     assert unchecked.quantity == Decimal("-1.123456789")
-    total = OrderSpec(
+    total = LimitSpec(
         symbol="ABCD",
         side="sell",
-        kind="limit",
         quantity=Decimal("5.000"),
         limit_price=Decimal("0.3773"),
         time_in_force="gtc",
@@ -162,25 +191,32 @@ def test_quantity_order_derives_the_kind_from_the_prices_given(
         time_in_force="gfd",
         market_hours="regular_hours",
     )
-    assert spec == OrderSpec(
-        symbol="EFGH",
-        side="sell",
-        kind=kind,
-        quantity=Decimal(10),
-        limit_price=None if limit_price is None else Decimal(limit_price),
-        stop_price=None if stop_price is None else Decimal(stop_price),
-        time_in_force="gfd",
-        market_hours="regular_hours",
-    )
+    common: Common = {
+        "symbol": "EFGH",
+        "side": "sell",
+        "quantity": Decimal(10),
+        "time_in_force": "gfd",
+        "market_hours": "regular_hours",
+    }
+    expected = {
+        "market": MarketSpec(**common),
+        "limit": LimitSpec(**common, limit_price=Decimal("0.3800")),
+        "stop_loss": StopLossSpec(**common, stop_price=Decimal("0.4")),
+        "stop_limit": StopLimitSpec(
+            **common, limit_price=Decimal("0.3800"), stop_price=Decimal("0.4")
+        ),
+    }
+    assert spec == expected[kind]
+    assert spec.kind == kind
     assert str(spec.quantity) == "10"
-    if limit_price is not None:
-        assert str(spec.limit_price) == limit_price
-    if stop_price is not None:
-        assert str(spec.stop_price) == stop_price
+    assert [str(price) for price in caller_prices(spec).values()] == [
+        price for price in (limit_price, stop_price) if price is not None
+    ]
 
 
 def test_quantity_order_keeps_the_callers_digits() -> None:
     spec = quantity_order("ABCD", "10.000", "buy", limit_price="0.38000", **REGULAR)
+    assert isinstance(spec, LimitSpec)
     assert str(spec.quantity) == "10.000"
     assert str(spec.limit_price) == "0.38000"
 
@@ -204,16 +240,16 @@ def test_a_regular_hours_fractional_market_quantity_is_accepted() -> None:
 
 def test_dollar_order_returns_a_market_spec_for_the_amount() -> None:
     spec = dollar_order("efgh", "1.00", "buy", time_in_force="gfd", market_hours="regular_hours")
-    assert spec == OrderSpec(
+    assert spec == DollarSpec(
         symbol="EFGH",
         side="buy",
-        kind="market",
         amount_in_dollars=Decimal("1.00"),
         time_in_force="gfd",
         market_hours="regular_hours",
     )
+    assert spec.kind == "market"
     assert str(spec.amount_in_dollars) == "1.00"
-    assert spec.quantity is None
+    assert not hasattr(spec, "quantity")
 
 
 # trailing_order
@@ -230,10 +266,9 @@ def test_trailing_order_returns_a_trailing_stop_spec(trail_type: TrailType) -> N
         time_in_force="gtc",
         market_hours="regular_hours",
     )
-    assert spec == OrderSpec(
+    assert spec == TrailingSpec(
         symbol="ABCD",
         side="sell",
-        kind="trailing_stop",
         quantity=Decimal(100),
         trail_amount=Decimal("0.0500"),
         trail_type=trail_type,

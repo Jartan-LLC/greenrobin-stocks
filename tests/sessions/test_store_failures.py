@@ -139,7 +139,6 @@ def test_login_raises_oserror_and_sends_nothing_when_the_stored_session_cant_be_
     stored = session_file.read_bytes()
     break_store()
 
-    # WHEN the caller logs in
     with pytest.raises(OSError, match="synthetic"):
         logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
@@ -162,7 +161,6 @@ def test_login_raises_oserror_before_the_refresh_when_the_refused_point_cant_use
     support.refuse_check(http)
     break_store(passing=1)
 
-    # WHEN the caller logs in
     with pytest.raises(OSError, match="synthetic"):
         logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
@@ -185,7 +183,6 @@ def test_with_storing_off_login_neither_reads_nor_locks_the_session_file(
     break_store()
     http.post(TOKEN_URL, json=support.token_answer())
 
-    # WHEN the caller logs in
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
     # THEN the full login went through, and the file is as it was
@@ -210,7 +207,6 @@ def test_refresh_token_raises_oserror_and_sends_nothing_when_the_file_cant_be_us
     before = client._state.get(SessionState).current
     break_store()
 
-    # WHEN the caller refreshes
     with pytest.raises(OSError, match="synthetic"):
         client.refresh_token()
 
@@ -235,7 +231,6 @@ def test_a_call_due_for_renewal_raises_oserror_and_sends_nothing_when_the_file_c
     harness_run.clock.sleep(INSIDE_MARGIN)
     break_store()
 
-    # WHEN the caller makes a guarded call
     with pytest.raises(OSError, match="synthetic"):
         client.fetch_sample()
 
@@ -260,7 +255,6 @@ def test_a_call_due_for_the_keep_alive_raises_oserror_though_its_token_still_wor
     harness_run.clock.sleep(KEEP_ALIVE_AGE)
     break_store()
 
-    # WHEN the caller makes a guarded call
     with pytest.raises(OSError, match="synthetic"):
         client.fetch_sample()
 

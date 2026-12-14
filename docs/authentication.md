@@ -558,3 +558,27 @@ A `crypto_api` call on a client with no keys raises `CryptoApiKeysMissingError` 
 nothing. A 401 is taken as Robinhood refusing the keys or the signature (the signature carries a
 timestamp from the machine's clock), and the call raises `CryptoApiKeysRefusedError`;
 [Error handling](project:error-handling.md) describes both.
+
+## Log records
+
+The login, the session file and renewal log these records, each from the logger named after
+its module: `greenrobin_stocks.` followed by the module the table gives.
+[Logging](logging.md) says how to see them. None
+holds a token, a password, a verification code, a username, an id, a response body or the
+session file's content. A `%s` or `%g` is the value the record names.
+
+| Level | Module | Message | When |
+|---|---|---|---|
+| WARNING | `_sessions.verification` | `Approve this login in the Robinhood app: waiting up to %g s` | Robinhood asks to verify a full login and the login waits for your approval in the app; the wait in seconds |
+| INFO | `_sessions.verification` | `App approval succeeded` | You approved the login in the app |
+| INFO | `_sessions.verification` | `No app approval within %g s: switching the verification to SMS` | No approval came within the wait; the wait in seconds |
+| WARNING | `_sessions.verification` | `Robinhood rejected the %s verification code` | Robinhood rejected a code typed at the prompt, which the login then asks for again; how the code was sent, by SMS or email |
+| WARNING | `_sessions.login` | `No CAPTCHA token given: Robinhood may refuse the login` | A full login posts without `gr_token` |
+| WARNING | `_sessions.login` | `The session could not be saved to %s (%s); the client is logged in` | With storing on, a login's session file can't be locked, read or written, the client staying logged in; the file and the reason |
+| WARNING | `_sessions.login` | `login_with_tokens replaced the session file %s, which recorded a username: the clients logged in with that username and sharing the file raise SessionUsernameMismatchError at their next renewal` | `login_with_tokens` replaced a session file a full login wrote; the file |
+| INFO | `_sessions.store` | `The stored session in %s can't be used` | A session file read at a login or a renewal isn't a usable session; the file |
+| WARNING | `_core.files` | `%s is %s, so others may read what it holds: make it yours and run chmod 600 on it` | On POSIX, the session file or the keys file loaded is readable by group or others, or not owned by the user the process runs as; the file and which of the two applies |
+| INFO | `_sessions.renewal` | `The session was renewed (%s): Robinhood rotated the pair` | A renewal gave the client Robinhood's new pair; what renewed it, such as `before_request` or `refresh_token` |
+| INFO | `_sessions.renewal` | `The session was renewed (%s) from the pair another sharer saved in %s` | A renewal took the pair another client sharing the file saved there, sending nothing; what renewed it and the file |
+| WARNING | `_sessions.renewal` | `The renewed session could not be saved to %s (%s); this client goes on with it, and other sharers of the file will need a full login` | A renewal can't write the pair Robinhood rotated to; the file and the reason |
+| WARNING | `_sessions.renewal` | `The keep-alive renewal failed (%s); the request goes ahead with the current access token, and the keep-alive tries the renewal again in %g seconds` | A keep-alive refresh was answered 429 or 503, or couldn't connect, while the access token still works; the status or the connection failure, and the wait in seconds |

@@ -17,14 +17,19 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     NoTradableChainError,
     OptionChain,
+    OptionInstrument,
     OptionNotFoundError,
     RequestRefusedError,
     UnexpectedResponseError,
     UnknownSymbolError,
+    _options,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._options import (
+    FoundOption,
     chain_for_symbol,
+    check_contract,
+    find_contract,
     option_for_contract,
     option_for_order_by_id,
     tradable_options,
@@ -64,6 +69,9 @@ SYMBOL_OPERATIONS: dict[str, Callable[[ClientState, Any], Routine[Any]]] = {
     "tradable_options": tradable_options,
     "option_for_contract": lambda state, symbol: option_for_contract(state, symbol, *CONTRACT),
 }
+
+
+Operation = Callable[[ClientState], Routine[Any]]
 
 
 def run(client: Client, operation: Callable[..., Routine[Any]], *args: Any, **kwargs: Any) -> Any:
@@ -141,6 +149,69 @@ def test_option_for_id(logged_out_client: Client, http: HttpMock):
 
     assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
     assert sent(http) == [("GET", OPTION_URL, {})]
+
+
+# The found option: the record, with the id and url the lookup checked
+
+
+def answer_search(http: HttpMock) -> None:
+    answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, query=CONTRACT_QUERY, json=page(option()))
+
+
+def answer_by_id(http: HttpMock) -> None:
+    http.get(OPTION_URL, json=option())
+
+
+# Each lookup returning the found option: how its record is answered, and the lookup.
+FOUND_LOOKUPS: dict[str, tuple[Callable[[HttpMock], None], Operation]] = {
+    "option_for_contract": (
+        answer_search,
+        lambda state: option_for_contract(state, "AAPL", *CONTRACT),
+    ),
+    "find_contract": (
+        answer_search,
+        lambda state: find_contract(state, "AAPL", check_contract(*CONTRACT)),
+    ),
+    "option_for_id": (answer_by_id, lambda state: option_for_id(state, OPTION_ID)),
+    "order-opening": (
+        answer_by_id,
+        lambda state: option_for_order_by_id(state, OPTION_ID, opening=True),
+    ),
+    "order-closing": (
+        answer_by_id,
+        lambda state: option_for_order_by_id(state, OPTION_ID, opening=False),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", FOUND_LOOKUPS)
+def test_each_lookup_returns_the_found_option_of_the_record(
+    logged_out_client: Client, http: HttpMock, case: str
+):
+    answer, operation = FOUND_LOOKUPS[case]
+    answer(http)
+
+    found = run(logged_out_client, operation)
+
+    assert isinstance(found, FoundOption)
+    assert (found.id, found.url) == (OPTION_ID, OPTION_URL)
+    assert isinstance(found.option, OptionInstrument)
+    assert found.option.raw == option()
+
+
+@pytest.mark.parametrize("value", [7, None, b"58ed3651-0ef6-5622-97ba-9152a88f9150"])
+@pytest.mark.parametrize("opening", [True, False])
+def test_an_order_read_by_id_refuses_an_id_other_than_a_str_before_any_request(
+    logged_out_client: Client, http: HttpMock, value: object, opening: bool
+):
+    with pytest.raises(TypeError, match=r"^option_id"):
+        run(logged_out_client, option_for_order_by_id, value, opening=opening)
+    assert http.calls == []
+
+
+def test_the_root_does_not_re_import_option_filters():
+    assert not hasattr(_options, "OptionFilters")
 
 
 # Failures
@@ -289,7 +360,7 @@ def test_a_closing_read_by_id_returns_the_option_whatever_its_state(
 
     found = run(logged_out_client, option_for_order_by_id, OPTION_ID, opening=False)
 
-    assert (found.id, found.state) == (OPTION_ID, state)
+    assert (found.id, found.option.state) == (OPTION_ID, state)
     assert sent(http) == [("GET", OPTION_URL, {})]
 
 
@@ -337,7 +408,6 @@ def test_a_bad_symbol_is_refused_before_any_request(
     assert http.calls == []
 
 
-Operation = Callable[[ClientState], Routine[Any]]
 # Each operation called with one refused input, and the argument the refusal names.
 REFUSED: dict[str, tuple[Operation, str]] = {
     "filter-strike": (

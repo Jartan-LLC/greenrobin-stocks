@@ -7,7 +7,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import check_instrument_id
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups.errors import InactiveOptionError, OptionNotFoundError
-from greenrobin_stocks._options._lookups.models import OptionInstrument
+from greenrobin_stocks._options._lookups.models import FoundOption, OptionInstrument
 from greenrobin_stocks._options._lookups.search import is_active
 from greenrobin_stocks._options._lookups.urls import option_instrument_url
 from greenrobin_stocks._request import (
@@ -32,7 +32,7 @@ def _read(state: ClientState, url: str) -> Routine[tuple[bool, JSONValue | None]
     return True, answer
 
 
-def option_for_id(state: ClientState, option_id: str) -> Routine[OptionInstrument]:
+def option_for_id(state: ClientState, option_id: str) -> Routine[FoundOption]:
     """Read one option by its id, with one request.
 
     Args:
@@ -41,7 +41,7 @@ def option_for_id(state: ClientState, option_id: str) -> Routine[OptionInstrumen
             lower-cased.
 
     Returns:
-        The option, with its ``id`` and ``url``.
+        The found option: the record, with its ``id`` and ``url``.
 
     Raises:
         TypeError: ``option_id`` isn't a ``str``; nothing is sent.
@@ -58,8 +58,8 @@ def option_for_id(state: ClientState, option_id: str) -> Routine[OptionInstrumen
 
 
 def option_for_order_by_id(
-    state: ClientState, option_id: str, *, opening: bool
-) -> Routine[OptionInstrument]:
+    state: ClientState, option_id: object, *, opening: bool
+) -> Routine[FoundOption]:
     """Read one option by its id for an order, refusing an inactive one when opening.
 
     The read and its checks are ``option_for_id``'s. A close skips the ``state`` check, for
@@ -68,11 +68,11 @@ def option_for_order_by_id(
     Args:
         state: The client's state.
         option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case; sent
-            lower-cased.
+            lower-cased. Any type is taken, and one other than ``str`` refused.
         opening: Whether the order or leg opens a position.
 
     Returns:
-        The option, with its ``id`` and ``url``.
+        The found option, as ``option_for_id`` returns it.
 
     Raises:
         TypeError: As ``option_for_id`` raises it.
@@ -86,17 +86,18 @@ def option_for_order_by_id(
         RequestFailedError: As ``option_for_id`` raises it.
     """
     sent = check_instrument_id(option_id, argument="option_id")
-    option = yield from _option_for_checked_id(state, sent)
+    found = yield from _option_for_checked_id(state, sent)
     if not opening:
-        return option
+        return found
+    option = found.option
     if option.state is None:
         raise IncompleteResponseError("state", subject=sent)
     if not is_active(option):
         raise InactiveOptionError(sent, option.state)
-    return option
+    return found
 
 
-def _option_for_checked_id(state: ClientState, sent: str) -> Routine[OptionInstrument]:
+def _option_for_checked_id(state: ClientState, sent: str) -> Routine[FoundOption]:
     """Read the option of the checked id ``sent``, as ``option_for_id`` documents."""
     url = option_instrument_url(sent)
     found, answer = yield from _read(state, url)
@@ -113,4 +114,4 @@ def _option_for_checked_id(state: ClientState, sent: str) -> Routine[OptionInstr
         )
     if option.url is None:
         raise IncompleteResponseError("url", subject=sent)
-    return option
+    return FoundOption(option, option.id, option.url)

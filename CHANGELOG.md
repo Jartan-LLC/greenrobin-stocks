@@ -612,6 +612,23 @@ upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.
 - The notes of `cancel_all_stock_orders` and `cancel_all_option_orders` add that
   `get_all_stock_orders` and `get_all_option_orders` raise `UnreadableFieldError` if any order in
   the history can't be read, and that running the cancel-all again still works then.
+- An `account` URL's account segment is read as sent, without percent-decoding. A dividend whose
+  `account` segment is percent-encoded (`12%33`) or holds anything but ASCII letters and digits
+  (`123;x`) raises `UnreadableFieldError` naming `Dividend.account`. The other reads that tell a
+  record's account by its `account` URL (`get_documents`, `download_all_documents`, the option
+  position events, the stock-order reads and the stock-order export) take a percent-encoded
+  segment as naming no account and raise `UnexpectedResponseError`, as their Raises give for
+  one. A bank deposit or withdrawal whose reply's `account` URL holds such a segment raises as
+  one naming another account: the transfer may have been made.
+- `get_all_open_crypto_api_orders` asks v2 for pages of 100 orders through `limit` (a size
+  unmeasured live) instead of Robinhood's default page, so a long order history takes fewer
+  requests against the rate limit. When Robinhood refuses the first page's `limit` with 400 or
+  422, that page is sent again once without it and the history is read at the default page
+  size. A first page's `next` link outside the official API's paths raises
+  `UnexpectedResponseError` before anything more is sent. `cancel_all_crypto_api_orders` still
+  reads at the default page size.
+- `CryptoApiPairUnusableError.field` is typed `Literal["asset_increment", "quote_increment"]`, the
+  two pair fields it can name, instead of `str`.
 
 ### Removed
 

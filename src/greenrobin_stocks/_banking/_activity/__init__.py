@@ -1,7 +1,7 @@
 """Activity: card transactions, payments, fees, referrals and devices.
 
 The reads are on both clients, each guarded and one line over
-``greenrobin_stocks._banking._bank_records.read_records``, which returns every page or
+``greenrobin_stocks._banking._paged_read.read_records``, which returns every page or
 raises. The models of ``models`` are this sub-package's exports. The rules every banking
 sub-package follows are in ``greenrobin_stocks._banking``.
 """
@@ -19,7 +19,7 @@ from greenrobin_stocks._banking._activity.models import (
     SubscriptionFee,
     SubscriptionFeeRefund,
 )
-from greenrobin_stocks._banking._activity.reads import (
+from greenrobin_stocks._banking._activity.urls import (
     CARD_TRANSACTIONS_URL,
     INTEREST_PAYMENTS_URL,
     MARGIN_INTEREST_URL,
@@ -28,7 +28,7 @@ from greenrobin_stocks._banking._activity.reads import (
     STOCK_LOAN_PAYMENTS_URL,
     SUBSCRIPTION_FEES_URL,
 )
-from greenrobin_stocks._banking._bank_records import read_records
+from greenrobin_stocks._banking._paged_read import read_records
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 
 # In the models' order of definition, not sorted.

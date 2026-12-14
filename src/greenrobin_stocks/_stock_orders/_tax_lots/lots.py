@@ -1,20 +1,20 @@
 """Stage 1 of a tax-lot sell, as placement numbers its stages, and the lot fields its body adds.
 
-Every function here is pure. :func:`tax_lot_sale` checks the caller's arguments in
-placement's order, with the lot list in the number step, and raises the built-in
-``TypeError`` or ``ValueError`` at the first refusal, before any request:
+Every function here is pure. :func:`tax_lot_sale` runs placement's check sequence
+(``check_order``) on the caller's arguments, with the lot list in its number step, and raises
+the built-in ``TypeError`` or ``ValueError`` at the first refusal, before any request:
 
 1. the symbol;
-2. ``lots``: a ``list`` or ``tuple``, not empty; each entry in order a mapping with exactly the
-   keys ``open_lot_id`` and ``quantity``, its id a non-blank ``str``, trimmed, and its quantity
-   a number greater than zero; then no trimmed id in two entries;
-3. ``limit_price``, when given;
-4. ``time_in_force``, then ``market_hours``;
-5. each lot's quantity against the whole-share rule and the quantity-places rule, by order
+2. the numbers: ``lots``, a ``list`` or ``tuple``, not empty, each entry in order a mapping
+   with exactly the keys ``open_lot_id`` and ``quantity``, its id a non-blank ``str``, trimmed,
+   and its quantity a number greater than zero, then no trimmed id in two entries; then
+   ``limit_price``, when given;
+3. ``time_in_force``, then ``market_hours``;
+4. each lot's quantity against the whole-share rule and the quantity-places rule, by order
    kind and session;
-6. the limit price's band places;
-7. the market-sell time-in-force rule;
-8. the session rule.
+5. the limit price's band places;
+6. the market-sell time-in-force rule;
+7. the session rule.
 
 An entry is named ``lots[<i>]`` and its quantity ``lots[<i>]["quantity"]``, ``<i>`` its index;
 no message shows an ``open_lot_id`` value. The order's quantity is the lots' exact sum.
@@ -27,23 +27,15 @@ from decimal import Decimal, Inexact, InvalidOperation, Overflow, Rounded
 from typing import Final, cast
 
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request.values import JSONValue  # not _request: tax lots send no request
+from greenrobin_stocks._orders.increments import exact_context, finite_exponent
+from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders._placement import (
-    SESSIONS,
-    TIMES_IN_FORCE,
-    OrderKind,
-    OrderSpec,
-    Session,
-    TimeInForce,
-    check_choice,
-    check_market_time_in_force,
+    Asked,
+    LimitSpec,
+    MarketSpec,
+    Numbers,
+    check_order,
     check_positive,
-    check_prices,
-    check_quantity,
-    check_session,
-    check_symbol,
-    exact_context,
-    finite_exponent,
 )
 
 LOT_KEYS: Final = ("open_lot_id", "quantity")
@@ -60,7 +52,7 @@ class TaxLotSale:
             order.
     """
 
-    spec: OrderSpec
+    spec: MarketSpec | LimitSpec
     lots: tuple[tuple[str, Decimal], ...]
 
 
@@ -195,26 +187,47 @@ def tax_lot_sale(
         TypeError: The symbol, the lot list's form, an id or a number is of a refused type.
         ValueError: Any other refusal, the first in the module's order.
     """
-    checked_symbol = check_symbol(symbol)
-    checked_lots = check_lots(lots)
-    checked_limit = None if limit_price is None else check_positive(limit_price, "limit_price")
-    checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
-    checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
-    kind: OrderKind = "market" if checked_limit is None else "limit"
-    for i, (_, quantity) in enumerate(checked_lots):
-        check_quantity(quantity, quantity_label(i), kind=kind, market_hours=checked_hours)
-    if checked_limit is not None:
-        check_prices({"limit_price": checked_limit})
-    check_market_time_in_force(checked_time, kind=kind, side="sell")
-    check_session(checked_hours, kind=kind)
-    spec = OrderSpec(
-        symbol=checked_symbol,
-        side="sell",
-        kind=kind,
-        quantity=exact_total([quantity for _, quantity in checked_lots]),
-        limit_price=checked_limit,
-        time_in_force=checked_time,
-        market_hours=checked_hours,
+
+    def numbers() -> Numbers[tuple[list[tuple[str, Decimal]], Decimal | None]]:
+        checked_lots = check_lots(lots)
+        checked_limit = None if limit_price is None else check_positive(limit_price, "limit_price")
+        return Numbers(
+            kind="market" if checked_limit is None else "limit",
+            quantities=tuple(
+                (quantity_label(i), quantity) for i, (_, quantity) in enumerate(checked_lots)
+            ),
+            prices={} if checked_limit is None else {"limit_price": checked_limit},
+            values=(checked_lots, checked_limit),
+        )
+
+    checked = check_order(
+        Asked(
+            symbol=symbol,
+            numbers=numbers,
+            side="sell",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+        )
+    )
+    checked_lots, checked_limit = checked.numbers.values
+    total = exact_total([quantity for _, quantity in checked_lots])
+    spec = (
+        MarketSpec(
+            symbol=checked.symbol,
+            side="sell",
+            quantity=total,
+            time_in_force=checked.time_in_force,
+            market_hours=checked.market_hours,
+        )
+        if checked_limit is None
+        else LimitSpec(
+            symbol=checked.symbol,
+            side="sell",
+            quantity=total,
+            limit_price=checked_limit,
+            time_in_force=checked.time_in_force,
+            market_hours=checked.market_hours,
+        )
     )
     return TaxLotSale(spec=spec, lots=tuple(checked_lots))
 

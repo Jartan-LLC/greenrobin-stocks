@@ -183,7 +183,6 @@ def test_the_refresh_after_robinhood_refused_the_stored_token_carries_no_authori
     support.refuse_check(http)
     http.post(TOKEN_URL, json=refresh_answer())
 
-    # WHEN the caller logs in
     logged_out_client.login()
 
     # THEN the check carried the stored token, and the refresh carries no Authorization
@@ -339,7 +338,6 @@ def test_a_failed_refresh_goes_to_one_full_login_with_the_stored_device_token(
         json=token_answer(access_token=FULL_ACCESS_TOKEN, refresh_token=FULL_REFRESH_TOKEN),
     )
 
-    # WHEN the caller logs in
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
     # THEN exactly one refresh, not resent, then the full login with the stored device token
@@ -472,7 +470,6 @@ def test_a_file_renewed_meanwhile_is_adopted_with_no_refresh_and_no_full_login(
         sync_cls if kind == "Client" else async_cls, handler=handler, logged_in=False
     )
 
-    # WHEN the caller logs in
     support.call(client, "login")
 
     # THEN the login took the file's pair: the check only, no refresh, no full login

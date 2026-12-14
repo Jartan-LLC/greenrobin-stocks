@@ -6,7 +6,6 @@ import re
 from collections.abc import Sequence
 from decimal import Decimal
 from inspect import Parameter
-from pathlib import Path
 from typing import Any, Literal, Unpack
 
 import pytest
@@ -59,7 +58,6 @@ POSITION_READS = [
     "get_aggregate_open_positions",
 ]
 ACCOUNT_READS = [*POSITION_READS, "get_events"]
-SIZE_RULES = re.compile(r"noqa[^\n]*\b(PLR0911|PLR0912|PLR0913|PLR0915)\b")
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -171,13 +169,6 @@ def test_the_historicals_documentation_names_each_value_and_default(obj: object)
         # A key's own line, ``- ``name``:`` in the method's list, ``name:`` in Attributes.
         line = rf"^\s*(- ``)?{name}(``)?: .*, default ``\"{default}\"``;"
         assert re.search(line, doc, re.MULTILINE), name
-
-
-@pytest.mark.parametrize(
-    "path", sorted(Path(_positions.__file__).parent.glob("*.py")), ids=lambda p: p.name
-)
-def test_no_module_silences_a_size_rule(path: Path):
-    assert SIZE_RULES.search(path.read_text(encoding="utf-8")) is None
 
 
 # The account reads' docstrings

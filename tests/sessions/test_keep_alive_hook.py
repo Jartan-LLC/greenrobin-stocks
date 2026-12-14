@@ -171,7 +171,6 @@ def test_a_due_record_gets_one_keep_alive_renew_when_what_it_leaves_is_not_due( 
     stub = RenewStub([step])
     install(monkeypatch, stub)
 
-    # WHEN the hook runs before a call
     run_hook(logged_out_client)
 
     # THEN one renew, of the current record, for the keep-alive trigger, and nothing sent

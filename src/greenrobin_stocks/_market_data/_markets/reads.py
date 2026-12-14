@@ -35,7 +35,7 @@ def markets(state: ClientState) -> Routine[list[Market]]:
 def market_hours(state: ClientState, market: object, date: object) -> Routine[MarketHours]:
     """``get_market_hours``: one request to ``markets/<MARKET>/hours/<date>/``."""
     checked = checked_market(market)
-    return (yield from _hours_on(state, checked, day_text(check_day(date, "date"))))
+    return (yield from _hours_on(state, checked, date))
 
 
 def today_hours(state: ClientState, market: object) -> Routine[MarketHours]:
@@ -58,7 +58,7 @@ def next_open_hours_after_date(
 ) -> Routine[MarketHours]:
     """``get_market_next_open_hours_after_date``: the hours on ``date``, then their link."""
     checked = checked_market(market)
-    on_date = yield from _hours_on(state, checked, day_text(check_day(date, "date")))
+    on_date = yield from _hours_on(state, checked, date)
     return (
         yield from _follow(state, on_date.next_open_hours, field="next_open_hours", market=checked)
     )
@@ -71,8 +71,9 @@ def top_movers_sp500(state: ClientState, direction: object) -> Routine[list[Move
     return [build(Mover, item) for item in items]
 
 
-def _hours_on(state: ClientState, market: str, day: str) -> Routine[MarketHours]:
-    """Read a checked market's hours on a checked day, with one request."""
+def _hours_on(state: ClientState, market: str, date: object) -> Routine[MarketHours]:
+    """Check ``date``, then read a checked market's hours on it, with one request."""
+    day = day_text(check_day(date, "date"))
     answer = yield from request(state, "GET", market_hours_url(market, day))
     return build(MarketHours, answer)
 

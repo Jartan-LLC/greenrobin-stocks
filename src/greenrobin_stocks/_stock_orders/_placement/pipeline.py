@@ -55,9 +55,8 @@ def prepare_order(
         ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent, or
             isn't one of the listed accounts, or matches two of them only when letter case is
             ignored; a caller price isn't a multiple of the instrument's tick; a trailing
-            sell's stop price would be at or below zero; a trailing stop's rounded stop price
-            isn't below the last trade price for a sell or above it for a buy; or ``spec``
-            lacks a value its kind sends.
+            sell's stop price would be at or below zero; or a trailing stop's rounded stop
+            price isn't below the last trade price for a sell or above it for a buy.
         DefaultAccountError: Without a number, Robinhood lists no account, or lists several and
             marks none or several as the default.
         UnknownSymbolError: Robinhood doesn't know the symbol.

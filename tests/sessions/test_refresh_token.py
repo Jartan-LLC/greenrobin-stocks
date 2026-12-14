@@ -166,7 +166,6 @@ def test_refresh_token_sends_one_refresh_returns_none_and_saves_the_new_pair(
     log_in_from_file(harness_run, client, http, session_file)
     http.post(TOKEN_URL, json=refresh_answer())
 
-    # WHEN the caller refreshes
     result = client.refresh_token()
 
     # THEN one request, the refresh with renewal's body, and None returned
@@ -264,7 +263,6 @@ def test_a_stale_session_or_one_of_no_lifetime_is_refreshed_once_and_renewed_no_
     harness_run.clock.sleep(advance)
     http.post(TOKEN_URL, json=refresh_answer())
 
-    # WHEN the caller refreshes, then makes a guarded call
     assert client.refresh_token() is None
     assert_sample_carries(client, http, NEW_ACCESS_TOKEN)
 
@@ -305,7 +303,6 @@ def test_a_refused_refresh_raises_full_login_with_its_cause_and_leaves_the_file(
     body = {"error": "invalid_grant"}
     http.post(TOKEN_URL, status=status, json=body)
 
-    # WHEN the caller refreshes
     with pytest.raises(FullLoginRequiredError) as excinfo:
         client.refresh_token()
 
@@ -434,7 +431,6 @@ def test_a_refresh_answered_retry_later_keeps_the_session_and_a_later_call_renew
     before = session(harness_run)
     http.post(TOKEN_URL, status=status, json={"detail": "synthetic: later"})
 
-    # WHEN the caller refreshes
     with pytest.raises(RetryLaterError) as excinfo:
         client.refresh_token()
 
@@ -444,7 +440,6 @@ def test_a_refresh_answered_retry_later_keeps_the_session_and_a_later_call_renew
     assert session(harness_run) == before
     assert session_file.read_bytes() == content
 
-    # WHEN Robinhood accepts a later refresh
     http.post(TOKEN_URL, json=refresh_answer())
     assert client.refresh_token() is None
 

@@ -100,7 +100,6 @@ def test_a_session_file_that_isnt_private_warns_once_and_loads(  # noqa: PLR0913
     if foreign:
         support.run_as_another_user(monkeypatch)
 
-    # WHEN the client logs in from it
     stored_login(logged_out_client, http, session_file)
 
     # THEN one WARNING names the file, what applies and the fix

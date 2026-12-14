@@ -221,7 +221,6 @@ def test_a_logout_under_the_lock_returns_superseded_with_none(
     http.post(TOKEN_URL, json=refresh_answer())
     monkeypatch.setattr(module, name, logout_first(logged_out_client._state, getattr(module, name)))
 
-    # WHEN the renewal runs
     outcome = run_renew(logged_out_client, stale)
 
     # THEN it reports that the session it was given is gone, and the client holds none
@@ -282,7 +281,6 @@ def test_the_refused_point_decides_from_the_outcome_renew_returns(  # noqa: PLR0
 
     monkeypatch.setattr(renewal, "renew", stub)
 
-    # WHEN the client logs in with its username and password
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
     # THEN a renewed or adopted pair logs it in from the stored session, sending nothing;

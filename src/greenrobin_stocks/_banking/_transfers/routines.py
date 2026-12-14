@@ -14,7 +14,7 @@ from uuid import uuid4
 
 from greenrobin_stocks._accounts import (
     DefaultAccountError,
-    account_url_number,
+    account_url_segment,
     check_account_number,
     default_entry,
     entry_number,
@@ -202,9 +202,9 @@ def transfer(
         UnexpectedResponseError: A page of the account listing isn't a page of results, or
             links off Robinhood's hosts; or the success reply isn't a JSON object, holds a
             value a field can't read, has no id, or names an account other than the one sent
-            (its ``account_id``, or the number in its ``account`` URL, letter case ignored; a
-            value that isn't a string counts as another), and its detail says the transfer may
-            have been made.
+            (its ``account_id``, or the account segment of its ``account`` URL as sent, letter
+            case ignored; a value that isn't a string counts as another), and its detail says
+            the transfer may have been made.
     """
     relationship = check_relationship_url(ach_relationship)
     value = check_amount(amount)
@@ -252,10 +252,14 @@ def names_another_account(value: JSONValue | None, sent: str) -> bool:
 
 def _names_another_bank_account(raw: Mapping[str, JSONValue], sent: str) -> bool:
     # An ``account`` string that isn't an account URL names no account: a wrong guess at the
-    # reply's shape then misses a mismatch rather than refusing a reply that matches.
+    # reply's shape then misses a mismatch rather than refusing a reply that matches. An account
+    # URL's segment is compared as sent, so one that isn't the sent number, a percent-encoded
+    # form of it included, names another account.
     url = raw.get("account")
-    number = account_url_number(url) if isinstance(url, str) else url
-    return names_another_account(raw.get("account_id"), sent) or names_another_account(number, sent)
+    segment = account_url_segment(url) if isinstance(url, str) else url
+    return names_another_account(raw.get("account_id"), sent) or names_another_account(
+        segment, sent
+    )
 
 
 def unlink_url(bank_id: str) -> str:

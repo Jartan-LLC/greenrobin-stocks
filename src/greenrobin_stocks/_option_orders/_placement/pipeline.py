@@ -10,8 +10,6 @@ which raises a reply that holds no order with an id as ``UnexpectedResponseError
 ``RequestFailedError``, so that advice applies to it too.
 """
 
-from typing import cast
-
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._option_orders._history import (
@@ -27,17 +25,17 @@ from greenrobin_stocks._option_orders._placement.checks import (
 )
 from greenrobin_stocks._option_orders._placement.ticks import check_tick
 from greenrobin_stocks._options import (
-    OptionInstrument,
+    FoundOption,
     option_for_contract,
     option_for_order_by_id,
 )
-from greenrobin_stocks._request import IncompleteResponseError, JSONValue
+from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import PLACED_OUTCOME, post_noting_outcome
 
 
 def find_option(
     state: ClientState, target: ContractTarget | IdTarget, *, opening: bool
-) -> Routine[OptionInstrument]:
+) -> Routine[FoundOption]:
     """Find the option an order names, with one option lookup.
 
     Args:
@@ -47,7 +45,7 @@ def find_option(
             the lookup by contract finds only active options.
 
     Returns:
-        The option the lookup returns, with its ``id`` and ``url``.
+        The found option the lookup returns, with its ``id`` and ``url``.
 
     Raises:
         OptionNotFoundError: The lookup raises it; every lookup error passes unchanged.
@@ -55,9 +53,7 @@ def find_option(
     """
     if isinstance(target, IdTarget):
         # option_for_order_by_id checks the id, whatever its type, before its request.
-        return (
-            yield from option_for_order_by_id(state, cast("str", target.option_id), opening=opening)
-        )
+        return (yield from option_for_order_by_id(state, target.option_id, opening=opening))
     return (
         yield from option_for_contract(
             state, target.symbol, target.expiration_date, target.strike, target.option_type
@@ -107,25 +103,22 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
 
     Raises:
         ValueError: A price is off the found option's tick; nothing more is sent.
-        IncompleteResponseError: The option has no ``url``.
         DefaultAccountError: Without an account number, Robinhood lists no account, or lists several
             and marks none or several as the default.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
         RequestFailedError: A request failed, or the reply to the POST holds no order with an
             id (``UnexpectedResponseError``).
     """
-    option = yield from find_option(state, spec.target, opening=spec.position_effect != "close")
-    if option.url is None:
-        raise IncompleteResponseError("url")
+    found = yield from find_option(state, spec.target, opening=spec.position_effect != "close")
     for price in (spec.limit_price, spec.stop_price):
         if price is not None:
-            check_tick(price.value, price.name, option.min_ticks)
+            check_tick(price.value, price.name, found.option.min_ticks)
     account = yield from resolve_account(state, spec.account_number)
     body = build_order_body(
         account_url=account.url,
         direction=spec.direction,
         time_in_force=spec.time_in_force,
-        legs=[OrderLeg(spec.position_effect, spec.side, 1, option.url)],
+        legs=[OrderLeg(spec.position_effect, spec.side, 1, found.url)],
         order_type="market" if spec.kind == "market" else "limit",
         trigger="stop" if spec.kind == "stop_limit" else "immediate",
         quantity=spec.quantity,

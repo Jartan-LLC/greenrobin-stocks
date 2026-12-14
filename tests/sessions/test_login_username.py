@@ -135,7 +135,6 @@ def test_a_login_given_another_username_raises_sends_nothing_and_leaves_the_file
         session_file.chmod(LOOSE_MODE)
     data, mode = session_file.read_bytes(), stat.S_IMODE(session_file.stat().st_mode)
 
-    # WHEN a login is given another username
     with pytest.raises(SessionUsernameMismatchError) as raised:
         logged_out_client.login(other, PLANTED_PASSWORD)
 
@@ -225,7 +224,6 @@ def test_a_login_given_a_username_refuses_a_file_without_one(  # noqa: PLR0913, 
     assert "username" not in stored(session_file)
     data = session_file.read_bytes()
 
-    # WHEN a login is given a username
     with pytest.raises(SessionUsernameMismatchError) as raised:
         logged_out_client.login(username, PLANTED_PASSWORD)
 

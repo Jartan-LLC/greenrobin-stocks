@@ -34,11 +34,13 @@ from greenrobin_stocks._options._lookups.errors import (
     NoTradableChainError as NoTradableChainError,
 )
 from greenrobin_stocks._options._lookups.errors import OptionNotFoundError as OptionNotFoundError
+from greenrobin_stocks._options._lookups.indexes import INDEX_SYMBOLS as INDEX_SYMBOLS
 from greenrobin_stocks._options._lookups.indexes import index_chain_ids as index_chain_ids
 from greenrobin_stocks._options._lookups.indexes import is_index_symbol as is_index_symbol
 from greenrobin_stocks._options._lookups.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._options._lookups.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._options._lookups.models import ChainRef as ChainRef
+from greenrobin_stocks._options._lookups.models import FoundOption as FoundOption
 from greenrobin_stocks._options._lookups.models import OptionChain as OptionChain
 from greenrobin_stocks._options._lookups.models import (
     OptionChainUnderlying as OptionChainUnderlying,
@@ -47,6 +49,7 @@ from greenrobin_stocks._options._lookups.models import OptionInstrument as Optio
 from greenrobin_stocks._options._lookups.models import OptionTickSchedule as OptionTickSchedule
 from greenrobin_stocks._options._lookups.search import find_contract as find_contract
 from greenrobin_stocks._options._lookups.search import fits as fits
+from greenrobin_stocks._options._lookups.search import is_active as is_active
 from greenrobin_stocks._options._lookups.search import matches as matches
 from greenrobin_stocks._options._lookups.search import option_for_contract as option_for_contract
 from greenrobin_stocks._options._lookups.search import search_symbol as search_symbol

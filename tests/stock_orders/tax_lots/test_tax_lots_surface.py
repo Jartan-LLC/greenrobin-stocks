@@ -3,6 +3,7 @@
 The sub-package's own members and files only.
 """
 
+import ast
 import importlib
 import importlib.util
 import inspect
@@ -294,21 +295,45 @@ def test_no_module_level_name_is_a_removed_3_4_16_name(path: Path):
 ALLOWED_PACKAGES = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._models.numeric_input",
+    "greenrobin_stocks._orders.increments",
     "greenrobin_stocks._stock_orders._placement",
     "greenrobin_stocks._stock_orders._history",
     "greenrobin_stocks._stock_orders._tax_lots",
 )
-# The JSONValue alias's one definition: the only name taken from the request slot.
-REQUEST_VALUES = "greenrobin_stocks._request.values"
+# Tax lots send no request: from the request slot they take only the JSONValue alias, from
+# its root module by that exact name, never a submodule.
+REQUEST_ROOT = "greenrobin_stocks._request"
+REQUEST_NAMES = {"JSONValue"}
+
+
+def request_root_names(path: Path) -> set[str]:
+    """The names ``path`` imports from the request slot's root module.
+
+    Importing the module itself counts as importing every name it has.
+    """
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.ImportFrom) and node.module == REQUEST_ROOT:
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module == "greenrobin_stocks":
+            names.update("*" for alias in node.names if alias.name == "_request")
+        elif isinstance(node, ast.Import):
+            names.update("*" for alias in node.names if alias.name == REQUEST_ROOT)
+    return names
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: p.name)
 def test_each_module_imports_only_the_named_providers(path: Path):
     for name in imported(path):
         if within(name, "greenrobin_stocks"):
-            assert name == REQUEST_VALUES or any(
+            assert name == REQUEST_ROOT or any(
                 within(name, allowed) for allowed in ALLOWED_PACKAGES
             ), name
+    assert request_root_names(path) <= REQUEST_NAMES
+
+
+def test_the_lot_fields_take_json_value_from_the_request_root():
+    assert request_root_names(TAX_LOTS_DIR / "lots.py") == REQUEST_NAMES
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: p.name)

@@ -7,8 +7,8 @@ functions. ``checked_crypto_id`` runs in ``get_crypto_quote_from_id``, before
 ``read_quote_by_id``, because order placement passes that routine the id Robinhood sent;
 the other checks run at the top of their routines, before the first request. A pair id
 Robinhood sent is checked when the pair is built (``CurrencyPair.id`` is an ``id_field``), so
-only a hyphenated UUID reaches the quote or historicals URL. No routine catches a request's
-exception, logs, retries or remembers an answer.
+only a hyphenated UUID reaches the quote or historicals URL. The package docstring states what no
+routine does.
 """
 
 from greenrobin_stocks._accounts import MultipleProductAccountsError

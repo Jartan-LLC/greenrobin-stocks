@@ -1,10 +1,10 @@
 """The pure checks of a crypto order: its arguments, then each read it depends on.
 
-Each check is a plain function the placement routine calls as soon as its input is in:
-:func:`check_order` before any request, :func:`account_id_of` after the account read,
-:func:`pair_terms` and :func:`check_on_increment` after the pairs read, and
-:func:`quote_price` after a market order's quote read. So a refusal stops every request
-after it. None sends, logs or remembers anything.
+Each check is a plain function called as soon as its input is in: :func:`check_order` by
+the order methods before any request, then, by the placement routine, :func:`account_id_of`
+after the account read, :func:`pair_terms` and :func:`check_on_increment` after the pairs
+read, and :func:`quote_price` after a market order's quote read. So a refusal stops every
+request after it. None sends a request; the package docstring states what else none does.
 """
 
 from dataclasses import dataclass
@@ -34,25 +34,40 @@ TIME_IN_FORCE: Final = "gtc"
 
 
 @dataclass(frozen=True, slots=True)
-class CheckedOrder:
-    """A crypto order's arguments once checked.
+class OrderSpec:
+    """A crypto order's arguments once checked, those of every order kind.
 
     Attributes:
-        symbol: The symbol as the caller gave it; the pair read normalizes it.
+        symbol: The symbol as the caller gave it, which the errors after the check name.
+        code: The pair's asset code: ``symbol`` trimmed and upper-cased.
         side: ``"buy"`` or ``"sell"``.
         amount_in: ``"quantity"`` or ``"price"`` (a dollar amount).
         amount: The amount, an exact ``Decimal`` greater than zero.
         amount_name: The amount's argument name, as the caller wrote it.
-        limit_price: The limit price, an exact ``Decimal`` greater than zero, or ``None``
-            for a market order.
     """
 
     symbol: str
+    code: str
     side: Side
     amount_in: AmountKind
     amount: Decimal
     amount_name: str
-    limit_price: Decimal | None
+
+
+@dataclass(frozen=True, slots=True)
+class MarketOrderSpec(OrderSpec):
+    """A checked market order: its price comes from the pair's quote."""
+
+
+@dataclass(frozen=True, slots=True)
+class LimitOrderSpec(OrderSpec):
+    """A checked limit order.
+
+    Attributes:
+        limit_price: The limit price, an exact ``Decimal`` greater than zero.
+    """
+
+    limit_price: Decimal
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,7 +95,7 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     limit_price: object,
     limit_required: bool,
     time_in_force: object,
-) -> CheckedOrder:
+) -> MarketOrderSpec | LimitOrderSpec:
     """Check an order's arguments before any request, raising for the first one refused.
 
     Args:
@@ -95,7 +110,8 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
             ignored.
 
     Returns:
-        The checked order.
+        The checked order: a ``LimitOrderSpec`` when a limit price was checked, else a
+        ``MarketOrderSpec``.
 
     Raises:
         TypeError: A number ``check_number`` refuses by type, ``None`` for a required limit
@@ -114,7 +130,10 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         _check_positive("limit_price", checked_limit)
     checked_side = check_choice(side, "side", SIDES)
     checked_amount_in = check_choice(amount_in, "amount_in", AMOUNT_KINDS)
-    checked_symbol(symbol)
+    if not isinstance(symbol, str):
+        msg = f"symbol must be a str, not {type(symbol).__name__}"
+        raise TypeError(msg)
+    code = checked_symbol(symbol)
     if not isinstance(time_in_force, str):
         msg = f"time_in_force must be a str, not {type(time_in_force).__name__}"
         raise TypeError(msg)
@@ -124,9 +143,18 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
             f"accept; got {time_in_force!r}"
         )
         raise ValueError(msg)
-    return CheckedOrder(
-        # checked_symbol refused anything but a str.
-        symbol=str(symbol),
+    if checked_limit is None:
+        return MarketOrderSpec(
+            symbol=symbol,
+            code=code,
+            side=checked_side,
+            amount_in=checked_amount_in,
+            amount=checked_amount,
+            amount_name=amount_name,
+        )
+    return LimitOrderSpec(
+        symbol=symbol,
+        code=code,
         side=checked_side,
         amount_in=checked_amount_in,
         amount=checked_amount,

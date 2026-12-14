@@ -6,14 +6,16 @@ placement seen working live; v2's placement takes an ``account_number``.
 
 A placement checks its input in two stages before its POST: first everything that needs no
 data, before any request; then, after the pair's read, each quantity and price against the
-pair's increment, exactly, never rounding. The POST carries the caller's client order id, or a
-fresh one, and goes out once; every failure after it carries that id (``order_errors``).
+pair's increment, exactly, never rounding. Each order kind has its spec, holding exactly its
+method's arguments, whose ``checked`` runs the first stage; ``place`` takes one spec and runs the
+rest. The POST carries the caller's client order id, or a fresh one, and goes out once; every
+failure after it carries that id (``order_errors``).
 """
 
 import uuid
-from collections.abc import Sequence
+from dataclasses import dataclass
 from decimal import Decimal
-from typing import cast
+from typing import ClassVar, cast
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
@@ -22,6 +24,7 @@ from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positiv
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
     CryptoApiPairUnusableError,
+    IncrementField,
     sent_error,
 )
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
@@ -42,10 +45,6 @@ from greenrobin_stocks._request.entries import Answer, reply_record
 
 AMOUNT_FORMS = ("quantity", "price")
 _BAD_REQUEST = 400
-
-# Passed for an option the order's kind doesn't take, so it is neither checked nor sent;
-# ``None`` from a caller is still refused.
-_NOT_TAKEN = object()
 
 
 def new_client_order_id() -> str:
@@ -115,7 +114,7 @@ def _checked_client_order_id(value: object) -> str:
 
 
 def _check_increment(
-    symbol: str, name: str, value: Decimal, increment: Decimal | None, field: str
+    symbol: str, name: str, value: Decimal, increment: Decimal | None, field: IncrementField
 ) -> None:
     """Refuse ``value`` unless it is a whole multiple of ``increment``, the pair's ``field``.
 
@@ -222,143 +221,221 @@ def _send(state: ClientState, body: JSONValue, client_order_id: str) -> Routine[
     raise sent from read_error
 
 
-def _place(  # noqa: PLR0913 -- one argument per part of the order, in the methods' order
-    state: ClientState,
-    order_type: str,
-    symbol: object,
-    amount: tuple[str, object],
-    side: object,
-    *,
-    prices: Sequence[tuple[str, object]] = (),
-    amount_in: object = _NOT_TAKEN,
-    time_in_force: object = _NOT_TAKEN,
-    client_order_id: object = None,
-) -> Routine[CryptoApiOrder]:
-    """Check, then place, one official-API order of ``order_type``.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CheckedOrder:
+    """One order's arguments as its kind's checks return them, before the pair's read.
 
-    ``amount`` and each of ``prices`` pair an argument's name with its value. A kind without
-    an amount form or a time in force leaves it out: an asset quantity, and no time in force.
-    ``client_order_id`` is the caller's, or ``None`` for a fresh one.
+    ``limit_price``, ``stop_price`` and ``time_in_force`` are ``None`` for a kind that takes
+    none; ``by_quantity`` says whether ``amount`` is an asset quantity or a dollar amount.
     """
-    checked_symbol = normalize_symbol(symbol)
-    amount_name, amount_value = amount
-    checked_amount = positive(amount_value, amount_name)
-    checked_side = choice(side, "side", SIDES)
-    checked_prices = [(name, positive(value, name)) for name, value in prices]
-    checked_amount_in = (
-        "quantity" if amount_in is _NOT_TAKEN else choice(amount_in, "amount_in", AMOUNT_FORMS)
-    )
-    checked_time_in_force = (
-        None if time_in_force is _NOT_TAKEN else _checked_time_in_force(time_in_force)
-    )
-    checked_client_order_id = _checked_client_order_id(client_order_id)
-    by_quantity = checked_amount_in == "quantity"
 
-    pair = yield from _read_pair(state, checked_symbol, symbol)
-    # Robinhood's docs name ``quote_increment`` the price increment and give a dollar amount
-    # no increment, so Robinhood, not this check, takes or refuses one.
-    if by_quantity:
-        _check_increment(
-            checked_symbol, amount_name, checked_amount, pair.asset_increment, "asset_increment"
+    order_type: str
+    symbol: str
+    amount_name: str
+    amount: Decimal
+    by_quantity: bool
+    side: str
+    client_order_id: str
+    limit_price: Decimal | None = None
+    stop_price: Decimal | None = None
+    time_in_force: str | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MarketSpec:
+    """A market order as ``order_crypto_api_market`` takes it: a quantity, no time in force."""
+
+    ORDER_TYPE: ClassVar[str] = "market"
+
+    symbol: object
+    quantity: object
+    side: object
+    client_order_id: object
+
+    def checked(self) -> CheckedOrder:
+        """Return the order checked in the method's argument order, before any request.
+
+        Raises:
+            TypeError: An argument's type is refused, as the method's Raises say.
+            ValueError: An argument's value is refused, as the method's Raises say.
+        """
+        symbol = normalize_symbol(self.symbol)
+        quantity = positive(self.quantity, "quantity")
+        side = choice(self.side, "side", SIDES)
+        return CheckedOrder(
+            order_type=self.ORDER_TYPE,
+            symbol=symbol,
+            amount_name="quantity",
+            amount=quantity,
+            by_quantity=True,
+            side=side,
+            client_order_id=_checked_client_order_id(self.client_order_id),
         )
-    for name, value in checked_prices:
-        _check_increment(checked_symbol, name, value, pair.quote_increment, "quote_increment")
-
-    config: dict[str, JSONValue] = {
-        "asset_quantity" if by_quantity else "quote_amount": plain_decimal(checked_amount)
-    }
-    config |= {name: plain_decimal(value) for name, value in checked_prices}
-    if checked_time_in_force is not None:
-        config["time_in_force"] = checked_time_in_force
-    body: dict[str, JSONValue] = {
-        "symbol": checked_symbol,
-        "client_order_id": checked_client_order_id,
-        "side": checked_side,
-        "type": order_type,
-        f"{order_type}_order_config": config,
-    }
-    return (yield from _send(state, body, checked_client_order_id))
 
 
-def _market(
-    state: ClientState, symbol: object, quantity: object, side: object, *, client_order_id: object
-) -> Routine[CryptoApiOrder]:
-    return _place(
-        state, "market", symbol, ("quantity", quantity), side, client_order_id=client_order_id
-    )
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LimitSpec:
+    """A limit order as ``order_crypto_api_limit`` takes it: a limit price, no time in force."""
 
-
-def _limit(  # noqa: PLR0913 -- the method's arguments, passed on
-    state: ClientState,
-    symbol: object,
-    quantity_or_price: object,
-    side: object,
-    *,
-    limit_price: object,
-    amount_in: object,
-    client_order_id: object,
-) -> Routine[CryptoApiOrder]:
     # No time in force: Robinhood's published v1 schema (``AddOrder``, on
     # https://docs.robinhood.com/crypto/trading/) gives ``limit_order_config`` none.
-    return _place(
-        state,
-        "limit",
-        symbol,
-        ("quantity_or_price", quantity_or_price),
-        side,
-        prices=[("limit_price", limit_price)],
-        amount_in=amount_in,
-        client_order_id=client_order_id,
-    )
+    ORDER_TYPE: ClassVar[str] = "limit"
+
+    symbol: object
+    quantity_or_price: object
+    side: object
+    limit_price: object
+    amount_in: object
+    client_order_id: object
+
+    def checked(self) -> CheckedOrder:
+        """Return the order checked in the method's argument order, before any request.
+
+        Raises:
+            TypeError: An argument's type is refused, as the method's Raises say.
+            ValueError: An argument's value is refused, as the method's Raises say.
+        """
+        symbol = normalize_symbol(self.symbol)
+        amount = positive(self.quantity_or_price, "quantity_or_price")
+        side = choice(self.side, "side", SIDES)
+        limit_price = positive(self.limit_price, "limit_price")
+        amount_in = choice(self.amount_in, "amount_in", AMOUNT_FORMS)
+        return CheckedOrder(
+            order_type=self.ORDER_TYPE,
+            symbol=symbol,
+            amount_name="quantity_or_price",
+            amount=amount,
+            by_quantity=amount_in == "quantity",
+            side=side,
+            client_order_id=_checked_client_order_id(self.client_order_id),
+            limit_price=limit_price,
+        )
 
 
-def _stop_loss(  # noqa: PLR0913 -- the method's arguments, passed on
-    state: ClientState,
-    symbol: object,
-    quantity_or_price: object,
-    side: object,
-    *,
-    stop_price: object,
-    amount_in: object,
-    time_in_force: object,
-    client_order_id: object,
-) -> Routine[CryptoApiOrder]:
-    return _place(
-        state,
-        "stop_loss",
-        symbol,
-        ("quantity_or_price", quantity_or_price),
-        side,
-        prices=[("stop_price", stop_price)],
-        amount_in=amount_in,
-        time_in_force=time_in_force,
-        client_order_id=client_order_id,
-    )
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StopLossSpec:
+    """A stop-loss order as ``order_crypto_api_stop_loss`` takes it: a stop price."""
+
+    ORDER_TYPE: ClassVar[str] = "stop_loss"
+
+    symbol: object
+    quantity_or_price: object
+    side: object
+    stop_price: object
+    amount_in: object
+    time_in_force: object
+    client_order_id: object
+
+    def checked(self) -> CheckedOrder:
+        """Return the order checked in the method's argument order, before any request.
+
+        Raises:
+            TypeError: An argument's type is refused, as the method's Raises say.
+            ValueError: An argument's value is refused, as the method's Raises say.
+        """
+        symbol = normalize_symbol(self.symbol)
+        amount = positive(self.quantity_or_price, "quantity_or_price")
+        side = choice(self.side, "side", SIDES)
+        stop_price = positive(self.stop_price, "stop_price")
+        amount_in = choice(self.amount_in, "amount_in", AMOUNT_FORMS)
+        time_in_force = _checked_time_in_force(self.time_in_force)
+        return CheckedOrder(
+            order_type=self.ORDER_TYPE,
+            symbol=symbol,
+            amount_name="quantity_or_price",
+            amount=amount,
+            by_quantity=amount_in == "quantity",
+            side=side,
+            client_order_id=_checked_client_order_id(self.client_order_id),
+            stop_price=stop_price,
+            time_in_force=time_in_force,
+        )
 
 
-def _stop_limit(  # noqa: PLR0913 -- the method's arguments, passed on
-    state: ClientState,
-    symbol: object,
-    quantity_or_price: object,
-    side: object,
-    *,
-    limit_price: object,
-    stop_price: object,
-    amount_in: object,
-    time_in_force: object,
-    client_order_id: object,
-) -> Routine[CryptoApiOrder]:
-    return _place(
-        state,
-        "stop_limit",
-        symbol,
-        ("quantity_or_price", quantity_or_price),
-        side,
-        prices=[("limit_price", limit_price), ("stop_price", stop_price)],
-        amount_in=amount_in,
-        time_in_force=time_in_force,
-        client_order_id=client_order_id,
-    )
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StopLimitSpec:
+    """A stop-limit order as ``order_crypto_api_stop_limit`` takes it: a limit and a stop price."""
+
+    ORDER_TYPE: ClassVar[str] = "stop_limit"
+
+    symbol: object
+    quantity_or_price: object
+    side: object
+    limit_price: object
+    stop_price: object
+    amount_in: object
+    time_in_force: object
+    client_order_id: object
+
+    def checked(self) -> CheckedOrder:
+        """Return the order checked in the method's argument order, before any request.
+
+        Raises:
+            TypeError: An argument's type is refused, as the method's Raises say.
+            ValueError: An argument's value is refused, as the method's Raises say.
+        """
+        symbol = normalize_symbol(self.symbol)
+        amount = positive(self.quantity_or_price, "quantity_or_price")
+        side = choice(self.side, "side", SIDES)
+        limit_price = positive(self.limit_price, "limit_price")
+        stop_price = positive(self.stop_price, "stop_price")
+        amount_in = choice(self.amount_in, "amount_in", AMOUNT_FORMS)
+        time_in_force = _checked_time_in_force(self.time_in_force)
+        return CheckedOrder(
+            order_type=self.ORDER_TYPE,
+            symbol=symbol,
+            amount_name="quantity_or_price",
+            amount=amount,
+            by_quantity=amount_in == "quantity",
+            side=side,
+            client_order_id=_checked_client_order_id(self.client_order_id),
+            limit_price=limit_price,
+            stop_price=stop_price,
+            time_in_force=time_in_force,
+        )
+
+
+OrderSpec = MarketSpec | LimitSpec | StopLossSpec | StopLimitSpec
+"""One official-API order, as the method placing its kind takes it."""
+
+
+def place(state: ClientState, spec: OrderSpec) -> Routine[CryptoApiOrder]:
+    """Check, then place, the official-API order ``spec`` holds.
+
+    The spec's own checks run first, before any request; then, after the pair's read, the
+    amount (when it is a quantity) and each price the kind takes against the pair's increment.
+    """
+    order = spec.checked()
+    pair = yield from _read_pair(state, order.symbol, spec.symbol)
+    # Robinhood's docs name ``quote_increment`` the price increment and give a dollar amount
+    # no increment, so Robinhood, not this check, takes or refuses one.
+    if order.by_quantity:
+        _check_increment(
+            order.symbol, order.amount_name, order.amount, pair.asset_increment, "asset_increment"
+        )
+    config: dict[str, JSONValue] = {
+        "asset_quantity" if order.by_quantity else "quote_amount": plain_decimal(order.amount)
+    }
+    if order.limit_price is not None:
+        _check_increment(
+            order.symbol, "limit_price", order.limit_price, pair.quote_increment, "quote_increment"
+        )
+        config["limit_price"] = plain_decimal(order.limit_price)
+    if order.stop_price is not None:
+        _check_increment(
+            order.symbol, "stop_price", order.stop_price, pair.quote_increment, "quote_increment"
+        )
+        config["stop_price"] = plain_decimal(order.stop_price)
+    if order.time_in_force is not None:
+        config["time_in_force"] = order.time_in_force
+    body: dict[str, JSONValue] = {
+        "symbol": order.symbol,
+        "client_order_id": order.client_order_id,
+        "side": order.side,
+        "type": order.order_type,
+        f"{order.order_type}_order_config": config,
+    }
+    return (yield from _send(state, body, order.client_order_id))
 
 
 class SyncMethods(SyncCore):
@@ -418,7 +495,12 @@ class SyncMethods(SyncCore):
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
-            _market(self._state, symbol, quantity, side, client_order_id=client_order_id)
+            place(
+                self._state,
+                MarketSpec(
+                    symbol=symbol, quantity=quantity, side=side, client_order_id=client_order_id
+                ),
+            )
         )
 
     def order_crypto_api_limit(  # noqa: PLR0913 -- the convention's argument order fixes them
@@ -482,14 +564,16 @@ class SyncMethods(SyncCore):
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
-            _limit(
+            place(
                 self._state,
-                symbol,
-                quantity_or_price,
-                side,
-                limit_price=limit_price,
-                amount_in=amount_in,
-                client_order_id=client_order_id,
+                LimitSpec(
+                    symbol=symbol,
+                    quantity_or_price=quantity_or_price,
+                    side=side,
+                    limit_price=limit_price,
+                    amount_in=amount_in,
+                    client_order_id=client_order_id,
+                ),
             )
         )
 
@@ -558,15 +642,17 @@ class SyncMethods(SyncCore):
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
-            _stop_loss(
+            place(
                 self._state,
-                symbol,
-                quantity_or_price,
-                side,
-                stop_price=stop_price,
-                amount_in=amount_in,
-                time_in_force=time_in_force,
-                client_order_id=client_order_id,
+                StopLossSpec(
+                    symbol=symbol,
+                    quantity_or_price=quantity_or_price,
+                    side=side,
+                    stop_price=stop_price,
+                    amount_in=amount_in,
+                    time_in_force=time_in_force,
+                    client_order_id=client_order_id,
+                ),
             )
         )
 
@@ -639,16 +725,18 @@ class SyncMethods(SyncCore):
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
-            _stop_limit(
+            place(
                 self._state,
-                symbol,
-                quantity_or_price,
-                side,
-                limit_price=limit_price,
-                stop_price=stop_price,
-                amount_in=amount_in,
-                time_in_force=time_in_force,
-                client_order_id=client_order_id,
+                StopLimitSpec(
+                    symbol=symbol,
+                    quantity_or_price=quantity_or_price,
+                    side=side,
+                    limit_price=limit_price,
+                    stop_price=stop_price,
+                    amount_in=amount_in,
+                    time_in_force=time_in_force,
+                    client_order_id=client_order_id,
+                ),
             )
         )
 
@@ -710,7 +798,12 @@ class AsyncMethods(AsyncCore):
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
-            _market(self._state, symbol, quantity, side, client_order_id=client_order_id)
+            place(
+                self._state,
+                MarketSpec(
+                    symbol=symbol, quantity=quantity, side=side, client_order_id=client_order_id
+                ),
+            )
         )
 
     async def order_crypto_api_limit(  # noqa: PLR0913 -- the convention's argument order fixes them
@@ -774,14 +867,16 @@ class AsyncMethods(AsyncCore):
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
-            _limit(
+            place(
                 self._state,
-                symbol,
-                quantity_or_price,
-                side,
-                limit_price=limit_price,
-                amount_in=amount_in,
-                client_order_id=client_order_id,
+                LimitSpec(
+                    symbol=symbol,
+                    quantity_or_price=quantity_or_price,
+                    side=side,
+                    limit_price=limit_price,
+                    amount_in=amount_in,
+                    client_order_id=client_order_id,
+                ),
             )
         )
 
@@ -850,15 +945,17 @@ class AsyncMethods(AsyncCore):
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
-            _stop_loss(
+            place(
                 self._state,
-                symbol,
-                quantity_or_price,
-                side,
-                stop_price=stop_price,
-                amount_in=amount_in,
-                time_in_force=time_in_force,
-                client_order_id=client_order_id,
+                StopLossSpec(
+                    symbol=symbol,
+                    quantity_or_price=quantity_or_price,
+                    side=side,
+                    stop_price=stop_price,
+                    amount_in=amount_in,
+                    time_in_force=time_in_force,
+                    client_order_id=client_order_id,
+                ),
             )
         )
 
@@ -931,15 +1028,17 @@ class AsyncMethods(AsyncCore):
                 ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
-            _stop_limit(
+            place(
                 self._state,
-                symbol,
-                quantity_or_price,
-                side,
-                limit_price=limit_price,
-                stop_price=stop_price,
-                amount_in=amount_in,
-                time_in_force=time_in_force,
-                client_order_id=client_order_id,
+                StopLimitSpec(
+                    symbol=symbol,
+                    quantity_or_price=quantity_or_price,
+                    side=side,
+                    limit_price=limit_price,
+                    stop_price=stop_price,
+                    amount_in=amount_in,
+                    time_in_force=time_in_force,
+                    client_order_id=client_order_id,
+                ),
             )
         )

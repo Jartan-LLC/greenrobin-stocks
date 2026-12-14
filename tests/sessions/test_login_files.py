@@ -217,7 +217,6 @@ def test_storing_off_leaves_an_existing_file_as_it_was_and_writes_none(
     # GIVEN storing off and an existing session file
     stored = write_old_session(session_file)
 
-    # WHEN the caller logs in
     log_in(logged_out_client, http)
 
     # THEN a full login with a new device token, and the file and its directory as they were
@@ -237,7 +236,6 @@ def test_a_refused_storing_off_login_leaves_an_existing_file_as_it_was(
     stored = write_old_session(session_file)
     http.post(TOKEN_URL, status=400, json={"detail": "synthetic: wrong password"})
 
-    # WHEN the caller logs in
     with pytest.raises(RequestRefusedError):
         logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 

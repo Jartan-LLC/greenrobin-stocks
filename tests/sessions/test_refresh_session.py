@@ -157,7 +157,6 @@ def test_one_renew_when_the_current_pair_was_issued_at_or_after_the_call_s_start
     stub = RenewStub([step])
     install(monkeypatch, stub)
 
-    # WHEN the routine runs
     run_refresh(logged_out_client)
 
     # THEN one renew, of the record current at the start, for the public trigger
@@ -200,7 +199,6 @@ def test_a_second_renew_from_the_adopted_record_when_its_pair_is_older_than_the_
     )
     install(monkeypatch, stub)
 
-    # WHEN the routine runs
     run_refresh(logged_out_client)
 
     # THEN exactly two renews: the second from the record the first left current
@@ -230,7 +228,6 @@ def test_never_a_third_renew_even_when_the_second_leaves_an_older_pair(
 
     run_refresh(logged_out_client)
 
-    # THEN the routine stops at two
     assert len(stub.calls) == 2
 
 
@@ -262,7 +259,6 @@ def test_a_logged_in_client_with_no_session_raises_full_login_and_renews_nothing
     stub = RenewStub([])
     install(monkeypatch, stub)
 
-    # WHEN the routine runs
     with pytest.raises(FullLoginRequiredError) as excinfo:
         run_refresh(client)
 

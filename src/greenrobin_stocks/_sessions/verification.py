@@ -9,9 +9,8 @@ validated answer and nothing polls the approval after it.
 
 Every request goes through the request path, unhooked, which retries what it retries; a
 request that fails ends the verification with the request path's exception. Records go to
-this module's logger: a WARNING asking to approve in the app, an INFO once the approval
-succeeds, an INFO when no approval came and the verification switches to SMS, a WARNING for
-each rejected code. None quotes a code, token, id or body.
+this module's logger; the authentication guide's "Log records" section
+(``docs/authentication.md``) lists them.
 """
 
 import logging

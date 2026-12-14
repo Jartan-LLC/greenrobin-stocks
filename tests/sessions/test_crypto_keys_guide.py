@@ -195,7 +195,8 @@ def test_a_refused_first_read_leaves_the_keys_saved_for_the_read_made_again(
     assert saved["api_key"] == API_KEY
     assert saved["private_key"]
 
-    # WHEN the read is made once more from the saved keys, on a new client, as step 2 says
+    # WHEN the read is made once more from the saved keys, on a new client, as the refusal
+    # recovery says once the clock is right
     client = greenrobin_stocks.Client()
     try:
         client.load_crypto_api_keys()
@@ -203,6 +204,5 @@ def test_a_refused_first_read_leaves_the_keys_saved_for_the_read_made_again(
     finally:
         client.close()
 
-    # THEN it reads the account
     assert account.account_number == PLANTED_ACCOUNT_NUMBER
     assert len(refusing_first.reads) == 2

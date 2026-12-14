@@ -211,7 +211,6 @@ def test_a_sharer_holding_a_replaced_old_pair_adopts_the_file_s_younger_pair_wit
     assert support.call(first, "fetch_sample") == SAMPLE_ANSWER
     assert endpoint.counts().refreshes == 1
 
-    # WHEN B makes a guarded call
     assert support.call(second, "fetch_sample") == SAMPLE_ANSWER
 
     # THEN B took the file's pair: no refresh of its own, and its request carries A's token

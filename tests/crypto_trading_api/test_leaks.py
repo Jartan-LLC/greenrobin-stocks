@@ -27,6 +27,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
+from greenrobin_stocks._crypto_trading_api.order_reads import OPEN_ORDERS_PAGE_SIZE
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from greenrobin_stocks._crypto_trading_api.signed import signed_request
 from tests.conftest import HttpMock
@@ -204,7 +205,8 @@ def test_the_calls_sending_the_account_number_leak_none(client: Client, http: Ht
     for _ in range(8):
         serve_account(http, json=account(account_number=PLANTED_ACCOUNT_NUMBER))
     http.get(ORDERS_URL, query=on_planted, status=500, json={"type": "server_error"})
-    http.get(ORDERS_URL, query=on_planted, body=httpx2.ReadTimeout("synthetic"))
+    open_first = {**on_planted, "limit": str(OPEN_ORDERS_PAGE_SIZE)}
+    http.get(ORDERS_URL, query=open_first, body=httpx2.ReadTimeout("synthetic"))
     http.get(ORDERS_URL, query=on_planted, json=page([order()], off_host))
     for _ in range(2):
         http.get(f"{ORDERS_URL}{ORDER_ID}/", query=on_planted, status=404, json={"errors": []})

@@ -6,7 +6,7 @@ Each read or cancel is a routine over a client's ``ClientState``, composed with
 returns. A history field reads ``None`` whether Robinhood left it out or sent ``null``.
 
 An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL is only
-read, never requested. No routine logs, retries or remembers an answer. Every cancel reads its
+read, never requested. The package docstring states what no routine does. Every cancel reads its
 reply with ``order_of_reply``: one it can't read, or a non-empty object with no order id, is a
 request failure, since Robinhood may have cancelled the order. :func:`cancel_open_orders` reads
 and names the open orders and hands them to ``_orders.cancel_all``'s run, which says how
@@ -17,7 +17,13 @@ refuses a login with several crypto accounts.
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.models import CryptoOrder
-from greenrobin_stocks._crypto.placement import ORDERS_URL, order_of_reply
+from greenrobin_stocks._crypto.orders import (
+    ORDERS_URL,
+    check_order_id,
+    order_cancel_url,
+    order_of_reply,
+    order_url,
+)
 from greenrobin_stocks._crypto.reads import read_account_entries
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._orders.cancel_all import (
@@ -26,7 +32,7 @@ from greenrobin_stocks._orders.cancel_all import (
     run,
     sort_open_orders,
 )
-from greenrobin_stocks._orders.ids import check_order_id, is_order_id
+from greenrobin_stocks._orders.ids import is_order_id
 from greenrobin_stocks._orders.reads import order_of_read
 from greenrobin_stocks._request import JSONValue, paginate
 from greenrobin_stocks._request.entries import CANCEL_OUTCOME, exchange
@@ -39,16 +45,6 @@ _CANCEL_ALL = CancelAllNames(
     caveat=None,
     orders_url=ORDERS_URL,
 )
-
-
-def order_url(order_id: str) -> str:
-    """Return the URL of the order ``order_id``."""
-    return f"{ORDERS_URL}{order_id}/"
-
-
-def order_cancel_url(order_id: str) -> str:
-    """Return the URL that cancels the order ``order_id``."""
-    return f"{ORDERS_URL}{order_id}/cancel/"
 
 
 def read_orders(state: ClientState) -> Routine[list[CryptoOrder]]:

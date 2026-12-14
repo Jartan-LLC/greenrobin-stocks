@@ -24,6 +24,7 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._crypto_trading_api.order_reads import OPEN_ORDERS_PAGE_SIZE
 from greenrobin_stocks._crypto_trading_api.routes import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
@@ -61,6 +62,11 @@ def serve_list(http: HttpMock) -> None:
     http.get(ORDERS_URL, query=ON_ACCOUNT, json=page([order()]))
 
 
+def serve_open(http: HttpMock) -> None:
+    query = {**ON_ACCOUNT, "limit": str(OPEN_ORDERS_PAGE_SIZE)}
+    http.get(ORDERS_URL, query=query, json=page([order()]))
+
+
 def serve_filtered(http: HttpMock) -> None:
     http.get(ORDERS_URL, query={**ON_ACCOUNT, "state": "open"}, json=page([order()]))
 
@@ -93,7 +99,9 @@ PATHS = {
         [("GET", f"{on_account(ORDERS)}&state=open")],
     ),
     "open": AccountCall(
-        lambda c: c.get_all_open_crypto_api_orders(), serve_list, [("GET", on_account(ORDERS))]
+        lambda c: c.get_all_open_crypto_api_orders(),
+        serve_open,
+        [("GET", f"{on_account(ORDERS)}&limit={OPEN_ORDERS_PAGE_SIZE}")],
     ),
     "one": AccountCall(
         lambda c: c.get_crypto_api_order_info(ORDER_ID),

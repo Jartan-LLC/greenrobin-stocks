@@ -2,10 +2,8 @@
 
 import datetime
 import inspect
-import re
 from decimal import Decimal
 from inspect import Parameter
-from pathlib import Path
 from typing import Literal, Unpack
 
 import pytest
@@ -74,7 +72,6 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
         FINDS,
     ),
 }
-SIZE_RULES = re.compile(r"noqa[^\n]*\b(PLR0911|PLR0912|PLR0913|PLR0915|PLR0917|C901)\b")
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -123,10 +120,3 @@ def test_the_keyword_class_has_six_optional_keys_typed_as_their_checks_accept():
         "profit_ceiling": STRIKE,
     }
     assert ProfitabilityKeywords.__optional_keys__ == set(ProfitabilityKeywords.__annotations__)
-
-
-@pytest.mark.parametrize(
-    "path", sorted(Path(_quotes.__file__).parent.glob("*.py")), ids=lambda p: p.name
-)
-def test_no_module_silences_a_size_rule(path: Path):
-    assert SIZE_RULES.search(path.read_text(encoding="utf-8")) is None

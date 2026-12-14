@@ -88,7 +88,12 @@ class SyncMethods(SyncCore):
                 that isn't ASCII letters and digits; no order is sent.
         """
         spec = quantity_order(
-            symbol, quantity, "buy", time_in_force=time_in_force, market_hours=market_hours
+            symbol,
+            quantity,
+            "buy",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+            named_kind="market",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -159,7 +164,12 @@ class SyncMethods(SyncCore):
                 that isn't ASCII letters and digits; no order is sent.
         """
         spec = quantity_order(
-            symbol, quantity, "buy", time_in_force=time_in_force, market_hours=market_hours
+            symbol,
+            quantity,
+            "buy",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+            named_kind="market",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -624,7 +634,12 @@ class SyncMethods(SyncCore):
                 that isn't ASCII letters and digits; no order is sent.
         """
         spec = quantity_order(
-            symbol, quantity, "sell", time_in_force=time_in_force, market_hours=market_hours
+            symbol,
+            quantity,
+            "sell",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+            named_kind="market",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -690,7 +705,12 @@ class SyncMethods(SyncCore):
                 that isn't ASCII letters and digits; no order is sent.
         """
         spec = quantity_order(
-            symbol, quantity, "sell", time_in_force=time_in_force, market_hours=market_hours
+            symbol,
+            quantity,
+            "sell",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+            named_kind="market",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -1350,7 +1370,12 @@ class AsyncMethods(AsyncCore):
                 that isn't ASCII letters and digits; no order is sent.
         """
         spec = quantity_order(
-            symbol, quantity, "buy", time_in_force=time_in_force, market_hours=market_hours
+            symbol,
+            quantity,
+            "buy",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+            named_kind="market",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -1421,7 +1446,12 @@ class AsyncMethods(AsyncCore):
                 that isn't ASCII letters and digits; no order is sent.
         """
         spec = quantity_order(
-            symbol, quantity, "buy", time_in_force=time_in_force, market_hours=market_hours
+            symbol,
+            quantity,
+            "buy",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+            named_kind="market",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -1886,7 +1916,12 @@ class AsyncMethods(AsyncCore):
                 that isn't ASCII letters and digits; no order is sent.
         """
         spec = quantity_order(
-            symbol, quantity, "sell", time_in_force=time_in_force, market_hours=market_hours
+            symbol,
+            quantity,
+            "sell",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+            named_kind="market",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -1952,7 +1987,12 @@ class AsyncMethods(AsyncCore):
                 that isn't ASCII letters and digits; no order is sent.
         """
         spec = quantity_order(
-            symbol, quantity, "sell", time_in_force=time_in_force, market_hours=market_hours
+            symbol,
+            quantity,
+            "sell",
+            time_in_force=time_in_force,
+            market_hours=market_hours,
+            named_kind="market",
         )
         return await self._run(place_order(self._state, spec, account_number))
 

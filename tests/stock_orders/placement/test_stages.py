@@ -6,6 +6,8 @@ awaiting driver runs it.
 
 import dataclasses
 import time
+import types
+import typing
 from decimal import Decimal
 from typing import Any
 
@@ -18,11 +20,19 @@ from greenrobin_stocks._stock_orders import _placement
 from greenrobin_stocks._stock_orders._placement import (
     bodies,
     checks,
-    increments,
     methods,
     pipeline,
 )
-from greenrobin_stocks._stock_orders._placement.checks import OrderSpec, quantity_order
+from greenrobin_stocks._stock_orders._placement.checks import (
+    DollarSpec,
+    LimitSpec,
+    MarketSpec,
+    OrderSpec,
+    StopLimitSpec,
+    StopLossSpec,
+    TrailingSpec,
+    quantity_order,
+)
 from greenrobin_stocks._stock_orders._placement.pipeline import (
     place_order,
     prepare_order,
@@ -55,27 +65,14 @@ pytestmark = pytest.mark.unit
 REF_ID = "synthetic-ref-id"
 CONTRACT: dict[str, object] = {
     **dict.fromkeys(
-        (
-            "TimeInForce",
-            "Session",
-            "OrderKind",
-            "OrderSpec",
-            "check_symbol",
-            "check_positive",
-            "check_choice",
-            "check_quantity",
-            "check_prices",
-            "check_market_time_in_force",
-            "check_session",
-            "SESSIONS",
-            "TIMES_IN_FORCE",
-        ),
+        ("Asked", "Numbers", "MarketSpec", "LimitSpec", "check_order", "check_positive"),
         checks,
     ),
     **dict.fromkeys(("prepare_order", "send_order"), pipeline),
-    **dict.fromkeys(("exact_context", "finite_exponent"), increments),
     **dict.fromkeys(("SyncMethods", "AsyncMethods"), methods),
 }
+# The slot names every sub-package binds beside its contract.
+SLOT_NAMES = {"CLIENT_DOC", "__all__"}
 
 
 @pytest.fixture(autouse=True)
@@ -115,6 +112,15 @@ def limit_buy_body(run: HarnessRun) -> dict[str, Any]:
 @pytest.mark.parametrize("name", sorted(CONTRACT))
 def test_each_contract_name_is_one_object_from_the_sub_package_and_its_module(name: str):
     assert getattr(_placement, name) is getattr(CONTRACT[name], name)
+
+
+def test_the_sub_package_binds_only_the_contract_names():
+    bound = {
+        name
+        for name, value in vars(_placement).items()
+        if not name.startswith("__") and not isinstance(value, types.ModuleType)
+    }
+    assert bound - SLOT_NAMES == set(CONTRACT)
 
 
 @pytest.mark.parametrize("name", sorted(CONTRACT))
@@ -178,49 +184,136 @@ def test_place_order_prepares_then_sends(client: Client, http: HttpMock, harness
     assert posted(http) == limit_buy_body(harness_run)
 
 
-def test_a_kind_with_no_quoted_body_is_refused_before_any_post(client: Client, http: HttpMock):
-    unknown = dataclasses.replace(limit_buy(), kind="unknown")  # pyright: ignore[reportArgumentType] -- a kind outside the Literal
-    answer_placement(http)
+# One valid spec of each kind on the default quote, and the type and trigger its body sends.
+SPECS: list[tuple[OrderSpec, str, str]] = [
+    (
+        MarketSpec(
+            symbol=SYMBOL,
+            side="buy",
+            quantity=Decimal(10),
+            time_in_force="gfd",
+            market_hours="regular_hours",
+        ),
+        "limit",
+        "immediate",
+    ),
+    (
+        DollarSpec(
+            symbol=SYMBOL,
+            side="buy",
+            amount_in_dollars=Decimal(1),
+            time_in_force="gfd",
+            market_hours="regular_hours",
+        ),
+        "limit",
+        "immediate",
+    ),
+    (
+        LimitSpec(
+            symbol=SYMBOL,
+            side="buy",
+            quantity=Decimal(10),
+            limit_price=Decimal("0.3800"),
+            time_in_force="gtc",
+            market_hours="regular_hours",
+        ),
+        "limit",
+        "immediate",
+    ),
+    (
+        StopLossSpec(
+            symbol=SYMBOL,
+            side="buy",
+            quantity=Decimal(10),
+            stop_price=Decimal("0.4"),
+            time_in_force="gtc",
+            market_hours="regular_hours",
+        ),
+        "market",
+        "stop",
+    ),
+    (
+        StopLimitSpec(
+            symbol=SYMBOL,
+            side="buy",
+            quantity=Decimal(10),
+            limit_price=Decimal("0.41"),
+            stop_price=Decimal("0.4"),
+            time_in_force="gtc",
+            market_hours="regular_hours",
+        ),
+        "limit",
+        "stop",
+    ),
+    (
+        TrailingSpec(
+            symbol=SYMBOL,
+            side="sell",
+            quantity=Decimal(10),
+            trail_amount=Decimal(50),
+            trail_type="percentage",
+            time_in_force="gtc",
+            market_hours="regular_hours",
+        ),
+        "market",
+        "stop",
+    ),
+]
 
-    with pytest.raises(ValueError, match=r"^no quoted order body is built for a 'unknown' order$"):
-        client._run(place_order(client._state, unknown, None))
 
+def test_the_specs_cover_every_order_spec_type():
+    assert [type(spec) for spec, _, _ in SPECS] == list(typing.get_args(OrderSpec))
+
+
+@pytest.mark.parametrize(
+    ("spec", "order_type", "trigger"),
+    [pytest.param(*case, id=type(case[0]).__name__) for case in SPECS],
+)
+def test_every_order_spec_type_prepares_its_kinds_body(
+    client: Client, http: HttpMock, spec: OrderSpec, order_type: str, trigger: str
+):
+    answer_listing(http)
+    answer_instrument(http)
+    answer_quote(http)
+
+    body = client._run(prepare_order(client._state, spec, None))
+
+    assert (body["symbol"], body["side"], body["type"], body["trigger"]) == (
+        SYMBOL,
+        spec.side,
+        order_type,
+        trigger,
+    )
     assert posts(http) == []
 
 
 @pytest.mark.parametrize(
-    ("kind", "missing"),
+    ("spec", "missing"),
     [
-        ("limit", "limit_price"),
-        ("stop_loss", "stop_price"),
-        ("stop_limit", "limit_price"),
-        ("stop_limit", "stop_price"),
+        pytest.param(spec, field.name, id=f"{type(spec).__name__}-{field.name}")
+        for spec, _, _ in SPECS
+        for field in dataclasses.fields(spec)
     ],
 )
-def test_a_spec_lacking_a_price_its_kind_sends_is_refused_before_any_post(
-    client: Client, http: HttpMock, kind: str, missing: str
+def test_a_spec_type_built_without_a_field_its_kind_sends_raises_type_error(
+    spec: OrderSpec, missing: str
 ):
-    prices: dict[str, Decimal | None] = {
-        "limit_price": Decimal("0.38"),
-        "stop_price": Decimal("0.4"),
+    given = {
+        field.name: getattr(spec, field.name)
+        for field in dataclasses.fields(spec)
+        if field.name != missing
     }
-    prices[missing] = None
-    spec = dataclasses.replace(limit_buy(), kind=kind, **prices)  # pyright: ignore[reportArgumentType] -- a parametrized str kind
-    answer_placement(http)
 
-    with pytest.raises(ValueError, match=rf"^a '{kind}' order spec lacks its {missing}$"):
-        client._run(place_order(client._state, spec, None))
-
-    assert posts(http) == []
+    with pytest.raises(TypeError, match=rf"missing 1 required keyword-only argument: '{missing}'$"):
+        type(spec)(**given)
 
 
 def test_a_spec_built_directly_for_a_total_prepares_the_matching_market_sells_body(
     client: Client, http: HttpMock
 ):
-    total = OrderSpec(
+    total = MarketSpec(
         symbol=SYMBOL,
         side="sell",
-        kind="market",
         quantity=Decimal("10.5"),
         time_in_force="gfd",
         market_hours="regular_hours",

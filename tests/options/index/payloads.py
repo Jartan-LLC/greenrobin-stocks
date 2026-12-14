@@ -27,7 +27,6 @@ OPTION_CHAINS = f"{API}/options/chains/"
 OPTION_INSTRUMENTS = f"{API}/options/instruments/"
 MARKET_DATA = f"{API}/marketdata/options/"
 
-INDEX_SYMBOLS = ("SPX", "NDX", "VIX", "RUT", "XSP")
 # The captured AAPL instrument's chain.
 AAPL_CHAIN_ID = "a50bba50-4c31-5da0-93db-f4b4d3781d5c"
 # The contract the one-option cases ask for.

@@ -3,8 +3,11 @@
 Each read reads the account listing once, then every page of its lots: the open-lot read those of
 each account asked for, after the stock's instrument, one account at a time; an order-lot read those
 of its one account.
+
+It also holds the methods of both clients that read the tax lots.
 """
 
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import TypeVar
 
@@ -15,7 +18,7 @@ from greenrobin_stocks._accounts._selection import (
     listed_account_number,
     read_accounts_asked,
 )
-from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
 from greenrobin_stocks._market_data import instrument_id_for_symbol, normalize_symbol
 from greenrobin_stocks._models.base import (
     Model,
@@ -240,3 +243,257 @@ def read_order_lots(
         params={"account_number": number, "fetch_max_abs_values": "true"},
     )
     return [build(model, entry) for entry in entries]
+
+
+class SyncMethods(SyncCore):
+    """The tax-lot methods on ``Client``."""
+
+    @requires_login
+    def get_tax_lots(
+        self, symbol: str, *, account_number: str | Sequence[str] | None = None
+    ) -> list[TaxLot]:
+        """Read one stock's open tax lots in the default account, or the account or accounts given.
+
+        It reads the account listing, then the stock's instrument, once, then every page of each
+        account's lots.
+
+        Args:
+            symbol: The stock's symbol; trimmed and upper-cased.
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
+
+        Returns:
+            Every open lot, in the order of the accounts given, each account's records in
+            Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            UnknownSymbolError: Robinhood doesn't know ``symbol``.
+            IncompleteResponseError: The instrument has no id.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. Also when ``symbol`` isn't a ``str``.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                Also when ``symbol`` is empty after trimming or holds a comma.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default``
+                that can't be read, or, given ``account_number``, has an ``account_number``
+                that isn't a string; or, without ``account_number``, the default account has
+                no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; or the instrument lookup's answer has no ``results`` list,
+                more than one instrument, or a result that isn't an object; or a lot is of an
+                account not asked for, or names none.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_open_lots(self._state, symbol, account_number))
+
+    @requires_login
+    def get_selected_tax_lots(
+        self, order_id: str, *, account_number: str | None = None
+    ) -> list[SelectedTaxLot]:
+        """Read the tax lots one sell order selected, reading every page.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``tax_lot_selection_type`` is ``"fifo"`` or ``None``.
+
+        Args:
+            order_id: The order's id.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every lot the order selected, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
+                digits only, isn't one of the listed accounts, or matches two of them only
+                when letter case is ignored.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
+                can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no
+                number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_order_lots(self._state, order_id, account_number, SelectedTaxLot))
+
+    @requires_login
+    def get_closed_tax_lots(
+        self, order_id: str, *, account_number: str | None = None
+    ) -> list[ClosedTaxLot]:
+        """Read the tax lots one sell order closed, reading every page.
+
+        Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
+        settles, so a read before then may return ``[]``.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``tax_lot_selection_type`` is ``"fifo"`` or ``None``.
+
+        Args:
+            order_id: The order's id.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every lot the order closed, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
+                digits only, isn't one of the listed accounts, or matches two of them only
+                when letter case is ignored.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
+                can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no
+                number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))
+
+
+class AsyncMethods(AsyncCore):
+    """The tax-lot methods on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def get_tax_lots(
+        self, symbol: str, *, account_number: str | Sequence[str] | None = None
+    ) -> list[TaxLot]:
+        """Read one stock's open tax lots in the default account, or the account or accounts given.
+
+        It reads the account listing, then the stock's instrument, once, then every page of each
+        account's lots.
+
+        Args:
+            symbol: The stock's symbol; trimmed and upper-cased.
+            account_number: The account or accounts to read (a ``str``, or a sequence of ``str``);
+                ``None`` reads the default account.
+
+        Returns:
+            Every open lot, in the order of the accounts given, each account's records in
+            Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            UnknownSymbolError: Robinhood doesn't know ``symbol``.
+            IncompleteResponseError: The instrument has no id.
+            TypeError: ``account_number`` isn't a ``str``, or a sequence of ``str``; a set or a
+                generator raises it too. Also when ``symbol`` isn't a ``str``.
+            ValueError: A number in ``account_number`` isn't ASCII letters and digits, the sequence
+                is empty, or a number isn't one the listing holds, or matches two listed numbers
+                only when letter case is ignored; a sequence's entry is named ``account_number[i]``.
+                Also when ``symbol`` is empty after trimming or holds a comma.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default``
+                that can't be read, or, given ``account_number``, has an ``account_number``
+                that isn't a string; or, without ``account_number``, the default account has
+                no number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; or the instrument lookup's answer has no ``results`` list,
+                more than one instrument, or a result that isn't an object; or a lot is of an
+                account not asked for, or names none.
+            RequestFailedError: A request failed.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(read_open_lots(self._state, symbol, account_number))
+
+    @requires_login
+    async def get_selected_tax_lots(
+        self, order_id: str, *, account_number: str | None = None
+    ) -> list[SelectedTaxLot]:
+        """Read the tax lots one sell order selected, reading every page.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``tax_lot_selection_type`` is ``"fifo"`` or ``None``.
+
+        Args:
+            order_id: The order's id.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every lot the order selected, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
+                digits only, isn't one of the listed accounts, or matches two of them only
+                when letter case is ignored.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
+                can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no
+                number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(
+            read_order_lots(self._state, order_id, account_number, SelectedTaxLot)
+        )
+
+    @requires_login
+    async def get_closed_tax_lots(
+        self, order_id: str, *, account_number: str | None = None
+    ) -> list[ClosedTaxLot]:
+        """Read the tax lots one sell order closed, reading every page.
+
+        Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order
+        settles, so a read before then may return ``[]``.
+
+        Robinhood refuses it for an order whose lots weren't chosen: a ``StockOrder`` whose
+        ``tax_lot_selection_type`` is ``"fifo"`` or ``None``.
+
+        Args:
+            order_id: The order's id.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every lot the order closed, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, Robinhood lists no account, or lists
+                several and marks none or several as the default.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and
+                digits only, isn't one of the listed accounts, or matches two of them only
+                when letter case is ignored.
+            UnreadableFieldError: A lot holds a value its model can't read; or a listed entry
+                isn't a JSON object, or, without ``account_number``, has an ``is_default`` that
+                can't be read, or, given ``account_number``, has an ``account_number`` that
+                isn't a string; or, without ``account_number``, the default account has no
+                number or one that isn't ASCII letters and digits.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts.
+            RequestFailedError: A request failed.
+            RequestRefusedError: The order's lots were chosen first-in-first-out or not at
+                all, which Robinhood refuses with status 400.
+            LoginRequiredError: The client isn't logged in.
+        """
+        return await self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))

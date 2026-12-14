@@ -6,7 +6,6 @@ failure rules are the same.
 """
 
 from collections.abc import Callable
-from typing import cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
@@ -66,34 +65,39 @@ def find_quoted(
         UnreadableFieldError: A record can't be read.
         RequestFailedError: A request failed.
     """
-    searched: list[list[OptionInstrument] | UnknownSymbol] = []
+    searched: list[list[tuple[OptionInstrument, str]] | UnknownSymbol] = []
     for symbol in symbols:
         found = yield from _search(state, symbol, filters)
         searched.append(found)
-    options = [option for entry in searched if isinstance(entry, list) for option in entry]
-    # _search returns only options that have their id. One iterator, not zip: the quotes are
-    # regrouped per ticker, with the unknown ticker's marker between groups.
-    quotes = iter((yield from quotes_for_options(state, [cast("str", o.id) for o in options])))
+    option_ids = [
+        option_id for entry in searched if isinstance(entry, list) for _, option_id in entry
+    ]
+    # One iterator, not zip: the quotes are regrouped per ticker, with the unknown ticker's
+    # marker between groups.
+    quotes = iter((yield from quotes_for_options(state, option_ids)))
     results: list[QuotedOption | UnknownSymbol] = []
     for entry in searched:
         if isinstance(entry, UnknownSymbol):
             results.append(entry)
             continue
-        quoted = [QuotedOption(option, next(quotes)) for option in entry]
+        quoted = [QuotedOption(option, next(quotes)) for option, _ in entry]
         results += [result for result in quoted if keep is None or keep(result)]
     return results
 
 
 def _search(
     state: ClientState, symbol: str, filters: OptionFilters
-) -> Routine[list[OptionInstrument] | UnknownSymbol]:
-    """One symbol's options to read market data for, or its marker when it is unknown."""
+) -> Routine[list[tuple[OptionInstrument, str]] | UnknownSymbol]:
+    """One symbol's options, each with its id, to read market data for, or its marker."""
     options = yield from marker_if_unknown(symbol, search_symbol(state, symbol, filters))
     if isinstance(options, UnknownSymbol):
         return options
-    if any(option.id is None for option in options):
-        raise IncompleteResponseError("id", subject=symbol)
-    return options
+    with_ids: list[tuple[OptionInstrument, str]] = []
+    for option in options:
+        if option.id is None:
+            raise IncompleteResponseError("id", subject=symbol)
+        with_ids.append((option, option.id))
+    return with_ids
 
 
 def options_by_expiration(

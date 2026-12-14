@@ -1,11 +1,12 @@
 """The banking slot composed from ``_transfers`` and the other banking sub-packages.
 
-These cases pin the composition and the shared records' exports only. The other
+These cases pin the composition, the shared records' exports and the paged read's home only. The other
 sub-packages (``_internal_transfers``, ``_bank_reads``, which also adds ``BankAccount``'s
 fields, and ``_activity``) add members, exports and docstring sections, which keep every case
 here true.
 """
 
+import ast
 from pathlib import Path
 from types import ModuleType
 from typing import cast
@@ -20,8 +21,10 @@ from greenrobin_stocks._banking import (
     _bank_reads,
     _bank_records,
     _internal_transfers,
+    _paged_read,
     _transfers,
 )
+from greenrobin_stocks._banking._bank_reads import reads
 from greenrobin_stocks._banking._internal_transfers import routine
 from greenrobin_stocks._banking._transfers import routines
 from greenrobin_stocks._core import AsyncCore, SyncCore, new_sync_state
@@ -146,13 +149,13 @@ def test_no_module_imports_the_clients_the_root_or_a_public_module(path: Path):
     assert [name for name in imported(path) if is_slot_import_forbidden(name)] == []
 
 
-@pytest.mark.parametrize("part", PARTS, ids=lambda m: m.__name__)
+@pytest.mark.parametrize("part", [*PARTS, _paged_read], ids=lambda m: m.__name__)
 def test_no_part_imports_the_slot_itself(part: ModuleType):
     assert SLOT not in slot_imports(part)
 
 
-@pytest.mark.parametrize("part", [_transfers, _bank_records], ids=lambda m: m.__name__)
-def test_transfers_and_bank_records_import_no_other_sub_package(part: ModuleType):
+@pytest.mark.parametrize("part", [_transfers, _bank_records, _paged_read], ids=lambda m: m.__name__)
+def test_transfers_and_the_shared_modules_import_no_other_sub_package(part: ModuleType):
     others = [sub.__name__ for sub in SUBPACKAGES if sub is not part]
     assert [
         name
@@ -171,3 +174,26 @@ def test_the_other_sub_packages_import_no_sibling_sub_package(sub: ModuleType):
         for name in slot_imports(sub)
         if any(name == s or name.startswith(f"{s}.") for s in siblings)
     ] == []
+
+
+# The paged read
+
+
+def defines_read_records(path: Path) -> bool:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return any(
+        isinstance(node, ast.FunctionDef) and node.name == "read_records" for node in tree.body
+    )
+
+
+def test_the_paged_read_is_defined_in_its_own_module_only():
+    defining = [path.relative_to(SLOT_DIR) for path in slot_files() if defines_read_records(path)]
+
+    assert defining == [Path("_paged_read.py")]
+    assert _paged_read.read_records.__module__ == _paged_read.__name__
+    assert not hasattr(_bank_records, "read_records")
+    assert _activity.read_records is _paged_read.read_records
+    assert reads.read_records is _paged_read.read_records
+    for namespace in (*PARTS, _banking, greenrobin_stocks):
+        assert "read_records" not in namespace.__all__
+    assert not hasattr(greenrobin_stocks, "read_records")

@@ -7,7 +7,9 @@ requests of one case would go to the same URL (every copied hours answer's
 date, so the count and order assertions can't pass by accident.
 """
 
+import ast
 import datetime
+import inspect
 import logging
 from typing import Any
 
@@ -26,6 +28,7 @@ from greenrobin_stocks import (
     UnknownMarketError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._market_data._markets import reads
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.market_data.markets.fixtures import (
@@ -515,6 +518,21 @@ def test_the_next_open_hours_after_a_date_take_two_requests(client: Client, http
 
     assert_copied_hours(answer, following)
     assert sent(http) == [get(hours_url("XNAS")), get(hours_url("XNAS", NEXT_DATE))]
+
+
+def test_both_dated_reads_check_the_date_in_one_place() -> None:
+    tree = ast.parse(inspect.getsource(reads))
+    callers = [
+        function.name
+        for function in ast.walk(tree)
+        if isinstance(function, ast.FunctionDef)
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "check_day"
+    ]
+
+    assert callers == ["_hours_on"]
 
 
 # A missing or refused link raises before it is requested

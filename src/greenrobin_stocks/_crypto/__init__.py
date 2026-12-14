@@ -13,6 +13,11 @@ root read the same way in each slot:
 - ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
+
+Nothing in this package logs, retries or remembers an answer, or catches a request's exception
+(the cancel-all run that counts a failed cancel is ``_orders.cancel_all``'s). Only the request
+path resends a request, and a POST only after a 401, once the session is renewed, with the same
+body. The module docstrings point here rather than repeat it.
 """
 
 from greenrobin_stocks._core import ClientState
@@ -30,6 +35,12 @@ from greenrobin_stocks._crypto.models import (
     CurrencyPair,
 )
 from greenrobin_stocks._crypto.order_errors import NoCryptoAccountError, UnusableCryptoDataError
+
+# Package-private names the export reads, re-imported with a redundant alias (the form type
+# checkers and ruff's F401 read as an explicit re-export) and kept out of __all__.
+from greenrobin_stocks._crypto.orders import ORDERS_URL as ORDERS_URL
+from greenrobin_stocks._crypto.reads import CURRENCY_PAIRS_URL as CURRENCY_PAIRS_URL
+from greenrobin_stocks._crypto.reads import read_account_entries as read_account_entries
 
 __all__: list[str] = [
     "CryptoAccount",

@@ -37,6 +37,18 @@ ORDERS_URL: Final = "https://api.robinhood.com/orders/"
 ACCOUNTS_PER_REQUEST: Final = 12
 
 
+def order_url(order_id: str) -> str:
+    """Return one order's URL, the base its read and its cancel send to.
+
+    Args:
+        order_id: The order's id, already checked by the caller.
+
+    Returns:
+        ``ORDERS_URL``, the id and a slash.
+    """
+    return f"{ORDERS_URL}{order_id}/"
+
+
 def build_stock_order(payload: object) -> StockOrder:
     """Read an order Robinhood sent, from a list, a one-order read, a placement or a cancel.
 
@@ -259,6 +271,6 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
         UnreadableFieldError: The order holds a field the model can't read.
     """
     checked = check_order_id(order_id)
-    url = f"{ORDERS_URL}{checked}/"
+    url = order_url(checked)
     answer = yield from exchange(state, "GET", url, params=None, json=None, data=None)
     return order_of_read(answer, build_stock_order, url=url)

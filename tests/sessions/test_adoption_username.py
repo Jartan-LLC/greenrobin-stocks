@@ -143,7 +143,6 @@ def test_a_username_client_refuses_a_pair_not_its_own(  # noqa: PLR0913, PLR0917
     session = harness_run.client._state.get(SessionState).current
     sent_before = len(http.calls)
 
-    # WHEN the client renews its session
     with pytest.raises(SessionUsernameMismatchError) as raised:
         renew(logged_out_client, http, trigger)
 
